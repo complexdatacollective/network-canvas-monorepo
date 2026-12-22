@@ -182,8 +182,6 @@ function EntityGroupsHarness() {
         <VariablePickerList
           groups={groups}
           onSelect={setChosen}
-          // Find attribute's settings come next, in the same popover.
-          opensStep={(option) => option.value === 'find-attribute'}
           onOpenChange={(open) => {
             if (!open) setCloseRequests((count) => count + 1);
           }}

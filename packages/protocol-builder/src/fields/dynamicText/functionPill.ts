@@ -1,4 +1,8 @@
-import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import {
+  createMessageError,
+  defineMessages,
+  type IntlShape,
+} from '@codaco/app-i18n/messages';
 import type {
   InlineValueLeaving,
   InlineValuePart,
@@ -585,16 +589,18 @@ const parameterProblemMessages = defineMessages({
   },
 });
 
+const problemValues = (limits: ParameterProblem['limits']) => ({
+  maxLength: limits?.maxLength ?? 0,
+  min: limits?.min ?? 0,
+  max: limits?.max ?? 0,
+});
+
 /** A parameter's problem, in the language of the interface. */
 export const parameterProblemText = (
   intl: IntlShape,
   { code, limits }: ParameterProblem,
 ): string =>
-  intl.formatMessage(parameterProblemMessages[code], {
-    maxLength: limits?.maxLength ?? 0,
-    min: limits?.min ?? 0,
-    max: limits?.max ?? 0,
-  });
+  intl.formatMessage(parameterProblemMessages[code], problemValues(limits));
 
 /** Why a pill would be removed or put back, as a screen reader says it. */
 const PROBLEM_REASONS: Readonly<Record<ParameterProblemCode, string>> = {
@@ -626,6 +632,23 @@ const firstProblemOf = (
     }
   }
   return undefined;
+};
+
+/**
+ * The first problem of the uses that the pill `rootId` reaches, encoded for a
+ * form field to show (`createMessageError`), or undefined when there is none.
+ */
+export const pillProblemError = (
+  rootId: string,
+  data: FunctionPillData,
+): string | undefined => {
+  const problem = firstProblemOf(rootId, data);
+  return problem === undefined
+    ? undefined
+    : createMessageError(
+        parameterProblemMessages[problem.code],
+        problemValues(problem.limits),
+      );
 };
 
 /**

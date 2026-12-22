@@ -136,9 +136,10 @@ export type FunctionRuleSource = FunctionParameterSource &
   Readonly<{
     functions: Functions;
     /**
-     * Adds `uses` by id, each a new id (`createFunctionId`): the use that a
-     * rule compares, and the uses nested in its parameters. The rule editor
-     * calls it only when the rule that compares the use is saved.
+     * Writes `uses` by id: the use that a rule compares, and the uses nested
+     * in its parameters, whether new (`createFunctionId`) or the owner's own
+     * with other parameters. The rule editor calls it only when the rule that
+     * compares the use is saved.
      */
     add?: (uses: Functions) => void;
   }>;

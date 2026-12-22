@@ -19,9 +19,14 @@ import {
 import { functionsOf } from './dynamicText/functionCatalog.ts';
 import { useEditorEnvironment } from './dynamicText/useEditorEnvironment.ts';
 import FunctionRuleField from './FunctionRuleField.tsx';
+import {
+  functionRuleUses,
+  storedFunctionRuleValue,
+} from './functionRuleValue.ts';
 
 const PERSON = testTypeId('person');
 const NUMBER = testId('function/number');
+const FIND = testId('function/find');
 const NODE_VARIABLES = {
   [testVariableId('name')]: { name: 'Name', type: 'text' },
   [testVariableId('age')]: { name: 'Age', type: 'number' },
@@ -61,7 +66,14 @@ function TheField({
     locale: 'en',
     readOnly,
   });
-  const [value, setValue] = useState(initialValue);
+  const [value, setValue] = useState(() =>
+    initialValue === undefined
+      ? undefined
+      : storedFunctionRuleValue(
+          initialValue,
+          functionsOf(definitions.functions),
+        ),
+  );
   const source = environment.conditions.scope.functionRules;
   if (source === undefined) return null;
   return (
@@ -73,7 +85,10 @@ function TheField({
         source={source}
         readOnly={readOnly}
       />
-      <output data-testid="rule-function">{value ?? ''}</output>
+      <output data-testid="rule-function">{value?.id ?? ''}</output>
+      <output data-testid="functions">
+        {value === undefined ? '' : JSON.stringify(functionRuleUses(value))}
+      </output>
     </>
   );
 }
@@ -84,7 +99,14 @@ function Harness({
 }: Readonly<{ initialValue?: string; readOnly?: boolean }>) {
   const [definitions, setDefinitions] = useState<TextDefinitions>({
     conditions: {},
-    functions: { [NUMBER]: { function: 'nodeNumber', about: 'node' } },
+    functions: {
+      [NUMBER]: { function: 'nodeNumber', about: 'node' },
+      [FIND]: {
+        function: 'findAttribute',
+        about: 'node',
+        search: { text: 'name' },
+      },
+    },
   });
   const owner: EditorOwner = {
     owner: { kind: 'stage' },
@@ -102,9 +124,6 @@ function Harness({
             initialValue={initialValue}
             readOnly={readOnly}
           />
-          <output data-testid="functions">
-            {JSON.stringify(definitions.functions)}
-          </output>
         </div>
       </EditorOwnerContext>
     </ProtocolLocalizationProvider>
@@ -118,7 +137,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Chooses the function whose result a rule compares, such as Node number or Find attribute (name), from the same groups as the Insert attribute menu, without the values that text shows. A function with parameters shows them before it is used; a rule cannot read a label or a dynamic attribute in them. Choosing one adds a new use of the function, and each function nested in its parameters, to the owner of the rule, and the rule stores its id.',
+          'Chooses the function whose result a rule compares, such as Node number or Find attribute (name), from the same groups as the Insert attribute menu, without the values that text shows. The chosen function is a pill with its parameters in slots inside it, as in the rich text editor; a rule cannot read a label or a dynamic attribute in them. The value of the field contains the function and its parameters, which the rule editor adds to the owner of the rule when the rule is saved.',
       },
     },
   },
@@ -130,8 +149,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * No function chosen yet: the list of functions. Choosing one without
- * parameters adds a use of it to the owner, and the field shows its pill.
+ * No function chosen yet: the list of functions. Choosing one replaces the
+ * list with its pill.
  */
 export const ChoosingAFunction: Story = {
   play: async ({ canvasElement }) => {
@@ -153,53 +172,47 @@ export const ChoosingAFunction: Story = {
 };
 
 /**
- * A function with parameters shows them first, with Back and Use this
- * function, which is enabled once every parameter is valid.
+ * A function with parameters is its pill at once, with each parameter in a
+ * slot, the first of which has the keyboard. The use is not complete until
+ * every parameter is.
  */
-export const AFunctionWithParameters: Story = {
+export const WritingParameters: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
       await canvas.findByRole('option', { name: /Find attribute/ }),
     );
 
-    const use = await canvas.findByRole('button', {
-      name: 'Use this function',
+    const search = await canvas.findByRole('textbox', {
+      name: 'Text to look for, Find attribute',
     });
-    await expect(use).toBeDisabled();
-    await userEvent.type(
-      canvas.getByRole('textbox', { name: /Text to look for/ }),
-      'name',
+    await waitFor(() => expect(search).toHaveFocus());
+    await expect(canvas.getByTestId('functions')).toBeEmptyDOMElement();
+    await userEvent.type(search, 'name');
+    await waitFor(() =>
+      expect(canvas.getByTestId('functions')).toHaveTextContent(
+        '"search":{"text":"name"}',
+      ),
     );
-    await expect(use).toBeEnabled();
-    await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
-    await expect(
-      await canvas.findByRole('option', { name: /Find attribute/ }),
-    ).toBeVisible();
-    await expect(canvas.getByTestId('rule-function').textContent).toBe('');
+    await expect(search).toHaveFocus();
   },
 };
 
-/** Use this function adds the use with its parameters, and the rule stores its id. */
-export const UsingAFunctionWithParameters: Story = {
+/** A stored function's parameters are changed in its pill, which keeps its id. */
+export const ChangingParameters: Story = {
+  args: { initialValue: FIND },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(
-      await canvas.findByRole('option', { name: /Find attribute/ }),
-    );
-    await userEvent.type(
-      await canvas.findByRole('textbox', { name: /Text to look for/ }),
-      'name',
-    );
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Use this function' }),
-    );
+    const search = await canvas.findByRole('textbox', {
+      name: 'Text to look for, Find attribute',
+    });
+    await userEvent.type(search, 's');
     await waitFor(() =>
-      expect(canvas.getByTestId('rule-function').textContent).not.toBe(''),
+      expect(canvas.getByTestId('functions')).toHaveTextContent(
+        '"search":{"text":"names"}',
+      ),
     );
-    await expect(canvas.getByTestId('functions')).toHaveTextContent(
-      '"search":{"text":"name"}',
-    );
+    await expect(canvas.getByTestId('rule-function')).toHaveTextContent(FIND);
   },
 };
 

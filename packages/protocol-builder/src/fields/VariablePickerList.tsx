@@ -118,12 +118,6 @@ export type VariablePickerListProps = Readonly<{
    */
   'renderOption'?: (option: VariablePickerOption) => ReactNode;
   /**
-   * Whether choosing `option` opens a step of its own (the settings of a
-   * function) rather than choosing it at once: the list then calls
-   * `onSelect` and stays open, for the caller to draw the step.
-   */
-  'opensStep'?: (option: VariablePickerOption) => boolean;
-  /**
    * What the search box says, where the list contains more than attributes;
    * `searchLabel` is its accessible name, in English.
    */
@@ -429,7 +423,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     actions = [],
     optionPill,
     renderOption,
-    opensStep,
     searchPlaceholder,
     searchLabel,
     value,
@@ -692,8 +685,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       return;
     }
     onSelect(next);
-    // A step of its own follows, which the caller draws in the list's place.
-    if (option !== undefined && opensStep?.(option) === true) return;
     onOpenChange?.(false);
   };
 

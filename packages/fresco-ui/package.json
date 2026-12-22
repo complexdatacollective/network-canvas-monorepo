@@ -149,6 +149,7 @@
     "./form/fields/Combobox/shared": "./src/form/fields/Combobox/shared.ts",
     "./form/fields/DatePicker": "./src/form/fields/DatePicker.tsx",
     "./form/fields/IconPicker": "./src/form/fields/IconPicker.tsx",
+    "./form/fields/InlineValueControl": "./src/form/fields/InlineValueControl.tsx",
     "./form/fields/InputField": "./src/form/fields/InputField.tsx",
     "./form/fields/LikertScale": "./src/form/fields/LikertScale.tsx",
     "./form/fields/LocaleSelect": "./src/form/fields/LocaleSelect.tsx",
@@ -770,6 +771,10 @@
       "./form/fields/IconPicker": {
         "types": "./dist/form/fields/IconPicker.d.ts",
         "default": "./dist/form/fields/IconPicker.js"
+      },
+      "./form/fields/InlineValueControl": {
+        "types": "./dist/form/fields/InlineValueControl.d.ts",
+        "default": "./dist/form/fields/InlineValueControl.js"
       },
       "./form/fields/InputField": {
         "types": "./dist/form/fields/InputField.d.ts",

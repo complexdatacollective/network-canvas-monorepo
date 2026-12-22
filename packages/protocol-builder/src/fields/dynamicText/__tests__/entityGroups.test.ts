@@ -16,7 +16,6 @@ import type { FunctionParameterSource } from '../editorEnvironment.ts';
 import {
   entityGroups,
   functionRowValue,
-  opensFunctionParameters,
   parseFunctionRow,
 } from '../entityGroups.ts';
 import { entitiesInContext } from '../useEditorEnvironment.ts';
@@ -464,16 +463,5 @@ describe('a row that chooses a function', () => {
       parseFunctionRow(functionRowValue('numberOfNodes', undefined)),
     ).toEqual({ kind: 'numberOfNodes', role: undefined });
     expect(parseFunctionRow('node_label')).toBeUndefined();
-  });
-
-  it('opens the function’s parameters first, unless it has none', () => {
-    const row = (value: string) => ({ value, label: '' });
-    expect(
-      opensFunctionParameters(row(functionRowValue('initials', 'node'))),
-    ).toBe(true);
-    expect(
-      opensFunctionParameters(row(functionRowValue('nodeNumber', 'node'))),
-    ).toBe(false);
-    expect(opensFunctionParameters(row('now'))).toBe(false);
   });
 });

@@ -97,7 +97,6 @@ export function FunctionPopover({
               ),
             })}
             readOnly={!editable}
-            headingAbove
           />
           {onRemove !== undefined && environment.editable && (
             // Spaced here: the parameters' last field or note has no margin.

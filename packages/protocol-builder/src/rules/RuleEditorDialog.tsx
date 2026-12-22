@@ -25,15 +25,21 @@ import {
   createProtocolObjectId,
   EdgeCountComparisons,
   edgeCountNeedsValue,
-  functionInputs,
+  FUNCTION_RESULT_TYPES,
   type Functions,
-  type FunctionUse,
-  parseDynamicValueName,
 } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
 import EntityTypePickerField from '../fields/EntityTypePickerField.tsx';
 import FunctionRuleField from '../fields/FunctionRuleField.tsx';
+import {
+  functionParametersValidation,
+  functionRuleUses,
+  type FunctionRuleValue,
+  functionRuleValueOf,
+  storedFunctionRuleValue,
+} from '../fields/functionRuleValue.ts';
 import {
   emptyRuleValue,
   RULE_VALUE_FIELD,
@@ -93,7 +99,6 @@ import {
   ruleVariables,
 } from './ruleCodebook.ts';
 import {
-  FunctionRulesProvider,
   functionRuleReadingOf,
   useDataFileRowAttributes,
   useFunctionRules,
@@ -803,12 +808,14 @@ const ruleOptionsFromValues = (
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return {};
   }
-  const { type, attribute, operator, ...rest } = value;
+  const { type, attribute, operator, function: chosen, ...rest } = value;
+  const functionId = functionRuleValueOf(chosen)?.id;
   return {
     ...rest,
     ...(typeof type === 'string' ? { type } : {}),
     ...(typeof attribute === 'string' ? { attribute } : {}),
     ...(typeof operator === 'string' ? { operator } : {}),
+    ...(functionId !== undefined && { function: functionId }),
   };
 };
 
@@ -820,6 +827,9 @@ const ruleOptionsFromValues = (
  * `attribute` key at all, and an operator that needs no operand contributes no
  * `value`. `ruleKind` describes the shape rather than the rule, so it is not
  * carried across.
+ *
+ * The function that a rule compares is stored by its id: its parameters, which
+ * the form contains too, belong to the owner's functions.
  *
  * The id belongs to the rule being edited rather than to the values on screen,
  * so it is joined on at the one place a rule leaves the editor — a check that
@@ -1520,30 +1530,51 @@ function EntityRuleFields({
   );
 }
 
+/** `functions` with the uses of a rule's function as they are written now. */
+const withFunctionInForm = (
+  functions: Functions,
+  value: FunctionRuleValue | undefined,
+): Functions => ({
+  ...functions,
+  ...(value !== undefined && functionRuleUses(value)),
+});
+
 /**
- * The rule's questions when it compares the result of a function: which use
- * of a function (its parameters first), then the comparison, by the type of
- * the function's result, then what it compares with.
+ * The rule's questions when it compares the result of a function: which
+ * function, with its parameters, then the comparison, by the type of the
+ * function's result, then what it compares with.
  */
 function FunctionRuleFields({
   seed,
   source,
-  functionId,
+  chosen,
   operator,
 }: Readonly<{
   seed: RuleDraft;
   source: FunctionRuleSource;
-  functionId: string | undefined;
+  /** The function in the form, with its parameters. */
+  chosen: FunctionRuleValue | undefined;
   operator: string | undefined;
 }>) {
   const intl = useAppIntl();
-  const reading = functionRuleReadingOf(source);
+  const seeded = seedString(seed, 'function');
+  const [initialFunction] = useState(() =>
+    seeded === undefined
+      ? undefined
+      : storedFunctionRuleValue(seeded, source.functions),
+  );
+  // Known as soon as a function is chosen, before its parameters are.
+  const use = chosen?.uses[chosen.id];
   const resultType =
-    functionId === undefined ? undefined : reading.resultType(functionId);
+    use === undefined ? undefined : FUNCTION_RESULT_TYPES[use.function];
   // A result that may come from an encrypted attribute can only be checked
   // for an answer: rules are checked without the participant's passphrase.
   const readsEncrypted =
-    functionId !== undefined && reading.readsEncrypted?.(functionId) === true;
+    chosen !== undefined &&
+    functionRuleReadingOf({
+      ...source,
+      functions: withFunctionInForm(source.functions, chosen),
+    }).readsEncrypted?.(chosen.id) === true;
   const operatorOptions = useMemo(
     () =>
       resultType === undefined
@@ -1568,8 +1599,9 @@ function FunctionRuleFields({
         label={intl.formatMessage(messages.functionLabel)}
         component={FunctionRuleField}
         source={source}
-        initialValue={seedString(seed, 'function')}
+        initialValue={initialFunction}
         required={intl.formatMessage(ruleEditorRequiredMessage)}
+        custom={functionParametersValidation}
       />
       {resultType !== undefined && (
         <Field
@@ -1728,7 +1760,13 @@ function RuleEditorFields({
     [derived.variableType, operator],
   );
 
-  useRuleCascade(values, emptyValue);
+  // Changing a parameter of the function keeps the comparison below it: only
+  // another function clears it.
+  const chosenFunction = functionRuleValueOf(values[FUNCTION_FIELD]);
+  useRuleCascade(
+    { ...values, [FUNCTION_FIELD]: chosenFunction?.id },
+    emptyValue,
+  );
 
   const branchProps = {
     seed,
@@ -1838,7 +1876,7 @@ function RuleEditorFields({
           <FunctionRuleFields
             seed={seed}
             source={functionRules}
-            functionId={asString(values[FUNCTION_FIELD])}
+            chosen={chosenFunction}
             operator={operator}
           />
         )}
@@ -1856,56 +1894,12 @@ function RuleEditorFields({
   );
 }
 
-/**
- * The owner's uses of functions as the rule editor offers them: with the
- * uses chosen in this dialog, which are kept here until the rule is saved.
- * Choosing a function in a rule that is then cancelled must change nothing
- * of the owner's functions. `commitPendingUse` adds the
- * chosen use that the saved rule compares, and no other.
- */
-const usePendingFunctionUses = (
-  owner: FunctionRuleSource | undefined,
-):
-  | Readonly<{
-      source: FunctionRuleSource;
-      commitPendingUse: (id: string | undefined) => void;
-    }>
-  | undefined => {
-  const [pending, setPending] = useState<Readonly<Record<string, FunctionUse>>>(
-    {},
-  );
-  return useMemo(() => {
-    if (owner === undefined) return undefined;
-    const { add } = owner;
-    return {
-      source: {
-        ...owner,
-        functions: { ...owner.functions, ...pending },
-        ...(add !== undefined && {
-          add: (uses: Functions) =>
-            setPending((current) => ({ ...current, ...uses })),
-        }),
-      },
-      commitPendingUse: (id) => {
-        if (id === undefined || !Object.hasOwn(pending, id)) return;
-        // The compared use, with the uses nested in its parameters.
-        const committed: Record<string, FunctionUse> = {};
-        const waiting = [id];
-        while (waiting.length > 0) {
-          const next = waiting.pop();
-          if (next === undefined || Object.hasOwn(committed, next)) continue;
-          const use = Object.hasOwn(pending, next) ? pending[next] : undefined;
-          if (use === undefined) continue;
-          committed[next] = use;
-          for (const { name } of functionInputs(use)) {
-            const parsed = parseDynamicValueName(name);
-            if (parsed?.kind === 'function') waiting.push(parsed.id);
-          }
-        }
-        add?.(committed);
-      },
-    };
-  }, [owner, pending]);
+/** The function that a rule compares, in the values of the rule's form. */
+const functionInForm = (
+  values: Readonly<Record<string, FieldValue>>,
+): FunctionRuleValue | undefined => {
+  const { options } = values;
+  return isRecord(options) ? functionRuleValueOf(options.function) : undefined;
 };
 
 export type RuleEditorDialogProps = Readonly<{
@@ -2016,16 +2010,12 @@ export default function RuleEditorDialog({
    * which is what let a rule pointed at a deleted entity type be saved from
    * here and marked broken by the row a moment later.
    */
-  const ownerFunctionRules = useFunctionRules();
-  const functionRules = usePendingFunctionUses(ownerFunctionRules);
+  const functionRules = useFunctionRules();
   const judgeAgainst = useLatest({
     codebook: currentCodebook,
     targets: allowedTargets,
     allowEncryptedAttributes,
-    functions:
-      functionRules === undefined
-        ? undefined
-        : functionRuleReadingOf(functionRules.source),
+    functionRules,
   });
 
   /**
@@ -2052,8 +2042,14 @@ export default function RuleEditorDialog({
         current.targets,
         {
           allowEncryptedAttributes: current.allowEncryptedAttributes,
-          ...(current.functions !== undefined && {
-            functions: current.functions,
+          ...(current.functionRules !== undefined && {
+            functions: functionRuleReadingOf({
+              ...current.functionRules,
+              functions: withFunctionInForm(
+                current.functionRules.functions,
+                functionInForm(values),
+              ),
+            }),
           }),
         },
       );
@@ -2061,7 +2057,6 @@ export default function RuleEditorDialog({
     [judgeAgainst],
   );
 
-  const { commitPendingUse } = functionRules ?? {};
   const handleSubmit = useCallback(
     (values: Record<string, FieldValue>): DialogFormErrors | undefined => {
       const rule: RuleDraft = {
@@ -2073,15 +2068,24 @@ export default function RuleEditorDialog({
       // save as this session's outcome would leave the editor with no way out:
       // `handleClose` swallows every dismissal that follows one.
       if (refused !== undefined) return refused;
-      // The use of a function that the rule compares reaches the owner with
-      // the rule, never before it.
-      if (rule.type === FUNCTION_TARGET) {
-        commitPendingUse?.(seedString(rule, 'function'));
+      // The function that the rule compares, and its parameters, reach the
+      // owner with the rule, never before it: a rule that is cancelled
+      // changes nothing of the owner's functions.
+      const chosen =
+        rule.type === FUNCTION_TARGET ? functionInForm(values) : undefined;
+      const uses = chosen === undefined ? undefined : functionRuleUses(chosen);
+      if (
+        uses !== undefined &&
+        Object.entries(uses).some(
+          ([id, use]) => !isEqual(functionRules?.functions[id], use),
+        )
+      ) {
+        functionRules?.add?.(uses);
       }
       saved.current = true;
       return undefined;
     },
-    [commitPendingUse, onSave],
+    [functionRules, onSave],
   );
 
   const handleClose = useCallback(() => {
@@ -2102,17 +2106,12 @@ export default function RuleEditorDialog({
       finalFocus={finalFocus}
       layoutId={layoutId}
     >
-      <FunctionRulesProvider value={functionRules?.source}>
-        <RuleEditorFields
-          seed={seed}
-          ruleTypes={ruleTypes}
-          allowEncryptedAttributes={allowEncryptedAttributes}
-          description={intl.formatMessage(
-            messages.description,
-            descriptionTags,
-          )}
-        />
-      </FunctionRulesProvider>
+      <RuleEditorFields
+        seed={seed}
+        ruleTypes={ruleTypes}
+        allowEncryptedAttributes={allowEncryptedAttributes}
+        description={intl.formatMessage(messages.description, descriptionTags)}
+      />
     </DialogForm>
   );
 }

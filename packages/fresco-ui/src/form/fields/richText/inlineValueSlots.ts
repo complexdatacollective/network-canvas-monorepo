@@ -262,10 +262,12 @@ let describedIds = 0;
  * Draws a value's slots (`InlineValueSlot`) into `container`, by `parts`:
  * each slot's control (an input, or a chip that is a button) with its menu
  * button. Drawn again in place for each change, so the input with the
- * keyboard keeps it, and its caret.
+ * keyboard keeps it, and its caret. With `tabStops`, Tab reaches each control,
+ * and each menu button beside something that does not open the menu itself.
  */
 export const createSlottedContent = (
   container: HTMLElement,
+  { tabStops = false }: Readonly<{ tabStops?: boolean }> = {},
 ): SlottedContent => {
   const drawn = new Map<string, DrawnSlot>();
   let shape = '';
@@ -324,9 +326,6 @@ export const createSlottedContent = (
       input.addEventListener('input', () => {
         showInOwnDirection(input, input.value);
       });
-      // Out of the page's order: Tab in the text leaves the editor, and Tab
-      // in a slot moves between the value's slots.
-      input.tabIndex = -1;
       control = input;
       frame.append(input);
       if (entry.suffix !== undefined) {
@@ -339,7 +338,6 @@ export const createSlottedContent = (
     } else if (entry.kind === 'chip') {
       const chip = document.createElement('span');
       chip.setAttribute('role', 'button');
-      chip.tabIndex = -1;
       chip.className = CHIP_CLASSES;
       control = chip;
       frame.append(chip);
@@ -352,6 +350,9 @@ export const createSlottedContent = (
       frame.append(dom);
     }
     if (control !== null) {
+      // In the text of an editor, out of the page's order: Tab in the text
+      // leaves the editor, and Tab in a slot moves between the value's slots.
+      control.tabIndex = tabStops ? 0 : -1;
       control.setAttribute(SLOT_CONTROL_ATTRIBUTE, slot.key);
       control.setAttribute('draggable', 'false');
       control.setAttribute('aria-describedby', described.id);
@@ -360,7 +361,7 @@ export const createSlottedContent = (
     if (slot.menu) {
       button = document.createElement('button');
       button.type = 'button';
-      button.tabIndex = -1;
+      button.tabIndex = tabStops && entry.kind !== 'chip' ? 0 : -1;
       button.className = BUTTON_CLASSES;
       button.setAttribute(SLOT_BUTTON_ATTRIBUTE, slot.key);
       button.setAttribute('aria-haspopup', 'listbox');

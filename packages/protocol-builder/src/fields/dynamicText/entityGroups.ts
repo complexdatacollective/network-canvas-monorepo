@@ -32,7 +32,6 @@ import {
   ENTITY_FUNCTIONS,
   type CatalogFunction,
   functionMenuLabel,
-  functionParameters,
   functionReading,
   functionResult,
   isCatalogFunction,
@@ -230,14 +229,6 @@ const entityFunctions = (
         readableBySubject(source, choice),
     );
   });
-
-/** Whether `option` chooses a function whose parameters come first. */
-export const opensFunctionParameters = (
-  option: VariablePickerOption,
-): boolean => {
-  const row = parseFunctionRow(option.value);
-  return row !== undefined && functionParameters(row.kind).length > 0;
-};
 
 /**
  * For the value menu of a function's parameter

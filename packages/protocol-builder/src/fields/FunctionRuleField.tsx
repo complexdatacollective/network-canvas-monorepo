@@ -4,25 +4,21 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
+import InlineValueControl from '@codaco/fresco-ui/form/fields/InlineValueControl';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
-import {
-  dynamicValueNameFor,
-  type Functions,
-} from '@codaco/protocol-validation';
 
 import type { FunctionRuleSource } from './dynamicText/editorEnvironment.ts';
-import {
-  entityGroups,
-  opensFunctionParameters,
-  parseFunctionRow,
-} from './dynamicText/entityGroups.ts';
+import { entityGroups, parseFunctionRow } from './dynamicText/entityGroups.ts';
 import { functionParameters } from './dynamicText/functionCatalog.ts';
-import { FunctionParameters } from './dynamicText/FunctionParameterField.tsx';
+import { functionPillDataOf, newPill } from './dynamicText/functionPill.ts';
 import {
-  type FunctionPillData,
-  newPill,
-  pillUses,
-} from './dynamicText/functionPill.ts';
+  functionPillOf,
+  useFunctionSlots,
+} from './dynamicText/useFunctionSlots.tsx';
+import {
+  functionRulePillName,
+  type FunctionRuleValue,
+} from './functionRuleValue.ts';
 import VariablePickerList from './VariablePickerList.tsx';
 import { VariablePill } from './VariablePill.tsx';
 
@@ -32,18 +28,6 @@ const messages = defineMessages({
     defaultMessage: 'Change function',
     description:
       'Button beside the function that a rule compares the result of, which opens the list of functions to choose another. A function is a calculation that Network Canvas provides, such as Node number.',
-  },
-  use: {
-    id: 'protocolBuilder.ruleEditor.useFunction',
-    defaultMessage: 'Use this function',
-    description:
-      'Button under the parameters of a function chosen in the rule editor, which makes the rule compare the result of the function with these parameters. A parameter is a value that a function is given, such as the text that Find attribute looks for.',
-  },
-  back: {
-    id: 'protocolBuilder.ruleEditor.backToFunctions',
-    defaultMessage: 'Back',
-    description:
-      'Button under the parameters of a function chosen in the rule editor, which goes back to the list of functions without choosing it.',
   },
   searchPlaceholder: {
     id: 'protocolBuilder.ruleEditor.findFunction',
@@ -67,112 +51,96 @@ const LIST_LABEL = 'Functions';
 const SEARCH_LABEL = 'Find a function';
 
 type FunctionRuleFieldProps = CreateFormFieldProps<
-  string,
+  FunctionRuleValue,
   'div',
   {
-    /** The owner's uses of functions, and how to add some. */
+    /** The owner's uses of functions, and whether some can be added. */
     source: FunctionRuleSource;
   }
 >;
 
 /**
- * Chooses the use of a function whose result a rule compares, by its id
- * among the owner's uses: the functions in the same groups as the Insert
- * attribute menu's, without the values that text shows, then the parameters
- * of the one chosen (design §3: a rule can compare "Find attribute (name)"
- * or "Node number"). The parameters are a draft in the dialog
- * (`FunctionPillData`), which a rule cannot read Labels or dynamic
- * attributes in. Choosing one adds the new use, and every use nested in its
- * parameters, through `source`, and the rule stores its id. In the rule
- * editor, `source` keeps the uses until the rule is saved
- * (`RuleEditorDialog`).
+ * Chooses the function whose result a rule compares: from the same groups as
+ * the Insert attribute menu's, without the values that text shows. The
+ * function is then drawn as its pill, with each parameter in a slot inside
+ * it, exactly as in the text of an editor (`useFunctionSlots`), except that a
+ * rule cannot read Labels or dynamic attributes in them. A new function's
+ * first slot takes the keyboard at once.
+ *
+ * The function and its parameters are the field's value
+ * (`FunctionRuleValue`), complete or not: `functionParametersValidation`
+ * refuses it while a parameter is wrong, and the rule editor adds it to the
+ * owner's functions when the rule is saved.
  */
 export default function FunctionRuleField({
   id,
   value,
   onChange,
+  onBlur,
   source,
   readOnly,
   disabled,
   'aria-describedby': ariaDescribedBy,
+  'aria-labelledby': ariaLabelledBy,
 }: FunctionRuleFieldProps) {
   const intl = useAppIntl();
   const [choosing, setChoosing] = useState(false);
-  const [step, setStep] = useState<
-    Readonly<{ rootId: string; data: FunctionPillData }> | undefined
-  >(undefined);
-  const chosen =
-    value !== undefined &&
-    value !== '' &&
-    Object.hasOwn(source.functions, value)
-      ? value
-      : undefined;
+  // The function chosen here, whose first slot takes the keyboard.
+  const [justChosen, setJustChosen] = useState<string | undefined>(undefined);
+  const { slots, textOf, controlsFor, menuOpen } = useFunctionSlots({
+    source: { ...source, readsDynamicAttributes: false },
+    stored: source.functions,
+  });
   const editable =
     readOnly !== true && disabled !== true && source.add !== undefined;
+  const use =
+    value !== undefined && Object.hasOwn(value.uses, value.id)
+      ? value.uses[value.id]
+      : undefined;
 
-  const choose = (rootId: string, uses: Functions) => {
-    if (source.add === undefined) return;
-    source.add(uses);
-    onChange?.(rootId);
-    setStep(undefined);
-    setChoosing(false);
-  };
-
-  const stepUse = step === undefined ? undefined : step.data.uses[step.rootId];
-  if (step !== undefined && stepUse !== undefined) {
-    const uses = pillUses(step.rootId, step.data);
+  if (value !== undefined && use !== undefined && !choosing) {
+    const name = functionRulePillName(value);
+    const data = { uses: value.uses };
+    const hasSlots = editable && functionParameters(use.function).length > 0;
     return (
       <div
         id={id}
-        aria-describedby={ariaDescribedBy}
-        data-function-rule-step=""
-      >
-        <FunctionParameters
-          kind={stepUse.function}
-          rootId={step.rootId}
-          data={step.data}
-          onChange={(data) => setStep({ ...step, data })}
-          source={{ ...source, readsDynamicAttributes: false }}
-        />
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="text"
-            onClick={() => setStep(undefined)}
-          >
-            {intl.formatMessage(messages.back)}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            color="primary"
-            disabled={uses === undefined}
-            onClick={() => {
-              if (uses !== undefined) choose(step.rootId, uses);
-            }}
-          >
-            {intl.formatMessage(messages.use)}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  if (chosen !== undefined && !choosing) {
-    return (
-      <div
-        id={id}
+        role="group"
+        aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         className="flex flex-wrap items-center gap-3"
+        // Left once the keyboard is in none of it: not between two of its
+        // slots, nor in the menu of one.
+        onBlur={(event) => {
+          if (menuOpen || event.currentTarget.contains(event.relatedTarget)) {
+            return;
+          }
+          onBlur?.(event);
+        }}
       >
-        <VariablePill
-          {...source.naming.pillFor(
-            dynamicValueNameFor({ kind: 'function', id: chosen }),
-          )}
-          size="md"
-          describeKind
-        />
+        {hasSlots ? (
+          <InlineValueControl
+            // Another function is another control, with slots of its own.
+            key={value.id}
+            valueId={name}
+            data={data}
+            slots={slots}
+            onChange={(next) => {
+              const changed = functionPillDataOf(next);
+              if (changed !== undefined) {
+                onChange?.({ id: value.id, uses: changed.uses });
+              }
+            }}
+            entersOnMount={justChosen === value.id}
+          />
+        ) : (
+          <VariablePill
+            name={textOf({ rootId: value.id, data })}
+            kind="function"
+            size="inline"
+            describeKind
+          />
+        )}
         {editable && (
           <Button
             type="button"
@@ -183,6 +151,10 @@ export default function FunctionRuleField({
             {intl.formatMessage(messages.change)}
           </Button>
         )}
+        {hasSlots &&
+          controlsFor((asked) =>
+            asked === name ? functionPillOf(name, data) : undefined,
+          )}
       </div>
     );
   }
@@ -207,7 +179,6 @@ export default function FunctionRuleField({
           name: presentationalTextValue(option.label),
           kind: 'function',
         })}
-        opensStep={opensFunctionParameters}
         onSelect={(row) => {
           const parsed = parseFunctionRow(row);
           if (parsed === undefined) return;
@@ -216,15 +187,12 @@ export default function FunctionRuleField({
             parsed.role,
             Object.keys(source.codebook?.node ?? {}),
           );
-          if (functionParameters(parsed.kind).length > 0) {
-            setStep({ rootId: pill.id, data: pill.data });
-            return;
-          }
-          const uses = pillUses(pill.id, pill.data);
-          if (uses !== undefined) choose(pill.id, uses);
+          setJustChosen(pill.id);
+          setChoosing(false);
+          onChange?.({ id: pill.id, uses: pill.data.uses });
         }}
         onOpenChange={(next) => {
-          if (!next && chosen !== undefined) setChoosing(false);
+          if (!next && use !== undefined) setChoosing(false);
         }}
       />
     </div>

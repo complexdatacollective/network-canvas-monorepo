@@ -205,12 +205,6 @@ type ParametersProps = Readonly<{
   /** A value that no parameter may read: one that reads the pill (`readsPill`). */
   refuses?: (name: string) => boolean;
   readOnly?: boolean;
-  /**
-   * Whether the name of the function is drawn above what scrolls, in the
-   * heading of the pill's popover that the parameters are in
-   * (`PillPopoverHeading`).
-   */
-  headingAbove?: boolean;
 }>;
 
 /**
@@ -218,7 +212,7 @@ type ParametersProps = Readonly<{
  * parameter (`FunctionParameterField`), the fields of each function nested
  * in a parameter, and, in a protocol of more than one language, that the
  * parameters are the same in every language. Used in the popover that a
- * function's pill opens, and in the rule editor.
+ * function's pill opens.
  */
 export function FunctionParameters({
   kind,
@@ -229,7 +223,6 @@ export function FunctionParameters({
   source,
   refuses,
   readOnly = false,
-  headingAbove = false,
 }: ParametersProps) {
   const intl = useAppIntl();
   const id = useId();
@@ -239,21 +232,16 @@ export function FunctionParameters({
   const description = descriptionOf(kind, use, source, (descriptor, values) =>
     intl.formatMessage(descriptor, values),
   );
-  const heading = (
-    <Heading level="h4" margin="none" id={`${id}-title`}>
-      {functionName(intl, kind)}
-    </Heading>
-  );
   const parameters = functionParameters(kind);
   const multilingual = (localization?.locales.length ?? 0) > 1;
   return (
     // Each field is spaced by its own margin.
     <div data-function-parameters={kind}>
-      {headingAbove ? (
-        <PillPopoverHeading>{heading}</PillPopoverHeading>
-      ) : (
-        heading
-      )}
+      <PillPopoverHeading>
+        <Heading level="h4" margin="none" id={`${id}-title`}>
+          {functionName(intl, kind)}
+        </Heading>
+      </PillPopoverHeading>
       <Paragraph intent="smallText" emphasis="muted">
         {description}
       </Paragraph>

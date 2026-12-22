@@ -8535,10 +8535,6 @@
     "defaultMessage": "Enter a regular expression to compare against.",
     "description": "Guidance under the value control, for a rule about a node or edge attribute whose comparison matches text against a regular expression."
   },
-  "protocolBuilder.ruleEditor.backToFunctions": {
-    "defaultMessage": "Back",
-    "description": "Button under the parameters of a function chosen in the rule editor, which goes back to the list of functions without choosing it."
-  },
   "protocolBuilder.ruleEditor.changeFunction": {
     "defaultMessage": "Change function",
     "description": "Button beside the function that a rule compares the result of, which opens the list of functions to choose another. A function is a calculation that Network Canvas provides, such as Node number."
@@ -8846,10 +8842,6 @@
   "protocolBuilder.ruleEditor.unreachableScale": {
     "defaultMessage": "This attribute is answered on a scale from {min} to {max}. Choose a number in that range.",
     "description": "Refusal shown on the value control when the attribute records a reading on a fixed scale and the rule names a number off it. min and max are the ends of the scale."
-  },
-  "protocolBuilder.ruleEditor.useFunction": {
-    "defaultMessage": "Use this function",
-    "description": "Button under the parameters of a function chosen in the rule editor, which makes the rule compare the result of the function with these parameters. A parameter is a value that a function is given, such as the text that Find attribute looks for."
   },
   "protocolBuilder.ruleList.emptyState": {
     "defaultMessage": "No rules have been created yet.",
