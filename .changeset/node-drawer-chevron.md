@@ -7,14 +7,17 @@
 ---
 
 When the drawer of people still to place (on bin stages and the sociogram) is
-closed, it becomes a button at the start of the navigation toolbar. The button
-shows the first few people in the drawer in the colour and shape of their
-node type, the number of people left and an upward chevron. When the drawer is
-open, it is in the centre of the bottom row and has a close button in its
-top-right corner. When the last person is placed, the drawer is no longer
-shown. It comes back when the participant drags a placed person towards it,
-or returns one with Delete or Backspace. Screen readers still hear how many
-people are left. On bin stages where people are placed by tapping, the drawer
+closed, it is a button in the centre of the bottom row. The button shows the
+first few people in the drawer in the colour and shape of their node type, the
+number of people left and an upward chevron. When the participant selects the
+button, it grows into the open drawer, which has a close button on its corner.
+On the sociogram the open drawer is on top of the canvas, on the Ordinal Bin
+it slightly overlaps the bins, and on the Categorical Bin the bins move up to
+make room for it. When the last person is placed, the drawer leaves by the
+bottom of the screen. On the sociogram it comes back when the participant drags
+a placed person, and it opens while that person is over it. It also comes back
+when the participant returns a person with Delete or Backspace. Screen readers
+still announce how many people are left. On bin stages where people are placed by tapping, the drawer
 stays open and has no close button, so the person being placed is always in
 view.
 
