@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { auditArabicPage } from '@codaco/e2e-helpers/arabic-page-audit';
+import { pendingTranslations } from '@codaco/e2e-helpers/pending-translations';
 
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
@@ -9,7 +10,8 @@ import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
  * Every page of Architect, shown in Arabic with a protocol that uses every
  * interface, checked by `auditArabicPage`: the page is marked Arabic and laid
  * out right to left, no box runs off the window, and no Latin text is left
- * untranslated or shown without its own direction.
+ * untranslated or shown without its own direction. A message that has no
+ * Arabic yet (`pendingTranslations`) is not a fault.
  *
  * The Storybook direction audit checks each component mirrors; this checks
  * the pages as composed, in the translation Architect ships with. The build
@@ -123,7 +125,10 @@ for (const { name, open } of PAGES) {
     await page.evaluate(() => document.fonts.ready);
 
     expect(
-      await page.evaluate(auditArabicPage, { untranslated: UNTRANSLATED }),
+      await page.evaluate(auditArabicPage, {
+        untranslated: UNTRANSLATED,
+        pending: pendingTranslations('ar'),
+      }),
     ).toEqual([]);
     expect(errors).toEqual([]);
   });

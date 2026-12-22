@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 
 import { auditArabicPage } from '@codaco/e2e-helpers/arabic-page-audit';
+import { pendingTranslations } from '@codaco/e2e-helpers/pending-translations';
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 
 import { expect, matrixTest as test } from '../../fixtures/matrix-test.js';
@@ -450,6 +451,7 @@ const audit = async (page: Page, screen: string) => {
       await page.evaluate(auditArabicPage, {
         root: INTERVIEW,
         untranslated: UNTRANSLATED,
+        pending: pendingTranslations('ar'),
       }),
       screen,
     )
