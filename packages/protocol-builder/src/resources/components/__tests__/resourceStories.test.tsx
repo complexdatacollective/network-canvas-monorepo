@@ -31,10 +31,7 @@ type ComposedStory = (() => ReactNode) &
  * Marked on the story with `parameters: { playsInJsdom: false }`, and the
  * marked set is asserted below so it cannot quietly grow.
  */
-const PAINTED_PLAYS = [
-  'Resource picker — Chosen',
-  'Resource picker — AsACanvasBackground',
-];
+const PAINTED_PLAYS = ['Resource picker — Chosen'];
 
 function storiesIn(
   file: string,

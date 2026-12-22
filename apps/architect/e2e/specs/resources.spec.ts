@@ -49,6 +49,14 @@ function assetManifestOf(
   return Object.values(manifest).map(toAssetManifestEntry);
 }
 
+/** Chooses an action from the menu of a resource's card. */
+async function chooseAction(page: Page, resource: string, action: string) {
+  await page
+    .getByRole('button', { name: `Actions for ${resource}`, exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
 test('adds a new resource via the dropzone and lists it', async ({
   architectPage,
   seed,
@@ -97,13 +105,10 @@ test('refuses to delete a resource that is used by a stage', async ({
     assetList.getByRole('heading', { level: 4, name: 'Regions', exact: true }),
   ).toBeVisible();
 
-  // AssetCard.tsx labels the in-use delete button "<name> is in use and
-  // cannot be deleted" (the `isUsed` branch of its `aria-label`); clicking it
-  // routes through AssetBrowser's `handleDelete(id, isUsed=true)` guard
-  // rather than the destructive confirm.
-  await architectPage
-    .getByRole('button', { name: 'Regions is in use and cannot be deleted' })
-    .click();
+  // Delete is offered for a resource in use too: choosing it routes through
+  // AssetBrowser's `handleDelete(id, isUsed=true)` guard rather than the
+  // destructive confirm.
+  await chooseAction(architectPage, 'Regions', 'Delete resource');
 
   // AssetBrowser.tsx's `isUsed` branch opens an `acknowledge`/info dialog
   // titled "Cannot delete resource" with a single OK action (no cancel) —
@@ -165,12 +170,9 @@ test('deletes an unused resource and removes it from the asset manifest', async 
     )
     .toBe(true);
 
-  // Unused, so AssetCard.tsx's delete button is labelled "Delete <name>"
-  // (not the in-use variant) and routes through AssetBrowser's destructive
-  // `confirm(...)` rather than the acknowledge guard.
-  await architectPage
-    .getByRole('button', { name: `Delete ${TEST_IMAGE_NAME}` })
-    .click();
+  // Unused, so Delete routes through AssetBrowser's destructive `confirm(...)`
+  // rather than the acknowledge guard.
+  await chooseAction(architectPage, TEST_IMAGE_NAME, 'Delete resource');
 
   // `confirm(...)`'s title is "Delete Resource?" with `confirmLabel: 'Delete
   // Resource'` on the `dialog-primary` action — confirmed against
@@ -442,13 +444,13 @@ test('two resources with the same filename are told apart', async ({
   ).toBeVisible();
   await expect(
     architectPage.getByRole('button', {
-      name: 'Delete people.csv',
+      name: 'Actions for people.csv',
       exact: true,
     }),
   ).toHaveCount(1);
   await expect(
     architectPage.getByRole('button', {
-      name: 'Delete people (2).csv',
+      name: 'Actions for people (2).csv',
       exact: true,
     }),
   ).toHaveCount(1);

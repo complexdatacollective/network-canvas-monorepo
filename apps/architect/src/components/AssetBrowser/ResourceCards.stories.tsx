@@ -13,9 +13,9 @@ import {
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import { ResourceClientProvider } from '@codaco/protocol-builder/resources/client';
-import InspectedResourceCard, {
-  type InspectedResourceCardProps,
-} from '@codaco/protocol-builder/resources/components/InspectedResourceCard';
+import ChosenResourceCard, {
+  type ChosenResourceCardProps,
+} from '@codaco/protocol-builder/resources/components/ChosenResourceCard';
 import ResourceChoiceCard from '@codaco/protocol-builder/resources/components/ResourceChoiceCard';
 import {
   createStoryHost,
@@ -26,7 +26,7 @@ import { cx } from '~/utils/cva';
 import AssetCard from './AssetCard';
 
 type AssetCardProps = ComponentProps<typeof AssetCard>;
-type Inspection = InspectedResourceCardProps['inspection'];
+type Descriptor = ChosenResourceCardProps['descriptor'];
 
 const noop = () => undefined;
 
@@ -96,6 +96,16 @@ const LIBRARY_CARDS: readonly Readonly<{
     },
   },
   {
+    state: 'Selected',
+    card: {
+      name: 'Rubber duck',
+      type: 'image',
+      source: 'rubberduck.jpg',
+      isUsed: true,
+      isCurrent: true,
+    },
+  },
+  {
     state: 'File missing',
     card: {
       name: 'Neighbourhood map',
@@ -114,146 +124,54 @@ const LIBRARY_CARDS: readonly Readonly<{
   },
 ];
 
-const inspectionOf = (
-  descriptor: Readonly<{
-    id: string;
-    kind: Inspection['descriptor']['kind'];
-    name: string;
-    status?: Inspection['descriptor']['status'];
-    source?: string;
-    byteLength?: number;
-  }>,
-  details: Omit<Inspection, 'descriptor'> = {},
-): Inspection => ({
-  descriptor: {
-    id: descriptor.id,
-    kind: descriptor.kind,
-    name: Redacted.make(descriptor.name),
-    status: descriptor.status ?? 'committed',
-    ...(descriptor.source !== undefined && {
-      source: Redacted.make(descriptor.source),
-    }),
-    ...(descriptor.byteLength !== undefined && {
-      byteLength: descriptor.byteLength,
-    }),
-  },
-  ...details,
+const descriptorOf = (
+  kind: Descriptor['kind'],
+  name: string,
+  status: Descriptor['status'] = 'committed',
+): Descriptor => ({
+  // Images show the one picture that the story's host stores.
+  id: kind === 'image' ? IMAGE_RESOURCE.id : `${kind}-1`,
+  kind,
+  name: Redacted.make(name),
+  status,
 });
 
-/** A card as the picker field of a stage draws it, with what it was told. */
+/** A card as the picker field of a stage draws it. */
 const PICKER_CARDS: readonly Readonly<{
   state: string;
   change: string;
-  card: InspectedResourceCardProps;
+  card: ChosenResourceCardProps;
 }>[] = [
-  {
-    state: 'Network data',
-    change: 'Change the data file',
-    card: {
-      inspection: inspectionOf(
-        { id: 'network-1', kind: 'network', name: 'class roster.csv' },
-        {
-          variableNames: Redacted.make([
-            'name',
-            'first_name',
-            'last_name',
-            'first_language',
-          ]),
-        },
-      ),
-    },
-  },
-  {
-    state: 'Network data, with counts and many attributes',
-    change: 'Change the data file',
-    card: {
-      inspection: inspectionOf(
-        {
-          id: 'network-1',
-          kind: 'network',
-          name: 'participants_from_the_second_wave_2026-11-30_final.csv',
-          byteLength: 48_200,
-        },
-        {
-          counts: { nodes: 312, edges: 48 },
-          variableNames: Redacted.make([
-            'name',
-            'first_name',
-            'last_name',
-            'first_language',
-            'age',
-            'neighbourhood',
-            'occupation',
-            'year_of_arrival',
-            'household_size',
-            'preferred_contact',
-          ]),
-        },
-      ),
-    },
-  },
   {
     state: 'Image',
     change: 'Change the image',
-    card: {
-      inspection: inspectionOf(
-        {
-          id: IMAGE_RESOURCE.id,
-          kind: 'image',
-          name: IMAGE_RESOURCE.name,
-          byteLength: 512_000,
-        },
-        { dimensions: { width: 1920, height: 1280 } },
-      ),
-    },
+    card: { descriptor: descriptorOf('image', IMAGE_RESOURCE.name) },
   },
   {
-    state: 'Image for the background of a canvas',
-    change: 'Change the image',
-    card: {
-      previewShape: 'canvas',
-      inspection: inspectionOf(
-        { id: IMAGE_RESOURCE.id, kind: 'image', name: IMAGE_RESOURCE.name },
-        { dimensions: { width: 1920, height: 1280 } },
-      ),
-    },
+    state: 'Network data',
+    change: 'Change the data file',
+    card: { descriptor: descriptorOf('network', 'class roster.csv') },
   },
   {
-    state: 'Audio',
+    state: 'Audio, with a long name',
     change: 'Change the audio file',
     card: {
-      inspection: inspectionOf(
-        { id: 'audio-1', kind: 'audio', name: 'Spoken instructions' },
-        { durationSeconds: 14 },
+      descriptor: descriptorOf(
+        'audio',
+        'spoken_instructions_for_the_second_wave_2026-11-30_final.mp3',
       ),
     },
   },
   {
     state: 'API key',
     change: 'Change the API key',
-    card: {
-      inspection: inspectionOf({
-        id: 'apikey-1',
-        kind: 'apikey',
-        name: 'Mapbox token',
-      }),
-    },
+    card: { descriptor: descriptorOf('apikey', 'Mapbox token') },
   },
   {
     state: 'Imported since the stage was opened',
     change: 'Change the image',
     card: {
-      inspection: inspectionOf(
-        {
-          id: IMAGE_RESOURCE.id,
-          kind: 'image',
-          name: 'Skyline',
-          status: 'staged',
-          source: 'skyline.svg',
-          byteLength: 2_400,
-        },
-        { dimensions: { width: 240, height: 160 } },
-      ),
+      descriptor: descriptorOf('image', 'Skyline', 'staged'),
       actions: (
         <Button size="sm" color="destructive">
           Discard this resource
@@ -298,46 +216,25 @@ const CHOICES: readonly Readonly<{
   state: string;
   current?: boolean;
   disabled?: boolean;
-  descriptor: Inspection['descriptor'];
+  descriptor: Descriptor;
 }>[] = [
   {
     state: 'Already chosen',
     current: true,
-    descriptor: inspectionOf({
-      id: IMAGE_RESOURCE.id,
-      kind: 'image',
-      name: IMAGE_RESOURCE.name,
-      byteLength: 512_000,
-    }).descriptor,
+    descriptor: descriptorOf('image', IMAGE_RESOURCE.name),
   },
   {
     state: 'Network data',
-    descriptor: inspectionOf({
-      id: 'network-1',
-      kind: 'network',
-      name: 'class roster.csv',
-      byteLength: 48_200,
-    }).descriptor,
+    descriptor: descriptorOf('network', 'class roster.csv'),
   },
   {
     state: 'Imported since the stage was opened',
-    descriptor: inspectionOf({
-      id: IMAGE_RESOURCE.id,
-      kind: 'image',
-      name: 'Skyline',
-      status: 'staged',
-      source: 'skyline.svg',
-      byteLength: 2_400,
-    }).descriptor,
+    descriptor: descriptorOf('image', 'Skyline', 'staged'),
   },
   {
     state: 'Not available',
     disabled: true,
-    descriptor: inspectionOf({
-      id: 'audio-1',
-      kind: 'audio',
-      name: 'Spoken instructions',
-    }).descriptor,
+    descriptor: descriptorOf('image', 'Study logo'),
   },
 ];
 
@@ -387,7 +284,7 @@ const PickerCards = () => {
                       'flex w-full min-w-0 flex-col items-start overflow-visible whitespace-normal',
                     )}
                   >
-                    <InspectedResourceCard {...card} />
+                    <ChosenResourceCard {...card} />
                   </div>
                   <Button color="primary" icon={<Plus aria-hidden="true" />}>
                     {change}

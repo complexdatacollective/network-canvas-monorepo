@@ -63,7 +63,7 @@
     "./naming/useStageName": "./src/naming/useStageName.ts",
     "./ProtocolBuilder": "./src/ProtocolBuilder.tsx",
     "./resources/client": "./src/resources/client.tsx",
-    "./resources/components/InspectedResourceCard": "./src/resources/components/InspectedResourceCard.tsx",
+    "./resources/components/ChosenResourceCard": "./src/resources/components/ChosenResourceCard.tsx",
     "./resources/components/ResourceCard": "./src/resources/components/ResourceCard.tsx",
     "./resources/components/ResourceChoiceCard": "./src/resources/components/ResourceChoiceCard.tsx",
     "./resources/components/ResourcePictureFrame": "./src/resources/components/ResourcePictureFrame.tsx",

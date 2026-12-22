@@ -14,10 +14,8 @@ import {
   type IntlShape,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
-import type { BadgeColor } from '@codaco/fresco-ui/Badge';
 import { type AssetBlockKind, isAssetBlockKind } from '@codaco/shared-consts';
 
-import { byteLengthMessage } from '../resourceMessages.ts';
 import type { ResourceContentKind, ResourceKind } from '../types.ts';
 
 /**
@@ -187,37 +185,37 @@ const kindMessages = defineMessages({
     id: 'protocolBuilder.resourceKinds.apikeyLabel',
     defaultMessage: 'API key',
     description:
-      'Name of the resource type that holds a map provider’s API key. Shown as a badge beside a resource in a protocol’s resource list.',
+      'Name of the resource type that holds a map provider’s API key. Shown under the name of a resource in a protocol’s resource list.',
   },
   audio: {
     id: 'protocolBuilder.resourceKinds.audioLabel',
     defaultMessage: 'Audio',
     description:
-      'Name of the resource type that holds an audio recording. Shown as a badge beside a resource in a protocol’s resource list.',
+      'Name of the resource type that holds an audio recording. Shown under the name of a resource in a protocol’s resource list.',
   },
   geojson: {
     id: 'protocolBuilder.resourceKinds.geojsonLabel',
     defaultMessage: 'Map layer',
     description:
-      'Name of the resource type that holds a GeoJSON map layer. Shown as a badge beside a resource in a protocol’s resource list.',
+      'Name of the resource type that holds a GeoJSON map layer. Shown under the name of a resource in a protocol’s resource list.',
   },
   image: {
     id: 'protocolBuilder.resourceKinds.imageLabel',
     defaultMessage: 'Image',
     description:
-      'Name of the resource type that holds a picture. Shown as a badge beside a resource in a protocol’s resource list.',
+      'Name of the resource type that holds a picture. Shown under the name of a resource in a protocol’s resource list.',
   },
   network: {
     id: 'protocolBuilder.resourceKinds.networkLabel',
     defaultMessage: 'Network data',
     description:
-      'Name of the resource type that holds imported participant data — a roster of people and the ties between them, in the network-research sense. Shown as a badge beside a resource in a protocol’s resource list.',
+      'Name of the resource type that holds imported participant data — a roster of people and the ties between them, in the network-research sense. Shown under the name of a resource in a protocol’s resource list.',
   },
   video: {
     id: 'protocolBuilder.resourceKinds.videoLabel',
     defaultMessage: 'Video',
     description:
-      'Name of the resource type that holds a video. Shown as a badge beside a resource in a protocol’s resource list.',
+      'Name of the resource type that holds a video. Shown under the name of a resource in a protocol’s resource list.',
   },
 });
 
@@ -226,13 +224,7 @@ const statusMessages = defineMessages({
     id: 'protocolBuilder.resourceKinds.stagedStatus',
     defaultMessage: 'Imported, not yet saved',
     description:
-      'Badge on a resource the researcher imported while this stage was open, which the protocol will only hold once the stage (one step of an interview) is saved.',
-  },
-  committed: {
-    id: 'protocolBuilder.resourceKinds.committedStatus',
-    defaultMessage: 'Saved in this protocol',
-    description:
-      'Badge on a resource the protocol already contains, as opposed to one imported but not yet saved.',
+      'Shown after the type of a resource that the researcher imported while this stage was open, which the protocol will only hold once the stage (one step of an interview) is saved.',
   },
 });
 
@@ -240,25 +232,28 @@ export function resourceKindLabel(kind: ResourceKind, intl: IntlShape): string {
   return intl.formatMessage(kindMessages[kind]);
 }
 
+/** What to say of a resource's status: nothing once the protocol contains it. */
 export function resourceStatusLabel(
   status: 'committed' | 'staged',
   intl: IntlShape,
-): string {
-  return intl.formatMessage(statusMessages[status]);
+): string | undefined {
+  return status === 'staged'
+    ? intl.formatMessage(statusMessages.staged)
+    : undefined;
 }
 
 /**
- * The colour each resource type is badged in, and the mark that stands in for
- * a resource with nothing to show, wherever a researcher meets one.
+ * The ground of each resource type's mark, which stands in for a resource with
+ * nothing to show, wherever a researcher meets one.
  */
-export const RESOURCE_KIND_BADGE_COLORS = Object.freeze({
-  image: 'sea-green',
-  video: 'slate-blue',
-  audio: 'neon-coral',
-  network: 'cerulean-blue',
-  apikey: 'mustard',
-  geojson: 'sea-serpent',
-}) satisfies Readonly<Record<ResourceKind, BadgeColor>>;
+export const RESOURCE_KIND_FIELD_COLORS = Object.freeze({
+  image: 'bg-sea-green/20',
+  video: 'bg-slate-blue/20',
+  audio: 'bg-neon-coral/20',
+  network: 'bg-cerulean-blue/20',
+  apikey: 'bg-mustard/25',
+  geojson: 'bg-sea-serpent/20',
+}) satisfies Readonly<Record<ResourceKind, string>>;
 
 export const RESOURCE_KIND_ICONS = Object.freeze({
   image: FileImage,
@@ -642,10 +637,4 @@ export function unsupportedResourceKindMessage(
       })),
     },
   });
-}
-
-/** Human-readable size for a resource's stored content. */
-export function formatByteLength(byteLength: number, intl: IntlShape): string {
-  const { message, values } = byteLengthMessage(byteLength);
-  return intl.formatMessage(message, values);
 }

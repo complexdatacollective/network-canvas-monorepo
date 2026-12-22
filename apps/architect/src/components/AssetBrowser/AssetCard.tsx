@@ -1,16 +1,16 @@
-import { Download, Eye, Trash2, Upload } from 'lucide-react';
-import {
-  type MouseEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { Download, Ellipsis, Eye, Trash2, Upload } from 'lucide-react';
+import { type SyntheticEvent, useEffect, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@codaco/fresco-ui/DropdownMenu';
 import ResourceCard, {
   type ResourceCardProps,
 } from '@codaco/protocol-builder/resources/components/ResourceCard';
@@ -24,44 +24,37 @@ const messages = defineMessages({
     id: 'architect.assetBrowser.assetCard.previewResource',
     defaultMessage: 'Preview resource',
     description:
-      'Tooltip of the icon button on a resource card that opens a preview of the resource. Preview here is a verb.',
+      'Item in the menu of a resource card that opens a preview of the resource. Preview here is a verb.',
   },
   downloadResource: {
     id: 'architect.assetBrowser.assetCard.downloadResource',
     defaultMessage: 'Download resource',
     description:
-      'Tooltip of the icon button on a resource card that downloads the resource file. Download here is a verb.',
-  },
-  thisResourceIsInUseBy: {
-    id: 'architect.assetBrowser.assetCard.thisResourceIsInUseBy',
-    defaultMessage:
-      'This resource is in use by the protocol and cannot be deleted',
-    description:
-      'Tooltip of the delete button on a resource card when the resource is used by a stage in the protocol and therefore cannot be deleted.',
+      'Item in the menu of a resource card that downloads the resource file. Download here is a verb.',
   },
   deleteResource: {
     id: 'architect.assetBrowser.assetCard.deleteResource',
     defaultMessage: 'Delete resource',
     description:
-      'Tooltip of the icon button on a resource card that deletes the resource. Delete here is a verb.',
+      'Item in the menu of a resource card that deletes the resource. Delete here is a verb.',
   },
   unused: {
     id: 'architect.assetBrowser.assetCard.unused',
     defaultMessage: 'Unused',
     description:
-      'Badge on a resource card showing that no stage in the protocol uses this resource.',
+      'Shown after the type of a resource on its card. It means that no stage in the protocol uses this resource.',
   },
   missing: {
     id: 'architect.assetBrowser.assetCard.missing',
     defaultMessage: 'File missing',
     description:
-      'Badge on a resource card showing that the protocol lists this resource but its file is not stored, because the imported protocol file did not contain it.',
+      'Shown after the type of a resource on its card. It means that the protocol lists this resource but its file is not stored, because the imported protocol file did not contain it.',
   },
   replaceResource: {
     id: 'architect.assetBrowser.assetCard.replaceResource',
     defaultMessage: 'Add the missing file',
     description:
-      'Tooltip of the icon button on a resource card that opens a file picker so the researcher can supply the file missing for this resource.',
+      'Item in the menu of a resource card that opens a file picker so the researcher can supply the file missing for this resource.',
   },
 });
 
@@ -174,7 +167,7 @@ const useAssetPreviewUrl = (
   return loaded.url;
 };
 
-const stopCardSelection = (event: MouseEvent) => {
+const stopCardSelection = (event: SyntheticEvent) => {
   event.stopPropagation();
 };
 
@@ -197,7 +190,7 @@ const AssetPreview = ({
         <img
           src={previewUrl}
           alt={name}
-          className="col-start-1 row-start-1 max-h-40 w-full object-contain object-center"
+          className="absolute inset-0 size-full object-contain"
           draggable={false}
         />
       </ResourcePictureFrame>
@@ -211,7 +204,7 @@ const AssetPreview = ({
           src={previewUrl}
           aria-label={`${name} video preview`}
           lang="en"
-          className="col-start-1 row-start-1 max-h-40 w-full object-contain object-center"
+          className="absolute inset-0 size-full object-contain"
           muted
           playsInline
           disablePictureInPicture
@@ -245,138 +238,83 @@ const AssetCard = ({
     : isUsed
       ? undefined
       : messages.unused;
-  const handleDelete = useCallback(
-    (event: MouseEvent) => {
-      event.stopPropagation();
-      onDelete?.(id, isUsed);
+  const actions = [
+    isUnresolved &&
+      onReplace && {
+        key: 'replace',
+        label: messages.replaceResource,
+        icon: <Upload />,
+        onClick: () => onReplace(id),
+        disabled: readOnly,
+      },
+    !isUnresolved &&
+      onPreview && {
+        key: 'preview',
+        label: messages.previewResource,
+        icon: <Eye />,
+        onClick: () => onPreview(id),
+      },
+    !isUnresolved &&
+      onDownload && {
+        key: 'download',
+        label: messages.downloadResource,
+        icon: <Download />,
+        onClick: () => onDownload(id),
+      },
+    // Offered for a resource in use too: the library then says why it cannot
+    // be deleted.
+    onDelete && {
+      key: 'delete',
+      label: messages.deleteResource,
+      icon: <Trash2 />,
+      onClick: () => onDelete(id, isUsed),
+      disabled: readOnly,
     },
-    [id, isUsed, onDelete],
-  );
-
-  const handlePreview = useCallback(
-    (event: MouseEvent) => {
-      event.stopPropagation();
-      onPreview?.(id);
-    },
-    [id, onPreview],
-  );
-
-  const handleDownload = useCallback(
-    (event: MouseEvent) => {
-      event.stopPropagation();
-      onDownload?.(id);
-    },
-    [id, onDownload],
-  );
-
-  const handleReplace = useCallback(
-    (event: MouseEvent) => {
-      event.stopPropagation();
-      onReplace?.(id);
-    },
-    [id, onReplace],
-  );
-
-  const actions = useMemo(
-    () => [
-      isUnresolved && onReplace && (
-        <IconButton
-          key="replace"
-          icon={<Upload />}
-          aria-label={`Add the file for ${name}`}
-          title={intl.formatMessage(messages.replaceResource)}
-          color="primary"
-          variant="text"
-          size="sm"
-          onClick={handleReplace}
-          onMouseDown={stopCardSelection}
-          disabled={readOnly}
-        />
-      ),
-      !isUnresolved && onPreview && (
-        <IconButton
-          key="preview"
-          icon={<Eye />}
-          aria-label={`Preview ${name}`}
-          title={intl.formatMessage(messages.previewResource)}
-          color="info"
-          variant="text"
-          size="sm"
-          onClick={handlePreview}
-          onMouseDown={stopCardSelection}
-        />
-      ),
-      !isUnresolved && onDownload && (
-        <IconButton
-          key="download"
-          icon={<Download />}
-          aria-label={`Download ${name}`}
-          title={intl.formatMessage(messages.downloadResource)}
-          color="success"
-          variant="text"
-          size="sm"
-          onClick={handleDownload}
-          onMouseDown={stopCardSelection}
-        />
-      ),
-      onDelete && (
-        <IconButton
-          key="delete"
-          icon={<Trash2 />}
-          aria-label={
-            isUsed
-              ? `${name} is in use and cannot be deleted`
-              : `Delete ${name}`
-          }
-          title={
-            isUsed
-              ? intl.formatMessage(messages.thisResourceIsInUseBy)
-              : intl.formatMessage(messages.deleteResource)
-          }
-          color="destructive"
-          variant="text"
-          size="sm"
-          onClick={handleDelete}
-          onMouseDown={stopCardSelection}
-          disabled={readOnly}
-        />
-      ),
-    ],
-    [
-      handleDelete,
-      handleDownload,
-      handlePreview,
-      handleReplace,
-      isUnresolved,
-      isUsed,
-      name,
-      onDelete,
-      onDownload,
-      onPreview,
-      onReplace,
-      intl,
-      readOnly,
-    ],
-  );
+  ].filter((action) => action !== false && action !== null);
 
   return (
     <ResourceCard
+      size="full"
       kind={type}
       name={name}
       picture={<AssetPreview id={id} name={name} source={source} type={type} />}
-      {...(problem !== undefined && {
-        status: { label: intl.formatMessage(problem), tone: 'destructive' },
-      })}
+      {...(problem !== undefined && { status: intl.formatMessage(problem) })}
+      statusIsProblem={isUnresolved}
       current={isCurrent}
       // The list keeps no selection of its own: a card is chosen through
       // `onSelect`, so the resource already chosen is the selected option.
       itemProps={{ ...itemProps, 'aria-selected': isCurrent }}
-      className="h-80"
       actions={
-        actions.some(Boolean) && (
-          <div className="flex justify-end gap-1 opacity-70 transition-opacity group-focus-within/resource:opacity-100 group-hover/resource:opacity-100">
-            {actions}
-          </div>
+        actions.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              // The card itself is chosen by a click or a key press, so the
+              // button keeps its own from reaching it.
+              onClick={stopCardSelection}
+              onMouseDown={stopCardSelection}
+              onKeyDown={stopCardSelection}
+              render={
+                <IconButton
+                  icon={<Ellipsis />}
+                  aria-label={`Actions for ${name}`}
+                  variant="text"
+                  size="sm"
+                />
+              }
+            />
+            <DropdownMenuContent align="end">
+              {actions.map(({ key, label, icon, onClick, disabled }) => (
+                <DropdownMenuItem
+                  key={key}
+                  icon={icon}
+                  onClick={onClick}
+                  disabled={disabled}
+                >
+                  {intl.formatMessage(label)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )
       }
     />

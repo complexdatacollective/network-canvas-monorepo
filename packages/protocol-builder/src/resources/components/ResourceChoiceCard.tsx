@@ -4,9 +4,8 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 
 import type { ResourceDescriptor } from '../types.ts';
 import ResourceCard from './ResourceCard.tsx';
-import ResourceDetails from './ResourceDetails.tsx';
 import { resourceStatusLabel } from './resourceKinds.ts';
-import ResourcePreviewBand from './ResourcePreviewBand.tsx';
+import ResourceThumbnail from './ResourceThumbnail.tsx';
 
 export type ResourceChoiceCardProps = Readonly<{
   descriptor: ResourceDescriptor;
@@ -26,16 +25,14 @@ export default function ResourceChoiceCard({
 
   return (
     <ResourceCard
+      size="compact"
       kind={descriptor.kind}
       name={Redacted.value(descriptor.name)}
-      status={{ label: resourceStatusLabel(descriptor.status, intl) }}
-      picture={<ResourcePreviewBand descriptor={descriptor} presentational />}
+      status={resourceStatusLabel(descriptor.status, intl)}
+      picture={<ResourceThumbnail descriptor={descriptor} shape="row" />}
       current={current}
       onSelect={() => onSelect(descriptor)}
       disabled={disabled}
-      className="h-full"
-    >
-      <ResourceDetails inspection={{ descriptor }} />
-    </ResourceCard>
+    />
   );
 }

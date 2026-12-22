@@ -351,7 +351,7 @@ export function ResourceBrowserBody({
               'grid',
               compact
                 ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))] gap-3'
-                : 'grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4',
+                : 'grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3',
             )}
           >
             {offered.map((descriptor) => (

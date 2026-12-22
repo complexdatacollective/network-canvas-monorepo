@@ -2,4 +2,4 @@
 '@codaco/architect': patch
 ---
 
-The Resource Library, fields that choose a resource and the resource browser now all show a resource on the same card, with the same name for each type of resource.
+Resources have a new card, used in the Resource Library, in fields that choose a resource and in the resource browser. In the library, the picture takes up most of the card, and a menu contains the actions to preview, download and delete the resource. In fields and in the resource browser, the card is a single row.

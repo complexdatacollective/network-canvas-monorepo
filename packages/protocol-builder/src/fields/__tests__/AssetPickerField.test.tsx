@@ -117,17 +117,6 @@ function imageField() {
   );
 }
 
-function rosterField() {
-  return (
-    <Field
-      component={AssetPickerField}
-      name="dataSource"
-      label="Roster"
-      kind="network"
-    />
-  );
-}
-
 /**
  * The in-memory host, counting the calls a test needs to be able to count.
  *
@@ -190,7 +179,7 @@ describe('AssetPickerField', () => {
     // reference to a resource.
     await waitFor(() => expect(fieldValue('backgroundImage')).toBe('image-1'));
     expect(
-      await screen.findByRole('img', { name: 'Neighbourhood photo' }),
+      await screen.findByRole('heading', { name: 'Neighbourhood photo' }),
     ).toBeVisible();
   });
 
@@ -376,62 +365,6 @@ describe('AssetPickerField', () => {
       ),
     ).toBeVisible();
     expect(fieldValue('backgroundImage')).toBeUndefined();
-  });
-
-  it('summarises an imported data file from what the host inspected', async () => {
-    const user = userEvent.setup();
-    const { fieldValue } = renderResourceEditor({
-      // A host that reads what it was given, which is what `inspect` is for:
-      // the counts and attribute names a researcher picks a roster on are the
-      // host's to know, and this control shows whatever it is told.
-      adapter: (host) =>
-        withResourceProcedures(host, {
-          inspect: async (input) => {
-            const inspected = await host.adapter.rpcCall(
-              'ResourcesInspect',
-              input,
-            );
-            if (
-              inspected.status !== 'ok' ||
-              inspected.data.descriptor.kind !== 'network'
-            ) {
-              return inspected;
-            }
-            return {
-              status: 'ok' as const,
-              data: {
-                ...inspected.data,
-                counts: { nodes: 2, edges: 1 },
-                variableNames: Redacted.make(['age', 'name']),
-              },
-            };
-          },
-        }),
-      children: rosterField(),
-    });
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Select a data file' }),
-    );
-    await user.upload(
-      await screen.findByLabelText('Choose a file from your computer'),
-      new File([ROSTER], 'community.json', { type: 'application/json' }),
-    );
-
-    await waitFor(() =>
-      expect(fieldValue('dataSource')).toBe('staged-resource-1'),
-    );
-    // The counts and attribute names a researcher picks a roster on, from
-    // `inspect` rather than from anything the editor parsed itself.
-    const nodes = await screen.findByText('Nodes');
-    expect(nodes.nextElementSibling).toHaveTextContent('2');
-    expect(screen.getByText('Edges').nextElementSibling).toHaveTextContent('1');
-    // Each name a researcher's file supplied reads in its own direction.
-    const attributes = screen.getByText('age', {
-      selector: 'bdi',
-    }).parentElement;
-    expect(attributes).toHaveTextContent('age, name');
-    expect(attributes).toBeVisible();
   });
 
   it('uses the interview network without asking the host for a resource', async () => {
@@ -625,7 +558,7 @@ describe('AssetPickerField', () => {
    * The name a committed resource's bytes are filed under is the host's, not
    * the researcher's: it is worked out from the content so that two files
    * imported under one filename stay two assets. So it is never shown, and
-   * what the summary says about a saved resource is what the protocol calls
+   * what the card says about a saved resource is what the protocol calls
    * it.
    */
   it('never shows the name a committed resource’s bytes are filed under', async () => {
@@ -635,16 +568,14 @@ describe('AssetPickerField', () => {
       children: imageField(),
     });
 
-    // The summary is on screen: the heading names the resource, and the size
-    // read out of the bytes is a detail row only an inspection can supply.
+    // The card is on screen: the heading names the resource, and its type is
+    // under it.
     expect(await screen.findByText('Neighbourhood photo')).toBeVisible();
-    expect(await screen.findByText('Size')).toBeVisible();
-    // And nothing under it is the digest, nor the label that would introduce
-    // one as the file the researcher chose.
+    expect(await screen.findByText('Image')).toBeVisible();
+    // And nothing under it is the digest.
     expect(document.body.textContent ?? '').not.toContain(
       filedUnder('a', '.png'),
     );
-    expect(screen.queryByText('File')).not.toBeInTheDocument();
   });
 
   it('reports a resource the protocol no longer holds', async () => {

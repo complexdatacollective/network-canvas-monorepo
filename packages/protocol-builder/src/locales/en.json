@@ -7809,7 +7809,7 @@
   },
   "protocolBuilder.resourceKinds.apikeyLabel": {
     "defaultMessage": "API key",
-    "description": "Name of the resource type that holds a map provider’s API key. Shown as a badge beside a resource in a protocol’s resource list."
+    "description": "Name of the resource type that holds a map provider’s API key. Shown under the name of a resource in a protocol’s resource list."
   },
   "protocolBuilder.resourceKinds.apikeySelectAction": {
     "defaultMessage": "Select an API key",
@@ -7833,7 +7833,7 @@
   },
   "protocolBuilder.resourceKinds.audioLabel": {
     "defaultMessage": "Audio",
-    "description": "Name of the resource type that holds an audio recording. Shown as a badge beside a resource in a protocol’s resource list."
+    "description": "Name of the resource type that holds an audio recording. Shown under the name of a resource in a protocol’s resource list."
   },
   "protocolBuilder.resourceKinds.audioSelectAction": {
     "defaultMessage": "Select an audio file",
@@ -7850,10 +7850,6 @@
   "protocolBuilder.resourceKinds.byteLengthMegabytes": {
     "defaultMessage": "{size, number, ::.0} MB",
     "description": "A resource’s stored size in megabytes, always to one decimal place. size is that already-rounded number; MB is the unit symbol."
-  },
-  "protocolBuilder.resourceKinds.committedStatus": {
-    "defaultMessage": "Saved in this protocol",
-    "description": "Badge on a resource the protocol already contains, as opposed to one imported but not yet saved."
   },
   "protocolBuilder.resourceKinds.fileBrowserDescription": {
     "defaultMessage": "Import a file, or choose a resource already stored in this protocol.",
@@ -7893,7 +7889,7 @@
   },
   "protocolBuilder.resourceKinds.geojsonLabel": {
     "defaultMessage": "Map layer",
-    "description": "Name of the resource type that holds a GeoJSON map layer. Shown as a badge beside a resource in a protocol’s resource list."
+    "description": "Name of the resource type that holds a GeoJSON map layer. Shown under the name of a resource in a protocol’s resource list."
   },
   "protocolBuilder.resourceKinds.geojsonSelectAction": {
     "defaultMessage": "Select a map layer",
@@ -7917,7 +7913,7 @@
   },
   "protocolBuilder.resourceKinds.imageLabel": {
     "defaultMessage": "Image",
-    "description": "Name of the resource type that holds a picture. Shown as a badge beside a resource in a protocol’s resource list."
+    "description": "Name of the resource type that holds a picture. Shown under the name of a resource in a protocol’s resource list."
   },
   "protocolBuilder.resourceKinds.imageSelectAction": {
     "defaultMessage": "Select an image",
@@ -7941,7 +7937,7 @@
   },
   "protocolBuilder.resourceKinds.networkLabel": {
     "defaultMessage": "Network data",
-    "description": "Name of the resource type that holds imported participant data — a roster of people and the ties between them, in the network-research sense. Shown as a badge beside a resource in a protocol’s resource list."
+    "description": "Name of the resource type that holds imported participant data — a roster of people and the ties between them, in the network-research sense. Shown under the name of a resource in a protocol’s resource list."
   },
   "protocolBuilder.resourceKinds.networkSelectAction": {
     "defaultMessage": "Select a data file",
@@ -7973,7 +7969,7 @@
   },
   "protocolBuilder.resourceKinds.stagedStatus": {
     "defaultMessage": "Imported, not yet saved",
-    "description": "Badge on a resource the researcher imported while this stage was open, which the protocol will only hold once the stage (one step of an interview) is saved."
+    "description": "Shown after the type of a resource that the researcher imported while this stage was open, which the protocol will only hold once the stage (one step of an interview) is saved."
   },
   "protocolBuilder.resourceKinds.unsupportedFile": {
     "defaultMessage": "That file cannot be imported here. Supported file types are: {types}.",
@@ -8001,7 +7997,7 @@
   },
   "protocolBuilder.resourceKinds.videoLabel": {
     "defaultMessage": "Video",
-    "description": "Name of the resource type that holds a video. Shown as a badge beside a resource in a protocol’s resource list."
+    "description": "Name of the resource type that holds a video. Shown under the name of a resource in a protocol’s resource list."
   },
   "protocolBuilder.resourceKinds.videoSelectAction": {
     "defaultMessage": "Select a video",
@@ -8086,42 +8082,6 @@
   "protocolBuilder.resourceSecret.waitingForNames": {
     "defaultMessage": "Waiting for the keys this protocol already has, so this one can be checked against them.",
     "description": "Why the button that adds an API key is not usable yet. One whole sentence about what the researcher is waiting for: a disabled button with no reason beside it reads as a broken one."
-  },
-  "protocolBuilder.resourceSummary.attributesTerm": {
-    "defaultMessage": "Attributes",
-    "description": "Label beside the attribute names an imported roster carries — the data fields the interview will read from it."
-  },
-  "protocolBuilder.resourceSummary.dimensions": {
-    "defaultMessage": "{width} × {height} pixels",
-    "description": "The pixel size of an image a researcher imported. width and height are exact pixel counts, so they are not grouped."
-  },
-  "protocolBuilder.resourceSummary.dimensionsTerm": {
-    "defaultMessage": "Dimensions",
-    "description": "Label beside the pixel width and height of an image."
-  },
-  "protocolBuilder.resourceSummary.duration": {
-    "defaultMessage": "{seconds, plural, one {# second} other {# seconds}}",
-    "description": "How long an imported audio or video resource plays for, rounded to whole seconds."
-  },
-  "protocolBuilder.resourceSummary.durationTerm": {
-    "defaultMessage": "Duration",
-    "description": "Label beside how long an audio or video resource plays for."
-  },
-  "protocolBuilder.resourceSummary.edgesTerm": {
-    "defaultMessage": "Edges",
-    "description": "Label beside how many edges an imported roster holds. \"Edge\" is the network-research term for a tie between two people or entities."
-  },
-  "protocolBuilder.resourceSummary.fileTerm": {
-    "defaultMessage": "File",
-    "description": "Label beside the original filename of a file a researcher has just imported into their protocol and not yet saved."
-  },
-  "protocolBuilder.resourceSummary.nodesTerm": {
-    "defaultMessage": "Nodes",
-    "description": "Label beside how many nodes an imported roster holds. \"Node\" is the network-research term for one person or entity in the data."
-  },
-  "protocolBuilder.resourceSummary.sizeTerm": {
-    "defaultMessage": "Size",
-    "description": "Label beside how much storage a resource takes, shown as a rounded size such as \"1.5 KB\"."
   },
   "protocolBuilder.resourceUpload.chooseFile": {
     "defaultMessage": "Choose a file from your computer",

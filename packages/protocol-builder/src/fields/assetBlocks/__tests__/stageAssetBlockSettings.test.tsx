@@ -118,11 +118,10 @@ describe('the settings of a file block in a stage editor', () => {
     expect(
       await settings.findByRole('heading', { name: 'Neighbourhood photo' }),
     ).toBeInTheDocument();
-    // No band for a picture of the file (`ResourcePreviewBand` draws its
-    // thumbnail band at least `min-h-40` tall), and no card of its own
-    // (`Surface` as an article) inside the frame of the field.
-    expect(dialog.querySelector('.min-h-40')).toBeNull();
-    expect(dialog.querySelector('article')).toBeNull();
+    // No picture of the file, and no mark for its type in place of one: the
+    // file itself is beside these settings.
+    expect(dialog.querySelector('img')).toBeNull();
+    expect(dialog.querySelector('.lucide-file-image')).toBeNull();
     expect(
       settings.getByRole('button', { name: 'Change the image' }),
     ).toBeInTheDocument();

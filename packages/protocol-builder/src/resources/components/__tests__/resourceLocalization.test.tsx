@@ -11,11 +11,11 @@ import AssetPickerField from '../../../fields/AssetPickerField.tsx';
 import { protocolBuilderCatalogLoaders } from '../../../locales/catalogs.ts';
 import { esIntl } from '../../../testing/i18n.ts';
 import type {
+  ResourceDescriptor,
   ResourceGatewayFailure,
-  ResourceInspection,
   ResourceResult,
 } from '../../types.ts';
-import InspectedResourceCard from '../InspectedResourceCard.tsx';
+import ChosenResourceCard from '../ChosenResourceCard.tsx';
 import ResourceFailureNotice from '../ResourceFailureNotice.tsx';
 import ResourceUploadControl from '../ResourceUploadControl.tsx';
 import {
@@ -48,18 +48,14 @@ function inSpanish(children: ReactNode) {
   );
 }
 
-const IMAGE_INSPECTION: ResourceInspection = Object.freeze({
-  descriptor: Object.freeze({
-    id: 'staged-image',
-    kind: 'image' as const,
-    name: Redacted.make('Skyline'),
-    status: 'staged' as const,
-    source: Redacted.make('skyline.png'),
-    byteLength: 2048,
-    contentType: 'image/png',
-  }),
-  dimensions: Object.freeze({ width: 800, height: 600 }),
-  durationSeconds: 1,
+const IMAGE: ResourceDescriptor = Object.freeze({
+  id: 'staged-image',
+  kind: 'image' as const,
+  name: Redacted.make('Skyline'),
+  status: 'staged' as const,
+  source: Redacted.make('skyline.png'),
+  byteLength: 2048,
+  contentType: 'image/png',
 });
 
 const IMAGE_SEED: CommittedResource = {
@@ -94,39 +90,15 @@ function ImagePicker() {
 }
 
 describe('resource surfaces in a reader’s own language', () => {
-  it('renders a resource summary in Spanish, numbers and plurals included', () => {
+  it('renders the card of a chosen resource in Spanish', () => {
     render(
-      inSpanish(
-        <InspectedResourceCard
-          showPreview={false}
-          inspection={IMAGE_INSPECTION}
-        />,
-      ),
+      inSpanish(<ChosenResourceCard showPreview={false} descriptor={IMAGE} />),
     );
 
-    // The kind and status badges come from the record in `resourceKinds`,
-    // which the picker, the browser and this summary all read.
+    // The type and status come from the record in `resourceKinds`, which the
+    // picker and the browser both read.
     expect(screen.getByText('Imagen')).toBeVisible();
     expect(screen.getByText('Importado, aún sin guardar')).toBeVisible();
-    expect(screen.getByText('Tamaño')).toBeVisible();
-
-    // A rounded size is a formatted number, so its decimal separator is the
-    // reader's: 2.0 KB in English, 2,0 KB here. Built with the locale's own
-    // formatter rather than written out, so this asserts that the size went
-    // through ICU rather than restating what CLDR says about Spanish.
-    expect(
-      screen.getByText(
-        `${esIntl.formatNumber(2, {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1,
-        })} KB`,
-      ),
-    ).toBeVisible();
-
-    // The English template said "1 seconds" for every duration; the plural
-    // categories are the locale's, and Spanish agrees with English about one.
-    expect(screen.getByText('1 segundo')).toBeVisible();
-    expect(screen.getByText('800 × 600 píxeles')).toBeVisible();
   });
 
   it('renders an import control and its refusal in Spanish', async () => {
@@ -244,43 +216,6 @@ describe('resource surfaces in a reader’s own language', () => {
     expect(
       await screen.findByText('Neighbourhood photo is now selected.'),
     ).toHaveAttribute('lang', 'en');
-  });
-});
-
-/**
- * The one place the English wording genuinely moved. The template read
- * `${Math.round(durationSeconds)} seconds` and so said "1 seconds"; ICU picks
- * the category, and English has a singular. Asserted here because nothing else
- * in the suite rendered a duration at all, so the change would otherwise have
- * no oracle in either language.
- */
-describe('a duration in English', () => {
-  it('agrees with itself about one', () => {
-    const { rerender } = render(
-      <InspectedResourceCard
-        showPreview={false}
-        inspection={{ ...IMAGE_INSPECTION, durationSeconds: 1 }}
-      />,
-    );
-    expect(screen.getByText('1 second')).toBeVisible();
-
-    rerender(
-      <InspectedResourceCard
-        showPreview={false}
-        inspection={{ ...IMAGE_INSPECTION, durationSeconds: 5.4 }}
-      />,
-    );
-    expect(screen.getByText('5 seconds')).toBeVisible();
-  });
-
-  it('rounds a size to one decimal place, as it always did', () => {
-    render(
-      <InspectedResourceCard
-        showPreview={false}
-        inspection={IMAGE_INSPECTION}
-      />,
-    );
-    expect(screen.getByText('2.0 KB')).toBeVisible();
   });
 });
 

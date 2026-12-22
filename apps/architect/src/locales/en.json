@@ -141,31 +141,27 @@
   },
   "architect.assetBrowser.assetCard.deleteResource": {
     "defaultMessage": "Delete resource",
-    "description": "Tooltip of the icon button on a resource card that deletes the resource. Delete here is a verb."
+    "description": "Item in the menu of a resource card that deletes the resource. Delete here is a verb."
   },
   "architect.assetBrowser.assetCard.downloadResource": {
     "defaultMessage": "Download resource",
-    "description": "Tooltip of the icon button on a resource card that downloads the resource file. Download here is a verb."
+    "description": "Item in the menu of a resource card that downloads the resource file. Download here is a verb."
   },
   "architect.assetBrowser.assetCard.missing": {
     "defaultMessage": "File missing",
-    "description": "Badge on a resource card showing that the protocol lists this resource but its file is not stored, because the imported protocol file did not contain it."
+    "description": "Shown after the type of a resource on its card. It means that the protocol lists this resource but its file is not stored, because the imported protocol file did not contain it."
   },
   "architect.assetBrowser.assetCard.previewResource": {
     "defaultMessage": "Preview resource",
-    "description": "Tooltip of the icon button on a resource card that opens a preview of the resource. Preview here is a verb."
+    "description": "Item in the menu of a resource card that opens a preview of the resource. Preview here is a verb."
   },
   "architect.assetBrowser.assetCard.replaceResource": {
     "defaultMessage": "Add the missing file",
-    "description": "Tooltip of the icon button on a resource card that opens a file picker so the researcher can supply the file missing for this resource."
-  },
-  "architect.assetBrowser.assetCard.thisResourceIsInUseBy": {
-    "defaultMessage": "This resource is in use by the protocol and cannot be deleted",
-    "description": "Tooltip of the delete button on a resource card when the resource is used by a stage in the protocol and therefore cannot be deleted."
+    "description": "Item in the menu of a resource card that opens a file picker so the researcher can supply the file missing for this resource."
   },
   "architect.assetBrowser.assetCard.unused": {
     "defaultMessage": "Unused",
-    "description": "Badge on a resource card showing that no stage in the protocol uses this resource."
+    "description": "Shown after the type of a resource on its card. It means that no stage in the protocol uses this resource."
   },
   "architect.assetBrowser.assets.config.all": {
     "defaultMessage": "All",

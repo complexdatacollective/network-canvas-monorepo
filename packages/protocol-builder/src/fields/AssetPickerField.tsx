@@ -18,7 +18,7 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cva, cx } from '@codaco/fresco-ui/utils/cva';
 
 import { useResourceClient } from '../resources/client.tsx';
-import InspectedResourceCard from '../resources/components/InspectedResourceCard.tsx';
+import ChosenResourceCard from '../resources/components/ChosenResourceCard.tsx';
 import ResourceBrowserDialog from '../resources/components/ResourceBrowserDialog.tsx';
 import ResourceFailureNotice from '../resources/components/ResourceFailureNotice.tsx';
 import {
@@ -146,15 +146,6 @@ export type AssetPickerFieldProps = CreateFormFieldProps<
      */
     canUseExisting?: boolean;
     /**
-     * Frames the preview as the interview canvas the image will be drawn on —
-     * 16:9, in the interview theme, the picture fitted inside it — rather than
-     * as a plain thumbnail of a file. Architect's own background field does
-     * this (`Form/Fields/Image.tsx:9`), and it is the only way a researcher
-     * can see what a participant will: a background sized for a phone shown on
-     * a white card tells them nothing about how much of it the canvas keeps.
-     */
-    canvasBackgroundPreview?: boolean;
-    /**
      * Told when the resource browser opens and closes. For a field drawn in
      * a popup, which would otherwise stand over the browser it opened.
      */
@@ -169,7 +160,7 @@ export type AssetPickerFieldProps = CreateFormFieldProps<
      */
     canRemove?: boolean;
     /**
-     * Whether the card of the chosen resource shows the resource itself. Off
+     * Whether the card of the chosen resource shows a picture of it. Off
      * where the resource is already shown beside the field, such as the
      * settings of an image in a text, which stand beside the image.
      */
@@ -196,7 +187,6 @@ export default function AssetPickerField({
   onFocus,
   kind,
   canUseExisting = false,
-  canvasBackgroundPreview = false,
   onBrowserOpenChange,
   canRemove = true,
   showPreview = true,
@@ -482,9 +472,8 @@ export default function AssetPickerField({
                 which is not in the protocol yet and which this card is the
                 only place to undo.
               */
-              <InspectedResourceCard
-                inspection={inspection}
-                previewShape={canvasBackgroundPreview ? 'canvas' : 'thumbnail'}
+              <ChosenResourceCard
+                descriptor={descriptor}
                 showPreview={showPreview}
                 {...(canRemove && descriptor.status === 'staged'
                   ? {

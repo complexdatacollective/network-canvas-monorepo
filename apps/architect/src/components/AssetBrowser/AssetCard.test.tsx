@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
@@ -28,6 +29,14 @@ const renderCard = (parent?: React.ReactNode) =>
       />
     ),
   );
+
+/** Opens the menu of a resource's card and finds one of its actions. */
+const findAction = async (resource: string, action: string) => {
+  await userEvent.click(
+    await screen.findByRole('button', { name: `Actions for ${resource}` }),
+  );
+  return screen.findByRole('menuitem', { name: action });
+};
 
 describe('AssetCard', () => {
   it('renders image resources on the Interview background', async () => {
@@ -70,61 +79,48 @@ describe('AssetCard actions while another tab owns the protocol', () => {
     return handlers;
   };
 
-  it('deletes and replaces when the protocol is editable', () => {
+  it('deletes and replaces when the protocol is editable', async () => {
     const handlers = renderActions({ readOnly: false, isUnresolved: true });
 
-    const replace = screen.getByRole('button', {
-      name: 'Add the file for Participants',
-    });
-    const remove = screen.getByRole('button', { name: 'Delete Participants' });
-    expect(replace).toBeEnabled();
-    expect(remove).toBeEnabled();
-
-    fireEvent.click(replace);
-    fireEvent.click(remove);
+    await userEvent.click(
+      await findAction('Participants', 'Add the missing file'),
+    );
     expect(handlers.onReplace).toHaveBeenCalledExactlyOnceWith('resource');
+
+    await userEvent.click(await findAction('Participants', 'Delete resource'));
     expect(handlers.onDelete).toHaveBeenCalledExactlyOnceWith(
       'resource',
       false,
     );
   });
 
-  it('keeps the delete control in place but disabled', () => {
+  it('keeps the delete action in place but disabled', async () => {
     const handlers = renderActions({ readOnly: true });
 
-    const remove = screen.getByRole('button', { name: 'Delete Participants' });
-    expect(remove).toBeDisabled();
+    const remove = await findAction('Participants', 'Delete resource');
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
 
     fireEvent.click(remove);
     expect(handlers.onDelete).not.toHaveBeenCalled();
   });
 
-  it('keeps the replace control in place but disabled for a missing file', () => {
+  it('keeps the replace action in place but disabled for a missing file', async () => {
     const handlers = renderActions({ readOnly: true, isUnresolved: true });
 
-    const replace = screen.getByRole('button', {
-      name: 'Add the file for Participants',
-    });
-    expect(replace).toBeDisabled();
+    const replace = await findAction('Participants', 'Add the missing file');
+    expect(replace).toHaveAttribute('aria-disabled', 'true');
 
     fireEvent.click(replace);
     expect(handlers.onReplace).not.toHaveBeenCalled();
   });
 
-  it('leaves preview and download working', () => {
+  it('leaves preview and download working', async () => {
     const handlers = renderActions({ readOnly: true });
 
-    const preview = screen.getByRole('button', {
-      name: 'Preview Participants',
-    });
-    const download = screen.getByRole('button', {
-      name: 'Download Participants',
-    });
-    expect(preview).toBeEnabled();
-    expect(download).toBeEnabled();
-
-    fireEvent.click(preview);
-    fireEvent.click(download);
+    await userEvent.click(await findAction('Participants', 'Preview resource'));
+    await userEvent.click(
+      await findAction('Participants', 'Download resource'),
+    );
     expect(handlers.onPreview).toHaveBeenCalledExactlyOnceWith('resource');
     expect(handlers.onDownload).toHaveBeenCalledExactlyOnceWith('resource');
   });

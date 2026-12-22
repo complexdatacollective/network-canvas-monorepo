@@ -1,35 +1,33 @@
-import { type ComponentProps, type ReactNode, useId } from 'react';
+import { Check } from 'lucide-react';
+import { type ReactNode, useId } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Badge } from '@codaco/fresco-ui/Badge';
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import Heading, { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import type { ResourceKind } from '../types.ts';
-import {
-  RESOURCE_KIND_BADGE_COLORS,
-  resourceKindLabel,
-} from './resourceKinds.ts';
+import { resourceKindLabel } from './resourceKinds.ts';
 
 export type ResourceCardProps = Readonly<{
+  /**
+   * `full` is a card for browsing resources, mostly picture. `compact` is one
+   * row, for a field or a list to choose from.
+   */
+  size: 'full' | 'compact';
   kind: ResourceKind;
   name: string;
   /**
-   * The framed picture across the top of the card (`ResourcePictureFrame`).
-   * Without it the card is drawn flat, with no surface of its own, for a
-   * resource that is already shown beside it.
+   * The framed picture (`ResourcePictureFrame`). Leave it out where the
+   * resource is already shown beside the card.
    */
   picture?: ReactNode;
   /** What the researcher should know about the resource's state, if anything. */
-  status?: Readonly<{
-    label: string;
-    tone?: ComponentProps<typeof Badge>['tone'];
-  }>;
-  /** Facts about the resource, or a player for it, under its name. */
-  children?: ReactNode;
-  /** What can be done with the resource, at the end of the card's last row. */
+  status?: string;
+  /** Whether the status is a problem that the researcher has to resolve. */
+  statusIsProblem?: boolean;
+  /** What can be done with the resource, at the end of the row of its name. */
   actions?: ReactNode;
   /** Whether this is the resource already chosen, in a list to choose from. */
   current?: boolean;
@@ -38,56 +36,42 @@ export type ResourceCardProps = Readonly<{
    * must have no `actions`, because the button covers them.
    */
   onSelect?: () => void;
+  /** Whether the resource is not available here. */
   disabled?: boolean;
   /** For a card that is an item of a `Collection`. */
   itemProps?: ItemProps;
-  /** The card's place in its container, such as its height or widest size. */
-  className?: string;
 }>;
 
 /**
  * One resource, as a card. The only one: the Resource Library, the resource
- * field of a stage and the dialog to choose a resource all draw it, and differ
- * only in the details, status and actions that they give it.
+ * field of a stage and the dialog to choose a resource all draw it.
  */
 export default function ResourceCard({
+  size,
   kind,
   name,
   picture,
   status,
-  children,
+  statusIsProblem = false,
   actions,
   current = false,
   onSelect,
   disabled = false,
   itemProps,
-  className,
 }: ResourceCardProps) {
   const intl = useAppIntl();
-  const statusId = useId();
-  const typeId = useId();
-  const isFlat = picture === undefined;
-
-  const statusBadge = status !== undefined && (
-    <Badge
-      id={statusId}
-      {...(status.tone === undefined ? {} : { tone: status.tone })}
-      className={cx(!isFlat && 'absolute inset-s-3 top-3 border-0')}
-    >
-      {status.label}
-    </Badge>
-  );
+  const captionId = useId();
 
   // The name is the researcher's or their file's: it is read in its own
   // direction, on the interface's side.
   const heading =
     onSelect === undefined ? (
       <Heading
-        level="h4"
+        level="label"
         margin="none"
         dir="auto"
         title={name}
-        className="text-match-parent line-clamp-2 leading-tight wrap-anywhere"
+        className="text-match-parent line-clamp-1 wrap-anywhere"
       >
         {name}
       </Heading>
@@ -96,52 +80,80 @@ export default function ResourceCard({
         type="button"
         disabled={disabled}
         aria-current={current ? 'true' : undefined}
-        aria-describedby={
-          status === undefined ? typeId : `${typeId} ${statusId}`
-        }
+        aria-describedby={captionId}
         onClick={onSelect}
         title={name}
         className={headingVariants({
-          level: 'h4',
+          level: 'label',
           margin: 'none',
           className:
-            'cursor-pointer text-start leading-tight outline-none after:absolute after:inset-0 disabled:cursor-not-allowed',
+            'block w-full cursor-pointer text-start outline-none after:absolute after:inset-0 disabled:cursor-not-allowed',
         })}
       >
         <span
           dir="auto"
-          className="text-match-parent line-clamp-2 wrap-anywhere"
+          className="text-match-parent line-clamp-1 wrap-anywhere"
         >
           {name}
         </span>
       </button>
     );
 
-  const body = (
-    <>
+  const text = (
+    <div className="min-w-0 flex-1">
       {heading}
-      {children}
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge
-            id={typeId}
-            appearance="outline"
-            color={RESOURCE_KIND_BADGE_COLORS[kind]}
-            className="shrink-0"
-          >
-            {resourceKindLabel(kind, intl)}
-          </Badge>
-          {isFlat && statusBadge}
-        </div>
-        {actions}
-      </div>
-    </>
+      <p id={captionId} className="m-0! text-sm text-current/75">
+        <span>{resourceKindLabel(kind, intl)}</span>
+        {status !== undefined && (
+          <>
+            <span aria-hidden="true"> · </span>
+            <span
+              className={cx(
+                statusIsProblem && 'text-destructive-ink font-semibold',
+              )}
+            >
+              {status}
+            </span>
+          </>
+        )}
+      </p>
+    </div>
   );
 
-  if (isFlat) {
+  const shownPicture = picture !== undefined && (
+    <div className={cx('shrink-0', disabled && 'opacity-40 grayscale')}>
+      {picture}
+    </div>
+  );
+
+  // The state itself is on the card or its button (`aria-selected`,
+  // `aria-current`), so the tick is only its picture.
+  const tick = current && (
+    <span
+      aria-hidden="true"
+      className={cx(
+        'bg-primary grid size-7 shrink-0 place-items-center rounded-full text-white',
+        size === 'full' && 'absolute inset-e-5 top-5',
+      )}
+    >
+      <Check className="size-5" strokeWidth={3} />
+    </span>
+  );
+
+  if (size === 'compact') {
     return (
-      <div className={cx('flex w-full min-w-0 flex-col gap-3', className)}>
-        {body}
+      <div
+        data-current={current || undefined}
+        className={cx(
+          'relative flex w-full min-w-0 items-center gap-3',
+          onSelect !== undefined &&
+            'focusable-within data-current:border-primary has-[button:enabled]:hover:border-primary bg-surface text-surface-contrast rounded-sm border-2 border-current/15 p-1.5 pe-3',
+        )}
+      >
+        {shownPicture}
+        {text}
+        {tick}
+        {actions}
       </div>
     );
   }
@@ -155,18 +167,17 @@ export default function ResourceCard({
       {...itemProps}
       data-current={current || undefined}
       className={cx(
-        'group/resource relative flex w-full min-w-0 flex-col overflow-hidden! border-2 border-transparent',
+        'focusable relative flex w-full min-w-0 flex-col gap-3 border-3 border-transparent p-2.5',
         'transition-[border-color,background-color,box-shadow,translate] duration-200 motion-reduce:transition-none',
         'data-current:border-primary data-focused:border-primary data-selected:border-primary data-selected:bg-selected',
-        itemProps !== undefined && 'focusable',
-        onSelect !== undefined &&
-          'focusable-within has-[button:enabled]:hover:border-primary has-[button:disabled]:opacity-50',
-        className,
       )}
     >
-      {picture}
-      {statusBadge}
-      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">{body}</div>
+      {shownPicture}
+      {tick}
+      <div className="flex items-start gap-2 ps-1.5 pb-1">
+        {text}
+        {actions}
+      </div>
     </Surface>
   );
 }

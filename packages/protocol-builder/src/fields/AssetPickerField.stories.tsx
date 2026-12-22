@@ -37,9 +37,7 @@ type StagePreset =
   /** A name generator with two side panels, which may name the same file. */
   | 'two-panels'
   /** A roster name generator, whose data source is a network resource. */
-  | 'roster'
-  /** A sociogram whose background is a picture drawn behind the nodes. */
-  | 'canvas-background';
+  | 'roster';
 
 type StageScenario = Readonly<{ stage: StoryStage; children: ReactNode }>;
 
@@ -143,33 +141,6 @@ const STAGE_SCENARIOS: Readonly<
         {panelIdentityFields(1)}
         {panelPicker(1, 'Second panel')}
       </>
-    ),
-  }),
-  'canvas-background': (holding) => ({
-    stage: {
-      stageId: fixtureStageId('sociogram-1'),
-      type: 'Sociogram',
-      fields: {
-        label: 'Sociogram',
-        subject: { entity: 'node', types: [PERSON] },
-        prompts: [
-          {
-            id: testId('prompt-1'),
-            text: 'Place the people you know',
-          },
-        ],
-        background: { image: holding ?? '' },
-      },
-    },
-    children: (
-      <Field
-        component={AssetPickerField}
-        name="background.image"
-        nameMode="path"
-        label="Background image"
-        kind="image"
-        canvasBackgroundPreview
-      />
     ),
   }),
   'roster': (holding) => ({
@@ -310,7 +281,7 @@ export const Chosen: Story = {
 
     // The card is on screen, so the absences below are the card's own and not
     // a play that ran before the resource arrived.
-    await canvas.findByRole('img', { name: IMAGE_RESOURCE.name });
+    await canvas.findByRole('heading', { name: IMAGE_RESOURCE.name });
     await expect(
       canvas.queryByRole('button', { name: 'Download this resource' }),
     ).toBeNull();
@@ -377,7 +348,7 @@ export const ChoosingOne: Story = {
     );
 
     await expect(
-      await canvas.findByRole('img', { name: IMAGE_RESOURCE.name }),
+      await canvas.findByRole('heading', { name: IMAGE_RESOURCE.name }),
     ).toBeInTheDocument();
   },
 };
@@ -409,76 +380,8 @@ export const ImportingAFile: Story = {
   },
 };
 
-/**
- * The picture a canvas is drawn on, shown as the canvas rather than as a file.
- */
-export const AsACanvasBackground: Story = {
-  args: { stage: 'canvas-background', holding: IMAGE_RESOURCE.id },
-  // Measured, so it means something only where layout happens — see `Chosen`.
-  parameters: { playsInJsdom: false },
-  /**
-   * Architect frames a background in the interview theme at the canvas's own
-   * 16:9 (`Form/Fields/Image.tsx:9`); the rebuilt field showed a thumbnail on
-   * the editor's white card, which tells a researcher nothing about how much
-   * of their picture a participant will see. Measured rather than asserted
-   * about classes: the shape is the point.
-   */
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await awaitPassiveEffects();
-
-    const preview = await canvas.findByAltText(IMAGE_RESOURCE.name);
-    // The frame is the picture's own parent, so a frame that stopped wrapping
-    // it fails here rather than being found further up the page.
-    const frame = preview.parentElement;
-    await expect(frame?.hasAttribute('data-theme-interview')).toBe(true);
-
-    // An absent frame measures 0 and fails the first of these rather than
-    // dividing its way to a pass.
-    const box = frame?.getBoundingClientRect() ?? new DOMRect();
-    await expect(box.width).toBeGreaterThan(0);
-    await expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
-
-    // The picture is fitted inside the canvas, never cropped to it or
-    // stretched: a background is chosen on what it looks like whole.
-    await expect(getComputedStyle(preview).objectFit).toBe('contain');
-    /*
-      And the canvas is painted the interview's own ground, not left to
-      whatever is behind it.
-
-      Compared against that ground READ WHERE THE FRAME IS rather than against
-      the page around it: `bg-background` compiles to
-      `background-color: var(--background)` and the interview theme redeclares
-      that token on its own region, so a probe inside the frame is the only
-      thing that resolves to the colour the frame is claiming. Differing from
-      the page proves nothing on its own — a frame with no background of its
-      own is transparent, and transparent differs from everything.
-    */
-    const painted =
-      frame === null ? '' : getComputedStyle(frame).backgroundColor;
-
-    const probe = document.createElement('div');
-    probe.style.backgroundColor = 'var(--background)';
-    frame?.append(probe);
-    const interviewGround = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-
-    // The theme has to have answered, or the comparison below is two blanks.
-    await expect(interviewGround).not.toBe('rgba(0, 0, 0, 0)');
-    await expect(painted).toBe(interviewGround);
-    // Which is not the editor's card the field sits on.
-    await expect(painted).not.toBe(
-      getComputedStyle(canvasElement).backgroundColor,
-    );
-  },
-};
-
-/**
- * A data file, whose summary is what a roster is chosen on: how many entries
- * it holds and which attributes it carries, read by the host from the bytes
- * themselves rather than recorded in the manifest.
- */
-export const ARosterTheHostHasRead: Story = {
+/** A data file, which shows the mark for its type in place of a picture. */
+export const ADataFile: Story = {
   args: { stage: 'roster', holding: ROSTER_RESOURCE.id },
 };
 

@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -124,6 +125,14 @@ afterEach(() => {
   vi.mocked(importAssetAsync).mockClear();
 });
 
+/** Opens the menu of a resource's card and finds one of its actions. */
+const findAction = async (resource: string, action: string) => {
+  await userEvent.click(
+    await screen.findByRole('button', { name: `Actions for ${resource}` }),
+  );
+  return screen.findByRole('menuitem', { name: action });
+};
+
 describe('AssetBrowser while another tab owns the protocol', () => {
   it('offers import, replace and delete when the protocol is editable', async () => {
     renderBrowser(false);
@@ -131,15 +140,16 @@ describe('AssetBrowser while another tab owns the protocol', () => {
     expect(
       screen.getByRole('button', { name: 'Upload file' }),
     ).not.toHaveAttribute('aria-disabled');
-    await screen.findByRole('button', {
-      name: 'Add the file for participants.csv',
-    });
+    expect(
+      await findAction('participants.csv', 'Add the missing file'),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Escape}');
     expect(
       screen.getByLabelText('Choose the missing file for this resource'),
     ).toBeEnabled();
     expect(
-      screen.getByRole('button', { name: 'Delete chime.mp3' }),
-    ).toBeEnabled();
+      await findAction('chime.mp3', 'Delete resource'),
+    ).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('disables the import drop zone', () => {
@@ -157,20 +167,19 @@ describe('AssetBrowser while another tab owns the protocol', () => {
   it('disables replace and delete on every card, and the replace file picker', async () => {
     renderBrowser(true);
 
-    expect(
-      await screen.findByRole('button', {
-        name: 'Add the file for participants.csv',
-      }),
-    ).toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: 'Delete chime.mp3' }),
-    ).toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: 'Delete participants.csv' }),
-    ).toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: 'Delete Mapbox key' }),
-    ).toBeDisabled();
+    for (const [resource, action] of [
+      ['participants.csv', 'Add the missing file'],
+      ['participants.csv', 'Delete resource'],
+      ['chime.mp3', 'Delete resource'],
+      ['Mapbox key', 'Delete resource'],
+    ] as const) {
+      expect(await findAction(resource, action)).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    }
     expect(
       screen.getByLabelText('Choose the missing file for this resource'),
     ).toBeDisabled();
@@ -178,9 +187,7 @@ describe('AssetBrowser while another tab owns the protocol', () => {
 
   it('never reaches the delete confirmation', async () => {
     const { store } = renderBrowser(true);
-    const remove = await screen.findByRole('button', {
-      name: 'Delete chime.mp3',
-    });
+    const remove = await findAction('chime.mp3', 'Delete resource');
 
     fireEvent.click(remove);
 
@@ -191,9 +198,7 @@ describe('AssetBrowser while another tab owns the protocol', () => {
 
   it('deletes through the confirmation when the protocol is editable', async () => {
     const { store } = renderBrowser(false);
-    const remove = await screen.findByRole('button', {
-      name: 'Delete chime.mp3',
-    });
+    const remove = await findAction('chime.mp3', 'Delete resource');
 
     fireEvent.click(remove);
 
@@ -232,9 +237,7 @@ describe('AssetBrowser while another tab owns the protocol', () => {
   it('requests the replacement import for a file chosen while editable', async () => {
     renderBrowser(false);
     fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Add the file for participants.csv',
-      }),
+      await findAction('participants.csv', 'Add the missing file'),
     );
     const file = new File(['id\n1'], 'participants.csv', { type: 'text/csv' });
 
@@ -256,9 +259,7 @@ describe('AssetBrowser while another tab owns the protocol', () => {
   it('drops a file chosen from a picker that was open when the protocol became read-only', async () => {
     const { setReadOnly } = renderBrowser(false);
     fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Add the file for participants.csv',
-      }),
+      await findAction('participants.csv', 'Add the missing file'),
     );
     setReadOnly(true);
 
@@ -281,15 +282,17 @@ describe('AssetBrowser while another tab owns the protocol', () => {
   it('still previews a resource and keeps download and the type filter', async () => {
     renderBrowser(true);
 
-    expect(
-      await screen.findByRole('button', { name: 'Download chime.mp3' }),
-    ).toBeEnabled();
-    expect(
-      screen.getByRole('button', { name: 'Preview chime.mp3' }),
-    ).toBeEnabled();
+    for (const action of ['Download resource', 'Preview resource']) {
+      expect(await findAction('chime.mp3', action)).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    }
     expect(screen.getByRole('button', { name: 'Audio' })).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Preview Mapbox key' }));
+    await userEvent.click(await findAction('Mapbox key', 'Preview resource'));
 
     expect(
       await screen.findByRole('button', { name: 'Copy API Key' }),
