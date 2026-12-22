@@ -2,19 +2,8 @@
 
 import { Select } from '@base-ui/react/select';
 import { Check, ChevronDown } from 'lucide-react';
-import {
-  type ComponentPropsWithoutRef,
-  type ReactElement,
-  type ReactNode,
-  useId,
-  useState,
-} from 'react';
+import { type ComponentPropsWithoutRef, useId, useState } from 'react';
 
-import { ArrowSvg, BaseUISharedPopoverContainer } from '../../../Popover';
-import {
-  POPOVER_ARROW_CLASS_NAME,
-  POPOVER_ARROW_PADDING,
-} from '../../../popoverArrow';
 import {
   useDrawnOnTopWhenOpened,
   usePortalContainer,
@@ -25,13 +14,18 @@ import {
 } from '../../../PresentationalText';
 import {
   dropdownItemVariants,
-  popupWidthVariants,
   selectPopupVariants,
 } from '../../../styles/controlVariants';
 import { cx, type VariantProps } from '../../../utils/cva';
 import type { FieldValueProps, InjectedFieldProps } from '../../Field/types';
 import { useFormFeedback } from '../../FormFeedbackListener';
 import { getInputState } from '../../utils/getInputState';
+import {
+  ColorDot,
+  OptionBody,
+  OptionGlyph,
+  OptionGroupHeading,
+} from './optionParts';
 import {
   flattenSelectOptions,
   isSelectOptionGroup,
@@ -53,16 +47,6 @@ type SelectProps = FieldValueProps<string | number> &
     'className'?: string;
     /** Names the trigger as where a refused save sends focus (`focusFirstError`). */
     'data-field-focus-target'?: string;
-    /**
-     * A button that opens the list in place of the select's own box, such as
-     * one drawn over a picture of what is chosen. It draws and names what is
-     * chosen itself: `placeholder`, `size` and `className` are for the box. The
-     * list is then drawn as a popover, with an arrow that points at the
-     * button.
-     */
-    'trigger'?: ReactElement;
-    /** Where focus goes as the list closes; to the trigger by default. */
-    'finalFocus'?: ComponentPropsWithoutRef<typeof Select.Popup>['finalFocus'];
   } & Omit<
     ComponentPropsWithoutRef<typeof Select.Root>,
     | 'onValueChange'
@@ -74,99 +58,6 @@ type SelectProps = FieldValueProps<string | number> &
     | 'disabled'
   > &
   VariantProps<typeof selectWrapperVariants>;
-
-/** The colour that an option stands for, drawn before its label. */
-function ColorDot({ color }: Readonly<{ color: string }>) {
-  return (
-    <span
-      aria-hidden
-      // Dimmed with the label when the option cannot be chosen.
-      data-option-name
-      className="size-3 shrink-0 rounded-full"
-      style={{ backgroundColor: color }}
-    />
-  );
-}
-
-/** An option's glyph, drawn before its label. */
-function OptionGlyph({ children }: Readonly<{ children: ReactNode }>) {
-  return (
-    <span
-      aria-hidden
-      // Dimmed with the label when the option cannot be chosen.
-      data-option-name
-      className="flex shrink-0"
-    >
-      {children}
-    </span>
-  );
-}
-
-/** The select's own box, or the button that opens the list in its place. */
-function SelectTrigger({
-  trigger,
-  className,
-  children,
-  ...props
-}: ComponentPropsWithoutRef<typeof Select.Trigger> &
-  Readonly<{ trigger: ReactElement | undefined }>) {
-  return trigger === undefined ? (
-    <Select.Trigger {...props} className={className}>
-      {children}
-    </Select.Trigger>
-  ) : (
-    <Select.Trigger {...props} render={trigger} />
-  );
-}
-
-/**
- * What the list is drawn in: a plain list under the select's own box, or a
- * popover that points at the button that opened it (`asPopover`), with the
- * surface and the arrow of every other popover.
- */
-function SelectPopup({
-  asPopover,
-  width,
-  finalFocus,
-  children,
-}: Readonly<{
-  asPopover: boolean;
-  width: 'trigger' | 'content';
-  finalFocus: SelectProps['finalFocus'];
-  children: ReactNode;
-}>) {
-  if (!asPopover) {
-    return (
-      <Select.Popup
-        finalFocus={finalFocus}
-        className={selectPopupVariants({ width })}
-      >
-        <Select.List className="p-1">{children}</Select.List>
-      </Select.Popup>
-    );
-  }
-  return (
-    <Select.Popup
-      finalFocus={finalFocus}
-      render={
-        <BaseUISharedPopoverContainer
-          animation="enter"
-          className={cx(
-            'flex max-h-[min(24rem,var(--available-height))] flex-col',
-            popupWidthVariants({ width }),
-          )}
-          arrow={
-            <Select.Arrow className={POPOVER_ARROW_CLASS_NAME}>
-              <ArrowSvg />
-            </Select.Arrow>
-          }
-        />
-      }
-    >
-      <Select.List className="min-h-0 overflow-y-auto">{children}</Select.List>
-    </Select.Popup>
-  );
-}
 
 function SelectField(props: SelectProps) {
   const {
@@ -190,8 +81,6 @@ function SelectField(props: SelectProps) {
     'aria-disabled': ariaDisabled,
     'aria-readonly': ariaReadOnly,
     'data-field-focus-target': focusTarget,
-    trigger,
-    finalFocus,
     ...rest
   } = props;
 
@@ -257,53 +146,14 @@ function SelectField(props: SelectProps) {
           'aria-describedby': `${descriptionId}-${index}`,
         })}
       >
-        {option.color !== undefined && <ColorDot color={option.color} />}
-        {option.glyph !== undefined && (
-          <OptionGlyph>{option.glyph}</OptionGlyph>
-        )}
-        {/*
-          Drawn only while the list is open: Base UI can mount the list
-          before it opens, and a preview is often a whole control. Hidden
-          from assistive technology and inert, so it is neither part of the
-          option's name nor a stop of its own.
-        */}
-        {isOpen && option.preview !== undefined && (
-          <span
-            aria-hidden
-            inert
-            data-option-preview=""
-            // Dimmed with the label when the option cannot be chosen.
-            data-option-name
-            className="flex shrink-0"
-          >
-            {option.preview}
-          </span>
-        )}
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <Select.ItemText
-            className={cx(
-              'wrap-break-word whitespace-normal',
-              // A label with a description under it is the
-              // option's heading.
-              option.description !== undefined && 'font-heading font-bold',
-            )}
-            data-option-name
-            {...presentationalTextProps(option.label)}
-          >
-            {label}
-          </Select.ItemText>
-          {option.description !== undefined && (
-            <span
-              id={`${descriptionId}-${index}`}
-              // Read as the option's description rather than as
-              // part of its name.
-              aria-hidden
-              className="text-sm whitespace-normal text-current/70"
-            >
-              {option.description}
-            </span>
-          )}
-        </span>
+        <OptionBody
+          option={option}
+          descriptionId={`${descriptionId}-${index}`}
+          // Drawn only while the list is open: Base UI can mount the list
+          // before it opens, and a preview is often a whole control.
+          drawsPreview={isOpen}
+          Name={Select.ItemText}
+        />
         <Select.ItemIndicator>
           <Check className="h-[1.2em] w-[1.2em]" />
         </Select.ItemIndicator>
@@ -318,16 +168,7 @@ function SelectField(props: SelectProps) {
       key={`group:${presentationalTextValue(group.label)}`}
       className="[&+&]:mt-2"
     >
-      <Select.GroupLabel className="flex items-center gap-2 px-4 py-1.5 text-sm font-semibold">
-        {group.icon !== undefined && (
-          <span aria-hidden className="flex shrink-0">
-            {group.icon}
-          </span>
-        )}
-        <span {...presentationalTextProps(group.label)}>
-          {presentationalTextValue(group.label)}
-        </span>
-      </Select.GroupLabel>
+      <Select.GroupLabel render={<OptionGroupHeading group={group} />} />
       {group.options.map(renderOption)}
     </Select.Group>
   );
@@ -351,8 +192,7 @@ function SelectField(props: SelectProps) {
       readOnly={readOnly}
       name={name}
     >
-      <SelectTrigger
-        trigger={trigger}
+      <Select.Trigger
         id={id}
         onBlur={onBlur}
         onFocus={onFocus}
@@ -415,7 +255,7 @@ function SelectField(props: SelectProps) {
         <Select.Icon className="shrink-0">
           <ChevronDown className="h-[1.2em] w-[1.2em]" />
         </Select.Icon>
-      </SelectTrigger>
+      </Select.Trigger>
       <Select.Portal
         ref={setPortalNode}
         container={portalContainer ?? undefined}
@@ -428,22 +268,20 @@ function SelectField(props: SelectProps) {
           className="z-3000"
           alignItemWithTrigger={false}
           align="start"
-          {...(trigger !== undefined && {
-            sideOffset: 10,
-            arrowPadding: POPOVER_ARROW_PADDING,
-          })}
         >
-          <SelectPopup
-            asPopover={trigger !== undefined}
-            width={hasDescriptions ? 'trigger' : 'content'}
-            finalFocus={finalFocus}
+          <Select.Popup
+            className={selectPopupVariants({
+              width: hasDescriptions ? 'trigger' : 'content',
+            })}
           >
-            {options.map((option) =>
-              isSelectOptionGroup(option)
-                ? renderGroup(option)
-                : renderOption(option),
-            )}
-          </SelectPopup>
+            <Select.List className="p-1">
+              {options.map((option) =>
+                isSelectOptionGroup(option)
+                  ? renderGroup(option)
+                  : renderOption(option),
+              )}
+            </Select.List>
+          </Select.Popup>
         </Select.Positioner>
       </Select.Portal>
     </Select.Root>

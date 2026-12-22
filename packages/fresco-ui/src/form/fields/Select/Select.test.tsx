@@ -408,38 +408,3 @@ describe('styled select with groups and previews', () => {
     );
   });
 });
-
-describe('styled select opened from a button of its own', () => {
-  const LETTERS = [
-    { value: 'a', label: 'Alpha' },
-    { value: 'z', label: 'Zed' },
-  ];
-
-  it('opens its list from the button, which is drawn in place of its box, and takes the choice', async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    render(
-      <StyledSelectField
-        name="letter"
-        aria-label="Letter"
-        options={LETTERS}
-        value="a"
-        onChange={onChange}
-        trigger={<button type="button">A picture of a letter</button>}
-      />,
-    );
-
-    const trigger = screen.getByRole('combobox', { name: 'Letter' });
-    expect(trigger).toHaveTextContent(/^A picture of a letter$/);
-    await user.click(trigger);
-    await screen.findByRole('listbox');
-    expect(screen.getByRole('option', { name: 'Alpha' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await user.click(screen.getByRole('option', { name: 'Zed' }));
-
-    expect(onChange).toHaveBeenCalledWith('z');
-    await waitFor(() => expect(trigger).toHaveFocus());
-  });
-});

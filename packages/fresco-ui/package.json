@@ -161,6 +161,7 @@
     "./form/fields/RichSelectGroup": "./src/form/fields/RichSelectGroup.tsx",
     "./form/fields/RichTextEditor": "./src/form/fields/RichTextEditor.tsx",
     "./form/fields/SegmentedCodeField": "./src/form/fields/SegmentedCodeField.tsx",
+    "./form/fields/Select/InlineOptionList": "./src/form/fields/Select/InlineOptionList.tsx",
     "./form/fields/Select/Native": "./src/form/fields/Select/Native.tsx",
     "./form/fields/Select/Styled": "./src/form/fields/Select/Styled.tsx",
     "./form/fields/TextArea": "./src/form/fields/TextArea.tsx",
@@ -819,6 +820,10 @@
       "./form/fields/SegmentedCodeField": {
         "types": "./dist/form/fields/SegmentedCodeField.d.ts",
         "default": "./dist/form/fields/SegmentedCodeField.js"
+      },
+      "./form/fields/Select/InlineOptionList": {
+        "types": "./dist/form/fields/Select/InlineOptionList.d.ts",
+        "default": "./dist/form/fields/Select/InlineOptionList.js"
       },
       "./form/fields/Select/Native": {
         "types": "./dist/form/fields/Select/Native.d.ts",
