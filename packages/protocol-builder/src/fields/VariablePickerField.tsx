@@ -12,6 +12,7 @@ import {
   useCallback,
   useId,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -28,6 +29,7 @@ import { useComboboxTriggerEscape } from '@codaco/fresco-ui/hooks/useComboboxTri
 import { springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { holdsFocus } from '@codaco/fresco-ui/utils/finalFocus';
 
 import { createVariableRefused } from '../codebook/useCodebookVariableEdits.ts';
 import type { RuleAttributeType } from '../rules/operators.ts';
@@ -146,6 +148,11 @@ export type VariablePickerFieldProps = CreateFormFieldProps<
      * the researcher binds it, and left alone when the stage is merely opened.
      */
     onSelectExisting?: (variableId: string) => void;
+    /**
+     * Opens the list as the field is first drawn, with the keyboard in its
+     * search box: for a popover that is opened to choose the attribute.
+     */
+    opensAtOnce?: boolean;
     /** See `VariablePickerList`. */
     groups?: VariablePickerListProps['groups'];
     /** See `VariablePickerList`. */
@@ -463,6 +470,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
     newVariableType,
     onCreateOption,
     onSelectExisting,
+    opensAtOnce = false,
     nameRefusal,
     wording,
     accessibleNames,
@@ -488,7 +496,19 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
   const reasonId = `${scopeId}-reason`;
 
   const locked = disabled || readOnly;
-  const [requestedOpen, setRequestedOpen] = useState(false);
+  const [requestedOpen, setRequestedOpen] = useState(opensAtOnce);
+  // As the list closes, the keyboard goes back to the trigger, unless the
+  // researcher moved it elsewhere. Base UI would give it back to what had it
+  // as the list opened, which is something else on the page for a list that
+  // opened by itself (`opensAtOnce`).
+  const triggerElement = useRef<HTMLButtonElement>(null);
+  const backToTrigger = () => {
+    const active = document.activeElement;
+    return holdsFocus(active) &&
+      active.closest(`[${VARIABLE_PICKER_POPUP_MARKER}]`) === null
+      ? false
+      : triggerElement.current;
+  };
   /**
    * The list closes as soon as the field stops taking answers. A save that is
    * refused because someone else holds the stage leaves the form mounted and
@@ -670,6 +690,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
 
   const trigger = (
     <Combobox.Trigger
+      ref={triggerElement}
       id={id}
       onKeyDown={onTriggerKeyDown}
       aria-labelledby={
@@ -773,6 +794,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             trigger={trigger}
             open={open}
             onOpenChange={handleOpenChange}
+            finalFocus={backToTrigger}
             options={listed.options}
             {...(listed.groups === undefined ? {} : { groups: listed.groups })}
             {...(actions === undefined ? {} : { actions })}

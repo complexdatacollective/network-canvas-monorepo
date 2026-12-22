@@ -162,7 +162,7 @@ export function FormDocumentField({
   // Focus that leaves the form for the rest of the page finishes the fields
   // being put in, and the form's fields are judged, as any field is when the
   // researcher leaves it. Focus that moves into what the form opened over
-  // the page (a field's attribute list or settings, a menu) has not left
+  // the page (a field's settings, a menu) has not left
   // the form: React's focus events reach the form from those. A dialog that
   // the form opens through `useDialog` is drawn elsewhere, and is known by
   // `FORM_DOCUMENT_POPUP`.

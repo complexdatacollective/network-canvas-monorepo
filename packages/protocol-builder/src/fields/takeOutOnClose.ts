@@ -18,6 +18,13 @@ export type TakeOut = (
 export const takeOutNow: TakeOut = (remove) => remove({ focus: true });
 
 /**
+ * What the keyboard is in while it is in a popup: the popup's own element,
+ * or, for a popup that opens lists of its own over the page, anything that
+ * says which elements are in it or in them.
+ */
+type PopupElements = Readonly<{ contains: (element: Element) => boolean }>;
+
+/**
  * Whether the keyboard went to something outside `popup` (Base UI's
  * `reason` and `event` for the close): focus moved out of it to another
  * control, or a press outside it put focus in one. Read once the press has
@@ -26,7 +33,7 @@ export const takeOutNow: TakeOut = (remove) => remove({ focus: true });
 const keyboardWentElsewhere = (
   reason: string,
   event: Event | undefined,
-  popup: Element | null,
+  popup: PopupElements | null,
 ): boolean => {
   const target = event?.target;
   const to =
@@ -67,7 +74,11 @@ const pressStillToLand = (reason: string, event: Event | undefined) =>
  * that dispatched it has finished.
  */
 export const takeOutOnClose =
-  (reason: string, event: Event | undefined, popup: Element | null): TakeOut =>
+  (
+    reason: string,
+    event: Event | undefined,
+    popup: PopupElements | null,
+  ): TakeOut =>
   (remove) => {
     const settle = () =>
       remove({ focus: !keyboardWentElsewhere(reason, event, popup) });

@@ -98,6 +98,7 @@ type ControlProps = Readonly<{
   emptyMessage?: string;
   readOnly?: boolean;
   disabled?: boolean;
+  opensAtOnce?: boolean;
 }>;
 
 /**
@@ -141,6 +142,7 @@ const mountControl = (props: ControlProps = {}) => {
             : { emptyMessage: current.emptyMessage })}
           readOnly={current.readOnly ?? false}
           disabled={current.disabled ?? false}
+          opensAtOnce={current.opensAtOnce ?? false}
         />
         <button type="button">Somewhere else</button>
       </>
@@ -238,6 +240,19 @@ describe('the attribute picker’s select box', () => {
     expect(popup).toHaveAccessibleName('Attribute to highlight');
     expect(attributeSearchBox(popup)).toHaveFocus();
     expect(attributeSearchBox(popup)).toHaveAccessibleName('Find an attribute');
+  });
+
+  it('opens its list by itself where asked, and gives focus to the select box once it closes', async () => {
+    const control = mountControl({ opensAtOnce: true });
+    await waitFor(() => expect(popupIsOpen()).toBe(true));
+    const search = screen.getByRole('combobox', { name: 'Find an attribute' });
+    await waitFor(() => expect(search).toHaveFocus());
+
+    await control.user.keyboard('{Escape}');
+
+    await waitFor(() => expect(popupIsOpen()).toBe(false));
+    await waitFor(() => expect(control.trigger()).toHaveFocus());
+    expect(control.onChange).not.toHaveBeenCalled();
   });
 
   it('lists every attribute by name, with those that cannot be chosen disabled in their place', async () => {

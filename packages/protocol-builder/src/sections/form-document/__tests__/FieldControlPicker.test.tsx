@@ -14,15 +14,16 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
-  attributePillOf,
   blockFor,
   caretInQuestion,
   chooseControl,
+  closeFieldSettings,
   controlTriggerOf,
   deleteButtonOf,
   openControlList,
   openFieldSettings,
   formEditor,
+  noFieldSettings,
   selectField,
   settingsButtonOf,
 } from './formDocumentTesting.ts';
@@ -224,7 +225,7 @@ describe('the input control of a field with an attribute', () => {
         'data-selected',
       ),
     );
-    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
+    noFieldSettings();
   });
 
   it('lists the controls of the attribute’s type, each described, and draws a preview of each', async () => {
@@ -427,9 +428,9 @@ describe('the input control of a field with an attribute', () => {
         prompt: { 'en-US': 'When were they born?' },
       },
     ]);
-    const settings = await openFieldSettings(harness, editor, BIRTH_FIELD);
+    const before = await openFieldSettings(harness, editor, BIRTH_FIELD);
 
-    const resolution = await settings.findByRole('combobox', {
+    const resolution = await before.findByRole('combobox', {
       name: 'Date resolution',
     });
     await harness.user.selectOptions(resolution, 'year');
@@ -439,7 +440,10 @@ describe('the input control of a field with an attribute', () => {
       }),
     );
 
+    // The press on the field's control closes the settings.
     await chooseControl(harness, editor, BIRTH_FIELD, 'Relative Date Picker');
+    noFieldSettings();
+    const settings = await openFieldSettings(harness, editor, BIRTH_FIELD);
     expect(await settings.findByText('Anchor date')).toBeInTheDocument();
     expect(settings.getByText('Days before')).toBeInTheDocument();
     expect(settings.getByText('Days after')).toBeInTheDocument();
@@ -498,21 +502,27 @@ describe('the input control of a field with an attribute', () => {
         prompt: { 'en-US': 'Are they flagged?' },
       },
     ]);
-    const settings = await openFieldSettings(harness, editor, FLAGGED_FIELD);
-
-    const answers = () =>
-      settings
-        .queryAllByRole('textbox')
-        .map((box) => box.textContent ?? (box as HTMLInputElement).value);
-    await waitFor(() => expect(answers()).toEqual(['Flagged', 'Not flagged']));
+    /** The answers in the field's settings, which are then closed. */
+    const answersAre = async (expected: readonly string[]) => {
+      const settings = await openFieldSettings(harness, editor, FLAGGED_FIELD);
+      await waitFor(() =>
+        expect(
+          settings
+            .queryAllByRole('textbox')
+            .map((box) => box.textContent ?? (box as HTMLInputElement).value),
+        ).toEqual(expected),
+      );
+      await closeFieldSettings(harness);
+    };
+    await answersAre(['Flagged', 'Not flagged']);
 
     await chooseControl(harness, editor, FLAGGED_FIELD, 'Toggle');
-    await waitFor(() => expect(answers()).toEqual([]));
+    await answersAre([]);
 
     // Toggle took the answers from the attribute, so the answers drawn again
     // are the attribute's own (none), never those drawn before.
     await chooseControl(harness, editor, FLAGGED_FIELD, 'Boolean Choice');
-    await waitFor(() => expect(answers()).toEqual(['', '']));
+    await answersAre(['', '']);
     expect(
       JSON.stringify(variableIn(harness.editorCodebook(), FLAGGED)),
     ).not.toContain('Flagged');
@@ -526,8 +536,6 @@ describe('the input control of a field with an attribute', () => {
     expect(await settingsButtonOf(editor, RELATIONSHIP_FIELD)).toHaveFocus();
     await harness.user.tab();
     expect(await deleteButtonOf(editor, RELATIONSHIP_FIELD)).toHaveFocus();
-    await harness.user.tab();
-    expect(attributePillOf(editor, RELATIONSHIP_FIELD)).toHaveFocus();
     await harness.user.tab();
     expect(controlTriggerOf(editor, RELATIONSHIP_FIELD)).toHaveFocus();
 

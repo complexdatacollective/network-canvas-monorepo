@@ -2,8 +2,8 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 
 /**
  * The words of the form editor: the section that edits a form as one
- * document, its field blocks, the settings of a field and the attribute
- * picker of a new field. English only for now: Architect's new wording is
+ * document, its field blocks, and the settings of a field, in which its
+ * attribute is chosen. English only for now: Architect's new wording is
  * translated once its interface is final.
  */
 export const formDocumentMessages = defineMessages({
@@ -97,7 +97,13 @@ export const formDocumentMessages = defineMessages({
     id: 'protocolBuilder.formDocument.chooseAttribute',
     defaultMessage: 'Choose an attribute',
     description:
-      'Shown on a field of a form whose attribute has not been chosen yet. Choosing it opens the list of attributes, which offers only the attributes that the field’s input control can collect, when one has been chosen.',
+      'Shown on a field of a form whose attribute has not been chosen yet, in place of the name of its attribute. The attribute is chosen in the settings of the field.',
+  },
+  attributeLabel: {
+    id: 'protocolBuilder.formDocument.attributeLabel',
+    defaultMessage: 'Attribute',
+    description:
+      'Label of the control in the settings of a field that chooses the attribute to which the answers are saved.',
   },
   chooseInputControl: {
     id: 'protocolBuilder.formDocument.chooseInputControl',

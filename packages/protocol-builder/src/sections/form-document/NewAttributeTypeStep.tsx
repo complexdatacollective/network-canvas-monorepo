@@ -59,6 +59,7 @@ function EditorCreate({
   type,
   component,
   seedOptions,
+  givesFocusBack,
   onDone,
 }: Readonly<{
   subject: CodebookSubject | undefined;
@@ -68,6 +69,8 @@ function EditorCreate({
   component: string | undefined;
   /** The options that the new attribute starts with, if any. */
   seedOptions: readonly OptionSeed[] | undefined;
+  /** A cancelled editor gives the keyboard back to what opened it. */
+  givesFocusBack: boolean;
   onDone: (variableId: string | undefined) => void;
 }>) {
   const intl = useAppIntl();
@@ -82,11 +85,10 @@ function EditorCreate({
     ...(seedComponent !== undefined && { seedComponent }),
     ...(seedOptions !== undefined && { seedOptions }),
     title: intl.formatMessage(messages.newAttributeTitle, { name }),
-    // Once the attribute is created, the field's attribute list closes and
-    // puts the keyboard in the field's question; the editor leaves it there,
-    // rather than taking it back to the type that opened it, which goes as
-    // the list closes. A cancelled editor gives it back to that type.
-    finalFocus: () => created.current === undefined,
+    // Once the attribute is created, whoever asked for it says where the
+    // keyboard goes, as the type that opened the editor goes with its step.
+    // A cancelled editor gives the keyboard back to that type.
+    finalFocus: () => givesFocusBack && created.current === undefined,
     onCreated: (variableId) => {
       created.current = variableId;
     },
@@ -131,18 +133,22 @@ type NewAttribute = Readonly<{
  * starts with `seedOptions`. `created` is told the new attribute's id.
  * Without `createAttribute` (outside a stage editor), nothing is created.
  * `clearRefusal` clears a refused create, for a caller that leaves the type
- * step and stays mounted.
+ * step and stays mounted. `cancelled` is told that the codebook's editor was
+ * cancelled, for a caller in a popover: what is in the popover cannot take
+ * focus until the editor has gone, so the caller puts it there.
  */
 export function useNewAttribute({
   subject,
   createAttribute,
   created,
   seedOptions,
+  cancelled,
 }: Readonly<{
   subject: CodebookSubject | undefined;
   createAttribute: FieldCodebookWrites['createAttribute'] | undefined;
   created: (variableId: string) => void;
   seedOptions?: readonly OptionSeed[] | undefined;
+  cancelled?: () => void;
 }>): NewAttribute {
   const [escalated, setEscalated] = useState<
     | Readonly<{ name: string; type: VariableType; component?: string }>
@@ -184,9 +190,11 @@ export function useNewAttribute({
           type={escalated.type}
           component={escalated.component}
           seedOptions={isOptionType(escalated.type) ? seedOptions : undefined}
+          givesFocusBack={cancelled === undefined}
           onDone={(variableId) => {
             setEscalated(undefined);
-            if (variableId !== undefined) created(variableId);
+            if (variableId === undefined) cancelled?.();
+            else created(variableId);
           }}
         />
       ),
@@ -197,20 +205,21 @@ export function useNewAttribute({
 export function useNewFieldAttribute(
   createAttribute: FieldCodebookWrites['createAttribute'] | undefined,
   created: (variableId: string) => void,
+  cancelled: () => void,
 ): NewAttribute {
-  // The translation table opens the list too, and creates no attribute there.
+  // The translation table draws the form too, and creates no attribute there.
   const { editing } = useFormDocumentEnvironment();
   const subject = editing.kind === 'stage' ? editing.subject : undefined;
-  return useNewAttribute({ subject, createAttribute, created });
+  return useNewAttribute({ subject, createAttribute, created, cancelled });
 }
 
 /**
  * The step in which the type of a new attribute is chosen, after its name is
  * typed in the attribute list: a heading naming it, a button back to the
  * list, and a row for each type that a form can collect, or for each of
- * `types` alone, which focus moves to as the step opens. Shown by the list
- * of a new field, by a field's settings, and by the table that maps the
- * columns of a data file, which gives the types that can store a column.
+ * `types` alone, which focus moves to as the step opens. Shown by a field's
+ * settings, and by the table that maps the columns of a data file, which
+ * gives the types that can store a column.
  */
 export function NewAttributeTypeStep({
   name,

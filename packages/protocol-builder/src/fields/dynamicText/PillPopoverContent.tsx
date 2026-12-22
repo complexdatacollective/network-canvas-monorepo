@@ -52,14 +52,16 @@ const sameClearance = (one: Clearance, other: Clearance) =>
 
 /**
  * The content of a popover opened from a pill in text (a Label, a dynamic
- * attribute, a function, inline logic): below the pill, or above it where
+ * attribute, a function, inline logic) or from the settings button of a
+ * form's field: below what opened it, or above it where
  * that leaves more of it in sight, as Base UI measures the room on each side.
  * The room is the window, less the host's bars at its top and bottom (a
  * title, the bar that saves the stage), which it keeps clear of as a block's
  * settings did (`hostClearanceAt`). It is never taller than the room on its
  * side: what does not fit scrolls within it, under its heading
  * (`PillPopoverHeading`), which stays in sight. Tab moves round its own
- * controls (`keepsFocus`), since it has no trigger to hand focus back to.
+ * controls (`keepsFocus`): past the edges of the popover is the text, which
+ * the keyboard goes back to only once the popover closes.
  */
 export function PillPopoverContent({
   className,

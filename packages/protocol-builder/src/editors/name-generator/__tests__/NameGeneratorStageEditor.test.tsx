@@ -15,11 +15,13 @@ import {
 
 import {
   chooseIn,
+  closeFieldSettings,
   deleteButtonOf,
   formEditor,
   newFieldPicker,
   offeredIn,
   openFieldSettings,
+  settingsPopover,
   reasonIn,
   selectField,
 } from '../../../sections/form-document/__tests__/formDocumentTesting.ts';
@@ -710,13 +712,10 @@ describe('a stage that already asks and assigns the same attribute', () => {
     await screen.findByRole('textbox', { name: 'Dialog title' });
 
     await openFieldSettings(harness, await formEditor(), FIELD);
-    const settings = await screen.findByRole('group', {
-      name: 'Field settings',
-    });
     expect(
       await offeredAttributes(
         harness.user,
-        attributeField('Attribute', settings),
+        attributeField('Attribute', await settingsPopover()),
       ),
     ).toContain(HIGHLIGHTED);
   });
@@ -733,12 +732,7 @@ describe('a stage that already asks and assigns the same attribute', () => {
     expect(await reasonIn(harness, field, HIGHLIGHTED)).toBe(
       'Prompt 1 on this stage assigns a value to this attribute, so it cannot also be collected here.',
     );
-    await harness.user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
-      ).toBeNull(),
-    );
+    await closeFieldSettings(harness);
 
     const prompt = await openDialog(harness, 'Create new prompt');
     await harness.user.click(

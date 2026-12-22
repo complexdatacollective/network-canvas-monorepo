@@ -23,7 +23,7 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import { FieldTextInTable } from '../FieldTextInTable.tsx';
 import FormDocumentSection from '../FormDocumentSection.tsx';
-import { blockFor, formEditor } from './formDocumentTesting.ts';
+import { blockFor, formEditor, selectField } from './formDocumentTesting.ts';
 
 const FIXTURE = loadFixtureStage('alter-form-1');
 const DRAFT_FIELD = testId('field/draft');
@@ -81,10 +81,13 @@ describe('the interface’s words in a form written in another language', () => 
     const editor = await formEditor();
     expect(languageOf(editor)).toEqual({ lang: 'ar', dir: 'rtl' });
 
+    // Selected in turn, as a field shows its tab while it is selected.
+    await selectField(harness, editor, DRAFT_FIELD);
     const draft = blockFor(editor, DRAFT_FIELD);
     for (const words of ['Choose an attribute', 'Choose an input control']) {
       expect(languageOf(await within(draft, words))).toEqual(ENGLISH);
     }
+    await selectField(harness, editor, DELETED_FIELD);
     const deleted = blockFor(editor, DELETED_FIELD);
     expect(languageOf(await within(deleted, 'Deleted attribute'))).toEqual(
       ENGLISH,

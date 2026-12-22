@@ -167,10 +167,9 @@ export const Spectating: Story = {
  * editor that reloaded the stage from the protocol on every revision would
  * pass the first half and silently discard an afternoon's work.
  *
- * The revision renames the attribute as well. The attribute's pill, at the
- * top of the field's box, shows the new name, and
- * what proves the rename was not echoed back into this researcher's edit is
- * the save at the end.
+ * The revision renames the attribute as well. The attribute's pill, in
+ * the field's tab, shows the new name, and what proves the rename was not
+ * echoed back into this researcher's edit is the save at the end.
  *
  * The revision is a codebook one rather than a change to this stage, because a
  * collaborator cannot revise a stage this editor holds the lock on: that is
@@ -211,22 +210,25 @@ export const ACollaboratorRevisesTheCodebook: Story = {
     });
     const form = await canvas.findByRole('textbox', { name: 'Form content' });
 
-    // A field's attribute is named on its pill, inside its box, at its top.
-    const fieldActions = () =>
-      waitFor(() => {
-        const row = form.querySelector<HTMLElement>(
-          '[data-field-id] [data-field-attribute]',
-        );
-        if (row === null) throw new Error('The field shows no attribute.');
-        return row;
+    // A field's attribute is named in its tab, which the pointer over the
+    // field shows.
+    const fieldTab = () => {
+      const field = form.querySelector<HTMLElement>('[data-field-id]');
+      if (field === null) throw new Error('The form has no field.');
+      pointAtBlock(field);
+      return waitFor(() => {
+        const tab = field.querySelector<HTMLElement>('[data-block-tab]');
+        if (tab === null) throw new Error('The field shows no tab.');
+        return tab;
       });
+    };
 
     await waitFor(async () => {
       await expect(
         form.querySelector('[data-field-control] input'),
       ).not.toBeNull();
     });
-    await expect(await fieldActions()).toHaveTextContent('ego_name');
+    await expect(await fieldTab()).toHaveTextContent('ego_name');
 
     // The researcher's draft: typed, not saved. Nothing has been committed, so
     // the only place this value exists is the open edit.
@@ -240,13 +242,13 @@ export const ACollaboratorRevisesTheCodebook: Story = {
     );
 
     // Their change, on screen, without this editor having asked for it: the
-    // new control at once, and the new name on the attribute's pill.
+    // new control at once, and the new name in the field's tab.
     await waitFor(async () => {
       await expect(
         form.querySelector('[data-field-control] textarea'),
       ).not.toBeNull();
     });
-    await expect(await fieldActions()).toHaveTextContent('given_name');
+    await expect(await fieldTab()).toHaveTextContent('given_name');
 
     // And the draft is still the researcher's. Read after the revision landed
     // rather than before, which is the whole point: a re-read of the stage
@@ -348,7 +350,9 @@ const CHROME_FORM = {
  * No block's tab, shelf, handle or picture corner covers what the form
  * shows: another block's line, the block's own question, file or heading,
  * or the edge of the branch or the text that the block is in. Each block
- * is pointed at, and then has its settings opened where it has any. Audio
+ * is pointed at, and then has its settings opened where it has any: in the
+ * block's shelf or, for a field, in a popover over the page, which leaves
+ * the form as it was. Audio
  * at the end of a branch or of the form has its tab moved up beside it.
  */
 export const BlockChromeNeverCoversContent: Story = {
@@ -428,18 +432,20 @@ export const BlockChromeNeverCoversContent: Story = {
       const settings = tab.querySelector<HTMLElement>('[data-block-action]');
       if (settings === null) continue;
       await userEvent.click(settings);
-      const shelf = await waitFor(() => {
-        const found = block.querySelector('[data-block-shelf]');
-        if (found === null) throw new Error('No shelf');
+      const opened = await waitFor(() => {
+        const found = editor.ownerDocument.querySelector(
+          block.dataset.fieldId === undefined
+            ? '[data-block-shelf]'
+            : '[data-field-settings]',
+        );
+        if (found === null) throw new Error('No settings');
         return found;
       });
-      await settledAt(shelf);
+      await settledAt(opened);
       await settledAt(tab);
       await check(block, 'settings open');
       await userEvent.keyboard('{Escape}');
-      await waitFor(() =>
-        expect(block.querySelector('[data-block-shelf]')).toBeNull(),
-      );
+      await waitFor(() => expect(opened).not.toBeInTheDocument());
       editor.focus();
     }
     // Every block pointed at, and the eight that have settings opened too:

@@ -103,9 +103,20 @@ export const selectField = async (
   );
 };
 
-/** The settings of a field, in its shelf, the last row of its box. */
-export const fieldSettings = async () =>
-  within(await screen.findByRole('group', { name: 'Field settings' }));
+/** The popover that shows the settings of a field, once it is open. */
+export const settingsPopover = () =>
+  screen.findByRole('dialog', { name: 'Field settings' });
+
+/** The settings of a field, in the popover at its settings button. */
+export const fieldSettings = async () => within(await settingsPopover());
+
+/** Whether no field's settings are open. */
+export const noFieldSettings = () =>
+  expect(screen.queryByRole('dialog', { name: 'Field settings' })).toBeNull();
+
+/** The id of the field whose settings are open. */
+export const fieldInSettings = async (): Promise<string> =>
+  (await settingsPopover()).dataset.fieldSettings ?? '';
 
 /** The settings button in the tab of the field `fieldId`. */
 export const settingsButtonOf = (editor: HTMLElement, fieldId: string) =>
@@ -136,36 +147,42 @@ export const openFieldSettings = async (
 };
 
 /**
- * The attribute list of a field, in the popover at the field's pill: the
- * element that names the field it is for (`data-field-insert-picker`).
+ * The attribute list that is open, from the attribute picker in a field's
+ * settings, once its search box has the keyboard.
  */
-export const insertPicker = async (): Promise<HTMLElement> => {
-  const popover = await screen.findByRole('dialog', {
-    name: 'Choose an attribute',
-  });
-  return waitFor(() => {
-    const list = popover.querySelector<HTMLElement>(
-      '[data-field-insert-picker]',
+export const attributeList = (): Promise<HTMLElement> =>
+  waitFor(() => {
+    const list = document.body.querySelector<HTMLElement>(
+      '[data-attribute-picker-popup][data-open]',
     );
-    if (list === null) throw new Error('The popover shows no attribute list.');
+    if (list === null) throw new Error('No attribute list is open.');
+    expect(within(list).getByRole('combobox')).toHaveFocus();
     return list;
   });
-};
 
-/** Whether no field's attribute list is open. */
-export const noInsertPicker = () =>
+/** Whether no attribute list is open. */
+export const noAttributeList = () =>
   expect(
-    screen.queryByRole('dialog', { name: 'Choose an attribute' }),
+    document.body.querySelector('[data-attribute-picker-popup][data-open]'),
   ).toBeNull();
 
 /** The row of the attribute list for the attribute named `name`. */
 export const attributeRow = async (name: string) => {
-  const picker = within(await insertPicker());
-  const row = picker
+  const row = within(await attributeList())
     .getAllByRole('option')
     .find((option) => option.textContent?.startsWith(name));
   if (row === undefined) throw new Error(`The list does not offer "${name}".`);
   return row;
+};
+
+/** Closes the settings that are open, and the attribute list open in them. */
+export const closeFieldSettings = async (harness: Harness) => {
+  if (document.body.querySelector('[data-attribute-picker-popup][data-open]')) {
+    await harness.user.keyboard('{Escape}');
+    await waitFor(() => noAttributeList());
+  }
+  await harness.user.keyboard('{Escape}');
+  await waitFor(() => noFieldSettings());
 };
 
 /** Switches the editing language through the menu above the form. */
@@ -181,12 +198,15 @@ export const editIn = async (harness: Harness, language: RegExp) => {
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 };
 
-/** Puts in a new field from the Field button, and answers with its list. */
+/**
+ * Puts in a new field from the Field button, and answers with the attribute
+ * list that its settings open with.
+ */
 export const newFieldPicker = async (harness: Harness) => {
   const editor = await formEditor();
   await harness.user.click(editor);
   await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-  return insertPicker();
+  return attributeList();
 };
 
 const pickerRows = (picker: HTMLElement) => [
@@ -224,29 +244,47 @@ export const reasonIn = async (
 };
 
 /**
- * Chooses `attributeId` in a field's list, and answers with the field's
- * id once the list has gone and the caret is in the field's question.
+ * Chooses `attributeId` in the attribute list that is open. The settings stay
+ * open, with the keyboard on the attribute picker.
  */
-export const chooseIn = async (
+export const chooseInSettings = async (
   harness: Harness,
   picker: HTMLElement,
   attributeId: string,
-): Promise<string> => {
-  const fieldId = picker.getAttribute('data-field-insert-picker') ?? '';
+): Promise<void> => {
   const row = picker.querySelector<HTMLElement>(
     `[role="option"][data-attribute-id="${attributeId}"]:not([data-unavailable])`,
   );
   if (row === null)
     throw new Error(`The list does not offer "${attributeId}".`);
   await harness.user.click(row);
+  await waitFor(() => noAttributeList());
+};
+
+/** Waits for the caret to be in the question of the field `fieldId`. */
+export const caretReachesQuestion = async (fieldId: string) => {
   const editor = await formEditor();
   await waitFor(() => {
-    noInsertPicker();
     expect(editor).toHaveFocus();
     const anchor = document.getSelection()?.anchorNode ?? null;
     const label = blockFor(editor, fieldId).querySelector('[data-field-label]');
     expect(label?.contains(anchor)).toBe(true);
   });
+};
+
+/**
+ * Chooses `attributeId` for a field just put in, closes its settings, and
+ * answers with the field's id once the caret is in the field's question.
+ */
+export const chooseIn = async (
+  harness: Harness,
+  picker: HTMLElement,
+  attributeId: string,
+): Promise<string> => {
+  await chooseInSettings(harness, picker, attributeId);
+  const fieldId = await fieldInSettings();
+  await closeFieldSettings(harness);
+  await caretReachesQuestion(fieldId);
   return fieldId;
 };
 
@@ -289,28 +327,35 @@ export const chooseControl = async (
   await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
 };
 
-/** The attribute's pill of the field `fieldId`, which opens its list. */
+/**
+ * What the tab of the field `fieldId` says of its attribute, once the field
+ * shows its tab.
+ */
 export const attributePillOf = (
   editor: HTMLElement,
   fieldId: string,
-): HTMLElement => {
-  const pill = blockFor(editor, fieldId).querySelector<HTMLElement>(
-    '[data-attribute-pill]',
-  );
-  if (pill === null) {
-    throw new Error(`The field "${fieldId}" has no attribute to change.`);
-  }
-  return pill;
-};
+): Promise<HTMLElement> =>
+  waitFor(() => {
+    const pill = blockFor(editor, fieldId).querySelector<HTMLElement>(
+      '[data-block-tab] [data-field-attribute]',
+    );
+    if (pill === null) {
+      throw new Error(`The field "${fieldId}" shows no tab.`);
+    }
+    return pill;
+  });
 
-/** Opens the attribute list of a field that has an attribute, from its pill. */
+/** Opens the attribute list in the settings of the field `fieldId`. */
 export const openAttributeList = async (
   harness: Harness,
   editor: HTMLElement,
   fieldId: string,
 ): Promise<HTMLElement> => {
-  await harness.user.click(attributePillOf(editor, fieldId));
-  return insertPicker();
+  const settings = await openFieldSettings(harness, editor, fieldId);
+  await harness.user.click(
+    settings.getByRole('combobox', { name: /^Attribute/ }),
+  );
+  return attributeList();
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

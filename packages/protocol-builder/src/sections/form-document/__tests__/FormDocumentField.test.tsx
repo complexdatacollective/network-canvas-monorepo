@@ -22,7 +22,10 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
+  attributeList,
   attributePillOf,
+  closeFieldSettings,
+  fieldInSettings,
   giveAgeAControl,
   blockFor,
   caretInQuestion,
@@ -30,7 +33,8 @@ import {
   controlTriggerOf,
   editIn,
   formEditor,
-  insertPicker,
+  noAttributeList,
+  noFieldSettings,
   selectField,
 } from './formDocumentTesting.ts';
 
@@ -478,9 +482,7 @@ describe('the actions row of a field block', () => {
     const { editor } = await openTwoFields();
     const block = blockFor(editor, AGE_FIELD);
     const question = block.querySelector<HTMLElement>('[data-field-label]');
-    const row = block.querySelector<HTMLElement>(
-      '[data-field-block] > [contenteditable="false"]',
-    );
+    const row = block.querySelector<HTMLElement>('[data-field-control]');
     if (question === null || row === null) throw new Error('No field parts');
     // Marked as the editor selects it, before the view draws it selected.
     const selected = () =>
@@ -500,20 +502,23 @@ describe('the actions row of a field block', () => {
     expect(selected()).toBe(true);
   });
 
-  it('opens the attribute list from the attribute’s pill, which is a stop for Tab while the field is selected', async () => {
+  it('names its attribute only in its tab, as a label that is not pressed', async () => {
     const { harness, editor } = await openTwoFields();
-    const pill = attributePillOf(editor, RELATIONSHIP_FIELD);
-    expect(pill).toHaveAttribute('tabindex', '-1');
+    const block = blockFor(editor, RELATIONSHIP_FIELD);
+    expect(block).not.toHaveTextContent('relationship_to_ego');
+
     await selectField(harness, editor, RELATIONSHIP_FIELD);
-    await waitFor(() => expect(pill).toHaveAttribute('tabindex', '0'));
 
+    const pill = await attributePillOf(editor, RELATIONSHIP_FIELD);
+    expect(pill).toHaveTextContent('Attribute: relationship_to_ego');
+    expect(pill.querySelector('[lang="en"]')?.textContent).toBe('Attribute: ');
+    expect(pill.closest('button')).toBeNull();
+    expect(within(pill).queryByRole('button')).toBeNull();
     await harness.user.click(pill);
-
-    await insertPicker();
-    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
+    noFieldSettings();
   });
 
-  it('keeps the "Choose an attribute" pill of a field that is not being worked on out of the Tab order', async () => {
+  it('shows no tab on a field that is not being worked on, even one without an attribute', async () => {
     const NEW_FIELD = testId('x');
     const harness = renderStageEditor(
       alterFormWith({
@@ -529,17 +534,12 @@ describe('the actions row of a field block', () => {
     await harness.opened();
     giveAgeAControl(harness);
     const editor = await formEditor();
-    const choose = blockFor(editor, NEW_FIELD).querySelector<HTMLElement>(
-      '[data-choose-attribute]',
-    );
-    if (choose === null) throw new Error('No "Choose an attribute" pill');
-
-    // Tab from the question of another field leaves that field's text: it
-    // does not jump to the pill of the last field in the form.
     await caretInQuestion(harness, editor, RELATIONSHIP_FIELD);
-    await harness.user.tab();
-    expect(document.activeElement).not.toBe(choose);
-    expect(choose).toHaveAttribute('tabindex', '-1');
+
+    const block = blockFor(editor, NEW_FIELD);
+    expect(block).toHaveAttribute('data-indeterminate');
+    expect(block.querySelector('[data-block-tab]')).toBeNull();
+    expect(block).not.toHaveTextContent('Choose an attribute');
   });
 });
 
@@ -570,8 +570,8 @@ describe('what the Field button puts in', () => {
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     try {
       await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-      const picker = await insertPicker();
-      const fieldId = picker.getAttribute('data-field-insert-picker') ?? '';
+      const picker = await attributeList();
+      const fieldId = await fieldInSettings();
       await waitFor(() => expect(centred(scrolled)).toHaveLength(1));
       const [element] = centred(scrolled);
       // The new block itself, not the line its question is on.
@@ -581,11 +581,8 @@ describe('what the Field button puts in', () => {
       await harness.user.click(
         await within(picker).findByRole('option', { name: /name/ }),
       );
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: 'Choose an attribute' }),
-        ).toBeNull(),
-      );
+      await waitFor(() => noAttributeList());
+      await closeFieldSettings(harness);
       await new Promise<void>((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       });

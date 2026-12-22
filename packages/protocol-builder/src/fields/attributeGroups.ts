@@ -10,7 +10,7 @@ import type { VariablePickerGroup } from './VariablePickerList.tsx';
 
 /**
  * The headings of the groups in an attribute list, in one place, so that the
- * Insert attribute menu in text, the field picker of a form and the rule
+ * Insert attribute menu in text, the settings of a form's field and the rule
  * pickers name each group in the same words.
  *
  * A list of the attributes of an entity heads them with the entity
@@ -133,7 +133,7 @@ export const nodeTypeColor = (
 
 /**
  * The heading of the entity of `role` in every attribute list that groups by
- * entity (the Insert attribute menu, the field picker of a form), so that
+ * entity (the Insert attribute menu, the settings of a form's field), so that
  * each list names the entity in the same words: Participant, Node, Edge,
  * First node… `color` is its node type's colour, drawn beside it.
  */

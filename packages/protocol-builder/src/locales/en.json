@@ -2955,6 +2955,10 @@
     "defaultMessage": "The answer to this attribute is collected only by fields in another version of the larger logic block that contains this one, so those fields are never shown together with this logic block.",
     "description": "Why an attribute cannot be chosen for a rule of a logic block in a form: the logic block is inside one version of a larger logic block, and the only question that collects the attribute is in a different version of that larger block. The participant sees only one version, so that question is never shown together with this logic block. A version is one of the alternative contents of a logic block."
   },
+  "protocolBuilder.formDocument.attributeLabel": {
+    "defaultMessage": "Attribute",
+    "description": "Label of the control in the settings of a field that chooses the attribute to which the answers are saved."
+  },
   "protocolBuilder.formDocument.attributeRequired": {
     "defaultMessage": "Choose an attribute for this field.",
     "description": "Refusal shown when the researcher saves a form that has a field whose attribute has not been chosen."
@@ -2981,7 +2985,7 @@
   },
   "protocolBuilder.formDocument.chooseAttribute": {
     "defaultMessage": "Choose an attribute",
-    "description": "Shown on a field of a form whose attribute has not been chosen yet. Choosing it opens the list of attributes, which offers only the attributes that the field’s input control can collect, when one has been chosen."
+    "description": "Shown on a field of a form whose attribute has not been chosen yet, in place of the name of its attribute. The attribute is chosen in the settings of the field."
   },
   "protocolBuilder.formDocument.chooseInputControl": {
     "defaultMessage": "Choose an input control",

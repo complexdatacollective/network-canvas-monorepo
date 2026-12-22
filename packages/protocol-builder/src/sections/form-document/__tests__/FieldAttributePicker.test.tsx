@@ -19,17 +19,25 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
+  attributeList,
+  attributePillOf,
   attributeRow,
   blockFor,
   caretAtEndOfFirstParagraph,
+  caretReachesQuestion,
   chooseControl,
+  closeFieldSettings,
   controlTriggerOf,
+  fieldInSettings,
+  fieldSettings,
   formEditor,
-  insertPicker,
-  noInsertPicker,
+  noAttributeList,
+  noFieldSettings,
   offeredIn,
   reasonIn,
   selectField,
+  settingsButtonOf,
+  settingsPopover,
 } from './formDocumentTesting.ts';
 
 // A refusal of the control's write (see `FieldControlPicker.test.tsx`).
@@ -100,6 +108,9 @@ const openFormWithText = async () => {
   return { harness, editor };
 };
 
+const activeElement = () =>
+  document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
 const fieldBlocks = (editor: HTMLElement) =>
   editor.querySelectorAll('[data-field-block-view]');
 
@@ -137,20 +148,29 @@ const pressQuestion = async (
   }
 };
 
+/** The settings button in the tab of `block`. */
+const settingsButtonIn = (block: HTMLElement) =>
+  within(block).findByRole('button', { name: 'Field settings' });
+
 /**
- * The "Choose an attribute" pill of a field, which the pointer presses (the
- * keyboard's way is the settings button in the field's tab).
+ * Closes the attribute list that is open in the settings, which stay open.
+ *
+ * For a test of a press outside the settings. In a browser, the list gives
+ * the keyboard back to its field before the press moves it; user-event moves
+ * it first, so the list would take it back from what was pressed.
  */
-const pillOf = (block: HTMLElement): HTMLElement => {
-  const pill = block.querySelector<HTMLElement>('[data-choose-attribute]');
-  if (pill === null) throw new Error('The field has no attribute pill.');
-  return pill;
+const closeAttributeList = async (
+  harness: ReturnType<typeof renderStageEditor>,
+) => {
+  await harness.user.keyboard('{Escape}');
+  await waitFor(() => noAttributeList());
 };
 
-describe('the attribute list of a new field', () => {
-  // The list opens over the page at the new field's pill, with the keyboard
-  // in its search box. The field's pill and the settings button in its tab say
-  // that it is open; the Field button says nothing of it.
+describe('the settings of a new field', () => {
+  // The settings open over the page at the settings button in the new
+  // field's tab, with the attribute list open and the keyboard in its search
+  // box. The settings button says that they are open; the Field button says
+  // nothing of them.
   it.each([
     {
       insertWith: 'the Field button',
@@ -164,7 +184,7 @@ describe('the attribute list of a new field', () => {
         harness.user.keyboard('{Control>}{Shift>}f{/Shift}{/Control}'),
     },
   ])(
-    'opens in a popover, with its search box focused, when $insertWith put the field in',
+    'open with the keyboard in the attribute list when $insertWith put the field in',
     async ({ insert }) => {
       const { harness, editor } = await openForm();
       if (FIRST_FIELD === undefined) {
@@ -174,24 +194,21 @@ describe('the attribute list of a new field', () => {
 
       await insert(harness);
 
-      const picker = await insertPicker();
+      // The search box of the list has the keyboard.
+      await attributeList();
       expect(fieldBlocks(editor)).toHaveLength(3);
-      const newBlock = blockFor(
-        editor,
-        picker.getAttribute('data-field-insert-picker') ?? '',
+      const fieldId = await fieldInSettings();
+      const newBlock = blockFor(editor, fieldId);
+      expect(newBlock.contains(await settingsPopover())).toBe(false);
+      // The attribute is all that can be set until the field has one.
+      expect((await fieldSettings()).queryByRole('switch')).toBeNull();
+      expect(await settingsButtonOf(editor, fieldId)).toHaveAttribute(
+        'aria-expanded',
+        'true',
       );
-      expect(
-        screen.getByRole('dialog', { name: 'Choose an attribute' }),
-      ).toContainElement(picker);
-      expect(newBlock.contains(picker)).toBe(false);
-      await waitFor(() =>
-        expect(within(picker).getByRole('combobox')).toHaveFocus(),
+      expect(await attributePillOf(editor, fieldId)).toHaveTextContent(
+        'Choose an attribute',
       );
-      expect(pillOf(newBlock)).toHaveAttribute('aria-expanded', 'true');
-      const button = within(newBlock).getByRole('button', {
-        name: 'Choose an attribute',
-      });
-      expect(button).toHaveAttribute('aria-expanded', 'true');
       expect(screen.getByRole('button', { name: 'Field' })).not.toHaveAttribute(
         'aria-expanded',
       );
@@ -200,47 +217,46 @@ describe('the attribute list of a new field', () => {
 
   // A press in the field goes on working on it, so the field stays although
   // it is still empty: what is typed next is its question.
-  it('closes the list and keeps the new field when its own question is pressed, and types the question there', async () => {
+  it('close and keep the new field when its own question is pressed, and the question is typed there', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
     await harness.user.keyboard('{Control>}{Shift>}f{/Shift}{/Control}');
-    const picker = await insertPicker();
-    const newBlock = blockFor(
-      editor,
-      picker.getAttribute('data-field-insert-picker') ?? '',
-    );
+    await attributeList();
+    const newBlock = blockFor(editor, await fieldInSettings());
     expect(fieldBlocks(editor)).toHaveLength(3);
 
-    // Pressed to type the question: a press outside the list, but in the
-    // block the list is for.
+    // Pressed to type the question: a press outside the settings, but in
+    // the block they are for.
     const question = newBlock.querySelector<HTMLElement>('[data-field-label]');
     if (question === null) throw new Error('The new field has no question.');
+    await closeAttributeList(harness);
     await pressQuestion(harness, question);
     await waitFor(() => expect(editor).toHaveFocus());
 
-    await waitFor(() => noInsertPicker());
+    await waitFor(() => noFieldSettings());
     expect(fieldBlocks(editor)).toHaveLength(3);
     expect(newBlock.isConnected).toBe(true);
     await harness.user.keyboard('QQ');
     await waitFor(() => expect(question).toHaveTextContent('QQ'));
   });
 
-  it('takes away the new field when it is dismissed untouched', async () => {
+  it('take away the new field when they are dismissed untouched', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-    await insertPicker();
+    await attributeList();
     expect(fieldBlocks(editor)).toHaveLength(3);
 
+    // One Escape closes the list, and the next the settings.
+    await harness.user.keyboard('{Escape}');
+    await waitFor(() => noAttributeList());
+    expect(await fieldSettings()).toBeDefined();
+    expect(fieldBlocks(editor)).toHaveLength(3);
     await harness.user.keyboard('{Escape}');
 
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
-      ).not.toBeInTheDocument(),
-    );
+    await waitFor(() => noFieldSettings());
     await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
     // Escape gives the keyboard back to the text.
     expect(editor).toHaveFocus();
@@ -249,10 +265,10 @@ describe('the attribute list of a new field', () => {
   });
 
   // A press on another control of the stage editor, such as the stage's
-  // name, dismisses the list and takes the empty field away, and leaves the
+  // name, dismisses the settings and takes the empty field away, and leaves the
   // keyboard in that control: what is typed next goes there, not into the
   // form at the caret.
-  it('leaves the keyboard in another control that a press dismisses the list for', async () => {
+  it('leave the keyboard in another control that a press dismisses them for', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     const stageName = document.createElement('input');
@@ -262,15 +278,12 @@ describe('the attribute list of a new field', () => {
     try {
       await selectField(harness, editor, FIRST_FIELD.id);
       await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-      await insertPicker();
+      await attributeList();
       expect(fieldBlocks(editor)).toHaveLength(3);
 
+      await closeAttributeList(harness);
       await harness.user.click(stageName);
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: 'Choose an attribute' }),
-        ).toBeNull(),
-      );
+      await waitFor(() => noFieldSettings());
       await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
       await harness.user.keyboard('QQ');
 
@@ -282,19 +295,20 @@ describe('the attribute list of a new field', () => {
     }
   });
 
-  // A press in the form's own text dismisses the list and takes the empty
+  // A press in the form's own text dismisses the settings and takes the empty
   // field away, and leaves the caret where the press put it. The browser
   // moves the caret as the press goes down, before the editor reads it, so
   // the press is played here as the browser plays it: the caret is already
-  // at the start of the paragraph pressed when the list is told of the
+  // at the start of the paragraph pressed when they are told of the
   // press.
-  it('leaves the caret where a press in the form’s text put it', async () => {
+  it('leave the caret where a press in the form’s text put it', async () => {
     const { harness, editor } = await openFormWithText();
     await caretAtEndOfFirstParagraph(harness, editor);
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-    await insertPicker();
+    await attributeList();
     expect(fieldBlocks(editor)).toHaveLength(3);
 
+    await closeAttributeList(harness);
     const pressed = [...editor.querySelectorAll<HTMLElement>(':scope > p')].at(
       -1,
     );
@@ -318,9 +332,7 @@ describe('the attribute list of a new field', () => {
       document.removeEventListener('click', caretAtPress, { capture: true });
     }
     await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
-    expect(
-      screen.queryByRole('dialog', { name: 'Choose an attribute' }),
-    ).toBeNull();
+    noFieldSettings();
 
     await harness.user.keyboard('QQ');
 
@@ -335,26 +347,24 @@ describe('the attribute list of a new field', () => {
     );
   });
 
-  // The press on Undo closes the list first, which takes the field back out
+  // The press on Undo closes the settings first, which takes the field back out
   // by Undo, as if it had never been put in: that is the whole of the undo.
   // The field went in as an edit of its own, however soon after the words
   // typed before it, so those words stay; Redo can bring the field back, as
   // after any Undo.
-  it('takes away only the new field when Undo is pressed with the list open', async () => {
+  it('take away only the new field when Undo is pressed with them open', async () => {
     const { harness, editor } = await openFormWithText();
     await caretAtEndOfFirstParagraph(harness, editor);
     await harness.user.keyboard(' Hello');
     await waitFor(() => expect(editor).toHaveTextContent('First words. Hello'));
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-    await insertPicker();
+    await attributeList();
     expect(fieldBlocks(editor)).toHaveLength(3);
 
     await harness.user.click(screen.getByRole('button', { name: 'Undo' }));
 
     await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
-    expect(
-      screen.queryByRole('dialog', { name: 'Choose an attribute' }),
-    ).toBeNull();
+    noFieldSettings();
     expect(editor).toHaveTextContent('First words. Hello');
 
     const redo = screen.getByRole('button', { name: 'Redo' });
@@ -364,20 +374,20 @@ describe('the attribute list of a new field', () => {
     expect(editor).toHaveTextContent('First words. Hello');
   });
 
-  // Undo pressed on the keyboard in the list's search box, or in its type
-  // step, has nothing of the list's own to undo, so Chrome sends it
-  // to the text that was edited last, as a `beforeinput` event. The list
-  // answers it as the press on the toolbar's Undo is answered: the list
-  // closes and takes the empty field out, and the edit made before the field
+  // Undo pressed on the keyboard in the list's search box, or in the type
+  // step, has nothing of their own to undo, so Chrome sends it
+  // to the text that was edited last, as a `beforeinput` event. The settings
+  // answer it as the press on the toolbar's Undo is answered: they close
+  // and take the empty field out, and the edit made before the field
   // went in stays.
   it.each([
-    { where: 'its search box', inTypeStep: false },
+    { where: 'the attribute list’s search box', inTypeStep: false },
     {
       where: 'the step that asks for a new attribute’s type',
       inTypeStep: true,
     },
   ])(
-    'takes away only the new field when Undo is pressed on the keyboard in $where',
+    'take away only the new field when Undo is pressed on the keyboard in $where',
     async ({ inTypeStep }) => {
       const { harness, editor } = await openFormWithText();
       await caretAtEndOfFirstParagraph(harness, editor);
@@ -386,17 +396,13 @@ describe('the attribute list of a new field', () => {
         expect(editor).toHaveTextContent('First words. Hello'),
       );
       await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-      const picker = await insertPicker();
-      const search = within(picker).getByRole('combobox');
-      await waitFor(() => expect(search).toHaveFocus());
+      const picker = await attributeList();
       if (inTypeStep) {
         await harness.user.keyboard('age_y');
         await within(picker).findByRole('option', { name: /Create “age_y”/ });
         await harness.user.keyboard('{ArrowDown}{Enter}');
         await waitFor(() =>
-          expect(
-            within(picker).getByRole('menuitem', { name: /^Text/ }),
-          ).toHaveFocus(),
+          expect(screen.getByRole('menuitem', { name: /^Text/ })).toHaveFocus(),
         );
       }
       expect(fieldBlocks(editor)).toHaveLength(3);
@@ -415,11 +421,7 @@ describe('the attribute list of a new field', () => {
       });
 
       expect(undo.defaultPrevented).toBe(true);
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: 'Choose an attribute' }),
-        ).toBeNull(),
-      );
+      await waitFor(() => noFieldSettings());
       await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
       expect(editor).toHaveTextContent('First words. Hello');
       expect(
@@ -428,54 +430,60 @@ describe('the attribute list of a new field', () => {
     },
   );
 
-  // The pill says whether the list is shown, and a press on it while it is
-  // closes it, as a press on any button that opens a popover closes it.
+  // A press on the settings button while they are open closes them, as a
+  // press on any button that opens a popover closes it.
   // The field stays, still empty: the researcher may mean to write its
   // question first.
-  it('keeps the new field, still empty, when its pill is pressed with the list open', async () => {
+  it('keep the new field, still empty, when their button is pressed again', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-    await insertPicker();
+    await attributeList();
     const added = newBlockIn(editor);
     expect(fieldBlocks(editor)).toHaveLength(3);
 
-    await harness.user.click(pillOf(added));
+    const button = await settingsButtonIn(added);
+    await harness.user.click(button);
 
-    await waitFor(() => noInsertPicker());
+    await waitFor(() => noFieldSettings());
     expect(fieldBlocks(editor)).toHaveLength(3);
     expect(newBlockIn(editor)).toBe(added);
-    expect(pillOf(added)).toHaveAttribute('aria-expanded', 'false');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
 
-    // Pressed again, the pill opens the list again.
-    await harness.user.click(pillOf(added));
-    await insertPicker();
-    expect(pillOf(added)).toHaveAttribute('aria-expanded', 'true');
+    // Pressed again, the button opens them again, at the attribute list.
+    await harness.user.click(button);
+    await attributeList();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
   });
 
-  // Where the text has changed since the field went in, closing the list
+  // Where the text has changed since the field went in, closing the settings
   // cannot take the field back out as if it had never been put in, so it
   // removes the empty field as an ordinary change. That removal is still
   // the one change that the press on Undo makes: the undo does not bring
   // the field back, and there is nothing to redo.
-  it('removes the empty field, and nothing more, when Undo is pressed with the list reopened from its pill', async () => {
+  it('remove the empty field, and nothing more, when Undo is pressed with them opened again', async () => {
     const { harness, editor } = await openFormWithText();
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-    await insertPicker();
+    await attributeList();
     const added = newBlockIn(editor);
-    await harness.user.click(pillOf(added));
-    await waitFor(() => noInsertPicker());
+    await harness.user.click(await settingsButtonIn(added));
+    await waitFor(() => noFieldSettings());
     await caretAtEndOfFirstParagraph(harness, editor);
     await harness.user.keyboard(' Typed');
     await waitFor(() => expect(editor).toHaveTextContent('First words. Typed'));
-    await harness.user.click(pillOf(added));
-    await insertPicker();
+    await selectField(
+      harness,
+      editor,
+      added.getAttribute('data-field-id') ?? '',
+    );
+    await harness.user.click(await settingsButtonIn(added));
+    await attributeList();
     expect(fieldBlocks(editor)).toHaveLength(3);
 
     await harness.user.click(screen.getByRole('button', { name: 'Undo' }));
 
-    await waitFor(() => noInsertPicker());
+    await waitFor(() => noFieldSettings());
     await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
     expect(added.isConnected).toBe(false);
     expect(editor).toHaveTextContent('First words. Typed');
@@ -486,16 +494,16 @@ describe('the attribute list of a new field', () => {
   });
 
   // A press whose button comes up in the frame it went down in, as a
-  // tap-to-click does: the list closes at its click, before any frame. The
+  // tap-to-click does: the settings close at its click, before any frame. The
   // pressed field is selected, and the new field is taken out, as after a
   // slower press, rather than the caret going back to where the new field
   // was put in.
-  it('selects a field whose box is pressed and released at once with the list open', async () => {
+  it('are dismissed by a press released at once on another field’s box, which selects that field', async () => {
     const { harness, editor } = await openFormWithText();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await caretAtEndOfFirstParagraph(harness, editor);
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-    await insertPicker();
+    await attributeList();
     expect(fieldBlocks(editor)).toHaveLength(3);
 
     const pressed = blockFor(editor, FIRST_FIELD.id);
@@ -507,9 +515,7 @@ describe('the attribute list of a new field', () => {
       fireEvent.click(pressed, { button: 0 });
     });
 
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    await waitFor(() => noFieldSettings());
     await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
     expect(blockFor(editor, FIRST_FIELD.id)).toHaveAttribute('data-selected');
   });
@@ -550,7 +556,7 @@ describe('the attribute list of a new field', () => {
     await selectField(harness, editor, FIRST_FIELD.id);
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
 
-    const picker = await insertPicker();
+    const picker = await attributeList();
     const heading = picker.querySelector<HTMLElement>(
       '[data-entity-heading="node"]',
     );
@@ -568,9 +574,16 @@ describe('the attribute list of a new field', () => {
 
     await harness.user.click(await attributeRow('age'));
 
+    // The rest of the settings appear in the popover, which stays open with
+    // the keyboard on the attribute, until it is dismissed.
+    const settings = await fieldSettings();
+    expect(
+      await settings.findByRole('switch', { name: 'Show validation hints' }),
+    ).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      expect(settings.getByRole('combobox', { name: /age/ })).toHaveFocus(),
     );
+    await closeFieldSettings(harness);
     const added = [...fieldBlocks(editor)].find(
       (frame) =>
         !FIXTURE_FORM.fields.some(
@@ -580,8 +593,8 @@ describe('the attribute list of a new field', () => {
     if (added === undefined) throw new Error('No field was added.');
     // The caret is in the new field's question, where the next words go.
     await harness.user.keyboard('How old are they?');
-    // Escape leaves the question and selects the field, whose pill names
-    // its attribute.
+    // Escape leaves the question and selects the field, whose tab names its
+    // attribute.
     await harness.user.keyboard('{Escape}');
     expect(
       await within(added as HTMLElement).findByText('age'),
@@ -704,32 +717,25 @@ describe('the attribute list of a new field', () => {
     await harness.opened();
     const editor = await formEditor();
 
-    // Its pill chooses one.
+    // Its settings choose one.
     await selectField(harness, editor, unfinished);
-    const pill = await within(blockFor(editor, unfinished)).findByRole(
-      'button',
-      { name: 'Choose an attribute' },
-    );
-    expect(pill).toHaveAttribute('aria-expanded', 'false');
-    await harness.user.click(pill);
-    await insertPicker();
-    expect(pill).toHaveAttribute('aria-expanded', 'true');
-    await harness.user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    const button = await settingsButtonOf(editor, unfinished);
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await harness.user.click(button);
+    await attributeList();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await closeFieldSettings(harness);
+    // The field was not just put in, so the keyboard goes to the button.
+    expect(button).toHaveFocus();
 
     expect(blockFor(editor, unfinished)).toBeInTheDocument();
 
     // A click on the padding of its box, which is the box's own and not
-    // part of the rows inside it, opens the list too.
+    // part of the rows inside it, opens them too.
     await harness.user.click(blockFor(editor, unfinished));
-    await insertPicker();
-    expect(pill).toHaveAttribute('aria-expanded', 'true');
-    await harness.user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    await attributeList();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await closeFieldSettings(harness);
 
     expect(await harness.submit()).toBeNull();
     expect(
@@ -739,8 +745,8 @@ describe('the attribute list of a new field', () => {
 });
 
 /**
- * Asks for a new attribute named `name` of `type` in the list of a field put
- * in from the Field button.
+ * Asks for a new attribute named `name` of `type` in the settings of a field
+ * put in from the Field button.
  */
 const createIn = async (
   harness: ReturnType<typeof renderStageEditor>,
@@ -748,7 +754,7 @@ const createIn = async (
   type: string,
 ) => {
   await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-  const picker = await insertPicker();
+  const picker = await attributeList();
   await harness.user.type(within(picker).getByRole('combobox'), name);
   await harness.user.click(
     await within(picker).findByRole('option', {
@@ -757,7 +763,9 @@ const createIn = async (
   );
   // jsdom puts no space between the type's name and its description.
   await harness.user.click(
-    await within(await insertPicker()).findByRole('menuitem', {
+    await (
+      await fieldSettings()
+    ).findByRole('menuitem', {
       name: new RegExp(`^${type}`),
     }),
   );
@@ -782,6 +790,31 @@ describe('a new attribute of a type with options', () => {
       expect(fieldBlocks(editor)).toHaveLength(3);
     },
   );
+
+  it('goes back to its type, with the settings still open, when its editor is cancelled', async () => {
+    const { harness, editor } = await openForm();
+    if (FIRST_FIELD === undefined) {
+      throw new Error('The fixture has no field.');
+    }
+    await selectField(harness, editor, FIRST_FIELD.id);
+    await createIn(harness, 'favourite_colour', 'Categorical');
+    await screen.findByRole('dialog', { name: /favourite_colour/ });
+
+    await harness.user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: /favourite_colour/ }),
+      ).not.toBeInTheDocument(),
+    );
+
+    const settings = await fieldSettings();
+    await waitFor(() =>
+      expect(
+        settings.getByRole('menuitem', { name: /^Categorical/ }),
+      ).toHaveFocus(),
+    );
+    expect(fieldBlocks(editor)).toHaveLength(3);
+  });
 
   it('makes the attribute with the first control its type offers, which a form needs', async () => {
     const { harness, editor } = await openForm();
@@ -870,10 +903,16 @@ describe('a new attribute that a name and a type finish', () => {
     await selectField(harness, editor, FIRST_FIELD.id);
     await createIn(harness, 'nickname', 'Text');
 
+    // The settings stay open, with the keyboard on the attribute.
+    const settings = await fieldSettings();
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
-      ).toBeNull(),
+        settings.getByRole('combobox', { name: /nickname/ }),
+      ).toHaveFocus(),
+    );
+    await closeFieldSettings(harness);
+    await caretReachesQuestion(
+      newBlockIn(editor).getAttribute('data-field-id') ?? '',
     );
     const created = Object.entries(
       harness.editorCodebook().node?.[PERSON]?.variables ?? {},
@@ -882,8 +921,8 @@ describe('a new attribute that a name and a type finish', () => {
     expect(created).toBeDefined();
     const added = newBlockIn(editor);
     expect(added).not.toHaveAttribute('data-indeterminate');
-    // Escape leaves the question and selects the field, whose pill names
-    // its attribute.
+    // Escape leaves the question and selects the field, whose tab names its
+    // attribute.
     await harness.user.keyboard('{Escape}');
     expect(await within(added).findByText('nickname')).toBeVisible();
   });
@@ -893,16 +932,12 @@ describe('a new attribute that a name and a type finish', () => {
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-    const picker = await insertPicker();
-    await waitFor(() =>
-      expect(within(picker).getByRole('combobox')).toHaveFocus(),
-    );
+    const picker = await attributeList();
     await harness.user.keyboard('nickname');
     await within(picker).findByRole('option', { name: /Create “nickname”/ });
     await harness.user.keyboard('{ArrowDown}{Enter}');
 
-    const type = (name: RegExp) =>
-      within(picker).getByRole('menuitem', { name });
+    const type = (name: RegExp) => screen.getByRole('menuitem', { name });
     await waitFor(() => expect(type(/^Text/)).toHaveFocus());
     await harness.user.keyboard('{ArrowDown}');
     expect(type(/^Number/)).toHaveFocus();
@@ -918,14 +953,14 @@ describe('a new attribute that a name and a type finish', () => {
     expect(type(/^Text/)).toHaveAttribute('tabindex', '0');
     expect(type(/^Number/)).toHaveAttribute('tabindex', '-1');
     // The rows are one list of choices, which is named by its heading.
-    expect(
-      within(picker).getByRole('menu', { name: /nickname/ }),
-    ).toContainElement(type(/^Text/));
+    expect(screen.getByRole('menu', { name: /nickname/ })).toContainElement(
+      type(/^Text/),
+    );
 
     // One row is highlighted at a time, and it is the row with focus:
     // whether the arrow keys or the pointer moved there.
     const highlighted = () =>
-      within(picker)
+      screen
         .getAllByRole('menuitem')
         .filter((row) => row.hasAttribute('data-highlighted'));
     expect(highlighted()).toEqual([type(/^Text/)]);
@@ -937,35 +972,37 @@ describe('a new attribute that a name and a type finish', () => {
     expect(highlighted()).toEqual([type(/^Scalar/)]);
   });
 
-  // Focus that leaves the list dismisses it, as a press outside it does.
-  it('closes when Shift+Tab leaves it, and takes the untouched field away', async () => {
+  // The settings are a popover that Tab moves round within, as in every
+  // popover that opens from a pill: Escape is the way out.
+  it('is chosen in settings that Tab does not leave', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-    const picker = await insertPicker();
-    const search = within(picker).getByRole('combobox');
-    await waitFor(() => expect(search).toHaveFocus());
+    await attributeList();
+    await harness.user.keyboard('{Escape}');
+    await waitFor(() => noAttributeList());
 
+    await harness.user.tab();
+    expect(await settingsPopover()).toContainElement(activeElement());
     await harness.user.tab({ shift: true });
-
-    await waitFor(() => noInsertPicker());
-    await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
+    expect(await settingsPopover()).toContainElement(activeElement());
+    expect(fieldBlocks(editor)).toHaveLength(3);
   });
 
   // The input control can be chosen before the attribute, so a press on it
   // keeps the field.
-  it('keeps the new field when its input control is pressed with the list open', async () => {
+  it('keeps the new field when its input control is pressed with the settings open', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-    const fieldId =
-      (await insertPicker()).getAttribute('data-field-insert-picker') ?? '';
+    const fieldId = await fieldInSettings();
 
+    await closeAttributeList(harness);
     await chooseControl(harness, editor, fieldId, 'Number Input');
 
-    noInsertPicker();
+    noFieldSettings();
     expect(fieldBlocks(editor)).toHaveLength(3);
     expect(controlTriggerOf(editor, fieldId)).toHaveAccessibleName(
       'Input control: Number Input',
@@ -977,42 +1014,42 @@ describe('a new attribute that a name and a type finish', () => {
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-    const picker = await insertPicker();
-    const search = within(picker).getByRole('combobox');
-    await waitFor(() => expect(search).toHaveFocus());
+    const askForType = async () => {
+      const picker = await attributeList();
+      await harness.user.keyboard('nickname');
+      await within(picker).findByRole('option', { name: /Create “nickname”/ });
+      await harness.user.keyboard('{ArrowDown}{Enter}');
+      await waitFor(() =>
+        expect(screen.getByRole('menuitem', { name: /^Text/ })).toHaveFocus(),
+      );
+    };
 
-    await harness.user.keyboard('nickname');
-    await within(picker).findByRole('option', { name: /Create “nickname”/ });
-    await harness.user.keyboard('{ArrowDown}{Enter}');
-
-    // The type step takes the keyboard, and Back gives it to the search box.
-    const text = await within(picker).findByRole('menuitem', { name: /^Text/ });
-    await waitFor(() => expect(text).toHaveFocus());
+    // The type step takes the keyboard, and Back gives it to the search box
+    // of the attribute list.
+    await askForType();
     await harness.user.keyboard('{Shift>}{Tab}{/Shift}{Enter}');
-    await waitFor(() =>
-      expect(within(picker).getByRole('combobox')).toHaveFocus(),
-    );
-    await harness.user.keyboard('nickname');
-    await within(picker).findByRole('option', { name: /Create “nickname”/ });
-    await harness.user.keyboard('{ArrowDown}{Enter}');
-    await waitFor(() =>
-      expect(
-        within(picker).getByRole('menuitem', { name: /^Text/ }),
-      ).toHaveFocus(),
-    );
+    await askForType();
     await harness.user.keyboard('{Enter}');
 
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
-      ).toBeNull(),
+        Object.values(
+          harness.editorCodebook().node?.[PERSON]?.variables ?? {},
+        ).some((variable) => variable.name === 'nickname'),
+      ).toBe(true),
     );
-    const created = Object.entries(
-      harness.editorCodebook().node?.[PERSON]?.variables ?? {},
-    ).find(([, variable]) => variable.name === 'nickname');
-    expect(created).toBeDefined();
-    // Escape leaves the question and selects the field, whose pill names
-    // its attribute.
+    const settings = await fieldSettings();
+    await waitFor(() =>
+      expect(
+        settings.getByRole('combobox', { name: /nickname/ }),
+      ).toHaveFocus(),
+    );
+    await closeFieldSettings(harness);
+    // Escape leaves the question and selects the field, whose tab names its
+    // attribute.
+    await caretReachesQuestion(
+      newBlockIn(editor).getAttribute('data-field-id') ?? '',
+    );
     await harness.user.keyboard('{Escape}');
     expect(
       await within(newBlockIn(editor)).findByText('nickname'),
@@ -1066,10 +1103,10 @@ describe('the attribute list of a field whose input control was chosen first', (
     await selectField(harness, editor, UNFINISHED);
     await harness.user.click(
       await within(blockFor(editor, UNFINISHED)).findByRole('button', {
-        name: 'Choose an attribute',
+        name: 'Field settings',
       }),
     );
-    return { harness, editor, picker: await insertPicker() };
+    return { harness, editor, picker: await attributeList() };
   };
 
   const createNamed = async (
@@ -1111,16 +1148,14 @@ describe('the attribute list of a field whose input control was chosen first', (
 
     await createNamed(harness, picker, 'notes');
 
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
-      ).toBeNull(),
-    );
+    await waitFor(() => expect(variableNamed(harness, 'notes')).toBeDefined());
     expect(screen.queryByRole('menuitem', { name: /^Text/ })).toBeNull();
     const created = variableNamed(harness, 'notes');
     expect(created?.[1]).toMatchObject({ type: 'text', component: 'TextArea' });
-    expect(blockFor(editor, UNFINISHED)).not.toHaveAttribute(
-      'data-indeterminate',
+    await waitFor(() =>
+      expect(blockFor(editor, UNFINISHED)).not.toHaveAttribute(
+        'data-indeterminate',
+      ),
     );
     const saved = await harness.submit();
     const form = saved?.stageDocument.form as
@@ -1172,6 +1207,26 @@ describe('the attribute list of a field whose input control was chosen first', (
     );
   });
 
+  it('goes back to the settings when the codebook editor is cancelled', async () => {
+    const { harness, picker } = await openWithControl('ToggleButtonGroup');
+    await createNamed(harness, picker, 'favourite_colour');
+    await screen.findByRole('dialog', { name: /favourite_colour/ });
+
+    await harness.user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: /favourite_colour/ }),
+      ).not.toBeInTheDocument(),
+    );
+
+    const settings = await fieldSettings();
+    await waitFor(() =>
+      expect(
+        settings.getByRole('combobox', { name: /^Attribute/ }),
+      ).toHaveFocus(),
+    );
+  });
+
   it('applies the control chosen to an existing attribute that is chosen', async () => {
     const { harness, editor, picker } = await openWithControl('Toggle');
 
@@ -1210,14 +1265,11 @@ describe('the attribute list of a field whose input control was chosen first', (
     );
   });
 
-  it('keeps a field that has only an input control when the list is dismissed', async () => {
+  it('keeps a field that has only an input control when its settings are dismissed', async () => {
     const { harness, editor } = await openWithControl('Number', null);
 
-    await harness.user.keyboard('{Escape}');
+    await closeFieldSettings(harness);
 
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
     expect(blockFor(editor, UNFINISHED)).toBeInTheDocument();
     expect(controlTriggerOf(editor, UNFINISHED)).toHaveAccessibleName(
       'Input control: Number Input',

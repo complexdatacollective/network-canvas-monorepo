@@ -132,7 +132,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The settings of a field, opened from its settings button: the options of a categorical or ordinal attribute, the settings of its input control, the attribute’s validation, and whether the field shows its validation hints.',
+          'The settings of a field, in a popover at its settings button: the attribute that the field collects, the options of a categorical or ordinal attribute, the settings of its input control, the attribute’s validation, and whether the field shows its validation hints.',
       },
     },
   },
@@ -164,12 +164,13 @@ const addDateAndScale = async (
   await userEvent.click(
     within(canvasElement).getByRole('button', { name: ADD_ATTRIBUTES }),
   );
+  // Drawn with the control that the attribute is collected with.
   await waitFor(() =>
     expect(
       fieldBlock(editor, CLOSENESS_FIELD).querySelector(
-        '[data-attribute-pill]',
+        '[data-field-control] [role="slider"], [data-field-control] input',
       ),
-    ).toHaveTextContent('closeness'),
+    ).not.toBeNull(),
   );
 };
 
@@ -180,9 +181,6 @@ const openSettings = async (
   fieldId: string,
 ) => {
   const block = fieldBlock(editor, fieldId);
-  await waitFor(() =>
-    expect(block.querySelector('[data-attribute-pill]')).not.toBeNull(),
-  );
   // Selected from its question, the field shows its settings button.
   const question = block.querySelector('[data-field-label]');
   if (question === null) throw new Error('The field has no question.');
@@ -192,7 +190,7 @@ const openSettings = async (
     await within(block).findByRole('button', { name: 'Field settings' }),
   );
   const settings = await within(canvasElement.ownerDocument.body).findByRole(
-    'group',
+    'dialog',
     { name: 'Field settings' },
   );
   await waitFor(() =>
@@ -251,7 +249,6 @@ export const CategoricalOptionsInline: Story = {
   },
 };
 
-/** What scrolls inside the settings `dialog`, which are cut short. */
 /** What scrolls `element`: its nearest ancestor that scrolls. */
 const scrollerOf = (element: HTMLElement): HTMLElement => {
   for (
@@ -270,20 +267,12 @@ const scrollerOf = (element: HTMLElement): HTMLElement => {
 };
 
 /**
- * The page stays scrolled where the researcher scrolled it as the settings
- * change height (an option added at the end of the options), and the field
- * stays selected as the settings change it (Show validation hints).
+ * Settings that are taller than the room on the screen scroll inside their
+ * popover, and stay scrolled where the researcher scrolled them as they
+ * change height (an option added at the end of the options). The field stays
+ * selected as the settings change it (Show validation hints).
  */
 export const KeepTheirPlaceAsTheyChange: Story = {
-  // The page scrolls in a box as large as a tablet held sideways, which the
-  // settings of a categorical field do not fit in.
-  decorators: [
-    (Story) => (
-      <div className="h-[768px] w-[1024px] overflow-y-auto">
-        <Story />
-      </div>
-    ),
-  ],
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
@@ -292,8 +281,12 @@ export const KeepTheirPlaceAsTheyChange: Story = {
     const block = fieldBlock(editor, CONTACT_FIELD);
     await waitFor(() => expect(block).toHaveAttribute('data-selected'));
 
-    const scroller = scrollerOf(dialog);
     const create = settings.getByRole('button', { name: 'Create new option' });
+    const scroller = scrollerOf(create);
+    await expect(dialog.contains(scroller)).toBe(true);
+    await expect(dialog.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
     scroller.scrollTop = 100;
     const scrolledTo = scroller.scrollTop;
     await expect(scrolledTo).toBe(100);
@@ -337,7 +330,7 @@ export const TextField: Story = {
  * to compare it with. Each rule's attribute picker stands on the line of the
  * rule's name, at the end of the row, however long the name is: a long name
  * wraps beside the picker rather than pushing the picker onto a line of its
- * own. Drawn in a narrow editor, where the field's shelf is narrow too.
+ * own. Drawn in a narrow window, where the settings are narrow too.
  */
 export const ComparisonPickersBesideTheirRules: Story = {
   args: {
@@ -377,6 +370,9 @@ export const ComparisonPickersBesideTheirRules: Story = {
     await addDateAndScale(canvasElement, editor);
     const dialog = await openSettings(canvasElement, editor, CLOSENESS_FIELD);
     const settings = within(dialog);
+    // The scale has no rules yet, so its Validation section is off.
+    await userEvent.click(settings.getByRole('switch', { name: 'Validation' }));
+    await settings.findByRole('checkbox', { name: 'Required' });
 
     const rows = settings
       .getAllByRole('checkbox')
@@ -461,8 +457,8 @@ export const DatePickerWithDateRows: Story = {
 };
 
 /**
- * The settings of a field whose attribute is a scale: no settings of the
- * scale itself, whose end labels are set with its input control.
+ * The settings of a field whose attribute is a scale contain the labels of
+ * the scale's ends, edited in place.
  */
 export const VisualAnalogScaleField: Story = {
   play: async ({ canvasElement }) => {
@@ -476,8 +472,8 @@ export const VisualAnalogScaleField: Story = {
       settings.getByRole('switch', { name: 'Show validation hints' }),
     ).toBeInTheDocument();
     await expect(
-      settings.queryByRole('heading', { name: 'Control settings' }),
-    ).toBeNull();
+      settings.getByRole('textbox', { name: 'Minimum label' }),
+    ).toHaveTextContent('Not close');
     await expect(
       settings.queryByRole('button', { name: 'Edit control settings' }),
     ).toBeNull();

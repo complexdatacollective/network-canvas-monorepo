@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, type within } from '@testing-library/react';
 import { expect } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
@@ -10,10 +10,14 @@ import type { Codebook, StageType } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import {
+  attributeList,
+  attributePillOf,
   blockFor,
+  caretReachesQuestion,
+  closeFieldSettings,
+  fieldInSettings,
+  fieldSettings,
   formEditor,
-  insertPicker,
-  noInsertPicker,
   openFieldSettings,
   selectField,
 } from '../../sections/form-document/__tests__/formDocumentTesting.ts';
@@ -57,21 +61,20 @@ export const mountedAs = <T extends StageType>(
  */
 
 /**
- * What the pill of each field shows: the name of its attribute, above its
- * question. Every field shows it, selected or not, so no field needs to be
- * selected to read it.
+ * What the tab of each field says of the field: the name of its attribute.
+ * A field shows its tab while it is selected, so each is selected in turn.
  */
-export const fieldAttributeTexts = async (): Promise<string[]> => {
+export const fieldAttributeTexts = async (
+  harness: Harness,
+): Promise<string[]> => {
   const editor = await formEditor();
-  return [...editor.querySelectorAll('[data-field-id]')].map((block) => {
-    const pill = block.querySelector('[data-field-attribute]');
-    if (pill === null) {
-      throw new Error(
-        `Field "${block.getAttribute('data-field-id') ?? ''}" has no attribute pill.`,
-      );
-    }
-    return pill.textContent ?? '';
-  });
+  const texts: string[] = [];
+  for (const block of editor.querySelectorAll('[data-field-id]')) {
+    const fieldId = block.getAttribute('data-field-id') ?? '';
+    await selectField(harness, editor, fieldId);
+    texts.push((await attributePillOf(editor, fieldId)).textContent ?? '');
+  }
+  return texts;
 };
 
 /**
@@ -257,7 +260,7 @@ const patchReplacing = (
  * Authoring one through the create dialog instead is a journey of its own —
  * two pickers, a name, two option rows, four fields of typing, each keystroke
  * a render of the open dialog. That journey is the SUBJECT of the form
- * section's own create tests (`FieldInsertPicker.test.tsx`), and only setup for a journey about
+ * section's own create tests (`FieldAttributePicker.test.tsx`), and only setup for a journey about
  * an attribute that ALREADY offers values: paid for three times over, once per
  * form editor, these were the three slowest tests in this directory and the
  * ones at risk of the 20s timeout on a runner tens of times slower than a
@@ -395,7 +398,7 @@ export const authorsDateSettingsFromField = async (
     const create = findCreateRow(picker);
     if (create === null) throw new Error('No create row for "met_on".');
     await harness.user.click(create);
-    return within(picker).findByRole('menuitem', { name: /^Date/ });
+    return (await fieldSettings()).findByRole('menuitem', { name: /^Date/ });
   });
   await harness.user.keyboard('When did you first meet?');
   const [dateId] = await draftedAttribute(harness, subject, 'met_on');
@@ -420,7 +423,7 @@ export const authorsDateSettingsFromField = async (
     settings.getByRole('checkbox', { name: 'Earliest date' }),
   );
   const earliest = screen
-    .getByRole('group', { name: 'Field settings' })
+    .getByRole('dialog', { name: 'Field settings' })
     .querySelector<HTMLInputElement>(
       'input[name="validation-value-earliestDate"]',
     );
@@ -474,21 +477,16 @@ const addFieldFromToolbar = async (
   // Selected: a new field goes in after it, never from its question.
   await selectField(harness, editor, first);
   await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-  const picker = await insertPicker();
-  const fieldId = picker.getAttribute('data-field-insert-picker') ?? '';
+  const picker = await attributeList();
+  const fieldId = await fieldInSettings();
   const row = await rowOf(picker);
   if (row === null) throw new Error('The attribute list has no such row.');
   await harness.user.click(row);
-  await waitFor(() => noInsertPicker());
   await waitFor(() =>
     expect(blockFor(editor, fieldId)).not.toHaveAttribute('data-indeterminate'),
   );
-  // The keyboard is back in the new field's question once the list has gone.
-  await waitFor(() => {
-    expect(editor).toHaveFocus();
-    const anchor = document.getSelection()?.anchorNode ?? null;
-    const label = blockFor(editor, fieldId).querySelector('[data-field-label]');
-    expect(label?.contains(anchor)).toBe(true);
-  });
+  await closeFieldSettings(harness);
+  // The keyboard is in the new field's question once its settings have gone.
+  await caretReachesQuestion(fieldId);
   return fieldId;
 };

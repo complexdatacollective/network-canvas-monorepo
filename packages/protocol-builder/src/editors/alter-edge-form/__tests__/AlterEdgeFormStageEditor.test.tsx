@@ -115,7 +115,7 @@ describe('the editor for a form about each relationship', () => {
   it('follows an attribute deleted elsewhere without echoing it back', async () => {
     const harness = renderStageEditor(openFixture());
     await formEditor();
-    expect(await fieldAttributeTexts()).toContainEqual(
+    expect(await fieldAttributeTexts(harness)).toContainEqual(
       expect.stringContaining('edgeNotes'),
     );
 
@@ -149,7 +149,7 @@ describe('the editor for a form about each relationship', () => {
 
     // Shown in the field's pill, above its question.
     await waitFor(async () =>
-      expect(await fieldAttributeTexts()).toContainEqual(
+      expect(await fieldAttributeTexts(harness)).toContainEqual(
         expect.stringContaining('Deleted attribute'),
       ),
     );

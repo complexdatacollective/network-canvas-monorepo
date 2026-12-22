@@ -10,7 +10,7 @@ import { isVariableType, type RuleAttributeType } from '../rules/operators.ts';
  * value it holds.
  *
  * The one pill for an attribute everywhere the builder shows one: the
- * attribute pickers, the corner of a form's field block, rule summaries,
+ * attribute pickers, the tab of a form's field block, rule summaries,
  * Architect's codebook, and inline in researcher text, where it stands for the
  * value the interview shows. The kind decides what can be asked about an
  * attribute and what a rule can compare it against, so a list of three dozen

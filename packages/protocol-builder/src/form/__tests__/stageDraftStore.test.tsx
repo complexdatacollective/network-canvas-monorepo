@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import {
   selectField,
   formEditor,
-  insertPicker,
+  attributeList,
+  closeFieldSettings,
 } from '../../sections/form-document/__tests__/formDocumentTesting.ts';
 import FormDocumentSection from '../../sections/form-document/FormDocumentSection.tsx';
 import SubjectSection from '../../sections/subject-picker/SubjectSection.tsx';
@@ -144,14 +145,10 @@ describe('the stage draft a host follows', () => {
     await selectField(harness, editor, first.id);
 
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-    await insertPicker();
+    await attributeList();
     await waitFor(() => expect(seen.draft?.unsaved).toBe(true));
 
-    await harness.user.keyboard('{Escape}');
-
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    await closeFieldSettings(harness);
     await waitFor(() => expect(seen.draft?.unsaved).toBe(false));
     expect(seen.draft?.stage).toEqual(before);
   });

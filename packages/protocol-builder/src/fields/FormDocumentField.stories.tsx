@@ -51,7 +51,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The text of a form, in one language, with a block for each question among its paragraphs. Each field block shows the question and hint, which the researcher types in place, the attribute that the answer is stored in, and a picture of the control that the participant answers with. The Field button adds a field at the caret and opens the list of attributes; selecting a field opens its settings. Mounted by `FormDocumentSection`, which every form stage uses.',
+          'The text of a form, in one language, with a block for each question among its paragraphs. Each field block shows the question and hint, which the researcher types in place, and a picture of the control that the participant answers with. The tab of a selected field names the attribute that the answer is stored in, and opens the field’s settings, in which the attribute is chosen. The Field button adds a field at the caret and opens its settings. Mounted by `FormDocumentSection`, which every form stage uses.',
       },
     },
   },
@@ -85,8 +85,8 @@ export const Main: Story = {
 };
 
 /**
- * The Field button adds a field and opens the list beside it; dismissed
- * without a choice, the new field is taken out again.
+ * The Field button adds a field and opens its settings; dismissed without a
+ * choice, the new field is taken out again.
  */
 export const AddingAndDismissingAField: Story = {
   play: async ({ canvasElement }) => {
@@ -100,18 +100,23 @@ export const AddingAndDismissingAField: Story = {
     await userEvent.keyboard('{Escape}');
 
     await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
-    const picker = await body.findByRole('dialog', {
-      name: 'Choose an attribute',
+    const settings = await body.findByRole('dialog', {
+      name: 'Field settings',
     });
+    const list = await body.findByRole('listbox');
     await waitFor(async () => {
       await expect(
         editor.querySelectorAll('[data-field-block-view]'),
       ).toHaveLength(3);
     });
 
+    // The first Escape closes the attribute list, and the second the
+    // settings.
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(list).not.toBeVisible());
     await userEvent.keyboard('{Escape}');
     await waitFor(async () => {
-      await expect(picker).not.toBeInTheDocument();
+      await expect(settings).not.toBeInTheDocument();
       await expect(
         editor.querySelectorAll('[data-field-block-view]'),
       ).toHaveLength(2);

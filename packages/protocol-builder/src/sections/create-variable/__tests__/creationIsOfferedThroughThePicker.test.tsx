@@ -237,7 +237,7 @@ const expectNoInventControl = (where: string): void => {
  *
  * A form's fields have no picker on the page: the attribute list opens only
  * when the researcher adds a field to the form's document, and the create row
- * is inside that list (`sections/form-document/FieldInsertPicker.tsx`, tested
+ * is inside that list (`sections/form-document/FieldAttributePicker.tsx`, tested
  * in its own right). So the form stages count only their other pickers.
  *
  * A validation section that is on draws a picker for each comparison rule

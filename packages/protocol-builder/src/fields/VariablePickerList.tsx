@@ -155,7 +155,7 @@ export type VariablePickerListProps = Readonly<{
   /**
    * The trigger that opens the list in its own popup, as a `Combobox.Trigger`.
    * Absent: the list is drawn in place, open, for a caller that puts it inside
-   * its own popover (the Attribute menu, the field picker).
+   * its own popover (the Attribute menu).
    */
   'trigger'?: ReactNode;
   /** Whether the popup is open. Ignored when the list is drawn in place. */
@@ -165,6 +165,11 @@ export type VariablePickerListProps = Readonly<{
    * and on Escape. A list drawn in place asks to close in the same moments.
    */
   'onOpenChange'?: (open: boolean) => void;
+  /**
+   * Where the keyboard goes as the popup closes, in place of Base UI's own
+   * choice. Ignored when the list is drawn in place.
+   */
+  'finalFocus'?: Combobox.Popup.Props['finalFocus'];
   /**
    * Names the list, and its popup or place; `aria-label` "Attributes" when
    * neither is given.
@@ -403,9 +408,8 @@ const listActionValue = (id: string) => `\u0000list-action:${id}`;
 /**
  * The searchable list of attributes that every attribute picker shows.
  *
- * Inside `VariablePickerField`'s own popup, and drawn in place inside the
- * popovers of the rich text editor (the Attribute menu and the field picker
- * of a form). The codebooks it searches are long, so the search box narrows
+ * Inside `VariablePickerField`'s own popup, and drawn in place inside a
+ * popover of the rich text editor (the Attribute menu). The codebooks it searches are long, so the search box narrows
  * the list by a fuzzy match ("mrd" finds "married"), and each row shows what
  * kind of answer its attribute records.
  *
@@ -437,6 +441,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     fillsHeight = false,
     trigger,
     onOpenChange,
+    finalFocus,
     'aria-labelledby': ariaLabelledBy,
     'aria-label': ariaLabel,
   } = props;
@@ -1183,6 +1188,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
               >
                 <Combobox.Popup
                   {...{ [VARIABLE_PICKER_POPUP_MARKER]: '' }}
+                  finalFocus={finalFocus}
                   aria-labelledby={ariaLabelledBy}
                   aria-label={
                     ariaLabelledBy === undefined

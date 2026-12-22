@@ -170,7 +170,7 @@ describe('the editor for a form about each person', () => {
   it('follows an attribute renamed elsewhere without echoing it back', async () => {
     const harness = renderStageEditor(openFixture());
     await formEditor();
-    expect(await fieldAttributeTexts()).toContainEqual(
+    expect(await fieldAttributeTexts(harness)).toContainEqual(
       expect.stringContaining('relationship_to_ego'),
     );
 
@@ -193,7 +193,7 @@ describe('the editor for a form about each person', () => {
 
     // Shown in the field's pill, above its question.
     await waitFor(async () =>
-      expect(await fieldAttributeTexts()).toContainEqual(
+      expect(await fieldAttributeTexts(harness)).toContainEqual(
         expect.stringContaining('how_they_know_each_other'),
       ),
     );

@@ -27,12 +27,14 @@ import {
   giveAgeAControl,
   blockFor,
   caretInQuestion,
-  chooseIn,
+  chooseInSettings,
+  closeFieldSettings,
   controlTriggerOf,
   deleteButtonOf,
   fieldSettings,
   formEditor,
-  noInsertPicker,
+  noAttributeList,
+  noFieldSettings,
   openAttributeList,
   openFieldSettings,
   reasonIn,
@@ -155,7 +157,7 @@ describe('the settings of a field', () => {
     const { harness, editor } = await openForm();
 
     await caretInQuestion(harness, editor, AGE_FIELD, 3);
-    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
+    noFieldSettings();
 
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
@@ -163,7 +165,7 @@ describe('the settings of a field', () => {
     );
     const button = await settingsButtonOf(editor, AGE_FIELD);
     // Selected, the field shows its settings button, and not its settings.
-    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
+    noFieldSettings();
 
     await harness.user.click(button);
     const settings = await fieldSettings();
@@ -172,11 +174,20 @@ describe('the settings of a field', () => {
     ).toBeVisible();
   });
 
-  it('contain no attribute, no input control and no interactive preview: the field itself shows them', async () => {
+  it('start with the field’s attribute, and contain no input control and no interactive preview: the field itself shows them', async () => {
     const { harness, editor } = await openForm();
     const settings = await openFieldSettings(harness, editor, AGE_FIELD);
 
-    expect(settings.queryByText('Attribute')).toBeNull();
+    const picker = settings.getByRole('combobox', { name: /^Attribute/ });
+    expect(picker).toHaveTextContent('age');
+    // First, and with the keyboard on it as the settings open.
+    await waitFor(() => expect(picker).toHaveFocus());
+    // The field itself names its attribute only in its tab.
+    const block = blockFor(editor, AGE_FIELD);
+    expect(block.querySelectorAll('[data-field-attribute]')).toHaveLength(1);
+    expect(await attributePillOf(editor, AGE_FIELD)).toHaveTextContent(
+      'Attribute: age',
+    );
     expect(
       settings.queryByRole('combobox', { name: 'Input control' }),
     ).toBeNull();
@@ -197,7 +208,7 @@ describe('the settings of a field', () => {
     await waitFor(() =>
       expect(blockFor(editor, AGE_FIELD)).toHaveAttribute('data-selected'),
     );
-    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
+    noFieldSettings();
   });
 
   // The padding of the field's box is the box's own, outside the rows that
@@ -210,7 +221,7 @@ describe('the settings of a field', () => {
     await harness.user.click(box);
 
     await waitFor(() => expect(box).toHaveAttribute('data-selected'));
-    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
+    noFieldSettings();
   });
 
   it('open with Enter on the field, and close with Escape, giving focus back to their button', async () => {
@@ -218,7 +229,7 @@ describe('the settings of a field', () => {
     await selectField(harness, editor, AGE_FIELD);
     const button = await settingsButtonOf(editor, AGE_FIELD);
     const settings = () =>
-      screen.getByRole('group', { name: 'Field settings' });
+      screen.getByRole('dialog', { name: 'Field settings' });
     const focusInSettings = () =>
       expect(settings().contains(document.activeElement)).toBe(true);
     expect(editor).toHaveFocus();
@@ -229,11 +240,7 @@ describe('the settings of a field', () => {
     // Escape closes them, and focus goes back to the settings button; the
     // field stays selected.
     await harness.user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('group', { name: 'Field settings' }),
-      ).toBeNull(),
-    );
+    await waitFor(() => noFieldSettings());
     await waitFor(() => expect(button).toHaveFocus());
     expect(blockFor(editor, AGE_FIELD)).toHaveAttribute('data-selected');
 
@@ -287,6 +294,7 @@ describe('the settings of a field', () => {
       form?.fields.find((field) => field.id === RELATIONSHIP_FIELD),
     ).toEqual(FIELDS[0]);
 
+    await closeFieldSettings(harness);
     const again = (
       await openFieldSettings(harness, editor, AGE_FIELD)
     ).getByRole('switch', { name: 'Show the question beside the answer' });
@@ -434,7 +442,7 @@ describe('a field pointed at an attribute that has no input control', () => {
       Reflect.get(codebook.node?.[PERSON]?.variables?.[AGE] ?? {}, 'component');
     expect(componentOfAge(harness.hostCodebook())).toBeUndefined();
 
-    await chooseIn(
+    await chooseInSettings(
       harness,
       await openAttributeList(harness, editor, RELATIONSHIP_FIELD),
       AGE,
@@ -457,28 +465,29 @@ describe('a field pointed at an attribute that has no input control', () => {
   });
 });
 
-describe('the attribute list of a field that has an attribute', () => {
-  it('opens from the pill with the attribute marked, and points the field at the one chosen', async () => {
+describe('the attribute in the settings of a field that has one', () => {
+  it('is marked in its list, and points the field at the one chosen, with the settings still open', async () => {
     const { harness, editor } = await openForm();
     const NAME = fixtureVariableId(
       { entity: 'node', typeName: 'person' },
       'name',
     );
-    const pill = attributePillOf(editor, AGE_FIELD);
-    expect(pill).toHaveAccessibleName(/^Attribute: age/);
-    expect(pill).toHaveAttribute('aria-expanded', 'false');
 
     const picker = await openAttributeList(harness, editor, AGE_FIELD);
 
-    expect(pill).toHaveAttribute('aria-expanded', 'true');
     expect(
       picker.querySelector(`[role="option"][data-attribute-id="${AGE}"]`),
     ).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
-    await chooseIn(harness, picker, NAME);
+    await chooseInSettings(harness, picker, NAME);
 
-    await waitFor(() =>
-      expect(blockFor(editor, AGE_FIELD)).toHaveTextContent('name'),
+    // The settings are now those of the attribute chosen, and the keyboard
+    // is on it.
+    const settings = await fieldSettings();
+    const chosen = settings.getByRole('combobox', { name: /^Attribute/ });
+    expect(chosen).toHaveTextContent('name');
+    await waitFor(() => expect(chosen).toHaveFocus());
+    expect(await attributePillOf(editor, AGE_FIELD)).toHaveTextContent(
+      'Attribute: name',
     );
     const form = savedForm(await harness.submit());
     expect(form?.fields.find((field) => field.id === AGE_FIELD)).toEqual({
@@ -487,18 +496,22 @@ describe('the attribute list of a field that has an attribute', () => {
     });
   });
 
-  it('closes when the pill is pressed again, or with Escape, leaving the field as it was', async () => {
+  it('stays as it was when the list, and then the settings, are closed with Escape', async () => {
     const { harness, editor } = await openForm();
     await openAttributeList(harness, editor, AGE_FIELD);
 
-    await harness.user.click(attributePillOf(editor, AGE_FIELD));
-    await waitFor(() => noInsertPicker());
-
-    await openAttributeList(harness, editor, AGE_FIELD);
     await harness.user.keyboard('{Escape}');
-    await waitFor(() => noInsertPicker());
-    expect(attributePillOf(editor, AGE_FIELD)).toHaveAccessibleName(
-      /^Attribute: age/,
+    await waitFor(() => noAttributeList());
+    // Only the list has closed.
+    expect(
+      (await fieldSettings()).getByRole('combobox', { name: /^Attribute/ }),
+    ).toHaveFocus();
+    await harness.user.keyboard('{Escape}');
+    await waitFor(() => noFieldSettings());
+
+    expect(await settingsButtonOf(editor, AGE_FIELD)).toHaveFocus();
+    expect(await attributePillOf(editor, AGE_FIELD)).toHaveTextContent(
+      'Attribute: age',
     );
   });
 
@@ -529,13 +542,14 @@ describe('the attribute list of a field that has an attribute', () => {
       }),
     );
     await harness.user.click(
-      await within(picker).findByRole('menuitem', { name: /^Number/ }),
+      await (await fieldSettings()).findByRole('menuitem', { name: /^Number/ }),
     );
 
-    await waitFor(() =>
-      expect(blockFor(editor, AGE_FIELD)).toHaveTextContent('years_known'),
+    await waitFor(async () =>
+      expect(await attributePillOf(editor, AGE_FIELD)).toHaveTextContent(
+        'years_known',
+      ),
     );
-    await waitFor(() => noInsertPicker());
     // Collected with its type's first control, which the field shows.
     expect(controlTriggerOf(editor, AGE_FIELD)).toHaveAccessibleName(
       'Input control: Number Input',
@@ -853,10 +867,12 @@ describe('the settings of a field whose control has settings', () => {
       }),
     );
     const editor = await formEditor();
+    // The field draws its control once the codebook has its attribute.
     await waitFor(() =>
-      expect(blockFor(editor, fieldId)).toHaveTextContent(
-        String(definition.name),
-      ),
+      expect(
+        controlTriggerOf(editor, fieldId).getAttribute('aria-label') ??
+          controlTriggerOf(editor, fieldId).textContent,
+      ).toMatch(/^Input control/),
     );
     return { harness, editor };
   };
@@ -920,7 +936,7 @@ describe('the settings of a field whose control has settings', () => {
       validation: { required: true },
     });
     const settings = await openFieldSettings(harness, editor, MET_ON_FIELD);
-    const dialog = screen.getByRole('group', { name: 'Field settings' });
+    const dialog = screen.getByRole('dialog', { name: 'Field settings' });
 
     await harness.user.click(
       settings.getByRole('checkbox', { name: 'Earliest date' }),
@@ -943,7 +959,7 @@ describe('the settings of a field whose control has settings', () => {
       parameters: { max: '2000-01-01' },
     });
     const settings = await openFieldSettings(harness, editor, MET_ON_FIELD);
-    const dialog = screen.getByRole('group', { name: 'Field settings' });
+    const dialog = screen.getByRole('dialog', { name: 'Field settings' });
 
     await harness.user.click(
       settings.getByRole('checkbox', { name: 'Earliest date' }),

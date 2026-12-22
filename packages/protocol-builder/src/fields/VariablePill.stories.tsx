@@ -136,7 +136,7 @@ export const DynamicAttributes: Story = {
 };
 
 /**
- * Neither a kind nor an attribute yet: the corner of a field whose attribute
+ * Neither a kind nor an attribute yet: the tab of a field whose attribute
  * has not been chosen.
  */
 export const ChooseAnAttribute: Story = {

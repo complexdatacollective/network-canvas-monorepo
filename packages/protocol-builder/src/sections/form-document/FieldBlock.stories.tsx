@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
@@ -10,6 +12,8 @@ import {
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
 import StageEditor from '../../StageEditor.tsx';
 import {
+  fixtureProtocolSections,
+  fixtureTypeId,
   fixtureVariableId,
   loadFixtureStage,
 } from '../../testing/protocolFixture.ts';
@@ -23,8 +27,8 @@ const RELATIONSHIP = fixtureVariableId(
 const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
 const RELATIONSHIP_FIELD = testId('story/field-block/relationship');
 const AGE_FIELD = testId('story/field-block/age');
-// A field whose attribute was deleted from the codebook: its pill opens the
-// attribute list, to choose another.
+// A field whose attribute was deleted from the codebook: another is chosen in
+// its settings.
 const DELETED_FIELD = testId('story/field-block/deleted');
 
 const LONG_PARAGRAPH =
@@ -97,7 +101,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A field of a form, drawn in a grey box. At the top of the box is the attribute’s pill, which opens the list of attributes in a popover. The control opens the list of input controls. While the pointer is over the field, or while the field is selected, a tab past the end of the box shows the field’s settings and delete buttons. A selected field has a ring outside its box. The field’s settings are shown at the bottom of the box. A field put in from the toolbar is scrolled to the middle of the page.',
+          'A field of a form, drawn in a box: its question, its hint and its input control, which opens the list of input controls. While the pointer is over the field, or while the field is selected, a tab on the top edge of the box names the field’s attribute and shows the settings and delete buttons. A selected field has a ring outside its box. The field’s settings, in which its attribute is chosen, open in a popover at the settings button. A field put in from the toolbar is scrolled to the middle of the page, and its settings open by themselves.',
       },
     },
   },
@@ -134,21 +138,60 @@ const pointAt = (element: Element) => {
   );
 };
 
-/**
- * The settings and delete buttons of a field, after its attribute's pill in
- * its actions row. Found by place: while they are not shown, their names
- * (drawn as text that is not shown) are empty.
+/** The attribute list that is open in a field's settings, ready to search. */
+const attributeList = (body: HTMLElement) =>
+  waitFor(() => {
+    const list = body.querySelector<HTMLElement>(
+      '[data-attribute-picker-popup][data-open]',
+    );
+    if (list === null) throw new Error('No attribute list');
+    expect(within(list).getByRole('combobox')).toHaveFocus();
+    return list;
+  });
 
-/** The settings of a field, in the shelf inside its block. */
-const settingsOf = (block: HTMLElement) =>
-  within(block).findByRole('group', { name: 'Field settings' });
+/** The settings of a field, in the popover at its settings button. */
+const settingsPopover = (body: HTMLElement) =>
+  within(body).findByRole('dialog', { name: 'Field settings' });
 
 /** Opens the settings of a selected field from the button in its tab. */
 const openSettings = async (block: HTMLElement) => {
   await userEvent.click(
     await within(block).findByRole('button', { name: 'Field settings' }),
   );
-  return settingsOf(block);
+  return settingsPopover(block.ownerDocument.body);
+};
+
+/** The tab of the field in `block`, once it is shown where it stands. */
+const tabOf = (block: HTMLElement) =>
+  waitFor(() => {
+    const tab = block.querySelector<HTMLElement>('[data-block-tab]');
+    if (tab === null) throw new Error('No tab');
+    expect(tab).toBeVisible();
+    return tab;
+  });
+
+/**
+ * The tab is a row on the top edge of the field's box, within the box from
+ * side to side, with the attribute's pill before its two buttons.
+ */
+const expectTabOnTheTopEdge = async (block: HTMLElement) => {
+  const tab = await tabOf(block);
+  await waitFor(() => {
+    const row = tab.getBoundingClientRect();
+    const box = block.getBoundingClientRect();
+    expect(row.top).toBeLessThan(box.top);
+    expect(row.bottom).toBeGreaterThan(box.top);
+    expect(row.left).toBeGreaterThanOrEqual(box.left);
+    expect(row.right).toBeLessThanOrEqual(box.right);
+    // None of its own parts is pushed out of it.
+    for (const part of tab.querySelectorAll('button, [data-field-attribute]')) {
+      const drawn = part.getBoundingClientRect();
+      expect(drawn.width).toBeGreaterThan(0);
+      expect(drawn.left).toBeGreaterThanOrEqual(row.left - 1);
+      expect(drawn.right).toBeLessThanOrEqual(row.right + 1);
+    }
+  });
+  return tab;
 };
 
 /** Selects a field as Escape from its question does. */
@@ -163,9 +206,9 @@ const selectField = async (block: HTMLElement) => {
 };
 
 /**
- * A field shows its tab, with its settings and delete buttons, in the
- * gutter at the end of its line while the pointer is over it, and while it
- * is selected. The field's box stays as it is under the pointer. A
+ * A field shows its tab, with its attribute and its settings and delete
+ * buttons, on the top edge of its box while the pointer is over it, and
+ * while it is selected. The field's box stays as it is under the pointer. A
  * selected field gives way to the block under the pointer, until a key is
  * pressed in the text.
  */
@@ -179,19 +222,21 @@ export const ActionsOfAField: Story = {
     await expect(block.querySelector('[data-block-tab]')).toBeNull();
 
     pointAt(block);
-    const settings = await within(block).findByRole('button', {
-      name: 'Field settings',
-    });
     // Shown once it has been placed.
     await waitFor(() =>
       expect(
         within(block).getByRole('button', { name: 'Delete field' }),
       ).toBeVisible(),
     );
-    // Past the end of the field's box, in the gutter.
-    await expect(settings.getBoundingClientRect().left).toBeGreaterThanOrEqual(
-      block.getBoundingClientRect().right,
-    );
+    const tab = await expectTabOnTheTopEdge(block);
+    await expect(tab).toHaveTextContent('Attribute: relationship_to_ego');
+    // The pointer reaches the tab from the field without losing it: the part
+    // of the tab outside the box counts as the field.
+    for (const button of tab.querySelectorAll('button')) {
+      pointAt(button);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await expect(block.querySelector('[data-block-tab]')).toBe(tab);
+    }
     await expect(getComputedStyle(block).borderTopColor).toBe(border);
 
     // Selected, with the pointer over a paragraph: the paragraph's handle,
@@ -213,8 +258,11 @@ export const ActionsOfAField: Story = {
 };
 
 /**
- * The settings button opens the field's settings in its shelf, the last
- * row of the field's box. The field's question does not move in the box.
+ * The settings button opens the field's settings in a popover at the button,
+ * with the field's attribute first and the keyboard on it. The field does
+ * not change size, and keeps its tab and its ring. One Escape closes the
+ * attribute's list, and the next closes the settings, with the keyboard back
+ * on their button.
  */
 export const FieldSettingsOpen: Story = {
   play: async ({ canvasElement }) => {
@@ -223,22 +271,33 @@ export const FieldSettingsOpen: Story = {
     const block = fieldBlock(editor, RELATIONSHIP_FIELD);
     block.scrollIntoView({ block: 'center' });
     await selectField(block);
-    const question = block.querySelector('[data-field-label]');
-    if (question === null) throw new Error('No question');
-    // Where the question is in the field's box.
-    const offset = () =>
-      question.getBoundingClientRect().top - block.getBoundingClientRect().top;
-    const before = offset();
-    const shelf = await openSettings(block);
-    await expect(
-      within(block).getByRole('button', { name: 'Field settings' }),
-    ).toHaveAttribute('aria-expanded', 'true');
-    await waitFor(() => {
-      expect(Math.abs(offset() - before)).toBeLessThanOrEqual(1);
-      expect(shelf.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        question.getBoundingClientRect().bottom,
-      );
+    const height = block.getBoundingClientRect().height;
+    const settings = await openSettings(block);
+    const button = within(block).getByRole('button', {
+      name: 'Field settings',
     });
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(block.contains(settings)).toBe(false);
+    await expect(block.getBoundingClientRect().height).toBe(height);
+    await expect(getComputedStyle(block).outlineStyle).toBe('solid');
+
+    const attribute = within(settings).getByRole('combobox', {
+      name: /^Attribute/,
+    });
+    await waitFor(() => expect(attribute).toHaveFocus());
+    await userEvent.click(attribute);
+    await attributeList(canvasElement.ownerDocument.body);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(attribute).toHaveFocus());
+    await expect(settings).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(settings).not.toBeInTheDocument());
+    await expect(button).toHaveFocus();
+
+    // Left open, to be looked at.
+    await userEvent.click(button);
+    await settingsPopover(canvasElement.ownerDocument.body);
   },
 };
 
@@ -262,67 +321,208 @@ export const InputControlOpen: Story = {
     await within(canvasElement.ownerDocument.body).findByRole('listbox');
     await expect(control).toHaveAttribute('aria-expanded', 'true');
     await expect(
-      within(block).queryByRole('group', { name: 'Field settings' }),
+      within(canvasElement.ownerDocument.body).queryByRole('dialog', {
+        name: 'Field settings',
+      }),
     ).toBeNull();
   },
 };
 
-/** The attribute's pill opens the list of attributes in a popover under it. */
-export const AttributeListOpen: Story = {
-  play: async ({ canvasElement }) => {
-    await awaitPassiveEffects();
-    const editor = await formEditor(canvasElement);
-    const block = fieldBlock(editor, RELATIONSHIP_FIELD);
-    block.scrollIntoView({ block: 'center' });
-    await selectField(block);
-
-    const pill = block.querySelector<HTMLElement>('[data-attribute-pill]');
-    if (pill === null) throw new Error('No attribute pill');
-    await userEvent.click(pill);
-    const popover = await within(canvasElement.ownerDocument.body).findByRole(
-      'dialog',
-      { name: 'Choose an attribute' },
-    );
-    await expect(pill).toHaveAttribute('aria-expanded', 'true');
-    await waitFor(() =>
-      expect(within(popover).getByRole('combobox')).toHaveFocus(),
-    );
-  },
-};
-
 /**
- * A field put in from the toolbar opens its list of attributes in a popover
- * at its pill, with the keyboard in the list's search box.
+ * A field put in from the toolbar opens its settings by itself, with the
+ * attribute list open and the keyboard in its search box. Choosing an
+ * attribute keeps the settings open, and the rest of them appear. As they
+ * close, the keyboard goes to the field's question.
  */
 export const ChoosingAnAttribute: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
     const canvas = within(canvasElement);
+    const body = canvasElement.ownerDocument.body;
     const editor = await formEditor(canvasElement);
     const block = fieldBlock(editor, RELATIONSHIP_FIELD);
     block.scrollIntoView({ block: 'center' });
     await selectField(block);
     await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
-    const popover = await within(canvasElement.ownerDocument.body).findByRole(
-      'dialog',
-      { name: 'Choose an attribute' },
-    );
-    const added = fieldBlock(
-      editor,
-      popover
-        .querySelector('[data-field-insert-picker]')
-        ?.getAttribute('data-field-insert-picker') ?? '',
-    );
+
+    await attributeList(body);
+    const settings = await settingsPopover(body);
+    const added = fieldBlock(editor, settings.dataset.fieldSettings ?? '');
     await expect(added).not.toBe(block);
+    await expect(await tabOf(added)).toHaveTextContent('Choose an attribute');
+    await expect(within(settings).queryByRole('switch')).toBeNull();
+
+    // Typed at once, with no click first.
+    await userEvent.keyboard('flagged{ArrowDown}{Enter}');
+    await expect(
+      await within(settings).findByRole('switch', {
+        name: 'Show validation hints',
+      }),
+    ).toBeVisible();
     await waitFor(() =>
-      expect(within(popover).getByRole('combobox')).toHaveFocus(),
+      expect(
+        within(settings).getByRole('combobox', { name: /^Attribute.*flagged/ }),
+      ).toHaveFocus(),
+    );
+    await expect(await tabOf(added)).toHaveTextContent('Attribute: flagged');
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(settings).not.toBeInTheDocument());
+    await userEvent.keyboard('Would you like us to ask again?');
+    await expect(added.querySelector('[data-field-label]')).toHaveTextContent(
+      'Would you like us to ask again?',
     );
   },
 };
 
+const LONG_NAME_FIELD = testId('story/field-block/long-name');
+const LONG_NAME = testId('story/field-block/long-name-attribute');
+/** The control that puts the attribute with a long name in the codebook. */
+const ADD_LONG_NAME = 'Add an attribute with a long name as a collaborator';
+
+/** The fixture's person type, with a text attribute that has a long name. */
+const personWithLongName = (): SectionDoc => {
+  const person =
+    fixtureProtocolSections()[
+      sectionId({
+        kind: 'codebookNode',
+        typeId: fixtureTypeId('node', 'person'),
+      })
+    ];
+  const variables = person?.variables;
+  if (typeof variables !== 'object' || variables === null) {
+    throw new Error('The fixture has no person.');
+  }
+  return {
+    ...person,
+    variables: {
+      ...variables,
+      [LONG_NAME]: {
+        name: 'how_often_they_talked_about_important_matters',
+        type: 'text',
+        component: 'Text',
+      },
+    },
+  };
+};
+
+/** The form of a narrow editor: its first line is a field. */
+const LONG_NAME_STORY = {
+  stage: {
+    ...LONG_FORM,
+    fields: {
+      ...LONG_FORM.fields,
+      form: {
+        content: { 'en-US': fieldBlockMarkdown(LONG_NAME_FIELD) },
+        fields: [
+          {
+            id: LONG_NAME_FIELD,
+            variable: LONG_NAME,
+            prompt: { 'en-US': 'How often do you talk?' },
+          },
+        ],
+      },
+    },
+  },
+  collaboratorRevision: {
+    controlLabel: ADD_LONG_NAME,
+    section: sectionId({
+      kind: 'codebookNode',
+      typeId: fixtureTypeId('node', 'person'),
+    }),
+    document: personWithLongName(),
+  },
+} as const;
+
+const longNameIsCutShort: Story['play'] = async ({ canvasElement }) => {
+  await awaitPassiveEffects();
+  const editor = await formEditor(canvasElement);
+  await userEvent.click(
+    within(canvasElement).getByRole('button', { name: ADD_LONG_NAME }),
+  );
+  const block = fieldBlock(editor, LONG_NAME_FIELD);
+  await waitFor(() =>
+    expect(block.querySelector('[data-field-control] input')).not.toBeNull(),
+  );
+  await selectField(block);
+  // The first field, directly under the toolbar: the tab stays in the
+  // editor's text area.
+  const tab = await tabOf(block);
+  const host = editor.closest('[data-block-frames-host]');
+  if (host === null) throw new Error('No text area');
+  await waitFor(() => {
+    const row = tab.getBoundingClientRect();
+    const box = block.getBoundingClientRect();
+    const area = host.getBoundingClientRect();
+    expect(row.top).toBeGreaterThanOrEqual(area.top);
+    expect(row.left).toBeGreaterThanOrEqual(box.left);
+    expect(row.right).toBeLessThanOrEqual(box.right);
+    for (const button of tab.querySelectorAll('button')) {
+      const drawn = button.getBoundingClientRect();
+      expect(drawn.left).toBeGreaterThanOrEqual(row.left);
+      expect(drawn.right).toBeLessThanOrEqual(row.right);
+    }
+  });
+  // The settings fit on the screen, whichever way the page reads.
+  const settings = await openSettings(block);
+  await waitFor(() => {
+    const shown = settings.getBoundingClientRect();
+    expect(shown.left).toBeGreaterThanOrEqual(0);
+    expect(shown.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(shown.bottom).toBeLessThanOrEqual(window.innerHeight);
+  });
+};
+
 /**
- * A field in a branch of a logic block opens its settings in its shelf as
- * any field does, inside the branch, and its tab stands in the gutter.
+ * In a narrow editor, a long attribute name is cut short in the tab rather
+ * than pushing the buttons out of it, and the tab of a field directly under
+ * the toolbar stays below the toolbar.
+ */
+export const LongNameInANarrowEditor: Story = {
+  args: {
+    ...LONG_NAME_STORY,
+    renderEditor: ({ actions, ...editor }) => (
+      <div className="w-[28rem]">
+        <StageEditor
+          {...editor}
+          registry={alterFormStageEditor}
+          actions={actions}
+        />
+      </div>
+    ),
+  },
+  play: longNameIsCutShort,
+};
+
+/** The same for a form written in Arabic, in an interface right to left. */
+export const LongNameRightToLeft: Story = {
+  args: {
+    ...LONG_NAME_STORY,
+    stage: {
+      ...LONG_FORM,
+      fields: {
+        ...LONG_FORM.fields,
+        form: {
+          content: { ar: fieldBlockMarkdown(LONG_NAME_FIELD) },
+          fields: [
+            {
+              id: LONG_NAME_FIELD,
+              variable: LONG_NAME,
+              prompt: { ar: 'ما اسمك؟' },
+            },
+          ],
+        },
+      },
+    },
+    localization: { defaultLocale: 'ar', locales: ['ar'] },
+  },
+  globals: { appDirection: 'rtl' },
+  play: longNameIsCutShort,
+};
+
+/**
+ * A field in a branch of a logic block shows its tab on the top edge of its
+ * box, as any field does, and opens its settings in a popover there.
  */
 export const FieldInsideALogicBranch: Story = {
   args: {
@@ -351,14 +551,8 @@ export const FieldInsideALogicBranch: Story = {
     await expect(branch).not.toBeNull();
     block.scrollIntoView({ block: 'center' });
     await selectField(block);
-    const shelf = await openSettings(block);
-    await expect(branch?.contains(shelf)).toBe(true);
-    // Its tab, in the gutter past the end of the branch's line.
-    const tab = block.querySelector('[data-block-tab]');
-    if (tab === null) throw new Error('No tab');
-    await expect(tab.getBoundingClientRect().left).toBeGreaterThanOrEqual(
-      block.getBoundingClientRect().right,
-    );
+    await expectTabOnTheTopEdge(block);
+    await expect(await openSettings(block)).toBeVisible();
   },
 };
 
