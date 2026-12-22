@@ -219,13 +219,21 @@
     "defaultMessage": "No preview available.",
     "description": "Message shown in the resource preview dialog when the resource has a kind that cannot be previewed."
   },
+  "architect.assetBrowser.unusedAssetsAlert.issueDescription": {
+    "defaultMessage": "{count, plural, one {This resource is not used by any stage in your protocol. Use it in a stage, or remove it from the Resource Library.} other {These resources are not used by any stage in your protocol. Use them in a stage, or remove them from the Resource Library.}}",
+    "description": "Text of the warning in the Issues panel of the toolbar about resources that no stage uses. count is the number of unused resources. A list of their names follows, and then a link to the Resource Library."
+  },
   "architect.assetBrowser.unusedAssetsAlert.notUsedByAnyStage": {
     "defaultMessage": "{count, plural, one {This resource is not used by any stage in your protocol and is marked <strong>Unused</strong> below. Reference it in a stage, or remove it to keep your protocol tidy.} other {These resources are not used by any stage in your protocol and are marked <strong>Unused</strong> below. Reference them in a stage, or remove them to keep your protocol tidy.}}",
     "description": "Body of the warning at the top of the resource library about resources that no stage uses. count is the number of unused resources; strong marks the word Unused, which matches the Unused badge shown on each such resource card."
   },
+  "architect.assetBrowser.unusedAssetsAlert.openResourceLibrary": {
+    "defaultMessage": "Go to the Resource Library",
+    "description": "Link in the warning about unused resources in the Issues panel of the toolbar. It opens the Resource Library page, where the resources can be removed."
+  },
   "architect.assetBrowser.unusedAssetsAlert.unused": {
     "defaultMessage": "{count, plural, one {# unused resource} other {# unused resources}}",
-    "description": "Title of the warning at the top of the resource library when some resources are not used by any stage. count is the number of unused resources (uploaded files or API keys)."
+    "description": "Title of the warning at the top of the resource library, and in the Issues panel of the toolbar, when some resources are not used by any stage. count is the number of unused resources (uploaded files or API keys)."
   },
   "architect.assetBrowser.useExternalDataDownload.couldNotBeDownloaded": {
     "defaultMessage": "\"{value1}\" could not be downloaded.",

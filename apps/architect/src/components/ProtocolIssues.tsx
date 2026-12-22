@@ -1,3 +1,7 @@
+import {
+  UnusedAssetsIssue,
+  useUnusedAssetsIssueShown,
+} from './AssetBrowser/UnusedAssetsAlert';
 import DefaultLanguageTextAlert, {
   useDefaultLanguageTextAlertShown,
 } from './DefaultLanguageTextAlert';
@@ -31,6 +35,7 @@ export const useProtocolIssueCount = () => {
     useTestingMapboxTokenAlertShown(),
     useVariableRoleConflictsAlertShown(),
     useUnreachableLayoutsAlertShown(),
+    useUnusedAssetsIssueShown(),
     useLocalizationAlertShown(),
     useLanguageChooserAlertShown(),
   ];
@@ -49,6 +54,7 @@ export const ProtocolIssueList = () => (
     <TestingMapboxTokenAlert />
     <VariableRoleConflictsAlert />
     <UnreachableLayoutsAlert />
+    <UnusedAssetsIssue />
     <LocalizationAlert />
     <LanguageChooserAlert />
   </div>
