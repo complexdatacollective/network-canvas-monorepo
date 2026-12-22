@@ -105,11 +105,11 @@ function FieldView({
       data-view-selected={String(selected)}
       data-view-empty={String(empty)}
     >
-      {/* The field's tab, at the end of its line, as a form editor's field
-          draws it: the settings button, then the delete button, drawn
-          while the field shows its chrome. Above the question, the
-          attribute's pill, kept out of the Tab order. */}
-      <BlockTab>
+      {/* The field's tab, on the top edge of its box, as a form editor's
+          field draws it: the attribute, the settings button, then the
+          delete button, drawn while the field shows its chrome. */}
+      <BlockTab place="top-edge">
+        <span>{attributes.variable}</span>
         <button
           type="button"
           {...blockActionProps}
@@ -119,15 +119,6 @@ function FieldView({
         </button>
         <BlockDeleteButton name="Delete field" onClick={() => remove()} />
       </BlockTab>
-      <div contentEditable={false}>
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={() => openSettings(attributes.fieldId)}
-        >
-          {attributes.variable}
-        </button>
-      </div>
       {content}
       <div data-testid="control">Answer here</div>
       {/* What a consumer's control that removes the field calls. */}

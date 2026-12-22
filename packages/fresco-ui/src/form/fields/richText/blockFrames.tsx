@@ -47,9 +47,11 @@ import {
  * selected block and the grip that moves a block are drawn over the page,
  * outside the text (`BlockFrameLayer`), in the gutter at the start of the
  * line. A block with buttons of its own has a tab (`BlockTab`) in the gutter
- * at the end of the line, and its settings open in a shelf in the page's
- * flow, after the block's own content (`BlockShelf`). Both are drawn by the
- * block's own view, so that they keep their place in the page's Tab order.
+ * at the end of the line, or on the top edge of its box, and its settings
+ * open in a shelf in the page's flow, after the block's own content
+ * (`BlockShelf`), or in a popover at its settings button
+ * (`useBlockSettingsOpen`). The tab and the shelf are drawn by the block's
+ * own view, so that they keep their place in the page's Tab order.
  * Only one block shows its grip and tab at a time (`BlockFrameStore`).
  */
 
@@ -179,7 +181,7 @@ export type TabColumn = Readonly<{
 
 /**
  * What the editor knows of its blocks apart from its state: the block under
- * the pointer, the block whose tab has focus, the block whose shelf is open,
+ * the pointer, the block whose tab has focus, the block whose settings are open,
  * and what the frame layer last drew. Hovering changes nothing in the
  * document or its selection, so none of this is in the editor's state.
  *
@@ -189,7 +191,7 @@ export type TabColumn = Readonly<{
  * 1. the block whose tab has focus, unless a press of the pointer gave the
  *    tab focus and the pointer has since moved over another block
  *    (`BlockTab`);
- * 2. the block whose shelf is open;
+ * 2. the block whose settings are open, in its shelf or in a popover;
  * 3. the block under the pointer, unless a key has been pressed in the text
  *    since the pointer last moved;
  * 4. the selected block, while the editor is active.
@@ -207,18 +209,19 @@ export type BlockFrameStore = Readonly<{
    * gave it focus (`byPointer`).
    */
   setFocusedTab: (block: HTMLElement | null, byPointer?: boolean) => void;
-  openShelf: () => HTMLElement | null;
+  openSettings: () => HTMLElement | null;
   /**
-   * Says which block's shelf is open (`BlockShelfRoot`), and how to close it
-   * at once, or (given null) that the shelf of `block` has closed.
+   * Says which block's settings are open (`useBlockSettingsOpen`), and how to
+   * close them at once, or (given null) that the settings of `closing` have
+   * closed.
    */
-  setOpenShelf: (
+  setOpenSettings: (
     block: HTMLElement | null,
     close?: () => void,
     closing?: HTMLElement,
   ) => void;
-  /** Closes the open shelf at once, with no animation: as a block is picked up. */
-  closeOpenShelf: () => void;
+  /** Closes the open settings at once: as a block is picked up. */
+  closeOpenSettings: () => void;
   /** The block that shows its grip and tab, if any. */
   chromed: () => HTMLElement | null;
   /** The block with the selected frame, if any. */
@@ -253,8 +256,8 @@ export const createBlockFrameStore = (): BlockFrameStore => {
   let pointerClaims = true;
   let focusedTab: HTMLElement | null = null;
   let focusedByPointer = false;
-  let openShelf: HTMLElement | null = null;
-  let closeShelf: (() => void) | null = null;
+  let openSettings: HTMLElement | null = null;
+  let closeSettings: (() => void) | null = null;
   let selected: HTMLElement | null = null;
   let framed: HTMLElement | null = null;
   let tabColumn: TabColumn | null = null;
@@ -272,7 +275,7 @@ export const createBlockFrameStore = (): BlockFrameStore => {
     hovered === focusedTab;
   const chromed = () =>
     (focusKeeps() ? focusedTab : null) ??
-    openShelf ??
+    openSettings ??
     (pointerClaims ? hovered : null) ??
     selected;
   return {
@@ -300,19 +303,19 @@ export const createBlockFrameStore = (): BlockFrameStore => {
       focusedByPointer = pointer;
       notify();
     },
-    openShelf: () => openShelf,
-    setOpenShelf: (block, close, closing) => {
-      // A shelf that closes says so only for itself: another may have
-      // opened since.
-      if (block === null && closing !== undefined && closing !== openShelf) {
+    openSettings: () => openSettings,
+    setOpenSettings: (block, close, closing) => {
+      // Settings that close say so only for themselves: another block's may
+      // have opened since.
+      if (block === null && closing !== undefined && closing !== openSettings) {
         return;
       }
-      closeShelf = block === null ? null : (close ?? null);
-      if (block === openShelf) return;
-      openShelf = block;
+      closeSettings = block === null ? null : (close ?? null);
+      if (block === openSettings) return;
+      openSettings = block;
       notify();
     },
-    closeOpenShelf: () => closeShelf?.(),
+    closeOpenSettings: () => closeSettings?.(),
     chromed,
     framed: () => framed,
     tabColumn: () => tabColumn,
@@ -432,7 +435,7 @@ export function useBlockChrome(
 /**
  * Whether the block whose view this is drawn in shows its grip and its tab:
  * while it does, the controls that it draws in its own content (a field's
- * "Choose an attribute" pill) are stops for Tab, as its tab's buttons are.
+ * drawn input control) are stops for Tab, as its tab's buttons are.
  * False outside a block's view.
  */
 export function useBlockShowsChrome(): boolean {
@@ -447,6 +450,30 @@ export function useBlockShowsChrome(): boolean {
       blockElementOf(chrome.editor, chrome.getPos) === chromed
     );
   });
+}
+
+/**
+ * Says that the settings of the block whose view this is called in are open:
+ * the block keeps its grip, its tab and its selected frame while they are,
+ * wherever the keyboard and the pointer go, and `close` closes them at once
+ * as the block is picked up to be moved. For settings that open in a popover
+ * at the block's settings button; a block's shelf (`BlockShelfRoot`) says so
+ * itself.
+ */
+export function useBlockSettingsOpen(open: boolean, close: () => void): void {
+  const chrome = useContext(BlockChromeContext);
+  const store = useContext(BlockFramesContext);
+  const latestClose = useRef(close);
+  useLayoutEffect(() => {
+    latestClose.current = close;
+  });
+  useLayoutEffect(() => {
+    if (!open || chrome === null || store === null) return undefined;
+    const block = blockElementOf(chrome.editor, chrome.getPos);
+    if (block === null) return undefined;
+    store.setOpenSettings(block, () => latestClose.current());
+    return () => store.setOpenSettings(null, undefined, block);
+  }, [chrome, open, store]);
 }
 
 // The attributes that a modal dialog sets on the page outside it, to take
@@ -561,34 +588,76 @@ export const tabColumnOf = ({
 };
 
 /**
+ * How far a tab on the top edge of a block's box reaches above it, in pixels:
+ * the space between the block and the one before it, no line of which is then
+ * covered.
+ */
+const EDGE_TAB_RISE = 16;
+
+/**
+ * Where the tab of a block whose tab stands on the top edge of its box goes:
+ * a distance down from what the tab is placed in, as in `tabColumnOf`. The
+ * tab stands across the edge, or lower where it would reach above the top of
+ * the editor's text area (`editorTop`).
+ */
+export const edgeTabTopOf = ({
+  boxTop,
+  editorTop,
+}: Readonly<{ boxTop: number; editorTop: number }>) =>
+  Math.max(boxTop - EDGE_TAB_RISE, editorTop);
+
+/**
+ * Where a block's tab stands: `gutter`, past the end of its line, with its
+ * buttons one above the other; or `top-edge`, a row on the top edge of the
+ * block's box, at the end of the line, for a block that says more in its tab
+ * than the gutter has room for (a field, whose tab names its attribute).
+ */
+export type BlockTabPlace = 'gutter' | 'top-edge';
+
+/**
  * The tab of a block with buttons of its own (a file, a field, a logic
- * block): a pill in the gutter at the end of the block's line, beside the
- * block and never over it, which holds what the block's consumer puts in
- * it: the settings button (`BlockSettingsButton`) and then the delete
- * button (`BlockDeleteButton`). It is drawn only while its block shows its
- * chrome (`BlockFrameStore.chromed`), by the block's own view, so that its
- * buttons come in the page's Tab order just before the block's shelf
- * (`BlockShelf`).
+ * block): a pill that contains what the block's consumer puts in it: the
+ * settings button (`BlockSettingsButton`) and then the delete button
+ * (`BlockDeleteButton`). It is drawn only while its block shows its chrome
+ * (`BlockFrameStore.chromed`), by the block's own view, so that its buttons
+ * come in the page's Tab order just before the block's shelf (`BlockShelf`).
  *
- * It stands in a column beside the line, as tall as the block
- * (`tabColumnOf`), at whose top it sticks as the page scrolls, below the
- * bars that the host draws over the page (`RICH_TEXT_COVERED_TOP`). The
- * element that it is drawn in must be `relative` and as wide as the line.
+ * In the gutter, it stands beside the block and never over it, in a column
+ * beside the line, as tall as the block (`tabColumnOf`), at whose top it
+ * sticks as the page scrolls, below the bars that the host draws over the
+ * page (`RICH_TEXT_COVERED_TOP`). On the block's top edge, it is a row that
+ * stands across the edge (`edgeTabTopOf`): the block's border and padding
+ * must be deep enough for the part of it inside the box, 20 pixels. It is
+ * never wider than the block: what its consumer puts before the buttons gives way to them
+ * (`min-w-0`). The element that it is drawn in must be `relative` and as
+ * wide as the line.
  *
  * The first button in it is what Tab from the selected block moves to; the
  * button marked `data-block-action` (the settings button) is what Enter on
  * the selected block presses.
  */
-export function BlockTab({ children }: Readonly<{ children: ReactNode }>) {
+export function BlockTab({
+  place = 'gutter',
+  children,
+}: Readonly<{ place?: BlockTabPlace; children: ReactNode }>) {
   const chrome = useContext(BlockChromeContext);
   if (chrome === null) return null;
-  return <DrawnBlockTab chrome={chrome}>{children}</DrawnBlockTab>;
+  return (
+    <DrawnBlockTab chrome={chrome} place={place}>
+      {children}
+    </DrawnBlockTab>
+  );
 }
 
 function DrawnBlockTab({
   chrome,
+  place,
   children,
-}: Readonly<{ chrome: BlockChrome; children: ReactNode }>) {
+}: Readonly<{
+  chrome: BlockChrome;
+  place: BlockTabPlace;
+  children: ReactNode;
+}>) {
   const store = useContext(BlockFramesContext);
   const { editor, getPos } = chrome;
   const { shows, column, framed } = useBlockChrome(editor, getPos);
@@ -632,9 +701,12 @@ function DrawnBlockTab({
         'pointer-events-none absolute z-15',
         // A block being dragged shows only where it would go.
         '[[data-block-lifted]_&]:hidden',
+        place === 'top-edge' && 'inset-e-3 max-w-[calc(100%-1.5rem)]',
       )}
       style={{
-        insetInlineStart: `calc(100% + ${TAB_GAP}px)`,
+        ...(place === 'gutter' && {
+          insetInlineStart: `calc(100% + ${TAB_GAP}px)`,
+        }),
         top: column?.top ?? 0,
         height: column?.height ?? undefined,
         // Measured before it is first shown.
@@ -644,7 +716,7 @@ function DrawnBlockTab({
       <div
         ref={tab}
         contentEditable={false}
-        data-block-tab=""
+        data-block-tab={place}
         onPointerDown={(event) => {
           pressed.current = true;
           const released = () => {
@@ -675,7 +747,12 @@ function DrawnBlockTab({
           if (store.focusedTab() === block) store.setFocusedTab(null);
         }}
         className={cx(
-          'bg-input pointer-events-auto sticky top-[calc(var(--rich-text-covered-top,0px)+0.5rem)] flex w-10 flex-col items-center gap-1 rounded-full border-2 p-0.5 select-none',
+          'bg-input pointer-events-auto flex items-center gap-1 rounded-full border-2 select-none',
+          place === 'gutter' &&
+            'sticky top-[calc(var(--rich-text-covered-top,0px)+0.5rem)] w-10 flex-col p-0.5',
+          // The editor's own text styles do not reach what the tab says.
+          place === 'top-edge' &&
+            'font-body h-9 max-w-full min-w-0 px-0.5 text-base whitespace-nowrap',
           framed ? 'border-primary' : 'border-current/15',
         )}
       >
@@ -1130,8 +1207,9 @@ const contentBoxOf = (
 };
 
 /**
- * Where the tab of `block` stands (`tabColumnOf`), measured from the
- * element that its column is placed in. Null while its tab is not drawn.
+ * Where the tab of `block` stands (`tabColumnOf`, or `edgeTabTopOf` for a
+ * tab on the block's top edge), measured from the element that its column is
+ * placed in. Null while its tab is not drawn.
  */
 const columnOf = (view: EditorView, block: DrawnBlock): TabColumn | null => {
   const line = lineOf(block);
@@ -1151,6 +1229,19 @@ const columnOf = (view: EditorView, block: DrawnBlock): TabColumn | null => {
   }
   const top = placedIn.getBoundingClientRect().top + placedIn.clientTop;
   const box = boxOf(block);
+  const edge: BlockTabPlace = 'top-edge';
+  if (tab.getAttribute('data-block-tab') === edge) {
+    const area = view.dom.parentElement;
+    return {
+      block: block.dom,
+      top: edgeTabTopOf({
+        boxTop: box.getBoundingClientRect().top - top,
+        editorTop:
+          area === null ? -Infinity : area.getBoundingClientRect().top - top,
+      }),
+      height: tab.offsetHeight,
+    };
+  }
   // A field's ring is drawn further out than the frame of other blocks.
   const shape = line.hasAttribute(BLOCK_OWN_FRAME_ATTRIBUTE)
     ? { block: OWN_FRAME_OFFSET }
@@ -1300,12 +1391,12 @@ export function BlockFrameLayer({
       chosen === null
         ? undefined
         : blocks.find((block) => block.pos === chosen.pos);
-    // The selected block, while the editor is active, or while its shelf is
-    // open: focus may then be in the shelf, or in a list or a dialog opened
-    // from it, outside the text.
+    // The selected block, while the editor is active, or while its settings
+    // are open: focus may then be in them, or in a list or a dialog opened
+    // from them, outside the text.
     const selected =
       chosenBlock !== undefined &&
-      (latestActive.current || store.openShelf() === chosenBlock.dom)
+      (latestActive.current || store.openSettings() === chosenBlock.dom)
         ? chosenBlock
         : undefined;
     // Published first, so that the chrome below is worked out from it.
@@ -1469,9 +1560,9 @@ export function BlockFrameLayer({
       return false;
     }
     if (editor.isDestroyed) return false;
-    // An open shelf goes first, so that the block is measured, and copied,
-    // as it is drawn without it.
-    store.closeOpenShelf();
+    // Open settings go first, so that the block is measured, and copied, as
+    // it is drawn without its shelf.
+    store.closeOpenSettings();
     const { view } = editor;
     const node = view.state.doc.nodeAt(drag.position);
     const dom = view.nodeDOM(drag.position);

@@ -7,9 +7,9 @@ import {
   TextCursorInput,
 } from 'lucide-react';
 import { type ComponentProps, useState } from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
-import { Popover, PopoverContent } from '../../Popover';
+import { Popover, PopoverContent, PopoverTrigger } from '../../Popover';
 import {
   blockChromeProblems,
   CHROME_BLOCK_SELECTOR,
@@ -36,6 +36,7 @@ import RichTextEditorField, {
   type RichTextLogicBlockViewProps,
   type RichTextLogicBranchLabelProps,
   ToolbarButton,
+  useBlockSettingsOpen,
 } from './RichTextEditor';
 
 /**
@@ -67,9 +68,10 @@ const pillClasses =
   'inline-flex items-center rounded-full border-2 border-current/30 px-3 text-sm leading-6 select-none';
 
 /**
- * A stand-in for Architect's field view: the attribute, the label and hint,
- * the control; its tab, with the settings and delete buttons, at the end of
- * its line; and its settings in its shelf, as the last row of its box.
+ * A stand-in for Architect's field view: the label and hint, and the
+ * control; its tab on the top edge of its box, with its attribute and the
+ * settings and delete buttons; and its settings in a popover at the settings
+ * button.
  */
 function StoryFieldView({
   attributes,
@@ -79,57 +81,58 @@ function StoryFieldView({
 }: RichTextFieldBlockViewProps) {
   const indeterminate = attributes.variable === '';
   const [open, setOpen] = useState(false);
+  useBlockSettingsOpen(open, () => setOpen(false));
   return (
-    <BlockShelfRoot
-      open={open}
-      onOpenChange={(next) => {
-        if (next) selectKeepingFocus();
-        setOpen(next);
-      }}
+    <div
+      className="flex flex-col gap-4"
+      data-field-required={indeterminate ? undefined : ''}
+      // A field whose attribute is called "broken" has a problem, as a form
+      // editor says of one (its ring turns to the invalid colour).
+      data-field-invalid={attributes.variable === 'broken' || undefined}
     >
-      <div
-        className="flex flex-col gap-4"
-        data-field-required={indeterminate ? undefined : ''}
-        // A field whose attribute is called "broken" has a problem, as a form
-        // editor says of one (its ring turns to the invalid colour).
-        data-field-invalid={attributes.variable === 'broken' || undefined}
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          if (next) selectKeepingFocus();
+          setOpen(next);
+        }}
       >
-        <BlockTab>
-          <BlockSettingsButton name="Field settings" />
-          <BlockDeleteButton name="Delete field" onClick={() => remove()} />
-        </BlockTab>
-        <div contentEditable={false} className="flex min-w-0 items-center">
+        <BlockTab place="top-edge">
           <span
             data-testid="field-attribute"
-            className={cx(pillClasses, indeterminate && 'border-dashed italic')}
+            className={cx(
+              pillClasses,
+              'min-w-0 truncate py-0',
+              indeterminate && 'border-dashed italic',
+            )}
           >
             {indeterminate ? 'Choose an attribute' : attributes.variable}
           </span>
-        </div>
-        <div className="min-w-0">{content}</div>
-        <div
-          contentEditable={false}
-          aria-hidden
-          className={cx(
-            'h-12 rounded-full border-2 border-current/15',
-            indeterminate && 'border-transparent bg-current/10',
-          )}
-        />
-        <BlockShelf
-          name="Field settings"
-          className="-mx-5 rounded-b-sm border-t border-current/10"
-          margins={{ bottom: '-1.25rem' }}
-        >
-          <label className="mb-3 flex flex-col gap-1 text-sm">
+          <PopoverTrigger asChild nativeButton>
+            <BlockSettingsButton name="Field settings" />
+          </PopoverTrigger>
+          <BlockDeleteButton name="Delete field" onClick={() => remove()} />
+        </BlockTab>
+        <PopoverContent aria-label="Field settings" side="bottom">
+          <label className="flex flex-col gap-1 text-sm">
             Attribute name
             <input
               className="text-own-direction rounded-sm border-2 border-current/20 px-2 py-1"
               defaultValue={attributes.variable}
             />
           </label>
-        </BlockShelf>
-      </div>
-    </BlockShelfRoot>
+        </PopoverContent>
+      </Popover>
+      <div className="min-w-0">{content}</div>
+      <div
+        contentEditable={false}
+        aria-hidden
+        className={cx(
+          'h-12 rounded-full border-2 border-current/15',
+          indeterminate && 'border-transparent bg-current/10',
+        )}
+      />
+    </div>
   );
 }
 
@@ -1110,6 +1113,9 @@ const dragByHandle = async (
   target: Element,
   where: 'middle' | 'top' = 'middle',
 ) => {
+  // The page may scroll as the handle is shown, so where the target is comes
+  // after that.
+  await handleOf(editor, section, where);
   const to = target.getBoundingClientRect();
   const drop = await pickUpByHandle(
     editor,
@@ -1667,9 +1673,9 @@ const blocksOf = (editor: HTMLElement) =>
   }) as const;
 
 /**
- * At rest, nothing marks the blocks but a field's own grey box, with its
- * attribute inside it at the top: no frame, no handle, no tab, and a field's
- * settings and delete buttons are not shown.
+ * At rest, nothing marks the blocks but a field's own grey box: no frame, no
+ * handle and no tab, so a field shows neither its attribute nor its settings
+ * and delete buttons.
  */
 export const BlockFramesAtRest: Story = {
   render: () => <FormEditor initial={everyBlock} />,
@@ -1682,14 +1688,12 @@ export const BlockFramesAtRest: Story = {
     await expect(host?.querySelector('[data-block-handle]')).toBeNull();
     await expect(host?.querySelector('[data-block-tab]')).toBeNull();
     const field = blocksOf(editor).field;
-    // The field's attribute, inside its box; no block shows its tab.
-    const attribute = canvas.getByTestId('field-attribute');
-    await expect(field.contains(attribute)).toBe(true);
+    await expect(canvas.queryByTestId('field-attribute')).toBeNull();
     // A field has a grey border of its own, with room inside it.
     const style = getComputedStyle(field);
     await expect(style.borderTopWidth).toBe('2px');
     await expect(style.borderTopStyle).toBe('solid');
-    await expect(style.paddingTop).toBe('16px');
+    await expect(style.paddingTop).toBe('20px');
     await expect(style.outlineStyle).toBe('none');
   },
 };
@@ -1698,9 +1702,9 @@ export const BlockFramesAtRest: Story = {
  * The pointer over any block shows its handle in the gutter before it, 40px
  * before the start of its line (a file's too, which is narrower than its
  * line), and draws no frame round it; a block with settings (a file, a
- * field, a logic block) also shows its tab, in the gutter past the end of
- * its line. A
- * field's box does not change. Nothing in the document moves.
+ * field, a logic block) also shows its tab: a field's on the top edge of its
+ * box, and the others' in the gutter past the end of their line. A field's
+ * box does not change. Nothing in the document moves.
  */
 export const BlockFramesOnHover: Story = {
   render: () => <FormEditor initial={everyBlock} />,
@@ -1734,9 +1738,17 @@ export const BlockFramesOnHover: Story = {
           if (found.length !== 1) throw new Error(`${name} has no tab`);
           return found[0];
         });
-        // Past the end of the line, off the block above it.
         await waitFor(() => {
           const drawn = tab?.getBoundingClientRect();
+          if (name === 'field') {
+            // Across the top edge of the box, at the end of the line.
+            expect(drawn?.top).toBeLessThan(box.top);
+            expect(drawn?.bottom).toBeGreaterThan(box.top);
+            expect(drawn?.left).toBeGreaterThan(box.left + box.width / 2);
+            expect(drawn?.right).toBeLessThanOrEqual(box.right);
+            return;
+          }
+          // Past the end of the line, off the block above it.
           expect(drawn?.left).toBeGreaterThanOrEqual(line.right);
           expect(drawn?.top).toBeGreaterThanOrEqual(box.top - 8);
         });
@@ -1751,14 +1763,14 @@ export const BlockFramesOnHover: Story = {
     pointAt(blocks.field);
     const settings = await waitFor(() => settingsButtonOf(blocks.field));
     await waitFor(() => expect(isVisible(settings)).toBe(true));
+    await expect(canvas.getByTestId('field-attribute')).toHaveTextContent(
+      'first_name',
+    );
     const hoveredBorder = getComputedStyle(blocks.field).borderTopColor;
     pointAt(blocks.paragraph);
     await waitFor(() => expect(settings.isConnected).toBe(false));
     await expect(getComputedStyle(blocks.field).borderTopColor).toBe(
       hoveredBorder,
-    );
-    await expect(canvas.getByTestId('field-attribute')).toHaveTextContent(
-      'first_name',
     );
   },
 };
@@ -1834,11 +1846,11 @@ export const SelectAndMoveABlock: Story = {
 };
 
 /**
- * A block's settings open only from its settings button, in its shelf: a
- * click on the block selects it and opens nothing. From the keyboard, Escape
- * in the field's question selects the field, Tab moves to its settings
- * button, Enter opens the shelf, and Escape closes it, back on the button.
- * Enter on the selected block opens it too.
+ * A block's settings open only from its settings button, a field's in a
+ * popover: a click on the block selects it and opens nothing. From the
+ * keyboard, Escape in the field's question selects the field, Tab moves to
+ * its settings button, Enter opens the popover, and Escape closes it, back
+ * on the button. Enter on the selected block opens it too.
  */
 export const SettingsFromTheButton: Story = {
   render: () => <FormEditor initial={everyBlock} />,
@@ -1857,7 +1869,7 @@ export const SettingsFromTheButton: Story = {
     await waitFor(() => expect(ringed(field)).toBe(true));
     await expect(frameOf(editor, 'selected')).toBeNull();
     await expect(
-      within(field).queryByRole('group', { name: 'Field settings' }),
+      screen.queryByRole('dialog', { name: 'Field settings' }),
     ).toBeNull();
 
     // Tab: to the settings button, which has the shared focus ring.
@@ -1867,10 +1879,10 @@ export const SettingsFromTheButton: Story = {
     });
     await waitFor(() => expect(button).toHaveFocus());
     await expect(
-      within(field).queryByRole('group', { name: 'Field settings' }),
+      screen.queryByRole('dialog', { name: 'Field settings' }),
     ).toBeNull();
     await userEvent.keyboard('{Enter}');
-    const settings = await within(field).findByRole('group', {
+    const settings = await screen.findByRole('dialog', {
       name: 'Field settings',
     });
     await userEvent.keyboard('{Escape}');
@@ -1886,13 +1898,13 @@ export const SettingsFromTheButton: Story = {
     await expect(frameOf(editor, 'selected')).toBeNull();
     await canvas.findByRole('button', { name: 'Field settings' });
     press(editor, 'Enter', 13);
-    await within(field).findByRole('group', { name: 'Field settings' });
+    await screen.findByRole('dialog', { name: 'Field settings' });
   },
 };
 
 /**
  * In right-to-left text the handle stands at the start of the line, on the
- * right, and so does a field's attribute, at the start of its actions row.
+ * right, and a field's tab is at the end of its box's top edge, on the left.
  */
 export const BlockFramesRightToLeft: Story = {
   render: () => (
@@ -1915,10 +1927,19 @@ export const BlockFramesRightToLeft: Story = {
     const box = field.getBoundingClientRect();
     const grip = handle.getBoundingClientRect();
     await expect(Math.round(grip.right - box.right)).toBe(40);
+    const tab = await waitFor(() => {
+      const found = field.querySelector('[data-block-tab]');
+      if (found === null) throw new Error('No tab');
+      return found;
+    });
+    const drawn = tab.getBoundingClientRect();
+    await expect(drawn.left - box.left).toBeLessThan(box.width / 4);
+    await expect(drawn.left).toBeGreaterThanOrEqual(box.left);
+    // The attribute first, on the right, then the buttons.
     const attribute = within(field).getByTestId('field-attribute');
-    const drawn = attribute.getBoundingClientRect();
-    await expect(box.right - drawn.right).toBeLessThan(box.width / 2);
-    await expect(drawn.left - box.left).toBeGreaterThan(box.width / 2);
+    await expect(attribute.getBoundingClientRect().left).toBeGreaterThan(
+      settingsButtonOf(field).getBoundingClientRect().right - 1,
+    );
   },
 };
 
@@ -2163,8 +2184,8 @@ export const DragShowsWhereTheBlockGoes: Story = {
     );
     await expect(host?.querySelector('[data-block-drag-preview]')).toBeNull();
     await expect(editor.querySelector('[data-block-drop-preview]')).toBeNull();
-    // Right below the file now, the field's tab stands in the gutter at
-    // the end of its own line, below the file's: off the file.
+    // Right below the file now, the field's tab stands on the top edge of
+    // its own box, at the end of the line: off the file.
     const placed = blocksOf(editor).field;
     pointAt(placed);
     const tab = await waitFor(() => {
@@ -2173,8 +2194,9 @@ export const DragShowsWhereTheBlockGoes: Story = {
       return found.getBoundingClientRect();
     });
     const fileNow = file.getBoundingClientRect();
-    await expect(tab.top).toBeGreaterThan(fileNow.bottom);
-    await expect(tab.left).toBeGreaterThanOrEqual(
+    await expect(tab.top).toBeGreaterThanOrEqual(fileNow.bottom);
+    await expect(tab.top).toBeLessThan(placed.getBoundingClientRect().top);
+    await expect(tab.right).toBeLessThanOrEqual(
       placed.getBoundingClientRect().right,
     );
     await userEvent.keyboard(withMod('z'));
@@ -2753,18 +2775,19 @@ const expectChromeOfEveryBlockClear = async (
     const settings = tab.querySelector<HTMLElement>('[data-block-action]');
     if (settings === null) continue;
     await userEvent.click(settings);
-    const shelf = await waitFor(() => {
-      const found = block.querySelector('[data-block-shelf]');
-      if (found === null) throw new Error('No shelf');
+    // In the block's shelf or, for a field, in a popover over the page.
+    const opened = await waitFor(() => {
+      const found = document.getElementById(
+        settings.getAttribute('aria-controls') ?? '',
+      );
+      if (found === null) throw new Error('No settings');
       return found;
     });
-    await settledAt(shelf);
+    await settledAt(opened);
     await settledAt(tab);
     await check(block, 'settings open');
     await userEvent.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(block.querySelector('[data-block-shelf]')).toBeNull(),
-    );
+    await waitFor(() => expect(opened).not.toBeInTheDocument());
     // Escape gave focus back to the settings button, whose block keeps its
     // tab while it has focus: back to the text.
     editor.focus();

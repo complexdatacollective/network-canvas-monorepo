@@ -274,10 +274,11 @@ type PopoverContentProps = Omit<
      * Tab and Shift+Tab move round the popup's own controls, from the last
      * back to the first and the other way, and never leave it: Escape, or a
      * press outside it, closes it, and `finalFocus` says where focus goes
-     * then. For a popup with no `PopoverTrigger`, placed by `anchor` alone
-     * (at the caret, at a pill in text): Base UI has no trigger to hand focus
-     * on to past its edges, so Tab would otherwise leave focus on the page's
-     * body with the popup still open.
+     * then. For a popup opened from inside an editor's text. One placed by
+     * `anchor` alone (at the caret, at a pill in text) has no
+     * `PopoverTrigger` for Base UI to hand focus on to past its edges, so Tab
+     * would otherwise leave focus on the page's body with the popup still
+     * open.
      */
     keepsFocus?: boolean;
   };

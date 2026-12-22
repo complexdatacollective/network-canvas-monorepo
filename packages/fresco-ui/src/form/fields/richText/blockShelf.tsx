@@ -31,8 +31,8 @@ import {
   BlockChromeContext,
   type BlockChrome,
   blockElementOf,
-  BlockFramesContext,
   scrollerOf,
+  useBlockSettingsOpen,
 } from './blockFrames';
 
 /**
@@ -191,7 +191,6 @@ export function BlockShelfRoot({
   children: ReactNode;
 }>) {
   const chrome = useContext(BlockChromeContext);
-  const store = useContext(BlockFramesContext);
   const panelId = useId();
   const opener = useRef<HTMLElement | null>(null);
   const [instantCloses, setInstantCloses] = useState(0);
@@ -230,21 +229,15 @@ export function BlockShelfRoot({
 
   // One open shelf in the editor, which the frames know of: its block keeps
   // its chrome and its frame, and is closed at once as it is picked up.
-  useLayoutEffect(() => {
-    if (!open || chrome === null || store === null) return undefined;
-    const block = blockElementOf(chrome.editor, chrome.getPos);
-    if (block === null) return undefined;
-    store.setOpenShelf(block, () =>
-      flushSync(() => {
-        setInstantCloses((count) => count + 1);
-        latest.current.onOpenChange(false, {
-          takeOut: takeOutWhereMoved,
-          reason: 'picked-up',
-        });
-      }),
-    );
-    return () => store.setOpenShelf(null, undefined, block);
-  }, [chrome, open, store]);
+  useBlockSettingsOpen(open, () =>
+    flushSync(() => {
+      setInstantCloses((count) => count + 1);
+      latest.current.onOpenChange(false, {
+        takeOut: takeOutWhereMoved,
+        reason: 'picked-up',
+      });
+    }),
+  );
 
   useEffect(() => {
     if (!open || !closesOnOutsidePress || chrome === null) return undefined;

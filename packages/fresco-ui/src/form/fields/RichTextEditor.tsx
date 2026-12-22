@@ -352,6 +352,7 @@ export {
   blockBoxProps,
   BlockTab,
   RICH_TEXT_COVERED_TOP,
+  useBlockSettingsOpen,
   useBlockShowsChrome,
 } from './richText/blockFrames';
 export {

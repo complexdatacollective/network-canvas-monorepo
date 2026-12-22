@@ -121,9 +121,9 @@ export type RichTextFieldBlockViewProps = Readonly<{
   content: ReactNode;
   /**
    * The block is the selection: clicked, or reached with Escape or the arrow
-   * keys. The view draws the block's tab (`BlockTab`) and its shelf
-   * (`BlockShelfRoot`, `BlockShelf`), which show themselves when they
-   * should. The block as a whole draws no hover state.
+   * keys. The view draws the block's tab (`BlockTab`), which shows itself
+   * when it should, and its settings, in a popover or in a shelf. The block
+   * as a whole draws no hover state.
    *
    * An element inside the view that carries `data-field-invalid` turns the
    * ring of the selected block to the invalid colour: the view says when the
@@ -503,23 +503,25 @@ function FieldBlockView({
   );
 }
 
-// A field is drawn in a grey box, with room inside for its actions row at the
-// top. One whose attribute is not chosen yet has a dashed box. The block as a
-// whole has no hover state. The selected block (with focus in the editor)
-// has a ring outside its box in the selected colour, which turns to the
-// invalid colour while an element inside the view says the field has a
-// problem (`data-field-invalid`); the frame layer draws no other frame for it
+// A field is drawn in a grey box, with as much room inside as its tab takes
+// where it stands on the top edge of the box (`BlockTab`). One whose
+// attribute is not chosen yet has a dashed box. The block as a whole has no
+// hover state. The selected block (with focus in the editor) has a ring
+// outside its box in the selected colour, which turns to the invalid colour
+// while an element inside the view says the field has a problem
+// (`data-field-invalid`); the frame layer draws no other frame for it
 // (`data-block-own-frame`). Its spacing is on the element the editor draws
 // round the view (see `addNodeView`).
 const FIELD_BLOCK_CLASSES = cx(
-  'border-outline relative rounded-sm border-2 px-5 pt-4 pb-5 outline-offset-4',
+  'border-outline relative rounded-sm border-2 p-5 outline-offset-4',
   'data-indeterminate:border-dashed data-indeterminate:border-current/30',
   'data-selected:data-active:outline-selected data-selected:data-active:outline-2',
   'data-selected:data-active:has-[[data-field-invalid]]:outline-destructive',
-  // While its shelf is open the field keeps its ring, though focus may be in
-  // a list or a dialog opened from the shelf, outside the editor.
-  'data-selected:has-[[data-block-shelf]]:outline-selected data-selected:has-[[data-block-shelf]]:outline-2',
-  'data-selected:has-[[data-block-shelf]]:has-[[data-field-invalid]]:outline-destructive',
+  // While its settings are open the field has its ring, though focus may be in
+  // them, or in a list or a dialog opened from them, outside the editor, and
+  // the caret may be in its question.
+  'has-[[data-block-button=settings][aria-expanded=true]]:outline-selected has-[[data-block-button=settings][aria-expanded=true]]:outline-2',
+  'has-[[data-block-button=settings][aria-expanded=true]]:has-[[data-field-invalid]]:outline-destructive',
 );
 
 // The label looks as the interview's field label does, the hint as its hint.
@@ -789,9 +791,9 @@ const selectEnclosingBlock = (editor: Editor): boolean => {
  *   Backspace in an empty label of a field with an empty hint selects the
  *   field, and a second Backspace removes it.
  * - Escape in the label or hint selects the field. Enter on a selected field
- *   presses the action of its actions row (see `DocumentBlocks`): its settings, or its
- *   attribute list. Enter on a value selected in the label or hint is the
- *   value's own (see `createInlineValueNode`).
+ *   presses the settings button in its tab (see `DocumentBlocks`). Enter on a
+ *   value selected in the label or hint is the value's own (see
+ *   `createInlineValueNode`).
  * - Mod-Shift-F puts in a new field at the caret, where a field can go
  *   there (`fieldBlockInsertion`): not in a label or hint, and so
  *   the key does nothing there, as the toolbar's Field button is disabled.
@@ -946,7 +948,7 @@ export const createFieldBlockNodes = (
     addKeyboardShortcuts() {
       return {
         'Enter': ({ editor }) => {
-          // A selected field: Enter presses its actions row's action (see
+          // A selected field: Enter presses its settings button (see
           // `DocumentBlocks`). A value selected in the label or hint: its own
           // Enter opens it.
           if (editor.state.selection instanceof NodeSelection) return false;
