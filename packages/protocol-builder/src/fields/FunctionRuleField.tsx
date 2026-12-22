@@ -76,7 +76,6 @@ export default function FunctionRuleField({
   id,
   value,
   onChange,
-  onBlur,
   source,
   readOnly,
   disabled,
@@ -109,38 +108,42 @@ export default function FunctionRuleField({
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         className="flex flex-wrap items-center gap-3"
-        // Left once the keyboard is in none of it: not between two of its
-        // slots, nor in the menu of one.
+        // The keyboard is still in the field while it is in a slot's menu,
+        // which is drawn outside the field's element: the form does not check
+        // the field until the keyboard leaves it.
         onBlur={(event) => {
-          if (menuOpen || event.currentTarget.contains(event.relatedTarget)) {
-            return;
-          }
-          onBlur?.(event);
+          if (menuOpen) event.stopPropagation();
         }}
+        // Once only: the form disables the field while it is submitted, and
+        // the pill is then drawn again.
+        onFocus={() => setJustChosen(undefined)}
       >
-        {hasSlots ? (
-          <InlineValueControl
-            // Another function is another control, with slots of its own.
-            key={value.id}
-            valueId={name}
-            data={data}
-            slots={slots}
-            onChange={(next) => {
-              const changed = functionPillDataOf(next);
-              if (changed !== undefined) {
-                onChange?.({ id: value.id, uses: changed.uses });
-              }
-            }}
-            entersOnMount={justChosen === value.id}
-          />
-        ) : (
-          <VariablePill
-            name={textOf({ rootId: value.id, data })}
-            kind="function"
-            size="inline"
-            describeKind
-          />
-        )}
+        {/* The pill's size follows the text round it: here, a field's. */}
+        <span className="text-lg">
+          {hasSlots ? (
+            <InlineValueControl
+              // Another function is another control, with slots of its own.
+              key={value.id}
+              valueId={name}
+              data={data}
+              slots={slots}
+              onChange={(next) => {
+                const changed = functionPillDataOf(next);
+                if (changed !== undefined) {
+                  onChange?.({ id: value.id, uses: changed.uses });
+                }
+              }}
+              entersOnMount={justChosen === value.id}
+            />
+          ) : (
+            <VariablePill
+              name={textOf({ rootId: value.id, data })}
+              kind="function"
+              size="inline"
+              describeKind
+            />
+          )}
+        </span>
         {editable && (
           <Button
             type="button"

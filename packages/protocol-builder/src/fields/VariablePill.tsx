@@ -497,7 +497,11 @@ export const variablePillFrameSpec = (
       { class: cx(classes.body, 'overflow-visible') },
       [
         'span',
-        { 'aria-hidden': 'true', 'class': classes.mark },
+        {
+          'aria-hidden': 'true',
+          // The body does not cut the mark to the pill's rounded end.
+          'class': cx(classes.mark, 'rounded-s-full'),
+        },
         ['img', { class: classes.icon, src: iconUrlFor(kind), alt: '' }],
       ],
       ['span', { class: cx(classes.name, 'overflow-visible') }, 0],

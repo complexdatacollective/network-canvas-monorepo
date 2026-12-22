@@ -400,6 +400,11 @@ export const createSlottedContent = (
     control.setAttribute('aria-label', slot.label);
     if (slot.problem === undefined) control.removeAttribute('aria-invalid');
     else control.setAttribute('aria-invalid', 'true');
+    // A form that is refused puts the keyboard in the slot with the problem
+    // (`focusFirstError`).
+    if (tabStops && slot.problem !== undefined) {
+      control.setAttribute('data-field-focus-target', 'invalid');
+    } else control.removeAttribute('data-field-focus-target');
     if (slot.menu) {
       control.setAttribute('aria-haspopup', 'listbox');
       // A text box cannot say whether its menu is open (`aria-expanded` is
