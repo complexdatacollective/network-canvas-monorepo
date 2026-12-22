@@ -433,12 +433,16 @@ describe('the subject section’s edge wording, read in Spanish', () => {
       }),
     );
 
-    // The same words title the dialog the button opens, so a section that
-    // named the button out of the catalog and the dialog out of a literal
-    // would fail here rather than halfway.
+    // The dialog's title is a message of its own. While it has no Spanish, it
+    // is drawn in English, which the check for leaks accepts only for a
+    // message that is still to be translated.
     const dialog = await screen.findByRole('dialog');
     expect(
-      within(dialog).getByText('Crear nuevo tipo de vínculo'),
-    ).toBeInTheDocument();
+      within(dialog).getByRole('heading', { level: 2 }),
+    ).not.toBeEmptyDOMElement();
+    expectNoLocaleLeaks(
+      'the dialog that creates an edge type',
+      researcherWords(harness),
+    );
   });
 });

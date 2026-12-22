@@ -36,7 +36,7 @@ const messages = defineMessages({
       'Heading of the section of the node type, edge type or participant editor that lists its dynamic attributes: values, such as a name or a short phrase, that the codebook defines and that can be shown in the text of any stage.',
   },
   description: {
-    id: 'protocolBuilder.dynamicAttributesSection.description',
+    id: 'protocolBuilder.dynamicAttributesSection.explanation',
     defaultMessage:
       'These special attributes act as placeholders for values that are dynamically recalculated as interview data changes. They can contain conditional logic, and use functions as well as other attributes to show a value based on any conditions you define. For more information, see the <docs>documentation article about dynamic attributes</docs>.',
     description:

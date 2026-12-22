@@ -2335,13 +2335,13 @@
     "defaultMessage": "Delete",
     "description": "Button beside one dynamic attribute in the list, which deletes it."
   },
-  "protocolBuilder.dynamicAttributesSection.description": {
-    "defaultMessage": "These special attributes act as placeholders for values that are dynamically recalculated as interview data changes. They can contain conditional logic, and use functions as well as other attributes to show a value based on any conditions you define. For more information, see the <docs>documentation article about dynamic attributes</docs>.",
-    "description": "Explains the dynamic attributes section of a node type, an edge type or the participant in the codebook. The docs tag wraps the link text that opens the documentation article about dynamic attributes in a new tab."
-  },
   "protocolBuilder.dynamicAttributesSection.edit": {
     "defaultMessage": "Edit",
     "description": "Button beside one dynamic attribute in the list, which opens a dialog where its name and value can be changed."
+  },
+  "protocolBuilder.dynamicAttributesSection.explanation": {
+    "defaultMessage": "These special attributes act as placeholders for values that are dynamically recalculated as interview data changes. They can contain conditional logic, and use functions as well as other attributes to show a value based on any conditions you define. For more information, see the <docs>documentation article about dynamic attributes</docs>.",
+    "description": "Explains the dynamic attributes section of a node type, an edge type or the participant in the codebook. The docs tag wraps the link text that opens the documentation article about dynamic attributes in a new tab."
   },
   "protocolBuilder.dynamicAttributesSection.inDynamicAttribute": {
     "defaultMessage": "the dynamic attribute “{name}”",
