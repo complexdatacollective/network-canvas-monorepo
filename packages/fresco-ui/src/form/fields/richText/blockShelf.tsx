@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 
+import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
 import { exitTween, reduced, springs } from '../../../motion';
 import {
@@ -438,6 +439,21 @@ export function BlockShelf({
   );
 }
 
+/** Scrolls the row of the shelf's focused control into view, whole. */
+function revealFocusedRow(drawn: HTMLElement) {
+  const rows = drawn.querySelector('[data-block-shelf-rows]');
+  const control = firstSettingsControlIn(drawn);
+  if (rows === null || control === null) return;
+  const row = Array.from(rows.children).find((child) =>
+    child.contains(control),
+  );
+  row?.scrollIntoView({
+    block: 'nearest',
+    inline: 'nearest',
+    behavior: prefersReducedMotion(drawn) ? 'auto' : 'smooth',
+  });
+}
+
 function ShelfBody({
   renderProps,
   name,
@@ -454,10 +470,12 @@ function ShelfBody({
   children: ReactNode;
 }>) {
   const reduceMotion = usePrefersReducedMotion();
+  const animationsDisabled = useAnimationsDisabled();
   const interfaceLanguage = useInterfaceLanguage();
   const nameId = useId();
   const ref = useRef<HTMLDivElement>(null);
-  const [settled, setSettled] = useState(false);
+  // With animations off it opens at its full size, so it is settled at once.
+  const [settled, setSettled] = useState(animationsDisabled);
   // Whether it is still meant to be open: false while it shrinks closed.
   const present = useIsPresent();
   const latestEscape = useRef(escape);
@@ -503,18 +521,18 @@ function ShelfBody({
   const reveal = () => {
     const drawn = ref.current;
     if (drawn === null) return;
-    const rows = drawn.querySelector('[data-block-shelf-rows]');
-    const control = firstSettingsControlIn(drawn);
-    if (rows === null || control === null) return;
-    const row = Array.from(rows.children).find((child) =>
-      child.contains(control),
-    );
-    row?.scrollIntoView({
-      block: 'nearest',
-      inline: 'nearest',
-      behavior: prefersReducedMotion(drawn) ? 'auto' : 'smooth',
-    });
+    revealFocusedRow(drawn);
   };
+
+  // No opening animation completes when animations are off, so the row is
+  // shown a frame after the shelf is first drawn.
+  useEffect(() => {
+    if (!animationsDisabled) return undefined;
+    const frame = requestAnimationFrame(() => {
+      if (ref.current !== null) revealFocusedRow(ref.current);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [animationsDisabled]);
 
   const { hidden: _hidden, ...props } = renderProps;
   return (
@@ -525,12 +543,11 @@ function ShelfBody({
       aria-labelledby={nameId}
       contentEditable={false}
       data-block-shelf=""
-      initial={{
-        height: 0,
-        opacity: 0,
-        marginTop: '0px',
-        marginBottom: '0px',
-      }}
+      initial={
+        animationsDisabled
+          ? false
+          : { height: 0, opacity: 0, marginTop: '0px', marginBottom: '0px' }
+      }
       animate={{
         height: 'auto',
         opacity: 1,

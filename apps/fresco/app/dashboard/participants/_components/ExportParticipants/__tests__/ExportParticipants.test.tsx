@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react';
+import Papa from 'papaparse';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ParticipantExportRow } from '~/actions/participants';
@@ -6,13 +7,9 @@ import type { ProtocolWithInterviews } from '~/app/dashboard/_components/Protoco
 
 import { useExportParticipants } from '../ExportParticipants';
 
-const unparse = vi.hoisted(() =>
-  vi.fn((_rows: Record<string, string>[]) => 'csv'),
-);
 const download = vi.hoisted(() => vi.fn());
 const addToast = vi.hoisted(() => vi.fn());
 
-vi.mock('papaparse', () => ({ unparse }));
 vi.mock('~/hooks/useDownload', () => ({ useDownload: () => download }));
 vi.mock('@codaco/fresco-ui/Toast', () => ({
   useToast: () => ({ add: addToast }),
@@ -42,27 +39,45 @@ const participant: ParticipantExportRow = {
   label: 'Participant One',
 };
 
+const createObjectURL = vi.fn((_blob: Blob) => 'blob:url');
+
+const exportRows = async (participants: ParticipantExportRow[]) => {
+  const { result } = renderHook(() => useExportParticipants([protocol]));
+  result.current(participants);
+
+  const blob = createObjectURL.mock.calls[0]?.[0];
+  if (!blob) throw new Error('Expected a CSV file to be downloaded');
+  return Papa.parse<Record<string, string>>(await blob.text(), {
+    header: true,
+  }).data;
+};
+
 describe('useExportParticipants', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // jsdom does not implement object URLs
-    URL.createObjectURL = vi.fn(() => 'blob:url');
+    URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = vi.fn();
   });
 
-  it('builds interview URLs the onboard route understands', () => {
-    const { result } = renderHook(() => useExportParticipants([protocol]));
-
-    result.current([participant]);
-
-    expect(unparse).toHaveBeenCalledTimes(1);
-    const rows = unparse.mock.calls[0]?.[0];
-    if (!rows) throw new Error('Expected unparse to receive rows');
+  it('builds interview URLs the onboard route understands', async () => {
+    const rows = await exportRows([participant]);
 
     // The onboard route reads `participantIdentifier`, not the participant's
     // database id, and the identifier must be URL encoded.
     expect(rows[0]?.['interview_url_My Protocol']).toBe(
       'http://localhost:3000/onboard/protocol-1/?participantIdentifier=p%201%2F%26',
+    );
+  });
+
+  it('stops a spreadsheet from running an identifier or label as a formula', async () => {
+    const rows = await exportRows([
+      { id: 'participant-id-1', identifier: '+15550100', label: '=1+1' },
+    ]);
+
+    expect(rows[0]).toMatchObject({ identifier: "'+15550100", label: "'=1+1" });
+    expect(rows[0]?.['interview_url_My Protocol']).toContain(
+      '?participantIdentifier=%2B15550100',
     );
   });
 });

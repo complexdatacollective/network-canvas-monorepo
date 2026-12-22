@@ -1,11 +1,28 @@
 import { createSelector, createSlice } from '@reduxjs/toolkit';
 
-import type { ProtocolPayload } from '../../contract/types';
+import type { Stage } from '@codaco/protocol-validation';
+
+import type { ProtocolPayload, ResolvedAsset } from '../../contract/types';
 
 type ProtocolState = ProtocolPayload;
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- empty placeholder until a protocol loads; nothing reads the slice before then
 const initialState = {} as ProtocolState;
+
+// Explicit signatures: the inferred selector types carry the whole protocol
+// payload type, which TS cannot serialize for declaration emit (TS2883).
+const getStagesOfProtocol: (state: ProtocolState) => Stage[] = createSelector(
+  [(state: ProtocolState) => state.stages],
+  (stages) => stages ?? [],
+);
+
+const getAssetManifestOfProtocol: (
+  state: ProtocolState,
+) => Record<string, ResolvedAsset> = createSelector(
+  [(state: ProtocolState) => state.assets],
+  (assets) =>
+    assets ? Object.fromEntries(assets.map((a) => [a.assetId, a])) : {},
+);
 
 const protocolSlice = createSlice({
   name: 'protocol',
@@ -17,15 +34,8 @@ const protocolSlice = createSlice({
     getInterfaceText: (state) => state.interfaceText,
     // The protocol's stages, finish stages included: the interview adds no
     // stage of its own.
-    getStages: createSelector(
-      [(state: ProtocolState) => state.stages],
-      (stages) => stages ?? [],
-    ),
-    getAssetManifest: createSelector(
-      [(state: ProtocolState) => state.assets],
-      (assets) =>
-        assets ? Object.fromEntries(assets.map((a) => [a.assetId, a])) : {},
-    ),
+    getStages: getStagesOfProtocol,
+    getAssetManifest: getAssetManifestOfProtocol,
   },
 });
 

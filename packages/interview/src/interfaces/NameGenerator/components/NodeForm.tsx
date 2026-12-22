@@ -33,9 +33,9 @@ import {
 
 import { useTrack } from '../../../analytics/useTrack';
 import {
-  actionCircleVariants,
+  actionCircleClass,
   actionIconClass,
-  actionPlusBadgeVariants,
+  actionPlusBadgeClass,
   actionPlusIconClass,
   clusterActionBadgeClass,
   clusterActionCircleClass,
@@ -225,7 +225,7 @@ const NodeForm = (props: NodeFormProps) => {
             ref={circleRef}
             data-toggle-circle
             className={cx(
-              actionCircleVariants(),
+              actionCircleClass,
               clusterActionCircleClass,
               'relative aspect-square transition-[background-color,filter] duration-300',
               disabled ? 'cursor-not-allowed saturate-0' : 'cursor-pointer',
@@ -239,7 +239,7 @@ const NodeForm = (props: NodeFormProps) => {
             </motion.div>
           </motion.div>
           <motion.div
-            className={cx(actionPlusBadgeVariants(), clusterActionBadgeClass)}
+            className={cx(actionPlusBadgeClass, clusterActionBadgeClass)}
           >
             <Plus
               className={cx(actionPlusIconClass, clusterActionPlusIconClass)}

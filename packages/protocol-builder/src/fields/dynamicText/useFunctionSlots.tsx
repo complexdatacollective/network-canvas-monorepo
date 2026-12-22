@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type {
@@ -115,6 +115,20 @@ const nodeTypeSpec = (
   ];
 };
 
+/** Finds a pill by its name, with its data as it is shown now. */
+type PillNamed = (name: string) => FunctionPill | undefined;
+
+// Written out because declaration emit expands the inferred type of `slots`
+// into prosemirror-model's `DOMOutputSpec`, which this package cannot name
+// (TS2883).
+type FunctionSlots = Readonly<{
+  slots: RichTextInlineValueSlots;
+  textOf: (pill: FunctionPill) => string;
+  focusedPillIn: (pillNamed: PillNamed) => FunctionPill | undefined;
+  controlsFor: (pillNamed: PillNamed) => ReactNode;
+  menuOpen: boolean;
+}>;
+
 /**
  * The parameters of functions, written in the slots of their pills: in the
  * text of an editor (`useFunctionPills`), and in the rule editor
@@ -144,7 +158,7 @@ export function useFunctionSlots({
   note?: string;
   /** The size of the pill: `inline` in a line of text. */
   size?: VariablePillSize;
-}>) {
+}>): FunctionSlots {
   const intl = useAppIntl();
   const { naming, codebook } = source;
   const nodeTypes = Object.keys(codebook?.node ?? {});
@@ -238,14 +252,11 @@ export function useFunctionSlots({
         );
 
   /** The pill whose slot has the keyboard, found by its name. */
-  const focusedPillIn = (
-    pillNamed: (name: string) => FunctionPill | undefined,
-  ) => (focused === null ? undefined : pillNamed(focused.id));
+  const focusedPillIn = (pillNamed: PillNamed) =>
+    focused === null ? undefined : pillNamed(focused.id);
 
   /** A slot's menu, and the bubble of the slot that has the keyboard. */
-  const controlsFor = (
-    pillNamed: (name: string) => FunctionPill | undefined,
-  ) => {
+  const controlsFor = (pillNamed: PillNamed) => {
     const focusedPill = focusedPillIn(pillNamed);
     const focusedSlot =
       focused === null || focusedPill === undefined

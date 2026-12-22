@@ -31,7 +31,7 @@ export const getEntityGenerator = () => {
 export const generateRuleConfig = (
   type: FilterRule['type'],
   options: FilterRule['options'],
-) => ({
+): { type: FilterRule['type']; options: FilterRule['options'] } => ({
   type,
   options,
 });

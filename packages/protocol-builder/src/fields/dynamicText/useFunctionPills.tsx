@@ -1,7 +1,10 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
-import type { RichTextCommands } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import type {
+  RichTextCommands,
+  RichTextInlineValueSlots,
+} from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import type { Functions } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
@@ -72,6 +75,23 @@ const currentPill = (
 const sameUses = (one: Functions, other: Functions): boolean =>
   JSON.stringify(one) === JSON.stringify(other);
 
+// Written out because declaration emit expands the inferred type of `slots`
+// into prosemirror-model's `DOMOutputSpec`, which this package cannot name
+// (TS2883).
+type FunctionPills = Readonly<{
+  inlineValueData: (name: string) => unknown;
+  spec: (name: string, data?: unknown) => ReturnType<typeof variablePillSpec>;
+  text: (name: string, data?: unknown) => string;
+  slots: RichTextInlineValueSlots | undefined;
+  editable: boolean;
+  write: (document: RichTextContent) => void;
+  flush: () => void;
+  skipIn: (
+    content: RichTextContent | undefined,
+  ) => ReadonlySet<string> | undefined;
+  controlsFor: (content: RichTextContent | undefined) => ReactNode;
+}>;
+
 /**
  * The parameters of the functions in one text's editor, written in the
  * slots of their pills (`RichTextInlineValueSlots`):
@@ -102,7 +122,7 @@ export function useFunctionPills({
   environment: DynamicTextEnvironment;
   naming: ValueNaming;
   commands: RefObject<RichTextCommands | null>;
-}>) {
+}>): FunctionPills {
   const intl = useAppIntl();
   const localization = useProtocolLocalization();
   const stored = functionsOf(environment.definitions.functions);

@@ -94,6 +94,12 @@ describe('interview client directive', () => {
       undefined as never,
       '"use client";\n\nexport const Panel = () => null;\n',
       '/src/Panel.tsx',
+      {
+        moduleType: 'tsx',
+        rawId: '/src/Panel.tsx',
+        attributes: {},
+        phase: 'evaluation',
+      },
     );
 
     expect(banner(['/src/Panel.tsx'])).toBe("'use client';");

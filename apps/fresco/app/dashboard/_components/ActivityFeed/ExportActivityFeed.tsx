@@ -1,7 +1,6 @@
 'use client';
 
 import { FileUp } from 'lucide-react';
-import { unparse } from 'papaparse';
 import { useTransition } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -10,6 +9,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import { getActivitiesForExport } from '~/actions/activityFeed';
 import { useDownload } from '~/hooks/useDownload';
+import stringifyCSV from '~/utils/stringifyCSV';
 
 const messages = defineMessages({
   success: {
@@ -62,7 +62,7 @@ export default function ExportActivityFeed() {
           details: activity.message,
         }));
 
-        const csv = unparse(csvData, { header: true });
+        const csv = stringifyCSV(csvData);
         const blob = new Blob([csv], { type: 'text/csv' });
         const url = URL.createObjectURL(blob);
         download(url, 'activity-feed.csv');

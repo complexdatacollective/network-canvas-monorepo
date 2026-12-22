@@ -26,9 +26,9 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import {
-  actionCircleVariants,
+  actionCircleClass,
   actionIconClass,
-  actionPlusBadgeVariants,
+  actionPlusBadgeClass,
   actionPlusIconClass,
   clusterActionBadgeClass,
   clusterActionCircleClass,
@@ -381,7 +381,7 @@ export default function QuickAddField({
               ref={circleRef}
               data-toggle-circle
               className={cx(
-                actionCircleVariants(),
+                actionCircleClass,
                 clusterActionCircleClass,
                 'relative aspect-square transition-[background-color,filter,border-radius,rotate,scale] duration-300',
                 checked && nodeShape !== 'circle' && 'rounded',
@@ -457,7 +457,7 @@ export default function QuickAddField({
               </AnimatePresence>
             </motion.div>
             <motion.div
-              className={cx(actionPlusBadgeVariants(), clusterActionBadgeClass)}
+              className={cx(actionPlusBadgeClass, clusterActionBadgeClass)}
               animate={
                 !checked || meta.isValid
                   ? { scale: 1, opacity: 1, rotate: 0 }

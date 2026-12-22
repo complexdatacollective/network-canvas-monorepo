@@ -1,7 +1,6 @@
 'use client';
 
 import { Download } from 'lucide-react';
-import { unparse } from 'papaparse';
 import { useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -10,6 +9,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import type { IncompleteInterviewUrlData } from '~/actions/interviews';
 import { useDownload } from '~/hooks/useDownload';
+import stringifyCSV from '~/utils/stringifyCSV';
 
 import type { ProtocolWithInterviews } from '../../_components/ProtocolsTable/ProtocolsTableClient';
 
@@ -85,7 +85,7 @@ function ExportCSVInterviewURLs({
         interview_url: `${window.location.origin}/interview/${interview.id}`,
       }));
 
-      const csv = unparse(csvData, { header: true });
+      const csv = stringifyCSV(csvData);
 
       // Create a download link
       const blob = new Blob([csv], { type: 'text/csv' });

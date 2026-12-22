@@ -10,6 +10,7 @@ import { memoryLocation } from 'wouter/memory-location';
 
 import { loadProtocolRoutes } from '~/components/protocolRoutesLoader';
 import Routes from '~/components/Routes';
+import { hasWalkthrough } from '~/components/StageEditor/walkthrough/parseWalkthrough';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import {
   type ProtocolLockState,
@@ -43,6 +44,8 @@ type AllowedControl = {
   // For controls named by protocol content: allowed only inside this landmark.
   within?: { role: ByRoleMatcher; name: RegExp };
 };
+
+const WALKTHROUGH_BUTTON = /^walk me through this$/i;
 
 // What a tab that cannot edit may still do: move around the protocol, look at
 // it, and take a copy of it.
@@ -96,6 +99,11 @@ const ALLOWED: readonly AllowedControl[] = [
   { role: 'button', name: /^cancel$/i },
   { role: 'button', name: /^walk me through this$/i },
   { role: 'button', name: /^preview settings$/i },
+  // The walkthrough explains the stage in a panel of its own; it writes nothing
+  // here.
+  { role: 'button', name: WALKTHROUGH_BUTTON },
+  // Lists the stage's problems and moves focus to them; it changes none of them.
+  { role: 'button', name: /^issues \(\d+\)$/i },
   // Which of the protocol's languages the editor shows: a view, not an edit.
   { role: 'button', name: /^editing language/i },
 ];
@@ -274,17 +282,29 @@ describe('browsing a protocol another tab holds', () => {
   // A fixture that lost its stages would leave the sweep below with no cases.
   it('has stage editors to sweep', () => {
     expect(STAGE_ROUTES.length).toBeGreaterThan(0);
+    expect(
+      STAGE_ROUTES.filter(([type]) => hasWalkthrough(type)).length,
+    ).toBeGreaterThan(0);
   });
 
   it.each(STAGE_ROUTES)(
     'opens a %s stage read-only, with nothing that edits it',
-    async (_type, path) => {
+    async (type, path) => {
       await renderRoute(path, 'open-elsewhere');
 
       // The editor's own explanation, shown once it has been refused the stage.
       await screen.findByText(
         'Another tab is editing this stage, so you can read it but not change it.',
       );
+      // The walkthrough's buttons appear once its steps have loaded, which can
+      // be after everything else. Sweep only once they are on the page.
+      if (hasWalkthrough(type)) {
+        await screen.findByRole(
+          'button',
+          { name: WALKTHROUGH_BUTTON },
+          { timeout: 10_000 },
+        );
+      }
       await waitFor(() => {
         expect(findOperableControls()).toEqual([]);
       });
