@@ -792,7 +792,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       // The pair on screen and the text that names it use the node type's
       // starting Label.
       id: 'default-labels-name-the-pair',
-      covers: ['codebook.node.label=default'],
+      covers: ['codebook.node.label=starting'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();

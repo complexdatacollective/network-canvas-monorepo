@@ -625,7 +625,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
     },
     {
       id: 'default-labels-and-functions-name-the-pair',
-      covers: ['codebook.node.label=default', 'functions'],
+      covers: ['codebook.node.label=starting', 'functions'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();

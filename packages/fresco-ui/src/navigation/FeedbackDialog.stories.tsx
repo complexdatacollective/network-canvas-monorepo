@@ -223,7 +223,7 @@ export const InArchitect: Story = {
 
     await step('Escape closes it and keeps the draft', async () => {
       await userEvent.type(
-        within(popup).getByRole('textbox', { name: 'Post title' }),
+        within(popup).getByRole('textbox', { name: 'Your feedback' }),
         'Dark theme',
       );
       await userEvent.keyboard('{Escape}');
@@ -235,8 +235,8 @@ export const InArchitect: Story = {
       await expect(trigger).toHaveFocus();
       await userEvent.click(trigger);
       await expect(
-        await screen.findByRole('textbox', { name: 'Post title' }),
-      ).toHaveValue('Dark theme');
+        await screen.findByRole('textbox', { name: 'Your feedback' }),
+      ).toHaveTextContent('Dark theme');
     });
   },
 };

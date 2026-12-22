@@ -198,7 +198,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'endpoint-rule-pairs',
     'codebook.edge.color',
     'codebook.node.color-shape',
-    'codebook.node.label=default',
+    'codebook.node.label=starting',
     'codebook.node.label=custom',
   ],
   EgoForm: [
@@ -405,7 +405,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'interviewScript',
     'filter',
     'skipLogic',
-    'codebook.node.label=default',
+    'codebook.node.label=starting',
   ],
   Sociogram: [
     'conditions',
@@ -459,7 +459,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'pre-selection',
     'sibling-prompt-scoping',
     'stage-completion',
-    'codebook.node.label=default',
+    'codebook.node.label=starting',
     'directed-two-step',
     'endpoint-rule-pairs',
   ],

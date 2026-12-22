@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Provider } from 'react-redux';
 import { expect, waitFor, within } from 'storybook/test';
 
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -33,12 +34,12 @@ const protocol = {
   id: 'pair-protocol',
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
         variables: { [NAME]: { name: 'name', type: 'text' } },
-      },
+      }),
     },
   },
   stages: [

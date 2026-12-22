@@ -5,6 +5,7 @@ import { Provider } from 'react-redux';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { useDndStoreApi } from '@codaco/fresco-ui/dnd/DndStoreProvider';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -55,7 +56,7 @@ const codebook = {
   node: Object.fromEntries(
     Object.values(nodeTypes).map(({ id, name, color, shape }) => [
       id,
-      {
+      withDefaultNodeLabel({
         name,
         color,
         shape: { default: shape },
@@ -64,7 +65,7 @@ const codebook = {
           : {}),
         displayVariable: NAME,
         variables: { [NAME]: { name: 'Name', type: 'text' } },
-      },
+      }),
     ]),
   ),
 };

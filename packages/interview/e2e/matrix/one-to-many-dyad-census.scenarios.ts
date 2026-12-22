@@ -436,7 +436,7 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
       // The focal person and the targets are labelled by their node type's
       // starting Label, and the focal person's Label can be shown in text.
       id: 'default-labels-name-the-focal-person-and-targets',
-      covers: ['codebook.node.label=default'],
+      covers: ['codebook.node.label=starting'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();

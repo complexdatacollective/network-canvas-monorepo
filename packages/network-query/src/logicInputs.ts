@@ -146,8 +146,7 @@ export const conditionMet = (
 /**
  * Whether `condition` is met by what its text is shown with. Each comparison
  * is the one skip logic and filters make (`predicate`); a function rule
- * compares the function's result as `evaluateFunction` gives it, and a
- * participant rule asks `participants`.
+ * compares the function's result as `evaluateFunction` gives it.
  */
 export const conditionHolds = (
   condition: Condition,

@@ -623,9 +623,9 @@ type ShellProps = {
    * Told the language the interview now holds as the participant's
    * preference, whenever it changes: chosen on a language chooser stage,
    * stated through `statedLocale`, or restored from the tab's sessionStorage.
-   * For a host whose own controls follow the interview's language. The choice is not interview data: the
-   * interview keeps it itself, so a host must not store it with the session
-   * or export it.
+   * For a host whose own controls follow the interview's language. The
+   * choice is not interview data: the interview keeps it itself, so a host
+   * must not store it with the session or export it.
    */
   onLocalePreferenceChange?: (locale: string) => void;
   payload: InterviewPayload;
