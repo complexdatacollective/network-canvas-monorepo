@@ -941,6 +941,9 @@ export const ordinalBinScenarios: InterfaceScenarios = {
             .getByRole('button', { name: 'Place Alice in Very close' })
             .click();
           await expect(announcer).toHaveText('Nothing left to place.');
+          // The empty drawer leaves the page once it has left the screen, and
+          // the bins then grow into the room that it had.
+          await expect(page.getByText('Expand drawer')).toHaveCount(0);
 
           const network = await protocol.getNetworkState(interview.interviewId);
           const valueOf = (uid: string) =>
