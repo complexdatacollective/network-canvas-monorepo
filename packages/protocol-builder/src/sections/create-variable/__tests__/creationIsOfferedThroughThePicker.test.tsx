@@ -240,10 +240,15 @@ const expectNoInventControl = (where: string): void => {
  * is inside that list (`sections/form-document/FieldInsertPicker.tsx`, tested
  * in its own right). So the form stages count only their other pickers.
  *
- * A validation section draws a picker for each comparison rule ("Same as",
- * "Different from") while another attribute of the type can be compared,
- * switched on or not: two each in the quick-add form and the network
- * composer.
+ * A validation section that is on draws a picker for each comparison rule
+ * ("Must have the same value as another attribute" and "Must have a different
+ * value than another attribute") while another attribute of the type can be
+ * compared, whether the rule is on or not: two in the quick-add form, whose
+ * attribute has rules. The network composer's quick-add attribute has none,
+ * so its validation section is off.
+ *
+ * A roster has one for each of the two columns of its data file, and one in
+ * its only card property, its only sort rule and its only sortable property.
  */
 const PICKERS_REACHED: Readonly<Record<string, number>> = {
   [fixtureStageId('alter-edge-form-1')]: 0,
@@ -259,10 +264,10 @@ const PICKERS_REACHED: Readonly<Record<string, number>> = {
   [fixtureStageId('language-chooser-1')]: 0,
   [fixtureStageId('name-generator-1')]: 0,
   [fixtureStageId('name-generator-quick-add-1')]: 3,
-  [fixtureStageId('name-generator-roster-1')]: 0,
+  [fixtureStageId('name-generator-roster-1')]: 5,
   [fixtureStageId('narrative-1')]: 3,
   [fixtureStageId('narrative-pedigree-1')]: 1,
-  [fixtureStageId('network-composer-1')]: 5,
+  [fixtureStageId('network-composer-1')]: 3,
   [fixtureStageId('one-to-many-dyad-census-1')]: 0,
   [fixtureStageId('ordinal-bin-1')]: 1,
   [fixtureStageId('sociogram-1')]: 2,

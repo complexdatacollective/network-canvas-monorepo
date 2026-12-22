@@ -120,7 +120,7 @@ export const composerHolding = (fields: SectionDoc) => ({
     id: testId('composer-under-test'),
     type: 'NetworkComposer' as const,
     fields: {
-      label: { 'en-US': 'Network Composer' },
+      label: 'Network Composer',
       nodes: [personEntry()],
       layout: fixtureLayoutId('layout'),
       background: { concentricCircles: 4 },
@@ -388,7 +388,7 @@ export const composerInAnotherStage = (
   const second: SectionDoc = {
     ...composer,
     id,
-    label: { 'en-US': 'Second composer' },
+    label: 'Second composer',
     edges: [],
     // One node entry, of the given type or of the person type, asking `fields`.
     nodes: [

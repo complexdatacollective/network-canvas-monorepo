@@ -1337,7 +1337,7 @@ describe('what a network composer lets the participant build', () => {
 
     await switchOnValidation(harness.user, dialog);
     await harness.user.click(
-      await dialog.findByRole('checkbox', { name: 'Required answer' }),
+      await dialog.findByRole('checkbox', { name: 'Required' }),
     );
 
     // Still nothing in the stage's codebook: the rules are held on the row
@@ -2308,8 +2308,10 @@ describe('the rules the composer’s quick-add attribute has to satisfy', () => 
   it('edits them under the picker, and writes them to the codebook', async () => {
     const harness = renderStageEditor(composerHolding({}));
 
+    // The attribute has no rules, so its section is switched off.
+    await switchOnValidation(harness.user);
     await harness.user.click(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      screen.getByRole('checkbox', { name: 'Required' }),
     );
 
     // Part of the stage's draft: the editor's codebook carries the rule at
@@ -2412,12 +2414,10 @@ describe('the rules a composer field authors', () => {
     // And a map that carries it does not reach the codebook: the section has
     // no submit to refuse with, so what it must not do is write it.
     await harness.user.click(
-      dialog.getByRole('checkbox', { name: 'Required answer' }),
+      dialog.getByRole('checkbox', { name: 'Required' }),
     );
     await waitFor(() =>
-      expect(
-        dialog.getByRole('checkbox', { name: 'Required answer' }),
-      ).toBeChecked(),
+      expect(dialog.getByRole('checkbox', { name: 'Required' })).toBeChecked(),
     );
     expect(harness.hostCodebook().node?.[PERSON]?.variables?.[MET_ON]).toEqual(
       expect.objectContaining({ validation: { sameAs: BORN_ON } }),
@@ -2473,13 +2473,13 @@ describe('the rules a composer field authors', () => {
 
     await harness.user.click(
       await screen.findByRole('checkbox', {
-        name: 'Same as another attribute',
+        name: 'Must have the same value as another attribute',
       }),
     );
 
     const targets = await openTargets(
       harness.user,
-      'Same as another attribute',
+      'Must have the same value as another attribute',
     );
     await waitFor(() => expect(isUnavailable(targets, 'bornOn')).toBe(true));
     expect(isUnavailable(targets, 'movedOn')).toBe(false);
@@ -2538,13 +2538,13 @@ describe('the rules a composer field authors', () => {
     await openRow(harness, 'Edit form field');
     await harness.user.click(
       await screen.findByRole('checkbox', {
-        name: 'Same as another attribute',
+        name: 'Must have the same value as another attribute',
       }),
     );
 
     const targets = await openTargets(
       harness.user,
-      'Same as another attribute',
+      'Must have the same value as another attribute',
     );
     // The one the sibling row narrows is gone; the one nothing narrows is
     // still there, so what is being read is the form rather than an empty
@@ -2616,13 +2616,13 @@ describe('the rules a composer field authors', () => {
     await openRow(harness, 'Edit form field');
     await harness.user.click(
       await screen.findByRole('checkbox', {
-        name: 'Same as another attribute',
+        name: 'Must have the same value as another attribute',
       }),
     );
 
     const targets = await openTargets(
       harness.user,
-      'Same as another attribute',
+      'Must have the same value as another attribute',
     );
     await waitFor(() => expect(isUnavailable(targets, 'bornOn')).toBe(true));
     // The one the codebook can hold is still there, so what is being read is
@@ -2673,12 +2673,12 @@ describe('the rules a composer field authors', () => {
     const dialog = await openRow(harness, 'Edit form field');
     await harness.user.click(
       await screen.findByRole('checkbox', {
-        name: 'Same as another attribute',
+        name: 'Must have the same value as another attribute',
       }),
     );
     const targets = await openTargets(
       harness.user,
-      'Same as another attribute',
+      'Must have the same value as another attribute',
     );
     await waitFor(() => expect(isUnavailable(targets, 'bornOn')).toBe(false));
     await harness.user.click(
@@ -2779,12 +2779,10 @@ describe('the rules a composer field authors', () => {
     ).toBeInTheDocument();
     // And a map that carries it does not reach the codebook.
     await harness.user.click(
-      dialog.getByRole('checkbox', { name: 'Required answer' }),
+      dialog.getByRole('checkbox', { name: 'Required' }),
     );
     await waitFor(() =>
-      expect(
-        dialog.getByRole('checkbox', { name: 'Required answer' }),
-      ).toBeChecked(),
+      expect(dialog.getByRole('checkbox', { name: 'Required' })).toBeChecked(),
     );
     expect(harness.hostCodebook().node?.[PERSON]?.variables?.[IS_KIN]).toEqual(
       expect.objectContaining({ validation: { differentFrom: IS_CLOSE } }),
@@ -2852,13 +2850,13 @@ describe('the rules a composer field authors', () => {
     await switchOnValidation(harness.user, dialog);
     await harness.user.click(
       await screen.findByRole('checkbox', {
-        name: 'Different from another attribute',
+        name: 'Must have a different value than another attribute',
       }),
     );
 
     const targets = await openTargets(
       harness.user,
-      'Different from another attribute',
+      'Must have a different value than another attribute',
     );
     await waitFor(() => expect(isUnavailable(targets, 'isKin')).toBe(false));
     // The one this form still renders is refused, so what changed is which
@@ -2926,13 +2924,13 @@ describe('the rules a composer field authors', () => {
     await switchOnValidation(harness.user, dialog);
     await harness.user.click(
       await screen.findByRole('checkbox', {
-        name: 'Different from another attribute',
+        name: 'Must have a different value than another attribute',
       }),
     );
 
     const targets = await openTargets(
       harness.user,
-      'Different from another attribute',
+      'Must have a different value than another attribute',
     );
     await waitFor(() => expect(isUnavailable(targets, 'isClose')).toBe(false));
     // The one THIS form pins is still refused, so what changed is the reach of
@@ -2986,13 +2984,13 @@ describe('the rules a composer field authors', () => {
     await switchOnValidation(harness.user, dialog);
     await harness.user.click(
       await screen.findByRole('checkbox', {
-        name: 'Different from another attribute',
+        name: 'Must have a different value than another attribute',
       }),
     );
 
     const targets = await openTargets(
       harness.user,
-      'Different from another attribute',
+      'Must have a different value than another attribute',
     );
     // Still read at the codebook's control, which pins it as this field is
     // pinned, so the comparison is refused.
@@ -3088,6 +3086,7 @@ describe('the groups a network composer divides its decisions into', () => {
     expect(
       within(quickAddRules).getByRole('heading', { name: 'Validation' }),
     ).toBeVisible();
+    await switchOnValidation(harness.user, quickAdd);
 
     const dialog = await openRow(harness, 'Edit form field');
     const dialogRules = await dialog.findByRole('region', {

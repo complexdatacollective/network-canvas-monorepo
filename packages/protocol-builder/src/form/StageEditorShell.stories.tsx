@@ -32,7 +32,7 @@ const COLLABORATOR = {
 };
 
 const CONFIGURED: SectionDoc = {
-  label: { 'en-US': 'Welcome' },
+  label: 'Welcome',
   title: 'Welcome to the study',
   items: [],
   interviewScript: 'Read the welcome text aloud before continuing.',
@@ -141,7 +141,7 @@ type Story = StoryObj<typeof meta>;
 export const Editing: Story = {
   args: {
     readOnly: false,
-    fields: { label: { 'en-US': 'Welcome' }, title: '', items: [] },
+    fields: { label: 'Welcome', title: '', items: [] },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

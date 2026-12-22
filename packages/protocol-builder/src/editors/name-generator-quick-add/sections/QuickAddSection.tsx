@@ -85,7 +85,7 @@ const messages = defineMessages({
   fieldHint: {
     id: 'protocolBuilder.quickAdd.fieldHint',
     defaultMessage:
-      "This attribute is where the value entered by the participant is stored. If you use an attribute containing 'name' here, it will automatically be used to label the node when using the default labelling behaviour.",
+      "This attribute is where the value entered by the participant is stored. If you use an attribute containing 'name' here, it will automatically be used to label the node when using the default labeling behavior.",
     description:
       'Guidance under the quick-add attribute control. "Quick Add" is the name of the button a participant uses, "Interviewer" is the name of the app that runs an interview, and the quoted attribute name is a protocol identifier: none of the three is translated.',
   },

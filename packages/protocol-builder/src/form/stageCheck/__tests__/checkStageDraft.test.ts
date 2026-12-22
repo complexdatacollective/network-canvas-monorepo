@@ -691,7 +691,7 @@ describe('a new stage as the editor opens it', () => {
           identity,
           {
             ...newStageFields(type, localization),
-            label: { 'en-US': 'A new stage' },
+            label: 'A new stage',
           },
           { localization, staged: NOTHING_STAGED },
         ),

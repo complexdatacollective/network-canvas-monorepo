@@ -355,7 +355,7 @@ describe('a stage whose name is edited', () => {
 
     await previewBecomes('enabled');
     const saved = await harness.submit();
-    expect(saved?.stageDocument.label).toEqual({ 'en-US': 'Welcome page' });
+    expect(saved?.stageDocument.label).toBe('Welcome page');
   });
 });
 
@@ -634,7 +634,7 @@ describe('a stage being created', () => {
         type: 'Information',
         position: 1,
         fields: {
-          label: { 'en-US': 'A new page' },
+          label: 'A new page',
           content: { 'en-US': '![A map](asset:missing-file)' },
         },
       },
@@ -652,7 +652,7 @@ describe('a stage being created', () => {
       create: {
         type: 'Information',
         position: 1,
-        fields: { label: { 'en-US': 'A new page' } },
+        fields: { label: 'A new page' },
       },
       sections: <></>,
     });

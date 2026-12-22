@@ -324,7 +324,7 @@ export const TextField: Story = {
       await openSettings(canvasElement, editor, NAME_FIELD),
     );
     await expect(
-      settings.getByRole('checkbox', { name: 'Required answer' }),
+      settings.getByRole('checkbox', { name: 'Required' }),
     ).toBeInTheDocument();
     await expect(
       settings.queryByRole('heading', { name: 'Options' }),
@@ -425,7 +425,7 @@ export const ComparisonPickersBesideTheirRules: Story = {
 /**
  * The settings of a field whose attribute is a date collected with a Date
  * Picker: its earliest and latest dates are rows of the validation, after
- * Required answer. Checking one makes its date box ready for a date.
+ * Required. Checking one makes its date box ready for a date.
  */
 export const DatePickerWithDateRows: Story = {
   play: async ({ canvasElement }) => {
@@ -438,7 +438,7 @@ export const DatePickerWithDateRows: Story = {
     // The new date has no rules yet, so its Validation section is off.
     await userEvent.click(settings.getByRole('switch', { name: 'Validation' }));
     const required = await settings.findByRole('checkbox', {
-      name: 'Required answer',
+      name: 'Required',
     });
     const earliest = settings.getByRole('checkbox', { name: 'Earliest date' });
     const latest = settings.getByRole('checkbox', { name: 'Latest date' });

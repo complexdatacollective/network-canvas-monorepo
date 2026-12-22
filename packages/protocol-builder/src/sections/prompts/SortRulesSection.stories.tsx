@@ -32,7 +32,7 @@ const DELETED_ATTRIBUTE = testId('deleted-attribute');
 const stageWithRules = (sortOrder: readonly Record<string, unknown>[]) => ({
   type: 'Sociogram' as const,
   fields: {
-    label: { 'en-US': 'People and family' },
+    label: 'People and family',
     subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
     background: { concentricCircles: 4, skewedTowardCenter: true },
     behaviours: { automaticLayout: true },

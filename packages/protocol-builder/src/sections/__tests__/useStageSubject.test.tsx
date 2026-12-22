@@ -22,7 +22,7 @@ const nodeSubjectOf = async (types: string[]) => {
     stage: {
       type: 'NameGenerator',
       fields: {
-        label: { 'en-US': 'New stage' },
+        label: 'New stage',
         subject: { entity: 'node', types },
       },
     },

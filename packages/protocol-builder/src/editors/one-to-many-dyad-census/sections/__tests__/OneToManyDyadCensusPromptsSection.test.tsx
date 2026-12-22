@@ -62,7 +62,7 @@ const twoTypeStage = (prompt: Record<string, unknown>) => ({
     id: testId('OneToManyDyadCensus-two-types'),
     type: 'OneToManyDyadCensus' as const,
     fields: {
-      label: { 'en-US': 'One to Many Dyad Census' },
+      label: 'One to Many Dyad Census',
       prompts: [
         {
           id: testId('prompt-two-types'),
@@ -454,7 +454,7 @@ describe('the focal and the listed node types of a one-to-many prompt', () => {
       ...twoTypeStage({}),
       stage: {
         ...twoTypeStage({}).stage,
-        fields: { label: { 'en-US': 'One to Many Dyad Census' }, prompts: [] },
+        fields: { label: 'One to Many Dyad Census', prompts: [] },
       },
     });
     await harness.user.click(

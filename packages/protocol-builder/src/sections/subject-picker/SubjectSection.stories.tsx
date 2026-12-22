@@ -38,7 +38,7 @@ const sociogram = (
 ) => ({
   type: 'Sociogram' as const,
   fields: {
-    label: { 'en-US': 'People and family' },
+    label: 'People and family',
     subject: { entity: 'node', types: [...types] },
     background: { concentricCircles: 4, skewedTowardCenter: true },
     behaviours: { automaticLayout: true },

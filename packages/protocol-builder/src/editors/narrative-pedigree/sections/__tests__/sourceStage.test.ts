@@ -63,7 +63,7 @@ describe('the pedigrees a narrative pedigree may read', () => {
     expect(options).toEqual([
       {
         value: fixtureStageId('family-pedigree-1'),
-        label: { 'en-US': 'Family Pedigree' },
+        label: 'Family Pedigree',
         position: 3,
       },
     ]);

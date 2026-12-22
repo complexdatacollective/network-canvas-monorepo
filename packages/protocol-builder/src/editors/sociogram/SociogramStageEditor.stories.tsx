@@ -162,7 +162,7 @@ export const FirstPromptConnectsNodes: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'Who knows whom' },
+        label: 'Who knows whom',
         subject: { entity: 'node', types: [PERSON] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: {},
@@ -216,7 +216,7 @@ export const FirstPromptDoesNotPositionNodes: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'Who knows whom' },
+        label: 'Who knows whom',
         subject: { entity: 'node', types: [PERSON] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: {},
@@ -265,7 +265,7 @@ export const SeveralNodeTypes: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'People and family' },
+        label: 'People and family',
         subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { automaticLayout: true },
@@ -421,7 +421,7 @@ export const PromptSummaries: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'People and family' },
+        label: 'People and family',
         subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { automaticLayout: true },
@@ -493,7 +493,7 @@ export const NominationSummaryOneNodeType: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'People' },
+        label: 'People',
         subject: { entity: 'node', types: [PERSON] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { automaticLayout: true },
@@ -537,7 +537,7 @@ export const NominationSummarySeveralNodeTypes: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'People and family' },
+        label: 'People and family',
         subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { automaticLayout: true },
@@ -609,7 +609,7 @@ export const NominationSummaryWithEdges: Story = {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
-        ...defaultNodeLabel(englishNodeLabelWording()),
+        ...defaultNodeLabel(englishNodeLabelWording('en-US')),
         variables: {
           [PERSON_TRUSTED]: {
             name: 'trusted_health_advice',
@@ -623,7 +623,7 @@ export const NominationSummaryWithEdges: Story = {
         color: 'node-color-seq-4',
         customShapes: { clinic: { name: 'Clinic', asset: 'clinic-shape' } },
         shape: { default: 'custom:clinic' },
-        ...defaultNodeLabel(englishNodeLabelWording()),
+        ...defaultNodeLabel(englishNodeLabelWording('en-US')),
         variables: {
           [CLINIC_TRUSTED]: {
             name: 'trusted_health_advice',
@@ -648,7 +648,7 @@ export const NominationSummaryWithEdges: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'Health advice' },
+        label: 'Health advice',
         subject: { entity: 'node', types: [HEALTH_PERSON, CLINIC] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { automaticLayout: true },

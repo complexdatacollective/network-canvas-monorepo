@@ -105,7 +105,9 @@ describe('the editor for a form about each relationship', () => {
     expect(screen.getByRole('radio', { name: 'knows' })).not.toBeChecked();
     await waitFor(() =>
       expect(
-        harness.outline().find((section) => section.title === 'Form')?.state,
+        harness
+          .outline()
+          .find((section) => section.title === 'Form Configuration')?.state,
       ).toBe('Not available yet'),
     );
   });

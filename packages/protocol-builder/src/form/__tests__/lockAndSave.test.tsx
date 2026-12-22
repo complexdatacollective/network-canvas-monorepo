@@ -16,7 +16,6 @@ import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
-import { translationText } from '../../localization/localizedText.ts';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import {
   ResourceClientProvider,
@@ -171,7 +170,7 @@ describe('what a save writes', () => {
       ...seeded.fields,
       id: STAGE_ID,
       type: seeded.type,
-      label: en('A renamed page'),
+      label: 'A renamed page',
     });
     // And nothing the form invented on the way through.
     expect(Object.keys(written?.stageDocument ?? {}).toSorted()).toEqual(
@@ -241,7 +240,7 @@ describe('a save whose answer is lost on the way back', () => {
       before + 1n,
     );
     expect(harness.protocolSections()[STAGE_SECTION]).toMatchObject({
-      label: en('Saved through a dropped socket'),
+      label: 'Saved through a dropped socket',
     });
   });
 
@@ -269,7 +268,7 @@ describe('a save whose answer is lost on the way back', () => {
       before + 2n,
     );
     expect(harness.protocolSections()[STAGE_SECTION]).toMatchObject({
-      label: en('Saved again'),
+      label: 'Saved again',
     });
   });
 
@@ -361,8 +360,10 @@ describe('a save the protocol refuses because the lock has gone', () => {
       ),
     ).toBeInTheDocument();
     // The draft is gone: the control is back to what the protocol holds.
-    const savedLabel = translationText(seeded.fields.label, 'en-US');
-    expect(savedLabel).not.toBe('');
+    const savedLabel = seeded.fields.label;
+    if (typeof savedLabel !== 'string' || savedLabel === '') {
+      throw new Error('The seeded stage has no name.');
+    }
     await waitFor(() => {
       expect(screen.getByRole('textbox', { name: 'Stage name' })).toHaveValue(
         savedLabel,

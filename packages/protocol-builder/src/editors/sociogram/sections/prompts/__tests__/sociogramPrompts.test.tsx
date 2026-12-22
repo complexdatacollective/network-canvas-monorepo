@@ -111,7 +111,7 @@ describe('the tasks a sociogram sets', () => {
     await waitFor(() => expect(harness.outline()).toHaveLength(3));
     expect(harness.outline().map((section) => section.title)).toEqual([
       'Layout',
-      'Prompt collection',
+      'Prompts',
       'Background',
     ]);
     expect(
@@ -784,7 +784,7 @@ describe('the warning about a first prompt that places no nodes', () => {
 
     await inventAttribute(
       harness.user,
-      await waitFor(() => attributeField('Layout')),
+      await waitFor(() => attributeField('Select a layout attribute')),
       'unused_canvas',
     );
 
@@ -906,13 +906,15 @@ describe('creating an attribute a prompt needs without leaving the stage', () =>
 
     await inventAttribute(
       harness.user,
-      await waitFor(() => attributeField('Layout')),
+      await waitFor(() => attributeField('Select a layout attribute')),
       'second_canvas',
     );
 
     await waitFor(() =>
       expect(
-        within(attributeField('Layout')).getByText('second_canvas'),
+        within(attributeField('Select a layout attribute')).getByText(
+          'second_canvas',
+        ),
       ).toBeInTheDocument(),
     );
 
@@ -1155,7 +1157,7 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
         id: testId('Sociogram-stage'),
         type: 'Sociogram' as const,
         fields: {
-          label: { 'en-US': 'Sociogram' },
+          label: 'Sociogram',
           subject: { entity: 'node', types: [''] },
           prompts: [
             {

@@ -47,10 +47,10 @@ const CANVAS_EDITORS: CanvasEditorCase[] = [
     stageId: 'sociogram-1',
     editor: sociogramStageEditor,
     sections: [
-      'Node setup',
+      'Node configuration',
       'Filter network',
       'Layout',
-      'Prompt collection',
+      'Prompts',
       'Background',
       'Skip logic',
       'Interviewer guidance',
@@ -71,7 +71,7 @@ const CANVAS_EDITORS: CanvasEditorCase[] = [
     stageId: 'narrative-1',
     editor: narrativeStageEditor,
     sections: [
-      'Node setup',
+      'Node configuration',
       'Visualization presets',
       'Background',
       'Narrative behaviors',
@@ -127,11 +127,11 @@ const CANVAS_EDITORS: CanvasEditorCase[] = [
     // ask about it, and how it looks and where it opens are settled once the
     // questions are written.
     sections: [
-      'Node setup',
+      'Node configuration',
       'Filter network',
       'Map access',
       'Map layers',
-      'Prompt collection',
+      'Prompts',
       'Map appearance',
       'Map starting position',
       'Customize built-in wording',

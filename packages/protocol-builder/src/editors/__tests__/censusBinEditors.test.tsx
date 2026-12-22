@@ -399,7 +399,7 @@ const CASES: readonly EditorCase[] = [
     editor: dyadCensusStageEditor,
     sections: [
       'Filter network',
-      'Prompt collection',
+      'Prompts',
       'Skip logic',
       'Interviewer guidance',
     ],
@@ -411,7 +411,7 @@ const CASES: readonly EditorCase[] = [
     ownedKeys: ['conditions', 'functions', 'label', 'prompts'],
     wholeStage: {
       ...CENSUS_COMMON,
-      label: { 'en-US': 'Full dyad census' },
+      label: 'Full dyad census',
       prompts: [DYAD_PROMPT],
     },
     prompt: DYAD_PROMPT,
@@ -436,7 +436,7 @@ const CASES: readonly EditorCase[] = [
     editor: tieStrengthCensusStageEditor,
     sections: [
       'Filter network',
-      'Prompt collection',
+      'Prompts',
       'Skip logic',
       'Interviewer guidance',
     ],
@@ -448,7 +448,7 @@ const CASES: readonly EditorCase[] = [
     ownedKeys: ['conditions', 'functions', 'label', 'prompts'],
     wholeStage: {
       ...CENSUS_COMMON,
-      label: { 'en-US': 'Full tie-strength census' },
+      label: 'Full tie-strength census',
       prompts: [TIE_STRENGTH_PROMPT],
     },
     prompt: TIE_STRENGTH_PROMPT,
@@ -471,7 +471,7 @@ const CASES: readonly EditorCase[] = [
     editor: oneToManyDyadCensusStageEditor,
     sections: [
       'Filter network',
-      'Prompt collection',
+      'Prompts',
       'Skip logic',
       'Interviewer guidance',
     ],
@@ -483,7 +483,7 @@ const CASES: readonly EditorCase[] = [
     ownedKeys: ['conditions', 'functions', 'label', 'prompts'],
     wholeStage: {
       ...CENSUS_COMMON,
-      label: { 'en-US': 'Full one-to-many dyad census' },
+      label: 'Full one-to-many dyad census',
       prompts: [ONE_TO_MANY_PROMPT],
     },
     codebook: {
@@ -548,9 +548,9 @@ const CASES: readonly EditorCase[] = [
     stageId: 'ordinal-bin-1',
     editor: ordinalBinStageEditor,
     sections: [
-      'Node setup',
+      'Node configuration',
       'Filter network',
-      'Prompt collection',
+      'Prompts',
       'Placing nodes',
       'Skip logic',
       'Interviewer guidance',
@@ -570,7 +570,7 @@ const CASES: readonly EditorCase[] = [
     ],
     wholeStage: {
       ...COMMON,
-      label: { 'en-US': 'Full ordinal bin' },
+      label: 'Full ordinal bin',
       behaviours: { interactionMode: 'select', requireCompletePlacement: true },
       unplacedNodesNotice: { 'en-US': 'Place everyone to continue.' },
       prompts: [ORDINAL_BIN_PROMPT],
@@ -599,9 +599,9 @@ const CASES: readonly EditorCase[] = [
     stageId: 'categorical-bin-1',
     editor: categoricalBinStageEditor,
     sections: [
-      'Node setup',
+      'Node configuration',
       'Filter network',
-      'Prompt collection',
+      'Prompts',
       'Placing nodes',
       // The fixture's bin is placed by dragging and lets nodes stay
       // unplaced, so it shows no built-in wording.
@@ -623,7 +623,7 @@ const CASES: readonly EditorCase[] = [
     ],
     wholeStage: {
       ...COMMON,
-      label: { 'en-US': 'Full categorical bin' },
+      label: 'Full categorical bin',
       behaviours: { interactionMode: 'select', requireCompletePlacement: true },
       unplacedNodesNotice: { 'en-US': 'Place everyone to continue.' },
       prompts: [CATEGORICAL_BIN_PROMPT],
@@ -674,9 +674,9 @@ const CASES: readonly EditorCase[] = [
     stageId: 'name-generator-quick-add-1',
     editor: nameGeneratorQuickAddStageEditor,
     sections: [
-      'Node setup',
+      'Node configuration',
       'Quick add configuration',
-      'Prompt collection',
+      'Prompts',
       'Side panels',
       'Nomination limits',
       'Customize built-in wording',
@@ -702,7 +702,7 @@ const CASES: readonly EditorCase[] = [
     ],
     wholeStage: {
       ...WITHOUT_FILTER,
-      label: { 'en-US': 'Full quick-add name generator' },
+      label: 'Full quick-add name generator',
       quickAdd: personVariable('name'),
       addNamePlaceholder: { 'en-US': 'Type the name of a {subject}' },
       minNodesNotice: {
@@ -726,9 +726,9 @@ const CASES: readonly EditorCase[] = [
     stageId: 'name-generator-roster-1',
     editor: nameGeneratorRosterStageEditor,
     sections: [
-      'Node setup',
+      'Node configuration',
       'Roster configuration',
-      'Prompt collection',
+      'Prompts',
       'Nomination limits',
       'Customize built-in wording',
       'Skip logic',
@@ -760,7 +760,7 @@ const CASES: readonly EditorCase[] = [
     ],
     wholeStage: {
       ...WITHOUT_FILTER,
-      label: { 'en-US': 'Full roster name generator' },
+      label: 'Full roster name generator',
       dataSource: 'roster_data',
       columnMapping: [
         { column: 'name', variable: personVariable('name') },

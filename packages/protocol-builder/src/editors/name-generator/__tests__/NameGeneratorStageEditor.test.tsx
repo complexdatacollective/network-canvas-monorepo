@@ -256,7 +256,7 @@ describe('the name generator editor', () => {
 
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
-      label: { 'en-US': 'Close friends' },
+      label: 'Close friends',
       subject: { entity: 'node', types: [PERSON] },
       form: {
         title: { 'en-US': 'Add a person' },
@@ -421,8 +421,10 @@ describe('the name generator editor', () => {
     expect(await harness.submit()).toBeNull();
     expect(screen.getByText('Give this dialog a title.')).toBeInTheDocument();
     expect(
-      harness.outline().find((section) => section.title === 'Form'),
-    ).toEqual({ title: 'Form', state: 'Has a problem' });
+      harness
+        .outline()
+        .find((section) => section.title === 'Form Configuration'),
+    ).toEqual({ title: 'Form Configuration', state: 'Has a problem' });
   });
 
   /**

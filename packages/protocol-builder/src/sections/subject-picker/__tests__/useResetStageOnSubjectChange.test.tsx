@@ -31,9 +31,6 @@ const FAMILY_GENDER = fixtureVariableId(
   'genderIdentity',
 );
 
-/** Copy in the fixture protocol's only language, as schema 9 holds it. */
-const en = (text: string) => ({ 'en-US': text });
-
 /**
  * A family's own section for one nested behaviour.
  *
@@ -126,7 +123,7 @@ const narrativeHoldingNonDefault = {
   id: fixtureStageId('narrative-1'),
   type: 'Narrative' as const,
   fields: {
-    label: en('Narrative'),
+    label: 'Narrative',
     subject: { entity: 'node', types: [PERSON] },
     behaviours: { allowRepositioning: true, automaticLayout: false },
     presets: [],

@@ -33,7 +33,7 @@ const familyEntry = {
 const composer = (nodes: readonly Record<string, unknown>[]) => ({
   type: 'NetworkComposer' as const,
   fields: {
-    label: { 'en-US': 'Network Composer' },
+    label: 'Network Composer',
     nodes: [...nodes],
     layout: fixtureLayoutId('layout'),
     background: { concentricCircles: 4 },

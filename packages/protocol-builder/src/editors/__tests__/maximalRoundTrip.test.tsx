@@ -218,7 +218,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'Information',
     type: 'Information',
     fields: {
-      label: { 'en-US': 'Information' },
+      label: 'Information',
       content: {
         'en-US': [
           '# Welcome',
@@ -242,7 +242,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'EgoForm',
     type: 'EgoForm',
     fields: {
-      label: { 'en-US': 'Ego Form' },
+      label: 'Ego Form',
       interviewScript: 'Ask about them.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
@@ -267,7 +267,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'AlterForm',
     type: 'AlterForm',
     fields: {
-      label: { 'en-US': 'Alter Form' },
+      label: 'Alter Form',
       interviewScript: 'Ask about each person.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
@@ -294,7 +294,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'AlterEdgeForm',
     type: 'AlterEdgeForm',
     fields: {
-      label: { 'en-US': 'Alter Edge Form' },
+      label: 'Alter Edge Form',
       interviewScript: 'Ask about each relationship.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
@@ -321,7 +321,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'NameGenerator',
     type: 'NameGenerator',
     fields: {
-      label: { 'en-US': 'Name Generator' },
+      label: 'Name Generator',
       interviewScript: 'Guidance.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,

@@ -146,7 +146,7 @@ const renderSortRules = (fields: SectionDoc) =>
 
 /** A stage the schema accepts, so a refused save can only be the list's doing. */
 const SAVEABLE_STAGE = {
-  label: { 'en-US': 'Welcome' },
+  label: 'Welcome',
   content: { 'en-US': 'Welcome' },
 };
 

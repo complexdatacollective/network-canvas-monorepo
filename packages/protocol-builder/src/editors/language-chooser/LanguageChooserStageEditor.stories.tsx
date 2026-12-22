@@ -16,7 +16,7 @@ const meta = {
     stage: {
       type: 'LanguageChooser',
       fields: {
-        label: { 'en-US': 'Choose a language' },
+        label: 'Choose a language',
       },
     },
     localization: {
@@ -80,7 +80,7 @@ export const OneLanguage: Story = {
   args: {
     stage: {
       type: 'LanguageChooser',
-      fields: { label: { 'en-US': 'Choose a language' } },
+      fields: { label: 'Choose a language' },
     },
     localization: { defaultLocale: 'en-US', locales: ['en-US'] },
   },

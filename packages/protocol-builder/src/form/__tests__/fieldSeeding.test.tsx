@@ -34,7 +34,7 @@ describe('a field seeded from the document the form was handed', () => {
       stage: {
         type: 'EgoForm',
         fields: {
-          label: en('About you'),
+          label: 'About you',
           form: { title: en('Before we start') },
         },
       },
@@ -64,7 +64,7 @@ describe('a field seeded from the document the form was handed', () => {
   it('treats an opaque name as one key rather than a route', async () => {
     renderField(
       {
-        label: en('Welcome'),
+        label: 'Welcome',
         // A protocol-authored variable id, which may contain a dot and is not
         // a path into anything.
         attributes: { 'person.age': 'seeded' },
@@ -149,7 +149,7 @@ const SetBounds = (({
 describe('a field mounting beneath overlapping fields', () => {
   it('starts from the opened document rather than a parked edit beneath a mounted container', async () => {
     const harness = renderField(
-      { label: en('Welcome'), settings: { bounds: { min: 'one' } } },
+      { label: 'Welcome', settings: { bounds: { min: 'one' } } },
       <>
         <Field name="settings" label="Settings" component={ValueOutput} />
         <Collapsible label="bounds">
@@ -221,7 +221,7 @@ const SetItems = (({
 )) as ComponentType<Record<string, unknown>>;
 
 const SEEDED_ITEMS: SectionDoc = {
-  label: en('Welcome'),
+  label: 'Welcome',
   content: en('Welcome to the study'),
   skipLogic: skipLogicOf('As it was seeded'),
 };

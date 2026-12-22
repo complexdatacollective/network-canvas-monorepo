@@ -32,7 +32,7 @@ describe('the creation signal a new stage carries', () => {
         type: 'Information',
         position: 0,
         fields: {
-          label: en('New page'),
+          label: 'New page',
           title: en('New page'),
           items: [],
           skipLogic: { action: 'SKIP', filter: { rules: [] } },
@@ -55,7 +55,7 @@ describe('the creation signal a new stage carries', () => {
         type: 'Information',
         position: fixtureStageIds().length,
         fields: {
-          label: en('New page'),
+          label: 'New page',
           title: en('New page'),
           items: [],
           skipLogic: { action: 'SKIP', filter: { rules: [] } },

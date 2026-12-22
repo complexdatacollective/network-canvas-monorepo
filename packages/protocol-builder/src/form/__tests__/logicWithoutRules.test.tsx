@@ -15,7 +15,7 @@ const CONDITION = dynamicValueNameFor({
 });
 
 const NO_RULES =
-  'Rich Text contains logic that has no rules. Add a rule to the logic, or delete the logic.';
+  'Create or edit content contains logic that has no rules. Add a rule to the logic, or delete the logic.';
 
 /** An Information stage whose text has logic that chooses by a condition with no rules. */
 const openWithLogicWithoutRules = () => {
@@ -44,7 +44,9 @@ describe('logic in a stage’s text whose rules are missing', () => {
 
     await waitFor(() =>
       expect(
-        harness.outline().find((section) => section.title === 'Content')?.state,
+        harness
+          .outline()
+          .find((section) => section.title === 'Configure content')?.state,
       ).toMatch(/^Has a problem\./),
     );
   });
@@ -57,7 +59,9 @@ describe('logic in a stage’s text whose rules are missing', () => {
 
     await waitFor(() =>
       expect(
-        harness.outline().find((section) => section.title === 'Content')?.state,
+        harness
+          .outline()
+          .find((section) => section.title === 'Configure content')?.state,
       ).toBe(`Has a problem. ${NO_RULES}`),
     );
     expect(harness.problems()).toEqual([]);

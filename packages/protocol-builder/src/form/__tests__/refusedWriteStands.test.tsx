@@ -13,7 +13,7 @@ import { useStageEditorForm } from '../stageEditorContext.ts';
 const en = (text: string) => ({ 'en-US': text });
 
 const fields: SectionDoc = {
-  label: en('Welcome'),
+  label: 'Welcome',
   title: en('Welcome to the study'),
   items: [],
 };

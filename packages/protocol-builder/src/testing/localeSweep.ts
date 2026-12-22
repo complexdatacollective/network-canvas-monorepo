@@ -316,7 +316,8 @@ export const localeLeaks = (
     if (content.has(english)) continue;
     const found = strings.some(
       (text) =>
-        text === english || (english.length >= 20 && text.includes(english)),
+        !PENDING_TRANSLATION.has(text) &&
+        (text === english || (english.length >= 20 && text.includes(english))),
     );
     if (found) leaks.push(`${id} rendered in English: ${english}`);
   }

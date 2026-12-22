@@ -155,7 +155,7 @@ const knows = (changes: SectionDoc): Record<string, SectionDoc> => ({
 const twoTypeStage = {
   type: 'TieStrengthCensus' as const,
   fields: {
-    label: { 'en-US': 'People and family' },
+    label: 'People and family',
     prompts: [
       {
         id: testId('two-type-tie-strength-census-prompt'),
@@ -399,7 +399,7 @@ export const PromptSummaries: Story = {
     stage: {
       type: 'TieStrengthCensus',
       fields: {
-        label: { 'en-US': 'Closeness, support and advice' },
+        label: 'Closeness, support and advice',
         prompts: [
           {
             id: testId('prompt-summaries-tie-strength-knows'),

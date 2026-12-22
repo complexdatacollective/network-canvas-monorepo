@@ -10,6 +10,7 @@ import {
   attributeField,
   closeAttributePicker,
   openAttributePicker,
+  unavailableReason,
 } from '../../../testing/attributePicker.ts';
 import {
   fixtureTypeId,
@@ -164,14 +165,17 @@ describe('the rules of a logic block in a form', () => {
     expect(earlier).not.toContain(nodeValue('contactType'));
     expect(earlier).not.toContain(nodeValue('flagged'));
 
-    const flagged = popup.querySelector<HTMLElement>(
-      `[role="option"][data-attribute-id="${CSS.escape(nodeValue('flagged'))}"]`,
-    );
-    if (flagged === null) throw new Error('flagged is not listed');
-    expect(flagged).toHaveTextContent(
+    await closeAttributePicker(harness.user);
+
+    expect(
+      await unavailableReason(
+        harness.user,
+        attributeField('Attribute', popover),
+        nodeValue('flagged'),
+      ),
+    ).toBe(
       'A field inside this logic block collects the answer to this attribute, so this attribute cannot be used to choose which version of the block is shown.',
     );
-    await closeAttributePicker(harness.user);
   });
 
   it('list the answers on the form first in the rules of an “If”', async () => {

@@ -48,7 +48,7 @@ export const presetsOf = (
 /** A narrative stage holding exactly one preset, so a save can be read whole. */
 export const narrativeHolding = (preset: Record<string, unknown>) => {
   const fields = {
-    label: { 'en-US': 'Narrative' },
+    label: 'Narrative',
     subject: { entity: 'node', types: [PERSON] },
     background: { concentricCircles: 4, skewedTowardCenter: true },
     behaviours: { freeDraw: true, allowRepositioning: true },

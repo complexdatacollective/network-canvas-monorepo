@@ -155,7 +155,7 @@ describe('what a quick-add name generator records', () => {
         // single-box rule above already refuses on type alone.
         type: 'NameGeneratorQuickAdd',
         fields: {
-          label: { 'en-US': 'Quick add' },
+          label: 'Quick add',
           subject: { entity: 'node', types: [FAMILY_MEMBER] },
           quickAdd: FM_NAME,
           prompts: [
@@ -189,7 +189,7 @@ describe('what a quick-add name generator records', () => {
         id: 'quick-add-with-no-attribute',
         type: 'NameGeneratorQuickAdd',
         fields: {
-          label: { 'en-US': 'Quick add' },
+          label: 'Quick add',
           subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {
@@ -302,7 +302,7 @@ describe('what a quick-add name generator records', () => {
         id: 'quick-add-family-members',
         type: 'NameGeneratorQuickAdd',
         fields: {
-          label: { 'en-US': 'Quick add' },
+          label: 'Quick add',
           subject: { entity: 'node', types: [FAMILY_MEMBER] },
           quickAdd: FM_NAME,
           prompts: [
@@ -321,7 +321,7 @@ describe('what a quick-add name generator records', () => {
     // Shown before a type has been chosen as well, so this one names nothing.
     expect(
       screen.getByText(
-        "Select the attribute that is assigned a value when creating a new node using the Quick Add button. Use an attribute called 'name' here, unless you have a good reason not to. Interviewer will then automatically use this attribute as the label for the node in the interview.",
+        "This attribute is where the value entered by the participant is stored. If you use an attribute containing 'name' here, it will automatically be used to label the node when using the default labeling behavior.",
       ),
     ).toBeInTheDocument();
   });
@@ -379,7 +379,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     });
 
     expect(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     ).toBeInTheDocument();
     expect(
       screen.queryByText('This attribute can be left empty'),
@@ -399,16 +399,16 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
       sections: quickAdd,
     });
 
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await screen.findByRole('checkbox', { name: 'Required' });
     const rules = [
-      'Required answer',
+      'Required',
       'Minimum text length',
       'Maximum text length',
-      'Email address',
-      'Text pattern',
-      'Unique value',
-      'Different from another attribute',
-      'Same as another attribute',
+      'Must be a valid email address',
+      'Must match a regular expression',
+      'Must be unique',
+      'Must have a different value than another attribute',
+      'Must have the same value as another attribute',
     ].map((rule) => screen.getByRole('checkbox', { name: rule }));
     // In document order, each after the one before it.
     for (const [index, rule] of rules.entries()) {
@@ -434,7 +434,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     });
 
     await harness.user.click(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     );
     // Merged over the rules the attribute already had rather than replacing
     // them: the researcher added one rule, not a rule map.
@@ -447,7 +447,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     expect(personValidation(harness, NAME)).toEqual({ unique: true });
 
     await harness.user.click(
-      screen.getByRole('checkbox', { name: 'Required answer' }),
+      screen.getByRole('checkbox', { name: 'Required' }),
     );
     await waitFor(() =>
       expect(editorValidation(harness, NAME)).toEqual({ unique: true }),
@@ -510,7 +510,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
         id: 'quick-add-without-rules',
         type: 'NameGeneratorQuickAdd',
         fields: {
-          label: { 'en-US': 'Quick add' },
+          label: 'Quick add',
           subject: { entity: 'node', types: [PERSON] },
           quickAdd: RELATIONSHIP_TO_EGO,
           prompts: [
@@ -527,15 +527,15 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     const toggle = await screen.findByRole('switch', { name: 'Validation' });
     expect(toggle).not.toBeChecked();
     expect(
-      screen.queryByRole('checkbox', { name: 'Required answer' }),
+      screen.queryByRole('checkbox', { name: 'Required' }),
     ).not.toBeInTheDocument();
 
     await user.click(toggle);
     expect(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     ).not.toBeChecked();
     expect(
-      screen.getByRole('checkbox', { name: 'Unique value' }),
+      screen.getByRole('checkbox', { name: 'Must be unique' }),
     ).not.toBeChecked();
   });
 
@@ -563,7 +563,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     await waitFor(() => expect(toggle).not.toBeChecked());
     expect(editorValidation(harness, NAME)).toBeUndefined();
     expect(
-      screen.queryByRole('checkbox', { name: 'Unique value' }),
+      screen.queryByRole('checkbox', { name: 'Must be unique' }),
     ).not.toBeInTheDocument();
   });
 
@@ -580,7 +580,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     });
 
     await harness.user.click(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     );
     expect(editorValidation(harness, NAME)).toEqual({
       unique: true,
@@ -611,7 +611,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
 
     expect(formIsDirty()).toBe(false);
     await first.user.click(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     );
     expect(formIsDirty()).toBe(true);
 
@@ -623,10 +623,10 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
       stageId: 'name-generator-quick-add-1',
       sections: quickAddWithDirtyFlag,
     });
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await screen.findByRole('checkbox', { name: 'Required' });
     expect(editorValidation(second, NAME)).toEqual({ unique: true });
     expect(
-      screen.getByRole('checkbox', { name: 'Required answer' }),
+      screen.getByRole('checkbox', { name: 'Required' }),
     ).not.toBeChecked();
     expect(formIsDirty()).toBe(false);
   });
@@ -649,7 +649,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     });
 
     await harness.user.click(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     );
     expect(editorValidation(harness, NAME)).toEqual({
       unique: true,

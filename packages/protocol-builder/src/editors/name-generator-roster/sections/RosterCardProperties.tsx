@@ -92,7 +92,7 @@ const cardPropertyColumns = (intl: IntlShape): PropertyField[] => [
  * The attributes are those that the stage's column mapping stores, because a
  * person in the roster carries no other attribute.
  */
-export default function CardPropertiesField() {
+export default function RosterCardProperties() {
   const intl = useAppIntl();
   const columns = useRosterColumns();
   const orphans = useOrphanedColumns(

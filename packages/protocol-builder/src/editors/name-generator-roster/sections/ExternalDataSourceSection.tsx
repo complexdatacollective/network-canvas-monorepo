@@ -12,7 +12,7 @@ import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
 import { useDefaultLanguageTextRule } from '../../../form/defaultLanguageText.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { nodePanelsMessages } from '../../../sections/panels/NodePanelsSection.tsx';
-import CardPropertiesField from './CardPropertiesField.tsx';
+import RosterCardProperties from './RosterCardProperties.tsx';
 import RosterColumnMapping from './RosterColumnMapping.tsx';
 import { DATA_SOURCE, useRosterColumns } from './rosterColumns.ts';
 import SearchOptionsSection from './SearchOptionsSection.tsx';
@@ -167,7 +167,7 @@ export default function ExternalDataSourceSection() {
         </Alert>
       )}
       <RosterColumnMapping />
-      <CardPropertiesField />
+      <RosterCardProperties />
       <SortOptionsSection />
       <SearchOptionsSection />
     </BuilderSection>

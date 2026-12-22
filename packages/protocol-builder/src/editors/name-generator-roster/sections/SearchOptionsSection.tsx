@@ -29,7 +29,7 @@ const FUZZINESS = 'searchOptions.fuzziness';
 const messages = defineMessages({
   title: {
     id: 'protocolBuilder.searchOptions.title',
-    defaultMessage: 'Search behaviour',
+    defaultMessage: 'Search behavior',
     description:
       'Heading of the section letting a participant find someone in a roster by typing. A roster is a list of people imported from a data file.',
   },
@@ -353,7 +353,7 @@ export default function SearchOptionsSection() {
       title={intl.formatMessage(messages.title)}
       description={shell.description}
       disabled={shell.disabled}
-      // Not reset when another data file is chosen. See `CardPropertiesField`,
+      // Not reset when another data file is chosen. See `RosterCardProperties`,
       // which keeps its rows for the same reason.
       capability={SEARCH_CAPABILITY}
     >

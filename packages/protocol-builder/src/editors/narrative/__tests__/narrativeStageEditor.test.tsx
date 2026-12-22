@@ -101,7 +101,7 @@ describe('the narrative stage editor', () => {
 
     const saved = await harness.submit();
     expect(saved?.stageDocument).toMatchObject({
-      label: { 'en-US': 'Story' },
+      label: 'Story',
       subject: { entity: 'node', types: [PERSON] },
       background: { concentricCircles: 4 },
     });
@@ -181,7 +181,7 @@ describe('the narrative stage editor', () => {
       stage: {
         type: 'Narrative',
         fields: {
-          label: { 'en-US': 'Story' },
+          label: 'Story',
           subject: { entity: 'node', types: [PERSON] },
           behaviours: { automaticLayout: true },
           presets: [

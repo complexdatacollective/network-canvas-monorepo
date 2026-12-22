@@ -70,7 +70,7 @@ const pairRows = async (dialog: ReturnType<typeof within>) => {
 const twoTypeStage = (createEdge: string) => ({
   type: 'DyadCensus' as const,
   fields: {
-    label: { 'en-US': 'People and family' },
+    label: 'People and family',
     prompts: [
       {
         id: testId(`two-type-dyad-census-prompt-${createEdge}`),
@@ -202,7 +202,7 @@ export const OneTypeDirectedWithRules: Story = {
     stage: {
       type: 'DyadCensus',
       fields: {
-        label: { 'en-US': 'Advice' },
+        label: 'Advice',
         prompts: [
           {
             id: testId('one-type-directed-rules-dyad-census-prompt'),
@@ -358,7 +358,7 @@ export const AnUnusableEdgeType: Story = {
     stage: {
       type: 'DyadCensus',
       fields: {
-        label: { 'en-US': 'People' },
+        label: 'People',
         prompts: [
           {
             id: testId('unusable-edge-dyad-census-prompt'),
@@ -427,7 +427,7 @@ export const PromptSummaries: Story = {
     stage: {
       type: 'DyadCensus',
       fields: {
-        label: { 'en-US': 'Support and advice' },
+        label: 'Support and advice',
         prompts: [
           {
             id: testId('prompt-summaries-dyad-census-knows'),

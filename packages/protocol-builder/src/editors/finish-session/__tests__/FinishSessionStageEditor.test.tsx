@@ -40,7 +40,7 @@ const openStage = (fields: SectionDoc = {}) => ({
     type: 'FinishSession' as const,
     fields: {
       mode: 'confirmation',
-      label: { [FIXTURE_LANGUAGE]: 'Finish' },
+      label: 'Finish',
       content: {
         [FIXTURE_LANGUAGE]: '# All *done*\n\nThank you for taking part.',
       },

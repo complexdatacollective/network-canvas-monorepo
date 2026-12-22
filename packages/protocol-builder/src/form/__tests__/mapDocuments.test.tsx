@@ -43,7 +43,7 @@ const dropSpanish = (fields: StageFormDraft): StageFormDraft =>
   );
 
 const initialFields: SectionDoc = {
-  label: { en: 'Welcome', es: 'Bienvenida' },
+  label: 'Welcome',
   content: { en: 'Welcome to the study', es: 'Bienvenida al estudio' },
 };
 
@@ -113,7 +113,7 @@ describe('a host change carried into the open stage', () => {
     mapDocuments(dropSpanish);
 
     expect(form().liveDraft().content).toEqual({ en: 'Welcome to the study' });
-    expect(form().liveDraft().label).toEqual({ en: 'Welcome' });
+    expect(form().liveDraft().label).toBe('Welcome');
     expect(form().committedFields.content).toEqual({
       en: 'Welcome to the study',
     });
@@ -141,7 +141,7 @@ describe('a host change carried into the open stage', () => {
     expect(written?.stageDocument.content).toEqual({
       en: 'Half-written heading',
     });
-    expect(written?.stageDocument.label).toEqual({ en: 'Welcome' });
+    expect(written?.stageDocument.label).toBe('Welcome');
   });
 
   it('rewrites what a structural write put where no control is', async () => {

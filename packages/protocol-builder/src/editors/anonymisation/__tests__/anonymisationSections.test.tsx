@@ -132,7 +132,7 @@ const openWithRules = (
       id: testId('anonymisation-rules'),
       type: 'Anonymisation',
       fields: {
-        label: { 'en-US': 'Anonymisation' },
+        label: 'Anonymisation',
         explanationText: { 'en-US': '# Privacy\n\nChoose a passphrase.' },
         validation,
       },
@@ -476,7 +476,7 @@ describe('how the passphrase rules are put on screen', () => {
         id: testId('anonymisation-contradictory'),
         type: 'Anonymisation',
         fields: {
-          label: { 'en-US': 'Anonymisation' },
+          label: 'Anonymisation',
           explanationText: { 'en-US': '# Privacy\n\nChoose a passphrase.' },
           validation: { minLength: 40, maxLength: 5 },
         },

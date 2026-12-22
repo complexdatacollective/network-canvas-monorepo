@@ -44,7 +44,7 @@ const nameGeneratorWith = (panels: SectionDoc[]) => ({
   id: 'name-generator-with-panels',
   type: 'NameGenerator' as const,
   fields: {
-    label: { 'en-US': 'Name Generator' },
+    label: 'Name Generator',
     subject: { entity: 'node', types: [PERSON] },
     form: {
       title: { 'en-US': 'Add a person' },
@@ -88,7 +88,7 @@ describe('the name-generator sections, read in Spanish', () => {
         id: 'name-generator-with-stamps',
         type: 'NameGenerator',
         fields: {
-          label: { 'en-US': 'Name Generator' },
+          label: 'Name Generator',
           subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {

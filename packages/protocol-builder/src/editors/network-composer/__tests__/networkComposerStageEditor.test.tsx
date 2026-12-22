@@ -152,7 +152,7 @@ describe('the network composer stage editor', () => {
 
     const saved = await harness.submit();
     expect(saved?.stageDocument).toMatchObject({
-      label: { 'en-US': 'Build' },
+      label: 'Build',
       nodes: [
         {
           id: expect.any(String) as unknown as string,

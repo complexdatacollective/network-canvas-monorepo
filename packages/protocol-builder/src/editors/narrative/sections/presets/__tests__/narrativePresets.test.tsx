@@ -377,7 +377,7 @@ const narrativeOverTwoTypes = (presets: Record<string, unknown>[] = []) => ({
     id: testId('Narrative-two-types'),
     type: 'Narrative' as const,
     fields: {
-      label: { 'en-US': 'Two types' },
+      label: 'Two types',
       subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
       background: { concentricCircles: 4, skewedTowardCenter: true },
       behaviours: { freeDraw: true, allowRepositioning: true },
@@ -606,7 +606,7 @@ describe('an attribute another interface owns', () => {
       id: testId('Narrative-stage'),
       type: 'Narrative' as const,
       fields: {
-        label: { 'en-US': 'Family narrative' },
+        label: 'Family narrative',
         subject: { entity: 'node', types: [FAMILY_MEMBER] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { freeDraw: true, allowRepositioning: true },

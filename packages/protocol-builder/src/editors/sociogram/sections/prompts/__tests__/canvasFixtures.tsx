@@ -49,7 +49,7 @@ export const sociogramHolding = (
     id: testId('sociogram-stage'),
     type: 'Sociogram' as const,
     fields: {
-      label: { 'en-US': 'Sociogram' },
+      label: 'Sociogram',
       subject: { entity: 'node', types: [fixtureTypeId('node', 'person')] },
       background: { concentricCircles: 4, skewedTowardCenter: true },
       behaviours: { automaticLayout: true },

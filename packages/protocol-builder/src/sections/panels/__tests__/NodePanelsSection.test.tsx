@@ -71,7 +71,7 @@ const nameGeneratorWith = (configured: SectionDoc[]) => ({
   id: testId('name-generator-with-panels'),
   type: 'NameGenerator' as const,
   fields: {
-    label: en('Name Generator'),
+    label: 'Name Generator',
     subject: { entity: 'node', types: [PERSON] },
     form: {
       title: en('Add a person'),
@@ -580,13 +580,13 @@ describe('the side panels a name generator shows', () => {
     const rowFor = async (heading: string) => {
       let found: HTMLElement | undefined;
       await waitFor(() => {
-        found = dialog
-          .getAllByRole('row')
-          .find(
-            (row) =>
-              within(row).queryAllByRole('cell')[0]?.firstElementChild
-                ?.textContent === heading,
-          );
+        found = dialog.getAllByRole('row').find(
+          (row) =>
+            within(row).queryAllByRole('cell').length > 0 &&
+            within(row).queryByText(heading, {
+              selector: 'td:first-child [id]',
+            }) !== null,
+        );
         expect(found).toBeDefined();
       });
       if (found === undefined) throw new Error(`no row for ${heading}`);
@@ -771,7 +771,7 @@ describe('the side panels a name generator shows', () => {
         id: testId('name-generator-without-a-type'),
         type: 'NameGenerator',
         fields: {
-          label: en('Name Generator'),
+          label: 'Name Generator',
           form: {
             title: en('Add a person'),
             content: en(fieldBlockMarkdown(testId('field-1'))),

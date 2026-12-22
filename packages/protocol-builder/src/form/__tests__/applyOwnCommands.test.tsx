@@ -35,7 +35,7 @@ const NOTHING_APPLIED: OwnCommandsResult = { draft: {}, refused: false };
 const en = (text: string) => ({ 'en-US': text });
 
 const initialFields: SectionDoc = {
-  label: en('Welcome'),
+  label: 'Welcome',
   content: en('Welcome to the study'),
   // A key no control on screen is registered at.
   interviewScript: 'Read this first.',

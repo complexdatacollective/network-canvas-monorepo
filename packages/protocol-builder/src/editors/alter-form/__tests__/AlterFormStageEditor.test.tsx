@@ -153,7 +153,9 @@ describe('the editor for a form about each person', () => {
     expect(screen.getByRole('radio', { name: 'person' })).not.toBeChecked();
     await waitFor(() =>
       expect(
-        harness.outline().find((section) => section.title === 'Form')?.state,
+        harness
+          .outline()
+          .find((section) => section.title === 'Form Configuration')?.state,
       ).toBe('Not available yet'),
     );
   });

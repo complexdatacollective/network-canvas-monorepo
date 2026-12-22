@@ -77,7 +77,7 @@ const openAlterForm = async () => {
 /** Invents a node type from the subject picker, keeping the stage's own type. */
 const inventPlace = async (harness: ReturnType<typeof renderStageEditor>) => {
   await harness.user.click(
-    await screen.findByRole('button', { name: 'Create new node type' }),
+    await screen.findByRole('button', { name: 'Create new' }),
   );
   await harness.user.type(
     await screen.findByRole('textbox', { name: 'Node type name' }),

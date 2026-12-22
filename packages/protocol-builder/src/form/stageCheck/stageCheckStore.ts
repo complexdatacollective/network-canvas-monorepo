@@ -46,9 +46,15 @@ export type StageCheckSource = Readonly<{
   prepare: (exactly?: ExactDraft) => StageCheckRequest;
   /**
    * Puts a result on screen: the values not given yet inside the stage only
-   * while `reporting`, and every other problem always.
+   * while `reporting`, and every other problem always. `refused` says that a
+   * save or a preview has been refused, which `reporting` does not: a stage
+   * that the protocol already contains is reporting as soon as it opens.
    */
-  apply: (result: StageCheckResult, reporting: boolean) => void;
+  apply: (
+    result: StageCheckResult,
+    reporting: boolean,
+    refused: boolean,
+  ) => void;
   /**
    * Shows every problem of a refused result that a refused save would show,
    * a field left empty included, then opens the list of problems and moves
@@ -195,6 +201,8 @@ export class StageCheckStore implements StageCheck {
   /** How many checks have read their draft: the order of the latest. */
   #requested = 0;
   #applied = 0;
+  /** A save or a preview has been refused since the stage was opened. */
+  #refused = false;
   #validation:
     | Readonly<{ key: string; result: Promise<ProtocolValidationResult> }>
     | undefined;
@@ -302,6 +310,7 @@ export class StageCheckStore implements StageCheck {
    */
   saveRefused(): void {
     if (this.#detached) return;
+    this.#refused = true;
     const { result } = this.#snapshot;
     if (result === undefined) this.#publish({ reporting: true });
     else this.#report(result);
@@ -416,14 +425,15 @@ export class StageCheckStore implements StageCheck {
       return;
     }
     this.#publish({ result });
-    this.#source.apply(result, previous.reporting);
+    this.#source.apply(result, previous.reporting, this.#refused);
   }
 
   /** Lists the values not given yet inside the stage from now on. */
   #report(result: StageCheckResult): void {
     if (this.#detached) return;
+    this.#refused = true;
     this.#publish({ reporting: true });
-    this.#source.apply(result, true);
+    this.#source.apply(result, true, true);
   }
 
   #publish(changes: Partial<StageCheckSnapshot>): void {

@@ -41,7 +41,7 @@ const unlimitedStage = {
     id: testId('unlimited-stage'),
     type: 'NameGenerator' as const,
     fields: {
-      label: en('Name Generator'),
+      label: 'Name Generator',
       subject: { entity: 'node', types: [PERSON] },
       form: {
         title: en('Add a person'),

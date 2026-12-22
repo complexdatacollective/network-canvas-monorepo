@@ -70,7 +70,7 @@ const openStage = (fields: Record<string, unknown>) => ({
 
 const binningPeople = (prompt: Record<string, unknown>) =>
   openStage({
-    label: { 'en-US': 'Categorical Bin' },
+    label: 'Categorical Bin',
     subject: { entity: 'node', types: [PERSON] },
     prompts: [prompt],
   });
@@ -114,7 +114,7 @@ describe('the questions a categorical bin asks', () => {
   it('reads only the TYPE of a subject that says it is a connection', async () => {
     const harness = renderStageEditor(
       openStage({
-        label: { 'en-US': 'Categorical Bin' },
+        label: 'Categorical Bin',
         subject: { entity: 'edge', type: KNOWS },
         prompts: [
           {
@@ -439,7 +439,7 @@ describe('the attribute the follow-up bin’s answers are stored in', () => {
     const group = within(followUpGroup());
     await switchOnValidation(harness.user, group);
     expect(
-      group.getByRole('checkbox', { name: 'Required answer' }),
+      group.getByRole('checkbox', { name: 'Required' }),
     ).toBeInTheDocument();
     expect(group.queryByRole('region', { name: 'Choice values' })).toBeNull();
   });
@@ -476,16 +476,14 @@ describe('the attribute the follow-up bin’s answers are stored in', () => {
     expect(
       bins.getByRole('region', { name: 'Choice values' }),
     ).toBeInTheDocument();
-    expect(
-      bins.queryByRole('checkbox', { name: 'Required answer' }),
-    ).toBeNull();
+    expect(bins.queryByRole('checkbox', { name: 'Required' })).toBeNull();
     // Both attributes are picked in this one dialog, so counting is what says
     // the remaining section belongs to the follow-up rather than to the bins —
     // and that the dialog offers ONE way to reach an attribute's rules rather
     // than a section and a button that both claim to.
     expect(
       within(screen.getByRole('dialog')).getAllByRole('checkbox', {
-        name: 'Required answer',
+        name: 'Required',
       }),
     ).toHaveLength(1);
   });
@@ -570,7 +568,7 @@ describe('a categorical bin with more bins than fit on one screen', () => {
   async function openWith(count: number, followUpBin: boolean) {
     const harness = renderStageEditor(
       openStage({
-        label: { 'en-US': 'Categorical Bin' },
+        label: 'Categorical Bin',
         subject: { entity: 'node', types: [PERSON] },
         prompts: [
           {
@@ -691,7 +689,7 @@ describe('a prompt whose attribute’s values an interface owns', () => {
   it('shows the values the prompt will offer, not only the reason they are fixed', async () => {
     const harness = renderStageEditor(
       openStage({
-        label: { 'en-US': 'Categorical Bin' },
+        label: 'Categorical Bin',
         // The type the pedigree describes, which is where the claim is made.
         subject: { entity: 'node', types: [FAMILY_MEMBER] },
         prompts: [
@@ -811,7 +809,7 @@ describe('the rules the follow-up attribute’s answers have to satisfy', () => 
     ).toBeInTheDocument();
     await switchOnValidation(harness.user, dialog);
     await harness.user.click(
-      await dialog.findByRole('checkbox', { name: 'Required answer' }),
+      await dialog.findByRole('checkbox', { name: 'Required' }),
     );
     return dialog;
   };

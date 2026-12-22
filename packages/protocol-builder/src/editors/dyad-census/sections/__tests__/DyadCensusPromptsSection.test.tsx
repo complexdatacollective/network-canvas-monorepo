@@ -112,7 +112,7 @@ describe('the questions a dyad census asks about a pair', () => {
         id: testId('DyadCensus-stage'),
         type: 'DyadCensus',
         fields: {
-          label: { 'en-US': 'Dyad Census' },
+          label: 'Dyad Census',
           prompts: [
             {
               id: testId('prompt-a'),
@@ -332,7 +332,7 @@ const twoTypeStage = (
     id: testId('two-type-dyad-census'),
     type: 'DyadCensus' as const,
     fields: {
-      label: { 'en-US': 'People and family' },
+      label: 'People and family',
       prompts: [
         {
           id: testId('two-type-dyad-census-prompt'),
@@ -512,7 +512,7 @@ describe('the node types of a dyad census prompt', () => {
     ...twoTypeStage(KNOWS),
     stage: {
       ...twoTypeStage(KNOWS).stage,
-      fields: { label: { 'en-US': 'Dyad Census' }, prompts: [] },
+      fields: { label: 'Dyad Census', prompts: [] },
     },
   });
 

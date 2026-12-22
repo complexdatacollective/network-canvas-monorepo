@@ -975,7 +975,7 @@ describe('the settings of a field whose control has settings', () => {
 
     await switchOnValidation(harness.user, settings);
     expect(
-      settings.getByRole('checkbox', { name: 'Required answer' }),
+      settings.getByRole('checkbox', { name: 'Required' }),
     ).toBeInTheDocument();
     expect(
       settings.queryByRole('checkbox', { name: 'Earliest date' }),

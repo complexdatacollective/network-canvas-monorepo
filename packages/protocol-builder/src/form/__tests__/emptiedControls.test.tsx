@@ -29,7 +29,7 @@ describe('a control the researcher emptied', () => {
         id: testId('emptied-controls-stage'),
         type: 'Information',
         fields: {
-          label: en('Information'),
+          label: 'Information',
           content: en('Welcome'),
           interviewScript: 'Read this aloud',
         },
@@ -127,7 +127,7 @@ describe('a control the researcher emptied', () => {
         id: testId('emptied-controls-stage'),
         type: 'Information',
         fields: {
-          label: en('Information'),
+          label: 'Information',
           content: en('Welcome'),
         },
       },
@@ -169,7 +169,7 @@ describe('a control the researcher emptied', () => {
         id: testId('emptied-controls-stage'),
         type: 'Information',
         fields: {
-          label: en('Information'),
+          label: 'Information',
           content: en('Welcome'),
         },
       },

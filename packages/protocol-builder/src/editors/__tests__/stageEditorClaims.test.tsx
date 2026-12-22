@@ -1,11 +1,9 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { translationText } from '../../localization/localizedText.ts';
 import { SECTION_KEYS } from '../../sections/sectionKeys.ts';
 import { stageEditorRegistry } from '../../stageEditorRegistry.ts';
 import {
-  fixtureLocalization,
   loadFixtureStage,
   type FixtureStageId,
 } from '../../testing/protocolFixture.ts';
@@ -186,19 +184,15 @@ const CLAIMS = [
 }>[];
 
 /**
- * What the fixture calls that stage in its default language, which is the
- * language the editor opens on and so what it must show.
+ * What the fixture calls that stage, which is what the editor must show.
  *
  * Thrown rather than compared as-is: a section document holds `unknown`s, and
  * a stage with no name would otherwise be compared against `''` — which an
  * editor that rendered an empty field would satisfy.
  */
 const labelOf = (stageId: FixtureStageId): string => {
-  const label = translationText(
-    loadFixtureStage(stageId).fields.label,
-    fixtureLocalization().defaultLocale,
-  );
-  if (label === '') {
+  const { label } = loadFixtureStage(stageId).fields;
+  if (typeof label !== 'string' || label === '') {
     throw new TypeError(
       `The fixture stage "${stageId}" has no name, so there is nothing for its editor to be checked against.`,
     );

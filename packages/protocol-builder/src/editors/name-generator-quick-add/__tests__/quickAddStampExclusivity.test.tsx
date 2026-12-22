@@ -124,7 +124,7 @@ const quickAddHolding = (fields: SectionDoc) => ({
     id: fixtureStageId('name-generator-quick-add-1'),
     type: 'NameGeneratorQuickAdd' as const,
     fields: {
-      label: { 'en-US': 'Name Generator Quick Add' },
+      label: 'Name Generator Quick Add',
       subject: { entity: 'node', types: [PERSON] },
       ...fields,
     },

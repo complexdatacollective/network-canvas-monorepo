@@ -24,7 +24,7 @@ import { familyPedigreeMessages } from '../editors/family-pedigree/sections/pedi
 import { finishSessionMessages } from '../editors/finish-session/sections/finishSessionMessages.ts';
 import { geospatialWordingMessages } from '../editors/geospatial/sections/geospatialWording.tsx';
 import { languageChooserMessages } from '../editors/language-chooser/sections/languageChooserMessages.ts';
-import { cardPropertiesMessages } from '../editors/name-generator-roster/sections/CardPropertiesField.tsx';
+import { cardPropertiesMessages } from '../editors/name-generator-roster/sections/RosterCardProperties.tsx';
 import { sortOptionsMessages } from '../editors/name-generator-roster/sections/SortOptionsSection.tsx';
 import { narrativePedigreeMessages } from '../editors/narrative-pedigree/sections/narrativePedigreeMessages.ts';
 import { narrativePresetMessages } from '../editors/narrative/sections/presets/narrativePresetMessages.ts';
@@ -757,7 +757,7 @@ const VARIABLE_RULES: readonly Rule[] = [
     words(parameterFieldMessages.maxLabelLabel),
   ]),
   // The two sentences of a text pattern rule, named as the rule's row names
-  // its fields: "<attribute> › Text pattern › Hint".
+  // its fields: "<attribute> › Must match a regular expression › Hint".
   rule(
     'variables.*.validation.pattern.hint',
     VARIABLE,

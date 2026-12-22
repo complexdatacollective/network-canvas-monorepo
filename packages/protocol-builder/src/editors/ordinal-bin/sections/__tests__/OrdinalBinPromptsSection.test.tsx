@@ -198,7 +198,7 @@ describe('the questions an ordinal bin asks', () => {
         id: testId('ordinal-bin-legacy'),
         type: 'OrdinalBin',
         fields: {
-          label: { 'en-US': 'Ordinal Bin' },
+          label: 'Ordinal Bin',
           subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {
@@ -399,7 +399,7 @@ describe('an ordinal bin prompt whose scale is not an ordinal attribute', () => 
         id: testId('OrdinalBin-stage'),
         type: 'OrdinalBin',
         fields: {
-          label: { 'en-US': 'Ordinal Bin' },
+          label: 'Ordinal Bin',
           subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {

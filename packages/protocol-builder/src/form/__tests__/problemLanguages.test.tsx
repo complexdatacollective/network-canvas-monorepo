@@ -27,7 +27,8 @@ const editingLanguage = () =>
   screen.getAllByRole('button', { name: /Editing language/ })[0];
 
 const contentState = (harness: ReturnType<typeof openWithUnknownValueIn>) =>
-  harness.outline().find((section) => section.title === 'Content')?.state;
+  harness.outline().find((section) => section.title === 'Configure content')
+    ?.state;
 
 /**
  * Each language has wording of its own, so a problem with the wording in one
@@ -80,7 +81,7 @@ describe('a problem with the wording in one language', () => {
 
     await waitFor(() =>
       expect(contentState(harness)).toBe(
-        'Has a problem. Rich Text contains logic that has no rules. Add a rule to the logic, or delete the logic. The problem is in the español wording.',
+        'Has a problem. Create or edit content contains logic that has no rules. Add a rule to the logic, or delete the logic. The problem is in the español wording.',
       ),
     );
   });

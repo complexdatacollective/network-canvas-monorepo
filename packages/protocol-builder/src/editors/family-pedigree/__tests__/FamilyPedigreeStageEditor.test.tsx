@@ -531,10 +531,10 @@ describe('the attribute slots', () => {
       await screen.findByRole('region', { name: 'Name validation' }),
     );
     await switchOnValidation(harness.user, rules);
-    const required = rules.getByRole('checkbox', { name: 'Required answer' });
+    const required = rules.getByRole('checkbox', { name: 'Required' });
     expect(required).toHaveAttribute('aria-disabled', 'true');
     expect(required).toHaveAccessibleDescription(
-      'Not available for this stage. Every family member always has a name: the one that the participant types, or a label based on their relationship to the participant.',
+      'Not available for this stage. Every family member is always given a name, either the one provided by the participant, or a label based on their relationship to the participant that is automatically generated.',
     );
   });
 
@@ -884,7 +884,7 @@ describe('the attribute slots', () => {
     });
 
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Additional person fields' }),
+      await screen.findByRole('switch', { name: 'Additional form fields' }),
     );
     const picker = await newFieldPicker(harness);
     const offered = offeredIn(picker);
@@ -992,9 +992,15 @@ describe('asking about gender identity', () => {
     expect(
       sex.compareDocumentPosition(gender) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(harness.outline().map((entry) => entry.title)).toContain(
-      'Ask about gender identity',
-    );
+    expect(
+      within(section).getByRole('region', {
+        name: 'Ask about gender identity',
+      }),
+    ).toContainElement(gender);
+    // A subsection is not listed: the section around it reports its problems.
+    const listed = harness.outline().map((entry) => entry.title);
+    expect(listed).toContain('Person attributes');
+    expect(listed).not.toContain('Ask about gender identity');
   });
 
   it('saves a stage the schema accepts with no gender identity at all', async () => {
@@ -1064,12 +1070,15 @@ describe('asking about gender identity', () => {
     await screen.findByText('Gender identity', { selector: FIELD_LABEL });
 
     expect(await harness.submit()).toBeNull();
-    expect(
-      harness
-        .outline()
-        .find((section) => section.title === 'Ask about gender identity')
-        ?.state,
-    ).toBe('Has a problem');
+    // Once the draft has been checked with the name chosen: until then the
+    // section still lists the problems of the draft before it.
+    await waitFor(() =>
+      expect(
+        harness
+          .outline()
+          .find((section) => section.title === 'Person attributes')?.state,
+      ).toBe('Has a problem'),
+    );
     expect(
       within(attributeField('Gender identity')).getByText(
         'This field is required.',
@@ -1149,9 +1158,7 @@ describe('the gender identity options, which this stage manages', () => {
     ).toBeVisible();
     expect(await harness.submit()).toBeNull();
     expect(
-      harness
-        .outline()
-        .find((section) => section.title === 'Ask about gender identity')
+      harness.outline().find((section) => section.title === 'Person attributes')
         ?.state,
     ).toBe('Has a problem');
   });
@@ -2517,7 +2524,7 @@ describe('the nomination prompts', () => {
     });
     await harness.opened();
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Additional person fields' }),
+      await screen.findByRole('switch', { name: 'Additional form fields' }),
     );
     const fieldId = await chooseIn(
       harness,
@@ -2830,7 +2837,7 @@ describe('the nomination prompts', () => {
     const harness = await openWithAPrompt();
 
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Additional person fields' }),
+      await screen.findByRole('switch', { name: 'Additional form fields' }),
     );
     const picker = await newFieldPicker(harness);
 
@@ -2901,7 +2908,7 @@ describe('the node type, while a narrative pedigree reads this stage', () => {
 
 describe('recording the relationship to the participant', () => {
   const TITLE = 'Record each person’s relationship to the participant';
-  const LABEL = 'Relationship to the participant';
+  const LABEL = 'Select an attribute';
   const RELATIONSHIP_VARIABLE = {
     name: 'fm_relationship',
     type: 'categorical',
@@ -3016,7 +3023,7 @@ describe('recording the relationship to the participant', () => {
     await switchOn(harness);
     await bindSlot(harness, LABEL, RELATIONSHIP);
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Additional person fields' }),
+      await screen.findByRole('switch', { name: 'Additional form fields' }),
     );
     const picker = await newFieldPicker(harness);
     const offered = offeredIn(picker);

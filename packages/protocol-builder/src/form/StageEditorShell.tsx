@@ -579,7 +579,7 @@ function StageEditorFormBody({
           },
         };
       },
-      apply: (result, reporting) => {
+      apply: (result, reporting, refused) => {
         const issues = stageIssuesOf(result);
         outline.setValidationIssues(
           reporting ? issues : issues.filter(({ absent }) => !absent),
@@ -600,7 +600,7 @@ function StageEditorFormBody({
         for (const name of Object.keys(result.fields)) {
           if ((state.getFieldErrors(name)?.length ?? 0) > 0) continue;
           if (
-            !reporting &&
+            !refused &&
             isUnansweredWording(state.getFieldState(name)?.value, defaultLocale)
           ) {
             continue;

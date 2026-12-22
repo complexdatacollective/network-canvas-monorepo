@@ -112,7 +112,7 @@ const nameGeneratorWith = (
     id: testId('name-generator-with-rows'),
     type: 'NameGenerator',
     fields: {
-      label: en('Name Generator'),
+      label: 'Name Generator',
       subject: { entity: 'node', types: [PERSON] },
       form: {
         title: en('Add a person'),

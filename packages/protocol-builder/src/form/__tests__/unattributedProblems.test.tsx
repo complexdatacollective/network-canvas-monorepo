@@ -15,7 +15,7 @@ import { testId } from '../../testing/testId.ts';
 const untitledStage = {
   id: testId('information-unowned'),
   type: 'Information',
-  fields: { label: { 'en-US': 'Named' } },
+  fields: { label: 'Named' },
 } as const;
 
 describe('what the protocol refuses that no section answers for', () => {

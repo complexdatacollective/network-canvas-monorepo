@@ -20,7 +20,7 @@ import { createStageDraftProbe } from './stageDraftProbe.tsx';
 const en = (text: string) => ({ 'en-US': text });
 
 const initialFields: SectionDoc = {
-  label: en('Welcome'),
+  label: 'Welcome',
   content: en('Welcome to the study'),
 };
 
@@ -182,7 +182,7 @@ describe('StageEditorShell', () => {
 
   it('reports a section whose required field is empty as unfinished', async () => {
     const harness = renderEditor({
-      fields: { label: en('Welcome') },
+      fields: { label: 'Welcome' },
     });
 
     await waitFor(() => expect(harness.outline()).toHaveLength(2));
@@ -310,7 +310,7 @@ describe('StageEditorShell', () => {
       );
     }
     const harness = renderEditor({
-      fields: { label: en('Welcome') },
+      fields: { label: 'Welcome' },
       sections: <RenameableSection />,
     });
     await waitFor(() =>
@@ -343,7 +343,7 @@ describe('StageEditorShell', () => {
 
   it('reports exactly one problem for a field that owns it', async () => {
     const harness = renderEditor({
-      fields: { label: en('Welcome') },
+      fields: { label: 'Welcome' },
     });
 
     expect(await harness.submit()).toBeNull();

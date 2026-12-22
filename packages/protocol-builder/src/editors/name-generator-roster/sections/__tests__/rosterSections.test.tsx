@@ -10,6 +10,12 @@ import NameGeneratorPromptsSection from '../../../../sections/name-generator-pro
 import { changeSubjectTo } from '../../../../sections/subject-picker/__tests__/changeSubject.ts';
 import SubjectSection from '../../../../sections/subject-picker/SubjectSection.tsx';
 import {
+  chooseAttributeById,
+  offeredAttributes,
+  unavailableAttributes,
+  unavailableReason,
+} from '../../../../testing/attributePicker.ts';
+import {
   fixtureStageId,
   fixtureTypeId,
   fixtureVariableId,
@@ -17,19 +23,25 @@ import {
 import { renderStageEditor } from '../../../../testing/renderStageEditor.tsx';
 import { testId, testVariableId } from '../../../../testing/testId.ts';
 import { writeInto } from '../../../__tests__/writeInto.ts';
-import CardPropertiesField from '../CardPropertiesField.tsx';
 import ExternalDataSourceSection from '../ExternalDataSourceSection.tsx';
+import RosterCardProperties from '../RosterCardProperties.tsx';
 import RosterColumnMapping from '../RosterColumnMapping.tsx';
 import SearchOptionsSection from '../SearchOptionsSection.tsx';
 import SortOptionsSection from '../SortOptionsSection.tsx';
 
 /**
- * The data file whose inspection is held open, and the handle that lets it
- * answer. The harness's host answers at once, so a file that is still being
- * read is held here, for the one resource that a test names.
+ * The data file whose inspection is held open, and what lets each reader of it
+ * have its answer: the file's card and the column mapping each read it. The
+ * harness's host answers at once, so a file that is still being read is held
+ * here, for the one resource that a test names.
  */
 let heldFile: string | undefined;
-let releaseHeldFile: (() => void) | undefined;
+const heldReaders: (() => void)[] = [];
+
+const releaseHeldFile = () => {
+  heldFile = undefined;
+  for (const release of heldReaders.splice(0)) release();
+};
 
 vi.mock('../../../../resources/client.tsx', async (importOriginal) => {
   const actual =
@@ -48,10 +60,11 @@ vi.mock('../../../../resources/client.tsx', async (importOriginal) => {
         return {
           ...client,
           inspect: async (resourceId: string) => {
-            if (resourceId !== held) return client.inspect(resourceId);
-            await new Promise<void>((resolve) => {
-              releaseHeldFile = resolve;
-            });
+            if (resourceId === held && heldFile === held) {
+              await new Promise<void>((resolve) => {
+                heldReaders.push(resolve);
+              });
+            }
             return client.inspect(resourceId);
           },
         };
@@ -61,9 +74,7 @@ vi.mock('../../../../resources/client.tsx', async (importOriginal) => {
 });
 
 afterEach(() => {
-  heldFile = undefined;
-  releaseHeldFile?.();
-  releaseHeldFile = undefined;
+  releaseHeldFile();
 });
 
 /**
@@ -74,7 +85,7 @@ const rosterWith = (fields: SectionDoc) => ({
   id: testId('roster-under-test'),
   type: 'NameGeneratorRoster' as const,
   fields: {
-    label: { 'en-US': 'Name Generator Roster' },
+    label: 'Name Generator Roster',
     subject: { entity: 'node', types: [fixtureTypeId('node', 'person')] },
     panelTitle: { 'en-US': 'Available to add' },
     allAddedNotice: {
@@ -162,22 +173,20 @@ const mappingRows = async () => {
     .filter((row) => within(row).queryAllByRole('cell').length > 0);
 };
 
+/**
+ * The heading of the column that a mapping row is about. Below the heading,
+ * the same cell shows some of the column's values, or what is wrong with it.
+ */
+const headingOf = (row: HTMLElement) => row.dataset.column;
+
 /** The headings of the columns that the mapping table lists, in its order. */
-const mappingHeadings = async () =>
-  (await mappingRows()).map(
-    (row) =>
-      within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent,
-  );
+const mappingHeadings = async () => (await mappingRows()).map(headingOf);
 
 /** The row of the mapping table for the column with this heading. */
 const mappingRow = async (heading: string) => {
   let found: HTMLElement | undefined;
   await waitFor(async () => {
-    found = (await mappingRows()).find(
-      (row) =>
-        within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent ===
-        heading,
-    );
+    found = (await mappingRows()).find((row) => headingOf(row) === heading);
     expect(found).toBeDefined();
   });
   if (found === undefined) throw new Error(`no row for ${heading}`);
@@ -213,10 +222,9 @@ const createAttributeFor = async (
 /** What a mapping row's attribute control shows: an attribute, or none. */
 const attributeOf = (row: HTMLElement) => attributeControlIn(row).textContent;
 
-const optionsOf = (name: RegExp | string) =>
-  within(screen.getByRole('combobox', { name }))
-    .getAllByRole('option')
-    .map((option) => (option as HTMLOptionElement).value);
+/** Said of an attribute that a setting names and no column is mapped to. */
+const UNMAPPED_REASON =
+  'No column of the data file is mapped to this attribute.';
 
 /**
  * The one attribute picker inside a named list, for the section that shows two
@@ -225,12 +233,21 @@ const optionsOf = (name: RegExp | string) =>
 const attributeCellIn = (listLabel: RegExp) =>
   within(screen.getByRole('list', { name: listLabel })).getByRole('combobox', {
     name: /Attribute/,
-  }) as HTMLSelectElement;
+  });
 
-const optionIn = (listLabel: RegExp, value: string) =>
-  [...attributeCellIn(listLabel).options].find(
-    (option) => option.value === value,
-  );
+/**
+ * A locked attribute picker says that it is disabled and keeps its place in
+ * the order of Tab: a disabled button could not take focus.
+ */
+const expectLocked = (picker: HTMLElement) =>
+  expect(picker).toHaveAttribute('aria-disabled', 'true');
+
+/** The part of a list's row that contains its attribute picker. */
+const attributePickerIn = (listLabel: RegExp): HTMLElement => {
+  const parent = attributeCellIn(listLabel).parentElement;
+  if (parent === null) throw new Error('the picker is not on the page');
+  return parent;
+};
 
 /**
  * Deletes the only row of a named list, through the row's own remove control
@@ -406,14 +423,17 @@ describe("a roster stage's data file", () => {
 
     // The fixture's card and sort settings name `age`, which no column is
     // mapped to now, so each is shown by name with the reason.
-    await waitFor(() =>
-      expect(optionIn(/Additional display properties/, AGE)?.textContent).toBe(
-        'age — no column of the data file is mapped to this attribute',
+    expect(attributeCellIn(/Card display properties/)).toHaveTextContent('age');
+    expect(
+      await unavailableReason(
+        harness.user,
+        attributePickerIn(/Card display properties/),
+        AGE,
       ),
-    );
+    ).toBe(UNMAPPED_REASON);
     expect(await harness.submit()).toBeNull();
 
-    await removeTheOnlyRow(harness, /Additional display properties/);
+    await removeTheOnlyRow(harness, /Card display properties/);
     await removeTheOnlyRow(harness, /Sort rule/);
     await removeTheOnlyRow(harness, /Sortable properties/);
     await harness.user.click(
@@ -468,7 +488,7 @@ describe("a roster stage's data file", () => {
     await harness.user.click(
       await screen.findByRole('button', { name: 'Second roster' }),
     );
-    await waitFor(() => expect(releaseHeldFile).toBeDefined());
+    await waitFor(() => expect(heldReaders.length).toBeGreaterThan(0));
 
     expect(await harness.submit()).toBeNull();
     expect(
@@ -477,7 +497,7 @@ describe("a roster stage's data file", () => {
       ),
     ).toBeInTheDocument();
 
-    releaseHeldFile?.();
+    releaseHeldFile();
     await waitFor(async () =>
       expect(await mappingHeadings()).toEqual(['age', 'name']),
     );
@@ -1171,7 +1191,7 @@ describe("a roster stage's data file", () => {
       sections: (
         <>
           <RosterColumnMapping />
-          <CardPropertiesField />
+          <RosterCardProperties />
           <SortOptionsSection />
           <SearchOptionsSection />
         </>
@@ -1191,7 +1211,7 @@ describe("a roster stage's data file", () => {
     // Nothing is offered, so nothing is editable either: an empty required
     // cell over a value the researcher cannot see is the state the message
     // above is there to explain.
-    expect(attributeCellIn(/Additional display properties/)).toBeDisabled();
+    expectLocked(attributeCellIn(/Card display properties/));
     expect(attributeCellIn(/Sortable properties/)).toBeDisabled();
     expect(
       screen.getByRole('group', { name: /Searchable attributes/ }),
@@ -1251,7 +1271,7 @@ describe("what a roster's cards show", () => {
   });
 
   it('offers the attributes that the data file’s columns are mapped to', async () => {
-    renderStageEditor({
+    const harness = renderStageEditor({
       stage: rosterWith({
         ...ROSTER_DATA,
         cardOptions: {
@@ -1264,13 +1284,22 @@ describe("what a roster's cards show", () => {
           ],
         },
       }),
-      sections: <CardPropertiesField />,
+      sections: <RosterCardProperties />,
     });
 
-    // The attributes that the stage's columns are mapped to, in the order of
-    // the mapping, and no other attribute of the node type.
-    await waitFor(() => expect(optionsOf(/Attribute/)).toContain(NAME));
-    expect(optionsOf(/Attribute/)).toEqual([NAME, AGE]);
+    // The attributes that the stage's columns are mapped to, by name, and no
+    // other attribute of the node type.
+    await waitFor(() =>
+      expect(attributeCellIn(/Card display properties/)).not.toHaveAttribute(
+        'aria-disabled',
+      ),
+    );
+    expect(
+      await offeredAttributes(
+        harness.user,
+        attributePickerIn(/Card display properties/),
+      ),
+    ).toEqual([AGE, NAME]);
   });
 
   /**
@@ -1286,7 +1315,7 @@ describe("what a roster's cards show", () => {
           additionalProperties: [{ id: testId('card-age'), variable: AGE }],
         },
       }),
-      sections: <CardPropertiesField />,
+      sections: <RosterCardProperties />,
     });
 
     expect(await harness.submit()).toBeNull();
@@ -1304,37 +1333,35 @@ describe("what a roster's cards show", () => {
    * and the interview renders a card detail with nothing under it.
    */
   it('says which column a card detail points at when the file lacks it', async () => {
-    renderStageEditor({
+    const harness = renderStageEditor({
       stage: rosterNamingALostColumn(),
-      sections: <CardPropertiesField />,
-    });
-
-    const cell = await waitFor(() => {
-      const found = attributeCellIn(/Additional display properties/);
-      expect(found.value).toBe('nickname');
-      return found;
+      sections: <RosterCardProperties />,
     });
 
     // Readable as the current choice rather than blank...
-    expect(
-      within(cell).getByRole('option', {
-        name: UNMAPPED_NICKNAME,
-      }),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(attributeCellIn(/Card display properties/)).toHaveTextContent(
+        'nickname',
+      ),
+    );
     // ...and never choosable afresh.
     expect(
-      optionIn(/Additional display properties/, 'nickname')?.disabled,
-    ).toBe(true);
+      await unavailableReason(
+        harness.user,
+        attributePickerIn(/Card display properties/),
+        'nickname',
+      ),
+    ).toBe(UNMAPPED_REASON);
   });
 
   it('refuses to save a card detail naming a column the file does not have', async () => {
     const harness = renderStageEditor({
       stage: rosterNamingALostColumn(),
-      sections: <CardPropertiesField />,
+      sections: <RosterCardProperties />,
     });
 
     await waitFor(() =>
-      expect(attributeCellIn(/Additional display properties/).value).toBe(
+      expect(attributeCellIn(/Card display properties/)).toHaveTextContent(
         'nickname',
       ),
     );
@@ -1362,18 +1389,19 @@ describe("what a roster's cards show", () => {
         ...ROSTER_DATA,
         cardOptions: lostColumnCardOptions,
       }),
-      sections: <CardPropertiesField />,
+      sections: <RosterCardProperties />,
     });
 
     await waitFor(() =>
-      expect(attributeCellIn(/Additional display properties/).value).toBe(
+      expect(attributeCellIn(/Card display properties/)).toHaveTextContent(
         'nickname',
       ),
     );
     expect(await harness.submit()).toBeNull();
 
-    await harness.user.selectOptions(
-      attributeCellIn(/Additional display properties/),
+    await chooseAttributeById(
+      harness.user,
+      attributePickerIn(/Card display properties/),
       AGE,
     );
     await harness.user.type(
@@ -1393,8 +1421,11 @@ describe("what a roster's cards show", () => {
     });
     // Pointed elsewhere, so the id it used to hold stops being offered at all.
     expect(
-      optionIn(/Additional display properties/, 'nickname'),
-    ).toBeUndefined();
+      await unavailableAttributes(
+        harness.user,
+        attributePickerIn(/Card display properties/),
+      ),
+    ).toEqual([]);
   });
 
   /**
@@ -1416,10 +1447,10 @@ describe("what a roster's cards show", () => {
           ],
         },
       }),
-      sections: <CardPropertiesField />,
+      sections: <RosterCardProperties />,
     });
 
-    await removeTheOnlyRow(harness, /Additional display properties/);
+    await removeTheOnlyRow(harness, /Card display properties/);
     // The list's shared empty state, which is what Architect leaves here.
     await screen.findByText('No items available.');
 
@@ -1436,7 +1467,7 @@ describe("what a roster's cards show", () => {
 
 describe('how a roster is ordered', () => {
   it('offers the mapped attributes and the file’s own order', async () => {
-    renderStageEditor({
+    const harness = renderStageEditor({
       stage: rosterWith({
         ...ROSTER_DATA,
         sortOptions: {
@@ -1453,10 +1484,11 @@ describe('how a roster is ordered', () => {
     });
 
     await waitFor(() =>
-      expect(optionsOf(/Attribute/)).toEqual(
-        expect.arrayContaining([AGE, '*']),
-      ),
+      expect(attributeCellIn(/Sort rule/)).not.toHaveAttribute('aria-disabled'),
     );
+    expect(
+      await offeredAttributes(harness.user, attributePickerIn(/Sort rule/)),
+    ).toEqual(expect.arrayContaining([AGE, '*']));
   });
 
   /**
@@ -1487,7 +1519,7 @@ describe('how a roster is ordered', () => {
     });
 
     await waitFor(() =>
-      expect(attributeCellIn(/Sort rule/).value).toBe('nickname'),
+      expect(attributeCellIn(/Sort rule/)).toHaveTextContent('nickname'),
     );
 
     expect(await harness.submit()).toBeNull();
@@ -1540,7 +1572,7 @@ describe('how a roster is ordered', () => {
     // The capability still holds a decision, so it is still switched on.
     reopenSaved(harness, request!.stageDocument, <SortOptionsSection />);
     expect(
-      await screen.findByRole('switch', { name: 'Roster sorting' }),
+      await screen.findByRole('switch', { name: 'Sort behavior' }),
     ).toBeChecked();
   });
 
@@ -1576,9 +1608,7 @@ describe('how a roster is ordered', () => {
     );
 
     // Still on, because the researcher has not said otherwise.
-    expect(
-      screen.getByRole('switch', { name: 'Roster sorting' }),
-    ).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Sort behavior' })).toBeChecked();
 
     const request = await harness.submit();
     expect(request).not.toBeNull();
@@ -1588,7 +1618,7 @@ describe('how a roster is ordered', () => {
 
     reopenSaved(harness, request!.stageDocument, <SortOptionsSection />);
     expect(
-      await screen.findByRole('switch', { name: 'Roster sorting' }),
+      await screen.findByRole('switch', { name: 'Sort behavior' }),
     ).not.toBeChecked();
   });
 
@@ -1628,7 +1658,7 @@ describe('how a participant searches a roster', () => {
     });
 
     const search = within(
-      await screen.findByRole('region', { name: 'Roster search' }),
+      await screen.findByRole('region', { name: 'Search behavior' }),
     );
     expect(search.queryAllByRole('region')).toHaveLength(0);
     expect(
@@ -1690,13 +1720,13 @@ describe('how a participant searches a roster', () => {
     });
 
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Roster search' }),
+      await screen.findByRole('switch', { name: 'Search behavior' }),
     );
     await screen.findByRole('group', { name: /Searchable attributes/ });
 
     await waitFor(() =>
       expect(harness.outline()).toEqual([
-        { title: 'Roster search', state: 'Not finished' },
+        { title: 'Search behavior', state: 'Not finished' },
       ]),
     );
 
@@ -1724,7 +1754,7 @@ describe('how a participant searches a roster', () => {
     });
 
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Roster search' }),
+      await screen.findByRole('switch', { name: 'Search behavior' }),
     );
     expect(
       await screen.findByRole('slider', { name: /Search accuracy/ }),
@@ -1764,7 +1794,7 @@ describe('how a participant searches a roster', () => {
       await screen.findByRole('button', { name: 'Roster' }),
     );
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Roster search' }),
+      await screen.findByRole('switch', { name: 'Search behavior' }),
     );
     expect(
       await screen.findByRole('slider', { name: /Search accuracy/ }),
@@ -1790,7 +1820,7 @@ describe('how a participant searches a roster', () => {
     });
 
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Roster search' }),
+      await screen.findByRole('switch', { name: 'Search behavior' }),
     );
     await harness.user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
@@ -1804,7 +1834,7 @@ describe('how a participant searches a roster', () => {
     );
 
     await harness.user.click(
-      screen.getByRole('switch', { name: 'Roster search' }),
+      screen.getByRole('switch', { name: 'Search behavior' }),
     );
     expect(
       await screen.findByRole('slider', { name: /Search accuracy/ }),

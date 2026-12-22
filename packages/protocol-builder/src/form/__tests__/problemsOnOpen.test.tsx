@@ -92,7 +92,7 @@ describe('a stage opened with a heading larger than its form allows', () => {
     await harness.opened();
 
     await waitFor(() =>
-      expect(stateOf(harness, 'Additional person fields')).toMatch(
+      expect(stateOf(harness, 'Additional form fields')).toMatch(
         HEADING_PROBLEM,
       ),
     );
@@ -103,7 +103,7 @@ describe('a stage opened with a heading larger than its form allows', () => {
     await harness.opened();
 
     await waitFor(() =>
-      expect(stateOf(harness, 'Form')).toMatch(HEADING_PROBLEM),
+      expect(stateOf(harness, 'Form Configuration')).toMatch(HEADING_PROBLEM),
     );
   });
 
@@ -111,7 +111,7 @@ describe('a stage opened with a heading larger than its form allows', () => {
     const harness = openPedigree('## Health');
     await harness.opened();
     await waitFor(() =>
-      expect(stateOf(harness, 'Additional person fields')).toMatch(
+      expect(stateOf(harness, 'Additional form fields')).toMatch(
         HEADING_PROBLEM,
       ),
     );
@@ -129,7 +129,7 @@ describe('a stage opened with a heading larger than its form allows', () => {
 
     expect(within(editor).getByText('Health').tagName).toBe('H3');
     await waitFor(() =>
-      expect(stateOf(harness, 'Additional person fields')).toBe('Finished'),
+      expect(stateOf(harness, 'Additional form fields')).toBe('Finished'),
     );
   });
 });
@@ -140,7 +140,7 @@ describe('a stage opened without a problem', () => {
     await harness.opened();
 
     await waitFor(() =>
-      expect(stateOf(harness, 'Additional person fields')).toBe('Finished'),
+      expect(stateOf(harness, 'Additional form fields')).toBe('Finished'),
     );
     expect(harness.problems()).toEqual([]);
   });

@@ -138,13 +138,12 @@ describe('a larger heading than a form allows', () => {
       expect(
         harness
           .outline()
-          .find((section) => section.title === 'Additional person fields')
-          ?.state,
+          .find((section) => section.title === 'Additional form fields')?.state,
       ).toMatch(/^Has a problem\. This wording is shown under a title/),
     );
     expect(
       await screen.findByText(
-        /^Additional person fields: This wording is shown under a title, so it can contain only Heading 3 and Heading 4\./,
+        /^Additional form fields: This wording is shown under a title, so it can contain only Heading 3 and Heading 4\./,
       ),
     ).toBeInTheDocument();
     expect(within(editor).getByText('Health').tagName).toBe('H1');

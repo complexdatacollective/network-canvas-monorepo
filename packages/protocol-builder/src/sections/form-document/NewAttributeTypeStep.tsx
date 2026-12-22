@@ -19,7 +19,7 @@ import {
 } from '../collectableTypes.ts';
 import { useCreateVariableEditor } from '../create-variable/useCreateVariableEditor.tsx';
 import type { FieldCodebookWrites } from './fieldCodebookWrites.ts';
-import { useFormStageEnvironment } from './formDocumentEnvironment.ts';
+import { useFormDocumentEnvironment } from './formDocumentEnvironment.ts';
 import { formDocumentMessages as messages } from './formDocumentMessages.ts';
 
 /** What each type of attribute is, as the type step explains it. */
@@ -198,7 +198,9 @@ export function useNewFieldAttribute(
   createAttribute: FieldCodebookWrites['createAttribute'] | undefined,
   created: (variableId: string) => void,
 ): NewAttribute {
-  const { subject } = useFormStageEnvironment();
+  // The translation table opens the list too, and creates no attribute there.
+  const { editing } = useFormDocumentEnvironment();
+  const subject = editing.kind === 'stage' ? editing.subject : undefined;
   return useNewAttribute({ subject, createAttribute, created });
 }
 

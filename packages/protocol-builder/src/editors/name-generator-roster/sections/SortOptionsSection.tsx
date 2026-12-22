@@ -28,7 +28,7 @@ const SORTABLE_PROPERTIES = 'sortOptions.sortableProperties';
 export const sortOptionsMessages = defineMessages({
   title: {
     id: 'protocolBuilder.sortOptions.title',
-    defaultMessage: 'Sort behaviour',
+    defaultMessage: 'Sort behavior',
     description:
       'Heading of the section deciding the order a roster’s people appear in and what a participant may reorder them by. A roster is a list of people imported from a data file.',
   },
@@ -235,7 +235,7 @@ export default function SortOptionsSection() {
       title={intl.formatMessage(sortOptionsMessages.title)}
       description={shell.description}
       disabled={shell.disabled}
-      // Not reset when another data file is chosen. See `CardPropertiesField`,
+      // Not reset when another data file is chosen. See `RosterCardProperties`,
       // which keeps its rows for the same reason.
       capability={SORT_CAPABILITY}
     >

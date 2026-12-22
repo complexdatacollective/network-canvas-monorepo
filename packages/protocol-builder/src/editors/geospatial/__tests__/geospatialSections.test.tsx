@@ -220,7 +220,7 @@ describe('the map a geospatial stage shows', () => {
     expect(harness.outline().map((entry) => entry.title)).toEqual([
       'Map access',
       'Map layers',
-      'Prompt collection',
+      'Prompts',
       'Map appearance',
       'Map starting position',
       'Customize built-in wording',

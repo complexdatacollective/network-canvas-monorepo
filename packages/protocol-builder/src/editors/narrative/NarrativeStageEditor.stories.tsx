@@ -114,7 +114,7 @@ export const SeveralNodeTypes: Story = {
     stage: {
       type: 'Narrative',
       fields: {
-        label: { 'en-US': 'People and family' },
+        label: 'People and family',
         subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { freeDraw: true, allowRepositioning: true },

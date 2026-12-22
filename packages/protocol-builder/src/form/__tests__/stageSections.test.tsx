@@ -55,7 +55,7 @@ function captureSections() {
 const en = (text: string) => ({ 'en-US': text });
 
 const initialFields: SectionDoc = {
-  label: en('Welcome'),
+  label: 'Welcome',
   content: en('Welcome to the study'),
 };
 
@@ -216,7 +216,7 @@ describe('the sections a stage editor publishes to its host', () => {
 
   it('tells a subscriber when the form’s own errors change', async () => {
     const { harness, probe } = renderEditor(twoSections, {
-      label: en('Welcome'),
+      label: 'Welcome',
     });
     await waitFor(() => expect(probe.store().getSnapshot()).toHaveLength(2));
     expect(probe.store().getSnapshot()[0]?.status).toBe('incomplete');

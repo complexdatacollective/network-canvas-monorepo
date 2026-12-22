@@ -48,7 +48,7 @@ const PAGE = [
 const openPage = (content = PAGE) => ({
   stage: {
     type: 'Information' as const,
-    fields: { label: en('Welcome page'), content: en(content) },
+    fields: { label: 'Welcome page', content: en(content) },
   },
   assets: MAP,
   editor: mountedAs(informationStageEditor.Information),
@@ -70,7 +70,8 @@ const createFixture = () => ({
   editor: mountedAs(informationStageEditor.Information),
 });
 
-const pageEditor = () => screen.findByRole('textbox', { name: 'Rich Text' });
+const pageEditor = () =>
+  screen.findByRole('textbox', { name: 'Create or edit content' });
 
 function DirtyFlag() {
   const dirty = useFormStore(selectIsFormDirty);
@@ -225,7 +226,7 @@ describe('the editor for a page of content', () => {
     await harness.user.type(await pageEditor(), 'Thank you for taking part.');
 
     const request = await harness.submit();
-    expect(request?.stageDocument.label).toEqual(en('Welcome screen'));
+    expect(request?.stageDocument.label).toBe('Welcome screen');
     expect(request?.stageDocument.content).toEqual(
       en('Thank you for taking part.'),
     );
@@ -281,17 +282,23 @@ describe('the editor for a page of content', () => {
     const editor = await pageEditor();
     await harness.opened();
     const status = screen.getByRole('list', { name: 'Section status' });
-    await waitFor(() => expect(status).toHaveTextContent('Content: complete'));
+    await waitFor(() =>
+      expect(status).toHaveTextContent('Configure content: complete'),
+    );
 
     const ego = harness.hostCodebook().ego;
     if (ego === undefined) throw new Error('No ego');
     const { [egoName]: _gone, ...others } = ego.variables ?? {};
     harness.receiveCodebookUpdate({ ego: { ...ego, variables: others } });
-    await waitFor(() => expect(status).toHaveTextContent('Content: error'));
+    await waitFor(() =>
+      expect(status).toHaveTextContent('Configure content: error'),
+    );
 
     harness.receiveCodebookUpdate({ ego });
     await waitFor(() => expect(editor).not.toHaveAttribute('aria-invalid'));
-    await waitFor(() => expect(status).toHaveTextContent('Content: complete'));
+    await waitFor(() =>
+      expect(status).toHaveTextContent('Configure content: complete'),
+    );
   });
 
   /**
@@ -343,7 +350,9 @@ describe('the editor for a page of content', () => {
     expect(await harness.submit()).toBeNull();
     await waitFor(() =>
       expect(
-        harness.outline().find((section) => section.title === 'Content')?.state,
+        harness
+          .outline()
+          .find((section) => section.title === 'Configure content')?.state,
       ).toBe('Has a problem'),
     );
   });
