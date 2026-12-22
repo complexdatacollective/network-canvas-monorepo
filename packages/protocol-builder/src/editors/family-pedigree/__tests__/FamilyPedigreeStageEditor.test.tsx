@@ -2444,7 +2444,18 @@ describe('the nomination prompts', () => {
     return harness;
   };
 
+  /** Switches the section on, where the stage has no prompts yet. */
+  const switchOnPrompts = async (harness: StageEditorHarness) => {
+    const toggle = await screen.findByRole('switch', {
+      name: 'Nomination prompts',
+    });
+    if (toggle.getAttribute('aria-checked') !== 'true') {
+      await harness.user.click(toggle);
+    }
+  };
+
   const startAPrompt = async (harness: StageEditorHarness) => {
+    await switchOnPrompts(harness);
     await harness.user.click(
       await screen.findByRole('button', {
         name: 'Create new nomination prompt',
@@ -2515,6 +2526,7 @@ describe('the nomination prompts', () => {
     );
 
     // While the form asks it, a prompt may not set it.
+    await switchOnPrompts(harness);
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new nomination prompt' }),
     );
@@ -2547,17 +2559,26 @@ describe('the nomination prompts', () => {
     ).toBeInTheDocument();
   });
 
-  it('asks nothing of the whole family until a prompt is created, and saves no key', async () => {
+  it('is switched off until the researcher asks for prompts, and saves no key', async () => {
     const harness = openWithoutPrompts();
     await harness.opened();
 
     expect(
-      await screen.findByText(
-        'No nomination prompts yet. Create one to ask about the whole family.',
-      ),
-    ).toBeInTheDocument();
+      await screen.findByRole('switch', { name: 'Nomination prompts' }),
+    ).not.toBeChecked();
+    expect(
+      screen.queryByRole('button', { name: 'Create new nomination prompt' }),
+    ).toBeNull();
     const request = await harness.submit();
     expect(request?.stageDocument).not.toHaveProperty('nominationPrompts');
+  });
+
+  it('is switched on for a stage that has prompts', async () => {
+    await openWithAPrompt();
+
+    expect(
+      await screen.findByRole('switch', { name: 'Nomination prompts' }),
+    ).toBeChecked();
   });
 
   it('saves a schema-valid stage for a prompt with a created attribute and a sex limit', async () => {
@@ -2657,14 +2678,14 @@ describe('the nomination prompts', () => {
     expect(nominationPromptsOf(request?.stageDocument)).toEqual([savedPrompt]);
   });
 
-  it('drops the key when the last prompt is removed, and the stage is still valid', async () => {
+  it('drops the key when the section is switched off, and the stage is still valid', async () => {
     const harness = await openWithAPrompt();
 
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Delete nomination prompt' }),
+      await screen.findByRole('switch', { name: 'Nomination prompts' }),
     );
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Delete nomination prompt' }),
+      await screen.findByRole('button', { name: 'Remove the prompts' }),
     );
     await waitFor(() =>
       expect(
