@@ -149,9 +149,9 @@ export const familyPedigreeMessages = defineMessages({
   nameHint: {
     id: 'protocolBuilder.pedigree.nameHint',
     defaultMessage:
-      "Select an attribute to store the family member's name. If a name is left blank, a value based on their relationship to the participant, taking into account the wording preference, will be stored.",
+      "Select an attribute to store the family member's name. If a name is left blank, a value based on their relationship to the participant, taking into account the “Words for family members” setting, will be stored.",
     description:
-      'Guidance under the control where the researcher chooses the attribute that stores each family member’s name. A family member whose name is left blank is given a label during the interview that describes their relationship to the participant, such as “Maternal aunt”. The wording preference is a setting of this stage that affects how these labels are worded.',
+      'Guidance under the control where the researcher chooses the attribute that stores each family member’s name. A family member whose name is left blank is given a label during the interview that describes their relationship to the participant, such as “Maternal aunt”. “Words for family members” is the name of a setting of this stage that affects how these labels are worded, and is translated as it is on that setting.',
   },
   namePromptLabel: {
     id: 'protocolBuilder.pedigree.namePromptLabel',
@@ -814,9 +814,9 @@ export const familyPedigreeMessages = defineMessages({
       'Heading of the section where a researcher chooses the words a Family Pedigree uses to describe family members, such as mother or egg parent.',
   },
   framingDescription: {
-    id: 'protocolBuilder.pedigree.framingDescription',
+    id: 'protocolBuilder.pedigree.framingSavedDescription',
     defaultMessage:
-      'Choose the kinship words used for family members the participant hasn’t named. Named people are shown by name. This changes only what participants read, and adds nothing to the exported data.',
+      'Choose the kinship words used for family members the participant hasn’t named. Named people are shown by name. A label in these words is also saved as the name of anyone left unnamed.',
     description:
       'Description of the wording section. The participant is the person being interviewed; the words are kinship words such as mother, sibling or egg parent. A family member the participant has not given a name to is shown by their kinship to the participant instead. The participant themselves is always shown as “You”.',
   },

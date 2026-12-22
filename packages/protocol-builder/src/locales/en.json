@@ -6415,10 +6415,6 @@
     "defaultMessage": "Participant marker",
     "description": "Label of the control choosing the boolean attribute that marks which family member is the participant."
   },
-  "protocolBuilder.pedigree.framingDescription": {
-    "defaultMessage": "Choose the kinship words used for family members the participant hasn’t named. Named people are shown by name. This changes only what participants read, and adds nothing to the exported data.",
-    "description": "Description of the wording section. The participant is the person being interviewed; the words are kinship words such as mother, sibling or egg parent. A family member the participant has not given a name to is shown by their kinship to the participant instead. The participant themselves is always shown as “You”."
-  },
   "protocolBuilder.pedigree.framingGameteDescription": {
     "defaultMessage": "A biological parent is called the egg parent or the sperm parent, going by their sex assigned at birth, and a parent whose sex is neither female nor male is called a parent. Every other relative gets a neutral word such as grandparent, sibling or parent’s sibling.",
     "description": "Says what the egg parent and sperm parent choice does. Biological parents are the people who gave the egg or the sperm. The egg parent is the one whose sex assigned at birth is female and the sperm parent the one whose sex assigned at birth is male; a biological parent with any other answer, or none, is called a parent."
@@ -6450,6 +6446,10 @@
   "protocolBuilder.pedigree.framingParticipantPreferenceLabel": {
     "defaultMessage": "Let the participant choose",
     "description": "Name of the wording choice that asks the participant which of the other two sets of words they would like used."
+  },
+  "protocolBuilder.pedigree.framingSavedDescription": {
+    "defaultMessage": "Choose the kinship words used for family members the participant hasn’t named. Named people are shown by name. A label in these words is also saved as the name of anyone left unnamed.",
+    "description": "Description of the wording section. The participant is the person being interviewed; the words are kinship words such as mother, sibling or egg parent. A family member the participant has not given a name to is shown by their kinship to the participant instead. The participant themselves is always shown as “You”."
   },
   "protocolBuilder.pedigree.framingTitle": {
     "defaultMessage": "Wording",
@@ -6588,8 +6588,8 @@
     "description": "Title of the dialog that creates a new text attribute for family members’ names."
   },
   "protocolBuilder.pedigree.nameHint": {
-    "defaultMessage": "Select an attribute to store the family member's name. If a name is left blank, a value based on their relationship to the participant, taking into account the wording preference, will be stored.",
-    "description": "Guidance under the control where the researcher chooses the attribute that stores each family member’s name. A family member whose name is left blank is given a label during the interview that describes their relationship to the participant, such as “Maternal aunt”. The wording preference is a setting of this stage that affects how these labels are worded."
+    "defaultMessage": "Select an attribute to store the family member's name. If a name is left blank, a value based on their relationship to the participant, taking into account the “Words for family members” setting, will be stored.",
+    "description": "Guidance under the control where the researcher chooses the attribute that stores each family member’s name. A family member whose name is left blank is given a label during the interview that describes their relationship to the participant, such as “Maternal aunt”. “Words for family members” is the name of a setting of this stage that affects how these labels are worded, and is translated as it is on that setting."
   },
   "protocolBuilder.pedigree.nameHintTextHint": {
     "defaultMessage": "Shown under the name box, for example to say that a nickname will do. It starts with wording Network Canvas supplies, which you can change.",
