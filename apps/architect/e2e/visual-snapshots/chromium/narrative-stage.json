@@ -7,9 +7,7 @@
     "automaticLayout": true
   },
   "id": "id-1",
-  "label": {
-    "en": "Explore Your Network"
-  },
+  "label": "Explore Your Network",
   "presets": [
     {
       "id": "id-2",

@@ -112,7 +112,7 @@ test.describe('the translation table, for text that differs between languages', 
     const table = await openTable(page);
     const form = stageRows(table, /^Stage 1 · About you/);
 
-    const age = row(form, 'Form › age › Question');
+    const age = row(form, 'Form Configuration › age › Question');
     await expect(age.getByRole('cell').last()).toHaveText(NOT_USED);
     await expect(age.getByRole('button', { name: /Spanish$/ })).toHaveCount(0);
     await expect(
@@ -120,7 +120,7 @@ test.describe('the translation table, for text that differs between languages', 
     ).toHaveCount(1);
 
     // The questions that the Spanish form asks are translated as usual.
-    const name = row(form, 'Form › first_name › Question');
+    const name = row(form, 'Form Configuration › first_name › Question');
     await expect(name).toContainText('¿Tu nombre?');
     await expect(
       name.getByRole('button', { name: /Question Spanish$/ }),
@@ -142,7 +142,10 @@ test.describe('the translation table, for text that differs between languages', 
   }) => {
     await seed(protocolWithSpanishForm());
     const table = await openTable(page);
-    const text = row(stageRows(table, /^Stage 1 · About you/), 'Form');
+    const text = row(
+      stageRows(table, /^Stage 1 · About you/),
+      'Form Configuration',
+    );
     const [english, spanish] = [
       text.getByRole('cell').nth(0),
       text.getByRole('cell').nth(1),
@@ -173,10 +176,14 @@ test.describe('the translation table, for text that differs between languages', 
     await seed(protocolWithSpanishForm());
     const table = await openTable(page);
     const form = stageRows(table, /^Stage 1 · About you/);
-    const text = row(form, 'Form');
+    const text = row(form, 'Form Configuration');
 
-    await text.getByRole('button', { name: /Form Spanish$/ }).click();
-    const editor = text.getByRole('textbox', { name: /Form Spanish$/ });
+    await text
+      .getByRole('button', { name: /Form Configuration Spanish$/ })
+      .click();
+    const editor = text.getByRole('textbox', {
+      name: /Form Configuration Spanish$/,
+    });
     await expect(editor).toBeFocused();
     // The questions are translated in their own rows, not typed here.
     await expect(editor.locator('[data-field-question]')).toHaveText([
@@ -209,7 +216,7 @@ test.describe('the translation table, for text that differs between languages', 
     ).toHaveText('Your age?');
 
     // The age question is now used in Spanish, and is typed in its row.
-    const age = row(form, 'Form › age › Question');
+    const age = row(form, 'Form Configuration › age › Question');
     await age.getByRole('button', { name: /Question Spanish$/ }).click();
     await expect(
       age.getByRole('textbox', { name: /Question Spanish$/ }),
@@ -248,11 +255,18 @@ test.describe('the translation table, for text that differs between languages', 
       await page.setViewportSize(viewport);
       await seed(protocolWithSpanishForm());
       const table = await openTable(page);
-      const text = row(stageRows(table, /^Stage 1 · About you/), 'Form');
+      const text = row(
+        stageRows(table, /^Stage 1 · About you/),
+        'Form Configuration',
+      );
       const cell = text.getByRole('cell').nth(1);
 
-      await text.getByRole('button', { name: /Form Spanish$/ }).click();
-      const editor = text.getByRole('textbox', { name: /Form Spanish$/ });
+      await text
+        .getByRole('button', { name: /Form Configuration Spanish$/ })
+        .click();
+      const editor = text.getByRole('textbox', {
+        name: /Form Configuration Spanish$/,
+      });
       await expect(editor).toBeFocused();
       const questions = editor.locator('[data-field-question]');
       await questions.first().hover();
@@ -292,16 +306,25 @@ test.describe('the translation table, for text that differs between languages', 
   }) => {
     await seed(protocolWithFormLogic());
     const table = await openTable(page);
-    const text = row(stageRows(table, /^Stage 1 · About you/), 'Form');
+    const text = row(
+      stageRows(table, /^Stage 1 · About you/),
+      'Form Configuration',
+    );
 
-    await text.getByRole('button', { name: /Form English$/ }).click();
+    await text
+      .getByRole('button', { name: /Form Configuration English$/ })
+      .click();
     await expect(
-      text.getByRole('textbox', { name: /Form English$/ }),
+      text.getByRole('textbox', { name: /Form Configuration English$/ }),
     ).toBeFocused();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('ControlOrMeta+c');
-    await text.getByRole('button', { name: /Form Spanish$/ }).click();
-    const spanish = text.getByRole('textbox', { name: /Form Spanish$/ });
+    await text
+      .getByRole('button', { name: /Form Configuration Spanish$/ })
+      .click();
+    const spanish = text.getByRole('textbox', {
+      name: /Form Configuration Spanish$/,
+    });
     await expect(spanish).toBeFocused();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('ControlOrMeta+v');
@@ -329,9 +352,16 @@ test.describe('the translation table, for text that differs between languages', 
   }) => {
     await seed(protocolWithSpanishForm());
     const table = await openTable(page);
-    const text = row(stageRows(table, /^Stage 1 · About you/), 'Form');
-    await text.getByRole('button', { name: /Form English$/ }).click();
-    const editor = text.getByRole('textbox', { name: /Form English$/ });
+    const text = row(
+      stageRows(table, /^Stage 1 · About you/),
+      'Form Configuration',
+    );
+    await text
+      .getByRole('button', { name: /Form Configuration English$/ })
+      .click();
+    const editor = text.getByRole('textbox', {
+      name: /Form Configuration English$/,
+    });
     await expect(editor).toBeFocused();
     // The text ends with a field, whose question and hint are hidden here.
     await page.keyboard.press('Control+End');
@@ -379,9 +409,16 @@ test.describe('the translation table, for text that differs between languages', 
   }) => {
     await seed(protocolWithSpanishForm());
     const table = await openTable(page);
-    const text = row(stageRows(table, /^Stage 1 · About you/), 'Form');
-    await text.getByRole('button', { name: /Form English$/ }).click();
-    const editor = text.getByRole('textbox', { name: /Form English$/ });
+    const text = row(
+      stageRows(table, /^Stage 1 · About you/),
+      'Form Configuration',
+    );
+    await text
+      .getByRole('button', { name: /Form Configuration English$/ })
+      .click();
+    const editor = text.getByRole('textbox', {
+      name: /Form Configuration English$/,
+    });
     await expect(editor).toBeFocused();
     // The caret at the end of the paragraph under the heading.
     const paragraph = editor.getByText('Tell us.', { exact: true });
@@ -535,7 +572,7 @@ test.describe('the translation table, for the codebook', () => {
     const table = await openTable(page);
     const rows = stageRows(table, /^Codebook · Person · node type$/);
     const label = rows.getByRole('row').filter({
-      has: page.getByRole('rowheader', { name: /^Label/ }),
+      has: page.getByRole('rowheader', { name: /^label/ }),
     });
     await expect(label).toHaveCount(1);
     // Network Canvas's wording, which shows "Node" and the node's
@@ -562,7 +599,7 @@ test.describe('the translation table, for the codebook', () => {
     const table = await openTable(page);
     const rows = stageRows(table, /^Codebook · Person · node type$/);
     const label = rows.getByRole('row').filter({
-      has: page.getByRole('rowheader', { name: /^Label/ }),
+      has: page.getByRole('rowheader', { name: /^label/ }),
     });
     await expect(label).toHaveCount(1);
     await expect(label.getByRole('cell').first()).toContainText('⭐');

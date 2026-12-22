@@ -4,9 +4,7 @@
     "skewedTowardCenter": false
   },
   "id": "id-1",
-  "label": {
-    "en-US": "Who asks whom for advice"
-  },
+  "label": "Who asks whom for advice",
   "layout": "id-2",
   "prompts": [
     {

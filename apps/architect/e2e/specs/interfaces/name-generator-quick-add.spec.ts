@@ -18,7 +18,7 @@ test('creates a valid NameGeneratorQuickAdd stage from scratch', async ({
   await editor.createNew('NameGeneratorQuickAdd');
   await editor.setStageName('Quickly Add Friends');
 
-  // Same shared subject picker as NameGenerator ("Node type"); the quick-add
+  // Same shared subject picker as NameGenerator ("Select a node type"); the quick-add
   // section below is disabled until the stage has one, because the attribute
   // it fills in is one of that type's own.
   await selectOrCreateNodeType(architectPage, 'person');

@@ -38,7 +38,7 @@ test('creates a valid EgoForm stage from scratch', async ({
   // An ego form is the one form interface with no subject section: it always
   // collects against the interview's ego, so its form is available from the
   // moment the editor opens. Its text opens the form, then the field.
-  const form = editor.section('Form');
+  const form = editor.section('Form Configuration');
   await formContent(form).click();
   await architectPage.keyboard.type('Thanks for taking part in this study.');
   await addFormField(form, {
@@ -70,7 +70,7 @@ test('a form without a field cannot be saved', async ({
   const editor = new StageEditor(architectPage);
   await editor.createNew('EgoForm');
   await editor.setStageName('About You');
-  const form = editor.section('Form');
+  const form = editor.section('Form Configuration');
 
   // Text alone is not a form.
   await formContent(form).click();
@@ -110,7 +110,7 @@ test('a refused save names the field whose question is missing, and goes to it',
   const editor = new StageEditor(architectPage);
   await editor.createNew('EgoForm');
   await editor.setStageName('About You');
-  const form = editor.section('Form');
+  const form = editor.section('Form Configuration');
 
   await formContent(form).click();
   await architectPage.keyboard.type('Tell us about yourself.');
@@ -156,7 +156,7 @@ test('a field on a new attribute with options is selected by a click on its cont
   const editor = new StageEditor(architectPage);
   await editor.createNew('EgoForm');
   await editor.setStageName('About You');
-  const form = editor.section('Form');
+  const form = editor.section('Form Configuration');
 
   // The protocol has asked the participant nothing yet: the first
   // attribute, of a type with options, is made in the codebook's editor.
@@ -256,7 +256,7 @@ test('a field’s control changes its attribute’s control, and its actions row
   const editor = new StageEditor(architectPage);
   await editor.createNew('EgoForm');
   await editor.setStageName('About You');
-  const form = editor.section('Form');
+  const form = editor.section('Form Configuration');
 
   await formContent(form).click();
   await architectPage.keyboard.type('Tell us about yourself.');

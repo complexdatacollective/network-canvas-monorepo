@@ -1,7 +1,7 @@
 import { expect, type Locator } from '@playwright/test';
 
 // A stage's form is a rich text document (`@codaco/protocol-builder`'s
-// `FormDocumentSection`, "Form"): text, with each field as a block in it.
+// `FormDocumentSection`, "Form Configuration"): text, with each field as a block in it.
 // The toolbar's "Field" button puts a field in at the caret and opens the
 // list of attributes ("Choose an attribute") in a popover at the new field's
 // pill; the new field's question is then typed into the block. Above its
@@ -16,7 +16,7 @@ import { expect, type Locator } from '@playwright/test';
 // the input controls for the attribute's type.
 //
 // The helpers take the enclosing section `Locator`
-// (`editor.section('Form')`), and find a field's settings by their
+// (`editor.section('Form Configuration')`), and find a field's settings by their
 // accessible name.
 
 /** The document's own text box. */

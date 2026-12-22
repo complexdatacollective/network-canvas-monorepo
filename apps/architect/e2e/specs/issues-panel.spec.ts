@@ -45,7 +45,7 @@ test('names the offending field on the first open of the issues panel', async ({
   // #1400 this read "Title", which is not the label at all: the harvest ran,
   // but what it harvested was `startCase('title')`, and that only looks right
   // for the handful of fields whose path start-cases into their own label.
-  await expect(row).toHaveText(/^Rich Text - /);
+  await expect(row).toHaveText(/^Create or edit content - /);
 });
 
 /**
@@ -117,7 +117,7 @@ test('names a list field, and links to something that is on the page', async ({
   const row = architectPage.getByTestId('issue').first();
   await expect(row).toBeVisible();
   // The field's own label — not "prompts", which is the form store's key.
-  await expect(row).toHaveText(/^Prompts - /);
+  await expect(row).toHaveText(/^Create or edit prompts for this stage - /);
 
   const href = await row.getByRole('link').getAttribute('href');
   expect(href).toBeTruthy();
@@ -151,7 +151,7 @@ test('drops a refusal as soon as the researcher answers it', async ({
   await expect(architectPage.getByTestId('issue')).toHaveCount(1);
   await architectPage.keyboard.press('Escape');
 
-  await addPrompt(editor.section('Prompt collection'), async () => {
+  await addPrompt(editor.section('Prompts'), async () => {
     await editor.fillRichText(
       'Prompt text',
       'Please name someone you talk to.',
@@ -162,7 +162,7 @@ test('drops a refusal as soon as the researcher answers it', async ({
   // than retried away.
   await expect(
     architectPage
-      .getByRole('list', { name: 'Prompts' })
+      .getByRole('list', { name: 'Create or edit prompts for this stage' })
       .getByText('Please name someone you talk to.'),
   ).toBeVisible();
 

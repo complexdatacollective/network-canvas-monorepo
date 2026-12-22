@@ -44,7 +44,7 @@ export async function selectOrCreateQuickAddVariable(
   const required = editor
     .section('Quick add configuration')
     .getByRole('region', { name: 'Validation', exact: true })
-    .getByRole('checkbox', { name: 'Required answer', exact: true });
+    .getByRole('checkbox', { name: 'Required', exact: true });
   // The attribute that this stage has just created requires an answer, so the
   // rule starts checked; one click clears it. Asserted rather than assumed,
   // because a click on an unchecked rule would add the rule instead.

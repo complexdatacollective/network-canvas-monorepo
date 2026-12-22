@@ -109,6 +109,8 @@ type ViewControl = {
 const VIEW_CONTROLS: readonly ViewControl[] = [
   { role: 'button', name: /^return to start screen$/i },
   { role: 'button', name: /^return to stages$/i },
+  // The Issues panel lists what is wrong, and leads to it.
+  { role: 'button', name: /^issues \(\d+\)$/i },
   { role: 'button', name: /^open menu$/i },
   { role: 'combobox', name: /^interface language:/i },
   // Feedback about the app goes to the team; it writes nothing here.
@@ -138,10 +140,10 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
   { role: 'button', name: /^preview$/i },
   {
     role: 'button',
-    name: /^(all|image|video|audio|network|geojson|api key)$/i,
+    name: /^(all|image|video|audio|network data|map layer|api key)$/i,
   },
-  { role: 'button', name: /^preview ./i },
-  { role: 'button', name: /^download ./i },
+  // Opens a resource's menu, whose Preview and Download only read.
+  { role: 'button', name: /^actions for ./i },
   { role: 'button', name: /^go back$/i },
   {
     role: 'button',

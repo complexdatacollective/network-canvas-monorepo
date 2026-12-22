@@ -6,9 +6,7 @@
     "en": "# Interview Finished\n\nThank you for participating!"
   },
   "id": "id-1",
-  "label": {
-    "en": "Not eligible"
-  },
+  "label": "Not eligible",
   "mode": "confirmation",
   "outcome": "ineligible",
   "type": "FinishSession"

@@ -255,7 +255,7 @@ function protocolWithDynamicAttribute(): CurrentProtocol {
       stage.id === INFO_STAGE_ID && stage.type === 'Information'
         ? {
             ...stage,
-            label: { en: 'Welcome', es: 'Bienvenida' },
+            label: 'Welcome',
             content: { en: `You seem {${wording}} today.`, es: 'Hola.' },
           }
         : stage,
@@ -276,7 +276,7 @@ export function protocolWithSpanishForm(): CurrentProtocol {
       stage.id === EGO_FORM_STAGE_ID && stage.type === 'EgoForm'
         ? {
             ...stage,
-            label: { en: 'About you', es: 'Sobre ti' },
+            label: 'About you',
             form: {
               content: {
                 ...stage.form.content,

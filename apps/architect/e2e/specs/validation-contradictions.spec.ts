@@ -72,7 +72,7 @@ async function egoFormWithAgeField(architectPage: Page): Promise<StageEditor> {
   const editor = new StageEditor(architectPage);
   await editor.createNew('EgoForm');
   await editor.setStageName('About You');
-  await addFormField(editor.section('Form'), {
+  await addFormField(editor.section('Form Configuration'), {
     variableName: 'age',
     promptText: 'How old are you?',
     inputControl: 'Number Input',
@@ -88,7 +88,7 @@ async function egoFormWithAgeField(architectPage: Page): Promise<StageEditor> {
  * the field is added first, which creates the attribute.
  */
 async function openAgeRules(editor: StageEditor) {
-  const section = editor.section('Form');
+  const section = editor.section('Form Configuration');
   const settings = await openFieldSettings(section, 'How old are you?');
   return { settings, rules: await validationSection(settings) };
 }
@@ -151,7 +151,7 @@ test('the field editor blocks an inverted min/max validation pair', async ({
   await maxValue.press('Tab');
   await expect(rules.getByText(INVERTED_BOUNDS).first()).toBeHidden();
 
-  await closeFieldSettings(editor.section('Form'), settings);
+  await closeFieldSettings(editor.section('Form Configuration'), settings);
 
   await editor.expectNoIssues();
   await editor.save();
@@ -222,7 +222,7 @@ test('the field editor refuses to save an uncorrected min/max pair', async ({
   // that closed and a save that succeeded with the offending rule gone
   // without a word, but a rule that never landed while the pair it would make
   // is on screen saying why.
-  await closeFieldSettings(editor.section('Form'), settings);
+  await closeFieldSettings(editor.section('Form Configuration'), settings);
   await editor.save();
 
   const validation = ageValidation(
@@ -250,7 +250,7 @@ test('the option editor rejects canonically equivalent labels', async ({
   // field that collects it. Each option is written to the stage's draft once
   // it has a label and a value, and one that the options refuse is kept on
   // the screen and not written.
-  const form = new StageEditor(architectPage).section('Form');
+  const form = new StageEditor(architectPage).section('Form Configuration');
   const settings = await openFieldSettings(form, 'Your mood?');
   const values = settings.getByRole('region', { name: 'Options', exact: true });
 

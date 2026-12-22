@@ -164,6 +164,9 @@ test('surfaces a form+bin variable role conflict in the timeline alert and Stage
   await seed(conflictProtocol());
   await gotoProtocol(architectPage);
 
+  // The note is in the Issues panel of the toolbar.
+  await architectPage.getByRole('button', { name: /^Issues \(\d+\)$/ }).click();
+
   // VariableRoleConflictsAlert.tsx: singular title text for exactly one
   // conflict (our fixture has only one: sharedVar).
   await expect(
@@ -177,6 +180,7 @@ test('surfaces a form+bin variable role conflict in the timeline alert and Stage
   // (describeHits joins each side's stage labels — "collected by a form in
   // Person Details; written without validation in Contact Category").
   const conflictItem = architectPage
+    .getByRole('dialog')
     .locator('li')
     .filter({ hasText: 'sharedVar' });
   await expect(conflictItem).toHaveCount(1);
@@ -217,7 +221,7 @@ test("lists the other class's variable in each writer's picker as not available,
   // and the unrelated cleanVar on offer.
   await timeline.openStage('Person Details');
   const settings = await openFieldSettings(
-    editor.section('Form'),
+    editor.section('Form Configuration'),
     'Shared field prompt',
   );
   const attributeField = settings.locator('[data-field-name$="-attribute"]');

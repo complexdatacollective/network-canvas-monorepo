@@ -99,9 +99,9 @@ export class StageEditor {
 
   /**
    * A rich text field's editor, by its accessible name. The default is an
-   * Information stage's page: the "Rich Text" field of its "Content" section.
+   * Information stage's page: the "Create or edit content" field of its "Configure content" section.
    */
-  richText(name = 'Rich Text'): Locator {
+  richText(name = 'Create or edit content'): Locator {
     return this.page.getByRole('textbox', { name });
   }
 

@@ -125,7 +125,7 @@ test('a quick-add validation change is an unsaved stage change that Cancel throw
     .section('Quick add configuration')
     .getByRole('region', { name: 'Validation', exact: true });
   const required = rules.getByRole('checkbox', {
-    name: 'Required answer',
+    name: 'Required',
     exact: true,
   });
   await expect(required).toBeChecked();

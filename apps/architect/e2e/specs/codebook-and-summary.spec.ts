@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { testVariableId } from '@codaco/protocol-builder/testing/testId';
 
@@ -533,10 +533,18 @@ test('prints each protocol text in every protocol language', async ({
       .locator(`[lang="${defaultLocale}"]`)
       .getByRole('heading', { name: 'Welcome', exact: true }),
   ).toBeVisible();
-  // The stage's name has no French translation, so the summary says which
+  // Another stage's text has no French translation, so the summary says which
   // language participants using French see it in instead.
+  const untranslated = protocol.stages.find(({ type }) => type === 'Sociogram');
+  if (untranslated === undefined) {
+    throw new Error('Expected the Sociogram stage fixture');
+  }
   await expect(
-    section
+    section.getByText(/^Not translated yet\. Participants see it in .+\.$/),
+  ).toHaveCount(0);
+  await expect(
+    architectPage
+      .locator(`#stage-${untranslated.id}`)
       .getByText(/^Not translated yet\. Participants see it in .+\.$/)
       .first(),
   ).toBeVisible();
@@ -801,9 +809,13 @@ test.describe('the dynamic attributes of a node type', () => {
     await seed(protocolWithCensus());
     const dialog = await editPersonType(page);
     const section = dialog.getByRole('region', { name: 'Dynamic attributes' });
-    await expect(
-      section.getByText('There are no dynamic attributes.'),
-    ).toBeVisible();
+    // Every node type has a label, which is the only one it starts with.
+    const rowsIn = (region: Locator) =>
+      region
+        .getByRole('list', { name: 'Dynamic attributes' })
+        .getByRole('listitem');
+    await expect(rowsIn(section)).toHaveCount(1);
+    await expect(rowsIn(section)).toContainText('label');
 
     await section
       .getByRole('button', { name: 'Create dynamic attribute' })
@@ -823,9 +835,7 @@ test.describe('the dynamic attributes of a node type', () => {
     await expect(create).toBeHidden();
 
     await expect(section.getByText('Greeting', { exact: true })).toBeVisible();
-    await expect(
-      section.getByText('There are no dynamic attributes.'),
-    ).toBeHidden();
+    await expect(rowsIn(section)).toHaveCount(2);
     await dialog.getByRole('button', { name: 'Save entity' }).click();
     await expect(dialog).toBeHidden();
 
@@ -848,9 +858,8 @@ test.describe('the dynamic attributes of a node type', () => {
     const list = again.getByRole('region', { name: 'Dynamic attributes' });
     await expect(list.getByText('Greeting', { exact: true })).toBeVisible();
     await list.getByRole('button', { name: /^Delete/ }).click();
-    await expect(
-      list.getByText('There are no dynamic attributes.'),
-    ).toBeVisible();
+    await expect(rowsIn(list)).toHaveCount(1);
+    await expect(rowsIn(list)).toContainText('label');
     await again.getByRole('button', { name: 'Save entity' }).click();
     const removed = await readProtocolJson(
       page,

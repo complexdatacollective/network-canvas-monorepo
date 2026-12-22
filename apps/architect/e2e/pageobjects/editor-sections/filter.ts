@@ -8,14 +8,14 @@ import {
 
 // Stage-level network filter (sections/Filter.tsx, `Section title="Filter network"`,
 // toggleable, collapsed on a fresh stage). Rendered NESTED inside the
-// "Node setup" section by FilteredNodeType (NodeType.tsx `withFilter`), but
+// "Node configuration" section by FilteredNodeType (NodeType.tsx `withFilter`), but
 // the accessible region name is globally unique on the sample-protocol stage
 // types, so `editor.section('Filter network')` resolves it directly. The rules UI is
 // the shared Query primitive with `type="filter"` — no ego rules here, which
 // is why the specs it accepts are `FilterRuleSpec`. Toggling ON writes
 // nothing; a single-rule filter writes no `join` key.
 //
-// ORDER: the subject (Node setup) must be selected BEFORE configuring the
+// ORDER: the subject (Node configuration) must be selected BEFORE configuring the
 // filter — changing the subject afterwards resets `filter` (and `skipLogic`)
 // via useResetStageOnSubjectChange.
 export async function configureStageFilter(

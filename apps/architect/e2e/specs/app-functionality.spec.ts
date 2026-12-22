@@ -37,7 +37,23 @@ test('separates history controls and returns project subpages to the timeline', 
   await expect(
     pageActions.getByRole('button', { name: 'Return to Start Screen' }),
   ).toBeVisible();
-  await expect(pageActions.getByRole('separator')).toHaveCount(1);
+  // Return is a segment of its own, before the protocol's notes, the preview
+  // and the export.
+  await expect
+    .poll(() =>
+      pageActions
+        .getByRole('group')
+        .evaluateAll((groups) =>
+          groups.map((group) => group.getAttribute('aria-label')),
+        ),
+    )
+    .toEqual([
+      'Navigation actions',
+      'Issues',
+      'Preview actions',
+      'Export actions',
+    ]);
+  await expect(pageActions.getByRole('separator')).toHaveCount(3);
   await expect(
     historyActions.getByRole('button', { name: 'Undo' }),
   ).toBeVisible();

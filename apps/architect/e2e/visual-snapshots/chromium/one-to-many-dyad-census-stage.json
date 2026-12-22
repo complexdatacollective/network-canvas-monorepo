@@ -1,8 +1,6 @@
 {
   "id": "id-1",
-  "label": {
-    "en": "Who Knows This Person?"
-  },
+  "label": "Who Knows This Person?",
   "prompts": [
     {
       "createEdge": "id-2",

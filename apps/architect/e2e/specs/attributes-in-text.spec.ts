@@ -34,7 +34,7 @@ import { TextAttributes } from '../pageobjects/text-attributes.js';
  * editor refuses, and what the protocol stores. Stored text is an ICU
  * message that names each value directly (`ego_<attribute id>`, `now`).
  */
-const PAGE_TEXT = 'Rich Text';
+const PAGE_TEXT = 'Create or edit content';
 
 /** The name stored text uses for one of the participant's attributes. */
 const egoName = (variableId: string) =>
@@ -185,14 +185,16 @@ test.describe('text that names a value that does not exist', () => {
     // The stage's outline already says which section has the problem.
     const section = editor
       .outline()
-      .getByRole('button', { name: /^Content Has a problem/ });
+      .getByRole('button', { name: /^Configure content Has a problem/ });
     await expect(section).toBeVisible();
 
     // Edited, the stage will not save.
     await attributes.focusEnd(PAGE_TEXT);
     await page.keyboard.type('!');
     await page.getByRole('button', { name: 'Finished Editing' }).click();
-    const summary = page.getByRole('alert').filter({ hasText: 'Content:' });
+    const summary = page
+      .getByRole('alert')
+      .filter({ hasText: 'Configure content:' });
     await expect(summary).toContainText(GHOST_PROBLEM);
     await expect(page).toHaveURL(
       new RegExp(`/protocol/stage/${INFO_STAGE_ID}$`),
@@ -219,7 +221,7 @@ test.describe('text that names a value that does not exist', () => {
     const table = dialog.getByRole('table', {
       name: /^Everything participants see/,
     });
-    const cellName = /^Stage 2 .*\bContent English$/;
+    const cellName = /^Stage 2 .*\bConfigure content English$/;
 
     // Read: the cell shows the name the text recorded.
     const cell = table.getByRole('button', { name: cellName });
@@ -239,7 +241,7 @@ test.describe('text that names a value that does not exist', () => {
     await page.keyboard.press('End');
     await page.keyboard.type(' there');
     await table
-      .getByRole('button', { name: /^Stage 2 .*Stage name English$/ })
+      .getByRole('button', { name: /^Stage 3 .*Configure content English$/ })
       .click();
     await expect(table.getByRole('button', { name: cellName })).toHaveAttribute(
       'aria-invalid',

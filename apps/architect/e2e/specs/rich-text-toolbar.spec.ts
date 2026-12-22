@@ -8,7 +8,7 @@ import { StageEditor } from '../pageobjects/stage-editor.js';
 
 // The toolbar of a rich text field: the controls above the text that format
 // it and insert media. Exercised on an Information stage's page, whose
-// "Content" section holds the one rich text field that has all of them.
+// "Configure content" section holds the one rich text field that has all of them.
 
 test('shows each text style in the list of them as it is set in the text', async ({
   architectPage,
@@ -21,7 +21,7 @@ test('shows each text style in the list of them as it is set in the text', async
   const editor = new StageEditor(architectPage);
   await editor.richText().locator('p', { hasText: 'Bye.' }).click();
   await editor
-    .section('Content')
+    .section('Configure content')
     .getByRole('button', { name: /^Text style:\s*Paragraph$/ })
     .click();
   const fontSize = (name: string) =>
@@ -36,7 +36,7 @@ test('shows each text style in the list of them as it is set in the text', async
   expect(heading).toBeGreaterThan(paragraph);
   // The list's own button is not a sample: it is set as the toolbar is.
   const trigger = await editor
-    .section('Content')
+    .section('Configure content')
     .getByRole('button', { name: /^Text style:/ })
     .evaluate((element) =>
       Number.parseFloat(getComputedStyle(element).fontSize),
@@ -59,7 +59,7 @@ for (const width of [1280, 1024, 820, 640, 480]) {
     );
     const editor = new StageEditor(architectPage);
     await expect(editor.richText()).toBeEditable();
-    const toolbar = editor.section('Content').getByRole('toolbar');
+    const toolbar = editor.section('Configure content').getByRole('toolbar');
     await expect(
       toolbar.getByRole('button', { name: 'Insert video', exact: true }),
     ).toBeVisible();

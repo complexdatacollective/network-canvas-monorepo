@@ -1,8 +1,6 @@
 {
   "id": "id-1",
-  "label": {
-    "en": "Do They Know Each Other?"
-  },
+  "label": "Do They Know Each Other?",
   "prompts": [
     {
       "createEdge": "id-2",

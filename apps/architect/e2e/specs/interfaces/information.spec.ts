@@ -21,7 +21,7 @@ import { StageEditor } from '../../pageobjects/stage-editor.js';
 // The page is ONE rich text: a heading is a heading in it, and each image,
 // audio recording or video is a block in it, saved as a markdown image whose
 // address names a protocol resource (`![alt](asset:<id>?size=medium)`). The
-// page's editor is the "Rich Text" field of the "Content" section
+// page's editor is the "Create or edit content" field of the "Configure content" section
 // (`StageEditor.richText()`); the toolbar above it formats the text and
 // inserts media, and has a spec of its own (`rich-text-toolbar.spec.ts`).
 
@@ -75,7 +75,7 @@ test('places an image in the text from the toolbar, with its settings', async ({
   await writeHeadingAndText(editor.richText(), 'Welcome', 'Look at this.');
 
   await editor
-    .section('Content')
+    .section('Configure content')
     .getByRole('button', { name: 'Insert image', exact: true })
     .click();
   // The browser is titled for the kind the field accepts, and each stored

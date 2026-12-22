@@ -63,7 +63,7 @@ test('edits the finish stage a new protocol starts with', async ({
   }
   expect(stage).toMatchObject({
     id: seeded.id,
-    label: { en: 'Not eligible' },
+    label: 'Not eligible',
     mode: 'confirmation',
     // The text was a heading, and typing over it keeps it one.
     content: { en: '# This study is not looking for more people like you.' },
