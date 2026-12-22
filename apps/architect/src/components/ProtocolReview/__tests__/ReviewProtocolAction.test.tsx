@@ -4,6 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { STAGE_LABEL_MAX_LENGTH } from '@codaco/protocol-validation';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import {
   setProtocolDefaultLocale,
@@ -961,6 +962,47 @@ describe('one problem at a time, in the panel', () => {
     expect(findingOf(store, 'prompt').status).toBe('fixed');
     // Back at the top, where the notice says it was fixed and offers Undo.
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+  });
+
+  it('lets the researcher change a suggested stage name, and refuses one that is not valid', async () => {
+    await reviewed(store);
+    renderToolbar(store);
+    const nameNow = () =>
+      store.getState().activeProtocol.present?.stages[0]?.label;
+    const before = nameNow();
+    const dialog = await openProblemFromList('The welcome title is unclear');
+    const fixWith = async (name: string) => {
+      const field = within(dialog).getByRole('textbox', {
+        name: 'After the fix',
+      });
+      await userEvent.clear(field);
+      if (name !== '') {
+        await userEvent.click(field);
+        await userEvent.paste(name);
+      }
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Fix for me' }),
+      );
+    };
+    const refusal =
+      'Your changes would leave the protocol invalid. Change them, or use the suggestion.';
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
+    expect(
+      within(dialog).getByRole('textbox', { name: 'After the fix' }),
+    ).toHaveValue('Welcome to our study');
+
+    await fixWith('');
+    expect(await within(dialog).findByText(refusal)).toBeVisible();
+    expect(nameNow()).toBe(before);
+
+    await fixWith('x'.repeat(STAGE_LABEL_MAX_LENGTH + 1));
+    expect(await within(dialog).findByText(refusal)).toBeVisible();
+    expect(nameNow()).toBe(before);
+
+    await fixWith("Welcome, it's {you}");
+    await waitFor(() => expect(nameNow()).toBe("Welcome, it's {you}"));
+    expect(findingOf(store, 'title').status).toBe('fixed');
   });
 
   it('puts the suggestion back when asked, and makes the fix as suggested', async () => {

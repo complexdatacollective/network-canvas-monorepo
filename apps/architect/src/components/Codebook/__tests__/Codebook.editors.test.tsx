@@ -53,7 +53,7 @@ const typeNames = (
 
 describe('the codebook’s editors', () => {
   it.each([
-    ['node', 'Create node type', 'Create new', 'Node type name'],
+    ['node', 'Create node type', 'Create new node type', 'Node type name'],
     ['edge', 'Create edge type', 'Create new edge type', 'Edge type name'],
   ] as const)(
     'creates a %s type in the shared editor',
@@ -85,7 +85,7 @@ describe('the codebook’s editors', () => {
 
     await user.click(screen.getByRole('button', { name: 'Create node type' }));
     const dialog = await screen.findByRole('dialog', {
-      name: 'Create new',
+      name: 'Create new node type',
     });
     expect(hasOpenNestedEditor()).toBe(true);
     await user.type(
@@ -116,7 +116,7 @@ describe('the codebook’s editors', () => {
     });
 
     const dialog = await screen.findByRole('dialog', {
-      name: 'Edit',
+      name: 'Edit this node type',
     });
     expect(
       within(dialog).getByRole('textbox', { name: 'Node type name' }),
@@ -135,7 +135,7 @@ describe('the codebook’s editors', () => {
     );
 
     const dialog = await screen.findByRole('dialog', {
-      name: 'Edit',
+      name: 'Edit this node type',
     });
     const name = within(dialog).getByRole('textbox', {
       name: 'Node type name',
@@ -223,7 +223,7 @@ describe('the codebook’s editors', () => {
     await user.click(
       screen.getByRole('button', { name: 'Edit the label of person' }),
     );
-    await screen.findByRole('dialog', { name: 'Edit' });
+    await screen.findByRole('dialog', { name: 'Edit this node type' });
     const dialog = await screen.findByRole('dialog', {
       name: 'Edit this dynamic attribute',
     });

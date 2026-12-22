@@ -26,7 +26,6 @@ import {
   findDynamicValueProblems,
   type LocaleTag,
   type LocalizedString,
-  STAGE_LABEL_TOO_LONG,
   type TextOwnerPath,
 } from '@codaco/protocol-validation';
 import { valueAtPath } from '@codaco/shared-consts';
@@ -84,13 +83,6 @@ const messages = defineMessages({
     description:
       'Shown in a cell of the translation table holding the label of one of an attribute’s answer options (including the two answers of a yes-or-no attribute), when participants reading the cell’s language would see the same label for another option of the same attribute, either because it is written the same or because one of them has no translation and shows another language’s text instead. language is the cell’s language.',
   },
-  stageLabelTooLong: {
-    id: 'architect.localization.translationTable.stageLabelTooLong',
-    defaultMessage:
-      'A stage name can be at most {max, number} characters long. Shorten this one.',
-    description:
-      'Shown in a cell of the translation table holding a stage’s name when the name is longer than a stage name may be. max is the most characters it may have.',
-  },
   interfaceTextWithoutDefaultLanguage: {
     id: 'architect.localization.translationTable.interfaceTextWithoutDefaultLanguage',
     defaultMessage:
@@ -121,22 +113,6 @@ const ruleMessages = {
   interfaceTextWithoutDefaultLanguage:
     messages.interfaceTextWithoutDefaultLanguage,
 } satisfies Record<FieldTextRule, unknown>;
-
-/**
- * What a cell says about a rule its field's own declaration names, in
- * Architect's words, where it has words of its own for one: the length a
- * stage's name may be (`STAGE_LABEL_TOO_LONG`).
- */
-const declaredRuleMessage = (issue: object, intl: IntlShape) => {
-  const params: unknown = Reflect.get(issue, 'params');
-  if (typeof params !== 'object' || params === null) return undefined;
-  const max: unknown = Reflect.get(params, 'max');
-  // The limit is the one the declaration refused the name by, as it says so.
-  return Reflect.get(params, 'rule') === STAGE_LABEL_TOO_LONG &&
-    typeof max === 'number'
-    ? intl.formatMessage(messages.stageLabelTooLong, { max })
-    : undefined;
-};
 
 /** What a cell says about a rule of the protocol it has no words of its own for. */
 export const describeUnusableText = (intl: IntlShape, details: string) =>
@@ -317,10 +293,7 @@ const cellValidation =
                 ({ path: at }) => at.length === 0 || at[0] === locale,
               );
           if (issue !== undefined) {
-            fail(
-              declaredRuleMessage(issue, intl) ??
-                describeUnusableText(intl, issue.message),
-            );
+            fail(describeUnusableText(intl, issue.message));
             return;
           }
           // Checked against the conditions and uses of functions as the

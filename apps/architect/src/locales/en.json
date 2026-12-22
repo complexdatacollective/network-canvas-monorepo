@@ -1895,10 +1895,6 @@
     "defaultMessage": "Shown in {language}*",
     "description": "Tag in an empty cell of the translation table, under the wording participants see instead of the missing translation, when they may see another language instead. The asterisk refers to a note below the table explaining that the participant’s browser can list a language that has a translation. language is the language of the wording shown."
   },
-  "architect.localization.translationTable.stageLabelTooLong": {
-    "defaultMessage": "A stage name can be at most {max, number} characters long. Shorten this one.",
-    "description": "Shown in a cell of the translation table holding a stage’s name when the name is longer than a stage name may be. max is the most characters it may have."
-  },
   "architect.localization.translationTable.textColumn": {
     "defaultMessage": "Location",
     "description": "Heading of the first column of the translation table, which names each localized string by where it is in the protocol."

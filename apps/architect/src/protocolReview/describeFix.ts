@@ -4,6 +4,7 @@ import {
   collectLocalizedStrings,
   type CurrentProtocol,
   escapeMessageText,
+  isBlankText,
   messageText,
 } from '@codaco/protocol-validation';
 import { codebookHref } from '~/components/Codebook/codebookLinks';
@@ -49,12 +50,14 @@ type FixEditCommon = {
 };
 
 /**
- * A text, or a number setting: `setting` is its key, such as `maxSelected`,
- * and `owner` the attribute or stage it belongs to.
+ * A text; a stage's name, which is one plain string and not translated; or a
+ * number setting: `setting` is its key, such as `maxSelected`, and `owner`
+ * the attribute or stage it belongs to.
  */
 export type FixTextEdit = FixEditCommon &
   (
     | { kind: 'text' }
+    | { kind: 'stageName' }
     | { kind: 'number'; setting: string; owner: string | null }
   );
 
@@ -152,6 +155,9 @@ const PLAIN_TEXT: TextShape = {
   textPath: null,
 };
 
+const isStageNamePath = (segments: readonly string[]) =>
+  segments.length === 3 && segments[0] === 'stages' && segments[2] === 'label';
+
 const parsed = (value: string | null): unknown => {
   if (value === null) return undefined;
   try {
@@ -227,6 +233,24 @@ const describeSet = (
   }
 
   if (typeof after !== 'string') return [];
+  if (isStageNamePath(segments)) {
+    return [
+      {
+        path: operation.path,
+        now:
+          target.found && typeof target.value === 'string'
+            ? target.value
+            : null,
+        after,
+        locale: null,
+        otherTranslations: [],
+        ...PLAIN_TEXT,
+        singleLine: true,
+        kind: 'stageName',
+        editable: true,
+      },
+    ];
+  }
   const last = segments.at(-1) ?? '';
   const parent = readPath(protocol, segments.slice(0, -1));
   const isTranslation =
@@ -275,6 +299,10 @@ const describeSetSafely = (
 
 const editedValue = (edit: FixTextEdit, input: string): unknown => {
   if (edit.kind === 'text') return escapeMessageText(input);
+  // The rest of a name's rules (its length, and that it is one line) are the
+  // schema's, which the edited protocol is checked against. The schema lets a
+  // finish stage's name be empty, but a fix that renames a stage names it.
+  if (edit.kind === 'stageName') return isBlankText(input) ? undefined : input;
   const number = Number(input);
   return input.trim() !== '' && Number.isFinite(number) ? number : undefined;
 };
@@ -282,7 +310,7 @@ const editedValue = (edit: FixTextEdit, input: string): unknown => {
 /**
  * A fix's operations with the researcher's own values, keyed by edit path,
  * in place of the suggested ones. Null when a value cannot be written, such
- * as a number field that does not hold a number, or when a placeholder
+ * as a number field that does not hold a number or a blank stage name, or when a placeholder
  * (`writesPlaceholder`) is still left to replace.
  */
 export const applyFixEdits = (
@@ -333,7 +361,7 @@ export const placeholdersReplaceable = (
 ): boolean => {
   const replaced = Object.fromEntries(
     describeFixTextEdits(protocol, operations)
-      .filter((edit) => edit.editable && edit.kind === 'text')
+      .filter((edit) => edit.editable && edit.kind !== 'number')
       .map((edit) => [edit.path, 'text']),
   );
   const result = applyFixEdits(protocol, operations, replaced);

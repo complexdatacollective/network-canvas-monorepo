@@ -361,7 +361,7 @@ const AfterFixBox = ({
 };
 
 const editIsValid = (edit: FixTextEdit, value: string) =>
-  edit.kind === 'text' ||
+  edit.kind !== 'number' ||
   (value.trim() !== '' && Number.isFinite(Number(value)));
 
 type Refusal = {

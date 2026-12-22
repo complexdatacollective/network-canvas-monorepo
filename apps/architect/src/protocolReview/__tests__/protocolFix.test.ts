@@ -6,6 +6,7 @@ import {
 } from '@codaco/protocol-builder/testing/testId';
 import {
   type CurrentProtocol,
+  STAGE_LABEL_MAX_LENGTH,
   validateProtocol,
 } from '@codaco/protocol-validation';
 
@@ -699,6 +700,50 @@ describe('applyFixEdits', () => {
     ).toBeNull();
   });
 
+  describe('of a stage’s name', () => {
+    const path = `/stages/${WELCOME_STAGE_ID}/label`;
+    const renamed = (name: string) =>
+      applyFixEdits(makeProtocol(), [op('set', path, 'Hi there')], {
+        [path]: name,
+      });
+    const savedAs = async (name: string) => {
+      const operations = renamed(name);
+      if (operations === null) throw new Error('The name was not written');
+      const edit = await editProtocol(makeProtocol(), operations);
+      return edit.ok ? edit.protocol.stages[0]?.label : edit.reason;
+    };
+
+    it('writes one plain string, with braces and apostrophes as typed', async () => {
+      const name = "It's {everyone}";
+      expect(renamed(name)).toEqual([op('set', path, name)]);
+      expect(await savedAs(name)).toBe(name);
+    });
+
+    it.each(['', '   '])('refuses the blank name "%s"', (name) => {
+      expect(renamed(name)).toBeNull();
+    });
+
+    it('refuses a blank name for a finish stage, which may be stored without one', () => {
+      const finish = `/stages/${FINISH_STAGE_ID}/label`;
+      expect(
+        applyFixEdits(makeProtocol(), [op('set', finish, 'The end')], {
+          [finish]: '',
+        }),
+      ).toBeNull();
+    });
+
+    it('refuses a name with a line break', async () => {
+      expect(await savedAs('Hi there')).toBe('Hi there');
+      expect(await savedAs('Hi\nthere')).toBe('invalid');
+    });
+
+    it('refuses a name longer than a stage name may be', async () => {
+      const longest = 'x'.repeat(STAGE_LABEL_MAX_LENGTH);
+      expect(await savedAs(longest)).toBe(longest);
+      expect(await savedAs(`${longest}x`)).toBe('invalid');
+    });
+  });
+
   it('leaves a text the researcher cannot change here as suggested', () => {
     const protocol = makeProtocol();
     const operations = [op('set', `/codebook/node/${PERSON}/name`, 'Friend')];
@@ -786,6 +831,27 @@ describe('describeFixTextEdits', () => {
         textPath: null,
         kind: 'text',
         editable: false,
+      },
+    ]);
+  });
+
+  it('gives a stage’s name as one line of plain text in no language', () => {
+    const protocol = makeProtocol();
+    const path = `/stages/${WELCOME_STAGE_ID}/label`;
+    expect(
+      describeFixTextEdits(protocol, [op('set', path, "It''s '{'here'}'")]),
+    ).toEqual([
+      {
+        path,
+        now: protocol.stages[0]?.label,
+        after: "It''s '{'here'}'",
+        locale: null,
+        otherTranslations: [],
+        markdown: false,
+        singleLine: true,
+        textPath: null,
+        kind: 'stageName',
+        editable: true,
       },
     ]);
   });
