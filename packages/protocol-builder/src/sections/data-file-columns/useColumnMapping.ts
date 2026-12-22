@@ -542,17 +542,11 @@ const NEW_ATTRIBUTE_TYPES = [
 ] as const satisfies readonly VariableType[];
 
 /**
- * The most options that a new attribute is created with from a column's
- * values. A column with more different values than this, such as a column of
- * names, is not a list of options that a researcher would edit.
- */
-const MAX_NEW_OPTIONS = 50;
-
-/**
  * The values of the options that a new categorical or ordinal attribute needs
  * in order to store `column`: one for each different value of the column, in
  * the order of the file, each written as an option's value must be.
- * `undefined` when the column's values cannot be options, or are too many.
+ * `undefined` when the column's values cannot be options, or are more than
+ * the reading of the file keeps (`MAX_OPTION_VALUES`).
  */
 export const optionValuesFor = (
   column: DataFileColumn,
@@ -567,12 +561,10 @@ export const optionValuesFor = (
     values.set(String(value), values.get(String(value)) ?? value);
   }
   const options = [...values.values()];
-  return options.length <= MAX_NEW_OPTIONS &&
-    options.every(
-      (value) =>
-        typeof value === 'number' ||
-        CodebookNameSchema.safeParse(value).success,
-    )
+  return options.every(
+    (value) =>
+      typeof value === 'number' || CodebookNameSchema.safeParse(value).success,
+  )
     ? options
     : undefined;
 };
