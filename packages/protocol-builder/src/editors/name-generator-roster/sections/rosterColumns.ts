@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
-import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
+import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { resolveFieldErrorTarget } from '@codaco/fresco-ui/form/utils/focusFirstError';
 import type { MessageRule } from '@codaco/fresco-ui/form/validation/helpers';
@@ -35,18 +35,11 @@ export const DATA_SOURCE = 'dataSource';
 export const COLUMN_MAPPING = 'columnMapping';
 
 const messages = defineMessages({
-  unmappedAttribute: {
-    id: 'protocolBuilder.rosterColumns.unmappedAttribute',
-    defaultMessage:
-      '{attribute} — no column of the data file is mapped to this attribute',
-    description:
-      'Label of the only choice left for a roster setting that refers to an attribute to which no column of the data file is mapped, so the people in the roster have no value for it. attribute is the attribute’s name in the codebook, or its stored ID if the attribute has been deleted; it is the researcher’s own word and is never translated. Used as the label of a checkbox in the roster search settings, which has no place for a separate explanation, so the explanation is part of the label.',
-  },
   unmappedAttributeReason: {
     id: 'protocolBuilder.rosterColumns.unmappedAttributeReason',
     defaultMessage: 'No column of the data file is mapped to this attribute.',
     description:
-      'Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it.',
+      'Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it. Also shown after the name of such an attribute beside its checkbox in the roster search settings.',
   },
   usedByAnotherRow: {
     id: 'protocolBuilder.rosterColumns.usedByAnotherRow',
@@ -317,25 +310,13 @@ export function useColumnOptionGetter(
 }
 
 /**
- * How a roster setting names an attribute to which no column is mapped.
- *
- * The attribute is named by its codebook name while it is in the codebook,
- * and by its stored id once it has been deleted, which is all that is left of
- * it.
- *
- * Takes the reader's own formatter rather than reaching for one, exactly as
- * `missingSortPropertyLabel` does: this is a label the caller renders, and a
- * module-level English formatter here would make the one option a dangling row
- * can still show the one option nobody can read in their own language.
+ * The codebook name and type of an attribute of the stage's node type, by id,
+ * for showing an attribute that a setting holds. A deleted attribute is named
+ * by its id, and has no type.
  */
-const unmappedAttributeLabel = (attribute: string, intl: IntlShape): string =>
-  intl.formatMessage(messages.unmappedAttribute, { attribute });
-
-/**
- * The codebook name of each attribute of the stage's node type, by id, for
- * naming an attribute that a setting holds.
- */
-function useAttributeNameOf(): (variableId: string) => string {
+function useAttributeOf(): (
+  variableId: string,
+) => Readonly<{ name: string; type?: VariableType }> {
   const subject = useStageSubject('node');
   const protocolContext = useProtocolContext();
   return useMemo(() => {
@@ -343,10 +324,15 @@ function useAttributeNameOf(): (variableId: string) => string {
       subject === undefined
         ? undefined
         : variablesForSubject(protocolContext, subject);
-    return (variableId) =>
-      variables !== undefined && Object.hasOwn(variables, variableId)
-        ? (variables[variableId]?.name ?? variableId)
-        : variableId;
+    return (variableId) => {
+      const held =
+        variables !== undefined && Object.hasOwn(variables, variableId)
+          ? variables[variableId]
+          : undefined;
+      return held === undefined
+        ? { name: variableId }
+        : { name: held.name, type: held.type };
+    };
   }, [protocolContext, subject]);
 }
 
@@ -496,7 +482,7 @@ export function useOrphanedColumns(
   );
   const values = useOrphanedColumnNames(named, attributes);
   const liveOrphans = useLiveOrphans(values);
-  const nameOf = useAttributeNameOf();
+  const attributeOf = useAttributeOf();
 
   const dangling = useMemo<readonly DanglingCells[]>(
     () => [danglingCellsOf(fieldName, liveOrphans)],
@@ -509,13 +495,13 @@ export function useOrphanedColumns(
         ? NO_ORPHANS
         : values.map((value) => ({
             value,
-            label: nameOf(value),
+            label: attributeOf(value).name,
             disabled: true,
             unavailableReason: intl.formatMessage(
               messages.unmappedAttributeReason,
             ),
           })),
-    [intl, nameOf, values],
+    [attributeOf, intl, values],
   );
 
   return useMemo(() => ({ options, dangling }), [dangling, options]);
@@ -601,7 +587,7 @@ export function useOrphanedColumnChoices(
   const named = useMemo(() => (Array.isArray(held) ? held : undefined), [held]);
   const values = useOrphanedColumnNames(named, attributes);
   const liveOrphans = useLiveOrphans(values);
-  const nameOf = useAttributeNameOf();
+  const attributeOf = useAttributeOf();
   useFocusAfterVanishing(path, values);
   // The data file's columns arrive without the form changing, so the
   // editor's check of the draft is asked to judge the refusal below again.
@@ -624,9 +610,13 @@ export function useOrphanedColumnChoices(
         ? NO_ORPHANS
         : values.map((value) => ({
             value,
-            label: unmappedAttributeLabel(nameOf(value), intl),
+            label: attributeOf(value).name,
+            type: attributeOf(value).type,
+            unavailableReason: intl.formatMessage(
+              messages.unmappedAttributeReason,
+            ),
           })),
-    [intl, nameOf, values],
+    [attributeOf, intl, values],
   );
 
   return useMemo(() => ({ options, refusal }), [options, refusal]);

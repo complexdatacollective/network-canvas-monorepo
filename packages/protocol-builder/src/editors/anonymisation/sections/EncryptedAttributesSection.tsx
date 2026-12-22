@@ -29,6 +29,7 @@ import {
 
 import { documentWithUpdatedVariable } from '../../../codebook/editing.ts';
 import { useCodebookSectionWrite } from '../../../codebook/writes.ts';
+import { VariablePill } from '../../../fields/VariablePill.tsx';
 import { READ_ONLY_MESSAGE } from '../../../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { quotedNameListValue } from '../../../naming/quotedNameList.ts';
@@ -275,7 +276,12 @@ function NodeTypeAttributes({
           // attributes these are.
           label={`Encrypted attributes for ${view.name}`}
           labelHidden
-          options={[...view.options]}
+          // Only text attributes can be encrypted (see `options` below).
+          options={view.options.map(({ value, label }) => ({
+            value,
+            label,
+            content: <VariablePill name={label} kind="text" size="md" />,
+          }))}
           value={[...view.encrypted]}
           disabled={disabled}
           onChange={(next) => onChange(next ?? [])}

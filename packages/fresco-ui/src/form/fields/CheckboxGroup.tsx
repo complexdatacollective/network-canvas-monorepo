@@ -40,6 +40,12 @@ const checkboxGroupComposedVariants = cva({
 type CheckboxOption = {
   value: string | number;
   label: PresentationalText;
+  /**
+   * What is drawn beside the checkbox in place of `label`, for an option that
+   * is more than words, such as a tag with an icon. Its text names the
+   * checkbox, so it says at least what `label` says.
+   */
+  content?: ReactNode;
   disabled?: boolean;
 };
 
@@ -131,6 +137,11 @@ export default function CheckboxGroupField(props: CheckboxGroupProps) {
           // Positional, not the option's value: an option value is whatever
           // the researcher typed, and an element id may not contain whitespace.
           const optionId = `${optionIdPrefix}-${index}`;
+          const labelClassName = cx(
+            controlLabelVariants({ size }),
+            'cursor-[inherit] transition-colors duration-200',
+            isOptionDisabled && 'opacity-50',
+          );
 
           return (
             <label
@@ -158,18 +169,16 @@ export default function CheckboxGroupField(props: CheckboxGroupProps) {
                 }}
                 size={size}
               />
-              <OptionLabel
-                label={option.label}
-                render={
-                  <span
-                    className={cx(
-                      controlLabelVariants({ size }),
-                      'cursor-[inherit] transition-colors duration-200',
-                      isOptionDisabled && 'opacity-50',
-                    )}
-                  />
-                }
-              />
+              {option.content === undefined ? (
+                <OptionLabel
+                  label={option.label}
+                  render={<span className={labelClassName} />}
+                />
+              ) : (
+                <span className={cx(labelClassName, 'min-w-0')}>
+                  {option.content}
+                </span>
+              )}
             </label>
           );
         })}

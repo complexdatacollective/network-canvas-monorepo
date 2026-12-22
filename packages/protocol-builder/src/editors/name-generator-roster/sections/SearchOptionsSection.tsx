@@ -10,6 +10,7 @@ import LikertScaleField from '@codaco/fresco-ui/form/fields/LikertScale';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import Section from '@codaco/fresco-ui/Section';
 
+import { VariablePill } from '../../../fields/VariablePill.tsx';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
 import BuilderSection, {
@@ -315,13 +316,28 @@ export default function SearchOptionsSection() {
   // checked.
   const options = useMemo(
     () => [
-      // An attribute name is whatever the researcher wrote, in no recorded
-      // language: it reads in its own direction.
-      ...(columns.attributes ?? []).map(({ value, label }) => ({
+      ...(columns.attributes ?? []).map(({ value, label, type }) => ({
         value,
-        label: { text: label, dir: 'auto' as const },
+        label,
+        content: <VariablePill name={label} kind={type} size="md" />,
       })),
-      ...orphans.options.map(({ value, label }) => ({ value, label })),
+      ...orphans.options.map(({ value, label, type, unavailableReason }) => ({
+        value,
+        label,
+        content: (
+          <>
+            <VariablePill
+              name={label}
+              kind={type}
+              missing={type === undefined}
+              size="md"
+            />{' '}
+            <span className="text-destructive-ink text-sm">
+              {unavailableReason}
+            </span>
+          </>
+        ),
+      })),
     ],
     [columns.attributes, orphans.options],
   );
