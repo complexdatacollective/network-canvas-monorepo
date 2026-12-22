@@ -40,13 +40,27 @@ describe('the protocol reference', () => {
   // invalid or changes how every person of the type is labelled.
   it('forbids removing or renaming a node type’s Label, and keeps its logic', () => {
     expect(PROTOCOL_REFERENCE).toContain(
-      'Never remove or rename the Label, and never replace one with the other.',
+      'Never remove, rename or replace the Label.',
     );
     expect(PROTOCOL_REFERENCE).toContain(
       "keep its placeholders and its inline logic's select, keys and braces exactly as written",
     );
     expect(PROTOCOL_REFERENCE).toContain(
-      'A new node type gets "label": "default".',
+      'The Label of a new node type shows the attribute that names each person: "label": { "en": "{node_<variable id>}" }.',
+    );
+    // A type stores its own text: the value "default" is no longer valid.
+    expect(PROTOCOL_REFERENCE).not.toContain('"default" (');
+    expect(PROTOCOL_REFERENCE).not.toContain('"label": "default"');
+  });
+
+  // packages/protocol-validation/src/schemas/9/stages/base.ts (stageLabel): a
+  // stage's name is one plain string, which is not translated.
+  it('describes a stage’s label as one plain string', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'Every stage: { "id", "type", "label": "…", ',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'one plain string, the same in every language ("label": "Close friends")',
     );
   });
 
@@ -250,9 +264,9 @@ describe('the protocol reference', () => {
     );
   });
 
-  it('is version 9', () => {
+  it('is version 10', () => {
     expect(PROTOCOL_REFERENCE).toMatch(
-      /^# Protocol reference \(schema 9\), v9\n/u,
+      /^# Protocol reference \(schema 9\), v10\n/u,
     );
   });
 });

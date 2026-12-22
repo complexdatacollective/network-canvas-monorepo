@@ -42,24 +42,20 @@ const defaultLocaleOf = (protocol: Record<string, unknown>): string => {
 
 /**
  * The stages as the researcher sees them in Architect's timeline: numbered
- * from 1, with their label in the default language. Findings refer to stages
- * this way, so the numbering is given rather than left to the model to count.
+ * from 1, with their label. Findings refer to stages this way, so the
+ * numbering is given rather than left to the model to count.
  */
 const stageList = (
   protocol: Record<string, unknown>,
-  defaultLocale: string,
 ): { position: number; id: unknown; type: unknown; label: unknown }[] => {
   const stages = Array.isArray(protocol.stages) ? protocol.stages : [];
   return stages.map((stage: unknown, index) => {
     const record = isRecord(stage) ? stage : {};
-    const label = isRecord(record.label)
-      ? (record.label[defaultLocale] ?? Object.values(record.label)[0] ?? null)
-      : null;
     return {
       position: index + 1,
       id: record.id ?? null,
       type: record.type ?? null,
-      label,
+      label: record.label ?? null,
     };
   });
 };
@@ -83,7 +79,7 @@ ${embed(request.studyContext)}
 </study_details>
 
 <stage_list>
-${embed(stageList(request.protocol, defaultLocale))}
+${embed(stageList(request.protocol))}
 </stage_list>
 
 <protocol>
