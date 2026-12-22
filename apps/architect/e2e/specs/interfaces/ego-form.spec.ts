@@ -12,8 +12,10 @@ import {
   chooseInputControl,
   closeFieldSettings,
   deleteField,
+  dismissNewFieldSettings,
   fieldBlock,
   fieldBlocks,
+  fieldSettings,
   focusFormEnd,
   formContent,
   inputControlOf,
@@ -121,16 +123,14 @@ test('a refused save names the field whose question is missing, and goes to it',
   // A second field, on an attribute of its own, whose question is left out.
   await focusFormEnd(form);
   await form.getByRole('button', { name: 'Field', exact: true }).click();
-  const picker = architectPage.getByRole('dialog', {
-    name: 'Choose an attribute',
-    exact: true,
-  });
-  await picker
+  await architectPage
     .getByRole('combobox', { name: 'Find or create an attribute' })
     .fill('age');
-  await picker.getByRole('option', { name: 'Create “age”' }).click();
-  await picker.getByRole('menuitem', { name: /^Number\b/ }).click();
-  await expect(picker).toBeHidden();
+  await architectPage.getByRole('option', { name: 'Create “age”' }).click();
+  await fieldSettings(form)
+    .getByRole('menuitem', { name: /^Number\b/ })
+    .click();
+  await dismissNewFieldSettings(form, 'age');
   await expect(fieldBlocks(form)).toHaveCount(2);
 
   await architectPage.getByRole('button', { name: 'Finished Editing' }).click();
@@ -188,44 +188,25 @@ test('a field on a new attribute with options is selected by a click on its cont
     list.getByRole('option', { name: 'Checkbox Group', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
   await expect(mood).toHaveAttribute('data-selected', /.*/);
-  await expect(
-    architectPage.getByRole('group', { name: 'Field settings', exact: true }),
-  ).toHaveCount(0);
+  await expect(fieldSettings(form)).toHaveCount(0);
   await architectPage.keyboard.press('Escape');
   await expect(list).toBeHidden();
   expect(await inputControlOf(form, 'How do you feel?')).toBe('Checkbox Group');
 
-  // Tab goes through the field in the order of the page: its settings
-  // button, its delete button, its attribute, its control, then its
-  // settings, and on out of the field. Shift+Tab goes back the same way.
+  // The settings open at the attribute, and Tab moves round them, without
+  // leaving them for the page behind.
   const settings = await openFieldSettings(form, 'How do you feel?');
-  await settings
-    .locator('button:not([tabindex="-1"]), [contenteditable="true"]')
-    .first()
-    .focus();
-  await architectPage.keyboard.press('Shift+Tab');
-  await expect(inputControlTrigger(form, 'How do you feel?')).toBeFocused();
+  const attribute = settings.getByRole('combobox', { name: /^Attribute/ });
+  await expect(attribute).toBeFocused();
   await architectPage.keyboard.press('Shift+Tab');
   await expect(
-    mood.getByRole('button', { name: 'Attribute: mood' }),
-  ).toBeFocused();
-  await architectPage.keyboard.press('Shift+Tab');
-  await expect(
-    mood.getByRole('button', { name: 'Delete field', exact: true }),
-  ).toBeFocused();
-  await architectPage.keyboard.press('Shift+Tab');
-  await expect(
-    mood.getByRole('button', { name: 'Field settings', exact: true }),
-  ).toBeFocused();
-  await settings
-    .getByRole('switch', {
+    settings.getByRole('switch', {
       name: 'Show the question beside the answer',
       exact: true,
-    })
-    .focus();
+    }),
+  ).toBeFocused();
   await architectPage.keyboard.press('Tab');
-  await expect(mood.locator(':focus')).toHaveCount(0);
-  await expect(architectPage.locator(':focus')).toHaveCount(1);
+  await expect(attribute).toBeFocused();
   await closeFieldSettings(form, settings);
 
   await editor.expectNoIssues();
@@ -246,7 +227,7 @@ test('a field on a new attribute with options is selected by a click on its cont
   });
 });
 
-test('a field’s control changes its attribute’s control, and its actions row deletes the field', async ({
+test('a field’s control changes its attribute’s control, and the delete button in its tab deletes the field', async ({
   architectPage,
   seed,
 }) => {
@@ -328,7 +309,7 @@ test('a field’s control changes its attribute’s control, and its actions row
   await expect(settings.locator(':focus')).toHaveCount(1);
   await closeFieldSettings(form, settings);
 
-  // Deleted from its actions row, the field leaves the text and the form.
+  // Deleted from its tab, the field leaves the text and the form.
   await deleteField(form, 'What do your friends call you?');
   await expect(fieldBlocks(form)).toHaveCount(1);
 

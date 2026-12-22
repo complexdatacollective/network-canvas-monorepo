@@ -1,17 +1,17 @@
 import { expect, type Locator } from '@playwright/test';
 
 // A stage's form is a rich text document (`@codaco/protocol-builder`'s
-// `FormDocumentSection`, "Form Configuration"): text, with each field as a block in it.
-// The toolbar's "Field" button puts a field in at the caret and opens the
-// list of attributes ("Choose an attribute") in a popover at the new field's
-// pill; the new field's question is then typed into the block. Above its
-// question each field shows the pill of its attribute, which opens the same
-// list. In the gutter at the end of its line, the field's tab has a "Field
-// settings" button and a "Delete field" button, which show while the pointer
-// is over the field or the field is selected (Escape from its question).
-// Pressing Enter on the selected block presses the settings button, which
-// opens its settings in its shelf: the attribute's options, the settings of
-// its input control and its validation. The input control is chosen on the
+// `FormDocumentSection`, "Form Configuration"): text, with each field
+// as a block in it.
+// The toolbar's "Field" button puts a field in at the caret and opens its
+// settings, with the list of attributes open; the new field's question is
+// typed into the block once the settings are closed. The field's tab, on the
+// top edge of its box, shows its attribute's pill, a "Field settings" button
+// and a "Delete field" button while the pointer is over the field or the
+// field is selected (Escape from its question). Pressing Enter on the
+// selected block presses the settings button, which opens its settings in a
+// popover: its attribute, the attribute's options, the settings of its input
+// control and its validation. The input control is chosen on the
 // field itself: a click on the control drawn in the block opens the list of
 // the input controls for the attribute's type.
 //
@@ -154,17 +154,15 @@ export async function addFormField(
 
   await focusFormEndForField(section);
   await section.getByRole('button', { name: 'Field', exact: true }).click();
-  const picker = page.getByRole('dialog', {
-    name: 'Choose an attribute',
-    exact: true,
-  });
-  await picker
+  // The list of attributes opens over the page, outside the settings.
+  const settings = fieldSettings(section);
+  await page
     .getByRole('combobox', { name: 'Find or create an attribute' })
     .fill(opts.variableName);
-  await picker
+  await page
     .getByRole('option', { name: `Create “${opts.variableName}”` })
     .click();
-  await picker
+  await settings
     .getByRole('menuitem', { name: new RegExp(`^${variableType}\\b`) })
     .click();
   if (opts.author !== undefined) {
@@ -182,9 +180,9 @@ export async function addFormField(
       .click();
     await editor.waitFor({ state: 'detached' });
   }
-  await expect(picker).toBeHidden();
+  await dismissNewFieldSettings(section, opts.variableName);
 
-  // The caret moves into the new block's question once the picker has
+  // The caret moves into the new block's question once the settings have
   // closed; what is typed before then does not reach it.
   await expect(fieldBlocks(section)).toHaveCount(before + 1);
   await expect
@@ -322,6 +320,30 @@ const editorSelectionIsIn = (region: Locator): Promise<boolean> =>
     return element.contains(node);
   });
 
+/** The open settings of a field: a popover over the page. */
+export function fieldSettings(section: Locator): Locator {
+  return section
+    .page()
+    .getByRole('dialog', { name: 'Field settings', exact: true });
+}
+
+/**
+ * Closes the settings of a field just put in, once they show the attribute
+ * `variableName` that was made for it, with Escape. The keyboard then goes
+ * to the field's question.
+ */
+export async function dismissNewFieldSettings(
+  section: Locator,
+  variableName: string,
+): Promise<void> {
+  const settings = fieldSettings(section);
+  const attribute = settings.getByRole('combobox', { name: /^Attribute/ });
+  await expect(attribute).toContainText(variableName);
+  await expect(attribute).toBeFocused();
+  await section.page().keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+}
+
 /**
  * Opens the settings of the field that asks `question`, the way a keyboard
  * user does: in the question's text, Escape selects the block, and Enter on
@@ -334,10 +356,7 @@ export async function openFieldSettings(
   const page = section.page();
   const block = fieldBlock(section, question);
   await selectFieldBlock(block);
-  const settings = page.getByRole('group', {
-    name: 'Field settings',
-    exact: true,
-  });
+  const settings = fieldSettings(section);
   // Selecting the block opens nothing: Enter presses its settings button.
   await expect(
     block.getByRole('button', { name: 'Field settings' }),
@@ -366,9 +385,9 @@ export async function deleteField(
 }
 
 /**
- * Closes a field's settings with Escape pressed in them (on their first
- * control, unless focus is already in them), which gives focus back to the
- * settings button, and then leaves the field: from the text, the Down arrow
+ * Closes a field's settings with Escape pressed on their attribute (in an
+ * option being edited, Escape finishes the option instead), which gives
+ * focus back to the settings button, and then leaves the field: from the text, the Down arrow
  * moves the selection below it.
  *
  * The editor moves a selected block's selection by the Down arrow itself,
@@ -386,16 +405,9 @@ export async function closeFieldSettings(
   const selected = fieldBlocks(section).and(
     section.page().locator('[data-selected]'),
   );
-  if ((await settings.locator(':focus').count()) === 0) {
-    await settings.evaluate((shelf) => {
-      shelf
-        .querySelector<HTMLElement>(
-          'button:not([tabindex="-1"]), input:not([type="hidden"]):not([tabindex="-1"]), select, textarea',
-        )
-        ?.focus();
-    });
-  }
-  await expect(settings.locator(':focus')).toHaveCount(1);
+  const attribute = settings.getByRole('combobox', { name: /^Attribute/ });
+  await attribute.focus();
+  await expect(attribute).toBeFocused();
   await section.page().keyboard.press('Escape');
   await expect(settings).toBeHidden();
   await text.focus();

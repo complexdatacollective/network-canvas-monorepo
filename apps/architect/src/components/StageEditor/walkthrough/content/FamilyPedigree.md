@@ -137,7 +137,7 @@ The choice changes only the words participants read and is not reflected in the 
 
 Switch on **Additional person fields** to ask more about each family member. The participant is shown these questions for every person they add, and also for themselves.
 
-The questions are written as a form: one rich text document in which each question is a **field**. To add a field, choose **Field** in the toolbar. In the list that opens from the new field's **Choose an attribute** label, choose the attribute to which the answers are saved, and then type the question in the field. To change the input control of a field, click the input control. To change the attribute, options and validation of a field, hold the pointer over the field or select it, and then choose the settings button beside its attribute. The form must contain at least one field.
+The questions are written as a form: one rich text document in which each question is a **field**. To add a field, choose **Field** in the toolbar. The settings of the new field open. Choose the attribute to which the answers are saved, press Escape to close the settings, and then type the question in the field. To change the input control of a field, click the input control. To change the attribute, options and validation of a field, hold the pointer over the field or select it, and then choose its settings button. The form must contain at least one field.
 
 Choose **Logic block** in the toolbar to show some questions only in some cases. When the participant saves a person, the answers to any fields that the logic hides are cleared.
 

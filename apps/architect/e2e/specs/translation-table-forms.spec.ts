@@ -196,14 +196,17 @@ test.describe('the translation table, for text that differs between languages', 
     // A click on the mood field selects it, and the new field goes after it.
     await editor.locator('[data-field-question]').last().click();
     await page.getByRole('button', { name: 'Field', exact: true }).click();
-    const picker = page.getByRole('dialog', { name: 'Choose an attribute' });
-    // Only the form's own fields, by their attributes.
-    await expect(picker.getByRole('option')).toHaveCount(3);
+    // Only the form's own fields, by their attributes, in the list that opens
+    // with the settings of the new field.
+    const settings = page.getByRole('dialog', { name: 'Field settings' });
+    await expect(settings).toBeVisible();
+    const list = page.locator('[data-attribute-picker-popup][data-open]');
+    await expect(list.getByRole('option')).toHaveCount(3);
     await expect(
-      picker.getByRole('option', { name: /^first_name/ }),
+      list.getByRole('option', { name: /^first_name/ }),
     ).toHaveAttribute('aria-disabled', 'true');
-    await picker.getByRole('option', { name: /^age/ }).click();
-    await expect(picker).toBeHidden();
+    await list.getByRole('option', { name: /^age/ }).click();
+    await expect(settings).toBeHidden();
     // The age field has no Spanish question yet, so its question is shown
     // in English, the language that a participant reading Spanish sees.
     await expect(editor.locator('[data-field-question]')).toHaveText([
@@ -275,17 +278,26 @@ test.describe('the translation table, for text that differs between languages', 
       const remove = tab.getByRole('button', { name: 'Delete field' });
       await expect(remove).toBeVisible();
 
-      // Wholly inside the cell, beside the field rather than over it.
+      // Wholly inside the cell, over the top edge of the field's box and
+      // clear of the field's question.
       const cellBox = await cell.boundingBox();
       const tabBox = await tab.boundingBox();
       const fieldBox = await editor
         .locator('[data-field-id]')
         .first()
         .boundingBox();
-      if (cellBox === null || tabBox === null || fieldBox === null) {
+      const questionBox = await questions.first().boundingBox();
+      if (
+        cellBox === null ||
+        tabBox === null ||
+        fieldBox === null ||
+        questionBox === null
+      ) {
         throw new Error('The cell, the tab or the field is not drawn');
       }
-      expect(tabBox.x).toBeGreaterThanOrEqual(fieldBox.x + fieldBox.width);
+      expect(tabBox.y).toBeLessThanOrEqual(fieldBox.y);
+      expect(tabBox.y + tabBox.height).toBeGreaterThan(fieldBox.y);
+      expect(tabBox.y + tabBox.height).toBeLessThanOrEqual(questionBox.y);
       expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(
         cellBox.x + cellBox.width,
       );

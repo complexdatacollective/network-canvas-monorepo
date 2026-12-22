@@ -407,9 +407,16 @@ describe('editing the text of a form in the translation table', () => {
 
     await user.click(screen.getByRole('button', { name: 'Field' }));
 
-    // The list opens in a popover at the new field.
-    const picker = await screen.findByRole('dialog', {
-      name: 'Choose an attribute',
+    // The settings of the new field open in a popover, with the list open.
+    const settings = await screen.findByRole('dialog', {
+      name: 'Field settings',
+    });
+    const picker = await waitFor(() => {
+      const list = document.querySelector<HTMLElement>(
+        '[data-attribute-picker-popup][data-open]',
+      );
+      if (list === null) throw new Error('No attribute list');
+      return list;
     });
     const rows = within(picker).getAllByRole('option');
     // Listed by name, as the stage editor lists them.
@@ -431,7 +438,7 @@ describe('editing the text of a form in the translation table', () => {
     ).not.toBeInTheDocument();
 
     await user.click(age);
-    await waitFor(() => expect(picker).not.toBeInTheDocument());
+    await waitFor(() => expect(settings).not.toBeInTheDocument());
     // The same field as in English, selected: its question is not typed
     // here, and is now used in Spanish.
     await waitFor(() =>

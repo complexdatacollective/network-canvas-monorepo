@@ -14,7 +14,7 @@
 
 The form is one rich text document. Participants read it from top to bottom, and each question in it is a **field**: a block that shows the question, its hint and its input control as participants will see them.
 
-To add a field, place the cursor where it should go and choose **Field** in the toolbar, or press Ctrl+Shift+F (⌘+Shift+F on a Mac). A list of attributes opens from the new field's **Choose an attribute** label. Choose the attribute to which the answers are saved. To create a new attribute, type its name in the search box, choose **Create “…”**, and then choose the type of answer that it records. Then type the question in the field, and add a hint below it if participants need more guidance.
+To add a field, place the cursor where it should go and choose **Field** in the toolbar, or press Ctrl+Shift+F (⌘+Shift+F on a Mac). The settings of the new field open, with a list of attributes. Choose the attribute to which the answers are saved. To create a new attribute, type its name in the search box, choose **Create “…”**, and then choose the type of answer that it records. The other settings of the field are then shown. Press Escape to close them, type the question in the field, and add a hint below it if participants need more guidance.
 
 Every form must contain at least one field.
 
@@ -25,9 +25,9 @@ Read more about [forms](https://documentation.networkcanvas.com/design-protocols
 <!-- section: form-fields -->
 <!-- field: form.content -->
 
-To change the attribute to which the answers are saved, click the attribute at the top of the field, and then choose another from the list. To change the input control that the participant answers with, click the field's input control, and then choose another from the list.
+To change the input control that the participant answers with, click the field's input control, and then choose another from the list.
 
-To show the settings button and the delete button of a field, hold the pointer over the field or select it. Both buttons are beside the field's attribute. Choose the settings button, or press Enter while the field is selected, to open the settings. In the settings, you can edit the **Options** of a categorical or ordinal attribute, change the settings of the input control, such as the labels at the ends of a scale or the resolution of a date, set the **Validation**, including the **Earliest date** and **Latest date** of an attribute that a Date Picker collects, and switch on **Show validation hints** and **Show the question beside the answer**. The delete button, which is marked with a bin, removes the field from the form.
+To show the attribute, the settings button and the delete button of a field, hold the pointer over the field or select it. Choose the settings button, or press Enter while the field is selected, to open the settings. In the settings, you can choose the **Attribute** to which the answers are saved, edit the **Options** of a categorical or ordinal attribute, change the settings of the input control, such as the labels at the ends of a scale or the resolution of a date, set the **Validation**, including the **Earliest date** and **Latest date** of an attribute that a Date Picker collects, and switch on **Show validation hints** and **Show the question beside the answer**. The delete button, which is marked with a bin, removes the field from the form.
 
 The input control, options and validation belong to the attribute, so a change to them applies to every form that uses the attribute. The one exception is the input control in the attribute forms of a Network Composer stage: each of their fields has its own input control, which is chosen on that stage.
 
