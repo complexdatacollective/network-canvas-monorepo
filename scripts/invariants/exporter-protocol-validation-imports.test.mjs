@@ -71,13 +71,10 @@ const PERMITTED_PROTOCOL_VALIDATION_MODULES = [
   // Text that shows dynamic values, read as ICU messages and Markdown: the
   // parts of a message (`dynamicMessageParts`) and its text without Markdown
   // (`inlineMarkdownText`). `markdownTree.ts` loads the Markdown parser (see
-  // above). The interface text below loads `assetBlock.ts`, which finds the
-  // asset blocks of a message, and `assetBlock.ts` loads `markdownText.ts`.
-  'packages/protocol-validation/src/localization/assetBlock.ts',
+  // above).
   'packages/protocol-validation/src/localization/blankText.ts',
   'packages/protocol-validation/src/localization/dynamicValueMessages.ts',
   'packages/protocol-validation/src/localization/inlineMarkdownText.ts',
-  'packages/protocol-validation/src/localization/markdownText.ts',
   'packages/protocol-validation/src/localization/markdownTree.ts',
   'packages/protocol-validation/src/localization/messageStructure.ts',
   'packages/protocol-validation/src/localization/messageSyntax.ts',
@@ -129,34 +126,15 @@ const PERMITTED_PROTOCOL_VALIDATION_MODULES = [
   'packages/protocol-validation/src/schemas/9/variables/variable.ts',
   'packages/protocol-validation/src/utils/validation-helpers.ts',
 
-  // The wording of the default Label in a language
-  // (`defaultNodeLabelMessage`): the protocol's own interface text, else
-  // Network Canvas's wording (`suppliedWordingFrom` in
-  // `protocol-wording.ts`). That function reads the interface text and the
-  // text of every stage setting that Network Canvas words, so it loads the
-  // stage wording modules, which tell when a stage shows each text.
-  'packages/protocol-validation/src/schemas/9/interface-text-entries.ts',
-  'packages/protocol-validation/src/schemas/9/interface-text.ts',
-  'packages/protocol-validation/src/schemas/9/protocol-wording.ts',
+  // Whether a bin stage places nodes by tapping (`placesByTapping`), which
+  // `dynamic-values.ts` reads to tell what a text on the stage can show. A
+  // node type stores the wording of its Label, so an export reads neither the
+  // interface text nor the wording that Network Canvas supplies for stages.
   'packages/protocol-validation/src/schemas/9/stage-wording/bins.ts',
-  'packages/protocol-validation/src/schemas/9/stage-wording/conditions.ts',
   'packages/protocol-validation/src/schemas/9/stage-wording/configuration.ts',
-  'packages/protocol-validation/src/schemas/9/stage-wording/family-pedigree.ts',
-  'packages/protocol-validation/src/schemas/9/stage-wording/finish-session.ts',
-  'packages/protocol-validation/src/schemas/9/stage-wording/geospatial.ts',
-  'packages/protocol-validation/src/schemas/9/stage-wording/language-chooser.ts',
-  'packages/protocol-validation/src/schemas/9/stage-wording/name-generator-quick-add.ts',
-  'packages/protocol-validation/src/schemas/9/stage-wording/name-generator-roster.ts',
-  'packages/protocol-validation/src/schemas/9/stage-wording/name-generator.ts',
-  'packages/protocol-validation/src/schemas/9/stage-wording/narrative-pedigree.ts',
-  'packages/protocol-validation/src/schemas/9/stage-wording/narrative.ts',
-  'packages/protocol-validation/src/schemas/9/stage-wording/network-composer.ts',
-  'packages/protocol-validation/src/schemas/9/supplied-stage-setting.ts',
-  'packages/protocol-validation/src/schemas/9/supplied-stage-text.ts',
 
   // The edge type rules (`./edge-type-rules`), which the CSV adjacency matrix
-  // and the GraphML edges read to tell a directed edge type, and which the
-  // interface text above also reads.
+  // and the GraphML edges read to tell a directed edge type.
   'packages/protocol-validation/src/utils/edgeTypeRules.ts',
 ].toSorted((a, b) => a.localeCompare(b));
 
