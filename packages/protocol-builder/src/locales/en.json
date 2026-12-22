@@ -6588,8 +6588,8 @@
     "description": "Title of the dialog that creates a new text attribute for family members’ names."
   },
   "protocolBuilder.pedigree.nameHint": {
-    "defaultMessage": "Each person’s name, typed by the participant in the side panel. A name may be left blank: when the participant leaves this stage, anyone unnamed is given a label based on their relationship to the participant, such as “Maternal aunt”. If two people would be given the same label, each of their labels also names one of that person’s relatives, so that the two people can be told apart, as in “Sister (partner of Tom)”. The participant is not asked their own name and is shown as “You”, which is saved as their name unless they already have one. The attribute’s validation rules apply to names that the participant types.",
-    "description": "Guidance under the name attribute control. The side panel is where the participant describes each family member. The two labels in quotation marks are examples of the labels generated during the interview for an unnamed person, and are translated like the rest of the sentence. “Sister (partner of Tom)” is the participant’s sister whose partner is Tom; Tom is a person’s name. “You” is the label given to the participant in their family tree during the interview, and is saved as the participant’s name when they have none."
+    "defaultMessage": "Select an attribute to store the family member's name. If a name is left blank, a value based on their relationship to the participant, taking into account the wording preference, will be stored.",
+    "description": "Guidance under the control where the researcher chooses the attribute that stores each family member’s name. A family member whose name is left blank is given a label during the interview that describes their relationship to the participant, such as “Maternal aunt”. The wording preference is a setting of this stage that affects how these labels are worded."
   },
   "protocolBuilder.pedigree.nameHintTextHint": {
     "defaultMessage": "Shown under the name box, for example to say that a nickname will do. It starts with wording Network Canvas supplies, which you can change.",
@@ -6612,7 +6612,7 @@
     "description": "Label of the box holding the words above the name box in the side panel, where the participant types a family member’s name."
   },
   "protocolBuilder.pedigree.nameRequiredUnavailable": {
-    "defaultMessage": "Not available for this stage. Every family member always has a name: the one that the participant types, or a label based on their relationship to the participant.",
+    "defaultMessage": "Not available for this stage. Every family member is always given a name, either the one provided by the participant, or a label based on their relationship to the participant that is automatically generated.",
     "description": "Shown beneath the \"required\" validation rule of the family members’ name attribute, which the researcher cannot check in this stage. Every family member is given a name during the interview, so requiring one would never stop the participant. The participant is the person being interviewed."
   },
   "protocolBuilder.pedigree.nominationAddLabel": {
