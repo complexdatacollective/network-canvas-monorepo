@@ -81,7 +81,7 @@ describe('a form that has no field in one language', () => {
     })),
   };
 
-  it('is refused, naming the language, while another language is edited', async () => {
+  it('names the language while another is edited, and a refused save opens that language', async () => {
     const harness = renderStageEditor({
       ...alterFormWith(form),
       localization: BILINGUAL,
@@ -90,9 +90,17 @@ describe('a form that has no field in one language', () => {
     giveAgeAControl(harness);
     await formEditor();
 
-    expect(await harness.submit()).toBeNull();
     expect(
       await screen.findByText('Add at least one field to the form in español.'),
+    ).toBeInTheDocument();
+
+    expect(await harness.submit()).toBeNull();
+    await waitFor(async () =>
+      expect(await formEditor()).toHaveTextContent('Solo texto.'),
+    );
+    // The form in question is now the one on screen.
+    expect(
+      await screen.findByText('Add at least one field to this form.'),
     ).toBeInTheDocument();
   });
 
