@@ -760,7 +760,7 @@ const GalleryCard = () => {
       role="group"
       aria-label={'Protocol gallery'}
       spacing="sm"
-      className="mb-4"
+      className="mt-6 mb-4"
     >
       <div>
         <Heading level="h4">
