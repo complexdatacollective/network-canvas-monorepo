@@ -24,6 +24,8 @@ type PromptsProps = {
   id?: string;
   /** Called once an outgoing prompt has finished leaving. */
   onExitComplete?: () => void;
+  /** Leaves out the pips, for a host that places them itself. */
+  hidePips?: boolean;
 };
 
 /**
@@ -37,6 +39,7 @@ const Prompts = ({
   small,
   id,
   onExitComplete,
+  hidePips = false,
 }: PromptsProps) => {
   const currentIndex = findIndex(
     prompts,
@@ -80,7 +83,7 @@ const Prompts = ({
       aria-live="polite"
       aria-atomic="true"
     >
-      {prompts.length > 1 && (
+      {!hidePips && prompts.length > 1 && (
         <Pips
           count={prompts.length}
           currentIndex={currentIndex}

@@ -63,8 +63,6 @@ const Sociogram = (stageProps: SociogramProps) => {
   const dispatch = useAppDispatch();
   const { announce } = useAccessibilityAnnouncements();
 
-  const interfaceRef = useRef<HTMLDivElement>(null);
-
   // Each prompt is one task, derived from its shape: a connect task creates
   // edges of one type, a highlight task toggles the attribute named for each
   // node's type, and any other prompt is a layout task. Nodes can be
@@ -392,7 +390,6 @@ const Sociogram = (stageProps: SociogramProps) => {
   return (
     <div
       className="interface h-full overflow-hidden"
-      ref={interfaceRef}
       data-testid="sociogram"
       data-layout-mode={layoutMode}
       data-simulation-running={simulation.isRunning}
@@ -453,7 +450,7 @@ const Sociogram = (stageProps: SociogramProps) => {
           nodesDisabled={!allowPositioning}
         />
       )}
-      <PromptCard dragConstraints={interfaceRef}>
+      <PromptCard>
         {layoutMode === 'AUTOMATIC' && (
           <SimulationPanel
             simulationEnabled={simulation.simulationEnabled}

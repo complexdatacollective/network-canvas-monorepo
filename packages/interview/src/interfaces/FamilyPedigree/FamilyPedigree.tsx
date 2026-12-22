@@ -802,9 +802,9 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   );
   // Where a person's add menu is drawn, over everything else on the stage.
   const [menuLayer, setMenuLayer] = useState<HTMLDivElement | null>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
   const clearAreaRef = useRef<HTMLDivElement>(null);
   const promptRef = useRef<HTMLDivElement>(null);
+  const openPromptHeight = useRef(0);
   const toolsRef = useRef<HTMLDivElement>(null);
   const toolbarZone = useStageToolbarZone();
   // How far in from each edge of the canvas the interview's rows of
@@ -813,8 +813,11 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     const canvas = viewportRef.current?.getBoundingClientRect();
     const clear = clearAreaRef.current?.getBoundingClientRect();
     if (!canvas || !clear) return { top: 0, bottom: 32, left: 32, right: 32 };
-    const promptBottom =
-      promptRef.current?.firstElementChild?.getBoundingClientRect().bottom ?? 0;
+    // The open prompt's place, kept clear even while it is minimised, so that
+    // minimising and restoring it never move the family.
+    const promptTop =
+      promptRef.current?.firstElementChild?.getBoundingClientRect().top ?? 0;
+    const promptBottom = promptTop + openPromptHeight.current;
     // The tools are on the start edge, opposite the panel, and the family is
     // kept as far from the end edge, so that it is centred on the screen.
     // Measured by their layout, not where they are drawn, as they grow in
@@ -866,21 +869,28 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     );
   }, [panZoom]);
   // The interview's rows of controls are measured after the stage first
-  // renders and grow with what they show, and the prompt changes size with
-  // its text and when it is minimised: a family still framed is framed
-  // afresh in the part of the canvas they leave clear. Not while the panel
-  // is open, which brings the person in it into view instead.
+  // renders and grow with what they show, and the open prompt changes size
+  // with its text: a family still framed is framed afresh in the part of the
+  // canvas they leave clear. Not while the panel is open, which brings the
+  // person in it into view instead.
+  const keepFramed = useCallback(() => {
+    if (!drawerRef.current && stillFramed()) showWholeFamily();
+  }, [stillFramed, showWholeFamily]);
   useEffect(() => {
     const area = clearAreaRef.current;
-    const card = promptRef.current?.firstElementChild;
     if (!area) return undefined;
-    const observer = new ResizeObserver(() => {
-      if (!drawerRef.current && stillFramed()) showWholeFamily();
-    });
+    const observer = new ResizeObserver(keepFramed);
     observer.observe(area);
-    if (card) observer.observe(card);
     return () => observer.disconnect();
-  }, [stillFramed, showWholeFamily]);
+  }, [keepFramed]);
+  const handleOpenPromptHeight = useCallback(
+    (height: number) => {
+      if (height === openPromptHeight.current) return;
+      openPromptHeight.current = height;
+      keepFramed();
+    },
+    [keepFramed],
+  );
   const zoomButtons = usePedigreeZoomButtons({
     panZoom,
     onShowWholeFamily: () => showWholeFamily(),
@@ -2868,7 +2878,6 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     <PedigreeWordsProvider value={words}>
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- delegated: hover, menu dismissal and the undo/redo shortcut catch events from the people and controls inside, which keep their own semantics. */}
       <div
-        ref={stageRef}
         className="relative flex h-full w-full flex-col"
         onPointerDown={handleStagePointerDown}
         onPointerMove={handleStagePointerMove}
@@ -2884,7 +2893,10 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         {/* The prompt is minimised while the panel is open, so the two do
             not overlap, and comes back as it was when the panel closes. */}
         <div ref={promptRef} className="contents">
-          <PromptCard dragConstraints={stageRef} minimised={panel?.open} />
+          <PromptCard
+            minimised={panel?.open}
+            onOpenHeightChange={handleOpenPromptHeight}
+          />
         </div>
         {measurementContainer}
         <div className="relative flex min-h-0 w-full flex-1 flex-col">
