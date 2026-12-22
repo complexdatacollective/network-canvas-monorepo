@@ -60,7 +60,7 @@ The rules of inline logic in a label are about the node that the label is on. A 
 - the number of edges that the node has, of one type or of any type. The number can be compared with a number that you give, or with the other nodes of the same type, using **Is the highest among nodes of its type** and **Is the lowest among nodes of its type**. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of the type has the same number of edges;
 - the result of a function, such as whether **Find attribute** has an answer.
 
-Neither a label nor any other dynamic attribute can use a rule that is based on whether the node is the participant. Only the person form of a [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree) stage knows whether a node is the participant, and that stage labels the participant's node "You" itself. It also saves "You" as the participant's name, in the attribute that the stage uses for names, unless the participant already has a name.
+A label does not need a rule for the participant's own node in a [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree) stage, because that stage labels the node "You" itself. It also saves "You" as the participant's name, in the attribute that the stage uses for names, unless the participant already has a name.
 
 A rule cannot test the label itself or another dynamic attribute, because their values are wording in the participant's language. Test the attributes and functions that they are built from instead.
 
