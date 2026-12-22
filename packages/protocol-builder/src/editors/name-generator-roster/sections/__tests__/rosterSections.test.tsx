@@ -17,7 +17,7 @@ import {
 import { renderStageEditor } from '../../../../testing/renderStageEditor.tsx';
 import { testId, testVariableId } from '../../../../testing/testId.ts';
 import { writeInto } from '../../../__tests__/writeInto.ts';
-import CardDisplaySection from '../CardDisplaySection.tsx';
+import CardPropertiesField from '../CardPropertiesField.tsx';
 import ExternalDataSourceSection from '../ExternalDataSourceSection.tsx';
 import RosterColumnMapping from '../RosterColumnMapping.tsx';
 import SearchOptionsSection from '../SearchOptionsSection.tsx';
@@ -375,7 +375,6 @@ describe("a roster stage's data file", () => {
       sections: (
         <>
           <ExternalDataSourceSection />
-          <CardDisplaySection />
         </>
       ),
     });
@@ -1170,7 +1169,7 @@ describe("a roster stage's data file", () => {
       sections: (
         <>
           <RosterColumnMapping />
-          <CardDisplaySection />
+          <CardPropertiesField />
           <SortOptionsSection />
           <SearchOptionsSection />
         </>
@@ -1227,7 +1226,6 @@ describe("what a roster's cards show", () => {
       sections: (
         <>
           <ExternalDataSourceSection />
-          <CardDisplaySection />
         </>
       ),
     });
@@ -1264,7 +1262,7 @@ describe("what a roster's cards show", () => {
           ],
         },
       }),
-      sections: <CardDisplaySection />,
+      sections: <CardPropertiesField />,
     });
 
     // The attributes that the stage's columns are mapped to, in the order of
@@ -1286,7 +1284,7 @@ describe("what a roster's cards show", () => {
           additionalProperties: [{ id: testId('card-age'), variable: AGE }],
         },
       }),
-      sections: <CardDisplaySection />,
+      sections: <CardPropertiesField />,
     });
 
     expect(await harness.submit()).toBeNull();
@@ -1306,7 +1304,7 @@ describe("what a roster's cards show", () => {
   it('says which column a card detail points at when the file lacks it', async () => {
     renderStageEditor({
       stage: rosterNamingALostColumn(),
-      sections: <CardDisplaySection />,
+      sections: <CardPropertiesField />,
     });
 
     const cell = await waitFor(() => {
@@ -1330,7 +1328,7 @@ describe("what a roster's cards show", () => {
   it('refuses to save a card detail naming a column the file does not have', async () => {
     const harness = renderStageEditor({
       stage: rosterNamingALostColumn(),
-      sections: <CardDisplaySection />,
+      sections: <CardPropertiesField />,
     });
 
     await waitFor(() =>
@@ -1362,7 +1360,7 @@ describe("what a roster's cards show", () => {
         ...ROSTER_DATA,
         cardOptions: lostColumnCardOptions,
       }),
-      sections: <CardDisplaySection />,
+      sections: <CardPropertiesField />,
     });
 
     await waitFor(() =>
@@ -1416,17 +1414,12 @@ describe("what a roster's cards show", () => {
           ],
         },
       }),
-      sections: <CardDisplaySection />,
+      sections: <CardPropertiesField />,
     });
 
     await removeTheOnlyRow(harness, /Additional display properties/);
     // The list's shared empty state, which is what Architect leaves here.
     await screen.findByText('No items available.');
-
-    // The switch is untouched by the deletion. The researcher is mid-decision,
-    // and closing the section under them would take away the Add button they
-    // are reaching for.
-    expect(screen.getByRole('switch', { name: 'Card display' })).toBeChecked();
 
     const request = await harness.submit();
     expect(request).not.toBeNull();
@@ -1436,12 +1429,6 @@ describe("what a roster's cards show", () => {
     expect(Object.hasOwn(request?.stageDocument ?? {}, 'cardOptions')).toBe(
       false,
     );
-
-    // And the switch now reads off, which is by then the truth about the stage.
-    reopenSaved(harness, request!.stageDocument, <CardDisplaySection />);
-    expect(
-      await screen.findByRole('switch', { name: 'Card display' }),
-    ).not.toBeChecked();
   });
 });
 

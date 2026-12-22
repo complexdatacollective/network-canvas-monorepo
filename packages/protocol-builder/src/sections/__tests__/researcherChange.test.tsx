@@ -161,7 +161,7 @@ describe('a capability whose prerequisite starts absent', () => {
         <>
           {rosterFileSection}
           <BuilderSection
-            sectionKey="card-display"
+            sectionKey="side-panels"
             title="Card display"
             capability={cardOptionsCapability}
             resetOn="dataSource"

@@ -24,7 +24,7 @@ import { familyPedigreeMessages } from '../editors/family-pedigree/sections/pedi
 import { finishSessionMessages } from '../editors/finish-session/sections/finishSessionMessages.ts';
 import { geospatialWordingMessages } from '../editors/geospatial/sections/geospatialWording.tsx';
 import { languageChooserMessages } from '../editors/language-chooser/sections/languageChooserMessages.ts';
-import { cardDisplayMessages } from '../editors/name-generator-roster/sections/CardDisplaySection.tsx';
+import { cardPropertiesMessages } from '../editors/name-generator-roster/sections/CardPropertiesField.tsx';
 import { sortOptionsMessages } from '../editors/name-generator-roster/sections/SortOptionsSection.tsx';
 import { narrativePedigreeMessages } from '../editors/narrative-pedigree/sections/narrativePedigreeMessages.ts';
 import { narrativePresetMessages } from '../editors/narrative/sections/presets/narrativePresetMessages.ts';
@@ -598,9 +598,9 @@ const STAGE_RULES: Readonly<Record<StageType, readonly Rule[]>> = {
     wordingRule('allAddedNotice', nameGeneratorWordingMessages.allAddedLabel),
     rule(
       'cardOptions.additionalProperties.#.label',
-      [1, words(cardDisplayMessages.title)],
+      [1, words(cardPropertiesMessages.fieldLabel)],
       [3, columnOr(messages.itemPosition)],
-      [4, words(cardDisplayMessages.labelColumn)],
+      [4, words(cardPropertiesMessages.labelColumn)],
     ),
     rule(
       'sortOptions.sortableProperties.#.label',

@@ -73,6 +73,16 @@ Map the column that contains each person's name to a Text attribute such as `nam
 
 Read more about [mapping the columns of a data file](https://documentation.networkcanvas.com/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file).
 
+## Choose how each card appears
+
+<!-- section: roster-source -->
+<!-- field: cardOptions.additionalProperties -->
+<!-- scene: roster-card-display -->
+
+Every card is titled with the node type's label, which by default shows the entry's name from the column that is mapped to the `name` attribute. Under **Additional display properties**, add each other attribute that you want to show under the name. Each attribute is shown with the label that you give it.
+
+Read more about [formatting the display of the roster](https://documentation.networkcanvas.com/design-protocols/tutorials/working-with-rosters#formatting-the-display-of-the-roster).
+
 ## Set the starting order
 
 <!-- section: roster-sorting -->
@@ -106,15 +116,6 @@ Each prompt can also set **additional attributes** for every alter added in resp
 **Note:** Each roster entry can be added to the interview network only once, so an alter added on the first prompt is no longer in the list on the second.
 
 Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
-
-## Choose how each card appears
-
-<!-- section: card-display -->
-<!-- scene: roster-card-display -->
-
-Every card is titled with the node type's label, which by default shows the entry's name from the column that is mapped to the `name` attribute. Switch on **Card display** to show more of the entry's attributes under its name. Each attribute is shown with a label.
-
-Read more about [formatting the display of the roster](https://documentation.networkcanvas.com/design-protocols/tutorials/working-with-rosters#formatting-the-display-of-the-roster).
 
 <!-- include: nomination-limits -->
 

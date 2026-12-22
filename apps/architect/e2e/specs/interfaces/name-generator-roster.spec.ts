@@ -99,9 +99,8 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
     await editor.fillRichText('Prompt text', 'Choose someone from the roster');
   });
 
-  // Card display, sorting and search offer only the mapped attributes.
-  const card = architectPage.getByRole('region', { name: 'Card display' });
-  await card.getByRole('switch', { name: 'Card display' }).click();
+  // The cards, sorting and search offer only the mapped attributes.
+  const card = editor.field('cardOptions.additionalProperties');
   await card.getByRole('button', { name: 'Add new display property' }).click();
   const cardAttribute = card.getByRole('combobox', { name: 'Attribute' });
   await expect(cardAttribute.getByRole('option')).toHaveText([

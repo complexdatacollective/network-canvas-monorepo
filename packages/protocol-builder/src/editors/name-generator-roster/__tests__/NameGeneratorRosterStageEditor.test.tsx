@@ -56,7 +56,9 @@ describe('creating a roster name generator', () => {
     // Nothing about the list can be decided before the file it is a list of,
     // which the section says by being unusable rather than by a sentence of
     // its own — as Architect's does.
-    expect(screen.getByRole('switch', { name: 'Card display' })).toBeDisabled();
+    expect(
+      screen.getByRole('switch', { name: 'Roster sorting' }),
+    ).toBeDisabled();
 
     await harness.user.click(screen.getByRole('radio', { name: 'person' }));
     await harness.user.click(

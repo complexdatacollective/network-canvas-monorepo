@@ -5,7 +5,6 @@ import { nameGeneratorWording } from '../../sections/name-generator-wording/name
 import { skipLogic } from '../../sections/skip-logic/skipLogic.tsx';
 import { subjectPicker } from '../../sections/subject-picker/subjectPicker.tsx';
 import { defineStageEditor } from '../defineStageEditor.tsx';
-import { cardDisplay } from './sections/cardDisplay.tsx';
 import { rosterDataSource } from './sections/rosterDataSource.tsx';
 
 /**
@@ -14,8 +13,8 @@ import { rosterDataSource } from './sections/rosterDataSource.tsx';
  * Nobody is typed in here: the people already exist in a data file, and the
  * participant picks them. So the data file comes second, right after the type
  * it creates, together with the attributes that its columns are stored in
- * and how the list is sorted and searched, which are chosen from those
- * attributes. What each card shows comes after the questions.
+ * and what the cards show and how the list is sorted and searched, which
+ * are chosen from those attributes.
  *
  * No side panels: the roster IS the panel, and the schema gives `panels` to
  * the other two name generators only. So its one title is the stage's own
@@ -28,7 +27,6 @@ export const nameGeneratorRosterStageEditor = defineStageEditor(
     subjectPicker({ entity: 'node' }),
     rosterDataSource(),
     nameGeneratorPrompts(),
-    cardDisplay(),
     alterLimits(),
     nameGeneratorWording('NameGeneratorRoster'),
     skipLogic(),

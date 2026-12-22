@@ -235,7 +235,7 @@ export default function SortOptionsSection() {
       title={intl.formatMessage(sortOptionsMessages.title)}
       description={shell.description}
       disabled={shell.disabled}
-      // Not reset when another data file is chosen. See `CardDisplaySection`,
+      // Not reset when another data file is chosen. See `CardPropertiesField`,
       // which keeps its rows for the same reason.
       capability={SORT_CAPABILITY}
     >

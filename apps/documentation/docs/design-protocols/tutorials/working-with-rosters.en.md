@@ -189,7 +189,7 @@ The attributes and options that cannot be chosen are listed under **Not availabl
 
 In the `simpsons-roster` example, the `name`, `occupation` and `gender` columns are mapped to attributes with the same names. If the node type does not have them yet, create them from each row.
 
-The **Card display** section, and the **Roster sorting** and **Roster search** settings below the table, offer only the attributes that columns are mapped to. If you change the stage's node type, the columns are mapped again for the new type.
+The **Additional display properties**, **Roster sorting** and **Roster search** settings below the table offer only the attributes that columns are mapped to. If you change the stage's node type, the columns are mapped again for the new type.
 
 Each card, and each node created from it, is labeled with the node type's [Label](/en/design-protocols/key-concepts/node-labelling). By default, the label shows the answer to a Text attribute whose name contains "name", so map the column that contains each item's name to a Text attribute such as `name`.
 
@@ -207,7 +207,7 @@ Once you have selected a roster the next three items allow you to customize the 
 
 </AppOnly>
 
-By default, the cards will display the name of the roster item. However, you can add additional details on the card by turning on 'card display options'. This will then allow you to select from the additional columns of the CSV to be shown below the name. In Architect, each card's title is the node type's label, and you choose from the attributes that the columns are mapped to. The left hand drop down allows you to choose the column from the CSV and the right hand item allows you to give that variable a different label. So in the `simpsons-roster` example, while the CSV had a column called `gender` (in lower case) on the card we will write `Gender` to be displayed.
+By default, the cards will display the name of the roster item. However, you can add additional details on the card by turning on 'card display options' (in Architect, by adding a row under **Additional display properties**). This will then allow you to select from the additional columns of the CSV to be shown below the name. In Architect, each card's title is the node type's label, and you choose from the attributes that the columns are mapped to. The left hand drop down allows you to choose the column from the CSV and the right hand item allows you to give that variable a different label. So in the `simpsons-roster` example, while the CSV had a column called `gender` (in lower case) on the card we will write `Gender` to be displayed.
 
 <AppOnly app="classic">
 

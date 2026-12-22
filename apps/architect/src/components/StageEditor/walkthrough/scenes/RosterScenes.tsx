@@ -23,7 +23,7 @@ const TEXT = {
   prompt: 'Which classmates do you spend time with?',
   panel: 'Your classmates',
   class: 'CLASS',
-  cardDisplay: 'Card display: Class',
+  cardDisplay: 'Display property: Class',
   name: 'Name',
   classButton: 'Class',
   search: 'Search...',

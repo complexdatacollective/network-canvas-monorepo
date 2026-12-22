@@ -110,7 +110,7 @@ function RosterColumnsSection({
   }, [resources, resourceId]);
 
   return (
-    <BuilderSection sectionKey="card-display" title="Card display">
+    <BuilderSection sectionKey="side-panels" title="Card display">
       <p>
         {unreadable || columns.length === 0
           ? 'That roster could not be read.'

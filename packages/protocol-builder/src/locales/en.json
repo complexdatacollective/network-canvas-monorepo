@@ -479,25 +479,9 @@
     "defaultMessage": "Attribute",
     "description": "Heading of the column of the card-details list holding which attribute of the data file a row shows."
   },
-  "protocolBuilder.cardDisplay.clearConfirm": {
-    "defaultMessage": "Clear card display",
-    "description": "Action that confirms switching the roster card display off and discarding what it shows. It names the section by its own heading."
-  },
-  "protocolBuilder.cardDisplay.clearDescription": {
-    "defaultMessage": "This will remove every extra attribute your roster cards show, along with the labels you gave them. Do you want to continue?",
-    "description": "Body of the dialog confirming that switching off the card details discards the chosen attributes and their labels. A roster is a list of people imported from a data file; an attribute is one field the protocol records about a person."
-  },
-  "protocolBuilder.cardDisplay.clearTitle": {
-    "defaultMessage": "This will clear the card display",
-    "description": "Title of the dialog asking a researcher to confirm switching off the section that chooses what the cards in a roster show about each person. It names that section by its own heading."
-  },
-  "protocolBuilder.cardDisplay.description": {
-    "defaultMessage": "Configure how roster cards are displayed to participants.",
-    "description": "Description of the card-details section. An attribute is one field the data file records about a person."
-  },
   "protocolBuilder.cardDisplay.fieldHint": {
-    "defaultMessage": "Choose any additional roster attributes that will help participants recognize an alter.",
-    "description": "Guidance under the list of extra attributes shown on a roster card."
+    "defaultMessage": "Each card is titled with the node type’s label. Choose any additional roster attributes to show below it that will help participants recognize an alter.",
+    "description": "Guidance under the label of the list of extra attributes shown on a roster card. The node type’s label is the setting that says what each node is called."
   },
   "protocolBuilder.cardDisplay.fieldLabel": {
     "defaultMessage": "Additional display properties",
@@ -510,14 +494,6 @@
   "protocolBuilder.cardDisplay.labelPlaceholder": {
     "defaultMessage": "Age",
     "description": "Example label shown in an empty label cell of the card-details list. An example rather than an instruction, so a translation should be an equally ordinary thing a study records about a person."
-  },
-  "protocolBuilder.cardDisplay.title": {
-    "defaultMessage": "Card display",
-    "description": "Heading of the section choosing what each card in a roster shows about a person besides their name. A roster is a list of people imported from a data file."
-  },
-  "protocolBuilder.cardDisplay.titledByName": {
-    "defaultMessage": "Each card is titled with the node type’s <strong>label</strong>. These attributes appear beneath it.",
-    "description": "Notice above the list saying what titles a card, so that a researcher does not add the same attribute a second time. Label is the name of the node type setting that says what each node is called; it is written with a capital letter as the name of that setting. The strong tag emphasises that word; move the tag with the word it marks."
   },
   "protocolBuilder.categoricalBin.otherValidationDescription": {
     "defaultMessage": "Enable validation of the other attribute.",
@@ -4017,7 +3993,7 @@
   },
   "protocolBuilder.localization.missingCount": {
     "defaultMessage": "{count, plural, one {# translation missing} other {# translations missing}}",
-    "description": "Shown beside the language menu of a text field or of a form field’s preview: how many of the protocol languages this text, or any of the text the preview shows, has no translation in."
+    "description": "Shown in the button of the language menu of a text field or of a form field’s preview, after the name of the language being edited: how many of the protocol languages this text, or any of the text the preview shows, has no translation in."
   },
   "protocolBuilder.localization.missingTranslation": {
     "defaultMessage": "Missing",

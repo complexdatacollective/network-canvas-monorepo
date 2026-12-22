@@ -18,7 +18,6 @@ export const SECTION_KEYS = [
   'at-risk-statuses',
   'background',
   'canvas-permissions',
-  'card-display',
   'closing-screen',
   'completeness',
   'composer-connection-forms',

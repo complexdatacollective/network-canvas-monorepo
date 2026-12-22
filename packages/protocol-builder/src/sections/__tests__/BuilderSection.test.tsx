@@ -170,7 +170,7 @@ function CardDetails() {
     <>
       <RosterSource />
       <BuilderSection
-        sectionKey="card-display"
+        sectionKey="side-panels"
         title="Card display"
         capability={CARDS}
         resetOn="dataSource"
