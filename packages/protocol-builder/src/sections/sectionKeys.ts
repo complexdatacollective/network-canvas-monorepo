@@ -57,7 +57,6 @@ export const SECTION_KEYS = [
   'quick-add',
   'relationship-to-participant',
   'relationships',
-  'roster-panel',
   'roster-search',
   'roster-sorting',
   'roster-source',

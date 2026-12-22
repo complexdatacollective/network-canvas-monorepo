@@ -8,7 +8,10 @@ import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 
 import AssetPickerField from '../../../fields/AssetPickerField.tsx';
+import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
+import { useDefaultLanguageTextRule } from '../../../form/defaultLanguageText.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
+import { nodePanelsMessages } from '../../../sections/panels/NodePanelsSection.tsx';
 import RosterColumnMapping from './RosterColumnMapping.tsx';
 import { DATA_SOURCE, useRosterColumns } from './rosterColumns.ts';
 
@@ -18,19 +21,28 @@ import { DATA_SOURCE, useRosterColumns } from './rosterColumns.ts';
  */
 const ROSTER_SOURCE_KIND = 'network' as const;
 
+/** Where a roster stage keeps the heading above the people it offers. */
+const PANEL_TITLE_FIELD = 'panelTitle';
+
 const messages = defineMessages({
   title: {
     id: 'protocolBuilder.externalDataSource.title',
     defaultMessage: 'Roster configuration',
     description:
-      'Heading of the section of a roster stage in which the researcher chooses the data file that the stage lists people from, and maps the columns of the file to attributes. A roster is a list of people imported from a data file rather than named by the participant.',
+      'Heading of the section of a roster stage in which the researcher writes the title of the panel that lists the people, chooses the data file that the stage lists people from, and maps the columns of the file to attributes. A roster is a list of people imported from a data file rather than named by the participant.',
   },
   description: {
     id: 'protocolBuilder.externalDataSource.description',
     defaultMessage:
-      'Configure the network data file that supplies nodes for this roster.',
+      'Configure the title of the roster panel, and the network data file that supplies its nodes.',
     description:
       'Description of the “Roster configuration” section. A stage is one step of an interview.',
+  },
+  panelTitleHint: {
+    id: 'protocolBuilder.rosterPanel.panelTitleHint',
+    defaultMessage:
+      'Shown above the list of people participants can add to their network.',
+    description: 'Guidance under the box holding the roster panel’s title.',
   },
   fieldLabel: {
     id: 'protocolBuilder.externalDataSource.fieldLabel',
@@ -72,15 +84,21 @@ const messages = defineMessages({
   },
 });
 
+const PANEL_TITLE_REQUIRED = createMessageError(
+  nodePanelsMessages.panelTitleRequired,
+);
+
 const CHOOSE_A_FILE = createMessageError(messages.fieldRequired);
 
 /**
- * Where a roster stage's people come from, and which attribute of the stage's
- * node type stores each column of that file (`RosterColumnMapping`).
+ * The heading above the people a roster offers, where those people come from,
+ * and which attribute of the stage's node type stores each column of that file
+ * (`RosterColumnMapping`).
  *
- * The stage has nothing to show without one, so this is required rather than
- * an optional capability — and it is the first thing a researcher configures,
- * because every other roster section is chosen from this file's columns.
+ * The roster IS the stage's one panel, so it has a title like a name
+ * generator's side panel. The stage has nothing to show without a data file,
+ * so the file is required rather than an optional capability, and every other
+ * roster section is chosen from its columns.
  *
  * The file is read through the resource gateway, and this section says when
  * it cannot be read or has no columns.
@@ -88,6 +106,7 @@ const CHOOSE_A_FILE = createMessageError(messages.fieldRequired);
 export default function ExternalDataSourceSection() {
   const intl = useAppIntl();
   const columns = useRosterColumns();
+  const defaultLanguageText = useDefaultLanguageTextRule(PANEL_TITLE_REQUIRED);
 
   return (
     <BuilderSection
@@ -95,6 +114,17 @@ export default function ExternalDataSourceSection() {
       title={intl.formatMessage(messages.title)}
       description={intl.formatMessage(messages.description)}
     >
+      <Field<typeof LocalizedInputField>
+        name={PANEL_TITLE_FIELD}
+        component={LocalizedInputField}
+        dynamicValues="stageText"
+        label={intl.formatMessage(nodePanelsMessages.panelTitleLabel)}
+        hint={intl.formatMessage(messages.panelTitleHint)}
+        required={PANEL_TITLE_REQUIRED}
+        {...(defaultLanguageText !== undefined && {
+          custom: defaultLanguageText,
+        })}
+      />
       <Field<typeof AssetPickerField>
         name={DATA_SOURCE}
         component={AssetPickerField}

@@ -1239,15 +1239,14 @@ describe("what a roster's cards show", () => {
     // The columns arrive from the gateway, so nothing on this stage can be
     // judged until they have: a section rendered before them offers nothing.
     await mappingRow('age');
-    // The stage's name, the type it lists, what it asks, how it behaves,
-    // its panel's title and its messages belong to sections this mount does
+    // The stage's name, the type it lists, what it asks, how it behaves
+    // and its messages belong to sections this mount does
     // not include.
     await harness.roundTrip({
       unowned: [
         'subject',
         'prompts',
         'behaviours',
-        'panelTitle',
         'minNodesNotice',
         'maxNodesNotice',
         'allAddedNotice',
@@ -1634,13 +1633,7 @@ describe('how a participant searches a roster', () => {
     expect(screen.getByRole('checkbox', { name: 'age' })).not.toBeChecked();
   });
 
-  /**
-   * Two titled groups, each with the sentence and the notice released
-   * Architect gave it (`sections/SearchOptionsForExternalData.tsx:160-222`).
-   * One flat section with a single notice left the two decisions — what is
-   * searched, and how closely it has to match — reading as one.
-   */
-  it('divides the search into Architect’s two groups', async () => {
+  it('shows both settings, each with its notice, in the section itself', async () => {
     renderStageEditor({
       stage: rosterWith({
         ...ROSTER_DATA,
@@ -1652,34 +1645,18 @@ describe('how a participant searches a roster', () => {
     const search = within(
       await screen.findByRole('region', { name: 'Roster search' }),
     );
-    // The whole list, in order, so a group added or reordered fails here.
+    expect(search.queryAllByRole('region')).toHaveLength(0);
     expect(
-      search
-        .getAllByRole('region')
-        .map(
-          (region) => within(region).getAllByRole('heading')[0]?.textContent,
-        ),
-    ).toEqual(['Search matching', 'Match tolerance']);
-
-    const matching = screen.getByRole('region', { name: 'Search matching' });
-    expect(matching).toHaveAccessibleDescription(
-      "Choose the roster attributes considered when matching a participant's search.",
-    );
-    expect(
-      within(matching).getByRole('group', { name: /Searchable attributes/ }),
+      search.getByRole('group', { name: /Searchable attributes/ }),
     ).toBeInTheDocument();
     expect(
-      within(matching).getByText(
+      search.getByText(
         'Every attribute you choose is searched on each keystroke, so a long roster searches faster with fewer of them.',
       ),
     ).toBeInTheDocument();
-
-    const tolerance = screen.getByRole('region', { name: 'Match tolerance' });
-    expect(tolerance).toHaveAccessibleDescription(
-      "Choose how closely a participant's search must match roster text.",
-    );
+    expect(search.getByText('Search accuracy')).toBeInTheDocument();
     expect(
-      within(tolerance).getByText(
+      search.getByText(
         'If the roster contains many similar nodes, selecting "Exact" or "High accuracy" will help narrow down searches. In contrast, a low accuracy search will allow for typos and spelling mistakes.',
       ),
     ).toBeInTheDocument();

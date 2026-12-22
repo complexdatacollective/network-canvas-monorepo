@@ -2788,7 +2788,7 @@
     "description": "Refusal shown when an option of a categorical attribute would be exported to a column that differs from a column another attribute already writes, but the export would write both as the same column name. The export changes some characters in a column name: GraphML files replace spaces and most punctuation with “_”, and CSV files put an apostrophe before a name that starts with =, +, - or @. name is the categorical attribute; value is the option; column is where it would be written; siblingName is the other attribute; siblingColumn is its column; writtenColumn is the column name both would be written as. The export is the file a researcher analyses after the interviews and a column is one field in it. Names, values and columns are the researcher’s own text and are not translated."
   },
   "protocolBuilder.externalDataSource.description": {
-    "defaultMessage": "Configure the network data file that supplies nodes for this roster.",
+    "defaultMessage": "Configure the title of the roster panel, and the network data file that supplies its nodes.",
     "description": "Description of the “Roster configuration” section. A stage is one step of an interview."
   },
   "protocolBuilder.externalDataSource.fieldHint": {
@@ -2813,7 +2813,7 @@
   },
   "protocolBuilder.externalDataSource.title": {
     "defaultMessage": "Roster configuration",
-    "description": "Heading of the section of a roster stage in which the researcher chooses the data file that the stage lists people from, and maps the columns of the file to attributes. A roster is a list of people imported from a data file rather than named by the participant."
+    "description": "Heading of the section of a roster stage in which the researcher writes the title of the panel that lists the people, chooses the data file that the stage lists people from, and maps the columns of the file to attributes. A roster is a list of people imported from a data file rather than named by the participant."
   },
   "protocolBuilder.externalDataSource.unreadableTitle": {
     "defaultMessage": "This data file could not be read",
@@ -8203,17 +8203,9 @@
     "defaultMessage": "Another row in this list already uses this attribute.",
     "description": "Shown in the Attribute picker of one row of a roster list (the attributes shown on a card, or the attributes that participants can sort by), under an attribute that cannot be chosen because another row of the same list already names it."
   },
-  "protocolBuilder.rosterPanel.description": {
-    "defaultMessage": "Name the list of people participants choose from. It starts with wording Network Canvas supplies, which you can change.",
-    "description": "Description of the roster-panel section. The panel title starts with supplied wording in each of the protocol’s languages that Network Canvas has it in."
-  },
   "protocolBuilder.rosterPanel.panelTitleHint": {
     "defaultMessage": "Shown above the list of people participants can add to their network.",
     "description": "Guidance under the box holding the roster panel’s title."
-  },
-  "protocolBuilder.rosterPanel.title": {
-    "defaultMessage": "Roster panel",
-    "description": "Heading of the section naming the panel that lists the people a participant can add from a roster. A roster is a list of people imported from a data file."
   },
   "protocolBuilder.ruleCodebook.attributeNotForRules": {
     "defaultMessage": "This attribute cannot be used in a rule. Choose another one.",
@@ -9174,22 +9166,6 @@
   "protocolBuilder.searchOptions.matchRequired": {
     "defaultMessage": "Choose at least one attribute for a search to match against.",
     "description": "Refusal shown against the checkboxes when roster search is switched on and nothing is checked, which would find nobody whatever the participant types."
-  },
-  "protocolBuilder.searchOptions.matchToleranceDescription": {
-    "defaultMessage": "Choose how closely a participant's search must match roster text.",
-    "description": "Description of the match-tolerance group. Roster text is what the imported data file holds for each person."
-  },
-  "protocolBuilder.searchOptions.matchToleranceTitle": {
-    "defaultMessage": "Match tolerance",
-    "description": "Heading of the group holding how close a participant’s typing has to be to count as a match. Also names the group to assistive technology."
-  },
-  "protocolBuilder.searchOptions.searchMatchingDescription": {
-    "defaultMessage": "Choose the roster attributes considered when matching a participant's search.",
-    "description": "Description of the search-matching group. A roster is a list of people imported from a data file."
-  },
-  "protocolBuilder.searchOptions.searchMatchingTitle": {
-    "defaultMessage": "Search matching",
-    "description": "Heading of the group holding which attributes of the data file a participant’s typing is compared against. Also names the group to assistive technology."
   },
   "protocolBuilder.searchOptions.title": {
     "defaultMessage": "Roster search",

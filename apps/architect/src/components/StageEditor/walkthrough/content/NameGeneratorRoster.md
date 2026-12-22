@@ -44,6 +44,13 @@ Read the full [Name Generator for Roster Data documentation](https://documentati
 
 <!-- include: node-type -->
 
+## Title the list of cards
+
+<!-- section: roster-source -->
+<!-- field: panelTitle -->
+
+The title is shown above the cards, so participants know what the list is. A new stage starts with the title _Available to add_. Change it to say what the list represents. For example: _Your classmates_.
+
 ## Choose the roster
 
 <!-- section: roster-source -->
@@ -64,13 +71,6 @@ Each prompt can also set **additional attributes** for every alter added in resp
 **Note:** Each roster entry can be added to the interview network only once, so an alter added on the first prompt is no longer in the list on the second.
 
 Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
-
-## Title the list of cards
-
-<!-- section: roster-panel -->
-<!-- field: panelTitle -->
-
-The title is shown above the cards, so participants know what the list is. A new stage starts with the title _Available to add_. Change it to say what the list represents. For example: _Your classmates_.
 
 ## Choose how each card appears
 

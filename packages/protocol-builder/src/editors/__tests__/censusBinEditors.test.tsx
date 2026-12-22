@@ -729,7 +729,6 @@ const CASES: readonly EditorCase[] = [
       'Node setup',
       'Roster configuration',
       'Prompt collection',
-      'Roster panel',
       'Card display',
       'Roster sorting',
       'Roster search',

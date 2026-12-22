@@ -7,7 +7,6 @@ import { subjectPicker } from '../../sections/subject-picker/subjectPicker.tsx';
 import { defineStageEditor } from '../defineStageEditor.tsx';
 import { cardDisplay } from './sections/cardDisplay.tsx';
 import { rosterDataSource } from './sections/rosterDataSource.tsx';
-import { rosterPanel } from './sections/rosterPanel.tsx';
 import { searchOptions } from './sections/searchOptions.tsx';
 import { sortOptions } from './sections/sortOptions.tsx';
 
@@ -19,12 +18,12 @@ import { sortOptions } from './sections/sortOptions.tsx';
  * it creates, together with the attributes that its columns are stored in,
  * because everything after it names one of those attributes — and the
  * sections describing the list itself come after the questions, because
- * they are how the stage LOOKS rather than what it asks, the panel's title
- * first.
+ * they are how the stage LOOKS rather than what it asks.
  *
  * No side panels: the roster IS the panel, and the schema gives `panels` to
  * the other two name generators only. So its one title is the stage's own
- * `panelTitle`, rather than a title inside a `panels` entry.
+ * `panelTitle`, set beside the data file, rather than a title inside a
+ * `panels` entry.
  */
 export const nameGeneratorRosterStageEditor = defineStageEditor(
   'NameGeneratorRoster',
@@ -32,7 +31,6 @@ export const nameGeneratorRosterStageEditor = defineStageEditor(
     subjectPicker({ entity: 'node' }),
     rosterDataSource(),
     nameGeneratorPrompts(),
-    rosterPanel(),
     cardDisplay(),
     sortOptions(),
     searchOptions(),
