@@ -155,10 +155,10 @@ const Variables = ({ variables }: VariablesProps) => {
                           <DualLink to={`#stage-${stage.id}`}>
                             {/* A stage name may be one long word; it breaks
                                 rather than widening the table. */}
-                            <span className="wrap-anywhere">{stage.label}</span>
+                            <bdi className="wrap-anywhere">{stage.label}</bdi>
                           </DualLink>
                         ) : (
-                          <span className="wrap-anywhere">{label}</span>
+                          <bdi className="wrap-anywhere">{label}</bdi>
                         )}
                         <br />
                       </React.Fragment>

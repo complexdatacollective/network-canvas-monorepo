@@ -78,7 +78,7 @@ const NarrativePedigree = ({
       intl.formatMessage(narrativePedigreeMessages.sourceLabel),
       source ? (
         <DualLink key="source" to={`#stage-${source.id}`}>
-          {source.label}
+          <bdi>{source.label}</bdi>
         </DualLink>
       ) : (
         sourceStageId

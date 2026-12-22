@@ -326,7 +326,7 @@ const StageContent = ({
             {/* A stage name may be one long word; it breaks rather than
                 widening the page. */}
             <Heading level="h1" className="min-w-0 wrap-anywhere">
-              {label}
+              <bdi>{label}</bdi>
             </Heading>
           </div>
           {(subject ||

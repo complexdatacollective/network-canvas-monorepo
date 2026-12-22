@@ -158,7 +158,9 @@ export const Editing: Story = {
     if (!(title instanceof HTMLElement)) {
       throw new Error('the title is not on the page');
     }
-    const firstSection = canvas.getByRole('region', { name: 'Content' });
+    const firstSection = canvas.getByRole('region', {
+      name: 'Configure content',
+    });
     const titlePaintsTo =
       title.getBoundingClientRect().bottom -
       Number.parseFloat(getComputedStyle(title).paddingBottom);

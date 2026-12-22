@@ -43,11 +43,7 @@ const SkipLogic = ({ skipLogic }: SkipLogicProps) => {
           getSkipLogicDestinationLabel(
             protocol.stages.map(({ id, label }) => ({
               id,
-              label: label ? (
-                <span className="wrap-anywhere">{label}</span>
-              ) : (
-                ''
-              ),
+              label: label ? <bdi className="wrap-anywhere">{label}</bdi> : '',
             })),
             destination,
             intl,

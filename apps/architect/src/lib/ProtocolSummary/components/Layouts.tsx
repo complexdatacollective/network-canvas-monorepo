@@ -69,7 +69,7 @@ const Layouts = () => {
       return [
         <div key={stageId}>
           <DualLink to={`#stage-${stageId}`}>
-            <span className="wrap-anywhere">{stage.label}</span>
+            <bdi className="wrap-anywhere">{stage.label}</bdi>
           </DualLink>
         </div>,
       ];

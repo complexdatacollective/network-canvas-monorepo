@@ -77,7 +77,9 @@ describe('Protocol Summary skip logic', () => {
     );
 
     expect(destinationRow()).toHaveTextContent('Stage 2 — Debrief');
-    // A stage's name is one plain string, in no particular language.
+    // A stage's name is one plain string, in no particular language, and is
+    // read in its own direction.
+    expect(screen.getByText('Debrief').tagName).toBe('BDI');
     expect(screen.getByText(/Debrief/).closest('[lang]')).toBeNull();
   });
 

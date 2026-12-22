@@ -108,7 +108,7 @@ const Contents = () => {
                       position: index + 1,
                       // A stage name may be one long word; it breaks rather
                       // than widening the page.
-                      label: <span className="wrap-anywhere">{label}</span>,
+                      label: <bdi className="wrap-anywhere">{label}</bdi>,
                     })}
                   </DualLink>
                 </li>
