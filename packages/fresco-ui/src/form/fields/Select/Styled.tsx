@@ -10,6 +10,11 @@ import {
   useState,
 } from 'react';
 
+import { ArrowSvg, BaseUISharedPopoverContainer } from '../../../Popover';
+import {
+  POPOVER_ARROW_CLASS_NAME,
+  POPOVER_ARROW_PADDING,
+} from '../../../popoverArrow';
 import {
   useDrawnOnTopWhenOpened,
   usePortalContainer,
@@ -20,6 +25,7 @@ import {
 } from '../../../PresentationalText';
 import {
   dropdownItemVariants,
+  popupWidthVariants,
   selectPopupVariants,
 } from '../../../styles/controlVariants';
 import { cx, type VariantProps } from '../../../utils/cva';
@@ -50,7 +56,9 @@ type SelectProps = FieldValueProps<string | number> &
     /**
      * A button that opens the list in place of the select's own box, such as
      * one drawn over a picture of what is chosen. It draws and names what is
-     * chosen itself: `placeholder`, `size` and `className` are for the box.
+     * chosen itself: `placeholder`, `size` and `className` are for the box. The
+     * list is then drawn as a popover, with an arrow that points at the
+     * button.
      */
     'trigger'?: ReactElement;
     /** Where focus goes as the list closes; to the trigger by default. */
@@ -108,6 +116,55 @@ function SelectTrigger({
     </Select.Trigger>
   ) : (
     <Select.Trigger {...props} render={trigger} />
+  );
+}
+
+/**
+ * What the list is drawn in: a plain list under the select's own box, or a
+ * popover that points at the button that opened it (`asPopover`), with the
+ * surface and the arrow of every other popover.
+ */
+function SelectPopup({
+  asPopover,
+  width,
+  finalFocus,
+  children,
+}: Readonly<{
+  asPopover: boolean;
+  width: 'trigger' | 'content';
+  finalFocus: SelectProps['finalFocus'];
+  children: ReactNode;
+}>) {
+  if (!asPopover) {
+    return (
+      <Select.Popup
+        finalFocus={finalFocus}
+        className={selectPopupVariants({ width })}
+      >
+        <Select.List className="p-1">{children}</Select.List>
+      </Select.Popup>
+    );
+  }
+  return (
+    <Select.Popup
+      finalFocus={finalFocus}
+      render={
+        <BaseUISharedPopoverContainer
+          animation="enter"
+          className={cx(
+            'flex max-h-[min(24rem,var(--available-height))] flex-col',
+            popupWidthVariants({ width }),
+          )}
+          arrow={
+            <Select.Arrow className={POPOVER_ARROW_CLASS_NAME}>
+              <ArrowSvg />
+            </Select.Arrow>
+          }
+        />
+      }
+    >
+      <Select.List className="min-h-0 overflow-y-auto">{children}</Select.List>
+    </Select.Popup>
   );
 }
 
@@ -371,21 +428,22 @@ function SelectField(props: SelectProps) {
           className="z-3000"
           alignItemWithTrigger={false}
           align="start"
+          {...(trigger !== undefined && {
+            sideOffset: 10,
+            arrowPadding: POPOVER_ARROW_PADDING,
+          })}
         >
-          <Select.Popup
+          <SelectPopup
+            asPopover={trigger !== undefined}
+            width={hasDescriptions ? 'trigger' : 'content'}
             finalFocus={finalFocus}
-            className={selectPopupVariants({
-              width: hasDescriptions ? 'trigger' : 'content',
-            })}
           >
-            <Select.List className="p-1">
-              {options.map((option) =>
-                isSelectOptionGroup(option)
-                  ? renderGroup(option)
-                  : renderOption(option),
-              )}
-            </Select.List>
-          </Select.Popup>
+            {options.map((option) =>
+              isSelectOptionGroup(option)
+                ? renderGroup(option)
+                : renderOption(option),
+            )}
+          </SelectPopup>
         </Select.Positioner>
       </Select.Portal>
     </Select.Root>
