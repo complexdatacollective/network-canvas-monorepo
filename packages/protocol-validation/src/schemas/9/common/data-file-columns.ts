@@ -385,6 +385,16 @@ const ROSTER_SETTING_DESCRIPTIONS = {
 
 type RosterSetting = keyof typeof ROSTER_SETTING_DESCRIPTIONS;
 
+/**
+ * Whether a participant's search of a roster can match the answers to
+ * `variable`: only the answers to Text and Number attributes, which are stored
+ * as the participant sees them. An attribute of another type stores something
+ * else, such as the value of an option rather than its label.
+ */
+export const canSearchRosterBy = (
+  variable: Readonly<{ type?: unknown }> | undefined,
+): boolean => variable?.type === 'text' || variable?.type === 'number';
+
 type RosterSettingVariable = {
   setting: RosterSetting;
   variable: string;
@@ -452,7 +462,9 @@ const rosterSettingVariables = (
  * mapped to an option that its attribute does not have
  * (`findMissingOptionTargets`), and a setting
  * that reads the rows of a data file but names an attribute that no column is
- * mapped to: on a roster stage, a card, sort or search setting, and on a side
+ * mapped to: on a roster stage, a card, sort or search setting (or a search
+ * setting that names an attribute that cannot be searched,
+ * `canSearchRosterBy`), and on a side
  * panel that lists a data file, a rule of its filter. Such an attribute is
  * never stored on the rows, so the setting would have nothing to show and the
  * rule would read no value on any row. An attribute whose options have columns mapped to
@@ -509,10 +521,15 @@ export const findColumnMappingProblems = (
         } of rosterSettingVariables(stage)) {
           // A value that is not an attribute (one that does not exist, or the
           // nomination order) is left to reference validation.
-          if (
-            ownRecord(variables, variable) === undefined ||
-            mapped.has(variable)
-          ) {
+          const definition = ownRecord(variables, variable);
+          if (definition === undefined) continue;
+          if (mapped.has(variable)) {
+            if (setting === 'search' && !canSearchRosterBy(definition)) {
+              problems.push({
+                path: [...stagePath, ...settingPath],
+                message: `${ROSTER_SETTING_DESCRIPTIONS[setting]} the attribute "${nameOf(variables, variable)}", but only Text and Number attributes can be searched. Choose another attribute.`,
+              });
+            }
             continue;
           }
           problems.push({

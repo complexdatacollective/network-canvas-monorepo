@@ -653,6 +653,13 @@ export const migrationNoteMessages = defineMessages({
     description:
       'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers before an older protocol is migrated to the current version. "Name Generator Roster" is the name that Architect gives to the interface; use the same name that Architect uses for it. A side panel is the list beside a Name Generator stage from which participants add nodes. "age 2" is an example attribute name. "Number", "Date" and "Text" are the names that Architect gives to these types of attribute. YYYY-MM-DD and YYYY-MM are date formats; keep them as written. A layout attribute was the kind of node attribute that stored the positions of nodes on a canvas in older protocols. "_x" and "_y" are endings of column headings; keep them as written. CSV and JSON are file formats; keep them as written. A JSON network file is a data file that describes a network in JSON.',
   },
+  schema9RosterSearchTypes: {
+    id: 'protocolValidation.migrationNotes.schema9.rosterSearchTypes',
+    defaultMessage:
+      'Participants can now search a roster only by Text and Number attributes. If a Name Generator Roster stage was searched by an attribute of another type, such as a Categorical or Date attribute, that attribute is removed from its search settings. If the stage was searched only by such attributes, its search is turned off.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers before an older protocol is migrated to the current version. A roster is a list of people imported from a data file, which a participant can search by typing. "Name Generator Roster" is the name that Architect gives to the interface; use the same name that Architect uses for it. "Text", "Number", "Categorical" and "Date" are the names that Architect gives to these types of attribute.',
+  },
   schema9DataFileSingleOptions: {
     id: 'protocolValidation.migrationNotes.schema9.dataFileSingleOptions',
     defaultMessage:
@@ -803,6 +810,7 @@ const migrationNoteSets: Record<
       migrationNoteMessages.schema9SingleLineText,
       migrationNoteMessages.schema9NodeLabels,
       migrationNoteMessages.schema9DataFileColumns,
+      migrationNoteMessages.schema9RosterSearchTypes,
       migrationNoteMessages.schema9DataFileSingleOptions,
     ],
   },

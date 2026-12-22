@@ -660,6 +660,7 @@ export { readRosterCsv } from './utils/readRosterCsv.ts';
 // The columns of a roster's or a panel's data file, and the mapping from
 // those columns to the attributes of the stage's node type.
 export {
+  canSearchRosterBy,
   type ColumnMapping,
   ColumnMappingSchema,
   findColumnMappingProblems,

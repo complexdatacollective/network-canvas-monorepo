@@ -273,7 +273,7 @@ describe('a column mapped to an option of a categorical attribute', () => {
     const stages = [
       roster({
         columnMapping: optionMapping,
-        searchOptions: { fuzziness: 0.5, matchProperties: [CATEGORY] },
+        sortOptions: { sortOrder: [{ property: CATEGORY, direction: 'asc' }] },
       }),
       nameGenerator([
         panel({
@@ -300,6 +300,32 @@ describe('a column mapped to an option of a categorical attribute', () => {
     expect(
       stages.map((stage) => stageMapsColumnTo(stage, 'person', CATEGORY)),
     ).toEqual([true, true]);
+  });
+
+  it('refuses a roster search by an attribute that is not a Text or Number attribute', () => {
+    expect(
+      findColumnMappingProblems(
+        protocolWith([
+          roster({
+            columnMapping: [
+              { column: 'Name', variable: NAME },
+              { column: 'Age', variable: AGE },
+              { column: 'Category', variable: CATEGORY },
+            ],
+            searchOptions: {
+              fuzziness: 0.5,
+              matchProperties: [NAME, AGE, CATEGORY],
+            },
+          }),
+        ]),
+      ),
+    ).toEqual([
+      {
+        path: ['stages', 0, 'searchOptions', 'matchProperties', 2],
+        message:
+          'Participants can search the roster by the attribute "category", but only Text and Number attributes can be searched. Choose another attribute.',
+      },
+    ]);
   });
 });
 
