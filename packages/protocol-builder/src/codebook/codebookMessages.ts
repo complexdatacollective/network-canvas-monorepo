@@ -53,6 +53,25 @@ export const validationSectionMessages = defineMessages({
     description:
       'Heading of the nested section holding the rules an answer to one attribute has to satisfy. An attribute is one field the protocol records about a network member or about the participant.',
   },
+  clearTitle: {
+    id: 'protocolBuilder.variableValidation.clearTitle',
+    defaultMessage: 'Remove the validation rules?',
+    description:
+      'Title of the confirmation shown before a researcher switches off the Validation section of an attribute that has validation rules. Switching it off removes the rules, which is why it is confirmed.',
+  },
+  clearDescription: {
+    id: 'protocolBuilder.variableValidation.clearDescription',
+    defaultMessage:
+      'All of the validation rules will be removed from this attribute, everywhere that it is used in the protocol.',
+    description:
+      'Body of the confirmation shown before a researcher switches off the Validation section of an attribute, saying what is lost. The rules belong to the attribute, so removing them affects every stage that collects it.',
+  },
+  clearConfirm: {
+    id: 'protocolBuilder.variableValidation.clearConfirm',
+    defaultMessage: 'Remove the rules',
+    description:
+      'Button that confirms switching off the Validation section of an attribute and removing its rules.',
+  },
   rulesLabel: {
     id: 'protocolBuilder.variableValidation.rulesLabel',
     defaultMessage: 'Validation rules',

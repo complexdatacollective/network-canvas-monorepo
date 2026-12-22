@@ -504,8 +504,8 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     );
   });
 
-  it('draws every rule off for an attribute carrying no rules', async () => {
-    renderStageEditor({
+  it('is switched off for an attribute carrying no rules, and draws every rule off once switched on', async () => {
+    const { user } = renderStageEditor({
       stage: {
         id: 'quick-add-without-rules',
         type: 'NameGeneratorQuickAdd',
@@ -524,12 +524,47 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
       sections: quickAdd,
     });
 
+    const toggle = await screen.findByRole('switch', { name: 'Validation' });
+    expect(toggle).not.toBeChecked();
+    expect(
+      screen.queryByRole('checkbox', { name: 'Required answer' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(toggle);
     expect(
       await screen.findByRole('checkbox', { name: 'Required answer' }),
     ).not.toBeChecked();
     expect(
       screen.getByRole('checkbox', { name: 'Unique value' }),
     ).not.toBeChecked();
+  });
+
+  it('removes the rules when it is switched off, after asking', async () => {
+    const harness = renderStageEditor({
+      stageId: 'name-generator-quick-add-1',
+      sections: quickAdd,
+    });
+
+    const toggle = await screen.findByRole('switch', { name: 'Validation' });
+    expect(toggle).toBeChecked();
+
+    await harness.user.click(toggle);
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Cancel' }),
+    );
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).toBeChecked();
+    expect(editorValidation(harness, NAME)).toEqual({ unique: true });
+
+    await harness.user.click(toggle);
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Remove the rules' }),
+    );
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    expect(editorValidation(harness, NAME)).toBeUndefined();
+    expect(
+      screen.queryByRole('checkbox', { name: 'Unique value' }),
+    ).not.toBeInTheDocument();
   });
 
   /**

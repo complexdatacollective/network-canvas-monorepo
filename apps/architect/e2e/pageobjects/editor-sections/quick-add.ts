@@ -22,8 +22,9 @@ import { chooseOrCreateAttribute } from './variables.js';
 //   attribute is the only thing the participant gave.
 // - Once an attribute is chosen, the section shows a nested "Validation"
 //   section with that attribute's own rules
-//   (`codebook/validation/CodebookVariableValidationSection.tsx`), always
-//   open, with one checkbox for each rule. A change is part of the stage's
+//   (`codebook/validation/CodebookVariableValidationSection.tsx`),
+//   switched on when the attribute has rules, as a created one does, with
+//   one checkbox for each rule. A change is part of the stage's
 //   draft, saved with the stage and dropped if the stage is discarded. That
 //   is what `clearRequiredValidation` uses.
 export async function selectOrCreateQuickAddVariable(

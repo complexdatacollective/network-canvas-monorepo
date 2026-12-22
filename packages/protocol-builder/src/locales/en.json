@@ -7763,6 +7763,10 @@
     "defaultMessage": "Quick add configuration",
     "description": "Heading of the section choosing which attribute a participant fills in when they add a network member with a single box. An attribute is one field the protocol records about that member, which may be a person, an organisation, a place, or anything else the study is about."
   },
+  "protocolBuilder.quickAdd.validationDescription": {
+    "defaultMessage": "Choose which validation rules apply to this attribute.",
+    "description": "Description under the heading of the Validation section of a quick-add stage. A validation rule is a requirement that the answer typed by the participant has to meet. The attribute is the one chosen in the control above."
+  },
   "protocolBuilder.quickAdd.waitingDescription": {
     "defaultMessage": "Select a node type above to configure this section.",
     "description": "Shown in place of the quick-add section’s description while the researcher has not yet chosen which node type the stage is about, so there are no attributes to choose from. The node type is chosen in the section above this one."
@@ -10094,6 +10098,18 @@
   "protocolBuilder.variablePicker.unavailableHeading": {
     "defaultMessage": "Not available here",
     "description": "Heading in the attribute list, above the attributes that exist but cannot be chosen for this setting. Choosing one of them shows a sentence saying why."
+  },
+  "protocolBuilder.variableValidation.clearConfirm": {
+    "defaultMessage": "Remove the rules",
+    "description": "Button that confirms switching off the Validation section of an attribute and removing its rules."
+  },
+  "protocolBuilder.variableValidation.clearDescription": {
+    "defaultMessage": "All of the validation rules will be removed from this attribute, everywhere that it is used in the protocol.",
+    "description": "Body of the confirmation shown before a researcher switches off the Validation section of an attribute, saying what is lost. The rules belong to the attribute, so removing them affects every stage that collects it."
+  },
+  "protocolBuilder.variableValidation.clearTitle": {
+    "defaultMessage": "Remove the validation rules?",
+    "description": "Title of the confirmation shown before a researcher switches off the Validation section of an attribute that has validation rules. Switching it off removes the rules, which is why it is confirmed."
   },
   "protocolBuilder.variableValidation.codebookRenderingContradiction": {
     "defaultMessage": "These rules are saved on the attribute itself, so the codebook’s own input controls decide whether they can be met — not this form’s. {contradiction}",
