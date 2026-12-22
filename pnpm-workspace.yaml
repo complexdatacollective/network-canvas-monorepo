@@ -162,7 +162,7 @@ catalog:
   tsx: ^4.23.15
   typescript: ^7.1.2
   uuid: ^14.0.3
-  vite: ^8.3.5
+  vite: ^8.4.4
   vite-plugin-dts: ^5.1.2
   vitest: ^5.0.5
   wrangler: ^4.151.3
@@ -179,6 +179,16 @@ overrides:
   # catalog version above rather than letting a plugin's looser peer range
   # pull a second, older Vite into the tree.
   vite: 'catalog:'
+  # electron-vite 6.0.0 (the classic apps' build) asks for rolldown ~1.2, and
+  # uses it only to bundle electron.vite.config. Vite 8.4 asks for ~1.5. With
+  # two rolldowns in the tree, every package that takes rolldown as an
+  # optional peer (unplugin, @formatjs/unplugin, and through them
+  # @codaco/app-i18n) resolves twice, so shared UI and the interview read
+  # different locale contexts. Keep this on Vite's rolldown;
+  # scripts/invariants/single-rolldown.test.mjs fails when they drift. The
+  # classic mirrors install with npm, which does not resolve a package once
+  # per peer version, so they need no copy of this override.
+  'electron-vite>rolldown': ~1.5.1
   # `@storybook/addon-docs` takes React as an ordinary dependency ranged
   # ^16.8 || … || ^19, so a fresh resolution can bind it to the classic apps'
   # React 16 and run the docs blocks' hooks against a second React inside the
