@@ -133,7 +133,7 @@ const SLOT_INVENT_LABEL_IDS = [
  *   network composer form field's create row opens. That row is landing on
  *   this branch (spec §3.1's remaining work), and its slot is not one of
  *   them until it does.
- * - `columnMapping.createNamed` is an item of the attribute list in each row
+ * - `columnMapping.createFromHeading` is a row of the attribute list of each column
  *   of a data file's column mapping, which creates an attribute named after
  *   the column's heading: creation offered inside the picker's own list, as
  *   it belongs.
@@ -145,7 +145,7 @@ const SLOT_INVENT_LABEL_IDS = [
 const ALSO_ACCOUNTED_FOR = [
   'protocolBuilder.formFields.createNewOption',
   'protocolBuilder.networkCanvas.formFieldVariableCreateTitle',
-  'protocolBuilder.columnMapping.createNamed',
+  'protocolBuilder.columnMapping.createFromHeading',
 ] as const;
 
 const catalog = enCatalog as Record<string, { defaultMessage: string }>;

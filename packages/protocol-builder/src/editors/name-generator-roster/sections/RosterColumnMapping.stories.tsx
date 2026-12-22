@@ -146,9 +146,6 @@ export const MappedAutomatically: Story = {
     await expect(attributeOf(await mappingRow(canvasElement, 'name'))).toBe(
       'name',
     );
-    await expect(
-      canvas.getByText(/2 of 2 columns are mapped\./),
-    ).toBeInTheDocument();
 
     await userEvent.click(canvas.getByRole('button', { name: 'Save stage' }));
     await waitFor(async () => {
@@ -182,7 +179,11 @@ export const CreatingAnAttribute: Story = {
     await expect(attributeOf(await mappingRow(canvasElement, 'age'))).toBe(
       'Not mapped',
     );
-    await chooseInRow(canvasElement, 'age', /Create a new attribute named age/);
+    await chooseInRow(
+      canvasElement,
+      'age',
+      /Create a new attribute named “age”/,
+    );
 
     await waitFor(async () =>
       expect(attributeOf(await mappingRow(canvasElement, 'age'))).toBe('age'),
@@ -201,7 +202,6 @@ export const LeavingAColumnOut: Story = {
     stage: rosterStage({ columnMapping: ROSTER_FIELDS.columnMapping }),
   },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
     await chooseInRow(canvasElement, 'age', 'Leave this column unmapped');
@@ -211,9 +211,6 @@ export const LeavingAColumnOut: Story = {
         'Not mapped',
       ),
     );
-    await expect(
-      canvas.getByText(/1 of 2 columns is mapped\./),
-    ).toBeInTheDocument();
   },
 };
 

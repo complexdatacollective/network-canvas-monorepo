@@ -38,8 +38,8 @@ const PLACE = dynamicValueNameFor({
 
 /**
  * The groups of the Attribute menu of an Alter Form, in the order and words
- * that every list uses (`attributeGroups.ts`), with the attributes that cannot
- * be used here kept in place.
+ * that every list uses (`attributeGroups.ts`), with some attributes that
+ * cannot be used here.
  */
 export function useAttributeGroups(): readonly VariablePickerGroup[] {
   const intl = useAppIntl();

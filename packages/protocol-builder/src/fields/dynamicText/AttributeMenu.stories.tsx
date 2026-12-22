@@ -21,7 +21,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The list of what a text can show, opened from the Attribute button or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), its attributes, its label and dynamic attributes, and the functions that read it; then the interview’s own values, then the functions that read no entity (Number of nodes, Today’s date). Built-in wording lists its contextual attributes first: the values that Network Canvas supplies where the wording is shown, such as the stage’s node type; one that the wording must show is marked until it does. A function goes into the text at once; one with parameters takes the keyboard in its first parameter, written in the pill itself. A value that cannot be shown here stays in its place, unavailable, with the reason.',
+          'The list of what a text can show, opened from the Attribute button or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), its attributes, its label and dynamic attributes, and the functions that read it; then the interview’s own values, then the functions that read no entity (Number of nodes, Today’s date). Built-in wording lists its contextual attributes first: the values that Network Canvas supplies where the wording is shown, such as the stage’s node type; one that the wording must show is marked until it does. A function goes into the text at once; one with parameters takes the keyboard in its first parameter, written in the pill itself. A value that cannot be shown here is listed under “Not available here”, and choosing it shows the reason.',
       },
     },
   },

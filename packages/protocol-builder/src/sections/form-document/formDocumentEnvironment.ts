@@ -254,15 +254,6 @@ export const roleMapFor = (
 ): VariableRoleMap => buildVariableRoleMap(protocolContext, answeredFor);
 
 /**
- * Where every field picker of a form (a new field's list and the Attribute
- * picker in a field's settings) lists an attribute that cannot be chosen:
- * after those that can, under "Not available here", with its reason shown
- * once it is chosen. One value, so that the two pickers of the same choice
- * cannot differ.
- */
-export const FIELD_PICKER_UNAVAILABLE_DISPLAY = 'grouped' as const;
-
-/**
  * The attributes that a field of the form can collect, as one group of the
  * attribute list, each that cannot be chosen marked with the reason, in its
  * place: a kind of attribute that no form can ask for, an attribute that

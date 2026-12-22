@@ -331,10 +331,12 @@ describe('a yes-or-no value without labels for its answers', () => {
 
     const asItself = menu.getByRole('option', { name: /^First node: flagged/ });
     expect(asItself).toHaveAttribute('aria-disabled', 'true');
-    expect(asItself).toHaveTextContent(
-      'Add labels for its yes and no answers first',
-    );
     await harness.user.click(asItself);
+    await waitFor(() =>
+      expect(asItself).toHaveTextContent(
+        'Add labels for its yes and no answers first',
+      ),
+    );
     expect(
       dialog.getByRole('textbox', { name: /^Prompt text/ }),
     ).not.toHaveTextContent('flagged');

@@ -310,7 +310,8 @@ const INTERVIEW_ORDER: readonly string[] = [
  * Today's date). An entity that the stage offers in another setting is
  * listed in its place with its Label disabled and the reason. Without
  * `values`, the same groups with the functions alone, for the rule editor.
- * A value that cannot be shown stays in its place, with the reason.
+ * A value that cannot be shown carries the reason; the list gathers such
+ * values under "Not available here".
  */
 export const entityGroups = (
   intl: IntlShape,

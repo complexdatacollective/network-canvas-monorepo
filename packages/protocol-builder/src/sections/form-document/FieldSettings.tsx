@@ -14,7 +14,6 @@ import AttributeValueFields from '../AttributeValueFields.tsx';
 import { useSubjectVariableScope } from '../canvas/codebookChoices.ts';
 import { controlOf } from './fieldDefinition.ts';
 import {
-  FIELD_PICKER_UNAVAILABLE_DISPLAY,
   fieldAttributeGroup,
   roleMapFor,
   useFormDocumentEnvironment,
@@ -186,7 +185,6 @@ function FieldSettingsFields({
         component={VariablePickerField}
         label={intl.formatMessage(messages.attributeLabel)}
         groups={[attributeGroup]}
-        unavailableDisplay={FIELD_PICKER_UNAVAILABLE_DISPLAY}
         onCreateOption={startCreate}
         {...(nameScope !== undefined && { nameScope })}
         value={variableId}

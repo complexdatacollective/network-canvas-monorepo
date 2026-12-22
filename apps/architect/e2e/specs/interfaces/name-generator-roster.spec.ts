@@ -69,14 +69,13 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
   const columns = architectPage.getByRole('region', {
     name: 'Roster configuration',
   });
-  await expect(columns).toContainText('0 of 3 columns are mapped.');
   for (const heading of ['name', 'age']) {
     await columns
       .getByRole('combobox', { name: `Attribute ${heading}` })
       .click();
     await architectPage
       .getByRole('option', {
-        name: `Create a new attribute named ${heading}`,
+        name: `Create a new attribute named “${heading}”`,
       })
       .click();
     await expect(
@@ -97,7 +96,6 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
   await expect(
     columns.getByRole('combobox', { name: 'Attribute nickname' }),
   ).toHaveText('Not mapped');
-  await expect(columns).toContainText('2 of 3 columns are mapped.');
 
   // The same shared `prompts` list as the other two name generators —
   // accessible name "Prompt text", see name-generator.spec.ts.
@@ -228,7 +226,7 @@ test('saves a NameGeneratorRoster stage that leaves every column unmapped', asyn
   const columns = architectPage.getByRole('region', {
     name: 'Roster configuration',
   });
-  await expect(columns).toContainText('0 of 3 columns are mapped.');
+  await expect(columns.getByRole('table')).toBeVisible();
 
   await addPrompt(editor.field('prompts'), async () => {
     await editor.fillRichText('Prompt text', 'Choose someone from the roster');

@@ -20,7 +20,6 @@ import { useLatest } from '../../state/useLatest.ts';
 import { useSubjectVariableScope } from '../canvas/codebookChoices.ts';
 import type { FieldCodebookWrites } from './fieldCodebookWrites.ts';
 import {
-  FIELD_PICKER_UNAVAILABLE_DISPLAY,
   type FieldBlockHandle,
   type FieldPickerTarget,
   fieldAttributeGroup,
@@ -65,7 +64,7 @@ type FieldInsertPickerProps = Readonly<{
  * the Field button or with Mod-Shift-F. It never covers the field, so that
  * the field's question can be typed and its input control chosen before its
  * attribute. It lists the attributes of the form's subject, those that
- * cannot be chosen after them (`FIELD_PICKER_UNAVAILABLE_DISPLAY`), and a
+ * cannot be chosen after them, and a
  * row that creates an attribute from the name typed in its search box,
  * followed by a step that asks for the type of the new attribute.
  *
@@ -331,7 +330,6 @@ function PickerList({
           <VariablePickerList
             aria-labelledby={nameId}
             groups={[group]}
-            unavailableDisplay={FIELD_PICKER_UNAVAILABLE_DISPLAY}
             onSelect={(variableId) => choose(variableId)}
             {...(creation !== undefined && {
               onCreateOption: startCreate,

@@ -248,15 +248,15 @@ export const ReadOnly: Story = {
 
     const row = await rowOf(canvasElement, 'name');
     const [attribute] = within(row).getAllByRole('combobox');
-    await expect(attribute).toBeDisabled();
+    await expect(attribute).toHaveAttribute('aria-disabled', 'true');
   },
 };
 
 /**
  * A column of words mapped to a number attribute: its row says that the
  * values cannot be stored, and why. In its list, the attributes that cannot
- * store the column's values cannot be chosen, with the reason beside them,
- * while a text attribute can.
+ * store the column's values are listed under "Not available here", and
+ * choosing one shows the reason, while a text attribute can be chosen.
  */
 export const AttributesThatCannotStoreTheValues: Story = {
   args: {
@@ -277,15 +277,21 @@ export const AttributesThatCannotStoreTheValues: Story = {
     const [attribute] = within(row).getAllByRole('combobox');
     if (attribute === undefined) throw new Error('The row has no list.');
     await expect(attribute).toHaveAccessibleDescription(
-      'Some values in this column are not numbers.',
+      expect.stringContaining('Some values in this column are not numbers.'),
     );
 
     await userEvent.click(attribute);
     const list = within(document.body);
     const flagged = await list.findByRole('option', { name: /^flagged/ });
     await expect(flagged).toHaveAttribute('aria-disabled', 'true');
-    await expect(flagged).toHaveAccessibleDescription(
-      'Some values in this column are not Boolean values (true or false).',
+    flagged.scrollIntoView({ block: 'nearest' });
+    await userEvent.click(flagged);
+    await waitFor(() =>
+      expect(flagged).toHaveAccessibleDescription(
+        expect.stringContaining(
+          'Some values in this column are not Boolean values (true or false).',
+        ),
+      ),
     );
     // The words are not options of a categorical attribute either.
     const contactType = list.getByRole('option', { name: /^contactType/ });
@@ -293,28 +299,12 @@ export const AttributesThatCannotStoreTheValues: Story = {
     const composer = list.getByRole('option', { name: /^composerName/ });
     await expect(composer).not.toHaveAttribute('aria-disabled', 'true');
 
-    // The list is as wide as its control, or 24rem if that is wider, so the
-    // description of the choice that creates an attribute wraps rather than
-    // widening the list further.
-    const popup = list.getByRole('listbox');
-    await expect(popup.getBoundingClientRect().width).toBeLessThanOrEqual(
-      Math.max(
-        attribute.getBoundingClientRect().width,
-        24 * parseFloat(getComputedStyle(document.documentElement).fontSize),
-      ) + 1,
+    const surface = flagged.closest<HTMLElement>(
+      '[data-attribute-picker-popup]',
     );
-    // It starts at the control's start, also when it is wider than the
-    // control.
-    const surface = popup.parentElement;
     if (surface === null) throw new Error('No popup around the list.');
-    await expect(
-      Math.abs(
-        surface.getBoundingClientRect().left -
-          attribute.getBoundingClientRect().left,
-      ),
-    ).toBeLessThan(1);
 
-    // An attribute that cannot be chosen is dimmed, but the reason beside it
+    // An attribute that cannot be chosen is dimmed, but the reason under it
     // is not: it is the only thing that says why.
     const opacityUpTo = (element: Element) => {
       let opacity = 1;
@@ -347,7 +337,7 @@ export const AttributesThatCannotStoreTheValues: Story = {
  * An attribute of the person type that nothing in the protocol uses, with a
  * name as long as `composerName`. Its name contains neither "name" nor
  * "label", so the starting Label does not look at it. `age` is used only by the roster stage that
- * the stories edit, so each of the two offers a Type control when a column is
+ * the stories edit, so the type of either could be changed when a column is
  * mapped to it.
  */
 const HOMETOWN_CITY = testVariableId('hometownCity');
@@ -395,14 +385,15 @@ const controlsOf = async (canvasElement: HTMLElement, heading: string) => {
   const row = await rowOf(canvasElement, heading);
   const attribute = within(row).getAllByRole('combobox')[0];
   if (attribute === undefined) throw new Error(`${heading} has no attribute.`);
-  const type = within(row).getByRole('combobox', { name: /^Type/ });
+  const type = within(row).queryByRole('combobox', { name: /^Type/ });
   return { attribute, type };
 };
 
 /**
  * Checks that the table fits its section, and that the names of the attributes
- * mapped to `age` and `nickname` are shown whole, each with its Type control
- * beside it.
+ * mapped to `age` and `nickname` are shown whole. The numbers in `age` can also
+ * be stored as text, so it has a Type control, beside its attribute; the words
+ * in `nickname` can only be stored as text, so its type is only named.
  */
 const expectTableFits = async (canvasElement: HTMLElement) => {
   await awaitPassiveEffects();
@@ -424,6 +415,11 @@ const expectTableFits = async (canvasElement: HTMLElement) => {
     if (value === null) throw new Error('The attribute has no value.');
     await expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
     const attributeBox = attribute.getBoundingClientRect();
+    if (heading === 'nickname') {
+      await expect(type).toBeNull();
+      continue;
+    }
+    if (type === null) throw new Error(`${heading} has no Type control.`);
     const typeBox = type.getBoundingClientRect();
     await expect(typeBox.left).toBeGreaterThanOrEqual(attributeBox.right);
     await expect(typeBox.top).toBeLessThan(attributeBox.bottom);
@@ -486,15 +482,17 @@ export const ColumnsMappedToOptions: Story = {
     if (attribute === undefined) throw new Error('The row has no list.');
     await userEvent.click(attribute);
     const list = within(document.body);
-    const used = 'Already used by the met_in_person column';
+    const used = 'The “met_in_person” column already uses this attribute.';
     const inPerson = await list.findByRole('option', {
       name: /^contactType › In person/,
     });
     await expect(inPerson).toHaveAttribute('aria-disabled', 'true');
-    await expect(inPerson).toHaveAccessibleDescription(used);
+    await userEvent.click(inPerson);
+    await expect(await within(inPerson).findByText(used)).toBeVisible();
     const whole = list.getByRole('option', { name: /^contactType(?! ›)/ });
     await expect(whole).toHaveAttribute('aria-disabled', 'true');
-    await expect(whole).toHaveAccessibleDescription(used);
+    await userEvent.click(whole);
+    await expect(await within(whole).findByText(used)).toBeVisible();
     const call = list.getByRole('option', {
       name: /^contactType › Phone or video call/,
     });

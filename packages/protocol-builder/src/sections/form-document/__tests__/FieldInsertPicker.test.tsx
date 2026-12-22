@@ -517,8 +517,7 @@ describe('the attribute list of a new field', () => {
     expect(blockFor(editor, FIRST_FIELD.id)).toHaveAttribute('data-selected');
   });
 
-  // As the Attribute picker in a field's settings does
-  // (`FIELD_PICKER_UNAVAILABLE_DISPLAY`): an attribute that cannot be chosen
+  // As every attribute list does (`VariablePickerList`): an attribute that cannot be chosen
   // is listed under "Not available here", and says why once it is chosen.
   it('lists each attribute that cannot be chosen after the others, saying why once it is chosen', async () => {
     const { harness, editor } = await openForm();

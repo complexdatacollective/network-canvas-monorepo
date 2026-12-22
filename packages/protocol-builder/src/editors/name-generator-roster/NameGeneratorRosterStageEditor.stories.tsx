@@ -49,7 +49,7 @@ export const OrderingTheRoster: Story = {
 
     // The columns arrive from the gateway, and the attributes in which they
     // are stored are offered once they have.
-    await canvas.findByText(/2 of 2 columns are mapped\./);
+    await canvas.findByRole('table');
 
     const sortable = await canvas.findByRole('list', {
       name: /Sortable properties/,

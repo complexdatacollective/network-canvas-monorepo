@@ -228,8 +228,8 @@ test("lists the other class's variable in each writer's picker as not available,
   await expect(offeredAttributeRows(formWindow, 'sharedVar')).toBeVisible();
   await expect(offeredAttributeRows(formWindow, 'cleanVar')).toBeVisible();
   await expect(offeredAttributeRows(formWindow, 'formOnlyVar')).toBeVisible();
-  // A field's picker keeps an attribute that cannot be chosen in its place in
-  // the list, disabled, with the reason beneath it.
+  // An attribute that cannot be chosen is listed under "Not available here",
+  // disabled, and says why once it is chosen.
   await expect(unavailableAttributeRows(formWindow)).toHaveCount(1);
   await expect(
     formWindow.getByRole('option', { name: 'binOnlyVar', exact: true }),

@@ -44,7 +44,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The searchable list of attributes that every attribute picker shows. The attribute picker opens it in its own popup; the Attribute menu of the rich text editor and the field picker of a form draw it in place inside their own popovers. Attributes are listed under headings, and an attribute that cannot be used here stays in its group, dimmed, with the reason beneath it.',
+          'The searchable list of attributes that every attribute picker shows. The attribute picker opens it in its own popup; the Attribute menu of the rich text editor and the field picker of a form draw it in place inside their own popovers. Attributes are listed under headings, and an attribute that cannot be used here is listed after them, dimmed, under “Not available here”: choosing it shows the reason beneath it.',
       },
     },
   },
@@ -103,25 +103,27 @@ export const InPlace: Story = {
 };
 
 /**
- * Unavailable attributes keep their place in their group, with the reason
- * shown beneath them before anything is chosen, and choosing one chooses
- * nothing.
+ * Unavailable attributes are listed under "Not available here", each naming
+ * its entity. Choosing one shows the reason beneath it and chooses nothing.
  */
-export const ReasonsInPlace: Story = {
+export const UnavailableAttributes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const row = await canvas.findByRole('option', { name: 'first_name' });
+    const row = await canvas.findByRole('option', { name: /^first_name/ });
     await expect(row).toHaveAttribute('aria-disabled', 'true');
-    await expect(row.closest('[data-attribute-group]')).toHaveAttribute(
-      'data-attribute-group',
-      'ego',
+    await expect(row.closest('[role="group"]')).toHaveTextContent(
+      'Not available here',
     );
-    await expect(within(row).getByText(ANOTHER_FIELD)).toBeVisible();
+    await expect(
+      within(row).getByText('Participant', { selector: '[data-option-group]' }),
+    ).toBeVisible();
+    await expect(row).not.toHaveTextContent(ANOTHER_FIELD);
+    row.scrollIntoView({ block: 'nearest' });
+    await userEvent.click(row);
+    await expect(await within(row).findByText(ANOTHER_FIELD)).toBeVisible();
     await expect(row).toHaveAccessibleDescription(
       expect.stringContaining(ANOTHER_FIELD),
     );
-    row.scrollIntoView({ block: 'nearest' });
-    await userEvent.click(row);
     await expect(canvas.getByTestId('chosen')).toHaveTextContent('nothing');
     await expect(canvas.getByTestId('close-requests')).toHaveTextContent('0');
   },

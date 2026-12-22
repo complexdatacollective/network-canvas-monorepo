@@ -1723,17 +1723,17 @@
     "defaultMessage": "Attribute",
     "description": "Heading of the second column of the table that maps the columns of a data file to attributes. Each row has a list from which the researcher chooses the attribute that stores the column of the file."
   },
-  "protocolBuilder.columnMapping.attributesGroup": {
-    "defaultMessage": "Attributes of {type} nodes",
-    "description": "Heading of the group of attributes in the list that opens from a row of the table that maps the columns of a data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
+  "protocolBuilder.columnMapping.columnUsesAttribute": {
+    "defaultMessage": "The “{column}” column already uses this attribute.",
+    "description": "Shown under an attribute that cannot be chosen in the attribute list of a column, because another column of the data file is already stored in it. column is that column’s heading and is not translated."
   },
   "protocolBuilder.columnMapping.createDescription": {
     "defaultMessage": "Its type is taken from the column’s values. You can change the type after the attribute is created.",
     "description": "Line under the choice that creates a new attribute for a column. The new attribute’s type (Number, Date or Text) is taken from the values in the column, and a control to change it appears in the Type column of the table once the attribute has been created."
   },
-  "protocolBuilder.columnMapping.createNamed": {
-    "defaultMessage": "Create a new attribute named <code>{heading}</code>",
-    "description": "Choice in a row’s attribute list that adds an attribute to the codebook, named after the column’s heading, and stores the column in it. heading is the column’s heading in the data file and is not translated; the code tags show it in a monospaced font."
+  "protocolBuilder.columnMapping.createFromHeading": {
+    "defaultMessage": "Create a new attribute named “{heading}”",
+    "description": "Row in the attribute list of a column that adds an attribute to the codebook, named after the column’s heading, and stores the column in it. heading is the column’s heading in the data file and is not translated."
   },
   "protocolBuilder.columnMapping.description": {
     "defaultMessage": "Choose the attribute of {type} nodes that stores each column. Columns that are not mapped are not included in the nodes that this stage creates, and cannot be used for card display, sorting or search.",
@@ -1741,7 +1741,7 @@
   },
   "protocolBuilder.columnMapping.encrypted": {
     "defaultMessage": "Encrypted attributes cannot store a column, because the data file is stored without encryption.",
-    "description": "Shown beside an encrypted attribute in a row’s attribute list, which cannot be chosen."
+    "description": "Shown under an encrypted attribute, which cannot be chosen, in the attribute list of a column."
   },
   "protocolBuilder.columnMapping.fileUnreadable": {
     "defaultMessage": "The data file could not be read, so its columns could not be mapped to attributes. Choose another data file, or try again later.",
@@ -1753,7 +1753,7 @@
   },
   "protocolBuilder.columnMapping.leaveUnmapped": {
     "defaultMessage": "Leave this column unmapped",
-    "description": "Choice in a row’s attribute list that stores the column of the data file in no attribute, so the nodes that the stage creates do not include it."
+    "description": "Row in the attribute list of a column that is mapped to an attribute. Choosing it stores the column of the data file in no attribute, so the nodes that the stage creates do not include it."
   },
   "protocolBuilder.columnMapping.missingColumns": {
     "defaultMessage": "Some of the columns that are mapped are not in the data file. Remove their rows, or choose a data file that has these columns.",
@@ -1769,7 +1769,11 @@
   },
   "protocolBuilder.columnMapping.notMapped": {
     "defaultMessage": "Not mapped",
-    "description": "Shown in a row’s attribute control while the column of the data file is not stored in any attribute."
+    "description": "Shown inside a row’s attribute picker while the column of the data file is not stored in any attribute."
+  },
+  "protocolBuilder.columnMapping.optionGone": {
+    "defaultMessage": "The attribute no longer has this option. Choose another one.",
+    "description": "Shown under a row’s attribute picker when the column is mapped to an option of a categorical attribute, and that option has since been deleted from the attribute."
   },
   "protocolBuilder.columnMapping.remove": {
     "defaultMessage": "Remove",
@@ -1778,10 +1782,6 @@
   "protocolBuilder.columnMapping.stillReading": {
     "defaultMessage": "The data file is still being read, so its columns are not mapped yet. Save again in a moment.",
     "description": "Refusal shown with the table that maps the columns of a data file to attributes, when the researcher saves after choosing a data file (or a node type) and before the file’s columns have been read, so the columns could not be mapped yet."
-  },
-  "protocolBuilder.columnMapping.summary": {
-    "defaultMessage": "<b>{mapped, plural, one {# of {total, plural, one {# column} other {# columns}} is mapped.} other {# of {total, plural, one {# column} other {# columns}} are mapped.}}</b>",
-    "description": "Sentence above the table that maps the columns of a data file to attributes, such as “1 of 5 columns is mapped.” mapped is how many columns are stored in an attribute, and the verb agrees with it; total is how many columns the file has. The b tags make the sentence bold."
   },
   "protocolBuilder.columnMapping.title": {
     "defaultMessage": "Data file columns",
@@ -1793,11 +1793,7 @@
   },
   "protocolBuilder.columnMapping.unstorableValues": {
     "defaultMessage": "{type, select, number {Some values in this column are not numbers.} boolean {Some values in this column are not Boolean values (true or false).} datetime {Some values in this column are not dates written as YYYY-MM-DD, YYYY-MM or YYYY.} options {Some values in this column are not options of this attribute.} other {Some values in this column cannot be stored in this attribute.}}",
-    "description": "Shown beside an attribute in a row’s attribute list that cannot be chosen, and under a row’s attribute control, when the attribute cannot store some of the values in the column of the data file. type is the kind of attribute: number (a Number or scalar attribute), boolean (a Boolean attribute, which accepts only the values “true” and “false” from the file; these words are in English in the file, so they are not translated), datetime (a Date attribute; YYYY-MM-DD, YYYY-MM and YYYY are the date formats and are not translated), options (an attribute whose answers are chosen from a list of options) or other."
-  },
-  "protocolBuilder.columnMapping.usedByColumn": {
-    "defaultMessage": "Already used by the <code>{column}</code> column",
-    "description": "Shown beside an attribute in a row’s attribute list that cannot be chosen, because another column of the data file is already stored in it. column is that column’s heading and is not translated; the code tags show it in a monospaced font."
+    "description": "Shown under an attribute that cannot be chosen in the attribute list of a column, and under a row’s attribute picker, when the attribute cannot store some of the values in the column of the data file. type is the kind of attribute: number (a Number or scalar attribute), boolean (a Boolean attribute, which accepts only the values “true” and “false” from the file; these words are in English in the file, so they are not translated), datetime (a Date attribute; YYYY-MM-DD, YYYY-MM and YYYY are the date formats and are not translated), options (an attribute whose answers are chosen from a list of options) or other."
   },
   "protocolBuilder.columnMapping.valuesCannotBeStored": {
     "defaultMessage": "Some columns are mapped to attributes that cannot store their values. Choose another attribute for each marked row, or leave the column unmapped.",
@@ -10039,17 +10035,9 @@
     "defaultMessage": "None of the attributes below can be used here. Type a name above to create a new attribute, or choose one below to see why it cannot be used.",
     "description": "Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control allows a new attribute to be created from the search box above the list."
   },
-  "protocolBuilder.variablePicker.noneAvailableCreateInPlace": {
-    "defaultMessage": "None of these attributes can be used here. Type a name above to create a new attribute.",
-    "description": "Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control allows a new attribute to be created from the search box above the list. The reason that each attribute cannot be used is shown beneath it."
-  },
   "protocolBuilder.variablePicker.noneAvailableField": {
     "defaultMessage": "None of the existing attributes can be used here. Open the list to see why.",
     "description": "Shown under an attribute control while nothing is chosen, when the codebook has attributes but none of them can be chosen for this setting. Opening the list shows each attribute with the reason it cannot be used."
-  },
-  "protocolBuilder.variablePicker.noneAvailableInPlace": {
-    "defaultMessage": "None of these attributes can be used here.",
-    "description": "Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control does not allow an attribute to be created. The reason that each attribute cannot be used is shown beneath it."
   },
   "protocolBuilder.variablePicker.placeholder": {
     "defaultMessage": "Select an attribute",

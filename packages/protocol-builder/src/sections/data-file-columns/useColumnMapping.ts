@@ -537,7 +537,7 @@ export function useColumnMappingRule(
 }
 
 /** The types that an attribute for a column can be given. */
-export const COLUMN_ATTRIBUTE_TYPES = [
+const COLUMN_ATTRIBUTE_TYPES = [
   'text',
   'number',
   'boolean',
@@ -548,6 +548,20 @@ export type ColumnAttributeType = (typeof COLUMN_ATTRIBUTE_TYPES)[number];
 
 const isColumnAttributeType = (type: string): type is ColumnAttributeType =>
   COLUMN_ATTRIBUTE_TYPES.some((candidate) => candidate === type);
+
+/**
+ * The types that an attribute which stores `column` can be changed to: those
+ * that can store every one of the column's values, and the type that it has
+ * now (`current`).
+ */
+export const columnAttributeTypesFor = (
+  column: DataFileColumn,
+  current: string,
+): readonly ColumnAttributeType[] =>
+  COLUMN_ATTRIBUTE_TYPES.filter(
+    (type) =>
+      type === current || columnCanBeStoredIn(column, { type }, undefined),
+  );
 
 /**
  * The settings of a roster stage that choose from the attributes that its
@@ -840,18 +854,19 @@ export type ColumnAttributeOutcome =
   | Readonly<{ status: 'refused'; message: string }>;
 
 /**
- * Creates an attribute named after a column's heading, of the type inferred
+ * Creates an attribute, named after a column's heading unless another name is
+ * given, of the type inferred
  * from the column's values, for a column to be stored in. Kept with the
  * stage's draft, as every codebook change made in a stage editor is.
  */
 export function useCreateColumnAttribute(
   subject: CodebookSubject | undefined,
-): (column: DataFileColumn) => Promise<ColumnAttributeOutcome> {
+): (column: DataFileColumn, name?: string) => Promise<ColumnAttributeOutcome> {
   const create = useCreateCodebookVariable(subject);
   return useCallback(
-    async (column) => {
+    async (column, name = column.heading) => {
       const outcome = await create({
-        name: column.heading,
+        name,
         ...attributeShape(column.inferredType.type, column),
       });
       return outcome.status === 'created'

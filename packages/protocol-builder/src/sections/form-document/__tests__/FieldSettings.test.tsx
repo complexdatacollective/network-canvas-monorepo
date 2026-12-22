@@ -524,7 +524,7 @@ describe('the attribute picker in the settings of a field', () => {
     await closeAttributePicker(harness.user);
   });
 
-  // As the Field button's list does (`FIELD_PICKER_UNAVAILABLE_DISPLAY`):
+  // As the Field button's list does:
   // under the entity that the form is about, with the Insert attribute
   // menu's words.
   it('heads its attributes as the Field button’s list does: the node, then Attributes', async () => {

@@ -91,20 +91,28 @@ export type VariablePickerGroup = Readonly<{
   }>;
 }>;
 
+/** One of the list's own `actions`. */
+export type PickerListAction = Readonly<{
+  id: string;
+  label: string;
+  description?: string;
+  /** Drawn before the label; a plus sign by default. */
+  icon?: ReactNode;
+  onAction: () => void;
+}>;
+
 export type VariablePickerListProps = Readonly<{
   /** Attributes listed without a heading, before any group. */
   'options'?: readonly VariablePickerOption[];
   /** Attributes listed under headings, in this order, after `options`. */
   'groups'?: readonly VariablePickerGroup[];
   /**
-   * Where an attribute that cannot be chosen is listed.
-   *
-   * `grouped` gathers them after the ones that can be chosen, under "Not
-   * available here", and shows the reason when one is chosen. `inPlace` keeps
-   * each in its own place, dimmed, with its reason always shown beneath it.
-   * Defaults to `inPlace` when there are `groups`, and to `grouped` otherwise.
+   * Rows after the attributes that can be chosen that do something other than
+   * choose one, such as leaving a setting without an attribute. Shown while
+   * nothing is searched for. Choosing one calls its `onAction` and closes the
+   * list.
    */
-  'unavailableDisplay'?: 'grouped' | 'inPlace';
+  'actions'?: readonly PickerListAction[];
   /**
    * How a row draws its attribute, where the name and the type are not enough:
    * a dynamic attribute's row shows its values.
@@ -210,19 +218,6 @@ const messages = defineMessages({
       'None of the attributes below can be used here. Type a name above to create a new attribute, or choose one below to see why it cannot be used.',
     description:
       'Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control allows a new attribute to be created from the search box above the list.',
-  },
-  noneAvailableInPlace: {
-    id: 'protocolBuilder.variablePicker.noneAvailableInPlace',
-    defaultMessage: 'None of these attributes can be used here.',
-    description:
-      'Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control does not allow an attribute to be created. The reason that each attribute cannot be used is shown beneath it.',
-  },
-  noneAvailableCreateInPlace: {
-    id: 'protocolBuilder.variablePicker.noneAvailableCreateInPlace',
-    defaultMessage:
-      'None of these attributes can be used here. Type a name above to create a new attribute.',
-    description:
-      'Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control allows a new attribute to be created from the search box above the list. The reason that each attribute cannot be used is shown beneath it.',
   },
   noMatches: {
     id: 'protocolBuilder.variablePicker.noMatches',
@@ -369,6 +364,17 @@ export const allPickerOptions = ({
   ...groups.flatMap((group) => group.options),
 ];
 
+/**
+ * Brings a reason into view as it appears: under the last row of a list that
+ * scrolls, it would otherwise open below the visible part. (jsdom has no
+ * `scrollIntoView`.)
+ */
+const scrollToReason = (element: HTMLElement | null) => {
+  if (element !== null && 'scrollIntoView' in element) {
+    element.scrollIntoView({ block: 'nearest' });
+  }
+};
+
 /** The create that is waiting for the codebook, or that it refused. */
 type CreateState =
   | Readonly<{ kind: 'busy'; name: string }>
@@ -391,6 +397,9 @@ type Section = Readonly<{
  */
 const actionValue = (groupId: string) => `\u0000action:${groupId}`;
 
+/** The value of the row of one of the list's own `actions`. */
+const listActionValue = (id: string) => `\u0000list-action:${id}`;
+
 /**
  * The searchable list of attributes that every attribute picker shows.
  *
@@ -400,9 +409,10 @@ const actionValue = (groupId: string) => `\u0000action:${groupId}`;
  * the list by a fuzzy match ("mrd" finds "married"), and each row shows what
  * kind of answer its attribute records.
  *
- * Attributes that cannot be chosen are still listed with the reason, so a
- * researcher looking for one finds it and learns why instead of wondering
- * where it went. A caller that knows what a new attribute would be for passes
+ * Attributes that cannot be chosen are still listed, after the ones that can,
+ * under "Not available here", and choosing one shows the reason. So a
+ * researcher looking for one finds it and learns why it cannot be used instead
+ * of wondering where it went. Every list shows them in this way. A caller that knows what a new attribute would be for passes
  * `onCreateOption`, and the list's first row then offers to create the name
  * typed into the search box.
  */
@@ -410,6 +420,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   const {
     options = [],
     groups = [],
+    actions = [],
     optionPill,
     opensStep,
     searchPlaceholder,
@@ -431,9 +442,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   } = props;
   const inline = trigger === undefined;
   const open = inline || props.open === true;
-  const unavailableDisplay =
-    props.unavailableDisplay ?? (groups.length > 0 ? 'inPlace' : 'grouped');
-  const inPlace = unavailableDisplay === 'inPlace';
 
   const intl = useAppIntl();
   const words = useMemo(
@@ -538,18 +546,33 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   }, [groups, intl.locale, options, query]);
 
   const matching = sections.flatMap((section) => section.rows);
-  // In `grouped` display, the attributes that cannot be chosen are gathered
-  // at the end: those ruled out for a reason about this setting first, then
-  // those ruled out only for their type, each group in name order.
-  const gathered = inPlace
-    ? []
-    : matching
-        .filter((option) => option.unavailableReason !== undefined)
-        .toSorted(
-          (first, second) =>
-            Number(first.unavailableForType === true) -
-            Number(second.unavailableForType === true),
-        );
+  // An attribute that cannot be chosen has left its entity's heading, so its row
+  // names the entity itself where the list has more than one and the option's
+  // own name does not (“First node: nickname” does).
+  const severalEntities =
+    new Set(groups.flatMap(({ entity }) => entity?.id ?? [])).size > 1;
+  // The attributes that cannot be chosen are gathered at the end: those ruled
+  // out for a reason about this setting first, then those ruled out only for
+  // their type.
+  const gathered = sections
+    .flatMap((section) =>
+      section.rows.map((option) => ({
+        option,
+        origin:
+          option.group?.label ??
+          (severalEntities &&
+          section.entity !== undefined &&
+          !option.label.includes(section.entity.label)
+            ? section.entity.label
+            : undefined),
+      })),
+    )
+    .filter(({ option }) => option.unavailableReason !== undefined)
+    .toSorted(
+      (first, second) =>
+        Number(first.option.unavailableForType === true) -
+        Number(second.option.unavailableForType === true),
+    );
   const anyAvailable = everyOption.some(
     (option) => option.unavailableReason === undefined,
   );
@@ -674,6 +697,12 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       acted.action.onAction();
       return;
     }
+    const action = actions.find(({ id }) => listActionValue(id) === next);
+    if (action !== undefined) {
+      onOpenChange?.(false);
+      action.onAction();
+      return;
+    }
     const option = everyOption.find((candidate) => candidate.value === next);
     if (option?.unavailableReason !== undefined) {
       // Base UI does nothing at all for a `disabled` item, so an unavailable
@@ -689,9 +718,9 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     onOpenChange?.(false);
   };
 
-  const attributeRow = (option: VariablePickerOption) => {
+  const attributeRow = (option: VariablePickerOption, origin?: string) => {
     const isUnavailable = option.unavailableReason !== undefined;
-    const showsReason = isUnavailable && (inPlace || revealed === option.value);
+    const showsReason = isUnavailable && revealed === option.value;
     const rowTypeId = `${scopeId}-${option.value}-type`;
     const rowReasonId = `${scopeId}-${option.value}-reason`;
     const rowDescriptionId = `${scopeId}-${option.value}-description`;
@@ -726,16 +755,16 @@ export default function VariablePickerList(props: VariablePickerListProps) {
           <span className={cx('min-w-0 flex-1', isUnavailable && 'opacity-50')}>
             <VariablePill {...optionPillProps(option, optionPill)} />
           </span>
-          {isUnavailable && !inPlace && option.group !== undefined && (
-            // Under "Not available here" the row has left its group's
-            // heading, so it names the group itself: attributes of different
-            // node types can share a name.
+          {origin !== undefined && (
+            // Under "Not available here" the row has left its heading, so it
+            // names its group or entity itself: attributes of different node
+            // types can share a name.
             <span
               dir="auto"
               data-option-group=""
               className="text-match-parent shrink-0 text-sm text-current/70"
             >
-              {option.group.label}
+              {origin}
             </span>
           )}
           <Combobox.ItemIndicator className="flex size-5 shrink-0 items-center justify-center">
@@ -777,27 +806,17 @@ export default function VariablePickerList(props: VariablePickerListProps) {
             {option.marker}
           </span>
         )}
-        {showsReason &&
-          (inPlace ? (
-            // Always beside its attribute: read as the row's description,
-            // and hidden from its name, which is the attribute's own name.
-            <span
-              id={rowReasonId}
-              aria-hidden
-              className="ps-1 pb-1 text-xs text-current/70"
-            >
-              {option.unavailableReason}
-            </span>
-          ) : (
-            <span
-              id={rowReasonId}
-              aria-hidden
-              className="flex items-start gap-2 ps-1 pb-1 text-sm text-current/80"
-            >
-              <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span className="min-w-0">{option.unavailableReason}</span>
-            </span>
-          ))}
+        {showsReason && (
+          <span
+            ref={scrollToReason}
+            id={rowReasonId}
+            aria-hidden
+            className="flex scroll-mb-3 items-start gap-2 ps-1 pb-1 text-sm text-current/80"
+          >
+            <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0">{option.unavailableReason}</span>
+          </span>
+        )}
       </Combobox.Item>
     );
   };
@@ -905,14 +924,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     if (query.trim() === '') {
       if (anyAvailable) return undefined;
       if (everyOption.length > 0) {
-        // In place, each attribute's reason is already shown beneath it.
-        if (inPlace) {
-          return intl.formatMessage(
-            onCreateOption === undefined
-              ? words.noneAvailableInPlace
-              : words.noneAvailableCreateInPlace,
-          );
-        }
         return intl.formatMessage(
           onCreateOption === undefined
             ? words.noneAvailable
@@ -930,13 +941,13 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     return undefined;
   })();
 
-  /** Rows shown in a section: all of them in place, or only the choosable. */
+  /** The rows of a section that can be chosen; the rest are `gathered`. */
   const shownRows = (section: Section) =>
-    inPlace
-      ? section.rows
-      : section.rows.filter((option) => option.unavailableReason === undefined);
+    section.rows.filter((option) => option.unavailableReason === undefined);
 
-  const hasRows = offersCreate || sections.length > 0;
+  const shownActions = query.trim() === '' ? actions : [];
+  const hasRows =
+    offersCreate || sections.length > 0 || shownActions.length > 0;
   // The create hint stands for the create row while there is no name to
   // create: shown once there are attributes to search, which the invitation to
   // create the first one does for an empty list, and the note that none can
@@ -947,31 +958,34 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     everyOption.length > 0 &&
     anyAvailable;
 
-  const actionRow = (section: Section) => {
-    const { action } = section;
-    if (action === undefined) return null;
-    const titleId = `${scopeId}-${section.id}-action`;
-    const detailId = `${scopeId}-${section.id}-action-detail`;
+  const actionRow = (
+    rowValue: string,
+    { label, description, icon }: Omit<PickerListAction, 'id' | 'onAction'>,
+    groupId?: string,
+  ) => {
+    // Without the NUL that starts the value.
+    const titleId = `${scopeId}-${rowValue.slice(1)}-title`;
+    const detailId = `${scopeId}-${rowValue.slice(1)}-detail`;
     return (
       <Combobox.Item
-        key={actionValue(section.id)}
-        value={actionValue(section.id)}
+        key={rowValue}
+        value={rowValue}
         aria-labelledby={titleId}
-        aria-describedby={
-          action.description === undefined ? undefined : detailId
-        }
+        aria-describedby={description === undefined ? undefined : detailId}
         aria-disabled={busy || undefined}
-        data-group-action={section.id}
+        data-group-action={groupId}
         className={ITEM_CLASSES}
       >
-        <Plus aria-hidden className="mt-0.5 size-5 shrink-0" />
+        <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center">
+          {icon ?? <Plus aria-hidden className="size-5" />}
+        </span>
         <span className="flex min-w-0 flex-col gap-1">
           <span id={titleId} className="font-semibold break-words">
-            {action.label}
+            {label}
           </span>
-          {action.description !== undefined && (
+          {description !== undefined && (
             <span id={detailId} className="text-sm text-current/70">
-              {action.description}
+              {description}
             </span>
           )}
         </span>
@@ -992,7 +1006,11 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     drawnBefore = true;
     entityBefore = entity?.id;
     if (section.label === undefined) {
-      return <Fragment key="ungrouped">{rows.map(attributeRow)}</Fragment>;
+      return (
+        <Fragment key="ungrouped">
+          {rows.map((option) => attributeRow(option))}
+        </Fragment>
+      );
     }
     const subheading = section.labelHidden !== true && (
       <span className="px-4 py-1.5 text-xs font-semibold tracking-wide text-current/70 uppercase">
@@ -1043,11 +1061,27 @@ export default function VariablePickerList(props: VariablePickerListProps) {
             </div>
           </>
         )}
-        {rows.map(attributeRow)}
-        {actionRow(section)}
+        {rows.map((option) => attributeRow(option))}
+        {section.action !== undefined &&
+          actionRow(actionValue(section.id), section.action, section.id)}
       </Combobox.Group>
     );
   });
+  const actionElements =
+    shownActions.length === 0 ? null : (
+      <div
+        role="presentation"
+        className={cx(
+          'flex flex-col',
+          drawnBefore && 'border-outline mt-2 border-t pt-2',
+        )}
+      >
+        {shownActions.map((action) =>
+          actionRow(listActionValue(action.id), action),
+        )}
+      </div>
+    );
+  if (actionElements !== null) drawnBefore = true;
 
   const content = (
     <>
@@ -1119,6 +1153,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
           >
             {createRow()}
             {sectionElements}
+            {actionElements}
             {gathered.length > 0 && (
               <Combobox.Group
                 className={cx(
@@ -1129,7 +1164,9 @@ export default function VariablePickerList(props: VariablePickerListProps) {
                 <Combobox.GroupLabel className="px-4 py-1.5 text-sm font-semibold text-current/70">
                   {intl.formatMessage(words.unavailableHeading)}
                 </Combobox.GroupLabel>
-                {gathered.map(attributeRow)}
+                {gathered.map(({ option, origin }) =>
+                  attributeRow(option, origin),
+                )}
               </Combobox.Group>
             )}
           </ScrollArea>

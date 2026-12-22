@@ -48,6 +48,9 @@ const findFieldContainer = (
  * that actually resolves its error, and it is not the first button in the
  * field.
  *
+ * A composite field with several such controls (a table with one in each row)
+ * marks the ones that its error is about as `invalid`, and they come first.
+ *
  * The last tier is what reaches a Base UI Switch. Its real control is a bare
  * `<button role="switch">` carrying no `tabindex` of its own, so the three
  * tiers above it match only the `aria-hidden` proxy checkbox beside it — which
@@ -55,6 +58,7 @@ const findFieldContainer = (
  * submit has to put focus somewhere the researcher can act.
  */
 const FOCUS_TARGET_TIERS = [
+  '[data-field-focus-target="invalid"]',
   '[data-field-focus-target]',
   'input:not([type="hidden"]), textarea, select, [contenteditable="true"]',
   '[tabindex]:not([tabindex="-1"])',

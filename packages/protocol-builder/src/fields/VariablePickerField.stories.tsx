@@ -468,8 +468,8 @@ function GroupedHarness() {
 
 /**
  * Attributes under headings, in the order that every attribute list uses.
- * One that cannot be used here stays in its group, dimmed, with the reason
- * always shown beneath it.
+ * Those that cannot be used here follow, under "Not available here", each
+ * naming its entity.
  */
 export const Groups: Story = {
   render: () => <GroupedHarness />,
@@ -487,26 +487,25 @@ export const Groups: Story = {
       within(listbox).getByText('Node', { selector: '[data-entity-heading]' }),
     ).toBeVisible();
 
-    // An attribute that cannot be used stays in its own group, with its
-    // reason shown and read as its description, before anything is chosen.
     const firstName = within(listbox).getByRole('option', {
-      name: 'first_name',
+      name: /^first_name/,
     });
-    await expect(firstName.closest('[data-attribute-group]')).toHaveAttribute(
-      'data-attribute-group',
-      'ego',
+    await expect(firstName.closest('[role="group"]')).toHaveTextContent(
+      'Not available here',
     );
+    await expect(
+      within(firstName).getByText('Participant', {
+        selector: '[data-option-group]',
+      }),
+    ).toBeVisible();
     await expect(firstName).toHaveAttribute('aria-disabled', 'true');
-    await expect(within(firstName).getByText(ANOTHER_FIELD)).toBeVisible();
-    await expect(firstName).toHaveAccessibleDescription(
-      expect.stringContaining(ANOTHER_FIELD),
-    );
-    // No "Not available here" heading: nothing was moved out of its group.
-    await expect(screen.queryByText('Not available here')).toBeNull();
 
-    // Choosing it selects nothing.
+    // Choosing it shows the reason and selects nothing.
     firstName.scrollIntoView({ block: 'nearest' });
     await userEvent.click(firstName);
+    await expect(
+      await within(firstName).findByText(ANOTHER_FIELD),
+    ).toBeVisible();
     await expect(await trigger(canvasElement)).toHaveTextContent(
       'Select an attribute',
     );

@@ -319,7 +319,6 @@ describe("a roster stage's data file", () => {
     expect(await mappingHeadings()).toEqual(['name', 'age']);
     expect(attributeOf(await mappingRow('name'))).toBe('name');
     expect(attributeOf(await mappingRow('age'))).toBe('age');
-    expect(screen.getByText(/2 of 2 columns are mapped\./)).toBeInTheDocument();
   });
 
   it('refuses to save a roster stage with no data file', async () => {
@@ -832,20 +831,18 @@ describe("a roster stage's data file", () => {
     });
 
     expect(attributeOf(await mappingRow('score'))).toBe('Not mapped');
-    expect(screen.getByText(/1 of 2 columns is mapped\./)).toBeInTheDocument();
     await harness.user.click(
       within(await mappingRow('score')).getByRole('combobox'),
     );
     await harness.user.click(
       await screen.findByRole('option', {
-        name: /Create a new attribute named score/,
+        name: /Create a new attribute named “score”/,
       }),
     );
 
     await waitFor(async () =>
       expect(attributeOf(await mappingRow('score'))).toBe('score'),
     );
-    expect(screen.getByText(/2 of 2 columns are mapped\./)).toBeInTheDocument();
     const created = personAttributeNamed(harness, 'score');
     expect(created?.variable).toMatchObject({ name: 'score', type: 'number' });
     // The Type list starts at the type that the column's values suggest.
@@ -855,6 +852,12 @@ describe("a roster stage's data file", () => {
     expect(type).toHaveTextContent('Number');
 
     await harness.user.click(type);
+    // Only the types that can store every value of the column.
+    expect(
+      (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(['Text', 'Number']);
     await harness.user.click(
       await screen.findByRole('option', { name: 'Text' }),
     );
@@ -941,7 +944,7 @@ describe("a roster stage's data file", () => {
     );
     await first.user.click(
       await screen.findByRole('option', {
-        name: /Create a new attribute named score/,
+        name: /Create a new attribute named “score”/,
       }),
     );
     await waitFor(async () =>
@@ -1010,7 +1013,7 @@ describe("a roster stage's data file", () => {
     await user.click(within(await mappingRow('score')).getByRole('combobox'));
     expect(
       await screen.findByRole('option', {
-        name: /Create a new attribute named score/,
+        name: /Create a new attribute named “score”/,
       }),
     ).toHaveAccessibleDescription(
       'Its type is taken from the column’s values. You can change the type after the attribute is created.',
@@ -1045,7 +1048,9 @@ describe("a roster stage's data file", () => {
     const [headingCell] = within(row).getAllByRole('cell');
     // The first two values that are not empty, and an ellipsis for the rest.
     expect(headingCell).toHaveTextContent(/^score12, 7, …$/);
-    expect(within(row).getByRole('combobox')).toHaveAccessibleName(/score$/);
+    expect(within(row).getByRole('combobox')).toHaveAccessibleName(
+      /score Not mapped$/,
+    );
   });
 
   /**
@@ -1080,7 +1085,7 @@ describe("a roster stage's data file", () => {
 
     const row = await mappingRow('nickname');
     expect(within(row).getByRole('combobox')).toHaveAccessibleDescription(
-      'Some values in this column are not numbers.',
+      expect.stringContaining('Some values in this column are not numbers.'),
     );
     expect(await harness.submit()).toBeNull();
     expect(
@@ -1090,9 +1095,10 @@ describe("a roster stage's data file", () => {
     ).toBeInTheDocument();
 
     await harness.user.click(within(row).getByRole('combobox'));
-    expect(
-      await screen.findByRole('option', { name: /^age/ }),
-    ).not.toHaveAttribute('aria-disabled', 'true');
+    // Listed like any other attribute that cannot store the column.
+    expect(await screen.findByRole('option', { name: 'age' })).toHaveAttribute(
+      'data-unavailable',
+    );
     await harness.user.click(
       await screen.findByRole('option', { name: 'Leave this column unmapped' }),
     );
@@ -1117,7 +1123,6 @@ describe("a roster stage's data file", () => {
     await waitFor(async () =>
       expect(attributeOf(await mappingRow('age'))).toBe('Not mapped'),
     );
-    expect(screen.getByText(/1 of 2 columns is mapped\./)).toBeInTheDocument();
     const request = await harness.submit();
     expect(request?.stageDocument.columnMapping).toEqual([
       { column: 'name', variable: NAME },
@@ -1159,12 +1164,18 @@ describe("a roster stage's data file", () => {
     await harness.user.click(
       within(await mappingRow('score')).getByRole('combobox'),
     );
-    const option = await screen.findByRole('option', {
-      name: /score/,
-      description:
-        'Encrypted attributes cannot store a column, because the data file is stored without encryption.',
-    });
+    const option = await screen.findByRole('option', { name: 'score' });
     expect(option).toHaveAttribute('aria-disabled', 'true');
+    // Choosing it says why, and stores nothing.
+    await harness.user.click(option);
+    await waitFor(() =>
+      expect(option).toHaveAccessibleDescription(
+        expect.stringContaining(
+          'Encrypted attributes cannot store a column, because the data file is stored without encryption.',
+        ),
+      ),
+    );
+    expect(attributeOf(await mappingRow('score'))).toBe('Not mapped');
   });
 
   /**

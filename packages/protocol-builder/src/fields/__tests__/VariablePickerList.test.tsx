@@ -108,7 +108,7 @@ describe('the attribute list', () => {
     ).toBeNull();
   });
 
-  describe('when none of the attributes can be used, with the reasons shown in place', () => {
+  describe('when none of the attributes can be used', () => {
     const unavailable: readonly VariablePickerGroup[] = [
       {
         id: 'attributes',
@@ -124,12 +124,13 @@ describe('the attribute list', () => {
       },
     ];
 
-    it('says so without asking to choose one to see why', () => {
+    it('says so, and how to see why', () => {
       renderList({ groups: unavailable });
       expect(
-        screen.getByText('None of these attributes can be used here.'),
+        screen.getByText(
+          'None of the attributes below can be used here. Choose one to see why.',
+        ),
       ).toBeInTheDocument();
-      expect(screen.queryByText(/see why/)).toBeNull();
     });
 
     it('gives the instruction to create an attribute once', () => {
@@ -141,7 +142,7 @@ describe('the attribute list', () => {
       });
       expect(
         screen.getByText(
-          'None of these attributes can be used here. Type a name above to create a new attribute.',
+          'None of the attributes below can be used here. Type a name above to create a new attribute, or choose one below to see why it cannot be used.',
         ),
       ).toBeInTheDocument();
       expect(
@@ -150,5 +151,63 @@ describe('the attribute list', () => {
         ),
       ).toBeNull();
     });
+  });
+
+  it('lists what cannot be chosen under “Not available here”, with the entity where its name does not say it', () => {
+    renderList({
+      groups: [
+        {
+          id: 'first-attributes',
+          label: 'Attributes',
+          entity: { id: 'dyadSource', label: 'First node' },
+          options: [
+            { value: 'first-name', label: 'First node: name' },
+            {
+              value: 'first-flag',
+              label: 'First node: flag',
+              unavailableReason: 'It has no labels.',
+            },
+          ],
+        },
+        {
+          id: 'ego-attributes',
+          label: 'Attributes',
+          entity: PARTICIPANT,
+          options: [
+            {
+              value: 'ego-flag',
+              label: 'flag',
+              unavailableReason: 'It has no labels.',
+            },
+          ],
+        },
+      ],
+    });
+    expect(optionValues()).toEqual(['first-name', 'first-flag', 'ego-flag']);
+    const originOf = (id: string) =>
+      document.querySelector(`[data-attribute-id="${id}"] [data-option-group]`)
+        ?.textContent;
+    expect(originOf('first-flag')).toBeUndefined();
+    expect(originOf('ego-flag')).toBe('Participant');
+    expect(screen.getByText('Not available here')).toBeInTheDocument();
+    expect(screen.queryByText('It has no labels.')).toBeNull();
+  });
+
+  it('runs one of its own actions, and closes', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    const onSelect = vi.fn();
+    const onOpenChange = vi.fn();
+    renderList({
+      onSelect,
+      onOpenChange,
+      actions: [{ id: 'none', label: 'Leave this column unmapped', onAction }],
+    });
+    await user.click(
+      screen.getByRole('option', { name: 'Leave this column unmapped' }),
+    );
+    expect(onAction).toHaveBeenCalledOnce();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

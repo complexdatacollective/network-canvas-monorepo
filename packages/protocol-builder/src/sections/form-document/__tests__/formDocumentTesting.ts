@@ -205,9 +205,8 @@ export const offeredIn = (picker: HTMLElement): string[] =>
     .flatMap((row) => row.dataset.attributeId ?? []);
 
 /**
- * Why the list will not let `attributeId` be chosen. A field picker shows the
- * reason once the attribute is chosen (`FIELD_PICKER_UNAVAILABLE_DISPLAY`),
- * so it is chosen first.
+ * Why the list will not let `attributeId` be chosen. A list shows the reason
+ * once the attribute is chosen, so it is chosen first.
  */
 export const reasonIn = async (
   harness: Harness,

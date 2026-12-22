@@ -157,13 +157,8 @@ export type VariablePickerFieldProps = CreateFormFieldProps<
     onSelectExisting?: (variableId: string) => void;
     /** See `VariablePickerList`. */
     groups?: VariablePickerListProps['groups'];
-    /**
-     * See `VariablePickerList`. Without `groups`, defaults to `grouped` even
-     * when the options name groups of their own: an option that cannot be
-     * chosen is then listed under "Not available here" with its group's name
-     * beside it, as `VariablePickerOption.group` says.
-     */
-    unavailableDisplay?: VariablePickerListProps['unavailableDisplay'];
+    /** See `VariablePickerList`. */
+    actions?: VariablePickerListProps['actions'];
     /** See `VariablePickerList`; also draws the held attribute. */
     optionPill?: VariablePickerListProps['optionPill'];
     /**
@@ -470,7 +465,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
     onFocus,
     options = [],
     groups,
-    unavailableDisplay,
+    actions,
     optionPill,
     emptyMessage,
     nameScope,
@@ -697,8 +692,9 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
       aria-disabled={disabled || undefined}
       aria-readonly={readOnly || undefined}
       // Names this control as where a refused save sends focus for this
-      // field: it resolves a "choose an attribute" error.
-      data-field-focus-target=""
+      // field: it resolves a "choose an attribute" error. `invalid` puts it
+      // before the other pickers of a field that has several (a table).
+      data-field-focus-target={ariaInvalid === true ? 'invalid' : ''}
       className={comboboxTriggerVariants({
         state: getInputState({
           disabled,
@@ -785,11 +781,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             onOpenChange={handleOpenChange}
             options={listed.options}
             {...(listed.groups === undefined ? {} : { groups: listed.groups })}
-            {...(unavailableDisplay === undefined
-              ? groups === undefined
-                ? { unavailableDisplay: 'grouped' as const }
-                : {}
-              : { unavailableDisplay })}
+            {...(actions === undefined ? {} : { actions })}
             {...(optionPill === undefined ? {} : { optionPill })}
             {...(value === undefined ? {} : { value })}
             onSelect={handleSelect}
@@ -820,6 +812,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
               there are cannot be used here. */}
           {heldPill === undefined &&
             !anyAvailable &&
+            (actions === undefined || actions.length === 0) &&
             (everyOption.length > 0 || emptyMessage !== undefined) && (
               <p className="text-sm text-current/70">
                 {everyOption.length > 0
