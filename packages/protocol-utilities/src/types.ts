@@ -182,7 +182,7 @@ export type NodeTypeEntry = {
   /** The type's custom shapes, by shape id: each names an SVG asset. */
   customShapes?: Record<string, { name: string; asset: string }>;
   variables: Map<string, VariableEntry>;
-  /** The type's own Label; without one, the type has the default Label. */
+  /** The type's own Label; without one, the type has the starting Label. */
   label?: NodeLabelInput;
 };
 

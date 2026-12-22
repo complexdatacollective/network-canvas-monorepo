@@ -4685,10 +4685,10 @@ describe('localization', () => {
       defaultLocale: 'en-US',
       locales: ['en-US'],
     });
-    expect(protocol.stages[0]?.label).toEqual({ 'en-US': 'Friends' });
+    expect(protocol.stages[0]?.label).toBe('Friends');
   });
 
-  it('escapes plain text into an ICU literal message', () => {
+  it('escapes plain text into an ICU literal message, and keeps a stage name as written', () => {
     const synth = new SyntheticInterview();
     const stage = synth.addStage('NameGenerator', {
       label: "Don't skip {this}",
@@ -4700,7 +4700,7 @@ describe('localization', () => {
     if (built?.type !== 'NameGenerator') {
       throw new Error('Expected a NameGenerator stage');
     }
-    expect(built.label).toEqual({ 'en-US': "Don't skip '{'this'}'" });
+    expect(built.label).toBe("Don't skip {this}");
     const text = built.prompts[0]?.text;
     expect(text).toEqual({ 'en-US': "Who uses '{'curly'}' braces?" });
     expect(messageText(text?.['en-US'] ?? '')).toBe('Who uses {curly} braces?');
@@ -4718,7 +4718,12 @@ describe('localization', () => {
       defaultLocale: 'es',
       locales: ['es'],
     });
-    expect(protocol.stages[0]?.label).toEqual({ es: 'Amigos' });
+    const [built] = protocol.stages;
+    if (built?.type !== 'NameGenerator') {
+      throw new Error('Expected a NameGenerator stage');
+    }
+    expect(built.label).toBe('Amigos');
+    expect(built.prompts[0]?.text).toEqual({ es: 'Nombra a tus amigos' });
   });
 
   it('emits locale maps as written in a multi-language protocol', () => {

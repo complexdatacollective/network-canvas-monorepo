@@ -7,6 +7,7 @@ import {
   type SkipLogicDestination,
   type Stage,
   stageSchema,
+  withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 import { validateNetworkAgainstEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 import {
@@ -47,8 +48,12 @@ function getAllStageTypes(): string[] {
   });
 }
 
+/**
+ * A codebook whose node types each have the starting Label, as every node
+ * type of a protocol has a Label.
+ */
 function makeCodebook(overrides?: Partial<Codebook>): Codebook {
-  return {
+  const codebook: Codebook = {
     node: {
       'node-type-1': {
         color: 'node-color-seq-1',
@@ -67,6 +72,15 @@ function makeCodebook(overrides?: Partial<Codebook>): Codebook {
       },
     },
     ...overrides,
+  };
+  return {
+    ...codebook,
+    node: Object.fromEntries(
+      Object.entries(codebook.node ?? {}).map(([id, definition]) => [
+        id,
+        withDefaultNodeLabel(definition),
+      ]),
+    ),
   };
 }
 

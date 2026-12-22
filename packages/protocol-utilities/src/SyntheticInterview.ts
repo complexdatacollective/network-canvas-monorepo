@@ -669,7 +669,7 @@ export class SyntheticInterview {
       variables: new Map(),
     };
 
-    // Seed a "name" text variable, which the default Label shows, so
+    // Seed a "name" text variable, which the starting Label shows, so
     // generated initial nodes receive a realistic full name via
     // ValueGenerator. Without it, each node is labelled "Node" and its number.
     const nameVarId = this.variableIdFor(id, undefined);
@@ -2692,9 +2692,15 @@ export class SyntheticInterview {
         }),
       );
 
+    // Each node type draws personal names for the attributes that the starting
+    // Label may show, whatever its own Label is, so giving a type a Label of
+    // its own moves none of its values.
     const codebook: StructuralCodebook = {
       node: Object.fromEntries(
-        [...this.nodeTypes].map(([id, entry]) => [id, { name: entry.name }]),
+        [...this.nodeTypes].map(([id, entry]) => [
+          id,
+          withDefaultNodeLabel({ name: entry.name }),
+        ]),
       ),
       edge: Object.fromEntries(
         [...this.edgeTypes].map(([id, entry]) => [id, { name: entry.name }]),
