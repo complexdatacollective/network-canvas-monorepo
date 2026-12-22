@@ -291,6 +291,35 @@ describe('the map a geospatial stage shows', () => {
     ).toContain('name');
   });
 
+  it('stops saying that the map layer is being read once it has been read', async () => {
+    const read = globalThis.fetch;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetching = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (...request) => {
+        await held;
+        return read(...request);
+      });
+    try {
+      openEditor();
+      // The check made as the stage opens cannot look at the property yet.
+      expect(await screen.findByText(/still being read/)).toBeVisible();
+
+      release();
+      await waitFor(() =>
+        expect(screen.queryByText(/still being read/)).not.toBeInTheDocument(),
+      );
+      expect(
+        screen.getByRole('combobox', { name: 'Map selection property' }),
+      ).not.toHaveAttribute('aria-invalid', 'true');
+    } finally {
+      fetching.mockRestore();
+    }
+  });
+
   it('saves a different basemap, transit, and starting zoom', async () => {
     const harness = openEditor();
 

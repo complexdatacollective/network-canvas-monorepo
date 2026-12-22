@@ -518,6 +518,8 @@ function StageEditorFormBody({
    * to `elsewhere`).
    */
   const [check] = useState(() => {
+    /** The fields whose error a check showed, and not the form itself. */
+    const shownByCheck = new Set<string>();
     const source: StageCheckSource = {
       reading: () => latestStored().status,
       prepare: (exactly) => {
@@ -597,6 +599,17 @@ function StageEditorFormBody({
         // there to be checked by the save.
         const state = storeApi.getState();
         const defaultLocale = latestLocalization()?.defaultLocale;
+        // An error that an earlier check showed is looked at again: what
+        // caused it may have changed with nothing typed (a file that was
+        // still being read has now been read), and only the form's own check
+        // of the field takes its error away.
+        for (const name of shownByCheck) {
+          if ((state.getFieldErrors(name)?.length ?? 0) === 0) {
+            shownByCheck.delete(name);
+          } else {
+            void state.validateField(name, { showErrors: true });
+          }
+        }
         for (const name of Object.keys(result.fields)) {
           if ((state.getFieldErrors(name)?.length ?? 0) > 0) continue;
           if (
@@ -605,6 +618,7 @@ function StageEditorFormBody({
           ) {
             continue;
           }
+          shownByCheck.add(name);
           void state.validateField(name, { showErrors: true });
         }
       },
