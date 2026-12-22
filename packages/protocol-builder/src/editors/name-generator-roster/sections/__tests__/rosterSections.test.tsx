@@ -93,6 +93,8 @@ const rosterWith = (fields: SectionDoc) => ({
 const PERSON = { entity: 'node', typeName: 'person' } as const;
 const NAME = fixtureVariableId(PERSON, 'name');
 const AGE = fixtureVariableId(PERSON, 'age');
+/** A categorical attribute. */
+const CONTACT_TYPE = fixtureVariableId(PERSON, 'contactType');
 
 /**
  * The fixture's data file with the mapping that the fixture's roster stage
@@ -1907,6 +1909,33 @@ describe('how a participant searches a roster', () => {
     expect(
       screen.getByText(
         'One of the checked attributes has no column of the data file mapped to it. Uncheck that attribute and choose another.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('refuses to save a search matching an attribute that is not a Text or Number attribute', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({
+        ...ROSTER_DATA,
+        columnMapping: [
+          { column: 'name', variable: NAME },
+          { column: 'contactType', variable: CONTACT_TYPE },
+        ],
+        searchOptions: { fuzziness: 0.5, matchProperties: [CONTACT_TYPE] },
+      }),
+      sections: <SearchOptionsSection />,
+    });
+
+    expect(
+      await screen.findByRole('checkbox', {
+        name: /Only Text and Number attributes can be searched\.$/,
+      }),
+    ).toBeChecked();
+
+    expect(await harness.submit()).toBeNull();
+    expect(
+      screen.getByText(
+        'One of the checked attributes cannot be searched, because it is not a Text or Number attribute. Uncheck that attribute and choose another.',
       ),
     ).toBeInTheDocument();
   });

@@ -41,6 +41,19 @@ const messages = defineMessages({
     description:
       'Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it. Also shown after the name of such an attribute beside its checkbox in the roster search settings.',
   },
+  unsearchableAttributeReason: {
+    id: 'protocolBuilder.rosterColumns.unsearchableAttributeReason',
+    defaultMessage: 'Only Text and Number attributes can be searched.',
+    description:
+      'Shown after the name of an attribute beside its checkbox in the roster search settings. The attribute is of another type, such as Categorical, so a participant’s search cannot match it. “Text” and “Number” are the names that Architect gives to these types of attribute.',
+  },
+  unsearchableSearchAttribute: {
+    id: 'protocolBuilder.rosterColumns.unsearchableSearchAttribute',
+    defaultMessage:
+      'One of the checked attributes cannot be searched, because it is not a Text or Number attribute. Uncheck that attribute and choose another.',
+    description:
+      'Refusal shown against the checkboxes of the roster search settings when an attribute of another type, such as Categorical, is still checked. “Text” and “Number” are the names that Architect gives to these types of attribute.',
+  },
   usedByAnotherRow: {
     id: 'protocolBuilder.rosterColumns.usedByAnotherRow',
     defaultMessage: 'Another row in this list already uses this attribute.',
@@ -364,6 +377,10 @@ const MISSING_SEARCH_COLUMN_MESSAGE = createMessageError(
   messages.unmappedSearchAttributeRefusal,
 );
 
+const UNSEARCHABLE_ATTRIBUTE_MESSAGE = createMessageError(
+  messages.unsearchableSearchAttribute,
+);
+
 /**
  * Attributes a list names to which no column is mapped, deduped and in the
  * order the list names them.
@@ -569,6 +586,10 @@ function useFocusAfterVanishing(path: string, values: readonly string[]): void {
  * `useFocusAfterVanishing` is here for, because it is also what takes the
  * clicked control off the screen.
  *
+ * `attributes` are those that a search can read, and `mapped` is every
+ * attribute that a column is mapped to: an attribute that is mapped but cannot
+ * be searched, because of its type, is reported for that instead.
+ *
  * And the refusal is one plain rule rather than a `DanglingCells`, because
  * there are no cells: the whole field is one value, and `messageRuleValidation`
  * is where this section's other rules already live.
@@ -576,6 +597,7 @@ function useFocusAfterVanishing(path: string, values: readonly string[]): void {
 export function useOrphanedColumnChoices(
   path: string,
   attributes: readonly SortableProperty[] | undefined,
+  mapped: readonly SortableProperty[] | undefined,
 ): Readonly<{
   /** Offered back so a checked column is on screen. Gone once unchecked. */
   options: readonly SortableProperty[];
@@ -586,7 +608,15 @@ export function useOrphanedColumnChoices(
   const held = useStageValue(path);
   const named = useMemo(() => (Array.isArray(held) ? held : undefined), [held]);
   const values = useOrphanedColumnNames(named, attributes);
+  const unsearchable = useMemo(
+    () =>
+      values.filter((value) =>
+        mapped?.some((attribute) => attribute.value === value),
+      ),
+    [mapped, values],
+  );
   const liveOrphans = useLiveOrphans(values);
+  const liveUnsearchable = useLiveOrphans(unsearchable);
   const attributeOf = useAttributeOf();
   useFocusAfterVanishing(path, values);
   // The data file's columns arrive without the form changing, so the
@@ -594,14 +624,14 @@ export function useOrphanedColumnChoices(
   useRecheckWhenChanged(values);
 
   const refusal = useCallback<MessageRule>(
-    (value) =>
-      Array.isArray(value) &&
-      value.some(
-        (entry) => typeof entry === 'string' && liveOrphans().includes(entry),
-      )
-        ? MISSING_SEARCH_COLUMN_MESSAGE
-        : undefined,
-    [liveOrphans],
+    (value) => {
+      if (!Array.isArray(value)) return undefined;
+      const names = (ids: readonly string[]) =>
+        value.some((entry) => typeof entry === 'string' && ids.includes(entry));
+      if (names(liveUnsearchable())) return UNSEARCHABLE_ATTRIBUTE_MESSAGE;
+      return names(liveOrphans()) ? MISSING_SEARCH_COLUMN_MESSAGE : undefined;
+    },
+    [liveOrphans, liveUnsearchable],
   );
 
   const options = useMemo(
@@ -613,10 +643,12 @@ export function useOrphanedColumnChoices(
             label: attributeOf(value).name,
             type: attributeOf(value).type,
             unavailableReason: intl.formatMessage(
-              messages.unmappedAttributeReason,
+              unsearchable.includes(value)
+                ? messages.unsearchableAttributeReason
+                : messages.unmappedAttributeReason,
             ),
           })),
-    [attributeOf, intl, values],
+    [attributeOf, intl, unsearchable, values],
   );
 
   return useMemo(() => ({ options, refusal }), [options, refusal]);

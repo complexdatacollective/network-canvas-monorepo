@@ -361,7 +361,7 @@
   },
   "protocolBuilder.attributeGroups.dynamic": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading in the list of what can be inserted into text, above the dynamic attributes of one node, edge or the participant. A node’s label is not listed here: it is listed first, in a group of its own. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant, such as a nickname or a short description, and that can be shown wherever an attribute can be shown."
+    "description": "Heading in the list of what can be inserted into text, above the dynamic attributes of one node, edge or the participant. A node’s label, the text shown on it during the interview, is listed here first. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant, such as a nickname or a short description, and that can be shown wherever an attribute can be shown."
   },
   "protocolBuilder.attributeGroups.earlierAnswers": {
     "defaultMessage": "Answers from earlier stages",
@@ -2557,7 +2557,7 @@
   },
   "protocolBuilder.entityGroups.attributes": {
     "defaultMessage": "Attributes",
-    "description": "Heading in the list of what can be inserted into text, above the attributes of one node, edge or the participant. An attribute is a value that the codebook defines and that is recorded during the interview."
+    "description": "Heading in the list of what can be inserted into text, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview."
   },
   "protocolBuilder.entityGroups.choosesVersion": {
     "defaultMessage": "Use Logic to show different wording for each case",
@@ -2585,15 +2585,15 @@
   },
   "protocolBuilder.entityGroups.functions": {
     "defaultMessage": "Functions",
-    "description": "Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and above the functions that are about no one in particular, such as Today’s date. A function is a calculation that Network Canvas provides."
+    "description": "Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. A function is a calculation that Network Canvas provides."
   },
   "protocolBuilder.entityGroups.interview": {
     "defaultMessage": "Interview",
-    "description": "Heading in the list of what can be inserted into text, above the facts about the interview itself that can be shown in text, such as the interview ID and the protocol name."
+    "description": "Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its attributes, such as the interview ID and the protocol name, and functions such as Today’s date."
   },
   "protocolBuilder.entityGroups.labelDescription": {
     "defaultMessage": "Text shown on the node",
-    "description": "Second line of the label entry, the first entry of a node’s group in the list of what can be inserted into text. The label is the text shown on the node during the interview."
+    "description": "Second line of the label entry, the first of a node’s dynamic attributes in the list of what can be inserted into text. The label is the text shown on the node during the interview."
   },
   "protocolBuilder.entityGroups.labelDescriptionPlaced": {
     "defaultMessage": "Text shown on the node being placed",
@@ -8111,6 +8111,14 @@
     "defaultMessage": "The chosen data file could not be read, so there is nothing to choose from. The settings that this stage already has are kept.",
     "description": "Shown in place of a roster section’s description when the chosen data file could not be read, so its attributes are not known. Says both why the section offers nothing and that the settings already in the stage are not lost, because the section is showing empty controls over settings that are still there. The reason the file could not be read is shown by the roster-source section, in the host’s own words."
   },
+  "protocolBuilder.rosterColumns.unsearchableAttributeReason": {
+    "defaultMessage": "Only Text and Number attributes can be searched.",
+    "description": "Shown after the name of an attribute beside its checkbox in the roster search settings. The attribute is of another type, such as Categorical, so a participant’s search cannot match it. “Text” and “Number” are the names that Architect gives to these types of attribute."
+  },
+  "protocolBuilder.rosterColumns.unsearchableSearchAttribute": {
+    "defaultMessage": "One of the checked attributes cannot be searched, because it is not a Text or Number attribute. Uncheck that attribute and choose another.",
+    "description": "Refusal shown against the checkboxes of the roster search settings when an attribute of another type, such as Categorical, is still checked. “Text” and “Number” are the names that Architect gives to these types of attribute."
+  },
   "protocolBuilder.rosterColumns.usedByAnotherRow": {
     "defaultMessage": "Another row in this list already uses this attribute.",
     "description": "Shown in the Attribute picker of one row of a roster list (the attributes shown on a card, or the attributes that participants can sort by), under an attribute that cannot be chosen because another row of the same list already names it."
@@ -9068,7 +9076,7 @@
     "description": "Notice above the checkboxes, saying why choosing fewer attributes makes a long roster feel faster to the participant."
   },
   "protocolBuilder.searchOptions.matchHint": {
-    "defaultMessage": "Configure which attributes are considered when matching with the participant's search term. Only text attributes are supported.",
+    "defaultMessage": "Configure which attributes are considered when matching with the participant's search term. Only text and number attributes are supported.",
     "description": "Guidance under the checkboxes choosing what a participant’s search is matched against."
   },
   "protocolBuilder.searchOptions.matchLabel": {

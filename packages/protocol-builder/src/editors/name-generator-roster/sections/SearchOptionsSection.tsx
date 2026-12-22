@@ -8,6 +8,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import CheckboxGroupField from '@codaco/fresco-ui/form/fields/CheckboxGroup';
 import LikertScaleField from '@codaco/fresco-ui/form/fields/LikertScale';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
+import { canSearchRosterBy } from '@codaco/protocol-validation';
 
 import { VariablePill } from '../../../fields/VariablePill.tsx';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
@@ -60,7 +61,7 @@ const messages = defineMessages({
   matchHint: {
     id: 'protocolBuilder.searchOptions.matchHint',
     defaultMessage:
-      "Configure which attributes are considered when matching with the participant's search term. Only text attributes are supported.",
+      "Configure which attributes are considered when matching with the participant's search term. Only text and number attributes are supported.",
     description:
       'Guidance under the checkboxes choosing what a participant’s search is matched against.',
   },
@@ -272,24 +273,28 @@ export default function SearchOptionsSection() {
   const intl = useAppIntl();
   const columns = useRosterColumns();
 
-  // A checked attribute to which no column is mapped, so the researcher can
+  // A checked attribute that the search cannot read, so the researcher can
   // see what their search is actually matching against. The list holds
-  // attribute ids rather than rows, which is the only thing that differs from
-  // the card and sort lists — the judgement, the label and the refusal are the
-  // same ones.
+  // attribute ids rather than rows, and a search reads only some types of
+  // attribute; the rest of the judgement is that of the card and sort lists.
+  const searchable = useMemo(
+    () => columns.attributes?.filter(canSearchRosterBy),
+    [columns.attributes],
+  );
   const orphans = useOrphanedColumnChoices(
     MATCH_PROPERTIES,
+    searchable,
     columns.attributes,
   );
 
   // Attributes nobody knows yet and a mapping that maps nothing are both
   // nothing to offer, so this section reads them the same way. Orphans are
-  // appended rather than mixed in: they are not mapped attributes, they are
+  // appended rather than mixed in: they cannot be chosen, they are
   // ids the stage still holds, and each is offered only while it is still
   // checked.
   const options = useMemo(
     () => [
-      ...(columns.attributes ?? []).map(({ value, label, type }) => ({
+      ...(searchable ?? []).map(({ value, label, type }) => ({
         value,
         label,
         content: <VariablePill name={label} kind={type} size="md" />,
@@ -312,7 +317,7 @@ export default function SearchOptionsSection() {
         ),
       })),
     ],
-    [columns.attributes, orphans.options],
+    [searchable, orphans.options],
   );
 
   const shell = useColumnSectionShell(
