@@ -101,7 +101,7 @@ ${error.stack}`;
   return (
     <div className="flex h-screen items-center justify-center">
       <Surface>
-        <div className="mb-6 flex flex-col items-center justify-center gap-2">
+        <div className="mb-6 flex flex-col items-center justify-center">
           <Image
             src="/images/robot.svg"
             width={80}

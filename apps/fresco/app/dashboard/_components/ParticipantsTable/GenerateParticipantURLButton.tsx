@@ -104,7 +104,7 @@ export const GenerateParticipationURLButton = memo(
         </PopoverTrigger>
         <PopoverContent
           aria-label={intl.formatMessage(messages.copyUniqueURL)}
-          className="flex flex-col gap-2"
+          className="flex flex-col"
         >
           <Paragraph intent="smallText">
             {intl.formatMessage(messages.selectAProtocolAndTheURLWill)}

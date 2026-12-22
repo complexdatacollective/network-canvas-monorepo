@@ -1448,7 +1448,7 @@ export default function UserManagement({
             </FormWithoutProvider>
           ) : (
             <div className="flex flex-col items-center gap-4 py-4">
-              <Paragraph className="text-center">
+              <Paragraph margin="none" className="text-center">
                 {intl.formatMessage(messages.verifyYourIdentityWithAPasskeyTo)}
               </Paragraph>
               {switchToPasswordReauthError && (

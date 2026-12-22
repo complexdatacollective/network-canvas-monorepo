@@ -119,7 +119,7 @@ export const GenerateInterviewURLs = ({
         aria-label={intl.formatMessage(messages.exportIncompleteInterviewURLs)}
         className="flex max-w-sm flex-col gap-4"
       >
-        <Paragraph>
+        <Paragraph margin="none">
           {intl.formatMessage(messages.generateACSVThatContainsUniqueInterview)}
         </Paragraph>
 

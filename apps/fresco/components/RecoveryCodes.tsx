@@ -98,7 +98,7 @@ export default function RecoveryCodes({ codes }: RecoveryCodesProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Alert variant="warning">
+      <Alert variant="warning" className="my-0">
         <AlertTitle>
           {intl.formatMessage(messages.saveYourRecoveryCodes)}
         </AlertTitle>
