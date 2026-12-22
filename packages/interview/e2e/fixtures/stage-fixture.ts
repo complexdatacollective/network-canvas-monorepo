@@ -514,8 +514,8 @@ class SociogramFixture {
  */
 /**
  * The drawer's count of people still to place ("3 unplaced"). It is a
- * screen-reader label that the drawer renders in every state: collapsed into
- * the navigation, open, or with no one left to place.
+ * screen-reader label that the drawer renders in every state: collapsed, open,
+ * or with no one left to place.
  */
 function unplacedLabel(page: Page): Locator {
   return page.getByText(/^\d+ unplaced$/);

@@ -754,38 +754,37 @@ export const HighlightTask: Story = {
 };
 
 /**
- * Collapsed, the drawer is a segment at the start of the navigation cluster.
- * Open, it replaces that segment with a row of the people waiting, centred in
- * the bottom row and floating over the canvas.
+ * Open, the drawer is a row of the people waiting, centred in the bottom row
+ * and floating over the canvas. It shrinks into a button in the same place.
  */
-export const DrawerInTheNavigation: Story = {
+export const DrawerOverTheCanvas: Story = {
   render: () => <SociogramStoryWrapper buildFn={buildWithUnplacedNodes} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const collapse = await canvas.findByRole('button', {
       name: /3 unplaced collapse drawer/i,
     });
-    const open = canvasElement.querySelector('div[data-zone-id="node-drawer"]');
-    if (!open) throw new Error('The open drawer is not rendered.');
+    const drawer = canvasElement.querySelector('[data-zone-id="node-drawer"]');
+    if (!drawer) throw new Error('The drawer is not rendered.');
     // Centred on the whole screen, as the bottom row's one centred item.
-    await waitFor(() => {
-      const rect = open.getBoundingClientRect();
-      const { clientWidth } = canvasElement.ownerDocument.documentElement;
-      expect(
-        Math.abs(rect.left + rect.width / 2 - clientWidth / 2),
-      ).toBeLessThan(2);
-    });
+    const expectCentred = () =>
+      waitFor(() => {
+        const rect = drawer.getBoundingClientRect();
+        const { clientWidth } = canvasElement.ownerDocument.documentElement;
+        expect(
+          Math.abs(rect.left + rect.width / 2 - clientWidth / 2),
+        ).toBeLessThan(2);
+      });
+    await expectCentred();
 
     await userEvent.click(collapse);
-    const segment = await within(
-      canvas.getByRole('group', { name: 'Screen controls' }),
-    ).findByRole('button', { name: /3 unplaced expand drawer/i });
-    await waitFor(() => expect(segment).toHaveFocus());
-    await expect(
-      canvasElement.querySelector('div[data-zone-id="node-drawer"]'),
-    ).toBeNull();
+    const expand = await canvas.findByRole('button', {
+      name: /3 unplaced expand drawer/i,
+    });
+    await waitFor(() => expect(expand).toHaveFocus());
+    await expectCentred();
 
-    await userEvent.click(segment);
+    await userEvent.click(expand);
     await waitFor(() =>
       expect(
         canvas.getByRole('button', { name: /3 unplaced collapse drawer/i }),

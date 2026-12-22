@@ -4,7 +4,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react';
 import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -348,8 +347,7 @@ describe('NodeDrawer', () => {
       <NodeDrawer nodes={nodes} selectedNodeId="a" />,
     );
     const person = screen.getByTestId('drawer-node-c');
-    // The row the people sit in is the scroll area's viewport.
-    const viewport = person.parentElement!;
+    const viewport = person.closest('section')!;
     vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(
       DOMRect.fromRect({ x: 0, y: 0, width: 300, height: 100 }),
     );
@@ -376,7 +374,7 @@ describe('NodeDrawer', () => {
     }));
     renderInChrome(<NodeDrawer nodes={nodes} selectedNodeId="c" />);
     const person = screen.getByTestId('drawer-node-c');
-    const viewport = person.parentElement!;
+    const viewport = person.closest('section')!;
     vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(
       DOMRect.fromRect({ x: 0, y: 0, width: 300, height: 100 }),
     );
@@ -401,48 +399,68 @@ describe('NodeDrawer', () => {
     expect(screen.getByText('0 unplaced')).toBeInTheDocument();
   });
 
-  it('joins the navigation for a compatible drag while empty, and takes the drop without opening', async () => {
+  it('comes back for a compatible drag while empty, and opens while the person is over it', async () => {
     const { getDndStore } = renderDrawer({ dropTarget: dropTarget() });
     expect(drawerButton()).toBeNull();
 
     startDragOf(getDndStore(), 'PLACED_NODE');
-    const segment = await screen.findByRole('button', {
+    const button = await screen.findByRole('button', {
       name: /0 unplaced expand drawer/i,
     });
-    expect(
-      within(
-        screen.getByRole('toolbar', { name: 'Interview controls' }),
-      ).getByRole('button', { name: /expand drawer/i }),
-    ).toBe(segment);
-    expect(segment).toHaveAttribute('data-zone-id', 'node-drawer');
-    expect(segment).toHaveAttribute('data-drop-target-valid', 'true');
-    expect(segment).not.toHaveAttribute('data-drop-target-over');
+    const zone = button.closest('[data-zone-id="node-drawer"]')!;
+    expect(zone).toHaveAttribute('data-drop-target-valid', 'true');
+    expect(zone).not.toHaveAttribute('data-drop-target-over');
     expectExpanded(false);
 
-    elementsFromPoint.mockReturnValue([segment]);
+    elementsFromPoint.mockReturnValue([zone]);
     act(() => {
       getDndStore().getState().updateDragPosition(5, 5);
     });
     await waitFor(() =>
-      expect(segment).toHaveAttribute('data-drop-target-over', 'true'),
+      expect(zone).toHaveAttribute('data-drop-target-over', 'true'),
     );
-    // The drop lands where the participant is pointing, so the drawer does
-    // not open somewhere else under them.
-    expectExpanded(false);
-    expect(screen.queryByTestId('node-drop-animation')).toBeNull();
+    expect(screen.getByTestId('node-drop-animation')).toBeInTheDocument();
+    await waitFor(() => expect(drawerButton()).toBeNull());
 
     elementsFromPoint.mockReturnValue([]);
     act(() => {
       getDndStore().getState().updateDragPosition(50, 50);
     });
     await waitFor(() =>
-      expect(segment).not.toHaveAttribute('data-drop-target-over'),
+      expect(zone).not.toHaveAttribute('data-drop-target-over'),
     );
+    await waitFor(() => expectExpanded(false));
 
     act(() => {
       getDndStore().getState().endDrag(true);
     });
     await waitFor(() => expect(drawerButton()).toBeNull());
+  });
+
+  it('returns to being collapsed when a person is carried away from it again', async () => {
+    const onExpandedChange = vi.fn();
+    const { getDndStore } = renderDrawer({
+      nodes: [{ ...placed, [entityPrimaryKeyProperty]: 'a' }],
+      expanded: false,
+      onExpandedChange,
+      dropTarget: dropTarget(),
+    });
+    expectExpanded(false);
+    const zone = document.querySelector('[data-zone-id="node-drawer"]')!;
+
+    startDragOf(getDndStore(), 'PLACED_NODE');
+    elementsFromPoint.mockReturnValue([zone]);
+    act(() => {
+      getDndStore().getState().updateDragPosition(5, 5);
+    });
+    await screen.findByRole('button', { name: /collapse drawer/i });
+
+    elementsFromPoint.mockReturnValue([]);
+    act(() => {
+      getDndStore().getState().updateDragPosition(50, 50);
+    });
+    await screen.findByRole('button', { name: /expand drawer/i });
+    expect(onExpandedChange).not.toHaveBeenCalled();
   });
 
   it('calls onDrop with the people dragged when a compatible drag is dropped on it', async () => {

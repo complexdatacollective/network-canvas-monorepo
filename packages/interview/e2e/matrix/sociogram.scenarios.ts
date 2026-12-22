@@ -78,13 +78,13 @@ async function dragNodeToCanvasPosition(
 /**
  * Drag a placed canvas node onto the unplaced-node drawer to unplace it (the
  * drag-based equivalent of `unplaceNodeViaKeyboard`). With everyone placed,
- * the collapsed drawer joins the navigation only once the drag starts. It
- * lights up as a place to drop, and takes the drop where it is: carrying the
- * person over it does not open it.
+ * the collapsed drawer comes on screen only once the drag starts. It lights up
+ * as a place to drop, and opens while the person is over it.
  */
 async function dragNodeToDrawer(page: Page, label: string): Promise<void> {
   const node = sociogramNode(page, label);
-  const segment = page.locator('button[data-zone-id="node-drawer"]');
+  const drawer = page.locator('[data-zone-id="node-drawer"]');
+  const button = drawer.locator('button[aria-expanded="false"]');
   const nodeBox = await node.boundingBox();
   if (!nodeBox) {
     throw new Error(`Could not measure node "${label}"`);
@@ -96,30 +96,21 @@ async function dragNodeToDrawer(page: Page, label: string): Promise<void> {
   await page.mouse.down();
   await page.mouse.move(startX + 8, startY + 8);
 
-  await expect(segment).toHaveAttribute('data-drop-target-valid', 'true');
-  await expect(segment).toHaveAttribute('aria-expanded', 'false');
-  // At rest the segment has the drawer's surface colour.
-  const [restingColor, illuminatedColor] = await segment.evaluate((element) => {
-    const probe = document.createElement('span');
-    probe.style.backgroundColor = 'var(--surface)';
-    element.append(probe);
-    const surface = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return [surface, getComputedStyle(element).backgroundColor];
-  });
-  expect(illuminatedColor).not.toBe(restingColor);
+  await expect(drawer).toHaveAttribute('data-drop-target-valid', 'true');
+  await expect(button).toBeAttached();
 
-  const segmentBox = await segment.boundingBox();
-  if (!segmentBox) {
-    throw new Error('Could not measure the drawer in the navigation');
+  // The drop zone is in its place at once, while the button springs into it.
+  const drawerBox = await drawer.boundingBox();
+  if (!drawerBox) {
+    throw new Error('Could not measure the drawer');
   }
   await page.mouse.move(
-    segmentBox.x + segmentBox.width / 2,
-    segmentBox.y + segmentBox.height / 2,
+    drawerBox.x + drawerBox.width / 2,
+    drawerBox.y + drawerBox.height / 2,
     { steps: 10 },
   );
-  await expect(segment).toHaveAttribute('data-drop-target-over', 'true');
-  await expect(segment).toHaveAttribute('aria-expanded', 'false');
+  await expect(drawer).toHaveAttribute('data-drop-target-over', 'true');
+  await expect(button).toHaveCount(0);
   await page.mouse.up();
 }
 

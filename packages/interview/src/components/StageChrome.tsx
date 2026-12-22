@@ -28,9 +28,9 @@ import { useContentLocale } from '../localization/ProtocolLocalizationProvider';
  * The places outside a stage where it can put controls, so that every stage
  * puts the same kind of control in the same place:
  *
- * - `cluster`: segments at the start of the navigation cluster, for the
- *   collapsed node drawer, a minimised panel or the stage's progress. Each child must be a `Toolbar*` component (or one
- *   registered with `defineToolbarChild`) with a `key`. The cluster's own
+ * - `cluster`: segments at the start of the navigation cluster, for a
+ *   minimised panel or the stage's progress. Each child must be a `Toolbar*`
+ *   component (or one registered with `defineToolbarChild`) with a `key`. The cluster's own
  *   names are English, so a segment showing protocol text sets its `lang`
  *   (`useContentLocale()`).
  * - `bottomStart`: the bottom start corner, for zoom and the map's tools.
@@ -40,7 +40,7 @@ import { useContentLocale } from '../localization/ProtocolLocalizationProvider';
  * - `clusterAction`: the stage's main action, as the Name Generator's add
  *   button, at the size of the navigation cluster's segments: set into the
  *   start of the cluster, which makes room for it through `--cluster-action`.
- * - `bottomCentre`: one stage-level item centred in the bottom row: the open
+ * - `bottomCentre`: one stage-level item centred in the bottom row: the
  *   node drawer, the scroll button, the bin or a hint. Several stack upwards
  *   from the bottom of the row.
  */
