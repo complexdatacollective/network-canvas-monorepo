@@ -785,7 +785,7 @@ function MissingColumnRow({
           <VariablePill
             name={targetName(target) ?? target.variable}
             {...(held === undefined ? { missing: true } : { kind: held.type })}
-            size="md"
+            size="sm"
           />
           {!locked && (
             <Button
@@ -1001,8 +1001,16 @@ function ColumnAttributeSelect({
           alignItemWithTrigger={false}
           align="start"
         >
-          {/* Reasons and descriptions wrap within the trigger's width. */}
-          <Select.Popup className={selectPopupVariants({ width: 'trigger' })}>
+          {/*
+            Wider than the trigger when the trigger is narrow, so that the
+            reasons beside the attributes do not wrap onto many lines.
+          */}
+          <Select.Popup
+            className={selectPopupVariants({
+              width: 'trigger',
+              className: 'min-w-[min(24rem,var(--available-width))]',
+            })}
+          >
             <Select.List className="p-1">
               <Select.Item value={UNMAPPED} className={dropdownItemVariants()}>
                 <Ban aria-hidden className="h-[1.2em] w-[1.2em] shrink-0" />

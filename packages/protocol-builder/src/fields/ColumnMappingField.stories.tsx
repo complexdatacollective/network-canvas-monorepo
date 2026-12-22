@@ -293,11 +293,15 @@ export const AttributesThatCannotStoreTheValues: Story = {
     const composer = list.getByRole('option', { name: /^composerName/ });
     await expect(composer).not.toHaveAttribute('aria-disabled', 'true');
 
-    // The list is as wide as its control, so the description of the choice
-    // that creates an attribute wraps rather than widening the list.
+    // The list is as wide as its control, or 24rem if that is wider, so the
+    // description of the choice that creates an attribute wraps rather than
+    // widening the list further.
     const popup = list.getByRole('listbox');
     await expect(popup.getBoundingClientRect().width).toBeLessThanOrEqual(
-      Math.max(attribute.getBoundingClientRect().width, 320) + 1,
+      Math.max(
+        attribute.getBoundingClientRect().width,
+        24 * parseFloat(getComputedStyle(document.documentElement).fontSize),
+      ) + 1,
     );
     // It starts at the control's start, also when it is wider than the
     // control.

@@ -507,3 +507,13 @@ from the preview window.
 | --------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `/assets/img/architect/preview-settings.png`              | Outstanding: shows the old setting names and not **Generate example entities** |
 | `/assets/img/architect/localization/preview-language.png` | Outstanding: shows the **Preview language** menu above the preview             |
+
+## Data file columns of a roster stage (December 2026)
+
+The **Data file columns** table of a roster stage is now part of the **Roster
+configuration** section, which was named **Roster source**. The table has a
+**Type** column and no longer shows **Matched by name** on its rows. The section
+list of a roster stage no longer includes **Data file columns**.
+
+Outstanding: `adding-roster.png`, and `name-generators/architect-search.png`,
+whose section list names the old sections.
