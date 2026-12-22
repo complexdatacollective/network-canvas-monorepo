@@ -845,7 +845,7 @@ function LoadFailure({
         floating
         spacing="lg"
         shadow="lg"
-        className="flex flex-col items-center gap-4 text-center"
+        className="flex flex-col items-center text-center"
       >
         <Heading level="h1">{heading}</Heading>
         <Paragraph>{body}</Paragraph>

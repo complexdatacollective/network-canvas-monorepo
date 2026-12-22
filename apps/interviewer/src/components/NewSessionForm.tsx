@@ -204,7 +204,7 @@ export function NewSessionForm({
   // creating a permanently unusable session.
   if (!runnable) {
     return (
-      <div className="flex flex-col gap-4">
+      <div>
         <Paragraph>
           {schema8
             ? intl.formatMessage(legacyProtocolMessages.notAvailableHelp, {
@@ -226,7 +226,7 @@ export function NewSessionForm({
   // error, so explain here rather than create an interview that cannot open.
   if (schema8 && !isOnline && interviewer8Offline !== 'ready') {
     return (
-      <div className="flex flex-col gap-4">
+      <div>
         <Paragraph>
           {intl.formatMessage(offlineMessages.notReadyHelp)}
         </Paragraph>
