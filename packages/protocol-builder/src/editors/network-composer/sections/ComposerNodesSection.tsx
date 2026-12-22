@@ -402,7 +402,10 @@ function ComposerNodeEntryFields({ editIndex }: RowEditorProps) {
   );
 
   return (
-    <>
+    <Section
+      title={intl.formatMessage(messages.nodeEntryButtonTitle)}
+      description={intl.formatMessage(messages.nodeEntryButtonDescription)}
+    >
       <Field<typeof EntitySubjectPickerField>
         name={SUBJECT_FIELD}
         component={EntitySubjectPickerField}
@@ -419,7 +422,7 @@ function ComposerNodeEntryFields({ editIndex }: RowEditorProps) {
         label={intl.formatMessage(messages.nodeEntryLabelLabel)}
         hint={intl.formatMessage(messages.nodeEntryLabelHint)}
       />
-    </>
+    </Section>
   );
 }
 

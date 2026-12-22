@@ -882,7 +882,7 @@ export const familyPedigreeMessages = defineMessages({
   nominationDescription: {
     id: 'protocolBuilder.pedigree.nominationDescription',
     defaultMessage:
-      'Optionally ask questions about the whole family once it is drawn, such as “Who in your family has had heart disease?”. Participants answer each in turn by selecting everyone it applies to, and the interface sets a boolean attribute on them.',
+      'Ask questions about the whole family once it is drawn, such as “Who in your family has had heart disease?”. Participants answer each in turn by selecting everyone it applies to, and the interface sets a boolean attribute on them.',
     description:
       'Description of the nomination prompts section. A prompt is one question a participant is asked. Nominating means selecting the people a question applies to. An attribute is a codebook variable.',
   },
@@ -892,6 +892,25 @@ export const familyPedigreeMessages = defineMessages({
       'Choose the node type before writing questions about the family.',
     description:
       'Shown in place of the nomination prompts section’s description while no node type has been chosen for the stage.',
+  },
+  nominationClearTitle: {
+    id: 'protocolBuilder.pedigree.nominationClearTitle',
+    defaultMessage: 'Remove the nomination prompts?',
+    description:
+      'Title of the confirmation shown before a researcher switches off the nomination prompts of a Family Pedigree stage.',
+  },
+  nominationClearDescription: {
+    id: 'protocolBuilder.pedigree.nominationClearDescription',
+    defaultMessage:
+      'Every nomination prompt you have added will be removed. The attributes that they use will stay in the codebook.',
+    description:
+      'Body of the confirmation shown before the nomination prompts are switched off, saying what is lost. An attribute is a codebook variable.',
+  },
+  nominationClearConfirm: {
+    id: 'protocolBuilder.pedigree.nominationClearConfirm',
+    defaultMessage: 'Remove the prompts',
+    description:
+      'Button that confirms switching off the nomination prompts and discarding them.',
   },
   nominationFieldLabel: {
     id: 'protocolBuilder.pedigree.nominationFieldLabel',
@@ -924,6 +943,13 @@ export const familyPedigreeMessages = defineMessages({
     description:
       'Title of the dialog a researcher fills in to change a question about the whole family they have already written.',
   },
+  nominationAtLeastOne: {
+    id: 'protocolBuilder.pedigree.nominationAtLeastOne',
+    defaultMessage:
+      'Create at least one nomination prompt, or switch off nomination prompts.',
+    description:
+      'Refusal shown above the list of nomination prompts when a researcher saves a stage whose nomination prompts are switched on but which has none. Switching off means using the switch beside the section’s heading.',
+  },
   nominationItemNoun: {
     id: 'protocolBuilder.pedigree.nominationItemNoun',
     defaultMessage: 'nomination prompt',
@@ -937,13 +963,6 @@ export const familyPedigreeMessages = defineMessages({
     description:
       'Shown in place of the nomination prompt list while the stage asks nothing about the whole family.',
   },
-  nominationRowDescription: {
-    id: 'protocolBuilder.pedigree.nominationRowDescription',
-    defaultMessage:
-      'Write the question, then choose the attribute that records who the participant selects.',
-    description:
-      'Description under the title of the dialog for one nomination prompt. An attribute is a codebook variable.',
-  },
   nominationTextPlaceholder: {
     id: 'protocolBuilder.pedigree.nominationTextPlaceholder',
     defaultMessage: 'Who in your family has had heart disease?',
@@ -956,6 +975,19 @@ export const familyPedigreeMessages = defineMessages({
       'Phrase it so the participant can select everyone it applies to.',
     description:
       'Guidance under the box where a researcher writes a nomination prompt, saying how the participant answers it: by selecting the people it applies to.',
+  },
+  nominationSelectionTitle: {
+    id: 'protocolBuilder.pedigree.nominationSelectionTitle',
+    defaultMessage: 'Selected people',
+    description:
+      'Heading of the group in a nomination prompt’s dialog that says which attribute records the people the participant selects, and who can be selected.',
+  },
+  nominationSelectionDescription: {
+    id: 'protocolBuilder.pedigree.nominationSelectionDescription',
+    defaultMessage:
+      'Choose the attribute that records the people the participant selects, and who can be selected.',
+    description:
+      'Description of the group in a nomination prompt’s dialog that says which attribute records the people the participant selects, and who can be selected. An attribute is a codebook variable.',
   },
   nominationVariableLabel: {
     id: 'protocolBuilder.pedigree.nominationVariableLabel',

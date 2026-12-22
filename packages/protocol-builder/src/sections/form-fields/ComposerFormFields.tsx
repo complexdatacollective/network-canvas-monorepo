@@ -24,6 +24,7 @@ import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
+import Section from '@codaco/fresco-ui/Section';
 import {
   escapeMarkdownText,
   type Stage,
@@ -1230,128 +1231,138 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
 
   return (
     <>
-      <Field<typeof VariablePickerField>
-        name={VARIABLE_FIELD}
-        component={VariablePickerField}
-        label={intl.formatMessage(messages.variableLabel)}
-        hint={intl.formatMessage(messages.variableHint)}
-        options={offeredOptions}
-        initialValue={committed}
-        required={intl.formatMessage(messages.variableRequired)}
-        // Nothing at all where there is no type to add the attribute to. The
-        // picker's own rule is that a create row exists exactly where
-        // `onCreateOption` does, and a row that opened onto a refusal would
-        // offer an act whose whole content is that it cannot be done.
-        {...(subject === undefined || !sectionIsLive
-          ? {}
-          : {
-              onCreateOption: invent,
-              ...(nameScope === undefined ? {} : { nameScope }),
-            })}
-      />
-      <Field<typeof NativeSelectField>
-        name={COMPONENT_FIELD}
-        component={NativeSelectField}
-        label={intl.formatMessage(messages.controlLabel)}
-        hint={intl.formatMessage(
-          inventing ? messages.controlInventsHint : messages.controlHint,
-        )}
-        options={controlOptions}
-        disabled={controlOptions.length === 0}
-        initialValue={asText(item[COMPONENT_FIELD])}
-        required={intl.formatMessage(messages.controlRequired)}
-      />
-      {/* Which kind of answer the chosen control will make this attribute —
+      <Section
+        title={intl.formatMessage(messages.attributeSectionTitle)}
+        description={intl.formatMessage(messages.attributeSectionDescription)}
+      >
+        <Field<typeof VariablePickerField>
+          name={VARIABLE_FIELD}
+          component={VariablePickerField}
+          label={intl.formatMessage(messages.variableLabel)}
+          hint={intl.formatMessage(messages.variableHint)}
+          options={offeredOptions}
+          initialValue={committed}
+          required={intl.formatMessage(messages.variableRequired)}
+          // Nothing at all where there is no type to add the attribute to. The
+          // picker's own rule is that a create row exists exactly where
+          // `onCreateOption` does, and a row that opened onto a refusal would
+          // offer an act whose whole content is that it cannot be done.
+          {...(subject === undefined || !sectionIsLive
+            ? {}
+            : {
+                onCreateOption: invent,
+                ...(nameScope === undefined ? {} : { nameScope }),
+              })}
+        />
+        <Field<typeof NativeSelectField>
+          name={COMPONENT_FIELD}
+          component={NativeSelectField}
+          label={intl.formatMessage(messages.controlLabel)}
+          hint={intl.formatMessage(
+            inventing ? messages.controlInventsHint : messages.controlHint,
+          )}
+          options={controlOptions}
+          disabled={controlOptions.length === 0}
+          initialValue={asText(item[COMPONENT_FIELD])}
+          required={intl.formatMessage(messages.controlRequired)}
+        />
+        {/* Which kind of answer the chosen control will make this attribute —
           said while it can still be changed, because once the attribute
           exists it cannot be. */}
-      {inventing && typeLabel !== undefined && (
-        <Alert variant="info" className="my-7">
-          <AlertDescription>
-            {intl.formatMessage(INVENTED_TYPE_NOTICE, {
-              variableType: intl.formatMessage(typeLabel),
-              strong: renderStrong,
-            })}
-          </AlertDescription>
-        </Alert>
-      )}
-      <AttributeCodebookControls
-        {...(inventing
-          ? {
-              inventing: {
-                type: attributeType ?? '',
-                rulesField: NEW_VARIABLE_VALIDATION,
-              },
-            }
-          : {})}
-      />
-      {/* The answers the attribute offers, under the picker that binds it, as
+        {inventing && typeLabel !== undefined && (
+          <Alert variant="info" className="my-7">
+            <AlertDescription>
+              {intl.formatMessage(INVENTED_TYPE_NOTICE, {
+                variableType: intl.formatMessage(typeLabel),
+                strong: renderStrong,
+              })}
+            </AlertDescription>
+          </Alert>
+        )}
+        <AttributeCodebookControls
+          {...(inventing
+            ? {
+                inventing: {
+                  type: attributeType ?? '',
+                  rulesField: NEW_VARIABLE_VALIDATION,
+                },
+              }
+            : {})}
+        />
+        {/* The answers the attribute offers, under the picker that binds it, as
           Architect had them (`EditableAttributesList/ComposerAttributeFields.tsx`
           renders the same `VariableDefinitionFields` the form-field row does).
           Written to the codebook attribute by this row's own save. */}
-      <AttributeValueFields
-        subject={subject}
-        variableId={chosen === '' ? undefined : chosen}
-        revealWhenChosenIn={COMPONENT_FIELD}
-        {...(inventing && attributeType !== undefined
-          ? {
-              invented: attributeType,
-              inventedName,
-              rowComponent: control,
-            }
-          : {})}
-      />
-      {shape !== null && (
-        <RevealWhenChosen chosenIn={COMPONENT_FIELD} revealKey={shape}>
-          <Field<typeof ComposerParametersField>
-            name={PARAMETERS_FIELD}
-            component={ComposerParametersField}
-            label={intl.formatMessage(messages.parametersLabel)}
-            hint={intl.formatMessage(messages.parametersHint)}
-            shape={shape}
-            {...(inherited === undefined ? {} : { inherited })}
-            {...(chosen === undefined || variables[chosen] === undefined
-              ? {}
-              : { inheritedFrom: variables[chosen].name })}
-            initialValue={
-              isRecord(item[PARAMETERS_FIELD])
-                ? item[PARAMETERS_FIELD]
-                : undefined
-            }
-            {...parametersValidation}
-          />
-        </RevealWhenChosen>
-      )}
-      <Field<typeof LocalizedRichTextField>
-        name={LABEL_FIELD}
-        component={LocalizedRichTextField}
-        shape={LABEL_SHAPE}
-        dynamicValues="formField"
-        fieldPath={LABEL_PATH}
-        label={intl.formatMessage(messages.questionLabel)}
-        hint={intl.formatMessage(messages.questionHint)}
-        placeholder={intl.formatMessage(messages.questionPlaceholder)}
-        initialValue={asLocalizedString(item[LABEL_FIELD])}
-        required={intl.formatMessage(messages.questionRequired)}
-      />
-      <Field<typeof LocalizedRichTextField>
-        name={HINT_FIELD}
-        component={LocalizedRichTextField}
-        shape={HINT_SHAPE}
-        dynamicValues="formField"
-        fieldPath={HINT_PATH}
-        label={intl.formatMessage(messages.helpLabel)}
-        hint={intl.formatMessage(messages.helpHint)}
-        placeholder={intl.formatMessage(messages.helpPlaceholder)}
-        initialValue={asLocalizedString(item[HINT_FIELD])}
-      />
-      <Field<typeof ToggleField>
-        name={VALIDATION_HINTS_FIELD}
-        component={ToggleField}
-        label={intl.formatMessage(messages.validationHintsLabel)}
-        hint={intl.formatMessage(messages.validationHintsHint)}
-        inline
-        initialValue={item[VALIDATION_HINTS_FIELD] === true}
-      />
+        <AttributeValueFields
+          subject={subject}
+          variableId={chosen === '' ? undefined : chosen}
+          revealWhenChosenIn={COMPONENT_FIELD}
+          {...(inventing && attributeType !== undefined
+            ? {
+                invented: attributeType,
+                inventedName,
+                rowComponent: control,
+              }
+            : {})}
+        />
+        {shape !== null && (
+          <RevealWhenChosen chosenIn={COMPONENT_FIELD} revealKey={shape}>
+            <Field<typeof ComposerParametersField>
+              name={PARAMETERS_FIELD}
+              component={ComposerParametersField}
+              label={intl.formatMessage(messages.parametersLabel)}
+              hint={intl.formatMessage(messages.parametersHint)}
+              shape={shape}
+              {...(inherited === undefined ? {} : { inherited })}
+              {...(chosen === undefined || variables[chosen] === undefined
+                ? {}
+                : { inheritedFrom: variables[chosen].name })}
+              initialValue={
+                isRecord(item[PARAMETERS_FIELD])
+                  ? item[PARAMETERS_FIELD]
+                  : undefined
+              }
+              {...parametersValidation}
+            />
+          </RevealWhenChosen>
+        )}
+      </Section>
+      <Section
+        title={intl.formatMessage(messages.questionSectionTitle)}
+        description={intl.formatMessage(messages.questionSectionDescription)}
+      >
+        <Field<typeof LocalizedRichTextField>
+          name={LABEL_FIELD}
+          component={LocalizedRichTextField}
+          shape={LABEL_SHAPE}
+          dynamicValues="formField"
+          fieldPath={LABEL_PATH}
+          label={intl.formatMessage(messages.questionLabel)}
+          hint={intl.formatMessage(messages.questionHint)}
+          placeholder={intl.formatMessage(messages.questionPlaceholder)}
+          initialValue={asLocalizedString(item[LABEL_FIELD])}
+          required={intl.formatMessage(messages.questionRequired)}
+        />
+        <Field<typeof LocalizedRichTextField>
+          name={HINT_FIELD}
+          component={LocalizedRichTextField}
+          shape={HINT_SHAPE}
+          dynamicValues="formField"
+          fieldPath={HINT_PATH}
+          label={intl.formatMessage(messages.helpLabel)}
+          hint={intl.formatMessage(messages.helpHint)}
+          placeholder={intl.formatMessage(messages.helpPlaceholder)}
+          initialValue={asLocalizedString(item[HINT_FIELD])}
+        />
+        <Field<typeof ToggleField>
+          name={VALIDATION_HINTS_FIELD}
+          component={ToggleField}
+          label={intl.formatMessage(messages.validationHintsLabel)}
+          hint={intl.formatMessage(messages.validationHintsHint)}
+          inline
+          initialValue={item[VALIDATION_HINTS_FIELD] === true}
+        />
+      </Section>
       {/* The rules the participant's answer has to satisfy, last, as Architect
           puts them (`sections/Form/FieldFields.tsx`). Judged against what THIS
           form renders: the field keeps its own control and settings on the

@@ -4679,6 +4679,22 @@
     "defaultMessage": "Why this is off by default",
     "description": "Heading over the paragraph explaining why inferred risk is not shown unless a researcher asks for it."
   },
+  "protocolBuilder.narrativePedigree.diseaseAffectedDescription": {
+    "defaultMessage": "Choose the attribute from the source pedigree that records who has this disease, and how the disease is inherited.",
+    "description": "Description of the group in a disease’s dialog that says which attribute records who has the disease and how it is inherited. The source pedigree is the Family Pedigree stage that this one draws its family from. An attribute is one field of data recorded about a person."
+  },
+  "protocolBuilder.narrativePedigree.diseaseAffectedTitle": {
+    "defaultMessage": "Affected people",
+    "description": "Heading of the group in a disease’s dialog that says which attribute records who has the disease and how the disease is inherited."
+  },
+  "protocolBuilder.narrativePedigree.diseaseAppearanceDescription": {
+    "defaultMessage": "Choose how this disease is shown on the pedigree and in its key.",
+    "description": "Description of the group in a disease’s dialog that says what the disease is called and which color marks it. The key is the legend drawn beside the family tree."
+  },
+  "protocolBuilder.narrativePedigree.diseaseAppearanceTitle": {
+    "defaultMessage": "Label and color",
+    "description": "Heading of the group in a disease’s dialog that says what the disease is called and which color marks it on the family tree."
+  },
   "protocolBuilder.narrativePedigree.diseaseColorHint": {
     "defaultMessage": "Select a color for this disease.",
     "description": "Guidance under the disease-colour control. A pedigree is a family tree."
@@ -4690,10 +4706,6 @@
   "protocolBuilder.narrativePedigree.diseaseColorRequired": {
     "defaultMessage": "Choose a color for this disease.",
     "description": "Refusal shown under the disease-colour control when the researcher saves the dialog without choosing one."
-  },
-  "protocolBuilder.narrativePedigree.diseaseDetailsDescription": {
-    "defaultMessage": "Define how this disease appears, map it to the source pedigree's affected-status attribute, and choose how its inheritance is interpreted.",
-    "description": "Said under the title of a disease’s own dialog. The source pedigree is the family-pedigree stage this one draws its family from; the affected-status attribute is the yes-or-no attribute that pedigree records the condition in."
   },
   "protocolBuilder.narrativePedigree.diseaseInheritanceHint": {
     "defaultMessage": "Choose how this disease is inherited. Mendelian patterns are used with biological relationships and recorded sex to infer carrier and possible at-risk statuses. Multifactorial and Unknown show affected status only and do not infer carrier or at-risk statuses.",
@@ -5147,6 +5159,14 @@
     "defaultMessage": "Add a node type",
     "description": "Title of the dialog that adds a node type that a participant can add on a network composer canvas."
   },
+  "protocolBuilder.networkCanvas.composerNodeEntryButtonDescription": {
+    "defaultMessage": "Choose the type of node that the button adds, and the words on the button.",
+    "description": "Description of the group in the dialog for one node type of a Network Composer stage. The button is on the canvas, and the participant uses it to add a node."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryButtonTitle": {
+    "defaultMessage": "Add button",
+    "description": "Heading of the group in the dialog for one node type of a Network Composer stage. The group says which type of node the button on the canvas adds, and the words on that button."
+  },
   "protocolBuilder.networkCanvas.composerNodeEntryDetailsTitle": {
     "defaultMessage": "Adding nodes of type {typeName}",
     "description": "Heading of the group of settings for adding nodes of one node type on a network composer: the attribute filled in when a node is added, and the attributes collected about it. typeName is the researcher-facing name of that node type."
@@ -5299,6 +5319,14 @@
     "defaultMessage": "Add a form field",
     "description": "Title of the dialog a researcher fills in for a NEW field of a network composer form."
   },
+  "protocolBuilder.networkCanvas.formFieldAttributeSectionDescription": {
+    "defaultMessage": "Choose the attribute that this field records, and how the participant answers it.",
+    "description": "Description of the group in a form field’s dialog that says which attribute the field records and how the participant answers it. An attribute is a codebook variable."
+  },
+  "protocolBuilder.networkCanvas.formFieldAttributeSectionTitle": {
+    "defaultMessage": "Attribute and input control",
+    "description": "Heading of the group in a form field’s dialog that says which attribute the field records and how the participant answers it."
+  },
   "protocolBuilder.networkCanvas.formFieldControlHint": {
     "defaultMessage": "How the participant answers. Only controls that can render this attribute are listed, and the choice belongs to this field alone — the same attribute can be asked for differently on another stage.",
     "description": "Guidance under the input-control chooser of a network composer form field. A stage is one step of an interview. Says both which controls are offered and that the choice is not written back to the codebook, which is what makes this interface different from every other form in the protocol."
@@ -5358,6 +5386,14 @@
   "protocolBuilder.networkCanvas.formFieldQuestionRequired": {
     "defaultMessage": "Write what the participant is asked for this field.",
     "description": "Refusal shown when a network composer form field is saved with an empty question box."
+  },
+  "protocolBuilder.networkCanvas.formFieldQuestionSectionDescription": {
+    "defaultMessage": "Write what the participant reads with this field.",
+    "description": "Description of the group in a form field’s dialog that contains the question the participant reads and the help text shown with it."
+  },
+  "protocolBuilder.networkCanvas.formFieldQuestionSectionTitle": {
+    "defaultMessage": "Question and help text",
+    "description": "Heading of the group in a form field’s dialog that contains the question the participant reads and the help text shown with it."
   },
   "protocolBuilder.networkCanvas.formFieldRecordsAttribute": {
     "defaultMessage": "Records the attribute “{attributeName}”",
@@ -6619,8 +6655,24 @@
     "defaultMessage": "Create nomination prompt",
     "description": "Title of the dialog a researcher fills in to write one more question about the whole family."
   },
+  "protocolBuilder.pedigree.nominationAtLeastOne": {
+    "defaultMessage": "Create at least one nomination prompt, or switch off nomination prompts.",
+    "description": "Refusal shown above the list of nomination prompts when a researcher saves a stage whose nomination prompts are switched on but which has none. Switching off means using the switch beside the section’s heading."
+  },
+  "protocolBuilder.pedigree.nominationClearConfirm": {
+    "defaultMessage": "Remove the prompts",
+    "description": "Button that confirms switching off the nomination prompts and discarding them."
+  },
+  "protocolBuilder.pedigree.nominationClearDescription": {
+    "defaultMessage": "Every nomination prompt you have added will be removed. The attributes that they use will stay in the codebook.",
+    "description": "Body of the confirmation shown before the nomination prompts are switched off, saying what is lost. An attribute is a codebook variable."
+  },
+  "protocolBuilder.pedigree.nominationClearTitle": {
+    "defaultMessage": "Remove the nomination prompts?",
+    "description": "Title of the confirmation shown before a researcher switches off the nomination prompts of a Family Pedigree stage."
+  },
   "protocolBuilder.pedigree.nominationDescription": {
-    "defaultMessage": "Optionally ask questions about the whole family once it is drawn, such as “Who in your family has had heart disease?”. Participants answer each in turn by selecting everyone it applies to, and the interface sets a boolean attribute on them.",
+    "defaultMessage": "Ask questions about the whole family once it is drawn, such as “Who in your family has had heart disease?”. Participants answer each in turn by selecting everyone it applies to, and the interface sets a boolean attribute on them.",
     "description": "Description of the nomination prompts section. A prompt is one question a participant is asked. Nominating means selecting the people a question applies to. An attribute is a codebook variable."
   },
   "protocolBuilder.pedigree.nominationEditTitle": {
@@ -6643,9 +6695,13 @@
     "defaultMessage": "Participants see these in order, after they have drawn their family. Drag prompts to reorder them.",
     "description": "Guidance under the list of nomination prompts. The prompts are questions about the whole family."
   },
-  "protocolBuilder.pedigree.nominationRowDescription": {
-    "defaultMessage": "Write the question, then choose the attribute that records who the participant selects.",
-    "description": "Description under the title of the dialog for one nomination prompt. An attribute is a codebook variable."
+  "protocolBuilder.pedigree.nominationSelectionDescription": {
+    "defaultMessage": "Choose the attribute that records the people the participant selects, and who can be selected.",
+    "description": "Description of the group in a nomination prompt’s dialog that says which attribute records the people the participant selects, and who can be selected. An attribute is a codebook variable."
+  },
+  "protocolBuilder.pedigree.nominationSelectionTitle": {
+    "defaultMessage": "Selected people",
+    "description": "Heading of the group in a nomination prompt’s dialog that says which attribute records the people the participant selects, and who can be selected."
   },
   "protocolBuilder.pedigree.nominationSexAnyone": {
     "defaultMessage": "Anyone",
