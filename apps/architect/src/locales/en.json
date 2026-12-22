@@ -221,7 +221,7 @@
   },
   "architect.assetBrowser.unusedAssetsAlert.issueDescription": {
     "defaultMessage": "{count, plural, one {This resource is not used by any stage in your protocol. Use it in a stage, or remove it from the Resource Library.} other {These resources are not used by any stage in your protocol. Use them in a stage, or remove them from the Resource Library.}}",
-    "description": "Text of the warning in the Issues panel of the toolbar about resources that no stage uses. count is the number of unused resources. A link to the Resource Library follows."
+    "description": "Text of the warning in the Issues panel of the toolbar about resources that no stage uses. count is the number of unused resources. A button that opens the Resource Library follows."
   },
   "architect.assetBrowser.unusedAssetsAlert.notUsedByAnyStage": {
     "defaultMessage": "{count, plural, one {This resource is not used by any stage in your protocol and is marked <strong>Unused</strong> below. Reference it in a stage, or remove it to keep your protocol tidy.} other {These resources are not used by any stage in your protocol and are marked <strong>Unused</strong> below. Reference them in a stage, or remove them to keep your protocol tidy.}}",
@@ -229,7 +229,7 @@
   },
   "architect.assetBrowser.unusedAssetsAlert.openResourceLibrary": {
     "defaultMessage": "Go to the Resource Library",
-    "description": "Link in the warning about unused resources in the Issues panel of the toolbar. It opens the Resource Library page, where the resources can be removed."
+    "description": "Button in the warning about unused resources in the Issues panel of the toolbar. It opens the Resource Library page, where the resources can be removed."
   },
   "architect.assetBrowser.unusedAssetsAlert.unused": {
     "defaultMessage": "{count, plural, one {# unused resource} other {# unused resources}}",
