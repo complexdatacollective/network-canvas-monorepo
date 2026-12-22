@@ -204,7 +204,9 @@ const decodeBase64 = (value: string): Uint8Array => {
   return bytes;
 };
 
-const readJsonBody = async (request: IncomingMessage): Promise<unknown> =>
+export const readJsonBody = async (
+  request: IncomingMessage,
+): Promise<unknown> =>
   new Promise((resolveBody, rejectBody) => {
     let body = '';
     let bytes = 0;

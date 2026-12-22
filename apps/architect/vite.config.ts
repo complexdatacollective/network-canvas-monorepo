@@ -25,6 +25,7 @@ import { createUnsupportedBrowserPlugin } from '../../scripts/buildtime/unsuppor
 import { version } from './package.json';
 import { contentSecurityPolicy } from './scripts/content-security-policy';
 import { createProtocolSourceAuthoringPlugin } from './scripts/protocol-source-authoring';
+import { createWordingEditorPlugin } from './scripts/wording-editor/plugin';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(rootDir, '../..');
@@ -104,6 +105,7 @@ export default defineConfig(({ command, mode }) => {
         repoRoot,
         enabled: env.VITE_PROTOCOL_SOURCE_AUTHORING === 'true',
       }),
+      createWordingEditorPlugin({ repoRoot }),
       // Fresco compiles with the React Compiler too, so every host runs the same
       // code (oxc-transform-react, the compiler's Rust port).
       react({ compiler: true }),
