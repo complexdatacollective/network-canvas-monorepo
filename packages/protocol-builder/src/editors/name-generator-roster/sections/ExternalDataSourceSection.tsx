@@ -14,6 +14,8 @@ import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { nodePanelsMessages } from '../../../sections/panels/NodePanelsSection.tsx';
 import RosterColumnMapping from './RosterColumnMapping.tsx';
 import { DATA_SOURCE, useRosterColumns } from './rosterColumns.ts';
+import SearchOptionsSection from './SearchOptionsSection.tsx';
+import SortOptionsSection from './SortOptionsSection.tsx';
 
 /**
  * A roster lists people out of an imported network file, so this field takes
@@ -97,8 +99,9 @@ const CHOOSE_A_FILE = createMessageError(messages.fieldRequired);
  *
  * The roster IS the stage's one panel, so it has a title like a name
  * generator's side panel. The stage has nothing to show without a data file,
- * so the file is required rather than an optional capability, and every other
- * roster section is chosen from its columns.
+ * so the file is required rather than an optional capability. Sorting and
+ * search are optional subsections, chosen from the attributes that its columns
+ * are mapped to.
  *
  * The file is read through the resource gateway, and this section says when
  * it cannot be read or has no columns.
@@ -164,6 +167,8 @@ export default function ExternalDataSourceSection() {
         </Alert>
       )}
       <RosterColumnMapping />
+      <SortOptionsSection />
+      <SearchOptionsSection />
     </BuilderSection>
   );
 }

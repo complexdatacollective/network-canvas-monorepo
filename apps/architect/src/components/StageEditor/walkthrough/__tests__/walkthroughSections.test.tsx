@@ -19,7 +19,7 @@ import { loadWalkthrough } from '../parseWalkthrough';
  * its corner. So each stage type's editor is mounted the way Architect mounts
  * it (with Architect's own editors in place of the package's), over a
  * configured stage of that type from the shared all-interfaces protocol, and
- * every step's section is looked for among the sections it publishes.
+ * every step's section is looked for among the sections on the page.
  *
  * Some sections appear only once a setting they depend on is on, such as the
  * built-in wording of a bin's "place every node" notice, so those settings are
@@ -117,7 +117,13 @@ describe('walkthrough sections', () => {
         registry: architectStageEditors,
       });
       await harness.opened();
-      const rendered = new Set<string>(harness.sectionKeys());
+      // Read off the page rather than from the published list, which leaves out
+      // a section inside another section.
+      const rendered = new Set(
+        [...document.querySelectorAll('[data-section-key]')].map((element) =>
+          element.getAttribute('data-section-key'),
+        ),
+      );
 
       const missing = walkthrough.steps.flatMap((step) =>
         step.section !== undefined && !rendered.has(step.section)

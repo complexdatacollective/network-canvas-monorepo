@@ -1,4 +1,5 @@
 import {
+  createContext,
   type ReactNode,
   useCallback,
   useContext,
@@ -141,6 +142,9 @@ export type BuilderSectionProps = Readonly<{
 
 const NO_FIELDS: readonly string[] = Object.freeze([]);
 
+/** Whether what is being rendered is inside another section. */
+const InsideSectionContext = createContext(false);
+
 /**
  * One semantic section of a stage editor.
  *
@@ -152,6 +156,11 @@ const NO_FIELDS: readonly string[] = Object.freeze([]);
  * rather than sections using it directly — the outline is built from the
  * sections and fields actually mounted, so it can never list a section the
  * editor is not showing.
+ *
+ * A section rendered inside another one is a subsection of it. It has its own
+ * switch, its own header action and its own `data-section-key`, but it is not
+ * registered with the outline: its fields and their problems are reported by
+ * the section around it.
  */
 export default function BuilderSection({
   sectionKey,
@@ -165,6 +174,7 @@ export default function BuilderSection({
   children,
 }: BuilderSectionProps) {
   const { readOnly } = useStageEditorForm();
+  const isSubsection = useContext(InsideSectionContext);
   const intl = useAppIntl();
   const { confirm } = useDialog();
   const discardStageValues = useDiscardStageValues();
@@ -192,6 +202,7 @@ export default function BuilderSection({
       : (capability !== undefined || optional !== undefined) && !enabled
         ? 'switchedOff'
         : 'available',
+    !isSubsection,
   );
 
   const requestOpenChange = useCallback(
@@ -280,7 +291,7 @@ export default function BuilderSection({
     setResetGeneration((generation) => generation + 1);
   });
 
-  const body = children;
+  const body = <InsideSectionContext value>{children}</InsideSectionContext>;
   const headerAction = useContext(SectionHeaderActionContext)?.({
     key: sectionKey,
     title,

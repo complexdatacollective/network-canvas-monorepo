@@ -60,27 +60,6 @@ The roster is the network data file that supplies this stage's alters. The file 
 
 Read more about [preparing a roster file](https://documentation.networkcanvas.com/design-protocols/tutorials/working-with-rosters#how-to-create-a-roster).
 
-## Write the prompts
-
-<!-- section: prompts -->
-
-The prompt you choose is critical for name generation, and determines the kind of network that will result from your interview. It is displayed at the top of the screen. Multiple prompts can be used, and the participant moves between them by using the Next and Back buttons.
-
-Each prompt can also set **additional attributes** for every alter added in response to it. This feature allows you to track alters nominated in response to a specific prompt, such as setting `discuss_matters` to true.
-
-**Note:** Each roster entry can be added to the interview network only once, so an alter added on the first prompt is no longer in the list on the second.
-
-Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
-
-## Choose how each card appears
-
-<!-- section: card-display -->
-<!-- scene: roster-card-display -->
-
-Every card is titled with the node type's label, which by default shows the entry's name from the column that is mapped to the `name` attribute. Switch on **Card display** to show more of the entry's attributes under its name. Each attribute is shown with a label.
-
-Read more about [formatting the display of the roster](https://documentation.networkcanvas.com/design-protocols/tutorials/working-with-rosters#formatting-the-display-of-the-roster).
-
 ## Set the starting order
 
 <!-- section: roster-sorting -->
@@ -102,6 +81,27 @@ Each attribute you add makes searching a long roster slower and can make matches
 **Search accuracy** sets how close what the participant types must be to an entry to count as a match, from **Exact** to **Low accuracy**. Low accuracy forgives typos and spelling mistakes. Higher accuracy narrows the results when a roster has many similar names.
 
 As a rule of thumb, the larger the roster, the higher the accuracy should be.
+
+## Write the prompts
+
+<!-- section: prompts -->
+
+The prompt you choose is critical for name generation, and determines the kind of network that will result from your interview. It is displayed at the top of the screen. Multiple prompts can be used, and the participant moves between them by using the Next and Back buttons.
+
+Each prompt can also set **additional attributes** for every alter added in response to it. This feature allows you to track alters nominated in response to a specific prompt, such as setting `discuss_matters` to true.
+
+**Note:** Each roster entry can be added to the interview network only once, so an alter added on the first prompt is no longer in the list on the second.
+
+Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
+
+## Choose how each card appears
+
+<!-- section: card-display -->
+<!-- scene: roster-card-display -->
+
+Every card is titled with the node type's label, which by default shows the entry's name from the column that is mapped to the `name` attribute. Switch on **Card display** to show more of the entry's attributes under its name. Each attribute is shown with a label.
+
+Read more about [formatting the display of the roster](https://documentation.networkcanvas.com/design-protocols/tutorials/working-with-rosters#formatting-the-display-of-the-roster).
 
 <!-- include: nomination-limits -->
 

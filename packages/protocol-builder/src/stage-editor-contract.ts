@@ -31,6 +31,9 @@ export type StageSectionStatus =
  * wrong with it that nothing on the page already says. Where that list is
  * DRAWN — beside the form, above it, in an inspector, or nowhere — belongs to
  * the host, which owns the page the editor sits in.
+ *
+ * A section inside another section is not in this list: its fields and their
+ * problems count towards the section around it.
  */
 export type StageSection = Readonly<{
   /** The DOM id of the section's own element, for `focusStageSection`. */

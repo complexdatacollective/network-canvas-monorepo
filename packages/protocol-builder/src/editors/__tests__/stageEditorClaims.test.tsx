@@ -255,14 +255,20 @@ describe('the interfaces the package’s editors claim', () => {
       // Every section registers as it mounts, so the published list and the
       // elements on the page agree once the editor has finished arriving.
       await waitFor(() => {
-        const onPage = [...document.querySelectorAll('[data-section-key]')].map(
-          (element) => element.getAttribute('data-section-key'),
-        );
-        expect(onPage.length).toBeGreaterThan(0);
-        expect(onPage).toEqual(harness.sectionKeys());
+        // A subsection has a key of its own but is not in the published list.
+        const published = [...document.querySelectorAll('[data-section-key]')]
+          .filter(
+            (element) =>
+              element.parentElement?.closest('[data-section-key]') === null,
+          )
+          .map((element) => element.getAttribute('data-section-key'));
+        expect(published.length).toBeGreaterThan(0);
+        expect(published).toEqual(harness.sectionKeys());
       });
 
-      const keys = harness.sectionKeys();
+      const keys = [...document.querySelectorAll('[data-section-key]')].map(
+        (element) => element.getAttribute('data-section-key'),
+      );
       expect(new Set(keys).size).toBe(keys.length);
       for (const key of keys) expect(SECTION_KEYS).toContain(key);
     },

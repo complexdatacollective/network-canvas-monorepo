@@ -376,8 +376,6 @@ describe("a roster stage's data file", () => {
         <>
           <ExternalDataSourceSection />
           <CardDisplaySection />
-          <SortOptionsSection />
-          <SearchOptionsSection />
         </>
       ),
     });
@@ -1230,8 +1228,6 @@ describe("what a roster's cards show", () => {
         <>
           <ExternalDataSourceSection />
           <CardDisplaySection />
-          <SortOptionsSection />
-          <SearchOptionsSection />
         </>
       ),
     });
@@ -1768,7 +1764,6 @@ describe('how a participant searches a roster', () => {
       sections: (
         <>
           <ExternalDataSourceSection />
-          <SearchOptionsSection />
         </>
       ),
     });

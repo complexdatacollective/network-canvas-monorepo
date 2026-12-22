@@ -189,7 +189,7 @@ The attributes and options that cannot be chosen are listed under **Not availabl
 
 In the `simpsons-roster` example, the `name`, `occupation` and `gender` columns are mapped to attributes with the same names. If the node type does not have them yet, create them from each row.
 
-The **Card display**, **Roster sorting** and **Roster search** sections offer only the attributes that columns are mapped to. If you change the stage's node type, the columns are mapped again for the new type.
+The **Card display** section, and the **Roster sorting** and **Roster search** settings below the table, offer only the attributes that columns are mapped to. If you change the stage's node type, the columns are mapped again for the new type.
 
 Each card, and each node created from it, is labeled with the node type's [Label](/en/design-protocols/key-concepts/node-labelling). By default, the label shows the answer to a Text attribute whose name contains "name", so map the column that contains each item's name to a Text attribute such as `name`.
 

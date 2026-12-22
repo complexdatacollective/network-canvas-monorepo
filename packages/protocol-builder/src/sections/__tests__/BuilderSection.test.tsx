@@ -525,4 +525,32 @@ describe('the key a section is named by', () => {
       'Quién cuenta',
     );
   });
+
+  it('lists only the outer of two nested sections, and gives both their key and header action', async () => {
+    const harness = renderStageEditor({
+      stageId: 'information-1',
+      sections: (
+        <SectionHeaderActionContext
+          value={({ key, title }) => (
+            <span data-testid={`action-${key}`}>{title}</span>
+          )}
+        >
+          <BuilderSection sectionKey="roster-source" title="Roster">
+            <BuilderSection sectionKey="roster-search" title="Search">
+              <Field name="label" label="Stage name" component={InputField} />
+            </BuilderSection>
+          </BuilderSection>
+        </SectionHeaderActionContext>
+      ),
+    });
+
+    await waitFor(() =>
+      expect(harness.sectionKeys()).toEqual(['roster-source']),
+    );
+    expect(
+      document.querySelector(
+        '[data-section-key="roster-source"] [data-section-key="roster-search"]',
+      ),
+    ).toContainElement(screen.getByTestId('action-roster-search'));
+  });
 });
