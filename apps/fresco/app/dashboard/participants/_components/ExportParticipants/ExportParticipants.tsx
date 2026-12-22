@@ -1,6 +1,5 @@
 'use client';
 
-import { unparse } from 'papaparse';
 import { useCallback } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -9,6 +8,7 @@ import { useToast } from '@codaco/fresco-ui/Toast';
 import type { ParticipantExportRow } from '~/actions/participants';
 import type { ProtocolWithInterviews } from '~/app/dashboard/_components/ProtocolsTable/ProtocolsTableClient';
 import { useDownload } from '~/hooks/useDownload';
+import stringifyCSV from '~/utils/stringifyCSV';
 
 const messages = defineMessages({
   success: {
@@ -64,7 +64,7 @@ export function useExportParticipants(protocols: ProtocolWithInterviews[]) {
           return row;
         });
 
-        const csv = unparse(csvData, { header: true });
+        const csv = stringifyCSV(csvData);
         const blob = new Blob([csv], { type: 'text/csv' });
         const url = URL.createObjectURL(blob);
         download(url, 'participants.csv');

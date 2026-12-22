@@ -61,7 +61,7 @@
     "nuqs": "^2.10.2",
     "ohash": "^2.0.12",
     "otpauth": "^9.5.2",
-    "papaparse": "^5.7.0",
+    "papaparse": "^5.7.1",
     "postcss": "catalog:",
     "posthog-js": "catalog:",
     "posthog-node": "^5.56.4",
