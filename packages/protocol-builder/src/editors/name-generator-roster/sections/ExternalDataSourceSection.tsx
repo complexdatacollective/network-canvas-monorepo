@@ -9,6 +9,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 
 import AssetPickerField from '../../../fields/AssetPickerField.tsx';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
+import RosterColumnMapping from './RosterColumnMapping.tsx';
 import { DATA_SOURCE, useRosterColumns } from './rosterColumns.ts';
 
 /**
@@ -20,16 +21,16 @@ const ROSTER_SOURCE_KIND = 'network' as const;
 const messages = defineMessages({
   title: {
     id: 'protocolBuilder.externalDataSource.title',
-    defaultMessage: 'Roster source',
+    defaultMessage: 'Roster configuration',
     description:
-      'Heading of the section choosing the data file a roster stage lists people from. A roster is a list of people imported from a data file rather than named by the participant.',
+      'Heading of the section of a roster stage in which the researcher chooses the data file that the stage lists people from, and maps the columns of the file to attributes. A roster is a list of people imported from a data file rather than named by the participant.',
   },
   description: {
     id: 'protocolBuilder.externalDataSource.description',
     defaultMessage:
-      'Select the network data file that supplies nodes for this roster.',
+      'Configure the network data file that supplies nodes for this roster.',
     description:
-      'Description of the roster-source section. A stage is one step of an interview.',
+      'Description of the “Roster configuration” section. A stage is one step of an interview.',
   },
   fieldLabel: {
     id: 'protocolBuilder.externalDataSource.fieldLabel',
@@ -74,15 +75,15 @@ const messages = defineMessages({
 const CHOOSE_A_FILE = createMessageError(messages.fieldRequired);
 
 /**
- * Where a roster stage's people come from.
+ * Where a roster stage's people come from, and which attribute of the stage's
+ * node type stores each column of that file (`RosterColumnMapping`).
  *
  * The stage has nothing to show without one, so this is required rather than
  * an optional capability — and it is the first thing a researcher configures,
  * because every other roster section is chosen from this file's columns.
  *
  * The file is read through the resource gateway, and this section says when
- * it cannot be read or has no columns. Its columns are listed by the section
- * that maps them to attributes (`ColumnMappingSection`).
+ * it cannot be read or has no columns.
  */
 export default function ExternalDataSourceSection() {
   const intl = useAppIntl();
@@ -132,6 +133,7 @@ export default function ExternalDataSourceSection() {
           </AlertDescription>
         </Alert>
       )}
+      <RosterColumnMapping />
     </BuilderSection>
   );
 }

@@ -21,7 +21,6 @@ export const SECTION_KEYS = [
   'card-display',
   'closing-screen',
   'completeness',
-  'data-file-columns',
   'composer-connection-forms',
   'composer-connections',
   'composer-layout',

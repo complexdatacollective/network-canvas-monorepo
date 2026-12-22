@@ -176,9 +176,9 @@ const rowOf = async (canvasElement: HTMLElement, heading: string) => {
   return found;
 };
 
-/** What the last cell of a row says about its column. */
-const statusOf = (row: HTMLElement) =>
-  within(row).getAllByRole('cell').at(-1)?.textContent;
+/** What a row's attribute control shows: an attribute, or none. */
+const attributeOf = (row: HTMLElement) =>
+  within(row).getAllByRole('combobox')[0]?.textContent;
 
 /**
  * One column stored in the attribute whose name matches its heading, and one
@@ -188,11 +188,9 @@ export const OneColumnMapped: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
 
-    await expect(statusOf(await rowOf(canvasElement, 'name'))).toBe(
-      'Matched by name',
-    );
-    await expect(statusOf(await rowOf(canvasElement, 'age'))).toBe(
-      'Not included',
+    await expect(attributeOf(await rowOf(canvasElement, 'name'))).toBe('name');
+    await expect(attributeOf(await rowOf(canvasElement, 'age'))).toBe(
+      'Not mapped',
     );
     await expect(
       rowsOf(canvasElement).map(
@@ -222,7 +220,7 @@ export const AColumnTheFileNoLongerHas: Story = {
     await awaitPassiveEffects();
 
     const missing = await rowOf(canvasElement, 'nickname');
-    await expect(statusOf(missing)).toContain('Not in the data file');
+    await expect(missing).toHaveTextContent('Not in the data file');
 
     await userEvent.click(
       within(missing).getByRole('button', { name: /Remove/ }),
@@ -276,7 +274,6 @@ export const AttributesThatCannotStoreTheValues: Story = {
     await awaitPassiveEffects();
 
     const row = await rowOf(canvasElement, 'nickname');
-    await expect(statusOf(row)).toBe('Cannot be stored');
     const [attribute] = within(row).getAllByRole('combobox');
     if (attribute === undefined) throw new Error('The row has no list.');
     await expect(attribute).toHaveAccessibleDescription(
@@ -399,9 +396,9 @@ const controlsOf = async (canvasElement: HTMLElement, heading: string) => {
 };
 
 /**
- * Checks that the table fits its section, with every status inside it, and
- * that the names of the attributes created for `age` and `nickname` are
- * shown whole, each with its Type control.
+ * Checks that the table fits its section, and that the names of the attributes
+ * mapped to `age` and `nickname` are shown whole, each with its Type control
+ * beside it.
  */
 const expectTableFits = async (canvasElement: HTMLElement) => {
   await awaitPassiveEffects();
@@ -410,64 +407,38 @@ const expectTableFits = async (canvasElement: HTMLElement) => {
   const scroller = table.parentElement;
   if (scroller === null) throw new Error('The table has no scroller.');
   await expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
-  const scrollerEnd = scroller.getBoundingClientRect().right;
-  for (const each of rowsOf(canvasElement)) {
-    const status = within(each).getAllByRole('cell').at(-1);
-    await expect(
-      status?.getBoundingClientRect().right ?? Infinity,
-    ).toBeLessThanOrEqual(scrollerEnd + 1);
-  }
 
   for (const [heading, name] of [
     ['age', 'age'],
     ['nickname', 'hometownCity'],
   ] as const) {
     const { attribute, type } = await controlsOf(canvasElement, heading);
-    await expect(type).toBeVisible();
     await expect(attribute).toHaveTextContent(name);
     // The control's value cuts a name that does not fit short with an
     // ellipsis; the whole name fits when it is no wider than its box.
     const value = attribute.firstElementChild;
     if (value === null) throw new Error('The attribute has no value.');
     await expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+    const attributeBox = attribute.getBoundingClientRect();
+    const typeBox = type.getBoundingClientRect();
+    await expect(typeBox.left).toBeGreaterThanOrEqual(attributeBox.right);
+    await expect(typeBox.top).toBeLessThan(attributeBox.bottom);
   }
 };
 
-/** Whether a row's Type control is beside its attribute control. */
-const typeIsBeside = async (canvasElement: HTMLElement, heading: string) => {
-  const { attribute, type } = await controlsOf(canvasElement, heading);
-  const attributeBox = attribute.getBoundingClientRect();
-  const typeBox = type.getBoundingClientRect();
-  return (
-    typeBox.left >= attributeBox.right && typeBox.top < attributeBox.bottom
-  );
-};
-
-/**
- * The width of the stage editor's section at 1024 pixels: the table fits
- * without scrolling sideways, and the Type control of a new attribute moves
- * under its attribute control, so that the attribute's name is shown whole.
- */
+/** The width of the stage editor's section at 1024 pixels. */
 export const FitsANarrowSection: Story = {
   args: sectionOfWidth(614),
   play: async ({ canvasElement }) => {
     await expectTableFits(canvasElement);
-    await expect(await typeIsBeside(canvasElement, 'nickname')).toBe(false);
   },
 };
 
-/**
- * The width of the stage editor's section at 1440 pixels: the Type control
- * of a new attribute is beside its attribute control when the attribute's
- * whole name fits there (`age`), and under it when it does not
- * (`hometownCity`).
- */
+/** The width of the stage editor's section at 1440 pixels. */
 export const FitsAWideSection: Story = {
   args: sectionOfWidth(790),
   play: async ({ canvasElement }) => {
     await expectTableFits(canvasElement);
-    await expect(await typeIsBeside(canvasElement, 'age')).toBe(true);
-    await expect(await typeIsBeside(canvasElement, 'nickname')).toBe(false);
   },
 };
 
@@ -499,11 +470,10 @@ export const ColumnsMappedToOptions: Story = {
     await awaitPassiveEffects();
 
     const mapped = await rowOf(canvasElement, 'met_in_person');
-    await expect(statusOf(mapped)).toBe('Mapped');
     const [held] = within(mapped).getAllByRole('combobox');
     await expect(held).toHaveTextContent('contactType › In person');
-    await expect(statusOf(await rowOf(canvasElement, 'called'))).toBe(
-      'Not included',
+    await expect(attributeOf(await rowOf(canvasElement, 'called'))).toBe(
+      'Not mapped',
     );
 
     const [attribute] = within(
@@ -528,7 +498,9 @@ export const ColumnsMappedToOptions: Story = {
     await userEvent.click(call);
 
     await waitFor(async () =>
-      expect(statusOf(await rowOf(canvasElement, 'called'))).toBe('Mapped'),
+      expect(attributeOf(await rowOf(canvasElement, 'called'))).toBe(
+        'contactType › Phone or video call',
+      ),
     );
     const [chosen] = within(await rowOf(canvasElement, 'called')).getAllByRole(
       'combobox',
@@ -546,58 +518,6 @@ export const ColumnsMappedToOptions: Story = {
       list.queryAllByRole('option', { name: /^contactType ›/ }),
     ).toEqual([]);
     await userEvent.keyboard('{Escape}');
-  },
-};
-
-/**
- * A column headed as the network exporter writes an option of a categorical
- * attribute, `<attribute>_<option value>`, mapped to that option: its row
- * says that it was matched by name, and the summary counts it. A column
- * mapped to an option that its heading does not name is only "Mapped".
- */
-export const AColumnHeadedWithAnOption: Story = {
-  args: {
-    children: (
-      <Mapping
-        columns={[
-          ...WITH_OPTION_COLUMNS,
-          {
-            heading: 'contactType_text',
-            inferredType: { type: 'text' },
-            sampleValues: ['true', 'false'],
-            storableTypes: ['boolean'],
-            optionValues: ['true', 'false'],
-          },
-        ]}
-        initialValue={[
-          { column: 'name', variable: NAME },
-          {
-            column: 'met_in_person',
-            variable: CONTACT_TYPE,
-            option: 'in_person',
-          },
-          {
-            column: 'contactType_text',
-            variable: CONTACT_TYPE,
-            option: 'text',
-          },
-        ]}
-      />
-    ),
-  },
-  play: async ({ canvasElement }) => {
-    await awaitPassiveEffects();
-
-    await expect(statusOf(await rowOf(canvasElement, 'contactType_text'))).toBe(
-      'Matched by name',
-    );
-    await expect(statusOf(await rowOf(canvasElement, 'met_in_person'))).toBe(
-      'Mapped',
-    );
-    await expect(
-      within(canvasElement).getByText(/3 of 4 columns are mapped\./)
-        .parentElement?.textContent,
-    ).toContain('2 were mapped automatically');
   },
 };
 
@@ -671,7 +591,6 @@ export const AnOptionColumnThatIsNotTrueOrFalse: Story = {
     await awaitPassiveEffects();
 
     const row = await rowOf(canvasElement, 'nickname');
-    await expect(statusOf(row)).toBe('Cannot be stored');
     const [attribute] = within(row).getAllByRole('combobox');
     await expect(attribute).toHaveTextContent(
       'contactType › Phone or video call',
@@ -701,7 +620,7 @@ export const AnOptionColumnTheFileNoLongerHas: Story = {
     await awaitPassiveEffects();
 
     const missing = await rowOf(canvasElement, 'texted');
-    await expect(statusOf(missing)).toContain('Not in the data file');
+    await expect(missing).toHaveTextContent('Not in the data file');
     await expect(missing).toHaveTextContent('contactType › Text or messaging');
   },
 };

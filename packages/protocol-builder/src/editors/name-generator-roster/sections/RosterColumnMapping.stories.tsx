@@ -3,15 +3,15 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 
-import { nameGeneratorRosterStageEditor } from '../../editors/name-generator-roster/NameGeneratorRosterStageEditor.ts';
-import StageEditor from '../../StageEditor.tsx';
+import StageEditor from '../../../StageEditor.tsx';
 import {
   fixtureTypeId,
   fixtureVariableId,
   loadFixtureStage,
-} from '../../testing/protocolFixture.ts';
-import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
+} from '../../../testing/protocolFixture.ts';
+import { StageEditorStoryHost } from '../../../testing/StageEditorStoryHost.tsx';
+import { testId } from '../../../testing/testId.ts';
+import { nameGeneratorRosterStageEditor } from '../NameGeneratorRosterStageEditor.ts';
 
 const PERSON = { entity: 'node', typeName: 'person' } as const;
 const NAME = fixtureVariableId(PERSON, 'name');
@@ -51,7 +51,7 @@ const rosterStage = (fields: Record<string, unknown>) => ({
 /** The rows of the column mapping table, without its header row. */
 const mappingRows = (canvasElement: HTMLElement) => {
   const section = within(canvasElement).getByRole('region', {
-    name: 'Data file columns',
+    name: 'Roster configuration',
   });
   return within(section)
     .queryAllByRole('row')
@@ -73,9 +73,9 @@ const mappingRow = async (canvasElement: HTMLElement, heading: string) => {
   return found;
 };
 
-/** What the last cell of a mapping row says about its column. */
-const statusOf = (row: HTMLElement) =>
-  within(row).getAllByRole('cell').at(-1)?.textContent;
+/** What a row's attribute control shows: an attribute, or none. */
+const attributeOf = (row: HTMLElement) =>
+  within(row).getAllByRole('combobox')[0]?.textContent;
 
 /** Chooses an option in the attribute list of a row of the table. */
 const chooseInRow = async (
@@ -85,7 +85,7 @@ const chooseInRow = async (
 ) => {
   await userEvent.click(
     within(await mappingRow(canvasElement, heading)).getByRole('combobox', {
-      name: /Attribute of/,
+      name: /^Attribute/,
     }),
   );
   // The list opens in a popup outside the editor.
@@ -135,9 +135,7 @@ export const MappedAutomatically: Story = {
     await awaitPassiveEffects();
 
     await waitFor(async () =>
-      expect(statusOf(await mappingRow(canvasElement, 'age'))).toBe(
-        'Matched by name',
-      ),
+      expect(attributeOf(await mappingRow(canvasElement, 'age'))).toBe('age'),
     );
     await expect(
       mappingRows(canvasElement).map(
@@ -145,8 +143,8 @@ export const MappedAutomatically: Story = {
           within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent,
       ),
     ).toEqual(['name', 'age']);
-    await expect(statusOf(await mappingRow(canvasElement, 'name'))).toBe(
-      'Matched by name',
+    await expect(attributeOf(await mappingRow(canvasElement, 'name'))).toBe(
+      'name',
     );
     await expect(
       canvas.getByText(/2 of 2 columns are mapped\./),
@@ -181,15 +179,13 @@ export const CreatingAnAttribute: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
 
-    await expect(statusOf(await mappingRow(canvasElement, 'age'))).toBe(
-      'Not included',
+    await expect(attributeOf(await mappingRow(canvasElement, 'age'))).toBe(
+      'Not mapped',
     );
     await chooseInRow(canvasElement, 'age', /Create a new attribute named age/);
 
     await waitFor(async () =>
-      expect(statusOf(await mappingRow(canvasElement, 'age'))).toBe(
-        'New attribute',
-      ),
+      expect(attributeOf(await mappingRow(canvasElement, 'age'))).toBe('age'),
     );
     await expect(
       within(await mappingRow(canvasElement, 'age')).getByRole('combobox', {
@@ -211,8 +207,8 @@ export const LeavingAColumnOut: Story = {
     await chooseInRow(canvasElement, 'age', 'Leave this column unmapped');
 
     await waitFor(async () =>
-      expect(statusOf(await mappingRow(canvasElement, 'age'))).toBe(
-        'Not included',
+      expect(attributeOf(await mappingRow(canvasElement, 'age'))).toBe(
+        'Not mapped',
       ),
     );
     await expect(
@@ -241,7 +237,7 @@ export const ColumnMissingFromTheFile: Story = {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
-    await expect(statusOf(await mappingRow(canvasElement, 'nickname'))).toBe(
+    await expect(await mappingRow(canvasElement, 'nickname')).toHaveTextContent(
       'Not in the data file',
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Save stage' }));

@@ -54,25 +54,25 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
   // one of that file's columns.
   await selectOrCreateNodeType(architectPage, 'person');
 
-  // The "Roster source" section (`@codaco/protocol-builder`'s
+  // The "Roster configuration" section (`@codaco/protocol-builder`'s
   // `editors/name-generator-roster/sections/ExternalDataSourceSection.tsx`)
   // owns the `dataSource` field. The column mapping, card, order and search
   // sections are all gated on its value, so this runs before anything that
   // reads it.
   await selectNetworkAsset(editor.field('dataSource'), 'Roster');
 
-  // The "Data file columns" section maps each column of the file to an
-  // attribute of the stage's node type. The new type has no attributes, so
-  // nothing is matched by name: two columns get new attributes named after
-  // their headings, whose type is inferred from the column's values, and the
-  // third is left unmapped.
+  // The "Data file columns" field of the same section maps each column of the
+  // file to an attribute of the stage's node type. The new type has no
+  // attributes, so nothing is matched by name: two columns get new attributes
+  // named after their headings, whose type is inferred from the column's
+  // values, and the third is left unmapped.
   const columns = architectPage.getByRole('region', {
-    name: 'Data file columns',
+    name: 'Roster configuration',
   });
   await expect(columns).toContainText('0 of 3 columns are mapped.');
   for (const heading of ['name', 'age']) {
     await columns
-      .getByRole('combobox', { name: `Attribute of person nodes ${heading}` })
+      .getByRole('combobox', { name: `Attribute ${heading}` })
       .click();
     await architectPage
       .getByRole('option', {
@@ -80,8 +80,8 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
       })
       .click();
     await expect(
-      columns.getByRole('row', { name: new RegExp(`^${heading} `) }),
-    ).toContainText('New attribute');
+      columns.getByRole('combobox', { name: `Attribute ${heading}` }),
+    ).toHaveText(heading);
   }
   // A new attribute offers a Type control while nothing else depends on its
   // type. The starting Label finds a Text attribute whose name contains
@@ -94,9 +94,9 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
   await expect(
     columns.getByRole('combobox', { name: 'Type name' }),
   ).toHaveCount(0);
-  await expect(columns.getByRole('row', { name: /^nickname / })).toContainText(
-    'Not included',
-  );
+  await expect(
+    columns.getByRole('combobox', { name: 'Attribute nickname' }),
+  ).toHaveText('Not mapped');
   await expect(columns).toContainText('2 of 3 columns are mapped.');
 
   // The same shared `prompts` list as the other two name generators —
@@ -226,7 +226,7 @@ test('saves a NameGeneratorRoster stage that leaves every column unmapped', asyn
   await selectNetworkAsset(editor.field('dataSource'), 'Roster');
 
   const columns = architectPage.getByRole('region', {
-    name: 'Data file columns',
+    name: 'Roster configuration',
   });
   await expect(columns).toContainText('0 of 3 columns are mapped.');
 

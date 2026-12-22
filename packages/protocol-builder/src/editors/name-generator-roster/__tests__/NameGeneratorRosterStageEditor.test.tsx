@@ -21,7 +21,7 @@ const stageNameInput = (): HTMLElement =>
 
 /** The headings in the first cell of each row of the column mapping table. */
 const mappingHeadings = (): string[] => {
-  const section = screen.getByRole('region', { name: 'Data file columns' });
+  const section = screen.getByRole('region', { name: 'Roster configuration' });
   return within(section)
     .queryAllByRole('row')
     .slice(1)

@@ -727,8 +727,7 @@ const CASES: readonly EditorCase[] = [
     editor: nameGeneratorRosterStageEditor,
     sections: [
       'Node setup',
-      'Roster source',
-      'Data file columns',
+      'Roster configuration',
       'Prompt collection',
       'Roster panel',
       'Card display',

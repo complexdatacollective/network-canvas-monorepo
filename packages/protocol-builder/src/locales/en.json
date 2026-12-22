@@ -1719,33 +1719,25 @@
     "defaultMessage": "Write what this answer says, or clear both to offer Yes and No.",
     "description": "Refusal shown under one of the two answers of a yes/no attribute when it has been left blank while the other is written. Clearing both is a real answer: an attribute that names neither is offered to the participant as Yes and No."
   },
-  "protocolBuilder.columnMapping.attributeHeading": {
-    "defaultMessage": "Attribute of {type} nodes",
-    "description": "Heading of the second column of the table that maps the columns of a data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
+  "protocolBuilder.columnMapping.attributeColumn": {
+    "defaultMessage": "Attribute",
+    "description": "Heading of the second column of the table that maps the columns of a data file to attributes. Each row has a list from which the researcher chooses the attribute that stores the column of the file."
   },
   "protocolBuilder.columnMapping.attributesGroup": {
     "defaultMessage": "Attributes of {type} nodes",
     "description": "Heading of the group of attributes in the list that opens from a row of the table that maps the columns of a data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
   },
-  "protocolBuilder.columnMapping.cannotBeStored": {
-    "defaultMessage": "Cannot be stored",
-    "description": "Badge on a row whose column is mapped to an attribute that cannot store some of the column’s values, for example a column of names mapped to a Number attribute. The reason is shown under the row’s attribute control."
-  },
-  "protocolBuilder.columnMapping.columnHeading": {
-    "defaultMessage": "Column in the data file",
-    "description": "Heading of the first column of the table that maps the columns of a data file to attributes. Each row of the table is one column of the file."
-  },
   "protocolBuilder.columnMapping.createDescription": {
     "defaultMessage": "Its type is taken from the column’s values. You can change the type after the attribute is created.",
-    "description": "Line under the choice that creates a new attribute for a column. The new attribute’s type (Number, Date or Text) is taken from the values in the column, and a Type control to change it appears beside the attribute once it has been created."
+    "description": "Line under the choice that creates a new attribute for a column. The new attribute’s type (Number, Date or Text) is taken from the values in the column, and a control to change it appears in the Type column of the table once the attribute has been created."
   },
   "protocolBuilder.columnMapping.createNamed": {
     "defaultMessage": "Create a new attribute named <code>{heading}</code>",
     "description": "Choice in a row’s attribute list that adds an attribute to the codebook, named after the column’s heading, and stores the column in it. heading is the column’s heading in the data file and is not translated; the code tags show it in a monospaced font."
   },
   "protocolBuilder.columnMapping.description": {
-    "defaultMessage": "For each column of the data file, choose the attribute of {type} nodes that stores its values. Columns that you do not map are not included in the nodes that this stage creates.",
-    "description": "Description of the section that maps the columns of a roster’s data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
+    "defaultMessage": "Choose the attribute of {type} nodes that stores each column. Columns that are not mapped are not included in the nodes that this stage creates, and cannot be used for card display, sorting or search.",
+    "description": "Guidance under the label of the table that maps the columns of a roster’s data file to attributes. Card display, sorting and search are settings in later sections of the same stage. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
   },
   "protocolBuilder.columnMapping.encrypted": {
     "defaultMessage": "Encrypted attributes cannot store a column, because the data file is stored without encryption.",
@@ -1755,29 +1747,17 @@
     "defaultMessage": "The data file could not be read, so its columns could not be mapped to attributes. Choose another data file, or try again later.",
     "description": "Refusal shown with the table that maps the columns of a data file to attributes, when the researcher saves after choosing a data file (or a node type) whose file could not be read, so its columns could not be mapped."
   },
+  "protocolBuilder.columnMapping.headingColumn": {
+    "defaultMessage": "Column",
+    "description": "Heading of the first column of the table that maps the columns of a data file to attributes. Each row of the table is one column of the file."
+  },
   "protocolBuilder.columnMapping.leaveUnmapped": {
     "defaultMessage": "Leave this column unmapped",
     "description": "Choice in a row’s attribute list that stores the column of the data file in no attribute, so the nodes that the stage creates do not include it."
   },
-  "protocolBuilder.columnMapping.mapped": {
-    "defaultMessage": "Mapped",
-    "description": "Badge on a row whose column is stored in an attribute that the researcher chose."
-  },
-  "protocolBuilder.columnMapping.matchedByName": {
-    "defaultMessage": "Matched by name",
-    "description": "Badge on a row whose column is stored in the attribute that has the same name as the column’s heading, or is mapped to the option that its heading names, such as a column headed “Category_friend” mapped to the option “friend” of the attribute named “Category”."
-  },
-  "protocolBuilder.columnMapping.matchedSummary": {
-    "defaultMessage": "{matched, plural, one {One was mapped automatically, because its heading is the name of an attribute, or the name of a categorical attribute followed by “_” and the value of one of that attribute’s options.} other {# were mapped automatically, because each heading is the name of an attribute, or the name of a categorical attribute followed by “_” and the value of one of that attribute’s options.}}",
-    "description": "Second sentence above the table that maps the columns of a data file to attributes, shown when at least one column is stored in the attribute that has the same name as the column’s heading, or is mapped to the option that its heading names. For example, a column headed “Category_friend” is mapped to the option “friend” of the categorical attribute named “Category”; this is how Network Canvas exports a categorical attribute to a CSV file. The “_” is the underscore character and is not translated. matched is how many such columns there are."
-  },
   "protocolBuilder.columnMapping.missingColumns": {
     "defaultMessage": "Some of the columns that are mapped are not in the data file. Remove their rows, or choose a data file that has these columns.",
     "description": "Refusal shown under the table that maps the columns of a data file to attributes, when the mapping names a column that the chosen data file does not have, for example after the file was replaced by another one. Each such row is marked in the table and has a Remove button."
-  },
-  "protocolBuilder.columnMapping.newAttribute": {
-    "defaultMessage": "New attribute",
-    "description": "Badge on a row whose column is stored in an attribute that was created while this stage was being edited."
   },
   "protocolBuilder.columnMapping.noColumns": {
     "defaultMessage": "The data file has no columns to map.",
@@ -1787,17 +1767,9 @@
     "defaultMessage": "Not in the data file",
     "description": "Badge on a row whose column the mapping names but the chosen data file does not have, for example after the file was replaced by another one."
   },
-  "protocolBuilder.columnMapping.notIncluded": {
-    "defaultMessage": "Not included",
-    "description": "Badge on a row whose column is stored in no attribute, so the nodes that the stage creates do not include it."
-  },
   "protocolBuilder.columnMapping.notMapped": {
     "defaultMessage": "Not mapped",
     "description": "Shown in a row’s attribute control while the column of the data file is not stored in any attribute."
-  },
-  "protocolBuilder.columnMapping.note": {
-    "defaultMessage": "Card display, Roster sorting and Roster search offer only the attributes that columns are mapped to. If you change the stage’s node type, the columns are mapped again for the new type.",
-    "description": "Note under the table that maps the columns of a roster’s data file to attributes. Card display, Roster sorting and Roster search are the headings of three other sections of the roster stage editor, and must match them."
   },
   "protocolBuilder.columnMapping.remove": {
     "defaultMessage": "Remove",
@@ -1809,15 +1781,15 @@
   },
   "protocolBuilder.columnMapping.summary": {
     "defaultMessage": "<b>{mapped, plural, one {# of {total, plural, one {# column} other {# columns}} is mapped.} other {# of {total, plural, one {# column} other {# columns}} are mapped.}}</b>",
-    "description": "First sentence above the table that maps the columns of a data file to attributes, such as “1 of 5 columns is mapped.” mapped is how many columns are stored in an attribute, and the verb agrees with it; total is how many columns the file has. The b tags make the sentence bold."
+    "description": "Sentence above the table that maps the columns of a data file to attributes, such as “1 of 5 columns is mapped.” mapped is how many columns are stored in an attribute, and the verb agrees with it; total is how many columns the file has. The b tags make the sentence bold."
   },
   "protocolBuilder.columnMapping.title": {
     "defaultMessage": "Data file columns",
-    "description": "Heading of the section of a roster stage that maps each column of the data file to an attribute of the stage’s node type. A roster is a list of people imported from a data file."
+    "description": "Label of the table, in the “Roster configuration” section of a roster stage, that maps each column of the data file to an attribute of the stage’s node type. A roster is a list of people imported from a data file."
   },
-  "protocolBuilder.columnMapping.typeLabel": {
+  "protocolBuilder.columnMapping.typeColumn": {
     "defaultMessage": "Type",
-    "description": "Label of the control that chooses the type of an attribute, which is the kind of answer that the attribute records. Shown beside an attribute that stores a column of a data file, when nothing else in the protocol depends on the type of that attribute."
+    "description": "Heading of the last column of the table that maps the columns of a data file to attributes. It shows the type of each row’s attribute, which is the kind of answer that the attribute records, as a control that changes the type when nothing else in the protocol depends on it."
   },
   "protocolBuilder.columnMapping.unstorableValues": {
     "defaultMessage": "{type, select, number {Some values in this column are not numbers.} boolean {Some values in this column are not Boolean values (true or false).} datetime {Some values in this column are not dates written as YYYY-MM-DD, YYYY-MM or YYYY.} options {Some values in this column are not options of this attribute.} other {Some values in this column cannot be stored in this attribute.}}",
@@ -1833,7 +1805,7 @@
   },
   "protocolBuilder.columnMapping.waitingDescription": {
     "defaultMessage": "Select a node type and a data file to map the columns of the data file to attributes.",
-    "description": "Shown in place of the description of the section that maps the columns of a roster’s data file to attributes, while the stage has no node type or no data file yet."
+    "description": "Shown in place of the guidance for the table that maps the columns of a roster’s data file to attributes, while the stage has no node type or no data file yet."
   },
   "protocolBuilder.compoundFailure.createdTypeUnavailable": {
     "defaultMessage": "This edge type is not available here. {reason} Nothing was saved.",
@@ -2828,8 +2800,8 @@
     "description": "Refusal shown when an option of a categorical attribute would be exported to a column that differs from a column another attribute already writes, but the export would write both as the same column name. The export changes some characters in a column name: GraphML files replace spaces and most punctuation with “_”, and CSV files put an apostrophe before a name that starts with =, +, - or @. name is the categorical attribute; value is the option; column is where it would be written; siblingName is the other attribute; siblingColumn is its column; writtenColumn is the column name both would be written as. The export is the file a researcher analyses after the interviews and a column is one field in it. Names, values and columns are the researcher’s own text and are not translated."
   },
   "protocolBuilder.externalDataSource.description": {
-    "defaultMessage": "Select the network data file that supplies nodes for this roster.",
-    "description": "Description of the roster-source section. A stage is one step of an interview."
+    "defaultMessage": "Configure the network data file that supplies nodes for this roster.",
+    "description": "Description of the “Roster configuration” section. A stage is one step of an interview."
   },
   "protocolBuilder.externalDataSource.fieldHint": {
     "defaultMessage": "This stage needs a source of nodes to populate the roster. Select a network data file to use.",
@@ -2852,8 +2824,8 @@
     "description": "Warning heading shown when the chosen data file was read and it has no columns at all. A column is one field that the file records about each person."
   },
   "protocolBuilder.externalDataSource.title": {
-    "defaultMessage": "Roster source",
-    "description": "Heading of the section choosing the data file a roster stage lists people from. A roster is a list of people imported from a data file rather than named by the participant."
+    "defaultMessage": "Roster configuration",
+    "description": "Heading of the section of a roster stage in which the researcher chooses the data file that the stage lists people from, and maps the columns of the file to attributes. A roster is a list of people imported from a data file rather than named by the participant."
   },
   "protocolBuilder.externalDataSource.unreadableTitle": {
     "defaultMessage": "This data file could not be read",

@@ -1,5 +1,4 @@
 import { alterLimits } from '../../sections/alter-limits/alterLimits.tsx';
-import { columnMapping } from '../../sections/data-file-columns/columnMapping.tsx';
 import { interviewerGuidance } from '../../sections/interviewer-guidance/interviewerGuidance.tsx';
 import { nameGeneratorPrompts } from '../../sections/name-generator-prompts/nameGeneratorPrompts.tsx';
 import { nameGeneratorWording } from '../../sections/name-generator-wording/nameGeneratorWording.tsx';
@@ -17,7 +16,7 @@ import { sortOptions } from './sections/sortOptions.tsx';
  *
  * Nobody is typed in here: the people already exist in a data file, and the
  * participant picks them. So the data file comes second, right after the type
- * it creates, followed by the attributes that its columns are stored in,
+ * it creates, together with the attributes that its columns are stored in,
  * because everything after it names one of those attributes — and the
  * sections describing the list itself come after the questions, because
  * they are how the stage LOOKS rather than what it asks, the panel's title
@@ -32,7 +31,6 @@ export const nameGeneratorRosterStageEditor = defineStageEditor(
   [
     subjectPicker({ entity: 'node' }),
     rosterDataSource(),
-    columnMapping(),
     nameGeneratorPrompts(),
     rosterPanel(),
     cardDisplay(),

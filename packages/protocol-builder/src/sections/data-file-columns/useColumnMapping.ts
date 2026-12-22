@@ -20,7 +20,6 @@ import {
 import {
   type CodebookSubject,
   documentWithUpdatedVariable,
-  sectionIdForCodebookSubject,
 } from '../../codebook/editing.ts';
 import {
   createVariableRefused,
@@ -36,7 +35,6 @@ import {
 import { useResourceInspection } from '../../resources/components/useResourceInspection.ts';
 import type { DataFileColumn } from '../../resources/types.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
-import { useStagedCodebook } from '../../state/stagedCodebook.ts';
 import { useLatest } from '../../state/useLatest.ts';
 
 /**
@@ -816,36 +814,6 @@ export function useColumnAttributeTypeCanChange(
           }),
     [protocolContext, stageId, subject, owner, resourceId],
   );
-}
-
-const NO_ATTRIBUTES: ReadonlySet<string> = new Set();
-
-const variableIdsOf = (section: unknown): ReadonlySet<string> => {
-  const variables = isRecord(section) ? section.variables : undefined;
-  return new Set(isRecord(variables) ? Object.keys(variables) : []);
-};
-
-/**
- * The attributes of `subject` that the stage being edited has created: they
- * are in the codebook changes that the stage editor keeps
- * (`useStagedCodebook`) and not in the protocol. Read from those changes, so
- * an attribute created in a panel's dialog stays new when the dialog is
- * opened again, and stops being new when the stage is saved or the change is
- * undone. Outside a stage editor, none.
- */
-export function useAttributesCreatedInThisEdit(
-  subject: CodebookSubject | undefined,
-): ReadonlySet<string> {
-  const staged = useStagedCodebook();
-  return useMemo(() => {
-    if (subject === undefined) return NO_ATTRIBUTES;
-    const section = staged[sectionIdForCodebookSubject(subject)];
-    if (section === undefined) return NO_ATTRIBUTES;
-    const before = variableIdsOf(section.base);
-    return new Set(
-      [...variableIdsOf(section.edited)].filter((id) => !before.has(id)),
-    );
-  }, [staged, subject]);
 }
 
 /**

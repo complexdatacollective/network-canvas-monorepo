@@ -5,55 +5,50 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 
-import {
-  COLUMN_MAPPING,
-  DATA_SOURCE,
-  useColumnSectionShell,
-  useRosterColumns,
-} from '../../editors/name-generator-roster/sections/rosterColumns.ts';
-import ColumnMappingField from '../../fields/ColumnMappingField.tsx';
-import { useStageEditorForm } from '../../form/stageEditorContext.ts';
-import { useStageValue } from '../../form/stageFormHooks.ts';
-import { useProtocolContext } from '../../state/protocolContext.ts';
-import BuilderSection from '../BuilderSection.tsx';
-import { useStageSubject } from '../useStageSubject.ts';
+import ColumnMappingField from '../../../fields/ColumnMappingField.tsx';
+import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
+import { useStageValue } from '../../../form/stageFormHooks.ts';
 import {
   type ColumnMappingEntry,
   type ColumnMappingOwner,
   nodeTypeName,
   useColumnMappingRule,
   useMaintainedColumnMapping,
-} from './useColumnMapping.ts';
+} from '../../../sections/data-file-columns/useColumnMapping.ts';
+import { useStageSubject } from '../../../sections/useStageSubject.ts';
+import { useProtocolContext } from '../../../state/protocolContext.ts';
+import {
+  COLUMN_MAPPING,
+  DATA_SOURCE,
+  useColumnSectionShell,
+  useRosterColumns,
+} from './rosterColumns.ts';
 
 const messages = defineMessages({
   title: {
     id: 'protocolBuilder.columnMapping.title',
     defaultMessage: 'Data file columns',
     description:
-      'Heading of the section of a roster stage that maps each column of the data file to an attribute of the stage’s node type. A roster is a list of people imported from a data file.',
+      'Label of the table, in the “Roster configuration” section of a roster stage, that maps each column of the data file to an attribute of the stage’s node type. A roster is a list of people imported from a data file.',
   },
   description: {
     id: 'protocolBuilder.columnMapping.description',
     defaultMessage:
-      'For each column of the data file, choose the attribute of {type} nodes that stores its values. Columns that you do not map are not included in the nodes that this stage creates.',
+      'Choose the attribute of {type} nodes that stores each column. Columns that are not mapped are not included in the nodes that this stage creates, and cannot be used for card display, sorting or search.',
     description:
-      'Description of the section that maps the columns of a roster’s data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated.',
+      'Guidance under the label of the table that maps the columns of a roster’s data file to attributes. Card display, sorting and search are settings in later sections of the same stage. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated.',
   },
   waitingDescription: {
     id: 'protocolBuilder.columnMapping.waitingDescription',
     defaultMessage:
       'Select a node type and a data file to map the columns of the data file to attributes.',
     description:
-      'Shown in place of the description of the section that maps the columns of a roster’s data file to attributes, while the stage has no node type or no data file yet.',
-  },
-  note: {
-    id: 'protocolBuilder.columnMapping.note',
-    defaultMessage:
-      'Card display, Roster sorting and Roster search offer only the attributes that columns are mapped to. If you change the stage’s node type, the columns are mapped again for the new type.',
-    description:
-      'Note under the table that maps the columns of a roster’s data file to attributes. Card display, Roster sorting and Roster search are the headings of three other sections of the roster stage editor, and must match them.',
+      'Shown in place of the guidance for the table that maps the columns of a roster’s data file to attributes, while the stage has no node type or no data file yet.',
   },
 });
+
+/** The stage's own column mapping, not a side panel's. */
+const STAGE_MAPPING: ColumnMappingOwner = { kind: 'stage' };
 
 /**
  * Which attribute of the stage's node type stores each column of a roster's
@@ -66,10 +61,7 @@ const messages = defineMessages({
  * mapping (`useMaintainedColumnMapping`). The card, sort and search sections
  * choose from the attributes mapped here.
  */
-/** The stage's own column mapping, not a side panel's. */
-const STAGE_MAPPING: ColumnMappingOwner = { kind: 'stage' };
-
-export default function ColumnMappingSection() {
+export default function RosterColumnMapping() {
   const intl = useAppIntl();
   const { readOnly, applyOwnCommands, storeApi } = useStageEditorForm();
   const rosterColumns = useRosterColumns();
@@ -125,29 +117,19 @@ export default function ColumnMappingSection() {
   );
 
   return (
-    <BuilderSection
-      sectionKey="data-file-columns"
-      title={intl.formatMessage(messages.title)}
-      description={shell.description}
-      disabled={shell.disabled}
-    >
-      {/*
-        Mounted in every state, including while the file is unread: the stage
-        saves its registered fields, so a field that stopped mounting would
-        lose the mapping that the stage has.
-      */}
-      <Field<typeof ColumnMappingField>
-        name={COLUMN_MAPPING}
-        label={intl.formatMessage(messages.title)}
-        labelHidden
-        component={ColumnMappingField}
-        columns={rosterColumns.columns}
-        subject={subject}
-        resourceId={resourceId}
-        owner={STAGE_MAPPING}
-        note={intl.formatMessage(messages.note)}
-        {...validation}
-      />
-    </BuilderSection>
+    // Mounted in every state, including while the file is unread: the stage
+    // saves its registered fields, so a field that stopped mounting would lose
+    // the mapping that the stage has.
+    <Field<typeof ColumnMappingField>
+      name={COLUMN_MAPPING}
+      label={intl.formatMessage(messages.title)}
+      hint={shell.description}
+      component={ColumnMappingField}
+      columns={rosterColumns.columns}
+      subject={subject}
+      resourceId={resourceId}
+      owner={STAGE_MAPPING}
+      {...validation}
+    />
   );
 }

@@ -592,10 +592,10 @@ describe('the side panels a name generator shows', () => {
       if (found === undefined) throw new Error(`no row for ${heading}`);
       return found;
     };
-    const statusOf = (row: HTMLElement) =>
-      within(row).getAllByRole('cell').at(-1)?.textContent;
+    const attributeOf = (row: HTMLElement) =>
+      within(row).getAllByRole('combobox')[0]?.textContent;
 
-    expect(statusOf(await rowFor('name'))).toBe('Matched by name');
+    expect(attributeOf(await rowFor('name'))).toBe('name');
     const ageRow = await rowFor('age');
     // The fixture's roster stage maps the same column of the same file to
     // `age`, so its type can be changed here too.
@@ -609,7 +609,7 @@ describe('the side panels a name generator shows', () => {
       await screen.findByRole('option', { name: 'Leave this column unmapped' }),
     );
     await waitFor(async () =>
-      expect(statusOf(await rowFor('age'))).toBe('Not included'),
+      expect(attributeOf(await rowFor('age'))).toBe('Not mapped'),
     );
 
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));

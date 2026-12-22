@@ -4,7 +4,6 @@ import { type ReactNode, useCallback, useId, useMemo, useState } from 'react';
 
 import { defineMessages, joinNameSteps } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import { Button } from '@codaco/fresco-ui/Button';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
@@ -26,8 +25,6 @@ import {
 } from '@codaco/fresco-ui/Table';
 import {
   columnCanBeStoredIn,
-  headingNamesVariable,
-  optionColumnTarget,
   type Variable,
 } from '@codaco/protocol-validation';
 import { normalizeForComparison } from '@codaco/shared-consts';
@@ -44,7 +41,6 @@ import {
   type ColumnMappingOwner,
   nodeTypeName,
   readColumnMapping,
-  useAttributesCreatedInThisEdit,
   useColumnAttributeTypeCanChange,
   useCreateColumnAttribute,
   useSetColumnAttributeType,
@@ -53,17 +49,17 @@ import { useProtocolContext } from '../state/protocolContext.ts';
 import { VariablePill } from './VariablePill.tsx';
 
 const columnMappingMessages = defineMessages({
-  columnHeading: {
-    id: 'protocolBuilder.columnMapping.columnHeading',
-    defaultMessage: 'Column in the data file',
+  headingColumn: {
+    id: 'protocolBuilder.columnMapping.headingColumn',
+    defaultMessage: 'Column',
     description:
       'Heading of the first column of the table that maps the columns of a data file to attributes. Each row of the table is one column of the file.',
   },
-  attributeHeading: {
-    id: 'protocolBuilder.columnMapping.attributeHeading',
-    defaultMessage: 'Attribute of {type} nodes',
+  attributeColumn: {
+    id: 'protocolBuilder.columnMapping.attributeColumn',
+    defaultMessage: 'Attribute',
     description:
-      'Heading of the second column of the table that maps the columns of a data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated.',
+      'Heading of the second column of the table that maps the columns of a data file to attributes. Each row has a list from which the researcher chooses the attribute that stores the column of the file.',
   },
   attributesGroup: {
     id: 'protocolBuilder.columnMapping.attributesGroup',
@@ -76,14 +72,7 @@ const columnMappingMessages = defineMessages({
     defaultMessage:
       '<b>{mapped, plural, one {# of {total, plural, one {# column} other {# columns}} is mapped.} other {# of {total, plural, one {# column} other {# columns}} are mapped.}}</b>',
     description:
-      'First sentence above the table that maps the columns of a data file to attributes, such as “1 of 5 columns is mapped.” mapped is how many columns are stored in an attribute, and the verb agrees with it; total is how many columns the file has. The b tags make the sentence bold.',
-  },
-  matchedSummary: {
-    id: 'protocolBuilder.columnMapping.matchedSummary',
-    defaultMessage:
-      '{matched, plural, one {One was mapped automatically, because its heading is the name of an attribute, or the name of a categorical attribute followed by “_” and the value of one of that attribute’s options.} other {# were mapped automatically, because each heading is the name of an attribute, or the name of a categorical attribute followed by “_” and the value of one of that attribute’s options.}}',
-    description:
-      'Second sentence above the table that maps the columns of a data file to attributes, shown when at least one column is stored in the attribute that has the same name as the column’s heading, or is mapped to the option that its heading names. For example, a column headed “Category_friend” is mapped to the option “friend” of the categorical attribute named “Category”; this is how Network Canvas exports a categorical attribute to a CSV file. The “_” is the underscore character and is not translated. matched is how many such columns there are.',
+      'Sentence above the table that maps the columns of a data file to attributes, such as “1 of 5 columns is mapped.” mapped is how many columns are stored in an attribute, and the verb agrees with it; total is how many columns the file has. The b tags make the sentence bold.',
   },
   noColumns: {
     id: 'protocolBuilder.columnMapping.noColumns',
@@ -114,7 +103,7 @@ const columnMappingMessages = defineMessages({
     defaultMessage:
       'Its type is taken from the column’s values. You can change the type after the attribute is created.',
     description:
-      'Line under the choice that creates a new attribute for a column. The new attribute’s type (Number, Date or Text) is taken from the values in the column, and a Type control to change it appears beside the attribute once it has been created.',
+      'Line under the choice that creates a new attribute for a column. The new attribute’s type (Number, Date or Text) is taken from the values in the column, and a control to change it appears in the Type column of the table once the attribute has been created.',
   },
   usedByColumn: {
     id: 'protocolBuilder.columnMapping.usedByColumn',
@@ -129,41 +118,11 @@ const columnMappingMessages = defineMessages({
     description:
       'Shown beside an encrypted attribute in a row’s attribute list, which cannot be chosen.',
   },
-  typeLabel: {
-    id: 'protocolBuilder.columnMapping.typeLabel',
+  typeColumn: {
+    id: 'protocolBuilder.columnMapping.typeColumn',
     defaultMessage: 'Type',
     description:
-      'Label of the control that chooses the type of an attribute, which is the kind of answer that the attribute records. Shown beside an attribute that stores a column of a data file, when nothing else in the protocol depends on the type of that attribute.',
-  },
-  matchedByName: {
-    id: 'protocolBuilder.columnMapping.matchedByName',
-    defaultMessage: 'Matched by name',
-    description:
-      'Badge on a row whose column is stored in the attribute that has the same name as the column’s heading, or is mapped to the option that its heading names, such as a column headed “Category_friend” mapped to the option “friend” of the attribute named “Category”.',
-  },
-  mapped: {
-    id: 'protocolBuilder.columnMapping.mapped',
-    defaultMessage: 'Mapped',
-    description:
-      'Badge on a row whose column is stored in an attribute that the researcher chose.',
-  },
-  newAttribute: {
-    id: 'protocolBuilder.columnMapping.newAttribute',
-    defaultMessage: 'New attribute',
-    description:
-      'Badge on a row whose column is stored in an attribute that was created while this stage was being edited.',
-  },
-  notIncluded: {
-    id: 'protocolBuilder.columnMapping.notIncluded',
-    defaultMessage: 'Not included',
-    description:
-      'Badge on a row whose column is stored in no attribute, so the nodes that the stage creates do not include it.',
-  },
-  cannotBeStored: {
-    id: 'protocolBuilder.columnMapping.cannotBeStored',
-    defaultMessage: 'Cannot be stored',
-    description:
-      'Badge on a row whose column is mapped to an attribute that cannot store some of the column’s values, for example a column of names mapped to a Number attribute. The reason is shown under the row’s attribute control.',
+      'Heading of the last column of the table that maps the columns of a data file to attributes. It shows the type of each row’s attribute, which is the kind of answer that the attribute records, as a control that changes the type when nothing else in the protocol depends on it.',
   },
   unstorableValues: {
     id: 'protocolBuilder.columnMapping.unstorableValues',
@@ -241,21 +200,6 @@ const BOLD = { b: (chunks: ReactNode[]) => <strong>{chunks}</strong> };
 const SHOWN_SAMPLE_COUNT = 2;
 
 /**
- * How many characters of each value its row shows. A longer value, such as
- * an email address, is cut short with an ellipsis: a value cannot be broken
- * between its characters without letting the column shrink to one
- * character, so its length would otherwise set the column's width.
- */
-const SHOWN_SAMPLE_LENGTH = 16;
-
-const shortSample = (value: string): string => {
-  const characters = Array.from(value);
-  return characters.length > SHOWN_SAMPLE_LENGTH
-    ? `${characters.slice(0, SHOWN_SAMPLE_LENGTH - 1).join('')}…`
-    : value;
-};
-
-/**
  * The kind of attribute that `unstorableValues` names, for an attribute that
  * cannot store a column's values.
  */
@@ -268,24 +212,6 @@ const UNSTORABLE_KIND: Readonly<Record<Variable['type'], string>> = {
   ordinal: 'options',
   text: 'other',
   location: 'other',
-};
-
-/**
- * Whether a column's heading names what it is mapped to: the attribute, by
- * its name or id (`headingNamesVariable`), or the option, as
- * `<attribute>_<option value>` (`optionColumnTarget`).
- */
-const headingNamesTarget = (
-  heading: string,
-  target: Readonly<{ variable: string; option?: string | number }>,
-  variable: Readonly<Variable> | undefined,
-): boolean => {
-  if (target.option === undefined) {
-    return headingNamesVariable(heading, target.variable, variable);
-  }
-  if (variable === undefined) return false;
-  const named = optionColumnTarget(heading, { [target.variable]: variable });
-  return named !== undefined && String(named.option) === String(target.option);
 };
 
 export type ColumnMappingFieldProps = CreateFormFieldProps<
@@ -303,8 +229,6 @@ export type ColumnMappingFieldProps = CreateFormFieldProps<
      * panel's. Give it a stable identity.
      */
     owner: ColumnMappingOwner;
-    /** A note under the table, already formatted. */
-    note?: string;
   }
 >;
 
@@ -365,9 +289,9 @@ const useTargetName = (
  *
  * A column can be stored in an existing attribute, in a new attribute named
  * after its heading, or in none. A new attribute starts with the type
- * inferred from the column's values. A row has a Type control that changes
- * its attribute's type when nothing else in the protocol depends on that
- * type (`columnAttributeTypeCanChange`). Each attribute stores one column at
+ * inferred from the column's values. The last column of the table shows the
+ * type of each attribute, as a control that changes the type when nothing
+ * else in the protocol depends on it (`columnAttributeTypeCanChange`). Each attribute stores one column at
  * most, an encrypted attribute stores none, and a column is stored only in an
  * attribute that can store every one of its values (`columnCanBeStoredIn`):
  * a row whose attribute cannot is marked, and the field's rule refuses the
@@ -391,7 +315,6 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
     subject,
     resourceId,
     owner,
-    note,
     disabled = false,
     readOnly = false,
     'aria-describedby': ariaDescribedBy,
@@ -399,7 +322,8 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
   } = props;
   const intl = useAppIntl();
   const scopeId = useId();
-  const attributeHeadingId = `${scopeId}-attribute`;
+  const attributeColumnId = `${scopeId}-attribute`;
+  const typeColumnId = `${scopeId}-type`;
   const protocolContext = useProtocolContext();
   const variables = useMemo(
     () =>
@@ -409,7 +333,6 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
     [protocolContext, subject],
   );
   const typeName = nodeTypeName(protocolContext, subject);
-  const created = useAttributesCreatedInThisEdit(subject);
   const typeCanChange = useColumnAttributeTypeCanChange(
     subject,
     owner,
@@ -504,25 +427,6 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
   const mappedCount = rows.filter(
     (row) => row.kind === 'column' && row.target !== undefined,
   ).length;
-  // An attribute created for a column is named after its heading, but was
-  // not matched: its row says "New attribute", and so does the count.
-  const matchedCount = rows.filter(
-    (row) =>
-      row.kind === 'column' &&
-      row.target !== undefined &&
-      !created.has(row.target.variable) &&
-      headingNamesTarget(
-        row.column.heading,
-        row.target,
-        variables[row.target.variable],
-      ),
-  ).length;
-  const attributeHeading =
-    typeName === undefined
-      ? undefined
-      : intl.formatMessage(columnMappingMessages.attributeHeading, {
-          type: typeName,
-        });
   const attributesGroup =
     typeName === undefined
       ? undefined
@@ -549,31 +453,23 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
               total: columns.length,
               ...BOLD,
             })}
-            {matchedCount > 0 && (
-              <>
-                {' '}
-                {intl.formatMessage(columnMappingMessages.matchedSummary, {
-                  matched: matchedCount,
-                })}
-              </>
-            )}
           </p>
-          <Table>
+          {/*
+            The widths of the header's cells are the widths of the columns
+            (table-fixed): a long heading, value or attribute name never
+            widens its column.
+          */}
+          <Table className="min-w-lg table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-1/5 pe-3 whitespace-normal">
-                  {intl.formatMessage(columnMappingMessages.columnHeading)}
+                <TableHead className="w-1/3 pe-3">
+                  {intl.formatMessage(columnMappingMessages.headingColumn)}
                 </TableHead>
-                <TableHead
-                  id={attributeHeadingId}
-                  className="w-auto ps-3 whitespace-normal"
-                >
-                  {attributeHeading}
+                <TableHead id={attributeColumnId} className="w-auto px-3">
+                  {intl.formatMessage(columnMappingMessages.attributeColumn)}
                 </TableHead>
-                <TableHead className="w-0 ps-0 last:w-0">
-                  <span className="sr-only" lang="en">
-                    Status
-                  </span>
+                <TableHead id={typeColumnId} className="ps-3 last:w-44">
+                  {intl.formatMessage(columnMappingMessages.typeColumn)}
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -587,11 +483,6 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
                     variables={variables}
                     groupLabel={attributesGroup}
                     use={use}
-                    isNew={
-                      row.target !== undefined &&
-                      row.target.option === undefined &&
-                      created.has(row.target.variable)
-                    }
                     typeCanChange={
                       row.target !== undefined &&
                       row.target.option === undefined &&
@@ -600,7 +491,8 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
                     subject={subject}
                     locked={locked}
                     invalid={invalid}
-                    labelledBy={attributeHeadingId}
+                    labelledBy={attributeColumnId}
+                    typeLabelledBy={typeColumnId}
                     onAssign={assign}
                   />
                 ) : (
@@ -619,36 +511,31 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
           </Table>
         </>
       )}
-      {note !== undefined && (
-        <Alert variant="info" className="mt-6">
-          <AlertDescription>{note}</AlertDescription>
-        </Alert>
-      )}
     </div>
   );
 }
 
 /**
  * The cell that names a column: its heading (`id`, which names the row's
- * controls), and below it the first values of the column, if any, so that
- * the researcher can tell what it contains. Only the first two values are
- * shown, each cut short when it is long, followed by an ellipsis when the
- * column has more, so that the cell takes about a fifth of the table and
- * leaves the rest to the attribute.
+ * controls), and below it either the first two values of the column, so that
+ * the researcher can tell what it contains, or what is wrong with the column
+ * (`problem`). Values that do not fit on the line end with an ellipsis.
  */
 function HeadingCell({
   id,
   heading,
   sampleValues = [],
+  problem,
 }: Readonly<{
   id: string;
   heading: string;
   sampleValues?: readonly string[];
+  problem?: string;
 }>) {
   const intl = useAppIntl();
-  const shown = sampleValues.slice(0, SHOWN_SAMPLE_COUNT).map(shortSample);
+  const shown = sampleValues.slice(0, SHOWN_SAMPLE_COUNT);
   return (
-    <TableCell className="w-1/5 pe-3 align-top whitespace-normal">
+    <TableCell className="py-3 pe-3 whitespace-normal">
       <span
         id={id}
         className="font-monospace text-match-parent block wrap-anywhere"
@@ -659,7 +546,7 @@ function HeadingCell({
       {shown.length > 0 && (
         <span
           data-column-samples
-          className="text-match-parent line-clamp-2 text-sm wrap-break-word text-current/70"
+          className="text-match-parent block truncate text-sm text-current/70"
           dir="auto"
         >
           {intl.formatList(
@@ -667,6 +554,16 @@ function HeadingCell({
             { type: 'unit', style: 'short' },
           )}
         </span>
+      )}
+      {problem !== undefined && (
+        <Badge
+          tone="destructive"
+          appearance="outline"
+          size="sm"
+          className="mt-1"
+        >
+          {problem}
+        </Badge>
       )}
     </TableCell>
   );
@@ -679,8 +576,6 @@ type ColumnRowProps = Readonly<{
   /** The heading of the group of attributes in the row's list. */
   groupLabel: string | undefined;
   use: MappingUse;
-  /** Whether the attribute was created while the stage is being edited. */
-  isNew: boolean;
   /**
    * Whether the row offers a Type control for its attribute
    * (`columnAttributeTypeCanChange`).
@@ -693,7 +588,10 @@ type ColumnRowProps = Readonly<{
    * its values is marked, so a refused save moves focus to its control.
    */
   invalid: boolean;
+  /** The id of the heading of the table's attribute column. */
   labelledBy: string;
+  /** The id of the heading of the table's type column. */
+  typeLabelledBy: string;
   onAssign: (heading: string, target: MappingTarget | undefined) => void;
 }>;
 
@@ -709,17 +607,16 @@ function ColumnRow({
   variables,
   groupLabel,
   use,
-  isNew,
   typeCanChange,
   subject,
   locked,
   invalid,
   labelledBy,
+  typeLabelledBy,
   onAssign,
 }: ColumnRowProps) {
   const intl = useAppIntl();
   const headingId = useId();
-  const typeId = useId();
   const unstorableId = useId();
   const createAttribute = useCreateColumnAttribute(subject);
   const setAttributeType = useSetColumnAttributeType(subject);
@@ -776,48 +673,8 @@ function ColumnRow({
     if (outcome.status === 'refused') setRefusal(outcome.message);
   };
 
-  const status = (() => {
-    if (variable === undefined) {
-      return (
-        <Badge tone="neutral" appearance="outline" size="sm">
-          {intl.formatMessage(columnMappingMessages.notIncluded)}
-        </Badge>
-      );
-    }
-    if (unstorable !== undefined) {
-      return (
-        <Badge tone="destructive" appearance="outline" size="sm">
-          {intl.formatMessage(columnMappingMessages.cannotBeStored)}
-        </Badge>
-      );
-    }
-    if (isNew) {
-      return (
-        <Badge
-          tone="info"
-          appearance="outline"
-          size="sm"
-          icon={<Plus aria-hidden className="size-3" />}
-        >
-          {intl.formatMessage(columnMappingMessages.newAttribute)}
-        </Badge>
-      );
-    }
-    return (
-      <Badge
-        tone="success"
-        appearance="outline"
-        size="sm"
-        icon={<Check aria-hidden className="size-3" />}
-      >
-        {intl.formatMessage(
-          target !== undefined && headingNamesTarget(heading, target, held)
-            ? columnMappingMessages.matchedByName
-            : columnMappingMessages.mapped,
-        )}
-      </Badge>
-    );
-  })();
+  const typeMessage =
+    held === undefined ? undefined : variableTypeLabel(held.type);
 
   return (
     <TableRow
@@ -829,68 +686,23 @@ function ColumnRow({
         heading={heading}
         sampleValues={column.sampleValues}
       />
-      <TableCell className="w-auto ps-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {/*
-            The attribute's whole name decides where the Type control goes:
-            beside the control when both fit, otherwise on the next line
-            (flex-basis: max-content). The width of 0 keeps a long name from
-            widening the table: the column can still be narrower than the
-            name, which is then cut short inside the control.
-          */}
-          <div className="w-0 max-w-full min-w-40 shrink grow basis-[max-content]">
-            <ColumnAttributeSelect
-              column={column}
-              target={target}
-              variables={variables}
-              groupLabel={groupLabel}
-              use={use}
-              offerCreate={subject !== undefined && !nameTaken}
-              disabled={locked || busy}
-              labelledBy={`${labelledBy} ${headingId}`}
-              {...(unstorable === undefined
-                ? {}
-                : { describedBy: unstorableId, focusTarget: invalid })}
-              onChoose={(next) => {
-                void choose(next);
-              }}
-            />
-          </div>
-          {typeCanChange && held !== undefined && (
-            <div className="flex shrink-0 items-center gap-2">
-              <label
-                id={typeId}
-                className="font-heading text-sm font-bold text-current/70"
-              >
-                {intl.formatMessage(columnMappingMessages.typeLabel)}
-              </label>
-              <div className="w-36">
-                <SelectField
-                  aria-labelledby={`${typeId} ${headingId}`}
-                  size="sm"
-                  value={held.type}
-                  disabled={locked || busy}
-                  options={COLUMN_ATTRIBUTE_TYPES.map((type) => {
-                    const label = variableTypeLabel(type);
-                    return {
-                      value: type,
-                      label:
-                        label === undefined ? type : intl.formatMessage(label),
-                    };
-                  })}
-                  onChange={(next) => {
-                    const type = COLUMN_ATTRIBUTE_TYPES.find(
-                      (candidate) => candidate === next,
-                    );
-                    if (type !== undefined && type !== held.type) {
-                      void changeType(type);
-                    }
-                  }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
+      <TableCell className="px-3 py-3 whitespace-normal">
+        <ColumnAttributeSelect
+          column={column}
+          target={target}
+          variables={variables}
+          groupLabel={groupLabel}
+          use={use}
+          offerCreate={subject !== undefined && !nameTaken}
+          disabled={locked || busy}
+          labelledBy={`${labelledBy} ${headingId}`}
+          {...(unstorable === undefined
+            ? {}
+            : { describedBy: unstorableId, focusTarget: invalid })}
+          onChoose={(next) => {
+            void choose(next);
+          }}
+        />
         {unstorable !== undefined && (
           <p id={unstorableId} className="text-destructive-ink mt-2 text-sm">
             {unstorable}
@@ -902,8 +714,36 @@ function ColumnRow({
           </p>
         )}
       </TableCell>
-      <TableCell className="w-0 ps-0 whitespace-nowrap last:w-0">
-        {status}
+      <TableCell className="py-3 ps-3 whitespace-normal">
+        {typeCanChange && held !== undefined ? (
+          <SelectField
+            aria-labelledby={`${typeLabelledBy} ${headingId}`}
+            size="sm"
+            value={held.type}
+            disabled={locked || busy}
+            options={COLUMN_ATTRIBUTE_TYPES.map((type) => {
+              const label = variableTypeLabel(type);
+              return {
+                value: type,
+                label: label === undefined ? type : intl.formatMessage(label),
+              };
+            })}
+            onChange={(next) => {
+              const type = COLUMN_ATTRIBUTE_TYPES.find(
+                (candidate) => candidate === next,
+              );
+              if (type !== undefined && type !== held.type) {
+                void changeType(type);
+              }
+            }}
+          />
+        ) : (
+          typeMessage !== undefined && (
+            <span className="text-sm text-current/70">
+              {intl.formatMessage(typeMessage)}
+            </span>
+          )
+        )}
       </TableCell>
     </TableRow>
   );
@@ -935,8 +775,12 @@ function MissingColumnRow({
   const held = variables[target.variable];
   return (
     <TableRow data-column={heading} aria-invalid={invalid}>
-      <HeadingCell id={headingId} heading={heading} />
-      <TableCell className="w-auto ps-3">
+      <HeadingCell
+        id={headingId}
+        heading={heading}
+        problem={intl.formatMessage(columnMappingMessages.notInFile)}
+      />
+      <TableCell colSpan={2} className="py-3 ps-3 whitespace-normal">
         <div className="flex flex-wrap items-center gap-3">
           <VariablePill
             name={targetName(target) ?? target.variable}
@@ -955,11 +799,6 @@ function MissingColumnRow({
             </Button>
           )}
         </div>
-      </TableCell>
-      <TableCell className="w-0 ps-0 whitespace-nowrap last:w-0">
-        <Badge tone="destructive" appearance="outline" size="sm">
-          {intl.formatMessage(columnMappingMessages.notInFile)}
-        </Badge>
       </TableCell>
     </TableRow>
   );
@@ -1131,6 +970,7 @@ function ColumnAttributeSelect({
         {...(focusTarget ? { 'data-field-focus-target': true } : {})}
         className={comboboxTriggerVariants({
           className: 'w-full',
+          size: 'sm',
           state: getInputState({ disabled }),
         })}
       >
