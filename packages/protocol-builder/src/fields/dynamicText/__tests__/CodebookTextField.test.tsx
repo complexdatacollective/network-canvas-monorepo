@@ -190,7 +190,7 @@ describe('CodebookTextField', () => {
     expect(
       within(list).getByRole('option', { name: /^name/ }),
     ).toBeInTheDocument();
-    expect(within(list).queryByRole('option', { name: /^Label/ })).toBeNull();
+    expect(within(list).queryByRole('option', { name: /^label/ })).toBeNull();
   });
 
   it('does not offer the label to a dynamic attribute that the label shows', async () => {
@@ -203,7 +203,7 @@ describe('CodebookTextField', () => {
     expect(
       within(list).getByRole('option', { name: /^Unrelated/ }),
     ).toBeInTheDocument();
-    expect(within(list).queryByRole('option', { name: /^Label/ })).toBeNull();
+    expect(within(list).queryByRole('option', { name: /^label/ })).toBeNull();
   });
 
   it('offers the label to a dynamic attribute that the label does not show', async () => {
@@ -211,7 +211,7 @@ describe('CodebookTextField', () => {
     const list = await openAttributeMenu(user);
 
     expect(
-      within(list).getByRole('option', { name: /^Label/ }),
+      within(list).getByRole('option', { name: /^label/ }),
     ).toBeInTheDocument();
   });
 

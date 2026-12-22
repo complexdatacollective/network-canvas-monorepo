@@ -624,16 +624,19 @@ const patternOf = (path: Path): string => {
 };
 
 // A label that repeats a segment of its own schema path, holds an unformatted
-// placeholder, or is a bare number is the schema showing through.
+// placeholder, or is a bare number is the schema showing through. A node type's
+// label is the exception: it is a dynamic attribute whose name is "label".
 const looksRaw = (label: string, pattern: string): boolean =>
-  label.trim() === '' ||
-  label.includes('{') ||
-  /^\d+$/u.test(label) ||
-  pattern
-    .split('.')
-    .some(
-      (segment) => segment !== POSITION && segment !== KEY && segment === label,
-    );
+  !(pattern === 'codebook.node.*.label' && label === 'label') &&
+  (label.trim() === '' ||
+    label.includes('{') ||
+    /^\d+$/u.test(label) ||
+    pattern
+      .split('.')
+      .some(
+        (segment) =>
+          segment !== POSITION && segment !== KEY && segment === label,
+      ));
 
 const name = (path: Path) => nameLocalizedText(enIntl, protocol, path);
 
@@ -672,9 +675,9 @@ describe('nameLocalizedText', () => {
     expect(unnamed).toEqual([]);
   });
 
-  it('names a custom label of a node type as its label', () => {
+  it('names the label of a node type by the name of that dynamic attribute', () => {
     expect(name(['codebook', 'node', PERSON, 'label'])).toEqual([
-      { key: '["label"]', label: 'Label' },
+      { key: '["label"]', label: 'label' },
     ]);
   });
 
@@ -722,10 +725,8 @@ describe('nameLocalizedText', () => {
     ).toEqual(['Dynamic attribute', 'Untitled']);
   });
 
-  it('names a stage label', () => {
-    expect(name([...stageAt('Anonymisation'), 'label'])).toEqual([
-      { key: '["label"]', label: 'Stage name' },
-    ]);
+  it('gives no name to a stage’s own name, which is not localized', () => {
+    expect(name([...stageAt('Anonymisation'), 'label'])).toBeUndefined();
   });
 
   it('names the words of a pedigree’s list by the section they sit in', () => {
@@ -762,7 +763,7 @@ describe('nameLocalizedText', () => {
 
   it('names a prompt text by its section, position and field', () => {
     expect(name([...stageAt('NameGenerator'), 'prompts', 0, 'text'])).toEqual([
-      { key: '["prompts"]', label: 'Prompt collection' },
+      { key: '["prompts"]', label: 'Prompts' },
       { key: '["prompts",0]', label: 'Prompt 1' },
       { key: '["prompts",0,"text"]', label: 'Prompt text' },
     ]);
@@ -770,7 +771,7 @@ describe('nameLocalizedText', () => {
 
   it('names a form by its section', () => {
     expect(name([...stageAt('EgoForm'), 'form', 'content'])).toEqual([
-      { key: '["form"]', label: 'Form' },
+      { key: '["form"]', label: 'Form Configuration' },
     ]);
   });
 
@@ -778,7 +779,7 @@ describe('nameLocalizedText', () => {
     expect(
       name([...stageAt('AlterForm'), 'form', 'fields', 1, 'prompt']),
     ).toEqual([
-      { key: '["form"]', label: 'Form' },
+      { key: '["form"]', label: 'Form Configuration' },
       { key: '["form","fields",1]', label: 'Flag for follow-up' },
       { key: '["form","fields",1,"prompt"]', label: 'Question' },
     ]);
@@ -852,7 +853,7 @@ describe('nameLocalizedText', () => {
           'validation',
           'pattern',
         ]),
-        label: 'Text pattern',
+        label: 'Must match a regular expression',
       },
       {
         key: JSON.stringify([

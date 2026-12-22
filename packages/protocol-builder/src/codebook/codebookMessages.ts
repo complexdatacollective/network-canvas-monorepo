@@ -123,14 +123,14 @@ export const validationSectionMessages = defineMessages({
     id: 'protocolBuilder.variableValidation.patternRegexLabel',
     defaultMessage: 'Regular expression',
     description:
-      'Label of the box in which the researcher writes the regular expression that a text answer must match, under the "Text pattern" validation rule.',
+      'Label of the box in which the researcher writes the regular expression that a text answer must match, under the "Must match a regular expression" validation rule.',
   },
   patternRegexHint: {
     id: 'protocolBuilder.variableValidation.patternRegexHint',
     defaultMessage:
       'The answer must contain a match for this expression. To match the whole answer, start the expression with ^ and end it with $.',
     description:
-      'Guidance under the regular expression of the "Text pattern" validation rule. ^ and $ are regular expression characters and are not translated.',
+      'Guidance under the regular expression of the "Must match a regular expression" validation rule. ^ and $ are regular expression characters and are not translated.',
   },
   patternHintLabel: {
     id: 'protocolBuilder.variableValidation.patternHintLabel',
@@ -143,7 +143,7 @@ export const validationSectionMessages = defineMessages({
     defaultMessage:
       'Tells the participant what kind of answer is expected. It is shown with the other validation hints.',
     description:
-      'Guidance under the hint of the "Text pattern" validation rule. Validation hints are shown under a question before the participant answers.',
+      'Guidance under the hint of the "Must match a regular expression" validation rule. Validation hints are shown under a question before the participant answers.',
   },
   patternErrorLabel: {
     id: 'protocolBuilder.variableValidation.patternErrorLabel',
@@ -156,7 +156,7 @@ export const validationSectionMessages = defineMessages({
     defaultMessage:
       'Shown to the participant when the answer does not match the expression.',
     description:
-      'Guidance under the error message of the "Text pattern" validation rule.',
+      'Guidance under the error message of the "Must match a regular expression" validation rule.',
   },
 });
 

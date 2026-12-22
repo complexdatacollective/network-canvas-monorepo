@@ -23,7 +23,9 @@ type Story = StoryObj<typeof meta>;
 
 /** The text of the page, once the editor has drawn it. */
 const pageText = async (canvasElement: HTMLElement) =>
-  within(canvasElement).findByRole('textbox', { name: /^Rich Text/ });
+  within(canvasElement).findByRole('textbox', {
+    name: /^Create or edit content/,
+  });
 
 /**
  * A picture put into the page: the browser offers the protocol's pictures,

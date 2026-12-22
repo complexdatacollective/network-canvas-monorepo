@@ -16,5 +16,5 @@ export async function switchOnValidation(
   const toggle = await scope.findByRole('switch', { name: 'Validation' });
   if (toggle.getAttribute('aria-checked') !== 'true') await user.click(toggle);
   // Every type of attribute has at least one rule to choose.
-  await scope.findByRole('checkbox', { name: 'Required answer' });
+  await scope.findByRole('checkbox', { name: 'Required' });
 }

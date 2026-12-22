@@ -259,7 +259,7 @@ const CALLS: readonly Call[] = [
         sectionId: INFORMATION,
         document: Redacted.make({
           ...host.store.read(INFORMATION).document,
-          label: { 'en-US': 'Renamed by the enumeration' },
+          label: 'Renamed by the enumeration',
         }),
         revision: host.store.read(INFORMATION).revision,
       }),

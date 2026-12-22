@@ -144,9 +144,9 @@ const messages = defineMessages({
   thisAttributeHasOnlyPossibleValues: {
     id: 'protocolBuilder.variableValidation.uniqueValueCount',
     defaultMessage:
-      '{uniqueValueCount, plural, one {This attribute has only # possible value. While ‘Unique value’ is checked, the preview cannot generate example data if more than # node or edge could have an answer.} other {This attribute has only # possible values. While ‘Unique value’ is checked, the preview cannot generate example data if more than # nodes or edges could have an answer.}}',
+      '{uniqueValueCount, plural, one {This attribute has only # possible value. While ‘Must be unique’ is checked, the preview cannot generate example data if more than # node or edge could have an answer.} other {This attribute has only # possible values. While ‘Must be unique’ is checked, the preview cannot generate example data if more than # nodes or edges could have an answer.}}',
     description:
-      'Shown beneath the "Unique value" rule when the attribute offers so few answers that not every node or edge could have a different one. ‘Unique value’ is the label of that rule’s checkbox. The preview is the preview of the stage in Architect, and example data is the network that it generates. uniqueValueCount is how many distinct answers the attribute offers.',
+      'Shown beneath the "Must be unique" rule when the attribute offers so few answers that not every node or edge could have a different one. ‘Must be unique’ is the label of that rule’s checkbox. The preview is the preview of the stage in Architect, and example data is the network that it generates. uniqueValueCount is how many distinct answers the attribute offers.',
   },
 });
 

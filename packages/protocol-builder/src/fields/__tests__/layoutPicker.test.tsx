@@ -23,7 +23,9 @@ const openLayoutSection = () =>
 describe('the layout picker', () => {
   it('creates a layout whose name clashes with no node variable across types', async () => {
     const harness = openLayoutSection();
-    const field = await waitFor(() => attributeField('Layout'));
+    const field = await waitFor(() =>
+      attributeField('Select a layout attribute'),
+    );
 
     // `fm_name` is an attribute of the family member type, which this
     // sociogram is not about. A layout belongs to the codebook, so the name is
@@ -45,7 +47,9 @@ describe('the layout picker', () => {
     await inventAttribute(harness.user, field, 'seating');
     await waitFor(() =>
       expect(
-        within(attributeField('Layout')).getByText('seating'),
+        within(attributeField('Select a layout attribute')).getByText(
+          'seating',
+        ),
       ).toBeInTheDocument(),
     );
     const saved = await harness.submit();
@@ -63,7 +67,9 @@ describe('the layout picker', () => {
 
   it('draws every layout, in its list and as the held choice, with the layout mark', async () => {
     const harness = openLayoutSection();
-    const field = await waitFor(() => attributeField('Layout'));
+    const field = await waitFor(() =>
+      attributeField('Select a layout attribute'),
+    );
 
     expect(field.querySelector('data')).toHaveAttribute(
       'data-attribute-type',
@@ -71,7 +77,9 @@ describe('the layout picker', () => {
     );
     const popup = await openAttributePicker(harness.user, field);
     // A screen reader calls the list by the field's label, not "Attributes".
-    expect(within(popup).getByRole('listbox')).toHaveAccessibleName('Layout');
+    expect(within(popup).getByRole('listbox')).toHaveAccessibleName(
+      'Select a layout attribute',
+    );
     expect(
       within(popup).queryByRole('group', { name: 'Attributes' }),
     ).toBeNull();

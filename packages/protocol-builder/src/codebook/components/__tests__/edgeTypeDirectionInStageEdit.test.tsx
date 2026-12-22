@@ -21,7 +21,7 @@ const censusOnSpare = (prompt: Record<string, unknown> = {}) => ({
   id: testId('OneToManyDyadCensus-spare'),
   type: 'OneToManyDyadCensus' as const,
   fields: {
-    label: { 'en-US': 'Spare census' },
+    label: 'Spare census',
     prompts: [
       {
         id: testId('prompt-spare'),

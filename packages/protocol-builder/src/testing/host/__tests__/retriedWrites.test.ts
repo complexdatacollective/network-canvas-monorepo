@@ -100,7 +100,7 @@ const WRITES: readonly KeyedWrite[] = [
         sectionId: INFORMATION,
         document: Redacted.make({
           ...host.store.read(INFORMATION).document,
-          label: { 'en-US': 'Renamed by the retry enumeration' },
+          label: 'Renamed by the retry enumeration',
         }),
         revision: host.store.read(INFORMATION).revision,
       }),

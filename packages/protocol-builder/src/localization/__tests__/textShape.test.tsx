@@ -113,9 +113,9 @@ describe('markdownTextShapeAt', () => {
   });
 
   it('refuses a plain field, which is edited as plain text', () => {
-    expect(() => markdownTextShapeAt(informationStage, ['label'])).toThrow(
-      'The localized text at label is plain, not markdown.',
-    );
+    expect(() =>
+      markdownTextShapeAt(nameGeneratorStage, ['form', 'title']),
+    ).toThrow('The localized text at form.title is plain, not markdown.');
   });
 });
 

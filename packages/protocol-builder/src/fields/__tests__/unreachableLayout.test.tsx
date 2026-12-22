@@ -32,7 +32,7 @@ const WARNING_TITLE = 'No stage places some nodes in this layout';
 
 const narrativeAbout = (types: string[], layout = LAYOUT) => {
   const fields = {
-    label: { 'en-US': 'Narrative' },
+    label: 'Narrative',
     subject: { entity: 'node', types },
     background: { concentricCircles: 4 },
     presets: [

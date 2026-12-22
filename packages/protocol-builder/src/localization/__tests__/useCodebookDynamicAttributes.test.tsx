@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Button } from '@codaco/fresco-ui/Button';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 
 import { fixtureTypeId } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
@@ -80,6 +81,10 @@ describe('useCodebookDynamicAttributes', () => {
       expect(screen.getByTestId('outcome')).toHaveTextContent('applied'),
     );
     expect(personIn(harness)).toEqual(before);
+    const { functions: labelFunctions } = before;
+    if (!isRecord(labelFunctions)) {
+      throw new Error('The label of the fixture’s person reads no functions.');
+    }
 
     await harness.user.click(
       screen.getByRole('button', { name: 'Save stage' }),
@@ -89,8 +94,10 @@ describe('useCodebookDynamicAttributes', () => {
         [DYNAMIC]: { name: 'Initials', text: { 'en-US': `{${initials}}` } },
       }),
     );
-    // The function that nothing reads is left out.
+    // Beside the functions that the label reads already, and without the
+    // function that nothing reads.
     expect(personIn(harness).functions).toEqual({
+      ...labelFunctions,
       [INITIALS]: DEFINITIONS.functions[INITIALS],
     });
   });

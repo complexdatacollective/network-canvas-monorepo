@@ -163,7 +163,7 @@ async function watchCursors(
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': label },
+        label,
       }),
       revision: held.revision,
     });
@@ -317,7 +317,7 @@ describe('the in-memory host', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...before.document,
-        label: { 'en-US': 'Renamed by a non-holder' },
+        label: 'Renamed by a non-holder',
       }),
       revision: before.revision,
     });
@@ -353,7 +353,7 @@ describe('the in-memory host', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(readOnly.document),
-        label: { 'en-US': 'Renamed by a spectator' },
+        label: 'Renamed by a spectator',
       }),
       revision: readOnly.revision,
     });
@@ -381,15 +381,15 @@ describe('the in-memory host', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Renamed by the holder' },
+        label: 'Renamed by the holder',
       }),
       revision: held.revision,
     });
 
     expect(revision.sequence).toBeGreaterThan(held.revision.sequence);
-    expect(subject.store.read(INFORMATION).document.label).toEqual({
-      'en-US': 'Renamed by the holder',
-    });
+    expect(subject.store.read(INFORMATION).document.label).toEqual(
+      'Renamed by the holder',
+    );
   });
 
   it('refuses a submit whose document is not shaped like the section', async () => {
@@ -1287,7 +1287,7 @@ describe('the in-memory host', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Renamed beside a bad promotion' },
+        label: 'Renamed beside a bad promotion',
       }),
       revision: held.revision,
       promote: { editId: EDIT, resourceIds: ['never-staged'] },
@@ -2036,14 +2036,14 @@ describe('the in-memory host', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Saved after the stream ended' },
+        label: 'Saved after the stream ended',
       }),
       revision: held.revision,
     });
     expect(written.revision.sequence).toBeGreaterThan(held.revision.sequence);
-    expect(subject.store.read(INFORMATION).document.label).toEqual({
-      'en-US': 'Saved after the stream ended',
-    });
+    expect(subject.store.read(INFORMATION).document.label).toEqual(
+      'Saved after the stream ended',
+    );
   });
 
   it('refuses a source name the asset manifest could not carry', async () => {
@@ -2490,7 +2490,7 @@ describe('codebook sections written with a stage', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': label },
+        label,
       }),
       revision: held.revision,
       codebook,

@@ -57,7 +57,7 @@ const openPage = (
     stage: {
       type: 'Information',
       fields: {
-        label: { 'en-US': 'Welcome' },
+        label: 'Welcome',
         content: { 'en-US': content },
         conditions: { [NAMED]: CONDITION },
       },
@@ -129,7 +129,7 @@ const openTwoTexts = () =>
       type: 'FinishSession',
       fields: {
         mode: 'confirmation',
-        label: { 'en-US': 'Finish' },
+        label: 'Finish',
         content: {
           'en-US': `Thank you {${NAMED_VALUE}, select, true {friend} other {stranger}}`,
         },
@@ -164,7 +164,8 @@ const clickPill = async (harness: StageEditorHarness, pill: HTMLElement) => {
   }
 };
 
-const pageEditor = () => screen.findByRole('textbox', { name: 'Rich Text' });
+const pageEditor = () =>
+  screen.findByRole('textbox', { name: 'Create or edit content' });
 
 /** The toolbar of `editor`, which is drawn beside it in its field. */
 const toolbarOf = (editor: HTMLElement) => {
@@ -179,7 +180,9 @@ const toolbarOf = (editor: HTMLElement) => {
 /** The toolbar's Undo or Redo of `editor`, the page's editor by default. */
 const historyButton = (
   name: 'Undo' | 'Redo',
-  editor = screen.getAllByRole('textbox', { name: 'Rich Text' })[0],
+  editor = screen.getAllByRole('textbox', {
+    name: 'Create or edit content',
+  })[0],
 ) => {
   if (editor === undefined) throw new Error('The page has no editor.');
   return within(toolbarOf(editor)).getByRole('button', { name });

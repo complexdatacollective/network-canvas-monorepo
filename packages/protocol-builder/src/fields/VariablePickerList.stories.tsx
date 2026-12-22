@@ -200,8 +200,8 @@ function EntityGroupsHarness() {
 /**
  * The Insert attribute menu's groups: an entity's heading, in the colour of
  * its type, above all of its groups, each group named with the entity; a
- * row that creates a dynamic attribute; and a function whose parameters come
- * next, which is chosen without closing the list.
+ * row that creates a dynamic attribute; and a function that has parameters,
+ * which are written in its pill after it is chosen.
  */
 export const GroupedByEntity: Story = {
   render: () => <EntityGroupsHarness />,
@@ -244,16 +244,16 @@ export const GroupedByEntity: Story = {
       ).toBe(name);
     }
 
-    // A function whose parameters come next is chosen, and the list stays.
+    // A function that has parameters is chosen at once, like any other row.
     await userEvent.click(
       canvas.getByRole('option', { name: /Find attribute/ }),
     );
     await expect(canvas.getByTestId('chosen')).toHaveTextContent(
       'find-attribute',
     );
-    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('0');
+    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('1');
 
-    // The row that creates a dynamic attribute closes the list first.
+    // The row that creates a dynamic attribute closes the list too.
     const create = canvas.getByRole('option', {
       name: /Create dynamic attribute/,
     });
@@ -262,13 +262,13 @@ export const GroupedByEntity: Story = {
     );
     await userEvent.click(create);
     await expect(canvas.getByTestId('created')).toHaveTextContent('1');
-    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('1');
+    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('2');
 
-    // Any other choice closes it.
+    // So does any other choice.
     await userEvent.click(canvas.getByRole('option', { name: /Node number/ }));
     await waitFor(() =>
       expect(canvas.getByTestId('chosen')).toHaveTextContent('node-number'),
     );
-    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('2');
+    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('3');
   },
 };

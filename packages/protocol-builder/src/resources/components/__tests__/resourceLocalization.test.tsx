@@ -95,10 +95,9 @@ describe('resource surfaces in a reader’s own language', () => {
       inSpanish(<ChosenResourceCard showPreview={false} descriptor={IMAGE} />),
     );
 
-    // The type and status come from the record in `resourceKinds`, which the
-    // picker and the browser both read.
+    // The type comes from the record in `resourceKinds`, which the picker and
+    // the browser both read.
     expect(screen.getByText('Imagen')).toBeVisible();
-    expect(screen.getByText('Importado, aún sin guardar')).toBeVisible();
   });
 
   it('renders an import control and its refusal in Spanish', async () => {

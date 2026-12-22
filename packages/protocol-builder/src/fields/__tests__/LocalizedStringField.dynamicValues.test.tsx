@@ -12,12 +12,13 @@ const INSERT_A_VALUE = { name: 'Attribute' };
 
 /**
  * Whether a text field offers to insert a value follows the site its schema
- * declares: a stage's label may not show values, its page content may.
+ * declares: a stage's name is plain text that no value can be shown in, and its
+ * page content may show values.
  */
 describe('the Attribute menu', () => {
   it('is declared by the schema for the content and not for the label', () => {
-    expect(declaredDynamicValueSite(informationStage, ['label'])).toBe(
-      undefined,
+    expect(() => declaredDynamicValueSite(informationStage, ['label'])).toThrow(
+      'No localized text is declared at label.',
     );
     expect(declaredDynamicValueSite(informationStage, ['content'])).toBe(
       'stageText',
@@ -34,7 +35,7 @@ describe('the Attribute menu', () => {
       await screen.findByRole('textbox', { name: 'Stage name' }),
     );
     const content = fieldAround(
-      await screen.findByRole('textbox', { name: 'Rich Text' }),
+      await screen.findByRole('textbox', { name: 'Create or edit content' }),
     );
 
     expect(within(label).queryByRole('button', INSERT_A_VALUE)).toBeNull();

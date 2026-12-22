@@ -94,7 +94,7 @@ describe('making and changing a codebook type from the control that names it', (
       await screen.findByText('No node types currently defined'),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Create new node type' }),
+      screen.getByRole('button', { name: 'Create new' }),
     ).toBeInTheDocument();
   });
 
@@ -111,7 +111,7 @@ describe('making and changing a codebook type from the control that names it', (
     const submit = vi.spyOn(harness.host.store, 'submit');
 
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Create new node type' }),
+      await screen.findByRole('button', { name: 'Create new' }),
     );
     await harness.user.type(
       await screen.findByRole('textbox', { name: 'Node type name' }),
@@ -159,7 +159,7 @@ describe('making and changing a codebook type from the control that names it', (
     clearNodeTypes(harness);
 
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Create new node type' }),
+      await screen.findByRole('button', { name: 'Create new' }),
     );
     const dialog = await screen.findByRole('dialog', {
       name: 'Create new node type',
@@ -187,7 +187,7 @@ describe('making and changing a codebook type from the control that names it', (
 
     const openEditor = async () =>
       harness.user.click(
-        await screen.findByRole('button', { name: 'Create new node type' }),
+        await screen.findByRole('button', { name: 'Create new' }),
       );
 
     await openEditor();
@@ -226,7 +226,7 @@ describe('making and changing a codebook type from the control that names it', (
     await harness.opened();
 
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Edit this node type' }),
+      await screen.findByRole('button', { name: 'Edit' }),
     );
     const editor = within(
       await screen.findByRole('dialog', { name: 'Edit this node type' }),
@@ -293,7 +293,7 @@ describe('making and changing a codebook type from the control that names it', (
     });
 
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Edit this node type' }),
+      await screen.findByRole('button', { name: 'Edit' }),
     );
     const editor = within(
       await screen.findByRole('dialog', { name: 'Edit this node type' }),
@@ -340,12 +340,8 @@ describe('making and changing a codebook type from the control that names it', (
     expect(
       await screen.findByRole('radio', { name: 'family member' }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Create new node type' }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Edit this node type' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create new' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 
   /**
@@ -371,12 +367,8 @@ describe('making and changing a codebook type from the control that names it', (
     expect(
       await screen.findByRole('radio', { name: 'family member' }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Create new node type' }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Edit this node type' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create new' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 
   /**
@@ -406,7 +398,7 @@ describe('making and changing a codebook type from the control that names it', (
     await harness.opened();
 
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Edit this node type' }),
+      await screen.findByRole('button', { name: 'Edit' }),
     );
     const editor = within(
       await screen.findByRole('dialog', { name: 'Edit this node type' }),

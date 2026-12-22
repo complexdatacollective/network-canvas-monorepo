@@ -504,7 +504,7 @@ describe('nothing to offer', () => {
       within(popup)
         .getAllByRole('option')
         .map((row) => row.dataset.attributeId),
-    ).toEqual(['v-weekly', 'v-age']);
+    ).toEqual(['v-age', 'v-weekly']);
   });
 
   it('invites the first attribute in an empty codebook where one can be created', async () => {

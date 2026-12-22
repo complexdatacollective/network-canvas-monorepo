@@ -8,6 +8,12 @@ import {
   unusableSortProperties,
 } from '../sortOrderOptions.ts';
 
+const ORIGINAL_ORDER = {
+  label: '*',
+  value: '*',
+  description: 'The order in which the data file lists the people',
+};
+
 describe('getSortOrderOptionGetter', () => {
   describe('codebook attributes', () => {
     const mockVariableOptions = [
@@ -15,7 +21,7 @@ describe('getSortOrderOptionGetter', () => {
       { label: 'Age', value: '1234-1234-1234-2' },
     ];
 
-    it('options for `property` offer every attribute and mark used ones disabled', () => {
+    it('options for `property` offer every attribute, and disable used ones with the reason', () => {
       const sortOrderOptionGetter = getSortOrderOptionGetter(
         mockVariableOptions,
         enIntl,
@@ -28,9 +34,14 @@ describe('getSortOrderOptionGetter', () => {
       const subject = sortOrderOptionGetter('property', {}, mockAllValues);
 
       expect(subject).toEqual([
-        { label: '*', value: '*' },
+        ORIGINAL_ORDER,
         { label: 'Name', value: '1234-1234-1234-1' },
-        { label: 'Age', value: '1234-1234-1234-2', disabled: true },
+        {
+          label: 'Age',
+          value: '1234-1234-1234-2',
+          disabled: true,
+          unavailableReason: 'Another row in this list already sorts by this.',
+        },
       ]);
     });
 
@@ -50,7 +61,7 @@ describe('getSortOrderOptionGetter', () => {
       const subject = sortOrderOptionGetter('property', {}, allValues);
 
       expect(subject).toEqual([
-        { label: '*', value: '*' },
+        ORIGINAL_ORDER,
         { label: 'Name', value: '1234-1234-1234-1' },
         { label: 'Age', value: '1234-1234-1234-2' },
       ]);
@@ -144,9 +155,14 @@ describe('getSortOrderOptionGetter', () => {
       const subject = sortOrderOptionGetter('property', {}, mockAllValues);
 
       expect(subject).toEqual([
-        { label: '*', value: '*' },
+        ORIGINAL_ORDER,
         { label: 'Name', value: '1234-1234-1234-1' },
-        { label: 'Age', value: '1234-1234-1234-2', disabled: true },
+        {
+          label: 'Age',
+          value: '1234-1234-1234-2',
+          disabled: true,
+          unavailableReason: 'Another row in this list already sorts by this.',
+        },
         { label: 'Favourite Color', value: '1234-1234-1234-3' },
       ]);
     });

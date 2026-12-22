@@ -146,13 +146,13 @@ describe('the rules one codebook attribute’s answers have to satisfy', () => {
     await switchOnValidation(harness.user);
 
     expect(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('checkbox', { name: 'Minimum text length' }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('checkbox', { name: 'Unique value' }),
+      screen.queryByRole('checkbox', { name: 'Must be unique' }),
     ).not.toBeInTheDocument();
   });
 
@@ -166,7 +166,7 @@ describe('the rules one codebook attribute’s answers have to satisfy', () => {
 
     await switchOnValidation(harness.user);
     await harness.user.click(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     );
 
     expect(egoEditorValidation(harness, EGO_NAME)).toEqual({
@@ -183,7 +183,7 @@ describe('the rules one codebook attribute’s answers have to satisfy', () => {
 
     await switchOnValidation(harness.user);
     await harness.user.click(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     );
     expect(egoEditorValidation(harness, EGO_NAME)).toEqual({
       required: true,
@@ -207,7 +207,7 @@ describe('the rules one codebook attribute’s answers have to satisfy', () => {
     // waiting on a render that has not happened yet.
     await harness.opened();
     expect(
-      screen.queryByRole('checkbox', { name: 'Required answer' }),
+      screen.queryByRole('checkbox', { name: 'Required' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Validation')).not.toBeInTheDocument();
   });
@@ -243,7 +243,7 @@ describe('the rules one codebook attribute’s answers have to satisfy', () => {
     );
 
     await harness.user.click(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     );
 
     await waitFor(() =>
@@ -275,7 +275,7 @@ describe('the rules one codebook attribute’s answers have to satisfy', () => {
     });
     await harness.opened();
     expect(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     ).toHaveAttribute('aria-readonly', 'true');
     await harness.user.click(
       screen.getByRole('switch', { name: 'Validation' }),
@@ -291,7 +291,7 @@ describe('the rules one codebook attribute’s answers have to satisfy', () => {
 
     await harness.opened();
     expect(
-      screen.queryByRole('checkbox', { name: 'Required answer' }),
+      screen.queryByRole('checkbox', { name: 'Required' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Validation')).not.toBeInTheDocument();
   });
@@ -328,7 +328,7 @@ describe('rules changed while a collaborator is changing the same codebook', () 
 
     await switchOnValidation(harness.user);
     collaboratorRules(harness, { minLength: 3 });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Required answer' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Required' }));
 
     expect(await harness.submit()).not.toBeNull();
     expect(egoValidation(harness, EGO_NAME)).toEqual({
@@ -347,7 +347,7 @@ describe('rules changed while a collaborator is changing the same codebook', () 
 
     await switchOnValidation(harness.user);
     collaboratorRules(harness, { minLength: 3 });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Required answer' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Required' }));
 
     await waitFor(() =>
       expect(
@@ -355,7 +355,7 @@ describe('rules changed while a collaborator is changing the same codebook', () 
       ).toBeChecked(),
     );
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Required answer' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Required' }));
 
     expect(await harness.submit()).not.toBeNull();
     expect(egoValidation(harness, EGO_NAME)).toEqual({ minLength: 3 });
@@ -370,12 +370,12 @@ describe('rules changed while a collaborator is changing the same codebook', () 
     const harness = open(EGO, EGO_NAME);
 
     await switchOnValidation(harness.user);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Required answer' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Required answer' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Required' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Required' }));
 
     expect(egoEditorValidation(harness, EGO_NAME)).toBeUndefined();
     expect(
-      screen.getByRole('checkbox', { name: 'Required answer' }),
+      screen.getByRole('checkbox', { name: 'Required' }),
     ).not.toBeChecked();
     expect(await harness.submit()).not.toBeNull();
     expect(egoValidation(harness, EGO_NAME)).toBeUndefined();
@@ -402,7 +402,7 @@ describe('rules changed while a collaborator is changing the same codebook', () 
 
     await switchOnValidation(harness.user);
     await harness.user.click(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     );
     // No refusal while editing.
     expect(
@@ -454,9 +454,7 @@ describe('the rules, while a collaborator is changing the same attribute', () =>
 
     // The section comes on with the rule, rather than hiding it.
     await waitFor(() =>
-      expect(
-        screen.getByRole('checkbox', { name: 'Required answer' }),
-      ).toBeChecked(),
+      expect(screen.getByRole('checkbox', { name: 'Required' })).toBeChecked(),
     );
     expect(screen.getByRole('switch', { name: 'Validation' })).toBeChecked();
   });
@@ -476,9 +474,7 @@ describe('the rules, while a collaborator is changing the same attribute', () =>
     });
 
     await waitFor(() =>
-      expect(
-        screen.getByRole('checkbox', { name: 'Required answer' }),
-      ).toBeChecked(),
+      expect(screen.getByRole('checkbox', { name: 'Required' })).toBeChecked(),
     );
 
     harness.receiveCodebookUpdate({
@@ -494,7 +490,7 @@ describe('the rules, while a collaborator is changing the same attribute', () =>
 
     await waitFor(() =>
       expect(
-        screen.getByRole('checkbox', { name: 'Required answer' }),
+        screen.getByRole('checkbox', { name: 'Required' }),
       ).not.toBeChecked(),
     );
   });
@@ -515,14 +511,14 @@ describe('the rules, while a collaborator is changing the same attribute', () =>
     });
 
     await harness.user.click(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     );
 
     await waitFor(() =>
       expect(egoEditorValidation(harness, EGO_NAME)).toBeUndefined(),
     );
     expect(
-      screen.getByRole('checkbox', { name: 'Required answer' }),
+      screen.getByRole('checkbox', { name: 'Required' }),
     ).not.toBeChecked();
   });
 });
@@ -547,7 +543,7 @@ describe('a rule on screen that the stage draft has not taken yet', () => {
     );
     // Kept at once, although the comparison beside it is not finished.
     await harness.user.click(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required' }),
     );
     await waitFor(() =>
       expect(personEditorValidation(harness, STORY)).toEqual({
@@ -581,16 +577,18 @@ describe('a text pattern that is not finished', () => {
     harness.receiveCodebookUpdate(personHolding('text', { minLength: 2 }));
 
     await harness.user.click(
-      await screen.findByRole('checkbox', { name: 'Text pattern' }),
+      await screen.findByRole('checkbox', {
+        name: 'Must match a regular expression',
+      }),
     );
     await harness.user.type(
       screen.getByRole('textbox', { name: 'Regular expression' }),
       '^A',
     );
-    // Required answer, changed while the pattern has no hint or error
+    // Required, changed while the pattern has no hint or error
     // message, is kept with the stage; the pattern is not, yet.
     await harness.user.click(
-      screen.getByRole('checkbox', { name: 'Required answer' }),
+      screen.getByRole('checkbox', { name: 'Required' }),
     );
     await waitFor(() =>
       expect(personEditorValidation(harness, STORY)).toEqual({
@@ -599,7 +597,7 @@ describe('a text pattern that is not finished', () => {
       }),
     );
     expect(
-      screen.getByRole('checkbox', { name: 'Text pattern' }),
+      screen.getByRole('checkbox', { name: 'Must match a regular expression' }),
     ).toBeChecked();
     expect(
       screen.getByRole('textbox', { name: 'Regular expression' }),
@@ -633,7 +631,7 @@ describe('a rule the mounting stage rules out', () => {
 
     await switchOnValidation(harness.user);
     const required = await screen.findByRole('checkbox', {
-      name: 'Required answer',
+      name: 'Required',
     });
     expect(required).toHaveAttribute('aria-disabled', 'true');
     expect(required).toHaveAccessibleDescription(REASON);
@@ -648,7 +646,7 @@ describe('a rule the mounting stage rules out', () => {
 
     // On, and explained: the reason belongs beneath the rule while it stands.
     const standing = await screen.findByRole('checkbox', {
-      name: 'Required answer',
+      name: 'Required',
     });
     expect(standing).toHaveAccessibleDescription(REASON);
     expect(standing).not.toHaveAttribute('aria-disabled');
@@ -657,7 +655,7 @@ describe('a rule the mounting stage rules out', () => {
 
     // Off in the editor, still held by the protocol until the stage is saved.
     const taken = await screen.findByRole('checkbox', {
-      name: 'Required answer',
+      name: 'Required',
     });
     expect(taken).not.toBeChecked();
     expect(personValidation(harness, STORY)).toEqual({ required: true });

@@ -18,14 +18,11 @@ const DIABETES = testVariableId('diabetes');
 const ASTHMA = testVariableId('asthma');
 const CLOSENESS = testVariableId('closeness');
 
-const informationStage = (
-  id: string,
-  label: Readonly<Record<string, string>>,
-): SectionDoc => ({
+const informationStage = (id: string, label: string): SectionDoc => ({
   id,
   type: 'Information',
   label,
-  content: label,
+  content: { en: label },
 });
 
 /**
@@ -174,47 +171,18 @@ describe('proposeStageLabel', () => {
       proposeStageLabel(
         { id: testId('stage-new'), type: 'Information' },
         contextWith(
-          ordered(
-            informationStage(testId('stage-other'), {
-              en: 'Information',
-            }),
-          ),
+          ordered(informationStage(testId('stage-other'), 'Information')),
         ),
       ),
     ).toBe('Information #2');
-  });
-
-  /**
-   * A proposal is written as the default-language translation, so only that
-   * translation of another stage's name can collide with it.
-   */
-  it('compares names in the default language only', () => {
     expect(
       proposeStageLabel(
         { id: testId('stage-new'), type: 'Information' },
         contextWith(
-          ordered(
-            informationStage(testId('stage-translated'), {
-              en: 'About the study',
-              es: 'Information',
-            }),
-          ),
+          ordered(informationStage(testId('stage-other'), 'About the study')),
         ),
       ),
     ).toBe('Information');
-    expect(
-      proposeStageLabel(
-        { id: testId('stage-new'), type: 'Information' },
-        contextWith(
-          ordered(
-            informationStage(testId('stage-other'), {
-              en: 'Information',
-              es: 'Información',
-            }),
-          ),
-        ),
-      ),
-    ).toBe('Information #2');
   });
 
   /**
@@ -228,12 +196,8 @@ describe('proposeStageLabel', () => {
         { id: testId('stage-edited'), type: 'Information' },
         contextWith(
           ordered(
-            informationStage(testId('stage-other'), {
-              en: 'Something else',
-            }),
-            informationStage(testId('stage-edited'), {
-              en: 'Information',
-            }),
+            informationStage(testId('stage-other'), 'Something else'),
+            informationStage(testId('stage-edited'), 'Information'),
           ),
         ),
       ),
@@ -247,7 +211,23 @@ const inLanguage = (defaultLocale: string, locales = [defaultLocale]) => ({
 });
 
 describe('the language a proposal is in', () => {
-  it('is the protocol’s default language when Network Canvas has wording in it', () => {
+  /** What a Sociogram is called, for an interface shown in `appLocale`. */
+  const sociogramIn = (
+    appLocale: string | undefined,
+    defaultLocale: string,
+    locales?: string[],
+  ) =>
+    proposeStageLabel(
+      { id: testId('stage-1'), type: 'Sociogram' },
+      contextWith({}, inLanguage(defaultLocale, locales)),
+      appLocale,
+    );
+
+  // The name is not translated, so it is written for the researcher who reads
+  // it, whatever language the participant reads.
+  it('is the language the interface is shown in, not the protocol’s', () => {
+    expect(sociogramIn('en', 'es')).toBe('Sociogram');
+    expect(sociogramIn('zh-Hant', 'en')).toBe('社會關係圖');
     expect(
       proposeStageLabel(
         {
@@ -255,56 +235,49 @@ describe('the language a proposal is in', () => {
           type: 'NameGenerator',
           subject: { entity: 'node', types: [PERSON] },
         },
-        contextWith({}, inLanguage('es', ['es', 'en'])),
+        contextWith({}, inLanguage('en', ['en', 'es'])),
+        'es',
       ),
     ).toBe('Generador de nombres (con formularios): Person');
-    expect(
-      proposeStageLabel(
-        { id: testId('stage-1'), type: 'Sociogram' },
-        contextWith({}, inLanguage('zh-Hant', ['zh-Hant', 'en'])),
-      ),
-    ).toBe('社會關係圖');
   });
 
+  it('is the protocol’s default language when Network Canvas has no wording in the interface’s', () => {
+    expect(sociogramIn('sw', 'es', ['es', 'en'])).toBe('Sociograma');
+    // No interface language at all, for a caller that has none.
+    expect(sociogramIn(undefined, 'es', ['es', 'en'])).toBe('Sociograma');
+  });
+
+  // A region of a language Network Canvas supplies is named from the language.
   it('is the same wording for a region of the language it supplies', () => {
-    for (const defaultLocale of ['es-ES', 'zh-TW', 'pt', 'en-US']) {
-      expect(
-        proposeStageLabel(
-          { id: testId('stage-1'), type: 'Sociogram' },
-          contextWith({}, inLanguage(defaultLocale)),
-        ),
-      ).toBeTypeOf('string');
-    }
-    expect(
-      proposeStageLabel(
-        { id: testId('stage-1'), type: 'Sociogram' },
-        contextWith({}, inLanguage('pt')),
-      ),
-    ).toBe('Sociograma');
-  });
-
-  // Network Canvas supplies the wording for these languages as written for
-  // one region, so another region of one, or any other language, has none.
-  it('is none at all for a default language Network Canvas has no wording in', () => {
-    for (const defaultLocale of ['sw', 'es-MX', 'en-GB', 'fa', 'hu']) {
-      expect(
-        proposeStageLabel(
-          { id: testId('stage-1'), type: 'Sociogram' },
-          // The protocol also has English; only the DEFAULT language counts.
-          contextWith({}, inLanguage(defaultLocale, [defaultLocale, 'en'])),
-        ),
-      ).toBeUndefined();
+    for (const [locale, name] of [
+      ['es-ES', 'Sociograma'],
+      ['es-MX', 'Sociograma'],
+      ['pt', 'Sociograma'],
+      ['zh-TW', '社會關係圖'],
+      ['en-US', 'Sociogram'],
+      ['en-GB', 'Sociogram'],
+    ] as const) {
+      expect(sociogramIn(undefined, locale), locale).toBe(name);
+      expect(sociogramIn(locale, 'sw'), locale).toBe(name);
     }
   });
 
-  it('stays English when the protocol declares no languages', () => {
+  it('is none at all when Network Canvas has wording in neither language', () => {
+    for (const locale of ['sw', 'fa', 'hu']) {
+      // The protocol also has English; only its DEFAULT language counts.
+      expect(sociogramIn(locale, locale, [locale, 'en'])).toBeUndefined();
+      expect(sociogramIn(undefined, locale, [locale, 'en'])).toBeUndefined();
+    }
+  });
+
+  it('needs the interface’s language while the protocol’s are not known', () => {
     const context = protocolContextFromSections({
       [sectionId({ kind: 'stageOrder' })]: { stages: [] },
     });
     expect(context.localization).toBeUndefined();
-    expect(
-      proposeStageLabel({ id: testId('stage-1'), type: 'EgoForm' }, context),
-    ).toBe('Ego Form');
+    const stage = { id: testId('stage-1'), type: 'EgoForm' } as const;
+    expect(proposeStageLabel(stage, context, 'en')).toBe('Ego Form');
+    expect(proposeStageLabel(stage, context)).toBeUndefined();
   });
 
   it('words the qualifiers in that language too', () => {
@@ -323,25 +296,15 @@ describe('the language a proposal is in', () => {
     );
   });
 
-  it('avoids a name already taken in the default language, not in another', () => {
-    const context = (label: Readonly<Record<string, string>>) =>
-      contextWith(
-        ordered(informationStage(testId('stage-other'), label)),
-        inLanguage('es', ['es', 'en']),
+  it('avoids a name already taken, in whatever language it was written', () => {
+    const spanish = (label: string) =>
+      proposeStageLabel(
+        { id: testId('stage-new'), type: 'Information' },
+        contextWith(ordered(informationStage(testId('stage-other'), label))),
+        'es',
       );
-    expect(
-      proposeStageLabel(
-        { id: testId('stage-new'), type: 'Information' },
-        context({ es: 'información' }),
-      ),
-    ).toBe('Información #2');
-    // The English text of another stage does not occupy the Spanish name.
-    expect(
-      proposeStageLabel(
-        { id: testId('stage-new'), type: 'Information' },
-        context({ es: 'Otra cosa', en: 'Información' }),
-      ),
-    ).toBe('Información');
+    expect(spanish('información')).toBe('Información #2');
+    expect(spanish('Information')).toBe('Información');
   });
 
   it('holds to the schema’s limit in the language, dropping the subject that does not fit', () => {

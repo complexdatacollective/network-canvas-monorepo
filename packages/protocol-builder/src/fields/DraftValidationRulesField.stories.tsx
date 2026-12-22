@@ -88,7 +88,7 @@ export const NoRulesYet: Story = {
     await awaitPassiveEffects();
 
     await expect(
-      await canvas.findByRole('checkbox', { name: 'Required answer' }),
+      await canvas.findByRole('checkbox', { name: 'Required' }),
     ).not.toBeChecked();
     await expect(
       canvas.getByRole('checkbox', { name: 'Minimum text length' }),
@@ -110,7 +110,7 @@ export const RulesTheRowHolds: Story = {
     await awaitPassiveEffects();
 
     await expect(
-      await canvas.findByRole('checkbox', { name: 'Required answer' }),
+      await canvas.findByRole('checkbox', { name: 'Required' }),
     ).toBeChecked();
     await expect(
       canvas.getByRole('spinbutton', { name: 'Minimum text length' }),
@@ -187,7 +187,7 @@ export const NothingToCompareAgainst: Story = {
     ).toBeVisible();
     await expect(
       canvas.queryByRole('checkbox', {
-        name: 'Different from another attribute',
+        name: 'Must have a different value than another attribute',
       }),
     ).toBeNull();
   },
@@ -204,7 +204,7 @@ export const ASpectator: Story = {
     await awaitPassiveEffects();
 
     const required = await canvas.findByRole('checkbox', {
-      name: 'Required answer',
+      name: 'Required',
     });
     await expect(required).toBeChecked();
     await expect(required).toHaveAttribute('aria-readonly', 'true');

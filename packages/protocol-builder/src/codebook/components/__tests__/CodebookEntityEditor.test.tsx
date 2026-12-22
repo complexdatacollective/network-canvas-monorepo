@@ -1139,7 +1139,7 @@ describe('the dynamic attributes of an entity type', () => {
     expect(within(list).getByText('Moody')).toBeInTheDocument();
   });
 
-  it('refuses “Label” as the name of a node type’s dynamic attribute', async () => {
+  it('refuses “label” as the name of a node type’s dynamic attribute', async () => {
     const user = userEvent.setup();
     renderEditor(vi.fn<SubmitEntity>(async () => applied()));
 
@@ -1156,7 +1156,7 @@ describe('the dynamic attributes of an entity type', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create' }));
     expect(
       await within(dialog).findByText(
-        'The name “Label” is reserved for the label that every node type has. Choose another name.',
+        'The name “label” is reserved for the label that every node type has. Choose another name.',
       ),
     ).toBeInTheDocument();
   });
@@ -1396,10 +1396,10 @@ describe('an edge type’s direction and allowed connections', () => {
     const host = createInMemoryHost({
       sections: seededSections((sections) => {
         layOver(sections, stageSection('sociogram-1'), {
-          label: { 'en-US': '2024' },
+          label: '2024',
         });
         layOver(sections, stageSection('dyad-census-1'), {
-          label: { 'en-US': 'الأصدقاء' },
+          label: 'الأصدقاء',
         });
       }),
     });

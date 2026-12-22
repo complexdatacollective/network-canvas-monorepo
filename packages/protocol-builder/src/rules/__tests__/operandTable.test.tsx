@@ -134,7 +134,7 @@ const STAGE_ID = createProtocolObjectId();
 const AGE_FIELD = createProtocolObjectId();
 
 const stageFields: SectionDoc = {
-  label: { en: 'Details' },
+  label: 'Details',
   subject: { entity: 'node', types: [PERSON] },
   form: {
     content: { en: fieldBlockMarkdown(AGE_FIELD) },

@@ -94,8 +94,8 @@ export const Chosen: Story = {
     await awaitPassiveEffects();
 
     const triggers = [
-      await canvas.findByRole('button', { name: 'Create new node type' }),
-      canvas.getByRole('button', { name: 'Edit this node type' }),
+      await canvas.findByRole('button', { name: 'Create new' }),
+      canvas.getByRole('button', { name: 'Edit' }),
     ];
     const standard = drawnSize(canvasElement, 'default');
     const small = drawnSize(canvasElement, 'sm');
@@ -222,7 +222,7 @@ export const MakingAType: Story = {
     await awaitPassiveEffects();
 
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Create new node type' }),
+      await canvas.findByRole('button', { name: 'Create new' }),
     );
     const editor = within(
       await screen.findByRole('dialog', { name: 'Create new node type' }),
@@ -250,9 +250,7 @@ export const EditingTheHeldType: Story = {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
-    await userEvent.click(
-      await canvas.findByRole('button', { name: 'Edit this node type' }),
-    );
+    await userEvent.click(await canvas.findByRole('button', { name: 'Edit' }));
 
     // Open on the type the stage holds, not on an empty draft.
     await expect(
@@ -314,11 +312,9 @@ export const WithoutCodebookEditing: Story = {
       await canvas.findByRole('radio', { name: 'person' }),
     ).toBeInTheDocument();
     await expect(
-      canvas.queryByRole('button', { name: 'Create new node type' }),
+      canvas.queryByRole('button', { name: 'Create new' }),
     ).toBeNull();
-    await expect(
-      canvas.queryByRole('button', { name: 'Edit this node type' }),
-    ).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Edit' })).toBeNull();
   },
 };
 
@@ -360,7 +356,7 @@ export const OnAProtocolWithNoTypes: Story = {
       await canvas.findByText('No node types currently defined'),
     ).toBeInTheDocument();
     await expect(
-      canvas.getByRole('button', { name: 'Create new node type' }),
+      canvas.getByRole('button', { name: 'Create new' }),
     ).toBeInTheDocument();
   },
 };
@@ -444,7 +440,7 @@ export const NodeTypesThatCannotBeChosen: Story = {
     await expect(person).toBeChecked();
     await expect(family).not.toBeChecked();
     await expect(
-      canvas.queryByRole('button', { name: 'Create new node type' }),
+      canvas.queryByRole('button', { name: 'Create new' }),
     ).toBeNull();
 
     await expect(family).toHaveAttribute('aria-disabled', 'true');

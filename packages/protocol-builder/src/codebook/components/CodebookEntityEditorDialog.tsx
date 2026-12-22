@@ -54,57 +54,91 @@ import CodebookEntityEditor, {
 } from './CodebookEntityEditor.tsx';
 
 /**
- * What making a type is called, written out per entity kind because "the node
- * type" and "the edge type" do not differ only in the noun in every language.
- *
- * Also the title of the dialog it opens: what the researcher pressed is what
- * the thing they are now looking at is called.
+ * The button that opens the editor for a new type, written out per entity kind
+ * because "the node type" and "the edge type" do not differ only in the noun in
+ * every language. The dialog that it opens has a title of its own
+ * (`dialogTitles`), because a dialog is read without the picker beside it.
  */
 export const createEntityLabels = defineMessages({
   node: {
     id: 'protocolBuilder.entitySelect.nodeCreateLabel',
     defaultMessage: 'Create new',
     description:
-      'Button that opens an editor for inventing a kind of network member. Also the title of the dialog it opens. A node type is a kind of network member the study records, such as a person or a place.',
+      'Button that opens an editor for inventing a kind of network member. A node type is a kind of network member the study records, such as a person or a place.',
   },
   edge: {
     id: 'protocolBuilder.entitySelect.edgeCreateLabel',
     defaultMessage: 'Create new edge type',
     description:
-      'Button that opens an editor for inventing a kind of relationship. Also the title of the dialog it opens. An edge type is a kind of relationship between two network members, such as a friendship.',
+      'Button that opens an editor for inventing a kind of relationship. An edge type is a kind of relationship between two network members, such as a friendship.',
   },
 }) satisfies Record<RuleEntityTarget, MessageDescriptor>;
 
 /**
- * What changing a type's own definition is called.
- *
- * "This" rather than the type's name: the button is beside what shows which
- * one it is, and a name dropped into a frame is a sentence no translator saw
- * whole.
+ * The button that opens the editor for an existing type. It never says the
+ * type's name: the button is beside what shows which one it is, and a name
+ * dropped into a frame is a sentence no translator saw whole. The dialog that
+ * it opens has a title of its own (`dialogTitles`).
  */
 export const editEntityLabels = defineMessages({
   node: {
     id: 'protocolBuilder.entitySelect.nodeEditLabel',
     defaultMessage: 'Edit',
     description:
-      'Button that opens an editor for an existing kind of network member, so its name, colour, shape or icon can be changed. Also the title of the dialog it opens.',
+      'Button that opens an editor for an existing kind of network member, so its name, colour, shape or icon can be changed.',
   },
   edge: {
     id: 'protocolBuilder.entitySelect.edgeEditLabel',
     defaultMessage: 'Edit this edge type',
     description:
-      'Button that opens an editor for an existing kind of relationship, so its name or colour can be changed. Also the title of the dialog it opens.',
+      'Button that opens an editor for an existing kind of relationship, so its name or colour can be changed.',
   },
 }) satisfies Record<RuleEntityTarget, MessageDescriptor>;
 
-const egoMessages = defineMessages({
-  editTitle: {
+/** What the editor's dialog is called, in full for each entity kind. */
+const dialogTitles = defineMessages({
+  createNode: {
+    id: 'protocolBuilder.entityEditorDialog.nodeCreateTitle',
+    defaultMessage: 'Create new node type',
+    description:
+      'Title of the dialog in which the researcher creates a node type. A node type is a kind of network member that the study records, such as a person or a place.',
+  },
+  createEdge: {
+    id: 'protocolBuilder.entityEditorDialog.edgeCreateTitle',
+    defaultMessage: 'Create new edge type',
+    description:
+      'Title of the dialog in which the researcher creates an edge type. An edge type is a kind of relationship between two network members, such as a friendship.',
+  },
+  editNode: {
+    id: 'protocolBuilder.entityEditorDialog.nodeEditTitle',
+    defaultMessage: 'Edit this node type',
+    description:
+      'Title of the dialog in which the researcher edits an existing node type: its name, color, shape, icon and dynamic attributes. A node type is a kind of network member that the study records, such as a person or a place.',
+  },
+  editEdge: {
+    id: 'protocolBuilder.entityEditorDialog.edgeEditTitle',
+    defaultMessage: 'Edit this edge type',
+    description:
+      'Title of the dialog in which the researcher edits an existing edge type, for example its name and color. An edge type is a kind of relationship between two network members, such as a friendship.',
+  },
+  editEgo: {
     id: 'protocolBuilder.entitySelect.egoEditLabel',
     defaultMessage: 'Edit the participant',
     description:
       'Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the participant (the person being interviewed).',
   },
 });
+
+const dialogTitle = (
+  entity: RuleEntityTarget | 'ego',
+  mode: 'create' | 'edit',
+): MessageDescriptor => {
+  if (entity === 'ego') return dialogTitles.editEgo;
+  if (entity === 'node') {
+    return mode === 'create' ? dialogTitles.createNode : dialogTitles.editNode;
+  }
+  return mode === 'create' ? dialogTitles.createEdge : dialogTitles.editEdge;
+};
 
 /**
  * The draft a new type opens with.
@@ -417,13 +451,7 @@ function EntityEditorDialog({
   };
 
   const dialog = {
-    title: intl.formatMessage(
-      entity === 'ego'
-        ? egoMessages.editTitle
-        : mode === 'create'
-          ? createEntityLabels[entity]
-          : editEntityLabels[entity],
-    ),
+    title: intl.formatMessage(dialogTitle(entity, mode)),
     open: session.open,
     onExitComplete,
     ...(finalFocus === undefined ? {} : { finalFocus }),

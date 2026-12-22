@@ -59,7 +59,7 @@ function sequentialIds(prefix = 'staged-resource'): () => string {
  * was never attempted.
  */
 const DEFAULT_INFORMATION_FIELDS: SectionDoc = {
-  label: { 'en-US': 'Welcome' },
+  label: 'Welcome',
   content: { 'en-US': 'Welcome' },
 };
 

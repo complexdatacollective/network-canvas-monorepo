@@ -154,15 +154,19 @@ const rowsOf = (canvasElement: HTMLElement) =>
     .queryAllByRole('row')
     .filter((row) => within(row).queryAllByRole('cell').length > 0);
 
+/**
+ * The heading of the row's column: the first of the pieces of text from the
+ * file in its cell. Samples of the values, and any problem, are under it.
+ */
+const headingOf = (row: HTMLElement) =>
+  within(row).getAllByRole('cell')[0]?.querySelector('[dir="auto"]')
+    ?.textContent;
+
 /** The row for the column with this heading. */
 const rowOf = async (canvasElement: HTMLElement, heading: string) => {
   let found: HTMLElement | undefined;
   await waitFor(() => {
-    found = rowsOf(canvasElement).find(
-      (row) =>
-        within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent ===
-        heading,
-    );
+    found = rowsOf(canvasElement).find((row) => headingOf(row) === heading);
     if (found === undefined) throw new Error(`There is no ${heading} row.`);
   });
   if (found === undefined) throw new Error(`There is no ${heading} row.`);
@@ -185,12 +189,10 @@ export const OneColumnMapped: Story = {
     await expect(attributeOf(await rowOf(canvasElement, 'age'))).toBe(
       'Not mapped',
     );
-    await expect(
-      rowsOf(canvasElement).map(
-        (row) =>
-          within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent,
-      ),
-    ).toEqual(['name', 'age']);
+    await expect(rowsOf(canvasElement).map((row) => headingOf(row))).toEqual([
+      'name',
+      'age',
+    ]);
   },
 };
 
@@ -219,12 +221,10 @@ export const AColumnTheFileNoLongerHas: Story = {
       within(missing).getByRole('button', { name: /Remove/ }),
     );
     await waitFor(() =>
-      expect(
-        rowsOf(canvasElement).map(
-          (row) =>
-            within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent,
-        ),
-      ).toEqual(['name', 'age']),
+      expect(rowsOf(canvasElement).map((row) => headingOf(row))).toEqual([
+        'name',
+        'age',
+      ]),
     );
   },
 };

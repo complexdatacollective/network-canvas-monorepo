@@ -37,7 +37,7 @@ const openPage = () =>
     stage: {
       type: 'Information',
       fields: {
-        label: { 'en-US': 'Welcome' },
+        label: 'Welcome',
         content: {
           'en-US': `Hello {${ABSENT}}`,
         },
@@ -46,7 +46,8 @@ const openPage = () =>
     editor: mountedAs(informationStageEditor.Information),
   });
 
-const pageEditor = () => screen.findByRole('textbox', { name: 'Rich Text' });
+const pageEditor = () =>
+  screen.findByRole('textbox', { name: 'Create or edit content' });
 
 describe('text that shows an attribute the codebook does not have', () => {
   it('is not called a problem while the protocol is still being read', async () => {

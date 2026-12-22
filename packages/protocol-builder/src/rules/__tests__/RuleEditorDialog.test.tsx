@@ -1335,12 +1335,8 @@ describe('the codebook controls the rule builder does not offer', () => {
     expect(
       await screen.findByRole('radiogroup', { name: 'Node type' }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Create new node type' }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Edit this node type' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create new' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 });
 

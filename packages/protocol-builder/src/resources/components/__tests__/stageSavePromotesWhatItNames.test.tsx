@@ -133,7 +133,7 @@ describe.each<[string, StageEditTarget]>([
     await act(async () => {
       outcome = await open.edit?.save(
         {
-          label: { 'en-US': 'Welcome' },
+          label: 'Welcome',
           content: { 'en-US': `Welcome\n\n![](asset:${pageImage})` },
         },
         undefined,

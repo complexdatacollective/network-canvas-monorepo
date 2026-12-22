@@ -207,7 +207,7 @@ describe('AssetPickerField', () => {
     expect(manifest()).toEqual({});
   });
 
-  it('previews a chosen video', async () => {
+  it('shows a chosen video in the thumbnail beside its name', async () => {
     const user = userEvent.setup();
     const { fieldValue } = renderResourceEditor({
       resources: [videoSeed],
@@ -229,11 +229,25 @@ describe('AssetPickerField', () => {
     );
 
     await waitFor(() => expect(fieldValue('video')).toBe('video-1'));
-    const preview = await screen.findByLabelText('Interview walkthrough');
-    expect(preview.tagName).toBe('VIDEO');
+    const field = screen.getByRole('group', { name: 'Stage video' });
+    expect(
+      await within(field).findByRole('heading', {
+        name: 'Interview walkthrough',
+      }),
+    ).toBeVisible();
+    // The name beside it is what names it, so the picture itself is hidden
+    // from a screen reader, and it cannot be played.
+    const thumbnail = await waitFor(() => {
+      const video = field.querySelector('video');
+      if (video === null) throw new Error('The thumbnail has not loaded');
+      return video;
+    });
+    expect(thumbnail).toHaveAttribute('src');
+    expect(thumbnail).toHaveAttribute('aria-hidden', 'true');
+    expect(thumbnail.controls).toBe(false);
   });
 
-  it('previews a chosen audio file', async () => {
+  it('shows the name and type of a chosen audio file, without a player', async () => {
     const user = userEvent.setup();
     const { fieldValue } = renderResourceEditor({
       resources: [audioSeed],
@@ -255,8 +269,14 @@ describe('AssetPickerField', () => {
     );
 
     await waitFor(() => expect(fieldValue('audio')).toBe('audio-1'));
-    const preview = await screen.findByLabelText('Spoken instructions');
-    expect(preview.tagName).toBe('AUDIO');
+    const field = screen.getByRole('group', { name: 'Stage audio' });
+    expect(
+      await within(field).findByRole('heading', {
+        name: 'Spoken instructions',
+      }),
+    ).toBeVisible();
+    expect(within(field).getByText('Audio')).toBeVisible();
+    expect(field.querySelector('audio')).toBeNull();
   });
 
   it('offers every stored resource to an untyped file field', async () => {

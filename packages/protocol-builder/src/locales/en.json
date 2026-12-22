@@ -2539,6 +2539,22 @@
     "defaultMessage": "Edit custom shapes",
     "description": "Title of the dialog that lists the custom node shapes of one node type, where they can be renamed, deleted or added. A custom shape is an SVG image the researcher added to draw nodes of one node type."
   },
+  "protocolBuilder.entityEditorDialog.edgeCreateTitle": {
+    "defaultMessage": "Create new edge type",
+    "description": "Title of the dialog in which the researcher creates an edge type. An edge type is a kind of relationship between two network members, such as a friendship."
+  },
+  "protocolBuilder.entityEditorDialog.edgeEditTitle": {
+    "defaultMessage": "Edit this edge type",
+    "description": "Title of the dialog in which the researcher edits an existing edge type, for example its name and color. An edge type is a kind of relationship between two network members, such as a friendship."
+  },
+  "protocolBuilder.entityEditorDialog.nodeCreateTitle": {
+    "defaultMessage": "Create new node type",
+    "description": "Title of the dialog in which the researcher creates a node type. A node type is a kind of network member that the study records, such as a person or a place."
+  },
+  "protocolBuilder.entityEditorDialog.nodeEditTitle": {
+    "defaultMessage": "Edit this node type",
+    "description": "Title of the dialog in which the researcher edits an existing node type: its name, color, shape, icon and dynamic attributes. A node type is a kind of network member that the study records, such as a person or a place."
+  },
   "protocolBuilder.entityGroups.addsToEdgeType": {
     "defaultMessage": "The new dynamic attribute is added to the {type} edge type.",
     "description": "Second line of the row that creates a dynamic attribute, naming where it is created. type is the name of the edge type, such as “Friends”."
@@ -2621,11 +2637,11 @@
   },
   "protocolBuilder.entitySelect.edgeCreateLabel": {
     "defaultMessage": "Create new edge type",
-    "description": "Button that opens an editor for inventing a kind of relationship. Also the title of the dialog it opens. An edge type is a kind of relationship between two network members, such as a friendship."
+    "description": "Button that opens an editor for inventing a kind of relationship. An edge type is a kind of relationship between two network members, such as a friendship."
   },
   "protocolBuilder.entitySelect.edgeEditLabel": {
     "defaultMessage": "Edit this edge type",
-    "description": "Button that opens an editor for an existing kind of relationship, so its name or colour can be changed. Also the title of the dialog it opens."
+    "description": "Button that opens an editor for an existing kind of relationship, so its name or colour can be changed."
   },
   "protocolBuilder.entitySelect.edgeEmptyState": {
     "defaultMessage": "No edge types currently defined",
@@ -2689,11 +2705,11 @@
   },
   "protocolBuilder.entitySelect.nodeCreateLabel": {
     "defaultMessage": "Create new",
-    "description": "Button that opens an editor for inventing a kind of network member. Also the title of the dialog it opens. A node type is a kind of network member the study records, such as a person or a place."
+    "description": "Button that opens an editor for inventing a kind of network member. A node type is a kind of network member the study records, such as a person or a place."
   },
   "protocolBuilder.entitySelect.nodeEditLabel": {
     "defaultMessage": "Edit",
-    "description": "Button that opens an editor for an existing kind of network member, so its name, colour, shape or icon can be changed. Also the title of the dialog it opens."
+    "description": "Button that opens an editor for an existing kind of network member, so its name, colour, shape or icon can be changed."
   },
   "protocolBuilder.entitySelect.nodeEmptyState": {
     "defaultMessage": "No node types currently defined",
@@ -7728,7 +7744,7 @@
     "description": "Description of the quick-add section. \"Quick Add\" is the name of the button a participant uses."
   },
   "protocolBuilder.quickAdd.fieldHint": {
-    "defaultMessage": "This attribute is where the value entered by the participant is stored. If you use an attribute containing 'name' here, it will automatically be used to label the node when using the default labelling behaviour.",
+    "defaultMessage": "This attribute is where the value entered by the participant is stored. If you use an attribute containing 'name' here, it will automatically be used to label the node when using the default labeling behavior.",
     "description": "Guidance under the quick-add attribute control. \"Quick Add\" is the name of the button a participant uses, \"Interviewer\" is the name of the app that runs an interview, and the quoted attribute name is a protocol identifier: none of the three is translated."
   },
   "protocolBuilder.quickAdd.fieldLabel": {
@@ -9104,7 +9120,7 @@
     "description": "Refusal shown against the checkboxes when roster search is switched on and nothing is checked, which would find nobody whatever the participant types."
   },
   "protocolBuilder.searchOptions.title": {
-    "defaultMessage": "Search behaviour",
+    "defaultMessage": "Search behavior",
     "description": "Heading of the section letting a participant find someone in a roster by typing. A roster is a list of people imported from a data file."
   },
   "protocolBuilder.searchOptions.toleranceClose": {
@@ -9416,7 +9432,7 @@
     "description": "Label of the list of attributes offered to the participant as ways to reorder the roster."
   },
   "protocolBuilder.sortOptions.title": {
-    "defaultMessage": "Sort behaviour",
+    "defaultMessage": "Sort behavior",
     "description": "Heading of the section deciding the order a roster’s people appear in and what a participant may reorder them by. A roster is a list of people imported from a data file."
   },
   "protocolBuilder.sortOptions.waitingDescription": {
@@ -10017,7 +10033,7 @@
   },
   "protocolBuilder.variableValidation.patternErrorHint": {
     "defaultMessage": "Shown to the participant when the answer does not match the expression.",
-    "description": "Guidance under the error message of the \"Text pattern\" validation rule."
+    "description": "Guidance under the error message of the \"Must match a regular expression\" validation rule."
   },
   "protocolBuilder.variableValidation.patternErrorLabel": {
     "defaultMessage": "Error message",
@@ -10025,7 +10041,7 @@
   },
   "protocolBuilder.variableValidation.patternHintHint": {
     "defaultMessage": "Tells the participant what kind of answer is expected. It is shown with the other validation hints.",
-    "description": "Guidance under the hint of the \"Text pattern\" validation rule. Validation hints are shown under a question before the participant answers."
+    "description": "Guidance under the hint of the \"Must match a regular expression\" validation rule. Validation hints are shown under a question before the participant answers."
   },
   "protocolBuilder.variableValidation.patternHintLabel": {
     "defaultMessage": "Hint",
@@ -10041,11 +10057,11 @@
   },
   "protocolBuilder.variableValidation.patternRegexHint": {
     "defaultMessage": "The answer must contain a match for this expression. To match the whole answer, start the expression with ^ and end it with $.",
-    "description": "Guidance under the regular expression of the \"Text pattern\" validation rule. ^ and $ are regular expression characters and are not translated."
+    "description": "Guidance under the regular expression of the \"Must match a regular expression\" validation rule. ^ and $ are regular expression characters and are not translated."
   },
   "protocolBuilder.variableValidation.patternRegexLabel": {
     "defaultMessage": "Regular expression",
-    "description": "Label of the box in which the researcher writes the regular expression that a text answer must match, under the \"Text pattern\" validation rule."
+    "description": "Label of the box in which the researcher writes the regular expression that a text answer must match, under the \"Must match a regular expression\" validation rule."
   },
   "protocolBuilder.variableValidation.ruleFloor": {
     "defaultMessage": "{rule} must be at least {floor, number}",
@@ -10076,8 +10092,8 @@
     "description": "Stands in for an attribute’s name inside a refusal about it, while the attribute is still being drafted and has not been named. Spliced mid-sentence into the repair guidance for a contradiction between rules, so it is lower case."
   },
   "protocolBuilder.variableValidation.uniqueValueCount": {
-    "defaultMessage": "{uniqueValueCount, plural, one {This attribute has only # possible value. While ‘Unique value’ is checked, the preview cannot generate example data if more than # node or edge could have an answer.} other {This attribute has only # possible values. While ‘Unique value’ is checked, the preview cannot generate example data if more than # nodes or edges could have an answer.}}",
-    "description": "Shown beneath the \"Unique value\" rule when the attribute offers so few answers that not every node or edge could have a different one. ‘Unique value’ is the label of that rule’s checkbox. The preview is the preview of the stage in Architect, and example data is the network that it generates. uniqueValueCount is how many distinct answers the attribute offers."
+    "defaultMessage": "{uniqueValueCount, plural, one {This attribute has only # possible value. While ‘Must be unique’ is checked, the preview cannot generate example data if more than # node or edge could have an answer.} other {This attribute has only # possible values. While ‘Must be unique’ is checked, the preview cannot generate example data if more than # nodes or edges could have an answer.}}",
+    "description": "Shown beneath the \"Must be unique\" rule when the attribute offers so few answers that not every node or edge could have a different one. ‘Must be unique’ is the label of that rule’s checkbox. The preview is the preview of the stage in Architect, and example data is the network that it generates. uniqueValueCount is how many distinct answers the attribute offers."
   },
   "protocolBuilder.variableValidation.unvalidatedElsewhere": {
     "defaultMessage": "\"{variableName}\" is written without validation by another stage, so it cannot be used as a form field",

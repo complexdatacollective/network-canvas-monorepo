@@ -442,7 +442,7 @@ export const SettingsFromTheKeyboard: Story = {
   play: async ({ canvasElement }) => {
     const { block, media } = await drawnBlock(canvasElement);
     const text = within(canvasElement).getByRole('textbox', {
-      name: /^Rich Text/,
+      name: /^Create or edit content/,
     });
     // Selected with a click on the picture, which leaves focus in the text.
     const { left, top, width, height } = media.getBoundingClientRect();
@@ -773,7 +773,9 @@ export const ReplacingThePicture: Story = {
     await expect(block).toHaveAttribute('data-selected');
     await waitFor(() =>
       expect(
-        within(canvasElement).getByRole('textbox', { name: /^Rich Text/ }),
+        within(canvasElement).getByRole('textbox', {
+          name: /^Create or edit content/,
+        }),
       ).toHaveFocus(),
     );
     await within(block).findByRole('button', { name: 'Image settings' });
@@ -915,7 +917,7 @@ export const ResizedByDragging: Story = {
 
     // One undo, in the text, takes it back.
     const text = within(canvasElement).getByRole('textbox', {
-      name: /^Rich Text/,
+      name: /^Create or edit content/,
     });
     await expect(text).toHaveFocus();
     await userEvent.keyboard(withMod('z'));

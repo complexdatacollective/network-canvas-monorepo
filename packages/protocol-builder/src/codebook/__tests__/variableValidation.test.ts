@@ -201,7 +201,7 @@ describe('rules added to schema 9', () => {
     });
   });
 
-  it('treats Email address as a rule that takes no value', () => {
+  it('treats the email rule as a rule that takes no value', () => {
     expect(parseForRule('email', '')).toBe(true);
     expect(isRuleValueComplete('email', true)).toBe(true);
   });
@@ -226,7 +226,7 @@ describe('rules added to schema 9', () => {
     expect(
       readMessage(incompleteRuleIssue({ pattern: { regex: 'a' } }) ?? ''),
     ).toBe(
-      'Enter the regular expression, the hint and the error message for "Text pattern", or uncheck the rule.',
+      'Enter the regular expression, the hint and the error message for "Must match a regular expression", or uncheck the rule.',
     );
   });
 

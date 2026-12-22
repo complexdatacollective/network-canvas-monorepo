@@ -610,7 +610,7 @@ export const Participant: Story = {
     // paragraph's own text is matched from its start.
     await expect(
       canvas.getByText(
-        /^Values that the participant has, which the text of any stage can show\. Each value is shown in the same way in every sentence that includes it, so use a dynamic attribute for a value such as a name or a short phrase, not for wording that must fit the grammar of one sentence\./,
+        /^These special attributes act as placeholders for values that are dynamically recalculated as interview data changes\. They can contain conditional logic, and use functions as well as other attributes to show a value based on any conditions you define\./,
       ),
     ).toBeVisible();
     await expect(

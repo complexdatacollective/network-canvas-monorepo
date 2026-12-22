@@ -147,7 +147,7 @@ async function renameInformation(
     sectionId: INFORMATION,
     document: Redacted.make({
       ...Redacted.value(held.document),
-      label: { 'en-US': label },
+      label,
     }),
     revision: held.revision,
   });
@@ -160,7 +160,7 @@ const RACES: readonly Race[] = [
     cause: (host) => renameInformation(host, 'Renamed by Grace'),
     event: `revision:${INFORMATION}`,
     cached: (cache) => labelOf(cache, INFORMATION),
-    newer: { 'en-US': 'Renamed by Grace' },
+    newer: 'Renamed by Grace',
   },
   {
     name: 'the deletion of the section being read',
@@ -286,9 +286,7 @@ describe('an event arriving around an answer that is still in flight', () => {
     // Past the channel's first reconnect delay.
     await new Promise((resolve) => setTimeout(resolve, 300));
 
-    expect(labelOf(cache, INFORMATION)).toEqual({
-      'en-US': 'While the stream was down',
-    });
+    expect(labelOf(cache, INFORMATION)).toBe('While the stream was down');
     expect(revisions()).toBe(2);
   });
 });

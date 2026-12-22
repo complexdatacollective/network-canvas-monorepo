@@ -172,7 +172,7 @@ const newStage = (type: (typeof STAGE_TYPES)[number]) => ({
   ...newStageFields(type, ENGLISH),
   type,
   id: testId('stage-1'),
-  label: { en: 'A new stage' },
+  label: 'A new stage',
 });
 
 /** The top-level properties the schema refuses, in a stable order. */

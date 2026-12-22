@@ -133,7 +133,7 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(before.document),
-        label: { 'en-US': 'Renamed without the lock' },
+        label: 'Renamed without the lock',
       }),
       revision: before.revision,
     });
@@ -211,7 +211,7 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Written before anyone watched' },
+        label: 'Written before anyone watched',
       }),
       revision: held.revision,
     });
@@ -240,7 +240,7 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
       revision?.type === 'revision' &&
         revision.document !== undefined &&
         Redacted.value(revision.document).label,
-    ).toEqual({ 'en-US': 'Written before anyone watched' });
+    ).toBe('Written before anyone watched');
   });
 
   it('removes a stage and its place in the stage order in one revision', async () => {

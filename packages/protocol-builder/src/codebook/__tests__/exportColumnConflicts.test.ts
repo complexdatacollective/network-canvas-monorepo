@@ -823,15 +823,21 @@ describe('the label of a new node type', () => {
     expect(document.functions).toEqual({ ...draft.functions, [own]: use });
   });
 
-  it('keeps a label the draft brings', () => {
+  it('keeps another label the draft brings, and adds no definitions to it', () => {
     const label = { en: '**Someone**' };
     const document = documentForNewEntity({
       subject: NODE,
-      draft: { ...draft, label },
+      draft: {
+        name: draft.name,
+        color: draft.color,
+        shape: draft.shape,
+        label,
+      },
     });
 
     expect(document.label).toEqual(label);
     expect(document).not.toHaveProperty('conditions');
+    expect(document).not.toHaveProperty('functions');
   });
 
   it('gives the participant no label', () => {

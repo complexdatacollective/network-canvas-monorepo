@@ -101,7 +101,7 @@ export const CreateAndInsert: Story = {
     await userEvent.click(submit);
     await expect(
       await dialog.findByText(
-        'The name “Label” is reserved for the label that every node type has. Choose another name.',
+        'The name “label” is reserved for the label that every node type has. Choose another name.',
       ),
     ).toBeVisible();
 

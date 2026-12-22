@@ -136,7 +136,7 @@ export const CategoricalLikeTheMockup: Story = {
     const canvas = within(canvasElement);
 
     await expect(
-      canvas.getByRole('checkbox', { name: 'Required answer' }),
+      canvas.getByRole('checkbox', { name: 'Required' }),
     ).toBeChecked();
     const maximum = canvas.getByRole('spinbutton', {
       name: 'Maximum selection',
@@ -239,7 +239,9 @@ export const NoCandidate: Story = {
       ),
     ).toBeVisible();
     await expect(
-      canvas.queryByRole('checkbox', { name: 'Same as another attribute' }),
+      canvas.queryByRole('checkbox', {
+        name: 'Must have the same value as another attribute',
+      }),
     ).toBeNull();
     const minimum = canvas.getByRole('spinbutton', {
       name: 'Minimum text length',
@@ -252,7 +254,7 @@ export const NoCandidate: Story = {
 };
 
 /**
- * A text attribute's Email address and Text pattern rules. A pattern asks for
+ * A text attribute's email and regular expression rules. A pattern asks for
  * its regular expression and the two sentences the participant reads.
  */
 export const TextPatternAndEmail: Story = {
@@ -272,13 +274,13 @@ export const TextPatternAndEmail: Story = {
     const canvas = within(canvasElement);
 
     await expect(
-      canvas.getByRole('checkbox', { name: 'Email address' }),
+      canvas.getByRole('checkbox', { name: 'Must be a valid email address' }),
     ).toBeChecked();
     await expect(
       canvas.getByRole('textbox', { name: 'Regular expression' }),
     ).toHaveValue('^[A-Z]{2}[0-9]{4}$');
     await userEvent.click(
-      canvas.getByRole('checkbox', { name: 'Text pattern' }),
+      canvas.getByRole('checkbox', { name: 'Must match a regular expression' }),
     );
     await expect(
       canvas.queryByRole('textbox', { name: 'Regular expression' }),
