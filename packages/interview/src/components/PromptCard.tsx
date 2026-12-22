@@ -14,17 +14,13 @@ import {
 
 import { IconButton } from '@codaco/fresco-ui/Button';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
-import { reduced, springs } from '@codaco/fresco-ui/motion';
 import Pips from '@codaco/fresco-ui/Pips';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
+import { morphContents, morphTransition, OPEN_RADIUS } from './morph';
 import Prompts from './Prompts';
 import { usePrompts } from './Prompts/usePrompts';
-
-// The interview theme's `rounded` radius, as a number, so the corners can be
-// animated to the round button's.
-const OPEN_RADIUS = 32;
 
 // How far, in pixels, a press on the card may move and still be a press.
 const DRAG_THRESHOLD = 5;
@@ -92,7 +88,7 @@ export default function PromptCard({
   const [minimised, setMinimised] = useState(false);
   const contentId = useId();
   const reduceMotion = usePrefersReducedMotion();
-  const morph = reduced(springs.heavy, reduceMotion);
+  const morph = morphTransition(reduceMotion);
 
   // The round button's size, measured from an element with its size class,
   // because the interview's sizes scale with its text.
@@ -151,30 +147,6 @@ export default function PromptCard({
       pendingFocusRef.current = null;
       element.focus();
     };
-  // The old contents fade as the surface starts to change shape, staying in
-  // its layout meanwhile, so it changes from their size. The prompt appears
-  // while the card grows, which uncovers it; the round button's icon waits
-  // until the card has nearly shrunk to its size. The surface's size is set as
-  // it animates, so neither reflows. The states are named, not targets,
-  // because the prompt's own fading containers follow their parent's named
-  // states.
-  const appear = (delay: number) => ({
-    variants: {
-      initial: { opacity: 0 },
-      animate: {
-        opacity: 1,
-        transition: reduced({ duration: 0.15, delay }, reduceMotion),
-      },
-      exit: {
-        opacity: 0,
-        transition: reduced({ duration: 0.12 }, reduceMotion),
-      },
-    },
-    initial: 'initial',
-    animate: 'animate',
-    exit: 'exit',
-  });
-
   return (
     // The area the card can be dragged around in. It ends above the bottom row
     // of controls, which is drawn over the stage and would hide the round
@@ -236,7 +208,7 @@ export default function PromptCard({
             <motion.div
               key="minimised"
               className="absolute inset-0 flex items-center justify-center"
-              {...appear(0.2)}
+              {...morphContents('minimised', reduceMotion)}
             >
               <IconButton
                 variant="text"
@@ -264,7 +236,7 @@ export default function PromptCard({
                 'flex w-max max-w-[min(var(--container-sm),100cqw)] shrink-0 flex-col items-center gap-4 px-6 pb-4',
                 minimisable ? 'pt-2' : 'pt-4',
               )}
-              {...appear(0.05)}
+              {...morphContents('open', reduceMotion)}
             >
               <div className="flex w-full flex-col">
                 <div className="flex w-full items-start gap-2">
