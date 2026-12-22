@@ -4,6 +4,7 @@ import { Select } from '@base-ui/react/select';
 import { Check, ChevronDown } from 'lucide-react';
 import {
   type ComponentPropsWithoutRef,
+  type ReactElement,
   type ReactNode,
   useId,
   useState,
@@ -46,6 +47,14 @@ type SelectProps = FieldValueProps<string | number> &
     'className'?: string;
     /** Names the trigger as where a refused save sends focus (`focusFirstError`). */
     'data-field-focus-target'?: string;
+    /**
+     * A button that opens the list in place of the select's own box, such as
+     * one drawn over a picture of what is chosen. It draws and names what is
+     * chosen itself: `placeholder`, `size` and `className` are for the box.
+     */
+    'trigger'?: ReactElement;
+    /** Where focus goes as the list closes; to the trigger by default. */
+    'finalFocus'?: ComponentPropsWithoutRef<typeof Select.Popup>['finalFocus'];
   } & Omit<
     ComponentPropsWithoutRef<typeof Select.Root>,
     | 'onValueChange'
@@ -85,6 +94,23 @@ function OptionGlyph({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
+/** The select's own box, or the button that opens the list in its place. */
+function SelectTrigger({
+  trigger,
+  className,
+  children,
+  ...props
+}: ComponentPropsWithoutRef<typeof Select.Trigger> &
+  Readonly<{ trigger: ReactElement | undefined }>) {
+  return trigger === undefined ? (
+    <Select.Trigger {...props} className={className}>
+      {children}
+    </Select.Trigger>
+  ) : (
+    <Select.Trigger {...props} render={trigger} />
+  );
+}
+
 function SelectField(props: SelectProps) {
   const {
     options,
@@ -107,6 +133,8 @@ function SelectField(props: SelectProps) {
     'aria-disabled': ariaDisabled,
     'aria-readonly': ariaReadOnly,
     'data-field-focus-target': focusTarget,
+    trigger,
+    finalFocus,
     ...rest
   } = props;
 
@@ -266,7 +294,8 @@ function SelectField(props: SelectProps) {
       readOnly={readOnly}
       name={name}
     >
-      <Select.Trigger
+      <SelectTrigger
+        trigger={trigger}
         id={id}
         onBlur={onBlur}
         onFocus={onFocus}
@@ -329,7 +358,7 @@ function SelectField(props: SelectProps) {
         <Select.Icon className="shrink-0">
           <ChevronDown className="h-[1.2em] w-[1.2em]" />
         </Select.Icon>
-      </Select.Trigger>
+      </SelectTrigger>
       <Select.Portal
         ref={setPortalNode}
         container={portalContainer ?? undefined}
@@ -344,6 +373,7 @@ function SelectField(props: SelectProps) {
           align="start"
         >
           <Select.Popup
+            finalFocus={finalFocus}
             className={selectPopupVariants({
               width: hasDescriptions ? 'trigger' : 'content',
             })}
