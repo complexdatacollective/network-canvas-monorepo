@@ -23,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from '@codaco/fresco-ui/Table';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   columnCanBeStoredIn,
   type Variable,
@@ -455,20 +456,20 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
             })}
           </p>
           {/*
-            The widths of the header's cells are the widths of the columns
-            (table-fixed): a long heading, value or attribute name never
-            widens its column.
+            The first column is as wide as the longest heading of the file, up
+            to a limit, and the last as its Type controls, so the attributes
+            take the rest.
           */}
-          <Table className="min-w-lg table-fixed">
+          <Table className="min-w-lg">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-1/3 pe-3">
+                <TableHead className="pe-3">
                   {intl.formatMessage(columnMappingMessages.headingColumn)}
                 </TableHead>
-                <TableHead id={attributeColumnId} className="w-auto px-3">
+                <TableHead id={attributeColumnId} className="w-full px-3">
                   {intl.formatMessage(columnMappingMessages.attributeColumn)}
                 </TableHead>
-                <TableHead id={typeColumnId} className="ps-3 last:w-44">
+                <TableHead id={typeColumnId} className="ps-3 last:w-0">
                   {intl.formatMessage(columnMappingMessages.typeColumn)}
                 </TableHead>
               </TableRow>
@@ -519,7 +520,8 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
  * The cell that names a column: its heading (`id`, which names the row's
  * controls), and below it either the first two values of the column, so that
  * the researcher can tell what it contains, or what is wrong with the column
- * (`problem`). Values that do not fit on the line end with an ellipsis.
+ * (`problem`). The heading decides the width of the cell, and values that do
+ * not fit in it end with an ellipsis.
  */
 function HeadingCell({
   id,
@@ -536,35 +538,37 @@ function HeadingCell({
   const shown = sampleValues.slice(0, SHOWN_SAMPLE_COUNT);
   return (
     <TableCell className="py-3 pe-3 whitespace-normal">
-      <span
-        id={id}
-        className="font-monospace text-match-parent block wrap-anywhere"
-        dir="auto"
-      >
-        {heading}
-      </span>
-      {shown.length > 0 && (
+      <div className="w-max max-w-56 min-w-36">
         <span
-          data-column-samples
-          className="text-match-parent block truncate text-sm text-current/70"
+          id={id}
+          className="font-monospace text-match-parent block wrap-anywhere"
           dir="auto"
         >
-          {intl.formatList(
-            sampleValues.length > shown.length ? [...shown, '…'] : shown,
-            { type: 'unit', style: 'short' },
-          )}
+          {heading}
         </span>
-      )}
-      {problem !== undefined && (
-        <Badge
-          tone="destructive"
-          appearance="outline"
-          size="sm"
-          className="mt-1"
-        >
-          {problem}
-        </Badge>
-      )}
+        {shown.length > 0 && (
+          <span
+            data-column-samples
+            className="text-match-parent block w-0 min-w-full truncate text-sm text-current/70"
+            dir="auto"
+          >
+            {intl.formatList(
+              sampleValues.length > shown.length ? [...shown, '…'] : shown,
+              { type: 'unit', style: 'short' },
+            )}
+          </span>
+        )}
+        {problem !== undefined && (
+          <Badge
+            tone="destructive"
+            appearance="outline"
+            size="sm"
+            className="mt-1"
+          >
+            {problem}
+          </Badge>
+        )}
+      </div>
     </TableCell>
   );
 }
@@ -687,63 +691,67 @@ function ColumnRow({
         sampleValues={column.sampleValues}
       />
       <TableCell className="px-3 py-3 whitespace-normal">
-        <ColumnAttributeSelect
-          column={column}
-          target={target}
-          variables={variables}
-          groupLabel={groupLabel}
-          use={use}
-          offerCreate={subject !== undefined && !nameTaken}
-          disabled={locked || busy}
-          labelledBy={`${labelledBy} ${headingId}`}
-          {...(unstorable === undefined
-            ? {}
-            : { describedBy: unstorableId, focusTarget: invalid })}
-          onChoose={(next) => {
-            void choose(next);
-          }}
-        />
-        {unstorable !== undefined && (
-          <p id={unstorableId} className="text-destructive-ink mt-2 text-sm">
-            {unstorable}
-          </p>
-        )}
-        {refusal !== undefined && (
-          <p className="text-destructive-ink mt-2 text-sm" role="alert">
-            {refusal}
-          </p>
-        )}
-      </TableCell>
-      <TableCell className="py-3 ps-3 whitespace-normal">
-        {typeCanChange && held !== undefined ? (
-          <SelectField
-            aria-labelledby={`${typeLabelledBy} ${headingId}`}
-            size="sm"
-            value={held.type}
+        {/* A long attribute name is cut short; it never widens the table. */}
+        <div className="w-0 min-w-full">
+          <ColumnAttributeSelect
+            column={column}
+            target={target}
+            variables={variables}
+            groupLabel={groupLabel}
+            use={use}
+            offerCreate={subject !== undefined && !nameTaken}
             disabled={locked || busy}
-            options={COLUMN_ATTRIBUTE_TYPES.map((type) => {
-              const label = variableTypeLabel(type);
-              return {
-                value: type,
-                label: label === undefined ? type : intl.formatMessage(label),
-              };
-            })}
-            onChange={(next) => {
-              const type = COLUMN_ATTRIBUTE_TYPES.find(
-                (candidate) => candidate === next,
-              );
-              if (type !== undefined && type !== held.type) {
-                void changeType(type);
-              }
+            labelledBy={`${labelledBy} ${headingId}`}
+            {...(unstorable === undefined
+              ? {}
+              : { describedBy: unstorableId, focusTarget: invalid })}
+            onChoose={(next) => {
+              void choose(next);
             }}
           />
-        ) : (
-          typeMessage !== undefined && (
-            <span className="text-sm text-current/70">
-              {intl.formatMessage(typeMessage)}
-            </span>
-          )
-        )}
+          {unstorable !== undefined && (
+            <p id={unstorableId} className="text-destructive-ink mt-2 text-sm">
+              {unstorable}
+            </p>
+          )}
+          {refusal !== undefined && (
+            <p className="text-destructive-ink mt-2 text-sm" role="alert">
+              {refusal}
+            </p>
+          )}
+        </div>
+      </TableCell>
+      <TableCell className="py-3 ps-3 whitespace-normal last:w-0">
+        <div className="w-36">
+          {typeCanChange && held !== undefined ? (
+            <SelectField
+              aria-labelledby={`${typeLabelledBy} ${headingId}`}
+              value={held.type}
+              disabled={locked || busy}
+              options={COLUMN_ATTRIBUTE_TYPES.map((type) => {
+                const label = variableTypeLabel(type);
+                return {
+                  value: type,
+                  label: label === undefined ? type : intl.formatMessage(label),
+                };
+              })}
+              onChange={(next) => {
+                const type = COLUMN_ATTRIBUTE_TYPES.find(
+                  (candidate) => candidate === next,
+                );
+                if (type !== undefined && type !== held.type) {
+                  void changeType(type);
+                }
+              }}
+            />
+          ) : (
+            typeMessage !== undefined && (
+              <span className="text-sm text-current/70">
+                {intl.formatMessage(typeMessage)}
+              </span>
+            )
+          )}
+        </div>
       </TableCell>
     </TableRow>
   );
@@ -785,7 +793,7 @@ function MissingColumnRow({
           <VariablePill
             name={targetName(target) ?? target.variable}
             {...(held === undefined ? { missing: true } : { kind: held.type })}
-            size="sm"
+            size="md"
           />
           {!locked && (
             <Button
@@ -969,15 +977,16 @@ function ColumnAttributeSelect({
         aria-describedby={describedBy}
         {...(focusTarget ? { 'data-field-focus-target': true } : {})}
         className={comboboxTriggerVariants({
-          className: 'w-full',
-          size: 'sm',
+          // The pill sits against the start of the control, as in the
+          // attribute picker (`VariablePickerField`).
+          className: cx('w-full', target !== undefined && 'ps-1.5'),
           state: getInputState({ disabled }),
         })}
       >
-        <Select.Value className="min-w-0 flex-1 truncate text-start">
+        <Select.Value className="flex min-w-0 flex-1 items-center text-start">
           {() =>
             target === undefined ? (
-              <span className="text-input-contrast/70 italic">
+              <span className="text-input-contrast/70 truncate italic">
                 {intl.formatMessage(columnMappingMessages.notMapped)}
               </span>
             ) : (
@@ -986,7 +995,7 @@ function ColumnAttributeSelect({
                 {...(held === undefined
                   ? { missing: true }
                   : { kind: held.type })}
-                size="sm"
+                size="md"
               />
             )
           }
