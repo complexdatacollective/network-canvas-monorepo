@@ -15,7 +15,11 @@ import {
 } from '@codaco/protocol-validation';
 
 import { nodeTypeColor } from '../attributeGroups.ts';
-import { variablePillFrameSpec, variablePillSpec } from '../VariablePill.tsx';
+import {
+  type VariablePillSize,
+  variablePillFrameSpec,
+  variablePillSpec,
+} from '../VariablePill.tsx';
 import type { FunctionParameterSource } from './editorEnvironment.ts';
 import {
   type FunctionValueNames,
@@ -128,6 +132,7 @@ export function useFunctionSlots({
   stored,
   refusesFor,
   note,
+  size = 'inline',
 }: Readonly<{
   /** What the parameters can choose from. */
   source: FunctionParameterSource;
@@ -137,6 +142,8 @@ export function useFunctionSlots({
   refusesFor?: (rootId: string) => (name: string) => boolean;
   /** Said while a slot has the keyboard and nothing is wrong with it. */
   note?: string;
+  /** The size of the pill: `inline` in a line of text. */
+  size?: VariablePillSize;
 }>) {
   const intl = useAppIntl();
   const { naming, codebook } = source;
@@ -173,7 +180,7 @@ export function useFunctionSlots({
       const use = pill?.data.uses[pill.rootId];
       return use === undefined || functionParameters(use.function).length === 0
         ? undefined
-        : variablePillFrameSpec({ kind: 'function', size: 'inline' });
+        : variablePillFrameSpec({ kind: 'function', size });
     },
     parts: (name, data) => {
       const pill = functionPillOf(name, data);

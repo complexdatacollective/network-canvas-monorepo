@@ -89,6 +89,7 @@ export default function FunctionRuleField({
   const { slots, textOf, controlsFor, menuOpen } = useFunctionSlots({
     source: { ...source, readsDynamicAttributes: false },
     stored: source.functions,
+    size: 'md',
   });
   const editable =
     readOnly !== true && disabled !== true && source.add !== undefined;
@@ -118,32 +119,29 @@ export default function FunctionRuleField({
         // the pill is then drawn again.
         onFocus={() => setJustChosen(undefined)}
       >
-        {/* The pill's size follows the text round it: here, a field's. */}
-        <span className="text-lg">
-          {hasSlots ? (
-            <InlineValueControl
-              // Another function is another control, with slots of its own.
-              key={value.id}
-              valueId={name}
-              data={data}
-              slots={slots}
-              onChange={(next) => {
-                const changed = functionPillDataOf(next);
-                if (changed !== undefined) {
-                  onChange?.({ id: value.id, uses: changed.uses });
-                }
-              }}
-              entersOnMount={justChosen === value.id}
-            />
-          ) : (
-            <VariablePill
-              name={textOf({ rootId: value.id, data })}
-              kind="function"
-              size="inline"
-              describeKind
-            />
-          )}
-        </span>
+        {hasSlots ? (
+          <InlineValueControl
+            // Another function is another control, with slots of its own.
+            key={value.id}
+            valueId={name}
+            data={data}
+            slots={slots}
+            onChange={(next) => {
+              const changed = functionPillDataOf(next);
+              if (changed !== undefined) {
+                onChange?.({ id: value.id, uses: changed.uses });
+              }
+            }}
+            entersOnMount={justChosen === value.id}
+          />
+        ) : (
+          <VariablePill
+            name={textOf({ rootId: value.id, data })}
+            kind="function"
+            size="md"
+            describeKind
+          />
+        )}
         {editable && (
           <Button
             type="button"
