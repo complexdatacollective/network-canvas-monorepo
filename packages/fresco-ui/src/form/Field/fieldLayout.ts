@@ -9,6 +9,11 @@ import { cx } from '../../utils/cva';
  * - `'half'`: the label and the control take half each. For a control that
  *   fills the width it is given, such as a text box, a list of options or a
  *   scale, which would otherwise be drawn with almost no width.
+ *
+ * Halves are side by side in a much narrower field than a label and a control
+ * with a width of its own, since neither can squeeze the other: a form in a
+ * side panel (a Family Pedigree's, whose fields are about 24em wide) has room
+ * for them.
  */
 export type InlineControlWidth = 'content' | 'half';
 
@@ -43,12 +48,18 @@ export function fieldLayoutClasses({
   return {
     container: cx(inline && '@container', 'flex flex-col'),
     row: cx(
-      inline && '@min-md:flex-row @min-md:justify-between @min-md:gap-4',
+      inline &&
+        (halves
+          ? '@min-2xs:flex-row @min-2xs:justify-between @min-2xs:gap-4'
+          : '@min-md:flex-row @min-md:justify-between @min-md:gap-4'),
       'flex flex-col',
     ),
     // An inline field's label is spaced from the control only while the two
     // are stacked.
-    label: cx(inline && 'min-w-0 @max-md:mb-2', halves && '@min-md:flex-1'),
-    control: cx(inline && (halves ? 'min-w-0 @min-md:flex-1' : 'shrink-0')),
+    label: cx(
+      inline && 'min-w-0',
+      inline && (halves ? '@max-2xs:mb-2 @min-2xs:flex-1' : '@max-md:mb-2'),
+    ),
+    control: cx(inline && (halves ? 'min-w-0 @min-2xs:flex-1' : 'shrink-0')),
   };
 }

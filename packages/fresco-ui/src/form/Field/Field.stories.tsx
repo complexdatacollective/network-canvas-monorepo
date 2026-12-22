@@ -301,6 +301,55 @@ export const WithHint: Story = {
   },
 };
 
+/** The width of the questions in an interview's side panel, in pixels. */
+const SIDE_PANEL_FIELD_WIDTH = 388;
+
+/**
+ * An `inline` field whose label and control take half the width each stays
+ * side by side in an interview's side panel (a Family Pedigree's form), at the
+ * interview's largest base text size as well as its usual one, and has its
+ * label above its control only in a much narrower place.
+ */
+export const HalvesInASidePanel: Story = {
+  render: () => (
+    <div className="flex flex-col gap-8">
+      {[
+        { name: 'usual-text', width: SIDE_PANEL_FIELD_WIDTH, fontSize: 16 },
+        { name: 'large-text', width: SIDE_PANEL_FIELD_WIDTH, fontSize: 20 },
+        { name: 'narrow', width: 240, fontSize: 16 },
+      ].map(({ name, width, fontSize }) => (
+        <div key={name} data-testid={name} style={{ width, fontSize }}>
+          <UnconnectedField
+            name={name}
+            label="How often do you see each other?"
+            inline
+            inlineControlWidth="half"
+            component={InputField}
+            value=""
+            onChange={action('changed')}
+          />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const isBeside = (name: string) => {
+      const field = canvas.getByTestId(name);
+      const label = field.querySelector('label');
+      if (label === null) throw new Error('Expected the field to have a label');
+      const control = within(field).getByRole('textbox');
+      return (
+        control.getBoundingClientRect().top <
+        label.getBoundingClientRect().bottom
+      );
+    };
+    await expect(isBeside('usual-text')).toBe(true);
+    await expect(isBeside('large-text')).toBe(true);
+    await expect(isBeside('narrow')).toBe(false);
+  },
+};
+
 /**
  * Demonstrates `labelHidden`. When a surrounding heading already names the
  * field, the visible label is redundant — but removing it outright would

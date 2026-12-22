@@ -318,7 +318,7 @@ describe('a field whose question is beside its answer', () => {
   // lays nothing out, so the layout is read from the classes that place the
   // question beside the answer where the field is wide enough.
   const besideRow = (block: HTMLElement) =>
-    block.querySelector<HTMLElement>('[class*="@min-md:flex-row"]');
+    block.querySelector<HTMLElement>('[class*="@min-2xs:flex-row"]');
 
   it('is drawn with its question beside its control, and its validation hints under the question', async () => {
     const harness = renderStageEditor({
