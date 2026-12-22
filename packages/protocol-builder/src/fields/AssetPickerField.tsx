@@ -334,12 +334,12 @@ export default function AssetPickerField({
 
   const showPicker = !usesInterviewNetwork || askedForResource;
 
-  // The one way to choose another resource, under the card.
+  // The one way to choose another resource, under the box that shows the
+  // chosen one, as the buttons of the node type picker and of a list are.
   const browseButton = (
     <Button
       type="button"
       color="primary"
-      className="self-start"
       icon={<Plus aria-hidden="true" />}
       disabled={!canBrowse}
       onClick={() => setBrowserOpen(true)}
@@ -418,118 +418,123 @@ export default function AssetPickerField({
       {showPicker && (
         <div
           className={cx(
-            pickerChromeVariants({
-              state: getInputState({
-                disabled,
-                readOnly,
-                'aria-invalid': ariaInvalid,
-              }),
-            }),
-            'flex w-full min-w-0 flex-col items-start overflow-visible whitespace-normal',
+            'flex w-full flex-col items-start gap-4',
             // Spaced from the choice of source above it; with no such
             // choice, it is the field's control, under its label.
             canUseExisting && 'mt-3',
           )}
         >
-          {selectedId === undefined && (
-            <Paragraph margin="none" emphasis="muted">
-              {intl.formatMessage(messages.noSelection)}
-            </Paragraph>
-          )}
-
-          {failure !== undefined && (
-            <ResourceFailureNotice
-              failure={failure}
-              onRetry={retry}
-              retryLabel={intl.formatMessage(messages.retryInspection)}
-              busy={busy}
-            />
-          )}
-
-          {/* The reference outlives the resource, so the way off it has to
-              outlive the resource too: the card below describes a resource
-              there is none of here, and it is not drawn at all. */}
-          {canRemove &&
-            selectedId !== undefined &&
-            inspection === undefined &&
-            failure !== undefined && (
-              <div className="flex flex-col items-start gap-2">
-                <Paragraph margin="none" emphasis="muted">
-                  {intl.formatMessage(messages.unresolvedReference)}
-                </Paragraph>
-                <Button
-                  type="button"
-                  color="destructive"
-                  size="sm"
-                  disabled={locked}
-                  onClick={handleRemove}
-                >
-                  {intl.formatMessage(messages.remove)}
-                </Button>
-              </div>
+          <div
+            className={cx(
+              pickerChromeVariants({
+                state: getInputState({
+                  disabled,
+                  readOnly,
+                  'aria-invalid': ariaInvalid,
+                }),
+              }),
+              'flex w-full min-w-0 flex-col items-start overflow-visible whitespace-normal',
+            )}
+          >
+            {selectedId === undefined && (
+              <Paragraph margin="none" emphasis="muted">
+                {intl.formatMessage(messages.noSelection)}
+              </Paragraph>
             )}
 
-          {inspection !== undefined && descriptor !== undefined && (
-            /*
+            {failure !== undefined && (
+              <ResourceFailureNotice
+                failure={failure}
+                onRetry={retry}
+                retryLabel={intl.formatMessage(messages.retryInspection)}
+                busy={busy}
+              />
+            )}
+
+            {/* The reference outlives the resource, so the way off it has to
+              outlive the resource too: the card below describes a resource
+              there is none of here, and it is not drawn at all. */}
+            {canRemove &&
+              selectedId !== undefined &&
+              inspection === undefined &&
+              failure !== undefined && (
+                <div className="flex flex-col items-start gap-2">
+                  <Paragraph margin="none" emphasis="muted">
+                    {intl.formatMessage(messages.unresolvedReference)}
+                  </Paragraph>
+                  <Button
+                    type="button"
+                    color="destructive"
+                    size="sm"
+                    disabled={locked}
+                    onClick={handleRemove}
+                  >
+                    {intl.formatMessage(messages.remove)}
+                  </Button>
+                </div>
+              )}
+
+            {inspection !== undefined && descriptor !== undefined && (
+              /*
                 Nothing on the card manages the resource: saving a copy and
                 deleting one are the resource library's own actions. The
                 exception is a file imported since this stage was opened,
                 which is not in the protocol yet and which this card is the
                 only place to undo.
               */
-            <ResourceCard
-              inspection={inspection}
-              previewShape={canvasBackgroundPreview ? 'canvas' : 'thumbnail'}
-              showPreview={showPreview}
-              {...(canRemove && descriptor.status === 'staged'
-                ? {
-                    actions: (
-                      <Button
-                        type="button"
-                        size="sm"
-                        color="destructive"
-                        disabled={locked || action.busy}
-                        onClick={handleDiscard}
-                      >
-                        {intl.formatMessage(messages.discard)}
-                      </Button>
-                    ),
-                  }
-                : {})}
-            />
-          )}
+              <ResourceCard
+                inspection={inspection}
+                previewShape={canvasBackgroundPreview ? 'canvas' : 'thumbnail'}
+                showPreview={showPreview}
+                {...(canRemove && descriptor.status === 'staged'
+                  ? {
+                      actions: (
+                        <Button
+                          type="button"
+                          size="sm"
+                          color="destructive"
+                          disabled={locked || action.busy}
+                          onClick={handleDiscard}
+                        >
+                          {intl.formatMessage(messages.discard)}
+                        </Button>
+                      ),
+                    }
+                  : {})}
+              />
+            )}
 
-          {refusal !== undefined && (
-            <div className="flex flex-col items-start gap-2">
-              <ResourceRefusal message={refusal} />
-              {/* Offered only when there is something to remove. A refusal can
+            {refusal !== undefined && (
+              <div className="flex flex-col items-start gap-2">
+                <ResourceRefusal message={refusal} />
+                {/* Offered only when there is something to remove. A refusal can
                   also reach a field that holds nothing — one that tried to
                   take a resource another field is discarding — and letting go
                   of a resource this field never had is not a way out of
                   anything. */}
-              {canRemove && selectedId !== undefined && (
-                <Button
-                  type="button"
-                  color="destructive"
-                  size="sm"
-                  disabled={locked}
-                  onClick={handleRemove}
-                >
-                  {intl.formatMessage(messages.remove)}
-                </Button>
-              )}
-            </div>
-          )}
+                {canRemove && selectedId !== undefined && (
+                  <Button
+                    type="button"
+                    color="destructive"
+                    size="sm"
+                    disabled={locked}
+                    onClick={handleRemove}
+                  >
+                    {intl.formatMessage(messages.remove)}
+                  </Button>
+                )}
+              </div>
+            )}
 
-          {action.failure !== undefined && (
-            <ResourceFailureNotice
-              failure={action.failure}
-              onRetry={action.retry}
-              retryLabel={intl.formatMessage(messages.retryAction)}
-              busy={action.busy}
-            />
-          )}
-
+            {action.failure !== undefined && (
+              <ResourceFailureNotice
+                failure={action.failure}
+                onRetry={action.retry}
+                retryLabel={intl.formatMessage(messages.retryAction)}
+                busy={action.busy}
+              />
+            )}
+          </div>
           {browseButton}
         </div>
       )}
