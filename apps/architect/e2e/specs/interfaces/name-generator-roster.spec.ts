@@ -64,7 +64,8 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
   // The "Data file columns" field of the same section maps each column of the
   // file to an attribute of the stage's node type. The new type has no
   // attributes, so nothing is matched by name: two columns get new attributes
-  // named after their headings, of the type chosen for each, and the third is left unmapped.
+  // named after their headings, each with a type chosen as it is created, and
+  // the third is left unmapped.
   const columns = architectPage.getByRole('region', {
     name: 'Roster configuration',
   });
@@ -72,12 +73,6 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
     ['name', 'Text'],
     ['age', 'Number'],
   ] as const) {
-    // The type comes first: the attribute list has only attributes of that
-    // type, and creates one of that type.
-    await columns.getByRole('combobox', { name: `Type ${heading}` }).click();
-    await architectPage
-      .getByRole('option', { name: type, exact: true })
-      .click();
     await columns
       .getByRole('combobox', { name: `Attribute ${heading}` })
       .click();
@@ -86,13 +81,17 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
         name: `Create a new attribute named “${heading}”`,
       })
       .click();
+    // The type is chosen in place of the list.
+    await columns
+      .getByRole('menuitem', { name: new RegExp(`^${type}`) })
+      .click();
     await expect(
       columns.getByRole('combobox', { name: `Attribute ${heading}` }),
     ).toHaveText(heading);
   }
   await expect(
     columns.getByRole('combobox', { name: 'Attribute nickname' }),
-  ).toHaveText('Select a type first');
+  ).toHaveText('Not mapped');
 
   // The same shared `prompts` list as the other two name generators —
   // accessible name "Prompt text", see name-generator.spec.ts.

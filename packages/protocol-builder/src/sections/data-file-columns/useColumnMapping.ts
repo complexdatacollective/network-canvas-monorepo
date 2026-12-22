@@ -11,7 +11,12 @@ import {
   type OptionColumnTarget,
   optionColumnTarget,
   type Variables,
+  type VariableType,
 } from '@codaco/protocol-validation';
+import {
+  CodebookNameSchema,
+  normalizeCodebookName,
+} from '@codaco/shared-consts';
 
 import { type CodebookSubject } from '../../codebook/editing.ts';
 import { useCreateCodebookVariable } from '../../codebook/useCodebookVariableEdits.ts';
@@ -24,6 +29,7 @@ import { useResourceInspection } from '../../resources/components/useResourceIns
 import type { DataFileColumn } from '../../resources/types.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useLatest } from '../../state/useLatest.ts';
+import type { FieldCodebookWrites } from '../form-document/fieldCodebookWrites.ts';
 
 /**
  * One column of a data file and the attribute that it is stored in, or the
@@ -61,7 +67,7 @@ const messages = defineMessages({
   valuesCannotBeStored: {
     id: 'protocolBuilder.columnMapping.valuesCannotBeStored',
     defaultMessage:
-      'Some columns are mapped to attributes that cannot store their values. Choose another type or attribute for each marked row, or leave the column unmapped.',
+      'Some columns are mapped to attributes that cannot store their values. Choose another attribute for each marked row, or leave the column unmapped.',
     description:
       'Refusal shown under the table that maps the columns of a data file to attributes, when a column is mapped to an attribute whose type cannot store some of the column’s values, for example a column of names mapped to a Number attribute. Each such row is marked in the table and says why.',
   },
@@ -524,23 +530,68 @@ export function useColumnMappingRule(
   );
 }
 
-/** The types that an attribute for a column can be given. */
-const COLUMN_ATTRIBUTE_TYPES = [
+/** The types that a new attribute for a column can have, if they can store it. */
+const NEW_ATTRIBUTE_TYPES = [
   'text',
   'number',
   'boolean',
   'datetime',
-] as const;
+  'scalar',
+  'categorical',
+  'ordinal',
+] as const satisfies readonly VariableType[];
 
-export type ColumnAttributeType = (typeof COLUMN_ATTRIBUTE_TYPES)[number];
+/**
+ * The most options that a new attribute is created with from a column's
+ * values. A column with more different values than this, such as a column of
+ * names, is not a list of options that a researcher would edit.
+ */
+const MAX_NEW_OPTIONS = 50;
 
-/** The types that a new attribute for `column` can have: those that can store every one of its values. */
+/**
+ * The values of the options that a new categorical or ordinal attribute needs
+ * in order to store `column`: one for each different value of the column, in
+ * the order of the file, each written as an option's value must be.
+ * `undefined` when the column's values cannot be options, or are too many.
+ */
+export const optionValuesFor = (
+  column: DataFileColumn,
+): readonly (string | number)[] | undefined => {
+  if (column.optionValues === undefined) return undefined;
+  const values = new Map<string, string | number>();
+  for (const item of column.optionValues) {
+    const value =
+      typeof item === 'number' && Number.isInteger(item)
+        ? item
+        : normalizeCodebookName(String(item));
+    values.set(String(value), values.get(String(value)) ?? value);
+  }
+  const options = [...values.values()];
+  return options.length <= MAX_NEW_OPTIONS &&
+    options.every(
+      (value) =>
+        typeof value === 'number' ||
+        CodebookNameSchema.safeParse(value).success,
+    )
+    ? options
+    : undefined;
+};
+
+/**
+ * The types that a new attribute for `column` can have: those that can store
+ * every one of its values. A categorical or an ordinal attribute can when it
+ * is created with an option for each of them (`optionValuesFor`).
+ */
 export const creatableTypesFor = (
   column: DataFileColumn,
-): readonly ColumnAttributeType[] =>
-  COLUMN_ATTRIBUTE_TYPES.filter((type) =>
-    columnCanBeStoredIn(column, { type }),
+): readonly VariableType[] => {
+  const options = optionValuesFor(column)?.map((value) => ({ value }));
+  return NEW_ATTRIBUTE_TYPES.filter((type) =>
+    type === 'categorical' || type === 'ordinal'
+      ? options !== undefined && columnCanBeStoredIn(column, { type, options })
+      : columnCanBeStoredIn(column, { type }),
   );
+};
 
 /**
  * The properties of an attribute of `type` for `column`. A date is stored at
@@ -548,10 +599,10 @@ export const creatableTypesFor = (
  * with a date picker that asks for a month, as the 8→9 migration creates it.
  */
 const attributeShape = (
-  type: ColumnAttributeType,
+  type: VariableType,
   column: DataFileColumn,
 ): Readonly<{
-  type: ColumnAttributeType;
+  type: VariableType;
   component?: string;
   parameters?: Readonly<Record<string, unknown>>;
 }> =>
@@ -561,30 +612,18 @@ const attributeShape = (
     ? { type, component: 'DatePicker', parameters: { type: 'month' } }
     : { type };
 
-export type ColumnAttributeOutcome =
-  | Readonly<{ status: 'done'; variableId: string }>
-  | Readonly<{ status: 'refused'; message: string }>;
-
 /**
- * Creates an attribute of a type for a column to be stored in, named after the
- * column's heading unless another name is given. Kept with the stage's draft,
- * as every codebook change made in a stage editor is.
+ * Creates an attribute of a type that a name finishes, for `column` to be
+ * stored in. Kept with the stage's draft, as every codebook change made in a
+ * stage editor is.
  */
 export function useCreateColumnAttribute(
   subject: CodebookSubject | undefined,
-): (
   column: DataFileColumn,
-  type: ColumnAttributeType,
-  name?: string,
-) => Promise<ColumnAttributeOutcome> {
+): FieldCodebookWrites['createAttribute'] {
   const create = useCreateCodebookVariable(subject);
   return useCallback(
-    async (column, type, name = column.heading) => {
-      const outcome = await create({ name, ...attributeShape(type, column) });
-      return outcome.status === 'created'
-        ? { status: 'done', variableId: outcome.variableId }
-        : outcome;
-    },
-    [create],
+    (name, type) => create({ name, ...attributeShape(type, column) }),
+    [column, create],
   );
 }

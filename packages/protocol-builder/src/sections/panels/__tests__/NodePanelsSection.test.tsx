@@ -597,9 +597,6 @@ describe('the side panels a name generator shows', () => {
 
     expect(attributeOf(await rowFor('name'))).toBe('name');
     const ageRow = await rowFor('age');
-    expect(
-      within(ageRow).getByRole('combobox', { name: /^Type/ }),
-    ).toHaveTextContent('Number');
     await harness.user.click(
       within(ageRow).getByRole('combobox', { name: /^Attribute/ }),
     );
@@ -607,7 +604,7 @@ describe('the side panels a name generator shows', () => {
       await screen.findByRole('option', { name: 'Leave this column unmapped' }),
     );
     await waitFor(async () =>
-      expect(attributeOf(await rowFor('age'))).toBe('Select a type first'),
+      expect(attributeOf(await rowFor('age'))).toBe('Not mapped'),
     );
 
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));

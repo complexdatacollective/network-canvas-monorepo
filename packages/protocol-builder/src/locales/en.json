@@ -1721,7 +1721,7 @@
   },
   "protocolBuilder.columnMapping.attributeColumn": {
     "defaultMessage": "Attribute",
-    "description": "Heading of the last column of the table that maps the columns of a data file to attributes. Each row has a list from which the researcher chooses the attribute that stores the column of the file."
+    "description": "Heading of the second column of the table that maps the columns of a data file to attributes. Each row has a list from which the researcher chooses the attribute that stores the column of the file."
   },
   "protocolBuilder.columnMapping.columnUsesAttribute": {
     "defaultMessage": "The “{column}” column already uses this attribute.",
@@ -1732,7 +1732,7 @@
     "description": "Row in the attribute list of a column that adds an attribute to the codebook, named after the column’s heading, and stores the column in it. heading is the column’s heading in the data file and is not translated."
   },
   "protocolBuilder.columnMapping.description": {
-    "defaultMessage": "For each column, select a type, and then the attribute of {type} nodes that stores it. Columns that are not mapped are not included in the nodes that this stage creates, and cannot be used for card display, sorting or search.",
+    "defaultMessage": "Choose the attribute of {type} nodes that stores each column. Columns that are not mapped are not included in the nodes that this stage creates, and cannot be used for card display, sorting or search.",
     "description": "Guidance under the label of the table that maps the columns of a roster’s data file to attributes. Card display, sorting and search are settings in later sections of the same stage. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
   },
   "protocolBuilder.columnMapping.encrypted": {
@@ -1783,24 +1783,12 @@
     "defaultMessage": "Data file columns",
     "description": "Label of the table, in the “Roster configuration” section of a roster stage, that maps each column of the data file to an attribute of the stage’s node type. A roster is a list of people imported from a data file."
   },
-  "protocolBuilder.columnMapping.typeColumn": {
-    "defaultMessage": "Type",
-    "description": "Heading of the second column of the table that maps the columns of a data file to attributes. Each row has a list from which the researcher chooses the type of the column, such as Text or Number, before choosing an attribute of that type."
-  },
-  "protocolBuilder.columnMapping.typeFirst": {
-    "defaultMessage": "Select a type first",
-    "description": "Shown inside a row’s attribute picker, which cannot be opened, while the researcher has not chosen the type of the column in the row’s Type list."
-  },
-  "protocolBuilder.columnMapping.typePlaceholder": {
-    "defaultMessage": "Select a type",
-    "description": "Shown inside a row’s Type list while the researcher has not chosen the type of the column yet, such as Text or Number. The type decides which attributes the row’s attribute picker lists."
-  },
   "protocolBuilder.columnMapping.unstorableValues": {
     "defaultMessage": "{type, select, number {Some values in this column are not numbers.} boolean {Some values in this column are not Boolean values (true or false).} datetime {Some values in this column are not dates written as YYYY-MM-DD, YYYY-MM or YYYY.} options {Some values in this column are not options of this attribute.} other {Some values in this column cannot be stored in this attribute.}}",
     "description": "Shown under an attribute that cannot be chosen in the attribute list of a column, and under a row’s attribute picker, when the attribute cannot store some of the values in the column of the data file. type is the kind of attribute: number (a Number or scalar attribute), boolean (a Boolean attribute, which accepts only the values “true” and “false” from the file; these words are in English in the file, so they are not translated), datetime (a Date attribute; YYYY-MM-DD, YYYY-MM and YYYY are the date formats and are not translated), options (an attribute whose answers are chosen from a list of options) or other."
   },
   "protocolBuilder.columnMapping.valuesCannotBeStored": {
-    "defaultMessage": "Some columns are mapped to attributes that cannot store their values. Choose another type or attribute for each marked row, or leave the column unmapped.",
+    "defaultMessage": "Some columns are mapped to attributes that cannot store their values. Choose another attribute for each marked row, or leave the column unmapped.",
     "description": "Refusal shown under the table that maps the columns of a data file to attributes, when a column is mapped to an attribute whose type cannot store some of the column’s values, for example a column of names mapped to a Number attribute. Each such row is marked in the table and says why."
   },
   "protocolBuilder.columnMapping.waitingDescription": {
@@ -6008,7 +5996,7 @@
     "description": "Title of the dialog asking a researcher to confirm switching off the section that adds panels of people beside a name generator for the participant to nominate from."
   },
   "protocolBuilder.nodePanels.columnsGroupDescription": {
-    "defaultMessage": "For each column of the data file, select a type, and then the attribute of {type} nodes that stores its values. Columns that you do not map are not included in the nodes that this panel creates.",
+    "defaultMessage": "For each column of the data file, choose the attribute of {type} nodes that stores its values. Columns that you do not map are not included in the nodes that this panel creates.",
     "description": "Description of the part of the side-panel dialog that maps the columns of the panel’s data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
   },
   "protocolBuilder.nodePanels.columnsGroupTitle": {
@@ -8195,13 +8183,9 @@
     "defaultMessage": "Line {line} of this file contains a character that can’t be used ({character}). Delete it from the file, then import the file again.{others, plural, =0 {} one { The same problem appears in # other place in the file.} other { The same problem appears in # other places in the file.}}",
     "description": "Refusal shown when a data file (a roster, CSV or JSON) a researcher chose contains a character Network Canvas can’t store, somewhere that can only be pointed to by its line. line is the line number a text editor shows, counting from 1. character is the character’s Unicode code point, such as U+0007, and stays as written. It is usually an invisible control character pasted in from another program, which an exported file could not hold. others is how many more places in the file have the same problem; when it is 0 nothing more is said."
   },
-  "protocolBuilder.rosterColumns.unmappedAttribute": {
-    "defaultMessage": "{attribute} — no column of the data file is mapped to this attribute",
-    "description": "Label of the only choice left for a roster setting that refers to an attribute to which no column of the data file is mapped, so the people in the roster have no value for it. attribute is the attribute’s name in the codebook, or its stored ID if the attribute has been deleted; it is the researcher’s own word and is never translated. Used as the label of a checkbox in the roster search settings, which has no place for a separate explanation, so the explanation is part of the label."
-  },
   "protocolBuilder.rosterColumns.unmappedAttributeReason": {
     "defaultMessage": "No column of the data file is mapped to this attribute.",
-    "description": "Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it."
+    "description": "Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it. Also shown after the name of such an attribute beside its checkbox in the roster search settings."
   },
   "protocolBuilder.rosterColumns.unmappedAttributeRefusal": {
     "defaultMessage": "No column of the data file is mapped to the attribute in this row. Choose another attribute or delete the row.",
