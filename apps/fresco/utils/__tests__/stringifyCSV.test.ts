@@ -28,9 +28,17 @@ describe('stringifyCSV', () => {
 
 describe('parseCSV', () => {
   it('restores the values in a file written by stringifyCSV', async () => {
-    const rows = [...FORMULAS, 'plain', "'quoted'", "O'Brien", ''].map(
-      (label, index) => ({ identifier: `p${index}`, label }),
-    );
+    const rows = [
+      ...FORMULAS,
+      ...FORMULAS.map((formula) => `'${formula}`),
+      ...FORMULAS.map((formula) => `''${formula}`),
+      'plain',
+      "'quoted'",
+      "O'Brien",
+      "'",
+      "''",
+      '',
+    ].map((label, index) => ({ identifier: `p${index}`, label }));
     const file = new File([stringifyCSV(rows)], 'participants.csv');
 
     await expect(parseCSV(file)).resolves.toEqual(rows);
