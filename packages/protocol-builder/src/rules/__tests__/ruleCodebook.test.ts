@@ -622,7 +622,6 @@ describe('reading the codebook for a rule', () => {
         type: 'layout',
         unavailableReason:
           'This attribute cannot be used in a rule. Choose another one.',
-        unavailableForType: true,
       },
     ]);
     expect(ruleLayoutOptions(codebook, stages, PLACE, undefined)).toEqual([]);
@@ -641,7 +640,6 @@ describe('reading the codebook for a rule', () => {
         type: 'layout',
         unavailableReason:
           'This attribute cannot be used in a rule. Choose another one.',
-        unavailableForType: true,
       },
     ]);
     expect(ruleLayoutOptions(codebook, undefined, PLACE, undefined)).toEqual(

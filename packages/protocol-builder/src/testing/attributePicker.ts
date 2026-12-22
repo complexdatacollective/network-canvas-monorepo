@@ -284,8 +284,8 @@ export async function offeredAttributes(
 }
 
 /**
- * Every attribute that the popup lists under "Not available here", by id, in
- * the order it lists them. Leaves the popup as it found it: closed.
+ * Every attribute that the popup lists and that cannot be chosen here, by id,
+ * in the order it lists them. Leaves the popup as it found it: closed.
  */
 export async function unavailableAttributes(
   user: HarnessUser,

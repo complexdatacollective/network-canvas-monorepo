@@ -129,7 +129,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One ordered list of sort rules. Each rule chooses, in its Attribute picker, an attribute of one node type, the order of nomination, or the node type. The picker lists the order of nomination and the node type first, then the attributes under the name of their node type. A choice that another rule already makes is listed under "Not available here". A rule that sorts by node type, or by a categorical or ordinal attribute, puts the values in order in a reorderable list. Any other rule sorts in a direction. The rules apply in the order of the list, and each rule orders the nodes that the rules before it left tied. An empty list is saved as no sort rules.',
+          'One ordered list of sort rules. Each rule chooses, in its Attribute picker, an attribute of one node type, the order of nomination, or the node type. The picker lists the order of nomination and the node type first, then the attributes under the name of their node type. A choice that another rule already makes is dimmed, and choosing it shows the reason. A rule that sorts by node type, or by a categorical or ordinal attribute, puts the values in order in a reorderable list. Any other rule sorts in a direction. The rules apply in the order of the list, and each rule orders the nodes that the rules before it left tied. An empty list is saved as no sort rules.',
       },
     },
   },
@@ -188,9 +188,9 @@ export const NoRules: Story = {
 
 /**
  * The attribute picker of a rule on a stage that shows two node types, left
- * open. The order of nomination is listed first, each attribute is listed
- * under its node type, and the node type, which the first rule already sorts
- * by, is listed under "Not available here".
+ * open. The order of nomination and the node type are listed first, and each
+ * attribute is listed under its node type. The node type is dimmed, because
+ * the first rule already sorts by it.
  */
 export const AttributePickerOpen: Story = {
   args: {
@@ -213,11 +213,11 @@ export const AttributePickerOpen: Story = {
         .getAllByRole('option')
         .map((option) => option.dataset.attributeId),
     ).toEqual([
+      NODE_TYPE_SORT_KEY,
       '*',
       JSON.stringify([PERSON, 'contactType']),
       JSON.stringify([PERSON, 'name']),
       JSON.stringify([FAMILY_MEMBER, 'relationship']),
-      NODE_TYPE_SORT_KEY,
     ]);
     await expect(
       within(list).getByRole('group', { name: 'Family member' }),
@@ -230,9 +230,7 @@ export const AttributePickerOpen: Story = {
 
 /**
  * The attribute picker of the first rule, left open, while the second rule
- * sorts by the Name of a Person. That attribute is listed under "Not available
- * here" rather than under its node type, so the row names its node type
- * itself.
+ * sorts by the Name of a Person. That attribute is dimmed under its node type.
  */
 export const AttributeUsedByAnotherRule: Story = {
   args: {
@@ -250,21 +248,10 @@ export const AttributeUsedByAnotherRule: Story = {
     if (byType === undefined) throw new Error('The first rule is not shown.');
     const list = await openPicker(byType);
 
-    const unavailable = within(list).getByRole('group', {
-      name: 'Not available here',
-    });
-    const name = within(unavailable).getByRole('option', { name: /^Name/u });
+    const name = within(
+      within(list).getByRole('group', { name: 'Person' }),
+    ).getByRole('option', { name: /^Name/u });
     await expect(name).toHaveAttribute('aria-disabled', 'true');
-    await expect(
-      within(name).getByText('Person', { selector: '[data-option-group]' }),
-    ).toBeVisible();
-    // It has left the Person heading, which lists only what can be chosen.
-    await expect(
-      within(within(list).getByRole('group', { name: 'Person' })).queryByRole(
-        'option',
-        { name: /^Name/u },
-      ),
-    ).toBeNull();
     await userEvent.keyboard('{Escape}');
   },
 };

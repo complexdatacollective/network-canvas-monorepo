@@ -206,8 +206,7 @@ test("lists the other class's variable in each writer's picker as not available,
   // Both pickers are `@codaco/protocol-builder`'s `VariablePickerField`. It
   // lists every attribute of the subject, and the caller marks the ones that
   // cannot be chosen here (`codebook/attributeAvailability.ts`): those are
-  // `aria-disabled` (the bin's picker lists them under "Not available here",
-  // a form field's keeps them in place), and choosing one shows the reason
+  // `aria-disabled` in their place in the list, and choosing one shows the reason
   // instead of choosing it. Nothing has been typed in either popup,
   // so there is no create row and every option is an attribute.
   //
@@ -228,8 +227,8 @@ test("lists the other class's variable in each writer's picker as not available,
   await expect(offeredAttributeRows(formWindow, 'sharedVar')).toBeVisible();
   await expect(offeredAttributeRows(formWindow, 'cleanVar')).toBeVisible();
   await expect(offeredAttributeRows(formWindow, 'formOnlyVar')).toBeVisible();
-  // An attribute that cannot be chosen is listed under "Not available here",
-  // disabled, and says why once it is chosen.
+  // An attribute that cannot be chosen is listed, disabled, and says why once
+  // it is chosen.
   await expect(unavailableAttributeRows(formWindow)).toHaveCount(1);
   await expect(
     formWindow.getByRole('option', { name: 'binOnlyVar', exact: true }),
@@ -279,16 +278,10 @@ test("lists the other class's variable in each writer's picker as not available,
   await expect(offeredAttributeRows(binWindow, 'sharedVar')).toBeVisible();
   await expect(offeredAttributeRows(binWindow, 'cleanVar')).toBeVisible();
   await expect(offeredAttributeRows(binWindow, 'binOnlyVar')).toBeVisible();
+  await expect(unavailableAttributeRows(binWindow)).toHaveCount(1);
   await expect(
-    binWindow
-      .getByRole('group', { name: 'Not available here', exact: true })
-      .getByRole('option'),
-  ).toHaveCount(1);
-  await expect(
-    binWindow
-      .getByRole('group', { name: 'Not available here', exact: true })
-      .getByRole('option', { name: 'formOnlyVar', exact: true }),
-  ).toHaveAttribute('aria-disabled', 'true');
+    unavailableAttributeRows(binWindow, 'formOnlyVar'),
+  ).toBeVisible();
   expect(await unavailableReason(binWindow, 'formOnlyVar')).toBe(
     'The "Extra Person Form" stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
   );

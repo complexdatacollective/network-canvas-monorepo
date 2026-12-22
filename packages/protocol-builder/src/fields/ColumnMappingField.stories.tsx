@@ -247,8 +247,8 @@ export const ReadOnly: Story = {
 
 /**
  * A column of words mapped to a number attribute: its row says that the values
- * cannot be stored, and why. In its attribute list, the number attributes are
- * under "Not available here", and choosing one shows the reason.
+ * cannot be stored, and why. In its attribute list, the number attributes
+ * are dimmed, and choosing one shows the reason.
  */
 export const AttributesThatCannotStoreTheValues: Story = {
   args: {

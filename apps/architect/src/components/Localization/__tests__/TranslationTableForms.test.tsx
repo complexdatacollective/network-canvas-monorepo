@@ -413,13 +413,9 @@ describe('editing the text of a form in the translation table', () => {
     if (age === undefined || name === undefined) {
       throw new Error('The list does not offer age and name.');
     }
-    // Listed after the others, under "Not available here", saying why once
-    // it is chosen.
+    // Disabled in its place, saying why once it is chosen.
     const reason = 'This field is already in the form in this language.';
     expect(name).toHaveAttribute('aria-disabled', 'true');
-    expect(name.closest('[role="group"]')).toHaveTextContent(
-      'Not available here',
-    );
     expect(name).not.toHaveTextContent(reason);
     await user.click(name);
     await waitFor(() => expect(name).toHaveTextContent(reason));

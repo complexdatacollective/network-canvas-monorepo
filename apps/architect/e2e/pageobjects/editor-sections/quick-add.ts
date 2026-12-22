@@ -9,7 +9,7 @@ import { chooseOrCreateAttribute } from './variables.js';
 // `VariablePickerField`. Facts read from that source:
 // - The picker is a trigger opening the attribute popup over the node type's
 //   attributes, of which only the TEXT ones can be chosen (the rest are
-//   listed under "Not available here"); because this section passes
+//   listed but disabled); because this section passes
 //   `onCreateOption`, the popup also offers to create one under whatever is
 //   typed into its search box.
 // - So this selects when the type already has the attribute and creates only

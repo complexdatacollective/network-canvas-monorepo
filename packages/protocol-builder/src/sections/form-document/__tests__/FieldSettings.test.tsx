@@ -501,8 +501,8 @@ describe('the attribute picker in the settings of a field', () => {
     );
 
   // As every attribute picker does (`VariablePickerField`): an attribute that
-  // cannot be chosen is listed under "Not available here", and says why only
-  // once it is chosen.
+  // cannot be chosen is disabled in its place, and says why only once it is
+  // chosen.
   it('shows why an attribute cannot be chosen only once it is chosen', async () => {
     const { harness, editor } = await openForm();
     await openFieldSettings(harness, editor, AGE_FIELD);
@@ -513,9 +513,6 @@ describe('the attribute picker in the settings of a field', () => {
     );
     expect(row).not.toBeNull();
     expect(row).toHaveAttribute('data-unavailable');
-    expect(row?.closest('[role="group"]')).toHaveTextContent(
-      'Not available here',
-    );
     const reason = 'Another field on this stage already uses this attribute.';
     expect(row).not.toHaveTextContent(reason);
 
@@ -537,19 +534,6 @@ describe('the attribute picker in the settings of a field', () => {
     );
     expect(heading).toHaveTextContent(/^Node$/);
     expect(within(popup).getByText('Attributes')).toBeInTheDocument();
-    // The attributes that can be chosen come before the heading of those
-    // that cannot.
-    const age = popup.querySelector<HTMLElement>(
-      `[role="option"][data-attribute-id="${AGE}"]`,
-    );
-    const unavailable = within(popup).getByText('Not available here');
-    expect(
-      age !== null &&
-        Boolean(
-          age.compareDocumentPosition(unavailable) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-        ),
-    ).toBe(true);
     await closeAttributePicker(harness.user);
   });
 

@@ -76,8 +76,6 @@ export type RuleVariableOption = Readonly<{
    * `ruleOperatorSubject` — rather than being kept out of the picker.
    */
   unavailableReason?: string;
-  /** Set with `unavailableReason`: the reason is the attribute's type. */
-  unavailableForType?: boolean;
 }>;
 
 const ruleVariableMessages = defineMessages({
@@ -203,7 +201,6 @@ export const ruleVariableOptions = (
                 unavailableReason: intl.formatMessage(
                   ruleVariableMessages.notForRules,
                 ),
-                unavailableForType: true,
               }),
         },
       ];
@@ -267,7 +264,6 @@ export const ruleLayoutOptions = (
     label: codebookLabel(layouts[layoutId]?.name, layoutId),
     type: 'layout',
     unavailableReason: intl.formatMessage(ruleVariableMessages.notForRules),
-    unavailableForType: true,
   }));
 };
 

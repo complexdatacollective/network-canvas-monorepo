@@ -28,8 +28,8 @@ import { chooseAttribute } from './variables.js';
 //   from the attribute's authored markdown, while each radio exposes the
 //   stored boolean through `data-value`.
 // - The attribute is picked through the shared attribute picker inside the
-//   `options.attribute` field (`chooseAttribute`), which lists attributes a
-//   rule cannot compare under "Not available here" and takes only one that can
+//   `options.attribute` field (`chooseAttribute`), which lists the
+//   attributes that a rule cannot compare, disabled, and takes only one that can
 //   be chosen.
 // - The join control only renders once 2+ rules exist. Its visible radios read
 //   'All rules must match' / 'Any rule can match'; a single-rule set writes no

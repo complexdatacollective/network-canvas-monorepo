@@ -64,7 +64,6 @@ const OPTIONS: readonly VariablePickerOption[] = [
     label: 'age',
     type: 'number',
     unavailableReason: 'Only Boolean attributes can be used here.',
-    unavailableForType: true,
   },
   {
     value: 'v-weekly',
@@ -241,29 +240,24 @@ describe('the attribute picker’s select box', () => {
     expect(attributeSearchBox(popup)).toHaveAccessibleName('Find an attribute');
   });
 
-  it('lists the attributes that can be chosen by name, then the others under their own heading, those ruled out only for their type last', async () => {
+  it('lists every attribute by name, with those that cannot be chosen disabled in their place', async () => {
     const control = mountControl();
     const popup = await control.open();
 
     const rows = within(popup).getAllByRole('option');
-    // `age` sorts before `sees_weekly` by name, but it is ruled out only for
-    // its type, which is the reason a researcher least needs to read.
     expect(rows.map((row) => row.dataset.attributeId)).toEqual([
+      'v-age',
       'v-close',
       'v-married',
       'v-weekly',
-      'v-age',
     ]);
-    expect(rows[0]).toHaveAccessibleName('close_friend');
-    expect(rows[0]).toHaveAccessibleDescription('Attribute type: Boolean');
-    expect(rows[0]).not.toHaveAttribute('aria-disabled');
-
-    const heading = within(popup).getByRole('group', {
-      name: 'Not available here',
-    });
-    expect(within(heading).getAllByRole('option')).toEqual([rows[2], rows[3]]);
-    expect(rows[2]).toHaveAttribute('aria-disabled', 'true');
+    expect(rows[0]).toHaveAttribute('aria-disabled', 'true');
+    expect(rows[1]).toHaveAccessibleName('close_friend');
+    expect(rows[1]).toHaveAccessibleDescription('Attribute type: Boolean');
+    expect(rows[1]).not.toHaveAttribute('aria-disabled');
+    expect(rows[2]).not.toHaveAttribute('aria-disabled');
     expect(rows[3]).toHaveAttribute('aria-disabled', 'true');
+    expect(within(popup).queryByRole('group', { name: /\S/ })).toBeNull();
   });
 
   it('chooses an attribute, tells the caller, closes and gives focus back to the select box', async () => {
@@ -287,7 +281,7 @@ describe('the attribute picker’s select box', () => {
     const control = mountControl();
     await control.open();
 
-    await control.user.keyboard('{ArrowDown}{Enter}');
+    await control.user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
 
     await waitFor(() => expect(popupIsOpen()).toBe(false));
     expect(control.onChange).toHaveBeenCalledExactlyOnceWith('v-close');
@@ -330,10 +324,9 @@ describe('the attribute picker’s select box', () => {
       'v-close',
       'v-married',
     ]);
-    // A reason for the attribute's type is read last.
     expect(await unavailableAttributes(control.user, control.field)).toEqual([
-      'v-weekly',
       'v-age',
+      'v-weekly',
     ]);
 
     const popup = await control.open();
@@ -377,8 +370,8 @@ describe('an attribute that is not available here', () => {
     const popup = await control.open();
     const weekly = optionNamed(popup, 'sees_weekly');
 
-    // Down past the two that can be chosen.
-    await control.user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    // Down past `age` and the two that can be chosen.
+    await control.user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
 
     await waitFor(() => expect(weekly).toHaveAttribute('data-highlighted'));
     expect(reasonShownFor(weekly)).toBe(false);
@@ -411,7 +404,7 @@ describe('an attribute that is not available here', () => {
     const popup = await control.open();
     const weekly = optionNamed(popup, 'sees_weekly');
 
-    await control.user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    await control.user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
     await waitFor(() => expect(weekly).toHaveAttribute('data-highlighted'));
     await control.user.keyboard('{Enter}');
 

@@ -18,7 +18,7 @@ import { variableTypeLabel } from './variableTypeLabels.ts';
  * chosen.
  *
  * Every rule here MARKS an attribute rather than dropping it. A picker lists
- * an attribute it cannot use under "Not available here" with the sentence
+ * an attribute it cannot use, dimmed, among the others with the sentence
  * saying why, so a researcher looking for one finds it and learns what is in
  * the way instead of wondering where it went (`VariablePickerField`).
  *
@@ -197,7 +197,6 @@ export function attributeChoices(
             ? {}
             : {
                 unavailableReason: typeReason(type),
-                unavailableForType: true,
               }),
         },
       ];

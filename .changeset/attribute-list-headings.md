@@ -2,4 +2,4 @@
 '@codaco/architect': patch
 ---
 
-In Architect's lists of attributes, the heading of each node, edge or participant, and the **Interview** heading, are now larger than the headings of the groups below them. A node's **label** is listed with its other dynamic attributes, and **Interview** now has its own **Attributes** and **Functions** groups.
+In Architect's lists of attributes, the heading of each node, edge or participant, and the **Interview** heading, are now larger than the headings of the groups below them. A node's **label** is listed with its other dynamic attributes, and **Interview** now has its own **Attributes** and **Functions** groups. The headings of the groups have more space above and below them.

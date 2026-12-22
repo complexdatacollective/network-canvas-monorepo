@@ -218,7 +218,7 @@ test('creates a valid NarrativePedigree stage from scratch', async ({
       // Pick-only: a disease READS an attribute the source pedigree records,
       // so the only attribute the picker lets a researcher choose is
       // `hasConditionX`, which the seeded nomination prompt records; any other
-      // is listed under "Not available here".
+      // is listed but cannot be chosen.
       await chooseAttribute(
         architectPage
           .getByRole('dialog', { name: 'Create disease' })

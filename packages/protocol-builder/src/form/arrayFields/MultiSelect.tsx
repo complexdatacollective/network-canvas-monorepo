@@ -106,9 +106,8 @@ export type ItemValue = Record<string, unknown>;
 
 /**
  * One choice of a select or attribute column. A select shows `disabled`
- * choices greyed out; the attribute picker lists a choice with an
- * `unavailableReason` after the others, and shows the reason when it is
- * chosen.
+ * choices greyed out; the attribute picker dims a choice with an
+ * `unavailableReason`, and shows the reason when it is chosen.
  */
 export type ColumnOption = Readonly<{
   value: string;

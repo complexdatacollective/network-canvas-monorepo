@@ -110,7 +110,7 @@ export function subjectVariableOptions(
           ...(options === undefined ? {} : { options }),
           ...(variable.type === variableType
             ? {}
-            : { unavailableReason: wrongType, unavailableForType: true }),
+            : { unavailableReason: wrongType }),
         },
       ];
     },

@@ -9935,10 +9935,6 @@
     "defaultMessage": "Find or create an attribute…",
     "description": "Placeholder in the search box at the top of the attribute list, where this control allows a new attribute to be created."
   },
-  "protocolBuilder.variablePicker.unavailableHeading": {
-    "defaultMessage": "Not available here",
-    "description": "Heading in the attribute list, above the attributes that exist but cannot be chosen for this setting. Choosing one of them shows a sentence saying why."
-  },
   "protocolBuilder.variableValidation.clearConfirm": {
     "defaultMessage": "Remove the rules",
     "description": "Button that confirms switching off the Validation section of an attribute and removing its rules."

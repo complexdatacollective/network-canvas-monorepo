@@ -67,15 +67,6 @@ export type VariablePickerOption = Readonly<{
    */
   unavailableReason?: string;
   /**
-   * Set beside `unavailableReason` when the only thing wrong with the attribute
-   * is the kind of answer it records. Such attributes are listed after the
-   * ones ruled out for a reason about this setting (another stage uses it,
-   * another field on this stage collects it): those are the attributes a
-   * researcher might have expected to choose, and the ones whose reason they
-   * most need to read.
-   */
-  unavailableForType?: boolean;
-  /**
    * A short note under the attribute, beside a warning dot, and read as part
    * of its name, after the attribute's own: that the text being written
    * requires it and does not include it yet, say. Formatted by the caller, as

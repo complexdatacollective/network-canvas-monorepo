@@ -57,7 +57,6 @@ export type ShapeMappingVariableOption = Readonly<{
   label: string;
   type: VariableType;
   unavailableReason?: string;
-  unavailableForType?: boolean;
 }>;
 
 const messages = defineMessages({
@@ -242,7 +241,6 @@ export const eligibleShapeVariables = (
             messages.attributeNotForShapes,
             { typeName: typeNameOf(intl, variable.type) },
           ),
-          unavailableForType: true,
         },
   );
 

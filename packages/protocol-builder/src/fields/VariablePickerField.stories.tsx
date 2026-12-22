@@ -147,7 +147,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Chooses one codebook attribute and, where the caller allows it, creates the one that is missing. The field is a select box that shows the chosen attribute as its pill. Opening it shows a list anchored to it, with a search box that is focused automatically and matches attribute names loosely, so "mrd" finds "married". Attributes that cannot be used here are listed under "Not available here", dimmed; choosing one shows why instead of choosing it. When the caller passes `onCreateOption`, typing a name that no attribute has offers to create it as the first row of the list.',
+          'Chooses one codebook attribute and, where the caller allows it, creates the one that is missing. The field is a select box that shows the chosen attribute as its pill. Opening it shows a list anchored to it, with a search box that is focused automatically and matches attribute names loosely, so "mrd" finds "married". Attributes that cannot be used here are dimmed in their place among the others; choosing one shows why instead of choosing it. When the caller passes `onCreateOption`, typing a name that no attribute has offers to create it as the first row of the list.',
       },
     },
   },
@@ -202,18 +202,15 @@ export const Selected: Story = {
 };
 
 /**
- * Open with nothing typed: the attributes that can be chosen first, the chosen
- * one ticked, then the ones that cannot be used here.
+ * Open with nothing typed: every attribute by name, the chosen one ticked and
+ * the ones that cannot be used here dimmed.
  */
 export const Open: Story = {
   args: { initialValue: 'close_friend' },
   play: async ({ canvasElement }) => {
     await openPopup(canvasElement);
     await expect(
-      await screen.findByText('Not available here'),
-    ).toBeInTheDocument();
-    await expect(
-      screen.getByRole('option', { name: 'sees_weekly' }),
+      await screen.findByRole('option', { name: 'sees_weekly' }),
     ).toHaveAttribute('aria-disabled', 'true');
   },
 };
@@ -468,8 +465,7 @@ function GroupedHarness() {
 
 /**
  * Attributes under headings, in the order that every attribute list uses.
- * Those that cannot be used here follow, under "Not available here", each
- * naming its entity.
+ * Those that cannot be used here are dimmed in their place.
  */
 export const Groups: Story = {
   render: () => <GroupedHarness />,
@@ -490,14 +486,10 @@ export const Groups: Story = {
     const firstName = within(listbox).getByRole('option', {
       name: /^first_name/,
     });
-    await expect(firstName.closest('[role="group"]')).toHaveTextContent(
-      'Not available here',
+    await expect(firstName.closest('[data-attribute-group]')).toHaveAttribute(
+      'data-attribute-group',
+      'ego',
     );
-    await expect(
-      within(firstName).getByText('Participant', {
-        selector: '[data-option-group]',
-      }),
-    ).toBeVisible();
     await expect(firstName).toHaveAttribute('aria-disabled', 'true');
 
     // Choosing it shows the reason and selects nothing.

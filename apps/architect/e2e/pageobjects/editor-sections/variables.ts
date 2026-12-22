@@ -93,7 +93,7 @@ export const offeredAttributeRows = (window: Locator, name?: string): Locator =>
   );
 
 /**
- * The attribute rows listed under "Not available here", which choosing
+ * The attribute rows that cannot be chosen here, which choosing
  * explains rather than selects.
  */
 export const unavailableAttributeRows = (
@@ -286,7 +286,7 @@ async function takeCreateRow(
  * grouping attribute — and for a caller that knows the attribute is already in
  * the codebook. The attribute has to be listed AND available: a name the
  * popup does not list fails on the row that is not there, and one it lists
- * only under "Not available here" fails with the popup's reason.
+ * but does not let anyone choose fails with the popup's reason.
  */
 export async function chooseAttribute(
   field: Locator,

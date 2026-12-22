@@ -101,8 +101,7 @@ export type VariablePickerListProps = Readonly<{
   /** Attributes listed under headings, in this order, after `options`. */
   'groups'?: readonly VariablePickerGroup[];
   /**
-   * Rows after the attributes that can be chosen that do something other than
-   * choose one, such as leaving a setting without an attribute. Shown while
+   * Rows after the attributes that do something other than choose one, such as leaving a setting without an attribute. Shown while
    * nothing is searched for. Choosing one calls its `onAction` and closes the
    * list.
    */
@@ -192,12 +191,6 @@ const messages = defineMessages({
     defaultMessage: 'Find an attribute…',
     description:
       'Placeholder in the search box at the top of the attribute list, where this control only chooses from attributes that already exist.',
-  },
-  unavailableHeading: {
-    id: 'protocolBuilder.variablePicker.unavailableHeading',
-    defaultMessage: 'Not available here',
-    description:
-      'Heading in the attribute list, above the attributes that exist but cannot be chosen for this setting. Choosing one of them shows a sentence saying why.',
   },
   noneAvailable: {
     id: 'protocolBuilder.variablePicker.noneAvailable',
@@ -317,10 +310,10 @@ const SECTION_HEADING_CLASSES =
 
 /**
  * The heading of a part of a section (Attributes, Dynamic attributes,
- * Functions), and of the attributes that are not available here.
+ * Functions).
  */
 const SUBSECTION_HEADING_CLASSES =
-  'px-4 py-1.5 text-xs font-semibold tracking-wide text-current/70 uppercase';
+  'px-4 pb-2.5 text-xs font-semibold tracking-wide text-current/70 uppercase';
 
 /**
  * The link inside the invitation to make a first attribute.
@@ -416,10 +409,10 @@ const listActionValue = (id: string) => `\u0000list-action:${id}`;
  * the list by a fuzzy match ("mrd" finds "married"), and each row shows what
  * kind of answer its attribute records.
  *
- * Attributes that cannot be chosen are still listed, after the ones that can,
- * under "Not available here", and choosing one shows the reason. So a
- * researcher looking for one finds it and learns why it cannot be used instead
- * of wondering where it went. Every list shows them in this way. A caller that knows what a new attribute would be for passes
+ * Attributes that cannot be chosen are still listed, dimmed, in their place
+ * among the others, and choosing one shows the reason. So a researcher looking
+ * for one finds it and learns why it cannot be used instead of wondering where
+ * it went. Every list shows them in this way. A caller that knows what a new attribute would be for passes
  * `onCreateOption`, and the list's first row then offers to create the name
  * typed into the search box.
  */
@@ -552,33 +545,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   }, [groups, intl.locale, options, query]);
 
   const matching = sections.flatMap((section) => section.rows);
-  // An attribute that cannot be chosen has left its entity's heading, so its row
-  // names the entity itself where the list has more than one and the option's
-  // own name does not (“First node: nickname” does).
-  const severalEntities =
-    new Set(groups.flatMap(({ entity }) => entity?.id ?? [])).size > 1;
-  // The attributes that cannot be chosen are gathered at the end: those ruled
-  // out for a reason about this setting first, then those ruled out only for
-  // their type.
-  const gathered = sections
-    .flatMap((section) =>
-      section.rows.map((option) => ({
-        option,
-        origin:
-          option.group?.label ??
-          (severalEntities &&
-          section.entity !== undefined &&
-          !option.label.includes(section.entity.label)
-            ? section.entity.label
-            : undefined),
-      })),
-    )
-    .filter(({ option }) => option.unavailableReason !== undefined)
-    .toSorted(
-      (first, second) =>
-        Number(first.option.unavailableForType === true) -
-        Number(second.option.unavailableForType === true),
-    );
   const anyAvailable = everyOption.some(
     (option) => option.unavailableReason === undefined,
   );
@@ -724,7 +690,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     onOpenChange?.(false);
   };
 
-  const attributeRow = (option: VariablePickerOption, origin?: string) => {
+  const attributeRow = (option: VariablePickerOption) => {
     const isUnavailable = option.unavailableReason !== undefined;
     const showsReason = isUnavailable && revealed === option.value;
     const rowTypeId = `${scopeId}-${option.value}-type`;
@@ -761,18 +727,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
           <span className={cx('min-w-0 flex-1', isUnavailable && 'opacity-50')}>
             <VariablePill {...optionPillProps(option, optionPill)} />
           </span>
-          {origin !== undefined && (
-            // Under "Not available here" the row has left its heading, so it
-            // names its group or entity itself: attributes of different node
-            // types can share a name.
-            <span
-              dir="auto"
-              data-option-group=""
-              className="text-match-parent shrink-0 text-sm text-current/70"
-            >
-              {origin}
-            </span>
-          )}
           <Combobox.ItemIndicator className="flex size-5 shrink-0 items-center justify-center">
             <Check aria-hidden className="size-5" />
           </Combobox.ItemIndicator>
@@ -947,10 +901,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     return undefined;
   })();
 
-  /** The rows of a section that can be chosen; the rest are `gathered`. */
-  const shownRows = (section: Section) =>
-    section.rows.filter((option) => option.unavailableReason === undefined);
-
   const shownActions = query.trim() === '' ? actions : [];
   const hasRows =
     offersCreate || sections.length > 0 || shownActions.length > 0;
@@ -1002,9 +952,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   let drawnBefore = offersCreate;
   let entityBefore: string | undefined;
   const sectionElements = sections.map((section) => {
-    const rows = shownRows(section);
-    if (rows.length === 0 && section.action === undefined) return null;
-    const { entity } = section;
+    const { entity, rows } = section;
     // The entity's heading goes above the first of its groups, and a rule
     // goes between entities rather than between the groups of one.
     const opensEntity = entity !== undefined && entity.id !== entityBefore;
@@ -1058,7 +1006,12 @@ export default function VariablePickerList(props: VariablePickerListProps) {
                   {entity.label}
                 </span>
               )}
-              <span className={SUBSECTION_HEADING_CLASSES}>
+              <span
+                className={cx(
+                  SUBSECTION_HEADING_CLASSES,
+                  opensEntity ? 'pt-2.5' : 'pt-5',
+                )}
+              >
                 {section.label}
               </span>
             </div>
@@ -1084,7 +1037,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         )}
       </div>
     );
-  if (actionElements !== null) drawnBefore = true;
 
   const content = (
     <>
@@ -1157,21 +1109,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
             {createRow()}
             {sectionElements}
             {actionElements}
-            {gathered.length > 0 && (
-              <Combobox.Group
-                className={cx(
-                  'flex flex-col',
-                  drawnBefore && 'border-outline mt-2 border-t pt-2',
-                )}
-              >
-                <Combobox.GroupLabel className={SUBSECTION_HEADING_CLASSES}>
-                  {intl.formatMessage(words.unavailableHeading)}
-                </Combobox.GroupLabel>
-                {gathered.map(({ option, origin }) =>
-                  attributeRow(option, origin),
-                )}
-              </Combobox.Group>
-            )}
           </ScrollArea>
         </Combobox.List>
       )}

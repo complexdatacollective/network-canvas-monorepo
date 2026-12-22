@@ -154,7 +154,7 @@ describe('the attribute list', () => {
     });
   });
 
-  it('lists what cannot be chosen under “Not available here”, with the entity where its name does not say it', () => {
+  it('lists what cannot be chosen in its place under its entity’s heading, without its reason', () => {
     renderList({
       groups: [
         {
@@ -184,13 +184,17 @@ describe('the attribute list', () => {
         },
       ],
     });
-    expect(optionValues()).toEqual(['first-name', 'first-flag', 'ego-flag']);
-    const originOf = (id: string) =>
-      document.querySelector(`[data-attribute-id="${id}"] [data-option-group]`)
-        ?.textContent;
-    expect(originOf('first-flag')).toBeUndefined();
-    expect(originOf('ego-flag')).toBe('Participant');
-    expect(screen.getByText('Not available here')).toBeInTheDocument();
+    expect(optionValues()).toEqual(['first-flag', 'first-name', 'ego-flag']);
+    expect(
+      within(
+        screen.getByRole('group', { name: 'First node, Attributes' }),
+      ).getByRole('option', { name: 'First node: flag' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(
+        screen.getByRole('group', { name: 'Participant, Attributes' }),
+      ).getByRole('option', { name: 'flag' }),
+    ).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByText('It has no labels.')).toBeNull();
   });
 

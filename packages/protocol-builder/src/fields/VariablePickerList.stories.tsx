@@ -44,7 +44,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The searchable list of attributes that every attribute picker shows. The attribute picker opens it in its own popup; the Attribute menu of the rich text editor and the field picker of a form draw it in place inside their own popovers. Attributes are listed under headings, and an attribute that cannot be used here is listed after them, dimmed, under “Not available here”: choosing it shows the reason beneath it.',
+          'The searchable list of attributes that every attribute picker shows. The attribute picker opens it in its own popup; the Attribute menu of the rich text editor and the field picker of a form draw it in place inside their own popovers. Attributes are listed under headings, and an attribute that cannot be used here is dimmed in its place among the others: choosing it shows the reason beneath it.',
       },
     },
   },
@@ -103,20 +103,19 @@ export const InPlace: Story = {
 };
 
 /**
- * Unavailable attributes are listed under "Not available here", each naming
- * its entity. Choosing one shows the reason beneath it and chooses nothing.
+ * An unavailable attribute is dimmed in its place among the others, under its
+ * entity's heading. Choosing it shows the reason beneath it and chooses nothing.
  */
 export const UnavailableAttributes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const row = await canvas.findByRole('option', { name: /^first_name/ });
     await expect(row).toHaveAttribute('aria-disabled', 'true');
-    await expect(row.closest('[role="group"]')).toHaveTextContent(
-      'Not available here',
-    );
     await expect(
-      within(row).getByText('Participant', { selector: '[data-option-group]' }),
-    ).toBeVisible();
+      within(
+        canvas.getByRole('group', { name: 'Participant, Attributes' }),
+      ).getByRole('option', { name: /^first_name/ }),
+    ).toBe(row);
     await expect(row).not.toHaveTextContent(ANOTHER_FIELD);
     row.scrollIntoView({ block: 'nearest' });
     await userEvent.click(row);

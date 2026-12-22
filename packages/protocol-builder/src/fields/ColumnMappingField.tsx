@@ -736,7 +736,7 @@ const COLUMN_PICKER_WORDING = {
  * attribute named after the column's heading, and one that leaves the column
  * unmapped. An attribute that another column is stored in, that is encrypted,
  * or that cannot store all of the column's values (`columnCanBeStoredIn`), is
- * listed under "Not available here", with the reason.
+ * listed but cannot be chosen, and says why.
  *
  * A column whose values are all true or false can also be stored in one
  * option of a categorical attribute, listed as "Category › Friend". An option

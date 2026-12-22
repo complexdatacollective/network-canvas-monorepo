@@ -312,8 +312,7 @@ const INTERVIEW_ORDER: readonly string[] = [
  * codebook defines them only for its entities. An entity that the stage offers in another setting is
  * listed in its place with its Label disabled and the reason. Without
  * `values`, the same groups with the functions alone, for the rule editor.
- * A value that cannot be shown carries the reason; the list gathers such
- * values under "Not available here".
+ * A value that cannot be shown is listed in its place and carries the reason.
  */
 export const entityGroups = (
   intl: IntlShape,

@@ -518,8 +518,8 @@ describe('the attribute list of a new field', () => {
   });
 
   // As every attribute list does (`VariablePickerList`): an attribute that cannot be chosen
-  // is listed under "Not available here", and says why once it is chosen.
-  it('lists each attribute that cannot be chosen after the others, saying why once it is chosen', async () => {
+  // is disabled in its place, and says why once it is chosen.
+  it('lists each attribute that cannot be chosen among the others, saying why once it is chosen', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
@@ -528,9 +528,6 @@ describe('the attribute list of a new field', () => {
     const reason = 'Another field on this stage already uses this attribute.';
     const taken = await attributeRow('relationship_to_ego');
     expect(taken).toHaveAttribute('aria-disabled', 'true');
-    expect(taken.closest('[role="group"]')).toHaveTextContent(
-      'Not available here',
-    );
     expect(taken).not.toHaveTextContent(reason);
     await harness.user.click(taken);
     await waitFor(() => expect(taken).toHaveTextContent(reason));
@@ -545,8 +542,8 @@ describe('the attribute list of a new field', () => {
     );
     const age = await attributeRow('age');
     expect(age).not.toHaveAttribute('aria-disabled', 'true');
-    expect(age.closest('[role="group"]')).not.toHaveTextContent(
-      'Not available here',
+    expect(taken.closest('[data-attribute-group]')).toBe(
+      age.closest('[data-attribute-group]'),
     );
   });
 

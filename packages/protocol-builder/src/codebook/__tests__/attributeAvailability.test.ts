@@ -40,14 +40,12 @@ describe('attributeChoices', () => {
         label: 'name',
         type: 'text',
         unavailableReason: 'Only Boolean attributes can be used here.',
-        unavailableForType: true,
       },
       {
         value: PLACE,
         label: 'place',
         type: 'location',
         unavailableReason: 'Only Boolean attributes can be used here.',
-        unavailableForType: true,
       },
     ]);
   });
