@@ -464,13 +464,18 @@ describe the earlier captures: `forms.es.mdx`, `forms.fr.mdx`,
 
 The settings of a block no longer open in a popup. A block's settings button
 and delete button are now in a tab beside the block, at the end of its first
-line, and its settings, the list of attributes of a new field and the
-**Input control** menu open in the block itself, below its content. These
-captures show the earlier popups or the earlier place of the buttons, and
-need to be retaken:
+line, and its settings open in the block itself, below its content. A field is
+different. Its tab is on the top edge of the field and also shows its
+attribute, which is no longer shown inside the field. Its settings open in a
+popup from the settings button, and begin with the **Attribute** control. These
+captures show the earlier popups or the earlier place of the buttons or of the
+attribute, and need to be retaken:
 
 - Forms: `key-concepts/forms/form.png` (with a field hovered) and `field.png`.
-- Building a protocol: `input-control.png` and `validation.png`.
+- Building a protocol: `form-fields.png`, `input-control.png`,
+  `validation.png`, `ego-form.png` and `ego-form-fields.png`.
+- Interface documentation: `ego-form/architect-ego-form.png`,
+  `per-alter-form/architect-form.png` and `per-edge-form/architect-form.png`.
 
 These captures need to be compared with the current editor, and retaken if
 they show a block's buttons or settings:
