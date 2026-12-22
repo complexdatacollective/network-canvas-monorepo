@@ -242,6 +242,27 @@ describe('inline logic in a line of text (versions in settings mode)', () => {
     expect(pill).not.toHaveAttribute('aria-expanded');
   });
 
+  it('tells whoever follows its handle of each change, with the same attributes until they change', async () => {
+    const view = renderHost();
+    await view.user.click(await view.pill());
+    const handle = view.onActivate.mock.lastCall?.[0].handle;
+    if (handle === undefined) throw new Error('the pill was not activated');
+    const seen: unknown[] = [];
+    // Read by the listener itself: nothing here is drawn again for it.
+    const stop = handle.subscribe(() => seen.push(handle.attributes()?.meta));
+    const before = handle.attributes();
+    expect(handle.attributes()).toBe(before);
+
+    act(() => handle.update({ meta: { logic: 'answers' } }));
+    expect(seen.at(-1)).toEqual({ logic: 'answers' });
+    expect(handle.attributes()).not.toBe(before);
+
+    stop();
+    const heard = seen.length;
+    act(() => handle.update({ meta: META }));
+    expect(seen).toHaveLength(heard);
+  });
+
   it('leaves out versions that show nothing, and cuts a long version short', async () => {
     const long = 'x'.repeat(INLINE_LOGIC_VERSION_LENGTH + 5);
     renderHost(

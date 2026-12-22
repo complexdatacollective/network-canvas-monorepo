@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { RichTextInlineValueHandle } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { Popover } from '@codaco/fresco-ui/Popover';
@@ -29,6 +31,9 @@ type FunctionPopoverProps = ValuePopoverProps &
     handle?: RichTextInlineValueHandle;
   }>;
 
+/** For a value with no parameters, which has nothing to follow. */
+const neverChanges = () => () => undefined;
+
 /**
  * The popover that a function's pill opens, the second way to change its
  * parameters after the slots in the pill: the function's parameters, which
@@ -49,10 +54,11 @@ export function FunctionPopover({
   const environment = useDynamicTextEnvironment();
   const parsed = parseDynamicValueName(valueName);
   const rootId = parsed?.kind === 'function' ? parsed.id : undefined;
-  // The document is read on every render: the editor draws again on every
-  // change of it, undo and redo included.
-  const data =
-    rootId === undefined ? undefined : functionPillDataOf(handle?.data());
+  // Follows every change of the text, undo and redo included.
+  const stored = useSyncExternalStore(handle?.subscribe ?? neverChanges, () =>
+    handle?.data(),
+  );
+  const data = rootId === undefined ? undefined : functionPillDataOf(stored);
   const kind: CatalogFunction | undefined =
     parsed?.kind === 'intrinsic' && parsed.name === 'now'
       ? TODAY

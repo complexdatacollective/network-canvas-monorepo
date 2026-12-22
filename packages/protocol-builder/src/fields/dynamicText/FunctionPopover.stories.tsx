@@ -101,6 +101,7 @@ function Environment({
   };
   const handle: RichTextInlineValueHandle = {
     data: () => data,
+    subscribe: () => () => undefined,
     update: write,
     closeHistory: () => undefined,
     // Parameters left incomplete go back to the owner's.

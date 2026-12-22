@@ -190,8 +190,17 @@ export type RichTextVersionsChange = Readonly<{
  * `position` are undefined and the rest do nothing.
  */
 export type RichTextVersionsHandle = Readonly<{
-  /** The element's attributes now. */
+  /**
+   * The element's attributes now: the same object until they change. What is
+   * drawn from them reads them with `useSyncExternalStore` and `subscribe`,
+   * as the handle itself never changes.
+   */
   attributes: () => RichTextVersionsAttributes | undefined;
+  /**
+   * Calls `listener` whenever the text changes, until the returned
+   * function is called.
+   */
+  subscribe: (listener: () => void) => () => void;
   /** Where the element is in its editor's document now. */
   position: () => number | undefined;
   /** The element's pill as drawn now, for anchoring. */
@@ -570,10 +579,28 @@ const createVersionsHandle = ({
       ? at
       : undefined;
   };
+  let read: Readonly<{
+    attrs: ProseMirrorNode['attrs'];
+    attributes: RichTextVersionsAttributes;
+  }> | null = null;
   const handle: RichTextVersionsHandle = {
     attributes: () => {
       const at = position();
-      return at === undefined ? undefined : versionsAt(editor, at);
+      const node = at === undefined ? null : editor.state.doc.nodeAt(at);
+      if (node === null) return undefined;
+      if (read?.attrs !== node.attrs) {
+        read = {
+          attrs: node.attrs,
+          attributes: versionsAttributesOf(node.attrs),
+        };
+      }
+      return read.attributes;
+    },
+    subscribe: (listener) => {
+      editor.on('transaction', listener);
+      return () => {
+        editor.off('transaction', listener);
+      };
     },
     position,
     element: () => (position() === undefined ? null : element()),

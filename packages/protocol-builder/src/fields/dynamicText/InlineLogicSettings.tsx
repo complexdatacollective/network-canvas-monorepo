@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -131,7 +131,7 @@ function InlineLogicSettings({
   const { confirm } = useDialog();
   const environment = useDynamicTextEnvironment();
   const confirmDrop = useVersionDropConfirmation('wording', onAsking);
-  const attributes = handle.attributes();
+  const attributes = useSyncExternalStore(handle.subscribe, handle.attributes);
   const meta = inlineLogicMetaOf(attributes?.meta);
   if (attributes === undefined || meta === undefined) return null;
 
@@ -269,7 +269,8 @@ export function InlineLogicPopover({
   const asking = useRef(false);
   // In the popup, to tell where the keyboard went as it closes.
   const settingsRef = useRef<HTMLSpanElement>(null);
-  const exists = handle.attributes() !== undefined;
+  const exists =
+    useSyncExternalStore(handle.subscribe, handle.attributes) !== undefined;
   const title = intl.formatMessage(messages.title);
   return (
     <Popover

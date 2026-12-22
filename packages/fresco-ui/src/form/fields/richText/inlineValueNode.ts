@@ -60,8 +60,17 @@ export type RichTextInlineValueContent = Readonly<{
  * is a change of the document, undone with the text.
  */
 export type RichTextInlineValueHandle = Readonly<{
-  /** The value's data now; undefined once it is no longer in the text. */
+  /**
+   * The value's data now; undefined once it is no longer in the text. What is
+   * drawn from it reads it with `useSyncExternalStore` and `subscribe`, as
+   * the handle itself never changes.
+   */
   data: () => unknown;
+  /**
+   * Calls `listener` whenever the value changes or is taken out of the text,
+   * until the returned function is called.
+   */
+  subscribe: (listener: () => void) => () => void;
   /** Changes the value's data. Changes in quick succession undo together. */
   update: (data: unknown) => void;
   /** Starts a new undo step for the next change. */
@@ -560,6 +569,10 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
         /** The value is being left: a focus change it makes is its own. */
         let leavingNow = false;
         let destroyed = false;
+        const listeners = new Set<() => void>();
+        const tellListeners = () => {
+          for (const listener of listeners) listener();
+        };
 
         const slotsOf = () => source.current()?.slots;
         const id = () => idOf(node);
@@ -695,6 +708,12 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
 
         const handle: RichTextInlineValueHandle = {
           data: () => (destroyed ? undefined : dataOf(node)),
+          subscribe: (listener) => {
+            listeners.add(listener);
+            return () => {
+              listeners.delete(listener);
+            };
+          },
           update: (data) => dispatchData(data),
           closeHistory: closeHistoryNow,
           leave: () => leave('none'),
@@ -760,6 +779,7 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
             const changed =
               idOf(next) !== idOf(node) || dataOf(next) !== dataOf(node);
             node = next;
+            tellListeners();
             if (changed) {
               frame.setAttribute(ATTRIBUTE, idOf(node));
               draw();
@@ -785,6 +805,7 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
           ignoreMutation: () => true,
           destroy: () => {
             destroyed = true;
+            tellListeners();
             drawn.delete(draw);
             VIEWS.delete(frame);
             controls.destroy();
