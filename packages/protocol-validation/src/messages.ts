@@ -186,7 +186,7 @@ export function formatValidationContradiction(
 export const validationRuleMessages = defineMessages({
   required: {
     id: 'protocolValidation.rule.required',
-    defaultMessage: 'Required answer',
+    defaultMessage: 'Required',
     description:
       'Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged.',
   },
@@ -204,13 +204,13 @@ export const validationRuleMessages = defineMessages({
   },
   email: {
     id: 'protocolValidation.rule.email',
-    defaultMessage: 'Email address',
+    defaultMessage: 'Must be a valid email address',
     description:
       'Researcher-facing label for a protocol validation rule: the answer to a text question must be an email address. The protocol identifier remains unchanged.',
   },
   pattern: {
     id: 'protocolValidation.rule.pattern',
-    defaultMessage: 'Text pattern',
+    defaultMessage: 'Must match a regular expression',
     description:
       'Researcher-facing label for a protocol validation rule: the answer to a text question must match a pattern, written as a regular expression. The protocol identifier remains unchanged.',
   },
@@ -240,19 +240,19 @@ export const validationRuleMessages = defineMessages({
   },
   unique: {
     id: 'protocolValidation.rule.unique',
-    defaultMessage: 'Unique value',
+    defaultMessage: 'Must be unique',
     description:
       'Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged.',
   },
   differentFrom: {
     id: 'protocolValidation.rule.differentFrom',
-    defaultMessage: 'Different from another attribute',
+    defaultMessage: 'Must have a different value than another attribute',
     description:
       'Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged.',
   },
   sameAs: {
     id: 'protocolValidation.rule.sameAs',
-    defaultMessage: 'Same as another attribute',
+    defaultMessage: 'Must have the same value as another attribute',
     description:
       'Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged.',
   },

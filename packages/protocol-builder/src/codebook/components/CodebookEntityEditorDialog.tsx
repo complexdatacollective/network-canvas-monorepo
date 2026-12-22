@@ -63,7 +63,7 @@ import CodebookEntityEditor, {
 export const createEntityLabels = defineMessages({
   node: {
     id: 'protocolBuilder.entitySelect.nodeCreateLabel',
-    defaultMessage: 'Create new node type',
+    defaultMessage: 'Create new',
     description:
       'Button that opens an editor for inventing a kind of network member. Also the title of the dialog it opens. A node type is a kind of network member the study records, such as a person or a place.',
   },
@@ -85,7 +85,7 @@ export const createEntityLabels = defineMessages({
 export const editEntityLabels = defineMessages({
   node: {
     id: 'protocolBuilder.entitySelect.nodeEditLabel',
-    defaultMessage: 'Edit this node type',
+    defaultMessage: 'Edit',
     description:
       'Button that opens an editor for an existing kind of network member, so its name, colour, shape or icon can be changed. Also the title of the dialog it opens.',
   },

@@ -105,7 +105,8 @@ export const nodePanelsMessages = defineMessages({
   },
   description: {
     id: 'protocolBuilder.nodePanels.description',
-    defaultMessage: 'Configure up to two side panels for this name generator.',
+    defaultMessage:
+      'Side panels allow you to show up to two separate lists of nodes, that the participant can choose to add to this prompt by dragging and dropping.',
     description:
       'Description of the side-panels section. A stage is one step of an interview.',
   },
@@ -117,7 +118,7 @@ export const nodePanelsMessages = defineMessages({
   },
   fieldLabel: {
     id: 'protocolBuilder.nodePanels.fieldLabel',
-    defaultMessage: 'Panels',
+    defaultMessage: 'Create or edit panels',
     description: 'Label of the list of side panels inside the section.',
   },
   addLabel: {

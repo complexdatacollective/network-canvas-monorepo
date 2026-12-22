@@ -9,14 +9,14 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 export const formDocumentMessages = defineMessages({
   title: {
     id: 'protocolBuilder.formDocument.title',
-    defaultMessage: 'Form',
+    defaultMessage: 'Form Configuration',
     description:
       'Heading of the section of a stage editor where a researcher writes a form: the text that participants read, with a field for each question that they answer.',
   },
   description: {
     id: 'protocolBuilder.formDocument.description',
     defaultMessage:
-      'Write the text that participants read, and add a field for each question that they answer.',
+      'Add fields, text, and even images or video to create your form. Use logic blocks to conditionally show or hide different content.',
     description: 'Description of the form section of a stage editor.',
   },
   nameGeneratorDescription: {

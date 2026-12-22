@@ -2728,11 +2728,11 @@
     "description": "Title of the message shown when a researcher confirms a change of a stage’s node type and the type they chose has been deleted from the codebook in the meantime, so the change is refused. A node type is a kind of network member the study records, such as a person or a place."
   },
   "protocolBuilder.entitySelect.nodeCreateLabel": {
-    "defaultMessage": "Create new node type",
+    "defaultMessage": "Create new",
     "description": "Button that opens an editor for inventing a kind of network member. Also the title of the dialog it opens. A node type is a kind of network member the study records, such as a person or a place."
   },
   "protocolBuilder.entitySelect.nodeEditLabel": {
-    "defaultMessage": "Edit this node type",
+    "defaultMessage": "Edit",
     "description": "Button that opens an editor for an existing kind of network member, so its name, colour, shape or icon can be changed. Also the title of the dialog it opens."
   },
   "protocolBuilder.entitySelect.nodeEmptyState": {
@@ -3028,7 +3028,7 @@
     "description": "Explains the Date type of attribute, in the list of types."
   },
   "protocolBuilder.formDocument.description": {
-    "defaultMessage": "Write the text that participants read, and add a field for each question that they answer.",
+    "defaultMessage": "Add fields, text, and even images or video to create your form. Use logic blocks to conditionally show or hide different content.",
     "description": "Description of the form section of a stage editor."
   },
   "protocolBuilder.formDocument.dialogTitleHint": {
@@ -3164,7 +3164,7 @@
     "description": "Explains the Text type of attribute, in the list of types."
   },
   "protocolBuilder.formDocument.title": {
-    "defaultMessage": "Form",
+    "defaultMessage": "Form Configuration",
     "description": "Heading of the section of a stage editor where a researcher writes a form: the text that participants read, with a field for each question that they answer."
   },
   "protocolBuilder.formDocument.validationHintsHint": {
@@ -6024,7 +6024,7 @@
     "description": "Heading of the first half of the dialog for one side panel, holding the panel’s title and the source of the people it lists."
   },
   "protocolBuilder.nodePanels.description": {
-    "defaultMessage": "Configure up to two side panels for this name generator.",
+    "defaultMessage": "Side panels allow you to show up to two separate lists of nodes, that the participant can choose to add to this prompt by dragging and dropping.",
     "description": "Description of the side-panels section. A stage is one step of an interview."
   },
   "protocolBuilder.nodePanels.editTitle": {
@@ -6036,7 +6036,7 @@
     "description": "Shown in place of the side-panel list while the stage has none."
   },
   "protocolBuilder.nodePanels.fieldLabel": {
-    "defaultMessage": "Panels",
+    "defaultMessage": "Create or edit panels",
     "description": "Label of the list of side panels inside the section."
   },
   "protocolBuilder.nodePanels.fileUnreadableTitle": {
@@ -6304,11 +6304,11 @@
     "description": "Guidance under the node-type control of the Ordinal Bin stage editor, read by the researcher who designs the protocol. The Ordinal Bin stage is one step of an interview, where the participant places people or places from their network on an ordered scale, such as how often they see each person. An ordinal scale is an ordered set of answers."
   },
   "protocolBuilder.pageContent.contentDescription": {
-    "defaultMessage": "Create the content that participants will see on this stage.",
+    "defaultMessage": "This section determines the content of the information stage.",
     "description": "Description of the section where a researcher writes a page a participant reads instead of doing a task."
   },
   "protocolBuilder.pageContent.contentLabel": {
-    "defaultMessage": "Rich Text",
+    "defaultMessage": "Create or edit content",
     "description": "Label of the text editor where a researcher writes a page a participant reads. Rich text is text that can hold headings, formatting and media files, as opposed to plain text."
   },
   "protocolBuilder.pageContent.contentPlaceholder": {
@@ -6316,11 +6316,11 @@
     "description": "Placeholder shown in the empty text editor where a researcher writes a page a participant reads. The trailing dots are an ellipsis written as three full stops."
   },
   "protocolBuilder.pageContent.pageTitle": {
-    "defaultMessage": "Content",
+    "defaultMessage": "Configure content",
     "description": "Heading of the section where a researcher builds a page of text and media that a participant reads instead of doing a task."
   },
   "protocolBuilder.pageContent.toolbarHint": {
-    "defaultMessage": "Use the toolbar to format the text, and to insert attributes, logic, logic blocks, images, audio and video. Logic and logic blocks contain content that is shown only in some cases.",
+    "defaultMessage": "Enter your text below. Use the toolbar to format the text, and to insert attributes, logic, logic blocks, images, audio and video.",
     "description": "Guidance under the label of the text editor where a researcher writes a page that a participant reads. The toolbar is the row of buttons above the text. An attribute is a value filled in during the interview, such as the participant’s name; logic is wording within a sentence that changes when its rules are met, or with the answer; a logic block is content shown only when its rules are met, or only for some answers."
   },
   "protocolBuilder.pedigree.completenessClearConfirm": {
@@ -7648,7 +7648,7 @@
     "description": "Refusal shown above the prompt list when a researcher saves a stage that asks nothing. A prompt is one question a participant is asked; a stage is one step of an interview."
   },
   "protocolBuilder.promptsSection.description": {
-    "defaultMessage": "Create and reorder the prompts shown in this stage.",
+    "defaultMessage": "Prompts define and explain the task to the interview participant.",
     "description": "Description of the prompts section. A stage is one step of an interview."
   },
   "protocolBuilder.promptsSection.editTitle": {
@@ -7660,11 +7660,11 @@
     "description": "Shown in place of the prompt list while a stage asks nothing yet."
   },
   "protocolBuilder.promptsSection.fieldHint": {
-    "defaultMessage": "Add at least one prompt and drag prompts to reorder them.",
+    "defaultMessage": "Create at least one prompt by clicking the button below. You can drag prompts to change the order that they are shown to the participant.",
     "description": "Guidance under the list of prompts."
   },
   "protocolBuilder.promptsSection.fieldLabel": {
-    "defaultMessage": "Prompts",
+    "defaultMessage": "Create or edit prompts for this stage",
     "description": "Label of the list of questions inside the prompts section. The same word as the section heading, and translated once for each: the heading names the part of the stage, and this names the control."
   },
   "protocolBuilder.promptsSection.itemNoun": {
@@ -7672,7 +7672,7 @@
     "description": "What one row of the prompt list is called inside things said ABOUT it — \"Edit prompt\", \"Delete this prompt?\" — so it is lower case and singular. A prompt is one question a participant is asked."
   },
   "protocolBuilder.promptsSection.title": {
-    "defaultMessage": "Prompt collection",
+    "defaultMessage": "Prompts",
     "description": "Heading of the section holding the questions this step of the interview asks the participant."
   },
   "protocolBuilder.protocolContext.duplicateEntityName": {
@@ -7716,7 +7716,7 @@
     "description": "Description of the quick-add section. \"Quick Add\" is the name of the button a participant uses."
   },
   "protocolBuilder.quickAdd.fieldHint": {
-    "defaultMessage": "Select the attribute that is assigned a value when creating a new node using the Quick Add button. Use an attribute called 'name' here, unless you have a good reason not to. Interviewer will then automatically use this attribute as the label for the node in the interview.",
+    "defaultMessage": "This attribute is where the value entered by the participant is stored. If you use an attribute containing 'name' here, it will automatically be used to label the node when using the default labelling behaviour.",
     "description": "Guidance under the quick-add attribute control. \"Quick Add\" is the name of the button a participant uses, \"Interviewer\" is the name of the app that runs an interview, and the quoted attribute name is a protocol identifier: none of the three is translated."
   },
   "protocolBuilder.quickAdd.fieldLabel": {
@@ -9780,7 +9780,7 @@
     "description": "Guidance under the node-type control on a stage where the participant adds people or places to the network."
   },
   "protocolBuilder.subjectSection.nodeFieldLabel": {
-    "defaultMessage": "Node type",
+    "defaultMessage": "Select a node type",
     "description": "Label of the control choosing which kind of network member this step of the interview is about. The same words as the section heading, and translated once for each: the heading names the part of the stage, and this names the control."
   },
   "protocolBuilder.subjectSection.nodeFirstChoiceConfirm": {
@@ -9836,7 +9836,7 @@
     "description": "Title of the confirmation raised when a researcher removes one of several kinds of network member a stage shows, and the stage has settings about that kind."
   },
   "protocolBuilder.subjectSection.nodeTitle": {
-    "defaultMessage": "Node setup",
+    "defaultMessage": "Node configuration",
     "description": "Heading of the section where a researcher says which kind of network member this step of the interview is about. A node is one member of the network a participant describes."
   },
   "protocolBuilder.subjectSection.nodesDescription": {

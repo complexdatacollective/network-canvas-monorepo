@@ -36,25 +36,27 @@ export const promptsSectionMessages = defineMessages({
   },
   title: {
     id: 'protocolBuilder.promptsSection.title',
-    defaultMessage: 'Prompt collection',
+    defaultMessage: 'Prompts',
     description:
       'Heading of the section holding the questions this step of the interview asks the participant.',
   },
   description: {
     id: 'protocolBuilder.promptsSection.description',
-    defaultMessage: 'Create and reorder the prompts shown in this stage.',
+    defaultMessage:
+      'Prompts define and explain the task to the interview participant.',
     description:
       'Description of the prompts section. A stage is one step of an interview.',
   },
   fieldLabel: {
     id: 'protocolBuilder.promptsSection.fieldLabel',
-    defaultMessage: 'Prompts',
+    defaultMessage: 'Create or edit prompts for this stage',
     description:
       'Label of the list of questions inside the prompts section. The same word as the section heading, and translated once for each: the heading names the part of the stage, and this names the control.',
   },
   fieldHint: {
     id: 'protocolBuilder.promptsSection.fieldHint',
-    defaultMessage: 'Add at least one prompt and drag prompts to reorder them.',
+    defaultMessage:
+      'Create at least one prompt by clicking the button below. You can drag prompts to change the order that they are shown to the participant.',
     description: 'Guidance under the list of prompts.',
   },
   addLabel: {
