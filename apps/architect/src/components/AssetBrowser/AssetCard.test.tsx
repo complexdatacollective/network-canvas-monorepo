@@ -37,7 +37,7 @@ describe('AssetCard', () => {
       getByRole('img', { name: 'Responsive background' }),
     );
 
-    expect(image.parentElement).toHaveAttribute('data-theme-interview');
+    expect(image.closest('[data-theme-interview]')).not.toBeNull();
   });
 });
 

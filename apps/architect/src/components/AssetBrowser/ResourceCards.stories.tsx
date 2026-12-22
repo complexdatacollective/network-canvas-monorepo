@@ -13,9 +13,10 @@ import {
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import { ResourceClientProvider } from '@codaco/protocol-builder/resources/client';
-import ResourceCard, {
-  type ResourceCardProps,
-} from '@codaco/protocol-builder/resources/components/ResourceCard';
+import InspectedResourceCard, {
+  type InspectedResourceCardProps,
+} from '@codaco/protocol-builder/resources/components/InspectedResourceCard';
+import ResourceChoiceCard from '@codaco/protocol-builder/resources/components/ResourceChoiceCard';
 import {
   createStoryHost,
   IMAGE_RESOURCE,
@@ -25,7 +26,7 @@ import { cx } from '~/utils/cva';
 import AssetCard from './AssetCard';
 
 type AssetCardProps = ComponentProps<typeof AssetCard>;
-type Inspection = ResourceCardProps['inspection'];
+type Inspection = InspectedResourceCardProps['inspection'];
 
 const noop = () => undefined;
 
@@ -143,7 +144,7 @@ const inspectionOf = (
 const PICKER_CARDS: readonly Readonly<{
   state: string;
   change: string;
-  card: ResourceCardProps;
+  card: InspectedResourceCardProps;
 }>[] = [
   {
     state: 'Network data',
@@ -293,6 +294,78 @@ const LibraryCards = () => (
   </section>
 );
 
+const CHOICES: readonly Readonly<{
+  state: string;
+  current?: boolean;
+  disabled?: boolean;
+  descriptor: Inspection['descriptor'];
+}>[] = [
+  {
+    state: 'Already chosen',
+    current: true,
+    descriptor: inspectionOf({
+      id: IMAGE_RESOURCE.id,
+      kind: 'image',
+      name: IMAGE_RESOURCE.name,
+      byteLength: 512_000,
+    }).descriptor,
+  },
+  {
+    state: 'Network data',
+    descriptor: inspectionOf({
+      id: 'network-1',
+      kind: 'network',
+      name: 'class roster.csv',
+      byteLength: 48_200,
+    }).descriptor,
+  },
+  {
+    state: 'Imported since the stage was opened',
+    descriptor: inspectionOf({
+      id: IMAGE_RESOURCE.id,
+      kind: 'image',
+      name: 'Skyline',
+      status: 'staged',
+      source: 'skyline.svg',
+      byteLength: 2_400,
+    }).descriptor,
+  },
+  {
+    state: 'Not available',
+    disabled: true,
+    descriptor: inspectionOf({
+      id: 'audio-1',
+      kind: 'audio',
+      name: 'Spoken instructions',
+    }).descriptor,
+  },
+];
+
+const BrowserCards = () => {
+  const [host] = useState(() => createStoryHost());
+  return (
+    <section>
+      <Heading level="h2">Resource browser</Heading>
+      <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
+        <ResourceClientProvider>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5">
+            {CHOICES.map(({ state, current = false, disabled, descriptor }) => (
+              <State key={state} label={state}>
+                <ResourceChoiceCard
+                  descriptor={descriptor}
+                  current={current}
+                  disabled={disabled}
+                  onSelect={noop}
+                />
+              </State>
+            ))}
+          </div>
+        </ResourceClientProvider>
+      </ProtocolBuilder>
+    </section>
+  );
+};
+
 const PickerCards = () => {
   const [host] = useState(() => createStoryHost());
   return (
@@ -314,7 +387,7 @@ const PickerCards = () => {
                       'flex w-full min-w-0 flex-col items-start overflow-visible whitespace-normal',
                     )}
                   >
-                    <ResourceCard {...card} />
+                    <InspectedResourceCard {...card} />
                   </div>
                   <Button color="primary" icon={<Plus aria-hidden="true" />}>
                     {change}
@@ -331,32 +404,34 @@ const PickerCards = () => {
 
 const ResourceCards = ({
   show,
-}: Readonly<{ show: 'both' | 'library' | 'picker' }>) => (
+}: Readonly<{ show: 'all' | 'library' | 'picker' | 'browser' }>) => (
   <div className="flex flex-col gap-16">
-    {show !== 'picker' && <LibraryCards />}
-    {show !== 'library' && <PickerCards />}
+    {(show === 'all' || show === 'library') && <LibraryCards />}
+    {(show === 'all' || show === 'picker') && <PickerCards />}
+    {(show === 'all' || show === 'browser') && <BrowserCards />}
   </div>
 );
 
 /**
- * Every resource card in Architect: the cards of the Resources page
- * (`AssetCard`) and the card that a picker field of a stage shows for the
- * chosen resource (`ResourceCard`, in protocol-builder), for each type of
- * resource and each state.
+ * Every place that draws the shared resource card (`ResourceCard`, in
+ * protocol-builder), for each type of resource and each state: the Resources
+ * page, the picker field of a stage, and the dialog that the field opens.
  */
 const meta = {
   title: 'Components/Resource cards',
   component: ResourceCards,
   parameters: { layout: 'padded' },
-  args: { show: 'both' },
+  args: { show: 'all' },
 } satisfies Meta<typeof ResourceCards>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const ResourcesPageAndPicker: Story = {};
+export const AllCards: Story = {};
 
 export const ResourcesPage: Story = { args: { show: 'library' } };
 
 export const PickerField: Story = { args: { show: 'picker' } };
+
+export const ResourceBrowser: Story = { args: { show: 'browser' } };

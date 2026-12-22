@@ -3,16 +3,9 @@ import type { ReactNode } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { formatListNodes, useAppIntl } from '@codaco/app-i18n/react';
-import { Badge } from '@codaco/fresco-ui/Badge';
-import Heading from '@codaco/fresco-ui/typography/Heading';
 
 import type { ResourceInspection } from '../types.ts';
-import {
-  formatByteLength,
-  RESOURCE_KIND_BADGE_COLORS,
-  resourceKindLabel,
-  resourceStatusLabel,
-} from './resourceKinds.ts';
+import { formatByteLength } from './resourceKinds.ts';
 
 const messages = defineMessages({
   fileTerm: {
@@ -69,7 +62,7 @@ const messages = defineMessages({
   },
 });
 
-export type ResourceSummaryProps = Readonly<{
+export type ResourceDetailsProps = Readonly<{
   inspection: ResourceInspection;
 }>;
 
@@ -85,14 +78,14 @@ function Detail({ term, children }: DetailProps) {
 }
 
 /**
- * What the researcher is told about the resource a field holds.
+ * The facts about a resource, under its name on its card.
  *
  * Everything shown comes from one `inspect` call, including the facts a data
  * file is chosen on — how many entries it holds and which attributes it
  * carries — which is what Architect's roster browser shows and the only way to
  * tell two similarly named files apart before the interview runs.
  */
-export default function ResourceSummary({ inspection }: ResourceSummaryProps) {
+export default function ResourceDetails({ inspection }: ResourceDetailsProps) {
   const intl = useAppIntl();
   const { descriptor, counts, variableNames, dimensions, durationSeconds } =
     inspection;
@@ -111,80 +104,55 @@ export default function ResourceSummary({ inspection }: ResourceSummaryProps) {
   );
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3">
-        {/* Names the researcher or their files gave: each read in its own
-            direction, on the interface's side. */}
-        <Heading
-          level="h4"
-          margin="none"
-          dir="auto"
-          className="text-match-parent"
-        >
-          {Redacted.value(descriptor.name)}
-        </Heading>
-        {/*
-          The type's own colour, which is what the protocol's resource library
-          badges it in.
-        */}
-        <Badge
-          appearance="outline"
-          color={RESOURCE_KIND_BADGE_COLORS[descriptor.kind]}
-        >
-          {resourceKindLabel(descriptor.kind, intl)}
-        </Badge>
-        <Badge>{resourceStatusLabel(descriptor.status, intl)}</Badge>
-      </div>
-      <dl className="flex flex-col gap-1 text-sm">
-        {/*
+    <dl className="flex flex-col gap-1 text-sm empty:hidden">
+      {/*
           The file the researcher picked, while their import is still theirs to
           recognise. Only while it is staged: once the protocol has committed
           it, `source` is the name the host files the bytes under, which the
           contract lets a host derive from the content. The
-          heading above is what the protocol calls the resource, and that is
+          heading of the card is what the protocol calls the resource, and that is
           the answer to "which file is this" for a saved one.
         */}
-        {descriptor.status === 'staged' && descriptor.source !== undefined && (
-          <Detail term={intl.formatMessage(messages.fileTerm)}>
-            <bdi>{Redacted.value(descriptor.source)}</bdi>
+      {descriptor.status === 'staged' && descriptor.source !== undefined && (
+        <Detail term={intl.formatMessage(messages.fileTerm)}>
+          <bdi>{Redacted.value(descriptor.source)}</bdi>
+        </Detail>
+      )}
+      {descriptor.byteLength !== undefined && (
+        <Detail term={intl.formatMessage(messages.sizeTerm)}>
+          {formatByteLength(descriptor.byteLength, intl)}
+        </Detail>
+      )}
+      {counts !== undefined && (
+        <>
+          <Detail term={intl.formatMessage(messages.nodesTerm)}>
+            {counts.nodes}
           </Detail>
-        )}
-        {descriptor.byteLength !== undefined && (
-          <Detail term={intl.formatMessage(messages.sizeTerm)}>
-            {formatByteLength(descriptor.byteLength, intl)}
+          <Detail term={intl.formatMessage(messages.edgesTerm)}>
+            {counts.edges}
           </Detail>
-        )}
-        {counts !== undefined && (
-          <>
-            <Detail term={intl.formatMessage(messages.nodesTerm)}>
-              {counts.nodes}
-            </Detail>
-            <Detail term={intl.formatMessage(messages.edgesTerm)}>
-              {counts.edges}
-            </Detail>
-          </>
-        )}
-        {attributes !== undefined && attributes.length > 0 && (
-          <Detail term={intl.formatMessage(messages.attributesTerm)}>
-            {attributeList}
-          </Detail>
-        )}
-        {dimensions !== undefined && (
-          <Detail term={intl.formatMessage(messages.dimensionsTerm)}>
-            {intl.formatMessage(messages.dimensions, {
-              width: dimensions.width,
-              height: dimensions.height,
-            })}
-          </Detail>
-        )}
-        {durationSeconds !== undefined && (
-          <Detail term={intl.formatMessage(messages.durationTerm)}>
-            {intl.formatMessage(messages.duration, {
-              seconds: Math.round(durationSeconds),
-            })}
-          </Detail>
-        )}
-      </dl>
-    </div>
+        </>
+      )}
+      {attributes !== undefined && attributes.length > 0 && (
+        <Detail term={intl.formatMessage(messages.attributesTerm)}>
+          {attributeList}
+        </Detail>
+      )}
+      {dimensions !== undefined && (
+        <Detail term={intl.formatMessage(messages.dimensionsTerm)}>
+          {intl.formatMessage(messages.dimensions, {
+            width: dimensions.width,
+            height: dimensions.height,
+          })}
+        </Detail>
+      )}
+      {durationSeconds !== undefined && (
+        <Detail term={intl.formatMessage(messages.durationTerm)}>
+          {intl.formatMessage(messages.duration, {
+            seconds: Math.round(durationSeconds),
+          })}
+        </Detail>
+      )}
+    </dl>
   );
 }

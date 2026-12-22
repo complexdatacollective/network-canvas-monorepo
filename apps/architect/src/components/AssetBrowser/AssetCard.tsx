@@ -9,22 +9,15 @@ import {
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Badge } from '@codaco/fresco-ui/Badge';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
-import Surface from '@codaco/fresco-ui/layout/Surface';
-import Heading from '@codaco/fresco-ui/typography/Heading';
-// One definition, shared with the card a stage field shows for the same
-// resource.
-import {
-  RESOURCE_KIND_BADGE_COLORS,
-  RESOURCE_KIND_ICONS,
-} from '@codaco/protocol-builder/resources/components/resourceKinds';
-import { assetMetadataMessages } from '~/components/Assets/assetMetadataMessages';
+import ResourceCard, {
+  type ResourceCardProps,
+} from '@codaco/protocol-builder/resources/components/ResourceCard';
+import ResourcePictureFrame from '@codaco/protocol-builder/resources/components/ResourcePictureFrame';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 import { getBundledAssetUrl } from '~/templates/bundled-asset-url';
 import { getAssetBlobUrl, revokeBlobUrl } from '~/utils/assetUtils';
-import { cx } from '~/utils/cva';
 import { reportError } from '~/utils/reportError';
 const messages = defineMessages({
   previewResource: {
@@ -72,7 +65,7 @@ const messages = defineMessages({
   },
 });
 
-type AssetType = keyof typeof RESOURCE_KIND_BADGE_COLORS;
+type AssetType = ResourceCardProps['kind'];
 
 type AssetCardProps = {
   id: string;
@@ -197,49 +190,38 @@ const AssetPreview = ({
   type: AssetType;
 }) => {
   const previewUrl = useAssetPreviewUrl(id, source, type);
-  const Icon = RESOURCE_KIND_ICONS[type];
 
   if (type === 'image' && previewUrl) {
     return (
-      <div
-        data-theme-interview
-        className="bg-background flex size-full items-center justify-center"
-      >
+      <ResourcePictureFrame kind={type}>
         <img
           src={previewUrl}
           alt={name}
-          className="size-full object-contain object-center"
+          className="col-start-1 row-start-1 max-h-40 w-full object-contain object-center"
           draggable={false}
         />
-      </div>
+      </ResourcePictureFrame>
     );
   }
 
   if (type === 'video' && previewUrl) {
     return (
-      <div
-        data-theme-interview
-        className="bg-background flex size-full items-center justify-center"
-      >
+      <ResourcePictureFrame kind={type}>
         <video
           src={previewUrl}
           aria-label={`${name} video preview`}
           lang="en"
-          className="size-full object-contain"
+          className="col-start-1 row-start-1 max-h-40 w-full object-contain object-center"
           muted
           playsInline
           disablePictureInPicture
           preload="auto"
         />
-      </div>
+      </ResourcePictureFrame>
     );
   }
 
-  return (
-    <div className="bg-surface-2 text-surface-2-contrast flex size-full items-center justify-center">
-      <Icon aria-hidden className="size-14 opacity-70" />
-    </div>
-  );
+  return <ResourcePictureFrame kind={type} />;
 };
 
 const AssetCard = ({
@@ -258,8 +240,11 @@ const AssetCard = ({
 }: AssetCardProps) => {
   const intl = useAppIntl();
   const readOnly = useProtocolReadOnly();
-  const typeLabel = intl.formatMessage(assetMetadataMessages[type]);
-  const typeColor = RESOURCE_KIND_BADGE_COLORS[type];
+  const problem = isUnresolved
+    ? messages.missing
+    : isUsed
+      ? undefined
+      : messages.unused;
   const handleDelete = useCallback(
     (event: MouseEvent) => {
       event.stopPropagation();
@@ -375,69 +360,26 @@ const AssetCard = ({
   );
 
   return (
-    <Surface
-      as="article"
-      noContainer
-      spacing="none"
-      shadow="sm"
-      {...itemProps}
+    <ResourceCard
+      kind={type}
+      name={name}
+      picture={<AssetPreview id={id} name={name} source={source} type={type} />}
+      {...(problem !== undefined && {
+        status: { label: intl.formatMessage(problem), tone: 'destructive' },
+      })}
+      current={isCurrent}
       // The list keeps no selection of its own: a card is chosen through
       // `onSelect`, so the resource already chosen is the selected option.
-      aria-selected={isCurrent}
-      data-current={isCurrent || undefined}
-      className={cx(
-        'focusable group flex h-80 flex-col overflow-hidden! border-2 border-transparent',
-        'transition-[border-color,background-color,box-shadow,translate] duration-200',
-        'data-current:border-primary data-focused:border-primary data-selected:border-primary data-selected:bg-selected',
-      )}
-    >
-      <div className="bg-surface relative h-40 shrink-0 overflow-hidden rounded-t">
-        <AssetPreview id={id} name={name} source={source} type={type} />
-        {isUnresolved ? (
-          <Badge
-            tone="destructive"
-            className="absolute inset-s-3 top-3 border-0"
-          >
-            {intl.formatMessage(messages.missing)}
-          </Badge>
-        ) : (
-          !isUsed && (
-            <Badge
-              tone="destructive"
-              className="absolute inset-s-3 top-3 border-0"
-            >
-              {intl.formatMessage(messages.unused)}
-            </Badge>
-          )
-        )}
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
-        <div className="min-w-0">
-          <Heading
-            level="h4"
-            margin="none"
-            dir="auto"
-            className="text-match-parent line-clamp-2 text-lg leading-tight wrap-anywhere"
-            title={name}
-          >
-            {name}
-          </Heading>
-        </div>
-
-        <div className="mt-auto flex items-center justify-between gap-3">
-          <Badge appearance="outline" color={typeColor} className="shrink-0">
-            {typeLabel}
-          </Badge>
-
-          {actions.some(Boolean) && (
-            <div className="flex justify-end gap-1 opacity-70 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-              {actions}
-            </div>
-          )}
-        </div>
-      </div>
-    </Surface>
+      itemProps={{ ...itemProps, 'aria-selected': isCurrent }}
+      className="h-80"
+      actions={
+        actions.some(Boolean) && (
+          <div className="flex justify-end gap-1 opacity-70 transition-opacity group-focus-within/resource:opacity-100 group-hover/resource:opacity-100">
+            {actions}
+          </div>
+        )
+      }
+    />
   );
 };
 

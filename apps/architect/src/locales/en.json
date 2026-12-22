@@ -167,33 +167,9 @@
     "defaultMessage": "Unused",
     "description": "Badge on a resource card showing that no stage in the protocol uses this resource."
   },
-  "architect.assetBrowser.assets.config.aPIKey": {
-    "defaultMessage": "API key",
-    "description": "Option in the filter switcher above the resource library that shows only API key resources (for example a map service key)."
-  },
   "architect.assetBrowser.assets.config.all": {
     "defaultMessage": "All",
     "description": "Option in the filter switcher above the resource library that shows resources of every kind."
-  },
-  "architect.assetBrowser.assets.config.audio": {
-    "defaultMessage": "Audio",
-    "description": "Option in the filter switcher above the resource library that shows only audio resources. Names the kind of file."
-  },
-  "architect.assetBrowser.assets.config.geoJSON": {
-    "defaultMessage": "GeoJSON",
-    "description": "Option in the filter switcher above the resource library that shows only GeoJSON map data resources. GeoJSON is a file format name."
-  },
-  "architect.assetBrowser.assets.config.image": {
-    "defaultMessage": "Image",
-    "description": "Option in the filter switcher above the resource library that shows only image resources. Names the kind of file."
-  },
-  "architect.assetBrowser.assets.config.network": {
-    "defaultMessage": "Network",
-    "description": "Option in the filter switcher above the resource library that shows only network data resources (a file of nodes or edges, such as CSV or JSON). Names the kind of file."
-  },
-  "architect.assetBrowser.assets.config.video": {
-    "defaultMessage": "Video",
-    "description": "Option in the filter switcher above the resource library that shows only video resources. Names the kind of file."
   },
   "architect.assetBrowser.assets.noResourcesToDisplay": {
     "defaultMessage": "No resources to display.",

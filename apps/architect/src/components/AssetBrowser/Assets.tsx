@@ -10,57 +10,20 @@ import SegmentedSwitcher, {
   type SegmentedOption,
 } from '@codaco/fresco-ui/SegmentedSwitcher';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import type { ResourceCardProps } from '@codaco/protocol-builder/resources/components/ResourceCard';
+import { resourceKindLabel } from '@codaco/protocol-builder/resources/components/resourceKinds';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
-import { type MessageConfig, formatConfig } from '~/i18n/formatConfig';
 
 import AssetCard from './AssetCard';
 import { useUnresolvedAssetIds } from './useUnresolvedAssets';
 import withAssets from './withAssets';
-const configMessages = defineMessages({
+const messages = defineMessages({
   all: {
     id: 'architect.assetBrowser.assets.config.all',
     defaultMessage: 'All',
     description:
       'Option in the filter switcher above the resource library that shows resources of every kind.',
   },
-  image: {
-    id: 'architect.assetBrowser.assets.config.image',
-    defaultMessage: 'Image',
-    description:
-      'Option in the filter switcher above the resource library that shows only image resources. Names the kind of file.',
-  },
-  video: {
-    id: 'architect.assetBrowser.assets.config.video',
-    defaultMessage: 'Video',
-    description:
-      'Option in the filter switcher above the resource library that shows only video resources. Names the kind of file.',
-  },
-  audio: {
-    id: 'architect.assetBrowser.assets.config.audio',
-    defaultMessage: 'Audio',
-    description:
-      'Option in the filter switcher above the resource library that shows only audio resources. Names the kind of file.',
-  },
-  network: {
-    id: 'architect.assetBrowser.assets.config.network',
-    defaultMessage: 'Network',
-    description:
-      'Option in the filter switcher above the resource library that shows only network data resources (a file of nodes or edges, such as CSV or JSON). Names the kind of file.',
-  },
-  geoJSON: {
-    id: 'architect.assetBrowser.assets.config.geoJSON',
-    defaultMessage: 'GeoJSON',
-    description:
-      'Option in the filter switcher above the resource library that shows only GeoJSON map data resources. GeoJSON is a file format name.',
-  },
-  aPIKey: {
-    id: 'architect.assetBrowser.assets.config.aPIKey',
-    defaultMessage: 'API key',
-    description:
-      'Option in the filter switcher above the resource library that shows only API key resources (for example a map service key).',
-  },
-});
-const messages = defineMessages({
   noResourcesToDisplay: {
     id: 'architect.assetBrowser.assets.noResourcesToDisplay',
     defaultMessage: 'No resources to display.',
@@ -69,24 +32,17 @@ const messages = defineMessages({
   },
 });
 
-type AssetTypeValue =
-  | 'image'
-  | 'video'
-  | 'audio'
-  | 'network'
-  | 'apikey'
-  | 'geojson';
+type AssetTypeValue = ResourceCardProps['kind'];
 
 type AssetFilterValue = 'all' | AssetTypeValue;
 
-const ASSET_TYPES: MessageConfig<SegmentedOption<AssetFilterValue>>[] = [
-  { label: configMessages.all, value: 'all' },
-  { label: configMessages.image, value: 'image' },
-  { label: configMessages.video, value: 'video' },
-  { label: configMessages.audio, value: 'audio' },
-  { label: configMessages.network, value: 'network' },
-  { label: configMessages.geoJSON, value: 'geojson' },
-  { label: configMessages.aPIKey, value: 'apikey' },
+const ASSET_TYPES: readonly AssetTypeValue[] = [
+  'image',
+  'video',
+  'audio',
+  'network',
+  'geojson',
+  'apikey',
 ];
 
 type AssetType = {
@@ -131,7 +87,16 @@ const Assets = ({
   const readOnly = useProtocolReadOnly();
   const handleDelete = disableDelete ? null : onDelete;
   const selectedAssetType: AssetFilterValue =
-    ASSET_TYPES.find(({ value }) => value === assetType)?.value ?? 'all';
+    ASSET_TYPES.find((value) => value === assetType) ?? 'all';
+
+  // Named as the badges of the cards name them.
+  const filterOptions: SegmentedOption<AssetFilterValue>[] = [
+    { label: intl.formatMessage(messages.all), value: 'all' },
+    ...ASSET_TYPES.map((value) => ({
+      label: resourceKindLabel(value, intl),
+      value,
+    })),
+  ];
 
   const layout = useMemo(
     () => new GridLayout<AssetType>({ minItemWidth: 280, gap: 5 }),
@@ -203,7 +168,7 @@ const Assets = ({
       {!type && (
         <SegmentedSwitcher
           aria-label="Filter resources by type"
-          options={formatConfig(ASSET_TYPES, intl)}
+          options={filterOptions}
           value={selectedAssetType}
           onValueChange={handleAssetTypeChange}
           size="md"

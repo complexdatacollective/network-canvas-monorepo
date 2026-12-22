@@ -6,7 +6,7 @@ import { ecosystemLocales } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 
 import type { ResourceInspection } from '../../types.ts';
-import ResourceSummary from '../ResourceSummary.tsx';
+import InspectedResourceCard from '../InspectedResourceCard.tsx';
 
 function image(
   status: 'staged' | 'committed',
@@ -25,10 +25,13 @@ function image(
   };
 }
 
-describe('the file a summary names', () => {
+describe('the file a card names', () => {
   it('names the file a staged import was picked as', () => {
     render(
-      <ResourceSummary inspection={image('staged', 'holiday snap.png')} />,
+      <InspectedResourceCard
+        showPreview={false}
+        inspection={image('staged', 'holiday snap.png')}
+      />,
     );
 
     expect(screen.getByText('File')).toBeVisible();
@@ -38,7 +41,12 @@ describe('the file a summary names', () => {
   it('keeps the name a host files committed bytes under to itself', () => {
     const source = `${'d'.repeat(64)}.png`;
 
-    render(<ResourceSummary inspection={image('committed', source)} />);
+    render(
+      <InspectedResourceCard
+        showPreview={false}
+        inspection={image('committed', source)}
+      />,
+    );
 
     expect(screen.getByText('portrait.png')).toBeVisible();
     expect(document.body.textContent ?? '').not.toContain(source);
@@ -67,7 +75,7 @@ it('isolates each attribute name in the direction that the list isolates it in',
       locales={ecosystemLocales}
       manageDocument={false}
     >
-      <ResourceSummary inspection={inspection} />
+      <InspectedResourceCard showPreview={false} inspection={inspection} />
     </AppI18nProvider>,
   );
 
@@ -104,7 +112,7 @@ it('joins the attribute names with the list words that the names call for', () =
       locales={ecosystemLocales}
       manageDocument={false}
     >
-      <ResourceSummary inspection={inspection} />
+      <InspectedResourceCard showPreview={false} inspection={inspection} />
     </AppI18nProvider>,
   );
 

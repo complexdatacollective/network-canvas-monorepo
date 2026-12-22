@@ -249,8 +249,7 @@ export function resourceStatusLabel(
 
 /**
  * The colour each resource type is badged in, and the mark that stands in for
- * a resource with nothing to show. One definition for both cards a researcher
- * meets a resource on: Architect's resource library and a stage field's.
+ * a resource with nothing to show, wherever a researcher meets one.
  */
 export const RESOURCE_KIND_BADGE_COLORS = Object.freeze({
   image: 'sea-green',

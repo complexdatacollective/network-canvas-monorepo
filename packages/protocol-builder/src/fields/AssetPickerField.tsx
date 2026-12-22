@@ -18,8 +18,8 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cva, cx } from '@codaco/fresco-ui/utils/cva';
 
 import { useResourceClient } from '../resources/client.tsx';
+import InspectedResourceCard from '../resources/components/InspectedResourceCard.tsx';
 import ResourceBrowserDialog from '../resources/components/ResourceBrowserDialog.tsx';
-import ResourceCard from '../resources/components/ResourceCard.tsx';
 import ResourceFailureNotice from '../resources/components/ResourceFailureNotice.tsx';
 import {
   RESOURCE_PICKER_COPY,
@@ -482,7 +482,7 @@ export default function AssetPickerField({
                 which is not in the protocol yet and which this card is the
                 only place to undo.
               */
-              <ResourceCard
+              <InspectedResourceCard
                 inspection={inspection}
                 previewShape={canvasBackgroundPreview ? 'canvas' : 'thumbnail'}
                 showPreview={showPreview}

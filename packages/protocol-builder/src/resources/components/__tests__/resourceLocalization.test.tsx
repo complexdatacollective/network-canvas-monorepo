@@ -15,8 +15,8 @@ import type {
   ResourceInspection,
   ResourceResult,
 } from '../../types.ts';
+import InspectedResourceCard from '../InspectedResourceCard.tsx';
 import ResourceFailureNotice from '../ResourceFailureNotice.tsx';
-import ResourceSummary from '../ResourceSummary.tsx';
 import ResourceUploadControl from '../ResourceUploadControl.tsx';
 import {
   renderResourceClient,
@@ -95,7 +95,14 @@ function ImagePicker() {
 
 describe('resource surfaces in a reader’s own language', () => {
   it('renders a resource summary in Spanish, numbers and plurals included', () => {
-    render(inSpanish(<ResourceSummary inspection={IMAGE_INSPECTION} />));
+    render(
+      inSpanish(
+        <InspectedResourceCard
+          showPreview={false}
+          inspection={IMAGE_INSPECTION}
+        />,
+      ),
+    );
 
     // The kind and status badges come from the record in `resourceKinds`,
     // which the picker, the browser and this summary all read.
@@ -250,14 +257,16 @@ describe('resource surfaces in a reader’s own language', () => {
 describe('a duration in English', () => {
   it('agrees with itself about one', () => {
     const { rerender } = render(
-      <ResourceSummary
+      <InspectedResourceCard
+        showPreview={false}
         inspection={{ ...IMAGE_INSPECTION, durationSeconds: 1 }}
       />,
     );
     expect(screen.getByText('1 second')).toBeVisible();
 
     rerender(
-      <ResourceSummary
+      <InspectedResourceCard
+        showPreview={false}
         inspection={{ ...IMAGE_INSPECTION, durationSeconds: 5.4 }}
       />,
     );
@@ -265,7 +274,12 @@ describe('a duration in English', () => {
   });
 
   it('rounds a size to one decimal place, as it always did', () => {
-    render(<ResourceSummary inspection={IMAGE_INSPECTION} />);
+    render(
+      <InspectedResourceCard
+        showPreview={false}
+        inspection={IMAGE_INSPECTION}
+      />,
+    );
     expect(screen.getByText('2.0 KB')).toBeVisible();
   });
 });

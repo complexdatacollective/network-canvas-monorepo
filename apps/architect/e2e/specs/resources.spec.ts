@@ -66,7 +66,7 @@ test('adds a new resource via the dropzone and lists it', async ({
   await fileInput.setInputFiles(TEST_IMAGE_PATH);
 
   // Assets.tsx's Collection is `role="listbox" aria-label="Resource
-  // library"`; each AssetCard's name renders as an `h4` (AssetCard.tsx).
+  // library"`; each AssetCard's name renders as an `h4` (ResourceCard.tsx).
   const assetList = architectPage.getByRole('listbox', {
     name: 'Resource library',
   });
