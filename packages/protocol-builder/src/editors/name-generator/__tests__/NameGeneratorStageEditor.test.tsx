@@ -734,7 +734,7 @@ describe('a stage that already asks and assigns the same attribute', () => {
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
+        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
 

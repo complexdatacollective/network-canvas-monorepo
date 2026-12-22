@@ -22,8 +22,7 @@ import {
   attributeRow,
   blockFor,
   caretAtEndOfFirstParagraph,
-  controlPopup,
-  controlSelectIn,
+  chooseControl,
   controlTriggerOf,
   formEditor,
   insertPicker,
@@ -31,7 +30,6 @@ import {
   offeredIn,
   reasonIn,
   selectField,
-  settingsButtonOf,
 } from './formDocumentTesting.ts';
 
 // A refusal of the control's write (see `FieldControlPicker.test.tsx`).
@@ -150,8 +148,8 @@ const pillOf = (block: HTMLElement): HTMLElement => {
 };
 
 describe('the attribute list of a new field', () => {
-  // The list opens in the new field's own shelf, with the keyboard in its
-  // search box. The field's pill and the settings button in its tab say
+  // The list opens over the page at the new field's pill, with the keyboard
+  // in its search box. The field's pill and the settings button in its tab say
   // that it is open; the Field button says nothing of it.
   it.each([
     {
@@ -166,7 +164,7 @@ describe('the attribute list of a new field', () => {
         harness.user.keyboard('{Control>}{Shift>}f{/Shift}{/Control}'),
     },
   ])(
-    'opens in the new field’s shelf, with its search box focused, when $insertWith put the field in',
+    'opens in a popover, with its search box focused, when $insertWith put the field in',
     async ({ insert }) => {
       const { harness, editor } = await openForm();
       if (FIRST_FIELD === undefined) {
@@ -182,8 +180,10 @@ describe('the attribute list of a new field', () => {
         editor,
         picker.getAttribute('data-field-insert-picker') ?? '',
       );
-      const shelf = screen.getByRole('group', { name: 'Choose an attribute' });
-      expect(newBlock.contains(shelf)).toBe(true);
+      expect(
+        screen.getByRole('dialog', { name: 'Choose an attribute' }),
+      ).toContainElement(picker);
+      expect(newBlock.contains(picker)).toBe(false);
       await waitFor(() =>
         expect(within(picker).getByRole('combobox')).toHaveFocus(),
       );
@@ -192,16 +192,15 @@ describe('the attribute list of a new field', () => {
         name: 'Choose an attribute',
       });
       expect(button).toHaveAttribute('aria-expanded', 'true');
-      expect(button).toHaveAttribute('aria-controls', shelf.id);
       expect(screen.getByRole('button', { name: 'Field' })).not.toHaveAttribute(
         'aria-expanded',
       );
     },
   );
 
-  // The list stays open while the caret is in the field: what is typed
-  // there is its question, and the field is no longer empty.
-  it('keeps the new field and its list when its own question is pressed, and types the question there', async () => {
+  // A press in the field goes on working on it, so the field stays although
+  // it is still empty: what is typed next is its question.
+  it('closes the list and keeps the new field when its own question is pressed, and types the question there', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
@@ -220,9 +219,7 @@ describe('the attribute list of a new field', () => {
     await pressQuestion(harness, question);
     await waitFor(() => expect(editor).toHaveFocus());
 
-    expect(
-      screen.getByRole('group', { name: 'Choose an attribute' }),
-    ).toBeInTheDocument();
+    await waitFor(() => noInsertPicker());
     expect(fieldBlocks(editor)).toHaveLength(3);
     expect(newBlock.isConnected).toBe(true);
     await harness.user.keyboard('QQ');
@@ -241,7 +238,7 @@ describe('the attribute list of a new field', () => {
 
     await waitFor(() =>
       expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
+        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
       ).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
@@ -271,7 +268,7 @@ describe('the attribute list of a new field', () => {
       await harness.user.click(stageName);
       await waitFor(() =>
         expect(
-          screen.queryByRole('group', { name: 'Choose an attribute' }),
+          screen.queryByRole('dialog', { name: 'Choose an attribute' }),
         ).toBeNull(),
       );
       await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
@@ -322,7 +319,7 @@ describe('the attribute list of a new field', () => {
     }
     await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
     expect(
-      screen.queryByRole('group', { name: 'Choose an attribute' }),
+      screen.queryByRole('dialog', { name: 'Choose an attribute' }),
     ).toBeNull();
 
     await harness.user.keyboard('QQ');
@@ -356,7 +353,7 @@ describe('the attribute list of a new field', () => {
 
     await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
     expect(
-      screen.queryByRole('group', { name: 'Choose an attribute' }),
+      screen.queryByRole('dialog', { name: 'Choose an attribute' }),
     ).toBeNull();
     expect(editor).toHaveTextContent('First words. Hello');
 
@@ -420,7 +417,7 @@ describe('the attribute list of a new field', () => {
       expect(undo.defaultPrevented).toBe(true);
       await waitFor(() =>
         expect(
-          screen.queryByRole('group', { name: 'Choose an attribute' }),
+          screen.queryByRole('dialog', { name: 'Choose an attribute' }),
         ).toBeNull(),
       );
       await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
@@ -432,7 +429,7 @@ describe('the attribute list of a new field', () => {
   );
 
   // The pill says whether the list is shown, and a press on it while it is
-  // closes it, as a press on any button that opens a shelf closes the shelf.
+  // closes it, as a press on any button that opens a popover closes it.
   // The field stays, still empty: the researcher may mean to write its
   // question first.
   it('keeps the new field, still empty, when its pill is pressed with the list open', async () => {
@@ -875,7 +872,7 @@ describe('a new attribute that a name and a type finish', () => {
 
     await waitFor(() =>
       expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
+        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
     const created = Object.entries(
@@ -940,7 +937,8 @@ describe('a new attribute that a name and a type finish', () => {
     expect(highlighted()).toEqual([type(/^Scalar/)]);
   });
 
-  it('lets Tab leave the list, which stays open with the new field', async () => {
+  // Focus that leaves the list dismisses it, as a press outside it does.
+  it('closes when Shift+Tab leaves it, and takes the untouched field away', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
@@ -949,15 +947,29 @@ describe('a new attribute that a name and a type finish', () => {
     const search = within(picker).getByRole('combobox');
     await waitFor(() => expect(search).toHaveFocus());
 
-    // The list is part of the page, not a popup over it: Shift+Tab moves
-    // on from its search box, and the list and the new field stay.
     await harness.user.tab({ shift: true });
-    expect(search).not.toHaveFocus();
-    await Promise.resolve();
-    expect(
-      screen.getByRole('group', { name: 'Choose an attribute' }),
-    ).toBeInTheDocument();
+
+    await waitFor(() => noInsertPicker());
+    await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
+  });
+
+  // The input control can be chosen before the attribute, so a press on it
+  // keeps the field.
+  it('keeps the new field when its input control is pressed with the list open', async () => {
+    const { harness, editor } = await openForm();
+    if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
+    await selectField(harness, editor, FIRST_FIELD.id);
+    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    const fieldId =
+      (await insertPicker()).getAttribute('data-field-insert-picker') ?? '';
+
+    await chooseControl(harness, editor, fieldId, 'Number Input');
+
+    noInsertPicker();
     expect(fieldBlocks(editor)).toHaveLength(3);
+    expect(controlTriggerOf(editor, fieldId)).toHaveAccessibleName(
+      'Input control: Number Input',
+    );
   });
 
   it('can be made with the keyboard alone', async () => {
@@ -992,7 +1004,7 @@ describe('a new attribute that a name and a type finish', () => {
 
     await waitFor(() =>
       expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
+        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
     const created = Object.entries(
@@ -1101,7 +1113,7 @@ describe('the attribute list of a field whose input control was chosen first', (
 
     await waitFor(() =>
       expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
+        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
     expect(screen.queryByRole('menuitem', { name: /^Text/ })).toBeNull();
@@ -1177,7 +1189,7 @@ describe('the attribute list of a field whose input control was chosen first', (
     );
   });
 
-  it('keeps the attribute chosen when the control cannot be applied to it, and says why in its list of controls', async () => {
+  it('keeps the attribute chosen when the control cannot be applied to it, and says why under its input control', async () => {
     const { harness, editor, picker } = await openWithControl('Toggle');
     refuseControl.message = 'Robin is currently editing this attribute.';
 
@@ -1185,19 +1197,17 @@ describe('the attribute list of a field whose input control was chosen first', (
       within(picker).getByRole('option', { name: /^flagged/ }),
     );
 
-    const popup = await controlPopup();
-    // The refusal is shown under the select, which keeps the control that
-    // the attribute is still collected with.
+    // The refusal is shown under the control that the attribute is still
+    // collected with.
     expect(
-      await popup.findByText('Robin is currently editing this attribute.'),
-    ).toBeInTheDocument();
-    expect(controlSelectIn(popup)).toHaveAttribute('aria-invalid', 'true');
-    expect(controlSelectIn(popup)).toHaveTextContent('Boolean Choice');
+      await within(blockFor(editor, UNFINISHED)).findByRole('alert'),
+    ).toHaveTextContent('Robin is currently editing this attribute.');
+    expect(controlTriggerOf(editor, UNFINISHED)).toHaveAccessibleName(
+      'Input control: Boolean Choice',
+    );
     expect(blockFor(editor, UNFINISHED)).not.toHaveAttribute(
       'data-indeterminate',
     );
-    // The field's actions row is shown while its list of controls is open.
-    expect(await settingsButtonOf(editor, UNFINISHED)).toBeVisible();
   });
 
   it('keeps a field that has only an input control when the list is dismissed', async () => {

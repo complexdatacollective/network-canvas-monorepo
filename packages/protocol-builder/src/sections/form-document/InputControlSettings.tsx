@@ -1,3 +1,4 @@
+import { useAppIntl } from '@codaco/app-i18n/react';
 import type { Variable } from '@codaco/protocol-validation';
 
 import { optionsShapeFor } from '../../codebook/variableOptions.ts';
@@ -5,22 +6,16 @@ import { parameterShapeFor } from '../../codebook/variableParameters.ts';
 import AttributeParameterFields from '../AttributeParameterFields.tsx';
 import AttributeValueFields from '../AttributeValueFields.tsx';
 import { useFormStageEnvironment } from './formDocumentEnvironment.ts';
+import { formDocumentMessages as messages } from './formDocumentMessages.ts';
 import { InlineAttributeDraft } from './InlineAttributeDraft.tsx';
 
-/** Whether `component` has settings of its own for an attribute of `type`. */
-const hasControlSettings = (type: string, component: string): boolean =>
-  optionsShapeFor(type, component) === 'boolean' ||
-  parameterShapeFor(type, component) !== null;
-
 /**
- * The settings of the input control that a field's attribute is collected
- * with, edited in the field's input control popup under the list of
- * controls, and written as they are edited (`InlineAttributeDraft`): the
- * labels of a Boolean Choice's two answers, the labels at the ends of a
- * scale, a date picker's resolution, or the window of a relative date
- * picker. Nothing for a control that has no settings. The options of a
- * categorical or ordinal attribute are edited in the field's settings, not
- * here.
+ * The answers and the settings of the input control that a field's attribute
+ * is collected with, edited in the field's settings and written as they are
+ * edited (`InlineAttributeDraft`): the options of a categorical or an ordinal
+ * attribute, the labels of a Boolean Choice's two answers, the labels at the
+ * ends of a scale, a date picker's resolution, or the window of a relative
+ * date picker. Nothing for a control that has none of these.
  */
 export function InputControlSettings({
   variableId,
@@ -33,20 +28,28 @@ export function InputControlSettings({
   /** The input control that the attribute is collected with now. */
   component: string;
 }>) {
+  const intl = useAppIntl();
   const { subject } = useFormStageEnvironment();
-  if (!hasControlSettings(variable.type, component)) return null;
+  const options = optionsShapeFor(variable.type, component);
+  const editsOptions = options === 'choice' || options === 'boolean';
+  if (!editsOptions && parameterShapeFor(variable.type, component) === null) {
+    return null;
+  }
   return (
     <InlineAttributeDraft
       variableId={variableId}
       variable={variable}
       component={component}
     >
-      {optionsShapeFor(variable.type, component) === 'boolean' && (
+      {editsOptions && (
         <AttributeValueFields
           subject={subject}
           variableId={variableId}
           rowComponent={component}
           density="compact"
+          {...(options === 'choice' && {
+            heading: intl.formatMessage(messages.optionsLabel),
+          })}
         />
       )}
       <AttributeParameterFields

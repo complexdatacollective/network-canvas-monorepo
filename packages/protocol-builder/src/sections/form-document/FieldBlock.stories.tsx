@@ -97,7 +97,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A field of a form, drawn in a grey box. At the top of the box is the attribute’s pill, which opens the field’s settings. While the pointer is over the field, or while the field is selected, a tab past the end of the box shows the field’s settings and delete buttons. A selected field has a ring outside its box. The field’s settings, its input control, and the list of attributes for a new field are shown at the bottom of the box. A field put in from the toolbar is scrolled to the middle of the page.',
+          'A field of a form, drawn in a grey box. At the top of the box is the attribute’s pill, which opens the list of attributes in a popover. The control opens the list of input controls. While the pointer is over the field, or while the field is selected, a tab past the end of the box shows the field’s settings and delete buttons. A selected field has a ring outside its box. The field’s settings are shown at the bottom of the box. A field put in from the toolbar is scrolled to the middle of the page.',
       },
     },
   },
@@ -139,9 +139,17 @@ const pointAt = (element: Element) => {
  * its actions row. Found by place: while they are not shown, their names
  * (drawn as text that is not shown) are empty.
 
-/** The shelf of a field, open on `name`, inside its block. */
-const shelfOf = (block: HTMLElement, name: string) =>
-  within(block).findByRole('group', { name });
+/** The settings of a field, in the shelf inside its block. */
+const settingsOf = (block: HTMLElement) =>
+  within(block).findByRole('group', { name: 'Field settings' });
+
+/** Opens the settings of a selected field from the button in its tab. */
+const openSettings = async (block: HTMLElement) => {
+  await userEvent.click(
+    await within(block).findByRole('button', { name: 'Field settings' }),
+  );
+  return settingsOf(block);
+};
 
 /** Selects a field as Escape from its question does. */
 const selectField = async (block: HTMLElement) => {
@@ -205,7 +213,7 @@ export const ActionsOfAField: Story = {
 };
 
 /**
- * The attribute's pill opens the field's settings in its shelf, the last
+ * The settings button opens the field's settings in its shelf, the last
  * row of the field's box. The field's question does not move in the box.
  */
 export const FieldSettingsOpen: Story = {
@@ -221,10 +229,7 @@ export const FieldSettingsOpen: Story = {
     const offset = () =>
       question.getBoundingClientRect().top - block.getBoundingClientRect().top;
     const before = offset();
-    const pill = block.querySelector('[data-attribute-pill]');
-    if (pill === null) throw new Error('No attribute pill');
-    await userEvent.click(pill);
-    const shelf = await shelfOf(block, 'Field settings');
+    const shelf = await openSettings(block);
     await expect(
       within(block).getByRole('button', { name: 'Field settings' }),
     ).toHaveAttribute('aria-expanded', 'true');
@@ -238,8 +243,8 @@ export const FieldSettingsOpen: Story = {
 };
 
 /**
- * The drawn control opens its input control in the field's shelf, in place
- * of the field's settings.
+ * The drawn control opens the list of input controls over the page, each
+ * with a picture of it, and shows that its list is open.
  */
 export const InputControlOpen: Story = {
   play: async ({ canvasElement }) => {
@@ -248,17 +253,13 @@ export const InputControlOpen: Story = {
     const block = fieldBlock(editor, RELATIONSHIP_FIELD);
     block.scrollIntoView({ block: 'center' });
     await selectField(block);
-    const pill = block.querySelector('[data-attribute-pill]');
-    if (pill === null) throw new Error('No attribute pill');
-    await userEvent.click(pill);
-    await shelfOf(block, 'Field settings');
 
     const control = block.querySelector<HTMLElement>(
       '[data-field-control-trigger]',
     );
     if (control === null) throw new Error('No input control');
     await userEvent.click(control);
-    await shelfOf(block, 'Input control');
+    await within(canvasElement.ownerDocument.body).findByRole('listbox');
     await expect(control).toHaveAttribute('aria-expanded', 'true');
     await expect(
       within(block).queryByRole('group', { name: 'Field settings' }),
@@ -266,9 +267,32 @@ export const InputControlOpen: Story = {
   },
 };
 
+/** The attribute's pill opens the list of attributes in a popover under it. */
+export const AttributeListOpen: Story = {
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await formEditor(canvasElement);
+    const block = fieldBlock(editor, RELATIONSHIP_FIELD);
+    block.scrollIntoView({ block: 'center' });
+    await selectField(block);
+
+    const pill = block.querySelector<HTMLElement>('[data-attribute-pill]');
+    if (pill === null) throw new Error('No attribute pill');
+    await userEvent.click(pill);
+    const popover = await within(canvasElement.ownerDocument.body).findByRole(
+      'dialog',
+      { name: 'Choose an attribute' },
+    );
+    await expect(pill).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() =>
+      expect(within(popover).getByRole('combobox')).toHaveFocus(),
+    );
+  },
+};
+
 /**
- * A field put in from the toolbar opens its list of attributes in its
- * shelf, with the keyboard in the list's search box.
+ * A field put in from the toolbar opens its list of attributes in a popover
+ * at its pill, with the keyboard in the list's search box.
  */
 export const ChoosingAnAttribute: Story = {
   play: async ({ canvasElement }) => {
@@ -279,14 +303,19 @@ export const ChoosingAnAttribute: Story = {
     block.scrollIntoView({ block: 'center' });
     await selectField(block);
     await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
-    const shelf = await within(editor).findByRole('group', {
-      name: 'Choose an attribute',
-    });
-    const added = shelf.closest<HTMLElement>('[data-field-id]');
-    if (added === null) throw new Error('The list is not in a field');
+    const popover = await within(canvasElement.ownerDocument.body).findByRole(
+      'dialog',
+      { name: 'Choose an attribute' },
+    );
+    const added = fieldBlock(
+      editor,
+      popover
+        .querySelector('[data-field-insert-picker]')
+        ?.getAttribute('data-field-insert-picker') ?? '',
+    );
     await expect(added).not.toBe(block);
     await waitFor(() =>
-      expect(within(shelf).getByRole('combobox')).toHaveFocus(),
+      expect(within(popover).getByRole('combobox')).toHaveFocus(),
     );
   },
 };
@@ -322,10 +351,7 @@ export const FieldInsideALogicBranch: Story = {
     await expect(branch).not.toBeNull();
     block.scrollIntoView({ block: 'center' });
     await selectField(block);
-    const pill = block.querySelector('[data-attribute-pill]');
-    if (pill === null) throw new Error('No attribute pill');
-    await userEvent.click(pill);
-    const shelf = await shelfOf(block, 'Field settings');
+    const shelf = await openSettings(block);
     await expect(branch?.contains(shelf)).toBe(true);
     // Its tab, in the gutter past the end of the branch's line.
     const tab = block.querySelector('[data-block-tab]');

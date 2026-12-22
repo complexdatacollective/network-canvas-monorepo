@@ -189,9 +189,7 @@ test.describe('the translation table, for text that differs between languages', 
     // A click on the mood field selects it, and the new field goes after it.
     await editor.locator('[data-field-question]').last().click();
     await page.getByRole('button', { name: 'Field', exact: true }).click();
-    const picker = page.getByRole('group', {
-      name: 'Choose an attribute',
-    });
+    const picker = page.getByRole('dialog', { name: 'Choose an attribute' });
     // Only the form's own fields, by their attributes.
     await expect(picker.getByRole('option')).toHaveCount(3);
     await expect(

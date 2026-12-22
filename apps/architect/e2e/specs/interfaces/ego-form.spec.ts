@@ -20,7 +20,6 @@ import {
   inputControlTrigger,
   openFieldSettings,
   openInputControlList,
-  openInputControlPopup,
 } from '../../pageobjects/editor-sections/forms.js';
 import { authorOptions } from '../../pageobjects/editor-sections/variables.js';
 import { StageEditor } from '../../pageobjects/stage-editor.js';
@@ -122,7 +121,7 @@ test('a refused save names the field whose question is missing, and goes to it',
   // A second field, on an attribute of its own, whose question is left out.
   await focusFormEnd(form);
   await form.getByRole('button', { name: 'Field', exact: true }).click();
-  const picker = architectPage.getByRole('group', {
+  const picker = architectPage.getByRole('dialog', {
     name: 'Choose an attribute',
     exact: true,
   });
@@ -173,9 +172,9 @@ test('a field on a new attribute with options is selected by a click on its cont
     ]),
   });
 
-  // A click on the field's control opens its "Input control" popup, whose
-  // select shows the control in use, and selects the field; its settings
-  // stay closed.
+  // A click on the field's control opens the list of input controls, with
+  // the one in use selected, and selects the field; its settings stay
+  // closed.
   const mood = fieldBlock(form, 'How do you feel?');
   const control = await mood.locator('[data-field-control]').boundingBox();
   if (control === null) throw new Error('The field shows no control.');
@@ -183,15 +182,8 @@ test('a field on a new attribute with options is selected by a click on its cont
     control.x + control.width / 2,
     control.y + control.height / 2,
   );
-  const popup = architectPage.getByRole('group', {
-    name: 'Input control',
-    exact: true,
-  });
-  await expect(popup).toBeVisible();
-  await expect(
-    popup.getByRole('combobox', { name: 'Input control', exact: true }),
-  ).toHaveText(/Checkbox Group/);
-  const list = await openInputControlList(popup);
+  const list = architectPage.getByRole('listbox');
+  await expect(list).toBeVisible();
   await expect(
     list.getByRole('option', { name: 'Checkbox Group', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
@@ -199,21 +191,24 @@ test('a field on a new attribute with options is selected by a click on its cont
   await expect(
     architectPage.getByRole('group', { name: 'Field settings', exact: true }),
   ).toHaveCount(0);
-  // Escape closes the list first, then the popup.
   await architectPage.keyboard.press('Escape');
   await expect(list).toBeHidden();
-  await expect(popup).toBeVisible();
-  await architectPage.keyboard.press('Escape');
-  await expect(popup).toBeHidden();
   expect(await inputControlOf(form, 'How do you feel?')).toBe('Checkbox Group');
 
   // Tab goes through the field in the order of the page: its settings
-  // button, its delete button, its control, then its settings, and on out
-  // of the field. Shift+Tab goes back the same way.
+  // button, its delete button, its attribute, its control, then its
+  // settings, and on out of the field. Shift+Tab goes back the same way.
   const settings = await openFieldSettings(form, 'How do you feel?');
-  await settings.getByRole('combobox').first().focus();
+  await settings
+    .locator('button:not([tabindex="-1"]), [contenteditable="true"]')
+    .first()
+    .focus();
   await architectPage.keyboard.press('Shift+Tab');
   await expect(inputControlTrigger(form, 'How do you feel?')).toBeFocused();
+  await architectPage.keyboard.press('Shift+Tab');
+  await expect(
+    mood.getByRole('button', { name: 'Attribute: mood' }),
+  ).toBeFocused();
   await architectPage.keyboard.press('Shift+Tab');
   await expect(
     mood.getByRole('button', { name: 'Delete field', exact: true }),
@@ -280,8 +275,7 @@ test('a field’s control changes its attribute’s control, and its actions row
   expect(await inputControlOf(form, 'Tell us a story.')).toBe('Text Area');
   // The list of controls offers those of the attribute's type, and nothing
   // covers it.
-  const popup = await openInputControlPopup(form, 'Tell us a story.');
-  const list = await openInputControlList(popup);
+  const list = await openInputControlList(form, 'Tell us a story.');
   const options = list.getByRole('option');
   await expect(options.first()).toBeVisible();
   await expect(options).toHaveCount(2);
@@ -304,12 +298,9 @@ test('a field’s control changes its attribute’s control, and its actions row
       await option.innerText(),
     ).toBe(true);
   }
-  // Escape closes the list, then the popup, and focus goes back to the
-  // control.
+  // Escape closes the list, and focus goes back to the control.
   await architectPage.keyboard.press('Escape');
   await expect(list).toBeHidden();
-  await architectPage.keyboard.press('Escape');
-  await expect(popup).toBeHidden();
   await expect(inputControlTrigger(form, 'Tell us a story.')).toBeFocused();
   await chooseInputControl(form, 'Tell us a story.', 'Text Input');
 

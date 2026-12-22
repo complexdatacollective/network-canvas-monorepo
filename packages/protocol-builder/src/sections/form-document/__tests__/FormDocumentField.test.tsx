@@ -22,6 +22,7 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
+  attributePillOf,
   giveAgeAControl,
   blockFor,
   caretInQuestion,
@@ -30,7 +31,7 @@ import {
   editIn,
   formEditor,
   insertPicker,
-  openControlPopup,
+  selectField,
 } from './formDocumentTesting.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
@@ -385,8 +386,7 @@ describe('saving the form', () => {
     };
     const before = componentOf(harness.hostCodebook());
 
-    const popup = await openControlPopup(harness, editor, RELATIONSHIP_FIELD);
-    await chooseControl(harness, popup, 'Text Area');
+    await chooseControl(harness, editor, RELATIONSHIP_FIELD, 'Text Area');
     await waitFor(() =>
       expect(componentOf(harness.editorCodebook())).toBe('TextArea'),
     );
@@ -492,17 +492,17 @@ describe('the actions row of a field block', () => {
     expect(selected()).toBe(true);
   });
 
-  it('opens the field’s settings from the attribute’s pill', async () => {
+  it('opens the attribute list from the attribute’s pill, which is a stop for Tab while the field is selected', async () => {
     const { harness, editor } = await openTwoFields();
-    const pill = blockFor(
-      editor,
-      RELATIONSHIP_FIELD,
-    ).querySelector<HTMLElement>('[data-attribute-pill]');
-    if (pill === null) throw new Error('No attribute pill');
-    // Out of the Tab order: the settings button is the keyboard's way.
+    const pill = attributePillOf(editor, RELATIONSHIP_FIELD);
     expect(pill).toHaveAttribute('tabindex', '-1');
+    await selectField(harness, editor, RELATIONSHIP_FIELD);
+    await waitFor(() => expect(pill).toHaveAttribute('tabindex', '0'));
+
     await harness.user.click(pill);
-    await screen.findByRole('group', { name: 'Field settings' });
+
+    await insertPicker();
+    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
   });
 
   it('keeps the "Choose an attribute" pill of a field that is not being worked on out of the Tab order', async () => {
@@ -532,31 +532,6 @@ describe('the actions row of a field block', () => {
     await harness.user.tab();
     expect(document.activeElement).not.toBe(choose);
     expect(choose).toHaveAttribute('tabindex', '-1');
-  });
-
-  it('never has the field’s settings and its input control popup open together', async () => {
-    const { harness, editor } = await openTwoFields();
-    const settingsOpen = () =>
-      screen.queryByRole('group', { name: 'Field settings' }) !== null;
-    const controlsOpen = () =>
-      screen.queryByRole('group', { name: 'Input control' }) !== null;
-
-    const pill = blockFor(editor, AGE_FIELD).querySelector<HTMLElement>(
-      '[data-attribute-pill]',
-    );
-    if (pill === null) throw new Error('No attribute pill');
-    await harness.user.click(pill);
-    await waitFor(() => expect(settingsOpen()).toBe(true));
-
-    await openControlPopup(harness, editor, AGE_FIELD);
-    await waitFor(() => expect(settingsOpen()).toBe(false));
-    expect(controlsOpen()).toBe(true);
-
-    // A click alone (no press first), which no popup takes as a press
-    // outside it: only the field closes the list as its settings open.
-    fireEvent.click(pill);
-    await waitFor(() => expect(settingsOpen()).toBe(true));
-    expect(controlsOpen()).toBe(false);
   });
 });
 
@@ -600,7 +575,7 @@ describe('what the Field button puts in', () => {
       );
       await waitFor(() =>
         expect(
-          screen.queryByRole('group', { name: 'Choose an attribute' }),
+          screen.queryByRole('dialog', { name: 'Choose an attribute' }),
         ).toBeNull(),
       );
       await new Promise<void>((resolve) => {

@@ -386,7 +386,7 @@ export function FormDocumentEditor({
 
   // The Field button and Mod-Shift-F put in a field without an attribute
   // (which scrolls it to the middle of the page), and its attribute list
-  // opens in the new block's shelf: at once if the block is drawn, or else
+  // opens at the new block's pill: at once if the block is drawn, or else
   // as soon as it is (`registerBlock`).
   const pickAttributeFor = (fieldId: string) => {
     startField(fieldId);

@@ -106,12 +106,6 @@ export const formDocumentMessages = defineMessages({
       'Shown over the empty control of a field of a form that has no attribute and no input control yet. Choosing it opens the list of input controls.',
   },
 
-  attributeLabel: {
-    id: 'protocolBuilder.formDocument.attributeLabel',
-    defaultMessage: 'Attribute',
-    description:
-      'Label of the control in the settings of a field that chooses the attribute to which the answers are saved.',
-  },
   optionsLabel: {
     id: 'protocolBuilder.formDocument.optionsLabel',
     defaultMessage: 'Options',

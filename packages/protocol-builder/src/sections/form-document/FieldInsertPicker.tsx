@@ -1,16 +1,22 @@
 import {
+  type RefObject,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 
 import { variableTypeForComponent } from '../../codebook/variableValidation.ts';
-import { type TakeOut, takeOutNow } from '../../fields/takeOutOnClose.ts';
+import { DROPDOWN_COLLISIONS } from '../../fields/popupCollisions.ts';
+import {
+  type TakeOut,
+  takeOutNow,
+  takeOutOnClose,
+} from '../../fields/takeOutOnClose.ts';
 import { useBackToSearch } from '../../fields/useBackToSearch.ts';
 import type { CreateOptionOutcome } from '../../fields/VariablePickerField.tsx';
 import VariablePickerList, {
@@ -36,6 +42,10 @@ import {
 
 type FieldInsertPickerProps = Readonly<{
   target: FieldPickerTarget;
+  /** The attribute that the field has now, which the list marks, if any. */
+  held: string | undefined;
+  /** What the popover stands under: the field's pill. */
+  anchor: RefObject<HTMLElement | null>;
   /** The block that the picker finishes, once its view has registered it. */
   block: () => FieldBlockHandle | undefined;
   /**
@@ -44,35 +54,27 @@ type FieldInsertPickerProps = Readonly<{
    * dismissed by moving the keyboard to something else on the page
    * (`takeOutOnClose`), which keeps it.
    */
-  onClose: (
-    outcome: 'chosen' | 'dismissed',
-    focus: Readonly<{ focus: boolean }>,
-  ) => void;
-  /**
-   * Given the way the list is dismissed while it is drawn, and `null` once
-   * it is not, for the field's shelf to call as it closes for any other
-   * reason than a choice: Escape, a press outside the field, or the
-   * selection leaving the field.
-   */
-  registerDismissal: (dismiss: ((takeOut: TakeOut) => void) | null) => void;
+  onClose: (focus: Readonly<{ focus: boolean }>) => void;
 }>;
 
+/** What the popover is called. Read only by a screen reader. */
+const POPOVER_NAME = 'Choose an attribute';
+
 /**
- * The attribute list of a field without an attribute, drawn in the field's
- * shelf (`BlockShelf`), under the field: opened from the field's "Choose an
- * attribute" pill or its settings button, and as a new field is put in, from
- * the Field button or with Mod-Shift-F. It never covers the field, so that
- * the field's question can be typed and its input control chosen before its
- * attribute. It lists the attributes of the form's subject, those that
- * cannot be chosen after them, and a
- * row that creates an attribute from the name typed in its search box,
- * followed by a step that asks for the type of the new attribute.
+ * The attribute list of a field, in a popover at the field's pill: opened
+ * from the pill, from the tab's button of a field without an attribute, and
+ * as a new field is put in, from the Field button or with Mod-Shift-F. It
+ * lists the attributes of the form's subject, with a mark on the one that
+ * the field has and those that cannot be chosen among them, and a row that
+ * creates an attribute from the name typed in its search box, followed by a
+ * step that asks for the type of the new attribute.
  *
  * Choosing an attribute that a field of this form collects in another
- * language's document makes the new block that field. Dismissing the list
- * takes away a block that is still empty; one with a question, a hint or an
- * input control stays, without an attribute, and its pill opens the list
- * again.
+ * language's document makes the block that field. Dismissing the list
+ * takes away a new block that is still empty, unless it was dismissed by a
+ * press in the block itself, to write its question first, say; one with a
+ * question, a hint or an input control stays, without an attribute, and its
+ * pill opens the list again.
  *
  * Where an input control was chosen for the field before its attribute, only
  * attributes of the type that the control collects can be chosen, a new
@@ -99,6 +101,7 @@ function StagePickerList({
   const intl = useAppIntl();
   const environment = useFormDocumentEnvironment();
   const nameScope = useSubjectVariableScope(stage.subject);
+  const { held } = props;
   const message = environment.content[environment.locale];
   const roleMap = useMemo(
     () => roleMapFor(stage.protocolContext, stage.rules.answeredFor),
@@ -116,12 +119,15 @@ function StagePickerList({
         variables: environment.variables,
         roleMap,
         rules: stage.rules,
-        taken: variablesPlacedBy(environment.fields, message),
-        held: undefined,
+        taken: variablesPlacedBy(environment.fields, message).filter(
+          (placed) => placed !== held,
+        ),
+        held,
         control,
       }),
     [
       control,
+      held,
       environment.fields,
       environment.variables,
       intl,
@@ -175,9 +181,10 @@ function TranslationPickerList(props: FieldInsertPickerProps) {
 
 function PickerList({
   target,
+  held,
+  anchor,
   block,
   onClose,
-  registerDismissal,
   group,
   creation,
   controlWrites,
@@ -226,8 +233,8 @@ function PickerList({
   const choose = (variableId: string, created = false) => {
     settled.current = true;
     const handle = block();
-    if (handle === undefined) {
-      onClose('dismissed', { focus: true });
+    if (handle === undefined || variableId === held) {
+      onClose({ focus: true });
       return;
     }
     const existing = fieldCollecting(environment.fields, variableId);
@@ -241,15 +248,15 @@ function PickerList({
       handle.update({ variable: variableId, component: '' });
     } else {
       // The new block is that field from now on, still being put in.
-      if (target.repair !== true) environment.startField(fieldId);
+      if (target.replaces !== true) environment.startField(fieldId);
       environment.takeField(handle, fieldId, variableId);
     }
     if (selectsChosenField) handle.select();
-    onClose('chosen', { focus: true });
+    onClose({ focus: true });
     // Writes nothing where the attribute already uses the control (or, with
-    // no control chosen first, already has one). A refusal is shown in the
-    // block's input control popup, with the attribute kept and its own
-    // control still in use. An attribute created here is already collected
+    // no control chosen first, already has one). A refusal is shown under the
+    // block's input control, with the attribute kept and its own control
+    // still in use. An attribute created here is already collected
     // with the chosen control, or with its type's first.
     if (!created && controlWrites !== undefined) {
       void (async () => {
@@ -264,6 +271,7 @@ function PickerList({
     }
   };
 
+  const pressedInBlock = usePressedInBlock(block);
   // Taken back with the keyboard in the text (Escape), or left where the
   // researcher moved it (`takeOutOnClose`): a press on the stage's name, say,
   // keeps what they type next out of the form. A press that has yet to land
@@ -273,17 +281,16 @@ function PickerList({
     settled.current = true;
     takeOut((focus) => {
       const handle = block();
-      if (target.repair !== true && handle?.isEmpty() === true) {
+      if (
+        target.replaces !== true &&
+        handle?.isEmpty() === true &&
+        (focus.focus || !pressedInBlock.current)
+      ) {
         handle.remove(focus);
       }
-      onClose('dismissed', focus);
+      onClose(focus);
     });
   };
-
-  useLayoutEffect(() => {
-    registerDismissal(dismiss);
-    return () => registerDismissal(null);
-  });
 
   const newAttribute = useNewFieldAttribute(creation?.createAttribute, (id) =>
     choose(id, true),
@@ -310,72 +317,134 @@ function PickerList({
   // The keyboard's Undo and Redo close the list (`useHistoryKeysClose`).
   useHistoryKeysClose(
     newAttribute.editor === null,
-    () => searchContainer.current?.closest('[data-block-shelf]') ?? null,
+    () => searchContainer.current,
     () => dismiss(takeOutNow),
   );
 
   return (
     <>
-      <span id={nameId} className="sr-only" lang="en">
-        {target.repair === true
-          ? 'Attribute of the field'
-          : 'Attribute of the new field'}
-      </span>
-      <div
-        ref={searchContainer}
-        className="mb-3"
-        data-field-insert-picker={target.fieldId}
+      <Popover
+        open
+        onOpenChange={(next, { reason, event }) => {
+          // The dialog that creates an attribute takes the keyboard while it
+          // is open, and gives it back.
+          if (next || newAttribute.editor !== null) return;
+          if (reason === 'outside-press' && pressedOpener(event, block)) {
+            return;
+          }
+          dismiss(takeOutOnClose(reason, event, searchContainer.current));
+        }}
       >
-        {creating === undefined ? (
-          <VariablePickerList
-            aria-labelledby={nameId}
-            groups={[group]}
-            onSelect={(variableId) => choose(variableId)}
-            {...(creation !== undefined && {
-              onCreateOption: startCreate,
-              ...(creation.nameScope !== undefined && {
-                nameScope: creation.nameScope,
-              }),
-            })}
-            onOpenChange={(next) => {
-              if (next) return;
-              // Asked after a choice or a create too: only a close that
-              // nothing else answers is a dismissal.
-              queueMicrotask(() => {
-                if (stepping.current) {
-                  stepping.current = false;
-                  return;
-                }
-                const shelf =
-                  searchContainer.current?.closest('[data-block-shelf]') ??
-                  null;
-                const active = shelf?.ownerDocument.activeElement ?? null;
-                // Escape in the list.
-                if (active === null || shelf?.contains(active) === true) {
-                  dismiss(takeOutNow);
-                }
-                // Focus that left the list for anything else (the field's
-                // question, to type it, say) leaves the shelf open: it
-                // closes as the selection leaves the field.
-              });
-            }}
-          />
-        ) : (
-          <NewAttributeTypeStep
-            name={creating}
-            refusal={newAttribute.refusal}
-            onBack={() => {
-              backToSearch();
-              setCreating(undefined);
-              newAttribute.clearRefusal();
-            }}
-            onChoose={(type) => void newAttribute.createAs(creating, type)}
-          />
-        )}
-      </div>
+        <PopoverContent
+          anchor={anchor}
+          side="bottom"
+          align="start"
+          collisionAvoidance={DROPDOWN_COLLISIONS}
+          spacing="xs"
+          aria-label={POPOVER_NAME}
+          className="flex max-h-[min(32rem,var(--available-height))] w-[min(28rem,var(--available-width))] flex-col"
+          keepsFocus
+          // The close says where the keyboard goes (`onClose`).
+          finalFocus={false}
+        >
+          <span id={nameId} className="sr-only" lang="en">
+            {target.replaces === true
+              ? 'Attribute of the field'
+              : 'Attribute of the new field'}
+          </span>
+          <div
+            ref={searchContainer}
+            className="flex min-h-0 flex-col"
+            data-field-insert-picker={target.fieldId}
+          >
+            {creating === undefined ? (
+              <VariablePickerList
+                aria-labelledby={nameId}
+                groups={[group]}
+                {...(held !== undefined && { value: held })}
+                fillsHeight
+                onSelect={(variableId) => choose(variableId)}
+                {...(creation !== undefined && {
+                  onCreateOption: startCreate,
+                  ...(creation.nameScope !== undefined && {
+                    nameScope: creation.nameScope,
+                  }),
+                })}
+                onOpenChange={(next) => {
+                  if (next) return;
+                  // Asked after a choice or a create too: only a close that
+                  // nothing else answers is a dismissal.
+                  queueMicrotask(() => {
+                    if (stepping.current) {
+                      stepping.current = false;
+                      return;
+                    }
+                    const list = searchContainer.current;
+                    // Escape in the list. Focus that left the list is
+                    // answered by the popover.
+                    if (
+                      list === null ||
+                      list.contains(list.ownerDocument.activeElement)
+                    ) {
+                      dismiss(takeOutNow);
+                    }
+                  });
+                }}
+              />
+            ) : (
+              <NewAttributeTypeStep
+                name={creating}
+                refusal={newAttribute.refusal}
+                onBack={() => {
+                  backToSearch();
+                  setCreating(undefined);
+                  newAttribute.clearRefusal();
+                }}
+                onChoose={(type) => void newAttribute.createAs(creating, type)}
+              />
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
       {newAttribute.editor}
     </>
   );
+}
+
+/**
+ * Whether the press `event` is on a button of the block that opens the list
+ * (its pill, or its tab's button), which closes the list itself.
+ */
+const pressedOpener = (
+  event: Event,
+  block: () => FieldBlockHandle | undefined,
+): boolean => {
+  const opener =
+    event.target instanceof Element
+      ? event.target.closest('[data-block-action]')
+      : null;
+  return opener !== null && block()?.element()?.contains(opener) === true;
+};
+
+/**
+ * Whether the last press on the page, while the list is open, was in the
+ * field's own block: a press that closes the list there goes on working on
+ * the field (writing its question, choosing its input control), so the field
+ * is kept.
+ */
+function usePressedInBlock(block: () => FieldBlockHandle | undefined) {
+  const latestBlock = useLatest(block);
+  const pressed = useRef(false);
+  useEffect(() => {
+    const press = ({ target }: PointerEvent) => {
+      pressed.current =
+        target instanceof Node &&
+        latestBlock()()?.element()?.contains(target) === true;
+    };
+    document.addEventListener('pointerdown', press, true);
+    return () => document.removeEventListener('pointerdown', press, true);
+  }, [latestBlock]);
+  return pressed;
 }
 
 /**
@@ -392,7 +461,6 @@ function PickerList({
  */
 function useHistoryKeysClose(
   active: boolean,
-  /** The field's shelf, which the list is drawn in. */
   listOf: () => Element | null,
   close: () => void,
 ) {

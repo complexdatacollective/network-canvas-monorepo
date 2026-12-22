@@ -9,10 +9,6 @@ import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 import type { StageCheck } from '../../../form/stageCheck/stageCheckStore.ts';
 import { useGoToProblem } from '../../../localization/ProtocolLocalization.tsx';
 import {
-  attributeField,
-  chooseAttributeById,
-} from '../../../testing/attributePicker.ts';
-import {
   fixtureTypeId,
   fixtureVariableId,
   loadFixtureStage,
@@ -31,7 +27,7 @@ import {
   editIn,
   formEditor,
   newFieldPicker,
-  openFieldSettings,
+  openAttributeList,
   selectField,
 } from './formDocumentTesting.ts';
 
@@ -187,7 +183,7 @@ describe('a field that leaves the form and comes back', () => {
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
+        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
     const editor = await formEditor();
@@ -341,7 +337,7 @@ describe('a field that leaves the form and comes back', () => {
     },
   );
 
-  it('keeps the settings of the field it becomes when its attribute is chosen in its settings', async () => {
+  it('keeps the settings of the field it becomes when its attribute is chosen from its pill', async () => {
     const { harness } = await openForm({
       content: {
         'en-US': ENGLISH_ONLY.content['en-US'],
@@ -352,15 +348,16 @@ describe('a field that leaves the form and comes back', () => {
     await editIn(harness, /español/);
     const spanish = await formEditor();
 
-    await openFieldSettings(harness, spanish, RELATIONSHIP_FIELD);
-    await chooseAttributeById(
-      harness.user,
-      attributeField(
-        'Attribute',
-        await screen.findByRole('group', { name: 'Field settings' }),
-      ),
-      AGE,
+    const picker = await openAttributeList(
+      harness,
+      spanish,
+      RELATIONSHIP_FIELD,
     );
+    const row = picker.querySelector<HTMLElement>(
+      `[role="option"][data-attribute-id="${AGE}"]`,
+    );
+    if (row === null) throw new Error('The list does not offer age.');
+    await harness.user.click(row);
 
     await waitFor(() =>
       expect(blockAttributesOf(spanish, AGE_FIELD)).toMatchObject({
@@ -406,7 +403,7 @@ describe('a field that is being put in', () => {
     await harness.user.click(await attributeRow('name'));
     await waitFor(() =>
       expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
+        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
     const editor = await formEditor();
@@ -469,7 +466,7 @@ describe('a field that is being put in', () => {
     await harness.user.click(await attributeRow('name'));
     await waitFor(() =>
       expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
+        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
 
@@ -729,7 +726,7 @@ describe('a field whose attribute was deleted from the codebook', () => {
     );
     await harness.user.keyboard('{Enter}');
 
-    const picker = await screen.findByRole('group', {
+    const picker = await screen.findByRole('dialog', {
       name: 'Choose an attribute',
     });
     await harness.user.click(
@@ -737,7 +734,7 @@ describe('a field whose attribute was deleted from the codebook', () => {
     );
     await waitFor(() =>
       expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
+        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
 
@@ -766,11 +763,11 @@ describe('a field whose attribute was deleted from the codebook', () => {
         name: /Deleted attribute/,
       }),
     );
-    await screen.findByRole('group', { name: 'Choose an attribute' });
+    await screen.findByRole('dialog', { name: 'Choose an attribute' });
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
+        screen.queryByRole('dialog', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
 

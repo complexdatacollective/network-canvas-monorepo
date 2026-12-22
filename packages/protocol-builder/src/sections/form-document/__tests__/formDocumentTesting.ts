@@ -103,17 +103,9 @@ export const selectField = async (
   );
 };
 
-/**
- * The shelf of a field, open on `name`: 'Field settings', 'Input control' or
- * 'Choose an attribute'. A field's settings, its input control and the
- * attribute list of a new field are shown in its shelf, the last row of its
- * box.
- */
-const fieldShelf = (name: string) => screen.findByRole('group', { name });
-
-/** The settings of the selected field, in its shelf. */
+/** The settings of a field, in its shelf, the last row of its box. */
 export const fieldSettings = async () =>
-  within(await fieldShelf('Field settings'));
+  within(await screen.findByRole('group', { name: 'Field settings' }));
 
 /** The settings button in the tab of the field `fieldId`. */
 export const settingsButtonOf = (editor: HTMLElement, fieldId: string) =>
@@ -144,23 +136,26 @@ export const openFieldSettings = async (
 };
 
 /**
- * The attribute list of a new field (or of a field whose attribute is
- * missing), in the field's shelf: the element that names the field it is
- * for (`data-field-insert-picker`).
+ * The attribute list of a field, in the popover at the field's pill: the
+ * element that names the field it is for (`data-field-insert-picker`).
  */
 export const insertPicker = async (): Promise<HTMLElement> => {
-  const shelf = await fieldShelf('Choose an attribute');
+  const popover = await screen.findByRole('dialog', {
+    name: 'Choose an attribute',
+  });
   return waitFor(() => {
-    const list = shelf.querySelector<HTMLElement>('[data-field-insert-picker]');
-    if (list === null) throw new Error('The shelf shows no attribute list.');
+    const list = popover.querySelector<HTMLElement>(
+      '[data-field-insert-picker]',
+    );
+    if (list === null) throw new Error('The popover shows no attribute list.');
     return list;
   });
 };
 
-/** Whether no field's shelf shows an attribute list. */
+/** Whether no field's attribute list is open. */
 export const noInsertPicker = () =>
   expect(
-    screen.queryByRole('group', { name: 'Choose an attribute' }),
+    screen.queryByRole('dialog', { name: 'Choose an attribute' }),
   ).toBeNull();
 
 /** The row of the attribute list for the attribute named `name`. */
@@ -229,7 +224,7 @@ export const reasonIn = async (
 };
 
 /**
- * Chooses `attributeId` in a new field's list, and answers with the field's
+ * Chooses `attributeId` in a field's list, and answers with the field's
  * id once the list has gone and the caret is in the field's question.
  */
 export const chooseIn = async (
@@ -272,49 +267,50 @@ export const controlTriggerOf = (
   return trigger;
 };
 
-/** A field's shelf, open on its input control. */
-export const controlPopup = async () =>
-  within(await fieldShelf('Input control'));
-
-/** Opens the shelf of `fieldId` on its input control by clicking its control. */
-export const openControlPopup = async (
+/** Opens the list of input controls of `fieldId` by clicking its control. */
+export const openControlList = async (
   harness: Harness,
   editor: HTMLElement,
   fieldId: string,
 ) => {
   await harness.user.click(controlTriggerOf(editor, fieldId));
-  return controlPopup();
-};
-
-/**
- * The select of the input control popup `popup`, found by its label:
- * 'Input control' in English, or the label in the interface language that
- * the editor was rendered in.
- */
-export const controlSelectIn = (
-  popup: ReturnType<typeof within>,
-  label = 'Input control',
-) => popup.getByRole('combobox', { name: label });
-
-/** Opens the list of input controls of the popup `popup`. */
-export const openControlList = async (
-  harness: Harness,
-  popup: ReturnType<typeof within>,
-  label?: string,
-) => {
-  await harness.user.click(controlSelectIn(popup, label));
   return within(await screen.findByRole('listbox'));
 };
 
-/** Chooses the input control `name` in the popup `popup`. */
+/** Chooses the input control `name` for the field `fieldId`. */
 export const chooseControl = async (
   harness: Harness,
-  popup: ReturnType<typeof within>,
+  editor: HTMLElement,
+  fieldId: string,
   name: string,
 ) => {
-  const list = await openControlList(harness, popup);
+  const list = await openControlList(harness, editor, fieldId);
   await harness.user.click(list.getByRole('option', { name }));
   await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+};
+
+/** The attribute's pill of the field `fieldId`, which opens its list. */
+export const attributePillOf = (
+  editor: HTMLElement,
+  fieldId: string,
+): HTMLElement => {
+  const pill = blockFor(editor, fieldId).querySelector<HTMLElement>(
+    '[data-attribute-pill]',
+  );
+  if (pill === null) {
+    throw new Error(`The field "${fieldId}" has no attribute to change.`);
+  }
+  return pill;
+};
+
+/** Opens the attribute list of a field that has an attribute, from its pill. */
+export const openAttributeList = async (
+  harness: Harness,
+  editor: HTMLElement,
+  fieldId: string,
+): Promise<HTMLElement> => {
+  await harness.user.click(attributePillOf(editor, fieldId));
+  return insertPicker();
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

@@ -75,26 +75,26 @@ export type FieldBlockHandle = Readonly<{
    */
   control: () => string;
   /**
-   * Opens the field's shelf on its input control with `message`: a refused
-   * write of the control chosen for the field before its attribute.
+   * Shows `message` under the field's input control: a refused write of the
+   * control chosen for the field before its attribute.
    */
   showControlRefusal: (message: string) => void;
   element: () => HTMLElement | null;
   /**
-   * Opens the field's attribute list in its shelf after the field is put in,
+   * Opens the field's attribute list at its pill after the field is put in,
    * from the toolbar or with Mod-Shift-F.
    */
   openPicker: () => void;
 }>;
 
-/** Which field's attribute list is open, in the field's shelf. */
+/** Which field's attribute list is open, at the field's pill. */
 export type FieldPickerTarget = Readonly<{
   fieldId: string;
   /**
-   * The field has an attribute that the codebook no longer has, and another
-   * is chosen for it. Dismissing the list leaves the field as it is.
+   * The field has an attribute, which the codebook may no longer have, and
+   * another is chosen for it. Dismissing the list leaves the field as it is.
    */
-  repair?: true;
+  replaces?: true;
 }>;
 
 /** What the attributes a form cannot collect are refused with, by its host. */
@@ -178,8 +178,8 @@ export type FormDocumentEnvironment = Readonly<{
   startField: (fieldId: string) => void;
   /**
    * Shows a refused write of the input control chosen for the field
-   * `fieldId` before its attribute, in the list of input controls of the
-   * field's block as it is drawn now.
+   * `fieldId` before its attribute, under the input control of the field's
+   * block as it is drawn now.
    */
   showControlRefusal: (fieldId: string, message: string) => void;
   /**

@@ -132,7 +132,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The settings of a field, opened from its settings button or its attribute’s pill: the attribute that the field collects, the options of a categorical or ordinal attribute, the attribute’s validation, and whether the field shows its validation hints.',
+          'The settings of a field, opened from its settings button: the options of a categorical or ordinal attribute, the settings of its input control, the attribute’s validation, and whether the field shows its validation hints.',
       },
     },
   },
@@ -173,20 +173,24 @@ const addDateAndScale = async (
   );
 };
 
-/** Opens the settings of the field `fieldId` from its attribute's pill. */
+/** Opens the settings of the field `fieldId` from its settings button. */
 const openSettings = async (
   canvasElement: HTMLElement,
   editor: HTMLElement,
   fieldId: string,
 ) => {
-  const pill = await waitFor(() => {
-    const found = fieldBlock(editor, fieldId).querySelector<HTMLElement>(
-      '[data-attribute-pill]',
-    );
-    if (found === null) throw new Error('The field shows no attribute.');
-    return found;
-  });
-  await userEvent.click(pill);
+  const block = fieldBlock(editor, fieldId);
+  await waitFor(() =>
+    expect(block.querySelector('[data-attribute-pill]')).not.toBeNull(),
+  );
+  // Selected from its question, the field shows its settings button.
+  const question = block.querySelector('[data-field-label]');
+  if (question === null) throw new Error('The field has no question.');
+  await userEvent.click(question);
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(
+    await within(block).findByRole('button', { name: 'Field settings' }),
+  );
   const settings = await within(canvasElement.ownerDocument.body).findByRole(
     'group',
     { name: 'Field settings' },
@@ -199,7 +203,7 @@ const openSettings = async (
 
 /**
  * The settings of a field whose attribute is categorical, which another stage
- * and the Spanish form also use: the attribute, its options edited in place,
+ * and the Spanish form also use: the attribute's options edited in place,
  * its validation, and the validation hints switch, with no note about where
  * else the attribute is used. An option added here is written to the
  * attribute at once (kept with the stage until it is saved), and the field

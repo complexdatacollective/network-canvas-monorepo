@@ -3,22 +3,21 @@ import { expect, type Locator } from '@playwright/test';
 // A stage's form is a rich text document (`@codaco/protocol-builder`'s
 // `FormDocumentSection`, "Form"): text, with each field as a block in it.
 // The toolbar's "Field" button puts a field in at the caret and opens the
-// list of attributes ("Choose an attribute") in the new field's shelf, at
-// the bottom of its box; the new field's question is then typed into the
-// block. Above its question each field shows the pill of its attribute. In
-// the gutter at the end of its line, the field's tab has a "Field settings"
-// button and a "Delete field" button, which show while the pointer is over
-// the field or the field is selected (Escape from its question). Pressing
-// Enter on the selected block presses the settings button, which opens its
-// settings in its shelf: the attribute, its options and its validation. The
-// input control is chosen on the field itself: a click on the control drawn
-// in the block opens "Input control" in its shelf, with a select that lists
-// the input controls for the attribute's type, and the chosen control's own
-// settings below it.
+// list of attributes ("Choose an attribute") in a popover at the new field's
+// pill; the new field's question is then typed into the block. Above its
+// question each field shows the pill of its attribute, which opens the same
+// list. In the gutter at the end of its line, the field's tab has a "Field
+// settings" button and a "Delete field" button, which show while the pointer
+// is over the field or the field is selected (Escape from its question).
+// Pressing Enter on the selected block presses the settings button, which
+// opens its settings in its shelf: the attribute's options, the settings of
+// its input control and its validation. The input control is chosen on the
+// field itself: a click on the control drawn in the block opens the list of
+// the input controls for the attribute's type.
 //
 // The helpers take the enclosing section `Locator`
-// (`editor.section('Form')`), and find a field's shelf by its accessible
-// name.
+// (`editor.section('Form')`), and find a field's settings by their
+// accessible name.
 
 /** The document's own text box. */
 export function formContent(section: Locator): Locator {
@@ -155,7 +154,7 @@ export async function addFormField(
 
   await focusFormEndForField(section);
   await section.getByRole('button', { name: 'Field', exact: true }).click();
-  const picker = page.getByRole('group', {
+  const picker = page.getByRole('dialog', {
     name: 'Choose an attribute',
     exact: true,
   });
@@ -212,8 +211,8 @@ export async function addFormField(
 
 /**
  * The button over the control drawn in the field that asks `question`,
- * which opens "Input control" in the field's shelf. Named "Input control: "
- * and the control's name.
+ * which opens the list of input controls. Named "Input control: " and the
+ * control's name.
  */
 export function inputControlTrigger(
   section: Locator,
@@ -238,56 +237,35 @@ export async function inputControlOf(
 }
 
 /**
- * Opens "Input control" in the shelf of the field that asks `question`,
- * with a click on the control drawn in the field, and answers with the
- * shelf.
+ * Opens the list of input controls of the field that asks `question`, with a
+ * click on the control drawn in the field, and answers with the list.
  */
-export async function openInputControlPopup(
+export async function openInputControlList(
   section: Locator,
   question: string,
 ): Promise<Locator> {
   await inputControlTrigger(section, question).click();
-  const popup = section
-    .page()
-    .getByRole('group', { name: 'Input control', exact: true });
-  await expect(popup).toBeVisible();
-  return popup;
-}
-
-/**
- * Opens the list of input controls in the shelf `popup`, and answers with
- * the list.
- */
-export async function openInputControlList(popup: Locator): Promise<Locator> {
-  await popup
-    .getByRole('combobox', { name: 'Input control', exact: true })
-    .click();
-  const list = popup.page().getByRole('listbox');
+  const list = section.page().getByRole('listbox');
   await expect(list).toBeVisible();
   return list;
 }
 
 /**
  * Chooses `control` (a `CONTROL_LABELS` label) for the field that asks
- * `question`: a click on the field's control opens "Input control" in its
- * shelf, the shelf's select opens the list of input controls, and the
- * control is chosen in it. The shelf stays open after the choice, for the
- * new control's settings, and is then closed with Escape.
+ * `question`: a click on the field's control opens the list of input
+ * controls, and the control is chosen in it, which closes the list.
  */
 export async function chooseInputControl(
   section: Locator,
   question: string,
   control: string,
 ): Promise<void> {
-  const page = section.page();
-  const trigger = inputControlTrigger(section, question);
-  const popup = await openInputControlPopup(section, question);
-  const list = await openInputControlList(popup);
+  const list = await openInputControlList(section, question);
   await list.getByRole('option', { name: control, exact: true }).click();
   await expect(list).toBeHidden();
-  await expect(trigger).toHaveAccessibleName(`Input control: ${control}`);
-  await page.keyboard.press('Escape');
-  await expect(popup).toBeHidden();
+  await expect(inputControlTrigger(section, question)).toHaveAccessibleName(
+    `Input control: ${control}`,
+  );
 }
 
 /**

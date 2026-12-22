@@ -14,7 +14,6 @@ import {
   formEditor,
   insertPicker,
   noInsertPicker,
-  openControlPopup,
   openFieldSettings,
   selectField,
 } from '../../sections/form-document/__tests__/formDocumentTesting.ts';
@@ -402,10 +401,10 @@ export const authorsDateSettingsFromField = async (
   const [dateId] = await draftedAttribute(harness, subject, 'met_on');
 
   // The resolution belongs to the input control, and is set in the field's
-  // shelf, which the control opens.
-  const popup = await openControlPopup(harness, editor, fieldId);
+  // settings with the validation.
+  const settings = await openFieldSettings(harness, editor, fieldId);
   await harness.user.selectOptions(
-    await popup.findByRole('combobox', { name: 'Date resolution' }),
+    await settings.findByRole('combobox', { name: 'Date resolution' }),
     'year',
   );
   await waitFor(() =>
@@ -413,14 +412,9 @@ export const authorsDateSettingsFromField = async (
       asRecord(draftVariables(harness, subject)[dateId]).parameters,
     ).toEqual({ type: 'year' }),
   );
-  await harness.user.keyboard('{Escape}');
-  await waitFor(() =>
-    expect(screen.queryByRole('group', { name: 'Input control' })).toBeNull(),
-  );
 
-  // The earliest date is a rule of the validation, in the field's settings,
-  // and is written at the resolution chosen above.
-  const settings = await openFieldSettings(harness, editor, fieldId);
+  // The earliest date is a rule of the validation, and is written at the
+  // resolution chosen above.
   await switchOnValidation(harness.user, settings);
   await harness.user.click(
     settings.getByRole('checkbox', { name: 'Earliest date' }),

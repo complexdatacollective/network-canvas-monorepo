@@ -100,7 +100,7 @@ export const AddingAndDismissingAField: Story = {
     await userEvent.keyboard('{Escape}');
 
     await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
-    const picker = await body.findByRole('group', {
+    const picker = await body.findByRole('dialog', {
       name: 'Choose an attribute',
     });
     await waitFor(async () => {
