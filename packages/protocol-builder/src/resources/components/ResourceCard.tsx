@@ -142,19 +142,22 @@ export default function ResourceCard({
 
   if (size === 'compact') {
     return (
-      <div
+      <Surface
+        noContainer
+        spacing="none"
+        shadow="sm"
         data-current={current || undefined}
         className={cx(
-          'relative flex w-full min-w-0 items-center gap-3',
+          'data-current:border-primary relative flex w-full max-w-lg min-w-0 items-center gap-3 rounded-sm border-2 border-transparent p-1.5 pe-3',
           onSelect !== undefined &&
-            'focusable-within data-current:border-primary has-[button:enabled]:hover:border-primary bg-surface text-surface-contrast rounded-sm border-2 border-current/15 p-1.5 pe-3',
+            'focusable-within has-[button:enabled]:hover:border-primary',
         )}
       >
         {shownPicture}
         {text}
         {tick}
         {actions}
-      </div>
+      </Surface>
     );
   }
 
