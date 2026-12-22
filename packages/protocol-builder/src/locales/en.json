@@ -7723,10 +7723,6 @@
     "defaultMessage": "There are no resources to choose from yet.",
     "description": "Shown in place of the resource list when the protocol holds none of the kind this field accepts and none has been imported yet."
   },
-  "protocolBuilder.resourceBrowser.libraryDescription": {
-    "defaultMessage": "Resources already saved, and anything imported since this stage was opened.",
-    "description": "Description under the heading of the resource list. \"Stage\" is one step of an interview."
-  },
   "protocolBuilder.resourceBrowser.libraryTitle": {
     "defaultMessage": "Resources in this protocol",
     "description": "Heading over the list of resources — images, audio, video, participant data, API keys — a researcher can choose from. Also the accessible name of that list."
@@ -7738,10 +7734,6 @@
   "protocolBuilder.resourceBrowser.retryLibrary": {
     "defaultMessage": "Try loading the resource list again",
     "description": "Button beside a failure notice, which asks the host again for the list of resources. Named rather than generic because several parts of the dialog can be failing at once."
-  },
-  "protocolBuilder.resourceBrowser.shapeLibraryDescription": {
-    "defaultMessage": "SVG images already saved in this protocol, and any imported since this node type was opened.",
-    "description": "Description under the heading of the resource list when a researcher is choosing an SVG image to use as a node shape, while editing a node type in the codebook."
   },
   "protocolBuilder.resourceFailure.resourceDiscarded": {
     "defaultMessage": "That resource is no longer available: it was discarded while this list was open. Close and reopen the browser to see what there is.",
