@@ -37,7 +37,7 @@ const messages = defineMessages({
   description: {
     id: 'protocolBuilder.externalDataSource.description',
     defaultMessage:
-      'Configure the title of the roster panel, and the network data file that supplies its nodes.',
+      'Configure the title of the roster panel, the network data file that supplies its nodes, and the way that it is displayed and behaves.',
     description:
       'Description of the “Roster configuration” section. A stage is one step of an interview.',
   },
@@ -55,8 +55,7 @@ const messages = defineMessages({
   },
   fieldHint: {
     id: 'protocolBuilder.externalDataSource.fieldHint',
-    defaultMessage:
-      'This stage needs a source of nodes to populate the roster. Select a network data file to use.',
+    defaultMessage: 'Select a network data file to use as the roster.',
     description:
       'Guidance under the roster data-file control. A stage is one step of an interview.',
   },

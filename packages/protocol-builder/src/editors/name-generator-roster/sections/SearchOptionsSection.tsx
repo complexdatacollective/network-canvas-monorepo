@@ -28,7 +28,7 @@ const FUZZINESS = 'searchOptions.fuzziness';
 const messages = defineMessages({
   title: {
     id: 'protocolBuilder.searchOptions.title',
-    defaultMessage: 'Roster search',
+    defaultMessage: 'Search behaviour',
     description:
       'Heading of the section letting a participant find someone in a roster by typing. A roster is a list of people imported from a data file.',
   },
@@ -60,7 +60,7 @@ const messages = defineMessages({
   matchHint: {
     id: 'protocolBuilder.searchOptions.matchHint',
     defaultMessage:
-      "You can configure which attributes are considered when matching roster nodes to the user's query.",
+      "Configure which attributes are considered when matching with the participant's search term. Only text attributes are supported.",
     description:
       'Guidance under the checkboxes choosing what a participant’s search is matched against.',
   },

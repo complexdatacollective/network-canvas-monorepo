@@ -23,14 +23,14 @@ const CARD_PROPERTIES = 'cardOptions.additionalProperties';
 export const cardPropertiesMessages = defineMessages({
   fieldLabel: {
     id: 'protocolBuilder.cardDisplay.fieldLabel',
-    defaultMessage: 'Additional display properties',
+    defaultMessage: 'Card display properties',
     description:
       'Label of the list of extra attributes each roster card shows beneath the person’s name.',
   },
   fieldHint: {
     id: 'protocolBuilder.cardDisplay.fieldHint',
     defaultMessage:
-      'Each card is titled with the node type’s label. Choose any additional roster attributes to show below it that will help participants recognize an alter.',
+      'Each card is given a title based on the node type’s label. You may also choose any additional roster attributes to show below it that will help participants recognize an alter.',
     description:
       'Guidance under the label of the list of extra attributes shown on a roster card. The node type’s label is the setting that says what each node is called.',
   },

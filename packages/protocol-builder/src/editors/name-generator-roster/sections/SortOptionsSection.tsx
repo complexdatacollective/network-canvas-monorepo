@@ -28,7 +28,7 @@ const SORTABLE_PROPERTIES = 'sortOptions.sortableProperties';
 export const sortOptionsMessages = defineMessages({
   title: {
     id: 'protocolBuilder.sortOptions.title',
-    defaultMessage: 'Roster sorting',
+    defaultMessage: 'Sort behaviour',
     description:
       'Heading of the section deciding the order a roster’s people appear in and what a participant may reorder them by. A roster is a list of people imported from a data file.',
   },

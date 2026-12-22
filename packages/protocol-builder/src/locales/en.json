@@ -480,11 +480,11 @@
     "description": "Heading of the column of the card-details list holding which attribute of the data file a row shows."
   },
   "protocolBuilder.cardDisplay.fieldHint": {
-    "defaultMessage": "Each card is titled with the node type’s label. Choose any additional roster attributes to show below it that will help participants recognize an alter.",
+    "defaultMessage": "Each card is given a title based on the node type’s label. You may also choose any additional roster attributes to show below it that will help participants recognize an alter.",
     "description": "Guidance under the label of the list of extra attributes shown on a roster card. The node type’s label is the setting that says what each node is called."
   },
   "protocolBuilder.cardDisplay.fieldLabel": {
-    "defaultMessage": "Additional display properties",
+    "defaultMessage": "Card display properties",
     "description": "Label of the list of extra attributes each roster card shows beneath the person’s name."
   },
   "protocolBuilder.cardDisplay.labelColumn": {
@@ -1708,7 +1708,7 @@
     "description": "Row in the attribute list of a column that adds an attribute to the codebook, named after the column’s heading, and stores the column in it. heading is the column’s heading in the data file and is not translated."
   },
   "protocolBuilder.columnMapping.description": {
-    "defaultMessage": "Choose the attribute of {type} nodes that stores each column. Columns that are not mapped are not included in the nodes that this stage creates, and cannot be used for card display, sorting or search.",
+    "defaultMessage": "Map the columns from your roster data file to {type} attributes in order to bring this data into the interview. Columns that are not mapped cannot be used for card display, sorting or search.",
     "description": "Guidance under the label of the table that maps the columns of a roster’s data file to attributes. Card display, sorting and search are other settings of the same stage. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
   },
   "protocolBuilder.columnMapping.encrypted": {
@@ -2764,11 +2764,11 @@
     "description": "Refusal shown when an option of a categorical attribute would be exported to a column that differs from a column another attribute already writes, but the export would write both as the same column name. The export changes some characters in a column name: GraphML files replace spaces and most punctuation with “_”, and CSV files put an apostrophe before a name that starts with =, +, - or @. name is the categorical attribute; value is the option; column is where it would be written; siblingName is the other attribute; siblingColumn is its column; writtenColumn is the column name both would be written as. The export is the file a researcher analyses after the interviews and a column is one field in it. Names, values and columns are the researcher’s own text and are not translated."
   },
   "protocolBuilder.externalDataSource.description": {
-    "defaultMessage": "Configure the title of the roster panel, and the network data file that supplies its nodes.",
+    "defaultMessage": "Configure the title of the roster panel, the network data file that supplies its nodes, and the way that it is displayed and behaves.",
     "description": "Description of the “Roster configuration” section. A stage is one step of an interview."
   },
   "protocolBuilder.externalDataSource.fieldHint": {
-    "defaultMessage": "This stage needs a source of nodes to populate the roster. Select a network data file to use.",
+    "defaultMessage": "Select a network data file to use as the roster.",
     "description": "Guidance under the roster data-file control. A stage is one step of an interview."
   },
   "protocolBuilder.externalDataSource.fieldLabel": {
@@ -9068,7 +9068,7 @@
     "description": "Notice above the checkboxes, saying why choosing fewer attributes makes a long roster feel faster to the participant."
   },
   "protocolBuilder.searchOptions.matchHint": {
-    "defaultMessage": "You can configure which attributes are considered when matching roster nodes to the user's query.",
+    "defaultMessage": "Configure which attributes are considered when matching with the participant's search term. Only text attributes are supported.",
     "description": "Guidance under the checkboxes choosing what a participant’s search is matched against."
   },
   "protocolBuilder.searchOptions.matchLabel": {
@@ -9080,7 +9080,7 @@
     "description": "Refusal shown against the checkboxes when roster search is switched on and nothing is checked, which would find nobody whatever the participant types."
   },
   "protocolBuilder.searchOptions.title": {
-    "defaultMessage": "Roster search",
+    "defaultMessage": "Search behaviour",
     "description": "Heading of the section letting a participant find someone in a roster by typing. A roster is a list of people imported from a data file."
   },
   "protocolBuilder.searchOptions.toleranceClose": {
@@ -9324,11 +9324,11 @@
     "description": "Description of the sociogram stage section choosing its layout and its layout mode. A stage is one step of an interview. A layout is a named set of node positions in the codebook."
   },
   "protocolBuilder.sociogram.layoutHint": {
-    "defaultMessage": "The layout stores the position of each node on the screen. Choose the same layout on later stages to keep the positions that the participant gave the nodes, or choose a different layout to arrange the nodes differently.",
+    "defaultMessage": "The layout attribute stores the position of each node on the screen. Choose the same attribute on later stages to keep the positions that the participant gave the nodes, or choose a different layout to arrange the nodes differently.",
     "description": "Guidance under the layout control of the sociogram stage, read by the researcher designing the stage. A layout is a named set of node positions in the codebook. Choosing the same layout on several stages of an interview keeps the positions that the participant gave the nodes; choosing different layouts lets the stages arrange the nodes differently."
   },
   "protocolBuilder.sociogram.layoutLabel": {
-    "defaultMessage": "Layout",
+    "defaultMessage": "Select a layout attribute",
     "description": "Label of the control choosing the layout of the codebook that this sociogram stage stores node positions in. A layout is a named set of node positions."
   },
   "protocolBuilder.sociogram.layoutTitle": {
@@ -9392,7 +9392,7 @@
     "description": "Label of the list of attributes offered to the participant as ways to reorder the roster."
   },
   "protocolBuilder.sortOptions.title": {
-    "defaultMessage": "Roster sorting",
+    "defaultMessage": "Sort behaviour",
     "description": "Heading of the section deciding the order a roster’s people appear in and what a participant may reorder them by. A roster is a list of people imported from a data file."
   },
   "protocolBuilder.sortOptions.waitingDescription": {

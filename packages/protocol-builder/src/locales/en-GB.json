@@ -1,6 +1,6 @@
 {
   "protocolBuilder.addCustomShape.centredLabel": "This image has no label area, so the label will be placed in the centre of the shape.",
-  "protocolBuilder.cardDisplay.fieldHint": "Choose any additional roster attributes that will help participants recognise an alter.",
+  "protocolBuilder.cardDisplay.fieldHint": "Each card is given a title based on the node type’s label. You may also choose any additional roster attributes to show below it that will help participants recognise an alter.",
   "protocolBuilder.censusPrompts.ordinalBinColorHint": "Interviewer will render each option in your ordinal attribute using a colour gradient.",
   "protocolBuilder.censusPrompts.ordinalBinColorLabel": "Colour",
   "protocolBuilder.censusPrompts.ordinalBinColorTitle": "Colour gradient",
