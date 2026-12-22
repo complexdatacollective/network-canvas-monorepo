@@ -38,13 +38,13 @@ const renderIssue = (assetManifest: CurrentProtocol['assetManifest']) => {
 };
 
 describe('the issue about resources that no stage uses', () => {
-  it('names each unused resource and links to the Resource Library', () => {
+  it('says how many resources are unused, without naming them, and links to the Resource Library', () => {
     renderIssue({
       map: { name: 'Map of the town', type: 'image', source: 'map.png' },
     });
 
     expect(screen.getByText('1 unused resource')).toBeInTheDocument();
-    expect(screen.getByRole('listitem')).toHaveTextContent('Map of the town');
+    expect(screen.queryByText(/Map of the town/)).toBeNull();
     expect(
       screen.getByRole('link', { name: 'Go to the Resource Library' }),
     ).toHaveAttribute('href', '/protocol/assets');

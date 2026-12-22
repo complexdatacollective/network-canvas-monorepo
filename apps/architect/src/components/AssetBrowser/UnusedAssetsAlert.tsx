@@ -32,7 +32,7 @@ const messages = defineMessages({
     defaultMessage:
       '{count, plural, one {This resource is not used by any stage in your protocol. Use it in a stage, or remove it from the Resource Library.} other {These resources are not used by any stage in your protocol. Use them in a stage, or remove them from the Resource Library.}}',
     description:
-      'Text of the warning in the Issues panel of the toolbar about resources that no stage uses. count is the number of unused resources. A list of their names follows, and then a link to the Resource Library.',
+      'Text of the warning in the Issues panel of the toolbar about resources that no stage uses. count is the number of unused resources. A link to the Resource Library follows.',
   },
   openResourceLibrary: {
     id: 'architect.assetBrowser.unusedAssetsAlert.openResourceLibrary',
@@ -77,12 +77,12 @@ export const useUnusedAssetsIssueShown = () => useSelector(getHasUnusedAssets);
 
 /**
  * The same warning in the Issues panel, which can be read from any page: it
- * names the resources and links to the Resource Library, where they can be
+ * says how many there are and links to the Resource Library, where they can be
  * removed. Renders nothing when every resource is in use.
  */
 export const UnusedAssetsIssue = () => {
   const intl = useAppIntl();
-  const { count, names } = useSelector(getUnusedAssets);
+  const { count } = useSelector(getUnusedAssets);
 
   if (count === 0) {
     return null;
@@ -95,18 +95,6 @@ export const UnusedAssetsIssue = () => {
         <span className="block">
           {intl.formatMessage(messages.issueDescription, { count })}
         </span>
-        <ul className="list-disc ps-5">
-          {names.map((name, index) => (
-            // Two resources can have one name, and the list has no other key.
-            <li
-              key={`${index}:${name}`}
-              dir="auto"
-              className="text-match-parent wrap-anywhere"
-            >
-              {name}
-            </li>
-          ))}
-        </ul>
         <NativeLink render={<Link href="/protocol/assets" />}>
           {intl.formatMessage(messages.openResourceLibrary)}
         </NativeLink>
