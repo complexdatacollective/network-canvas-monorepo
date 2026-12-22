@@ -38,7 +38,8 @@ export type EditingLanguageSwitcherProps = Readonly<{
  *
  * Every localized field draws one beside its control and they all move
  * together, so the menu doubles as the field's record of which languages its
- * text still has to be translated into. A protocol written in one language has
+ * text still has to be translated into. The button says so itself, on one
+ * line: a long language name is cut short before the badges are. A protocol written in one language has
  * nothing to choose between, and draws nothing.
  */
 export function EditingLanguageSwitcher({
@@ -62,7 +63,7 @@ export function EditingLanguageSwitcher({
   const languages = sortByLanguageName(localization.locales, name, intl.locale);
 
   return (
-    <div className={cx('flex flex-wrap items-center gap-2', className)}>
+    <div className={cx('flex min-w-0', className)}>
       <DropdownMenu>
         <DropdownMenuTrigger
           disabled={disabled}
@@ -82,7 +83,31 @@ export function EditingLanguageSwitcher({
           <span className="sr-only" lang="en">
             Editing language
           </span>
-          <LanguageName locale={locale} />
+          <span className="truncate">
+            <LanguageName locale={locale} />
+          </span>
+          {locale === localization.defaultLocale && (
+            <Badge
+              size="sm"
+              tone="neutral"
+              appearance="outline"
+              className="shrink-0 text-current"
+            >
+              {intl.formatMessage(languageMessages.defaultLanguage)}
+            </Badge>
+          )}
+          {missing.size > 0 && (
+            <Badge
+              size="sm"
+              tone="warning"
+              appearance="outline"
+              className="shrink-0 text-current"
+            >
+              {intl.formatMessage(languageMessages.missingCount, {
+                count: missing.size,
+              })}
+            </Badge>
+          )}
           <ChevronDown aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
@@ -116,18 +141,6 @@ export function EditingLanguageSwitcher({
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      {locale === localization.defaultLocale && (
-        <Badge size="sm" tone="neutral" appearance="outline">
-          {intl.formatMessage(languageMessages.defaultLanguage)}
-        </Badge>
-      )}
-      {missing.size > 0 && (
-        <Badge size="sm" tone="warning" appearance="outline">
-          {intl.formatMessage(languageMessages.missingCount, {
-            count: missing.size,
-          })}
-        </Badge>
-      )}
     </div>
   );
 }

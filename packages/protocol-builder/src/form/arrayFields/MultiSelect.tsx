@@ -14,12 +14,14 @@ import ArrayField, {
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import VariablePickerField, {
   type VariablePickerOption,
 } from '../../fields/VariablePickerField.tsx';
 import { asLocalizedString } from '../../localization/localizedText.ts';
+import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 import type { RuleAttributeType } from '../../rules/operators.ts';
 import { rowId, rowTemplate } from '../rowDialog.tsx';
 import { DEFAULT_ITEM_LABEL } from './arrayMessages.ts';
@@ -66,6 +68,11 @@ const MULTI_SELECT_ATTRIBUTE_CLASSES =
 // A select is as wide as its longest choice, which is a short word such as
 // "Descending".
 const MULTI_SELECT_SELECT_CLASSES = 'flex flex-none items-start';
+// A localized cell has a language menu above its control when the protocol has
+// several languages, so its row gives every cell a line of its own.
+const MULTI_SELECT_STACKED_OPTIONS_CLASSES =
+  'flex min-w-0 flex-1 flex-col gap-y-4 px-5';
+const MULTI_SELECT_STACKED_OPTION_CLASSES = 'flex w-full min-w-0 items-start';
 
 // The input and the select are swapped in one `UnconnectedField` call, and a
 // union of the two cannot satisfy both prop shapes (the select requires
@@ -278,6 +285,10 @@ function MultiSelectRow({
 }: ArrayFieldItemProps<ItemValue>) {
   const { arrayName, properties, options, allValues } = useMultiSelectContext();
   const { hasEdited, markEdited } = useEditedCells();
+  const localization = useProtocolLocalization();
+  const stacked =
+    (localization?.locales.length ?? 0) > 1 &&
+    properties.some(({ control }) => control === 'localizedInput');
   const interactionDisabled = disabled || readOnly;
   const rowValues = stripManagedProperties(item);
   // Bind field paths to the committed position, not the live (possibly
@@ -315,7 +326,13 @@ function MultiSelectRow({
         </div>
       )}
 
-      <div className={MULTI_SELECT_OPTIONS_CLASSES}>
+      <div
+        className={
+          stacked
+            ? MULTI_SELECT_STACKED_OPTIONS_CLASSES
+            : MULTI_SELECT_OPTIONS_CLASSES
+        }
+      >
         {properties.map(
           (
             {
@@ -337,7 +354,11 @@ function MultiSelectRow({
             if (control === 'localizedInput') {
               return (
                 <div
-                  className={MULTI_SELECT_OPTION_CLASSES}
+                  className={
+                    stacked
+                      ? MULTI_SELECT_STACKED_OPTION_CLASSES
+                      : MULTI_SELECT_OPTION_CLASSES
+                  }
                   key={propertyFieldName}
                 >
                   <UnconnectedField
@@ -362,7 +383,11 @@ function MultiSelectRow({
             if (control === 'attribute') {
               return (
                 <div
-                  className={MULTI_SELECT_ATTRIBUTE_CLASSES}
+                  className={
+                    stacked
+                      ? MULTI_SELECT_STACKED_OPTION_CLASSES
+                      : MULTI_SELECT_ATTRIBUTE_CLASSES
+                  }
                   key={propertyFieldName}
                 >
                   <UnconnectedField
@@ -392,11 +417,13 @@ function MultiSelectRow({
 
             return (
               <div
-                className={
-                  control === 'select'
-                    ? MULTI_SELECT_SELECT_CLASSES
-                    : MULTI_SELECT_OPTION_CLASSES
-                }
+                className={cx(
+                  stacked && MULTI_SELECT_STACKED_OPTION_CLASSES,
+                  !stacked &&
+                    (control === 'select'
+                      ? MULTI_SELECT_SELECT_CLASSES
+                      : MULTI_SELECT_OPTION_CLASSES),
+                )}
                 key={propertyFieldName}
               >
                 <UnconnectedField
