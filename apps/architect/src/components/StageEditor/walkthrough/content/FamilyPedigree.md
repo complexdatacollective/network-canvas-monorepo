@@ -177,7 +177,7 @@ A ring in the toolbar fills to show the participant their progress, and interact
 <!-- field: nominationPrompts -->
 <!-- scene: family-pedigree-nomination -->
 
-Nomination prompts ask the participant to select any family member with a given attribute, such as "Who in your family has had heart disease?"
+Nomination prompts ask the participant to select any family member with a given attribute, such as "Who in your family has had heart disease?" Switch on this section to add them.
 
 Each prompt records a true or false attribute: true for everyone the participant selects, false for anyone they select and then deselect, and blank for everyone else.
 
