@@ -2,7 +2,7 @@ import type { Command, Editor, JSONContent } from '@tiptap/core';
 import { type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { ComponentType, ReactNode } from 'react';
 
-import { insertBlockCommand } from './allowedHere';
+import { insertBlockCommand, isOneEmptyLine } from './allowedHere';
 import { FIELD_BLOCK_NODE } from './fieldBlockNode';
 import {
   asOwnUndoStep,
@@ -152,17 +152,11 @@ export const branchesOf = (node: ProseMirrorNode): RichTextLogicBranch[] => {
   return branches;
 };
 
-/** Whether a branch shows nothing: one empty paragraph. */
-export const isEmptyBranch = (node: ProseMirrorNode): boolean =>
-  node.childCount === 1 &&
-  node.firstChild?.type.name === 'paragraph' &&
-  node.firstChild.content.size === 0;
-
 /** The keys of the branches of `block` that show something. */
 export const branchesWithContent = (block: ProseMirrorNode): string[] => {
   const keys: string[] = [];
   block.forEach((branch) => {
-    if (!isEmptyBranch(branch)) keys.push(branchOf(branch).key);
+    if (!isOneEmptyLine(branch)) keys.push(branchOf(branch).key);
   });
   return keys;
 };

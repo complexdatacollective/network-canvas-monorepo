@@ -36,6 +36,15 @@ import { oneLineContentOf } from './oneLine';
 import { VERSIONS_NODE } from './versionsNodeName';
 
 /**
+ * Whether `node` (a logic block's branch, or a document) contains nothing but
+ * one empty line: the place where its content is written.
+ */
+export const isOneEmptyLine = (node: ProseMirrorNode): boolean =>
+  node.childCount === 1 &&
+  node.firstChild?.type.name === 'paragraph' &&
+  node.firstChild.content.size === 0;
+
+/**
  * Where something can be put in or changed, decided once for each action by
  * the command that does it: the toolbar enables a control where
  * `editor.can()` says its command can run, and its keys, its Markdown

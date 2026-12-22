@@ -12,7 +12,7 @@ import {
 } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
-import { blockFitsAt } from './allowedHere';
+import { blockFitsAt, isOneEmptyLine } from './allowedHere';
 import { blockDragPlugin, endBlockDrag } from './blockDrag';
 
 /**
@@ -170,8 +170,10 @@ const moveTarget = (
  * in the document as it is before the move), in `tr`, and selects it there:
  * the whole block, or the text at `offset` inside it. `bias` says which way
  * `target` leans when the block is taken out right beside it. Taking the
- * last block out of a branch leaves it an empty paragraph. Returns where the
- * block went, or null (with `tr` left unusable) where it cannot go there.
+ * last block out of a branch leaves it an empty paragraph, and a block put
+ * in a branch that shows nothing takes the place of that paragraph, as one
+ * put in with the caret there does (`placeBlocks`). Returns where the block
+ * went, or null (with `tr` left unusable) where it cannot go there.
  */
 const placeBlock = (
   tr: Transaction,
@@ -182,14 +184,26 @@ const placeBlock = (
 ): number | null => {
   const node = tr.doc.nodeAt(position);
   if (node === null) return null;
+  const { parent: into } = tr.doc.resolve(target);
+  const replacesLine = holdsSections(into.type) && isOneEmptyLine(into);
   tr.delete(position, position + node.nodeSize);
-  const placed = tr.mapping.map(target, bias);
+  let placed = tr.mapping.map(target, bias);
   try {
     tr.insert(placed, node);
   } catch {
     return null;
   }
   if (tr.doc.nodeAt(placed)?.type !== node.type) return null;
+  if (replacesLine) {
+    const above = tr.doc.resolve(placed).nodeBefore;
+    if (above === null) {
+      const start = placed + node.nodeSize;
+      tr.delete(start, start + into.content.size);
+    } else {
+      tr.delete(placed - above.nodeSize, placed);
+      placed -= above.nodeSize;
+    }
+  }
   tr.setSelection(
     select === 'node'
       ? NodeSelection.create(tr.doc, placed)
@@ -279,6 +293,40 @@ export const moveBlock = (
   );
   if (placed === null) return false;
   dispatch(markBlockMove(tr, { direction, moved: true }).scrollIntoView());
+  return true;
+};
+
+/**
+ * Backspace on an empty line that is first among its blocks, with a block
+ * that is not a line (a field, a logic block, a file) under it, removes the
+ * line and selects that block: there is nothing above the line for
+ * ProseMirror to join it to, so it would otherwise stay.
+ */
+const removeFirstEmptyLine = (
+  state: EditorState,
+  dispatch: (tr: Transaction) => void,
+): boolean => {
+  const { $from, empty } = state.selection;
+  const { parent: line, depth } = $from;
+  if (
+    !empty ||
+    line.type.name !== 'paragraph' ||
+    line.content.size > 0 ||
+    depth < 1 ||
+    !isBlockContainer($from.node(depth - 1), depth - 1) ||
+    $from.index(depth - 1) > 0
+  ) {
+    return false;
+  }
+  const next = $from.node(depth - 1).maybeChild(1);
+  if (next === null || next.isTextblock || !NodeSelection.isSelectable(next)) {
+    return false;
+  }
+  const start = $from.before(depth);
+  const tr = state.tr.delete(start, $from.after(depth));
+  dispatch(
+    tr.setSelection(NodeSelection.create(tr.doc, start)).scrollIntoView(),
+  );
   return true;
 };
 
@@ -381,6 +429,8 @@ export const blockKeyDescription = (fields: boolean): string => {
  *   block's settings, or, in a tab with no action (a file that cannot be
  *   shown has no settings), moves to its first control as Tab does. Either
  *   way Enter on a block with a tab never changes the text.
+ * - Backspace on an empty first line above a field, a logic block or a file
+ *   removes the line (`removeFirstEmptyLine`).
  * - Text typed or pasted over a selected block goes below it (see
  *   `ContentAtCaret`).
  * - A click on a section's frame, or on what its view draws that is not
@@ -401,6 +451,9 @@ export const DocumentBlocks = Extension.create({
         moveBlock(editor.state, editor.view.dispatch, 'up'),
       'Mod-Shift-ArrowDown': ({ editor }) =>
         moveBlock(editor.state, editor.view.dispatch, 'down'),
+      'Backspace': ({ editor }) =>
+        editor.isEditable &&
+        removeFirstEmptyLine(editor.state, editor.view.dispatch),
       'Tab': ({ editor }) => {
         const selected = selectedBlockOf(editor.state);
         if (selected === null) return false;

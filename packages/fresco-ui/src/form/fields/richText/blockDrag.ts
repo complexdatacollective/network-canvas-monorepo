@@ -6,6 +6,8 @@ import {
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
+import { isOneEmptyLine } from './allowedHere';
+
 /**
  * A block being dragged by its handle (see `BlockFrameLayer`): where it is
  * (`from`), and where it would go if it were dropped now (`to`, a position
@@ -135,7 +137,19 @@ export const blockDragPlugin = () =>
             }),
           ]);
         }
+        // The empty line of a branch that shows nothing goes as a block is
+        // dropped there (`moveBlockTo`).
+        const $to = state.doc.resolve(to);
+        const replaced =
+          $to.depth > 0 && isOneEmptyLine($to.parent)
+            ? [
+                Decoration.node($to.start(), $to.end(), {
+                  style: 'display: none',
+                }),
+              ]
+            : [];
         return DecorationSet.create(state.doc, [
+          ...replaced,
           Decoration.node(from, from + node.nodeSize, {
             'style': 'display: none',
             'data-block-dragged': '',

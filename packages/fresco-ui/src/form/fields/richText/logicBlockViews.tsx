@@ -8,6 +8,7 @@ import {
 } from '@tiptap/react';
 import { useContext, useMemo, useRef } from 'react';
 
+import { isOneEmptyLine } from './allowedHere';
 import {
   BlockChromeContext,
   selectBlock,
@@ -18,7 +19,6 @@ import {
   branchesOf,
   branchesWithContent,
   branchOf,
-  isEmptyBranch,
   logicBlockFieldScope,
   NO_FIELD_SCOPE,
   setLogicBlock,
@@ -126,7 +126,7 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
   const $branch =
     position === undefined ? null : editor.state.doc.resolve(position);
   const block = $branch?.parent;
-  const empty = isEmptyBranch(node);
+  const empty = isOneEmptyLine(node);
   return (
     <NodeViewWrapper
       data-logic-branch-view=""

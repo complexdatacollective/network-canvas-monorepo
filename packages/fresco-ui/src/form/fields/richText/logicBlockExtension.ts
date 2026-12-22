@@ -9,9 +9,9 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 
+import { isOneEmptyLine } from './allowedHere';
 import { withBlockChrome } from './blockFrames';
 import {
-  isEmptyBranch,
   LOGIC_BLOCK_NODE,
   LOGIC_BRANCH_NODE,
   type LogicBlocksSource,
@@ -126,7 +126,7 @@ export const createLogicBlockNodes = (
               const decorations: Decoration[] = [];
               state.doc.descendants((node, position) => {
                 if (node.type.name !== LOGIC_BRANCH_NODE) return true;
-                if (isEmptyBranch(node)) {
+                if (isOneEmptyLine(node)) {
                   const start = position + 1;
                   decorations.push(
                     Decoration.node(start, start + 2, {
