@@ -396,17 +396,15 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
         </p>
       ) : (
         <>
-          {/*
-            The first column is as wide as the longest heading of the file, up
-            to a limit, so the attributes take the rest.
-          */}
+          {/* Two fifths of the width for the columns of the file, and the rest
+              for their attributes, whatever the headings are. */}
           <Table className="min-w-lg">
             <TableHeader>
               <TableRow>
-                <TableHead className="pe-3">
+                <TableHead className="w-2/5 pe-3">
                   {intl.formatMessage(columnMappingMessages.headingColumn)}
                 </TableHead>
-                <TableHead id={attributeColumnId} className="w-full ps-3">
+                <TableHead id={attributeColumnId} className="w-3/5 ps-3">
                   {intl.formatMessage(columnMappingMessages.attributeColumn)}
                 </TableHead>
               </TableRow>
@@ -450,8 +448,8 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
  * The cell that names a column: its heading (`id`, which names the row's
  * controls), and below it either the first two values of the column, so that
  * the researcher can tell what it contains, or what is wrong with the column
- * (`problem`). The heading decides the width of the cell, and values that do
- * not fit in it end with an ellipsis.
+ * (`problem`). A long heading wraps, and values that do not fit in the
+ * cell end with an ellipsis.
  */
 function HeadingCell({
   id,
@@ -468,7 +466,7 @@ function HeadingCell({
   const shown = sampleValues.slice(0, SHOWN_SAMPLE_COUNT);
   return (
     <TableCell className="py-3 pe-3 whitespace-normal">
-      <div className="w-max max-w-56 min-w-36">
+      <div className="w-0 min-w-full">
         <span
           id={id}
           className="font-monospace text-match-parent block wrap-anywhere"
@@ -479,7 +477,7 @@ function HeadingCell({
         {shown.length > 0 && (
           <span
             data-column-samples
-            className="text-match-parent block w-0 min-w-full truncate text-sm text-current/70"
+            className="text-match-parent block truncate text-sm text-current/70"
             dir="auto"
           >
             {intl.formatList(
