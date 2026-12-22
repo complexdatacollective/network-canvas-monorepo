@@ -1,12 +1,20 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { useBlockShowsChrome } from '@codaco/fresco-ui/form/fields/RichTextEditor';
-import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
+import InlineOptionList from '@codaco/fresco-ui/form/fields/Select/InlineOptionList';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@codaco/fresco-ui/Popover';
+import { popupWidthVariants } from '@codaco/fresco-ui/styles/controlVariants';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { Variable } from '@codaco/protocol-validation';
 
+import { DROPDOWN_COLLISIONS } from '../../fields/popupCollisions.ts';
 import { VariableKindMark } from '../../fields/VariablePill.tsx';
 import { controlGroupsFor, controlLabel } from '../collectableTypes.ts';
 import { storedControlOf } from './fieldDefinition.ts';
@@ -42,10 +50,10 @@ const currentControlOf = (
 /**
  * The input control of a field in the form editor, as the button that
  * chooses it: the control drawn in the block stays a picture, and a button
- * that covers it exactly opens the list of input controls over the page,
- * each with a picture of it and a line that describes it. It is a stop for
- * Tab only while the field shows its tab. The settings of the control are
- * part of the field's settings (`FieldSettings`).
+ * that covers it exactly opens the list of input controls in a popover, each
+ * with a picture of it and a line that describes it. It is a stop for Tab
+ * only while the field shows its tab. The settings of the control are part of
+ * the field's settings (`FieldSettings`).
  *
  * The list offers the controls of the attribute's type, or, for a field that
  * has no attribute yet, every control, by type: the one chosen there is kept
@@ -84,6 +92,8 @@ export function FieldControlButton({
   const reachable = useBlockShowsChrome();
   const prefixId = useId();
   const nameId = useId();
+  const [open, setOpen] = useState(false);
+  const startRow = useRef<HTMLDivElement>(null);
   // Whether a press outside the list closed it: focus then stays where the
   // press put it, so that the control is left, rather than going back to it.
   const pressedElsewhere = useRef(false);
@@ -118,8 +128,10 @@ export function FieldControlButton({
     })),
   }));
 
-  const choose = async (next: unknown) => {
-    if (typeof next !== 'string' || next === current) return;
+  const choose = async (next: string) => {
+    pressedElsewhere.current = false;
+    setOpen(false);
+    if (next === current) return;
     onRefusal(undefined);
     if (variable === undefined) {
       setDraftControl(next);
@@ -130,27 +142,25 @@ export function FieldControlButton({
   };
 
   return (
-    <SelectField
-      options={options}
-      value={current ?? ''}
-      onChange={(next) => void choose(next)}
-      // The rest of the page can be used while the list is open, so the
-      // press that closes the list also does what it does there.
-      modal={false}
-      onOpenChange={(open, { reason }) => {
+    <Popover
+      open={open}
+      onOpenChange={(next, { reason }) => {
         pressedElsewhere.current = reason === 'outside-press';
-        if (open) onOpen();
+        setOpen(next);
+        if (next) onOpen();
       }}
-      finalFocus={() => !pressedElsewhere.current}
-      // Named by what it chooses and the control in use: the prefix and the
-      // English name are for a screen reader only; a field without a
-      // control shows its name.
-      aria-labelledby={current === undefined ? nameId : `${prefixId} ${nameId}`}
-      trigger={
+    >
+      <PopoverTrigger asChild>
         <button
           type="button"
           tabIndex={reachable ? 0 : -1}
           data-field-control-trigger=""
+          // Named by what it chooses and the control in use: the prefix and
+          // the English name are for a screen reader only; a field without a
+          // control shows its name.
+          aria-labelledby={
+            current === undefined ? nameId : `${prefixId} ${nameId}`
+          }
           // Shown at once to be something to click, as the pointer reaches
           // it, and while its list is open.
           className="focusable aria-expanded:focus-styles absolute inset-0 z-10 flex cursor-pointer items-center justify-center rounded-sm text-sm text-current/80 hover:bg-current/10 aria-expanded:bg-current/10"
@@ -170,7 +180,29 @@ export function FieldControlButton({
             </span>
           )}
         </button>
-      }
-    />
+      </PopoverTrigger>
+      <PopoverContent
+        side="bottom"
+        align="start"
+        collisionAvoidance={DROPDOWN_COLLISIONS}
+        spacing="xs"
+        // Read only by a screen reader, so it stays in English.
+        aria-label="Choose an input control"
+        className={cx(
+          'flex max-h-[min(24rem,var(--available-height))] flex-col',
+          popupWidthVariants({ width: 'trigger' }),
+        )}
+        initialFocus={startRow}
+        finalFocus={() => !pressedElsewhere.current}
+      >
+        <InlineOptionList
+          options={options}
+          value={current}
+          startRef={startRow}
+          onChoose={(next) => void choose(String(next))}
+          aria-label="Input controls"
+        />
+      </PopoverContent>
+    </Popover>
   );
 }
