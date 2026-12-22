@@ -255,7 +255,8 @@ export function ResourceBrowserBody({
   }, [readLibrary]);
 
   return (
-    <div className="flex flex-col gap-6">
+    // A `Section` spaces itself; the compact groups do not.
+    <div className={compact ? 'flex flex-col gap-6' : undefined}>
       <BrowserGroup
         compact={compact}
         title={intl.formatMessage(copy.importTitle)}

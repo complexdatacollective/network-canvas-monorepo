@@ -354,7 +354,7 @@ export default function AddCustomShapeDialog({
           {chosen.notice !== undefined &&
             (chosen.notice.removed.length > 0 ||
               chosen.notice.centredLabel) && (
-              <Alert variant="info">
+              <Alert variant="info" className="my-0">
                 <AlertDescription>
                   {chosen.notice.removed.length > 0 && (
                     <p>{contentNotice(intl, chosen.notice)}</p>

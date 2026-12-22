@@ -304,14 +304,14 @@ export default function Option({
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only catches Escape bubbling up from the focusable editor controls inside; the row is not itself a control
     <div
-      className={cx('flex flex-col gap-4', ROW_CLASSES)}
+      className={ROW_CLASSES}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
         handleFinishEditing();
       }}
     >
-      <div className="flex items-center justify-end gap-2">
+      <div className="mb-4 flex items-center justify-end gap-2">
         <IconButton
           icon={<Check />}
           aria-label="Finish editing option"

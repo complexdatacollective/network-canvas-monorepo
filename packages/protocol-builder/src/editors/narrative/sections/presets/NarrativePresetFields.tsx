@@ -521,7 +521,9 @@ function HighlightEntryList({
       className="flex w-full flex-col items-start gap-4"
     >
       {ids.length === 0 ? (
-        <Paragraph className="text-current/70 italic">{emptyMessage}</Paragraph>
+        <Paragraph margin="none" className="text-current/70 italic">
+          {emptyMessage}
+        </Paragraph>
       ) : (
         ids.map((entryId, index) =>
           renderEntry(entryId, index, (button) => removeAt(index, button)),
