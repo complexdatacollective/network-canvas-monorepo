@@ -7,6 +7,7 @@ import {
   type FunctionParameterDefinition,
 } from '@codaco/protocol-validation';
 
+import NodeTypeName from '../NodeTypeName.tsx';
 import { DROPDOWN_COLLISIONS } from '../popupCollisions.ts';
 import VariablePickerList, {
   type VariablePickerGroup,
@@ -245,10 +246,15 @@ export function FunctionParameterMenu({
           aria-label={MENU_LABEL}
           groups={groups}
           {...(initialQuery !== undefined && { initialQuery })}
+          renderOption={(option) =>
+            option.value.startsWith(NODE_TYPE_ROW) ? (
+              <NodeTypeName
+                codebook={source.codebook}
+                typeId={option.value.slice(NODE_TYPE_ROW.length)}
+              />
+            ) : undefined
+          }
           optionPill={(option) => {
-            if (option.value.startsWith(NODE_TYPE_ROW)) {
-              return { name: option.label, kind: 'categorical' };
-            }
             if (option.value.startsWith(LITERAL_ROW)) {
               return { name: option.label, kind: 'text' };
             }

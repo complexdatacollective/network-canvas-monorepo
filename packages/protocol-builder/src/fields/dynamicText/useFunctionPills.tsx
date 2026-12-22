@@ -8,7 +8,9 @@ import type {
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
+  type Codebook,
   FUNCTION_DEFINITIONS,
   type Functions,
 } from '@codaco/protocol-validation';
@@ -16,6 +18,7 @@ import { isRecord } from '@codaco/shared-consts';
 
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 import type { RichTextContent } from '../../markdown/markdownAdapter.ts';
+import { nodeTypeColor } from '../attributeGroups.ts';
 import {
   type VariablePillProps,
   variablePillFrameSpec,
@@ -47,6 +50,7 @@ import {
   pillText,
   pillUses,
   readsPill,
+  type SlotSpec,
   subjectRoleOf,
   typedIntoSlot,
 } from './functionPill.ts';
@@ -118,6 +122,45 @@ type FocusedSlot = Readonly<{
   element: HTMLElement;
 }>;
 
+/** The mark of a node type in a line of text, by the type's shape. */
+const NODE_MARK_SHAPES: Readonly<Record<string, string>> = {
+  circle: 'rounded-full',
+  square: 'rounded-[25%]',
+  diamond: 'scale-[0.85] rotate-45 rounded-[25%]',
+};
+
+/**
+ * A node type chosen for a function's parameter, inside the function's pill:
+ * a small mark in the type's colour and shape, and its name. A custom shape,
+ * too detailed for the size of a letter, is marked with a circle.
+ */
+const nodeTypeSpec = (
+  codebook: Readonly<Codebook> | undefined,
+  type: string,
+  name: string,
+): SlotSpec => {
+  const color = nodeTypeColor(codebook, type);
+  const shape = codebook?.node?.[type]?.shape.default ?? 'circle';
+  const text = ['span', { dir: 'auto' }, name] as const;
+  if (color === undefined) return ['span', { 'data-node-type': type }, text];
+  return [
+    'span',
+    { 'data-node-type': type },
+    [
+      'span',
+      {
+        'aria-hidden': 'true',
+        'class': cx(
+          'me-[0.35em] inline-block size-[0.75em]',
+          NODE_MARK_SHAPES[shape] ?? NODE_MARK_SHAPES.circle,
+        ),
+        'style': `background-color: ${color}`,
+      },
+    ],
+    text,
+  ];
+};
+
 /**
  * The parameters of the functions in one text's editor, written in the
  * slots of their pills (`RichTextInlineValueSlots`):
@@ -173,11 +216,7 @@ export function useFunctionPills({
     valueSpec: (name) =>
       variablePillSpec({ ...naming.pillFor(name), size: 'inline' }),
     nodeTypeSpec: (type) =>
-      variablePillSpec({
-        name: naming.nodeTypeName(type),
-        kind: 'categorical',
-        size: 'inline',
-      }),
+      nodeTypeSpec(environment.codebook, type, naming.nodeTypeName(type)),
     nestedFrame: () =>
       variablePillFrameSpec({ kind: 'function', size: 'inline' }),
     ofEntity,

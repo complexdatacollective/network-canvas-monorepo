@@ -1429,7 +1429,7 @@ const withoutLabelPlateElements = (
  * A custom shape's drawing without its label plate, which only frames a label
  * and reads as an empty box around none.
  */
-const withoutLabelPlate = (svg: string): string => {
+export const withoutLabelPlate = (svg: string): string => {
   const parsed = parseNodeShapeSvg(svg);
   if (!parsed.success || parsed.shape.labelPlate !== true) return svg;
   return serializeNodeShapeSvg({

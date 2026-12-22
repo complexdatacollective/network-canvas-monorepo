@@ -112,6 +112,12 @@ export type VariablePickerListProps = Readonly<{
    */
   'optionPill'?: (option: VariablePickerOption) => VariablePillProps;
   /**
+   * How a row draws a choice that is not an attribute or a value, such as a
+   * node type, in place of the pill. A row for which it returns `undefined`
+   * draws its pill.
+   */
+  'renderOption'?: (option: VariablePickerOption) => ReactNode;
+  /**
    * Whether choosing `option` opens a step of its own (the settings of a
    * function) rather than choosing it at once: the list then calls
    * `onSelect` and stays open, for the caller to draw the step.
@@ -422,6 +428,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     groups = [],
     actions = [],
     optionPill,
+    renderOption,
     opensStep,
     searchPlaceholder,
     searchLabel,
@@ -725,7 +732,9 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       >
         <span className="flex min-w-0 items-center gap-2">
           <span className={cx('min-w-0 flex-1', isUnavailable && 'opacity-50')}>
-            <VariablePill {...optionPillProps(option, optionPill)} />
+            {renderOption?.(option) ?? (
+              <VariablePill {...optionPillProps(option, optionPill)} />
+            )}
           </span>
           <Combobox.ItemIndicator className="flex size-5 shrink-0 items-center justify-center">
             <Check aria-hidden className="size-5" />

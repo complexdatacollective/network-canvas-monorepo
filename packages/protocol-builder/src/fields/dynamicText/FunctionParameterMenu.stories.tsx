@@ -171,7 +171,10 @@ export const ChooseAnAttribute: Story = {
   },
 };
 
-/** The node type that Number of nodes counts, chosen from the node types. */
+/**
+ * The node type that Number of nodes counts, chosen from the node types, each
+ * drawn as a node of its type and not as an attribute.
+ */
 export const ChooseANodeType: Story = {
   args: { kind: 'numberOfNodes', parameterKey: 'nodeType' },
   play: async ({ canvasElement }) => {
@@ -183,7 +186,10 @@ export const ChooseANodeType: Story = {
     const menu = within(
       await body.findByRole('listbox', { name: 'Choose a value' }),
     );
-    await userEvent.click(menu.getByRole('option', { name: /^Place/ }));
+    const place = menu.getByRole('option', { name: 'Place' });
+    await expect(place.querySelector('[data-node-type]')).not.toBeNull();
+    await expect(place.querySelector('.variable-pill')).toBeNull();
+    await userEvent.click(place);
     await waitFor(() =>
       expect(canvas.getByTestId('events')).toHaveTextContent(
         `{"kind":"nodeType","type":"${PLACE}"}`,
