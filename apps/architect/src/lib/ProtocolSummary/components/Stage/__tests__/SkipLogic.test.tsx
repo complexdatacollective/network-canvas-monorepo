@@ -68,17 +68,17 @@ describe('Protocol Summary skip logic', () => {
     renderSkipLogic({ type: 'stage', stageId: DEBRIEF_STAGE_ID });
 
     expect(destinationRow()).toHaveTextContent('Stage 2 — Debrief');
-    expect(screen.getByText('Debrief')).toHaveAttribute('lang', 'en');
   });
 
-  it('names the destination stage in the default language', () => {
+  it('names the destination stage by its name, whatever the default language is', () => {
     renderSkipLogic(
       { type: 'stage', stageId: DEBRIEF_STAGE_ID },
       { defaultLocale: 'fr', locales: ['en', 'fr'] },
     );
 
-    expect(destinationRow()).toHaveTextContent('Stage 2 — Bilan');
-    expect(screen.getByText('Bilan')).toHaveAttribute('lang', 'fr');
+    expect(destinationRow()).toHaveTextContent('Stage 2 — Debrief');
+    // A stage's name is one plain string, in no particular language.
+    expect(screen.getByText(/Debrief/).closest('[lang]')).toBeNull();
   });
 
   it('shows the next available stage for legacy skip logic', () => {

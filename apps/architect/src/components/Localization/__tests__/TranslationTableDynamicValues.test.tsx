@@ -37,14 +37,15 @@ const title = (store: RenderedTable['store']): unknown => {
   return stage && 'content' in stage ? stage.content : undefined;
 };
 
-const cellName = (language: string) => new RegExp(`Content ${language}$`);
+const cellName = (language: string) =>
+  new RegExp(`Configure content ${language}$`);
 
 const titleCell = (language: string) =>
   screen.getByRole('button', { name: cellName(language) });
 
-/** Leaves the cell for the stage name's English cell. */
+/** Leaves the cell for the English cell of the Back button's wording. */
 const leaveCell = async (user: RenderedTable['user']) => {
-  await openCell(user, /Stage name English$/);
+  await openCell(user, /Back button English$/);
 };
 
 describe('TranslationTable: text that shows values', () => {
@@ -386,7 +387,9 @@ const protocolWithCustomLabel = (() => {
 
 describe('TranslationTable: the text of a codebook definition', () => {
   const labelCell = (language: string) =>
-    screen.getByRole('button', { name: new RegExp(`Label ${language}$`) });
+    screen.getByRole('button', {
+      name: new RegExp(`node type label ${language}$`),
+    });
 
   it('names the dynamic attributes of its own node type by their names', () => {
     renderTable(protocolWithCustomLabel);
@@ -400,7 +403,7 @@ describe('TranslationTable: the text of a codebook definition', () => {
   it('offers the attributes of its own node type to put in a translation', async () => {
     const { user } = renderTable(protocolWithCustomLabel);
 
-    const name = /Label French$/;
+    const name = /node type label French$/;
     await user.click(screen.getByRole('button', { name }));
     const editor = await screen.findByRole('textbox', { name });
     await waitFor(() => expect(editor).toHaveFocus());
@@ -446,7 +449,7 @@ describe("TranslationTable: a dynamic attribute's wording changed in its popover
    * the editor of the Label's cell, which is still being edited.
    */
   const changeGreeting = async (user: RenderedTable['user']) => {
-    const name = /Label English$/;
+    const name = /node type label English$/;
     await user.click(screen.getByRole('button', { name }));
     const editor = await screen.findByRole('textbox', { name });
     await waitFor(() => expect(editor).toHaveFocus());
@@ -503,7 +506,9 @@ describe("TranslationTable: a dynamic attribute's wording changed in its popover
     expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
     expect(isMarkedUnsaved(greetingCell())).toBe(true);
     expect(
-      isMarkedUnsaved(screen.getByRole('button', { name: /Label English$/ })),
+      isMarkedUnsaved(
+        screen.getByRole('button', { name: /node type label English$/ }),
+      ),
     ).toBe(false);
 
     await user.click(screen.getByRole('button', { name: 'Save' }));

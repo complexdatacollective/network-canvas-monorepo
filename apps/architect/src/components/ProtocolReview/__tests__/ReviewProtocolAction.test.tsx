@@ -943,7 +943,7 @@ describe('one problem at a time, in the panel', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
     const field = within(dialog).getByRole('textbox', {
-      name: 'Prompt collection › Prompt 1 › Prompt text After the fix · English',
+      name: 'Prompts › Prompt 1 › Prompt text After the fix · English',
     });
     expect(field).toHaveTextContent('Name everyone you know');
     await userEvent.clear(field);
@@ -971,7 +971,7 @@ describe('one problem at a time, in the panel', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
     await userEvent.type(
       within(dialog).getByRole('textbox', {
-        name: 'Prompt collection › Prompt 1 › Prompt text After the fix · English',
+        name: 'Prompts › Prompt 1 › Prompt text After the fix · English',
       }),
       ' today',
     );
@@ -1388,7 +1388,7 @@ describe('one problem at a time, in the panel', () => {
         makeFinding(
           'both',
           [
-            op('set', `/stages/${WELCOME_STAGE_ID}/label`, {
+            op('set', `/stages/${WELCOME_STAGE_ID}/content`, {
               en: 'Welcome to our study',
               fr: 'Bienvenue dans notre étude',
             }),
@@ -1409,7 +1409,7 @@ describe('one problem at a time, in the panel', () => {
     dialog = await openProblemFromListAlreadyOpen(
       'The welcome title is unclear',
     );
-    expect(within(dialog).getByText('Welcome')).toBeVisible();
+    expect(within(dialog).getByText('Hi')).toBeVisible();
     expect(within(dialog).getByText('Welcome to our study')).toBeVisible();
     expect(within(dialog).getByText('Not changed: French')).toBeVisible();
     expect(within(dialog).queryByText('Bienvenue dans notre étude')).toBeNull();

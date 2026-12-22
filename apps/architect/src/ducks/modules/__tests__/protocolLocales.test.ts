@@ -43,6 +43,9 @@ const WELCOME_STAGE_ID = ProtocolObjectIdSchema.parse(
   '1f2e3d4c-5b6a-4978-8a6b-5c4d3e2f1a0b',
 );
 
+const PERSON = testTypeId('person');
+const PERSON_LABEL = ['codebook', 'node', PERSON, 'label'];
+
 const englishProtocol = (): CurrentProtocol =>
   withInterfaceText<CurrentProtocol>({
     name: 'English study',
@@ -51,9 +54,7 @@ const englishProtocol = (): CurrentProtocol =>
     assetManifest: {},
     codebook: {
       node: {
-        [testTypeId('person')]: withDefaultNodeLabel<
-          Omit<NodeDefinition, 'label'>
-        >({
+        [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -81,7 +82,10 @@ const presentOf = (store: Store) => {
 const pastLength = (store: Store) =>
   store.getState().activeProtocol.past.length;
 
-const stageLabel = (store: Store) => presentOf(store).stages[0]?.label;
+const stageContent = (store: Store) => {
+  const stage = presentOf(store).stages[0];
+  return stage?.type === 'Information' ? stage.content : undefined;
+};
 
 describe('protocol language reducers and undo', () => {
   let store: Store;
@@ -101,7 +105,7 @@ describe('protocol language reducers and undo', () => {
       defaultLocale: 'es',
       locales: ['es'],
     });
-    expect(stageLabel(store)).toEqual({ es: 'Welcome' });
+    expect(stageContent(store)).toEqual({ es: '# Hello' });
 
     store.dispatch(timelineActions.undo());
 
@@ -181,7 +185,7 @@ describe('protocol language reducers and undo', () => {
       actionCreators.updateProtocol({
         stages: presentOf(store).stages.map((stage) => ({
           ...stage,
-          label: 'Welcome',
+          content: { en: '# Hello', fr: '# Bonjour' },
         })),
       }),
     );
@@ -191,7 +195,7 @@ describe('protocol language reducers and undo', () => {
     store.dispatch(removeProtocolLocale({ locale: 'fr' }));
 
     expect(pastLength(store)).toBe(before + 1);
-    expect(stageLabel(store)).toEqual({ en: 'Welcome' });
+    expect(stageContent(store)).toEqual({ en: '# Hello' });
 
     store.dispatch(timelineActions.undo());
 
@@ -220,14 +224,17 @@ describe('protocol language reducers and undo', () => {
 
     store.dispatch(
       setProtocolTranslation({
-        path: ['stages', 0, 'label'],
+        path: ['stages', 0, 'content'],
         locale: 'fr',
         text: 'Bienvenue',
       }),
     );
 
     expect(pastLength(store)).toBe(before + 1);
-    expect(stageLabel(store)).toEqual({ en: 'Welcome', fr: 'Bienvenue' });
+    expect(stageContent(store)).toEqual({
+      en: '# Hello',
+      fr: 'Bienvenue',
+    });
     const translated = presentOf(store);
 
     store.dispatch(timelineActions.undo());
@@ -251,14 +258,14 @@ describe('protocol language reducers and undo', () => {
     );
     store.dispatch(
       setProtocolTranslation({
-        path: ['stages', 0, 'label'],
+        path: ['stages', 0, 'content'],
         locale: 'de',
         text: 'Willkommen',
       }),
     );
     store.dispatch(
       setProtocolTranslation({
-        path: ['stages', 0, 'label'],
+        path: ['stages', 0, 'content'],
         locale: 'fr',
         text: '  ',
       }),
@@ -277,7 +284,7 @@ describe('protocol language reducers and undo', () => {
       setProtocolLocalizedStrings({
         updates: [
           {
-            path: ['stages', 0, 'label'],
+            path: ['stages', 0, 'content'],
             value: { en: 'Hello', fr: 'Bonjour' },
           },
         ],
@@ -285,7 +292,7 @@ describe('protocol language reducers and undo', () => {
     );
 
     expect(pastLength(store)).toBe(before + 1);
-    expect(stageLabel(store)).toEqual({ en: 'Hello', fr: 'Bonjour' });
+    expect(stageContent(store)).toEqual({ en: 'Hello', fr: 'Bonjour' });
     const translated = presentOf(store);
 
     store.dispatch(timelineActions.undo());
@@ -304,8 +311,8 @@ describe('protocol language reducers and undo', () => {
       setProtocolLocalizedStrings({
         updates: [
           {
-            path: ['stages', 0, 'label'],
-            value: { en: 'Hello', fr: 'Bonjour' },
+            path: PERSON_LABEL,
+            value: { en: 'Someone', fr: 'Quelqu’un' },
           },
           {
             path: ['stages', 0, 'content'],
@@ -317,8 +324,11 @@ describe('protocol language reducers and undo', () => {
 
     expect(pastLength(store)).toBe(before + 1);
     expect(presentOf(store).stages[0]).toMatchObject({
-      label: { en: 'Hello', fr: 'Bonjour' },
       content: { en: '# Hi', fr: '# Salut' },
+    });
+    expect(presentOf(store).codebook.node?.[PERSON]?.label).toEqual({
+      en: 'Someone',
+      fr: 'Quelqu’un',
     });
 
     store.dispatch(timelineActions.undo());
@@ -334,10 +344,10 @@ describe('protocol language reducers and undo', () => {
       setProtocolLocalizedStrings({
         updates: [
           {
-            path: ['stages', 0, 'label'],
+            path: ['stages', 0, 'content'],
             value: { en: 'Hello', fr: 'Bonjour' },
           },
-          { path: ['stages', 0, 'title'], value: { en: 'Hi', fr: '  ' } },
+          { path: PERSON_LABEL, value: { en: 'Hi', fr: '  ' } },
         ],
       }),
     );
@@ -364,7 +374,7 @@ describe('protocol language reducers and undo', () => {
       setProtocolLocalizedStrings({
         updates: [
           {
-            path: ['stages', 0, 'label'],
+            path: ['stages', 0, 'content'],
             value: { en: 'Welcome', de: 'Willkommen' },
           },
         ],
@@ -374,13 +384,13 @@ describe('protocol language reducers and undo', () => {
     store.dispatch(
       setProtocolLocalizedStrings({
         updates: [
-          { path: ['stages', 0, 'label'], value: { en: '  ', fr: '' } },
+          { path: ['stages', 0, 'content'], value: { en: '  ', fr: '' } },
         ],
       }),
     );
     store.dispatch(
       setProtocolLocalizedStrings({
-        updates: [{ path: ['stages', 0, 'label'], value: {} }],
+        updates: [{ path: ['stages', 0, 'content'], value: {} }],
       }),
     );
     // One language with nothing to show beside one that has text: the schema
@@ -391,7 +401,7 @@ describe('protocol language reducers and undo', () => {
         setProtocolLocalizedStrings({
           updates: [
             {
-              path: ['stages', 0, 'label'],
+              path: ['stages', 0, 'content'],
               value: { en: 'Welcome', fr: blank },
             },
           ],

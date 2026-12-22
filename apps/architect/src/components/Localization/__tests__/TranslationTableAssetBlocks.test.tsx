@@ -63,7 +63,7 @@ const renderTable = (shown: CurrentProtocol = protocol) =>
 
 const pageContentCell = (language: string) =>
   screen.getByRole('button', {
-    name: new RegExp(`^Stage 1 .*Content ${language}$`),
+    name: new RegExp(`^Stage 1 .*Configure content ${language}$`),
   });
 
 describe('TranslationTable: files placed in the text of an Information stage', () => {
@@ -118,7 +118,7 @@ describe('TranslationTable: files placed in the text of an Information stage', (
     renderTable();
 
     const prompt = screen.getByRole('button', {
-      name: /^Stage 2 (?!.*Stage name).* English$/,
+      name: /^Stage 2 .* English$/,
     });
     expect(
       prompt.closest('td')?.querySelector('[data-asset-block]'),
@@ -130,14 +130,14 @@ describe('TranslationTable: files placed in the text of an Information stage', (
 
     await user.click(pageContentCell('English'));
     const editor = await screen.findByRole('textbox', {
-      name: /^Stage 1 .*Content English$/,
+      name: /^Stage 1 .*Configure content English$/,
     });
     await waitFor(() => expect(editor).toHaveFocus());
     // The file is still a block in the cell being edited, not its alt text.
     expect(editor.querySelector('[data-asset-block]')).not.toBeNull();
 
     await user.keyboard('!');
-    await openCell(user, /^Stage 1 .*Stage name French$/);
+    await openCell(user, /Back button French$/);
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
@@ -160,7 +160,10 @@ describe('TranslationTable: files placed in the text of an Information stage', (
 
   it('closes a file’s settings on Escape in them, and keeps the cell open with its change', async () => {
     const { user } = renderTable();
-    const editor = await openCell(user, /^Stage 1 .*Content English$/);
+    const editor = await openCell(
+      user,
+      /^Stage 1 .*Configure content English$/,
+    );
     await user.keyboard('!');
     expect(editor).toHaveTextContent('Some text!');
 
@@ -215,7 +218,9 @@ describe('TranslationTable: files placed in the text of an Information stage', (
     // Back on the button, in the cell, which is still open, with its change.
     expect(button).toHaveFocus();
     expect(
-      screen.getByRole('textbox', { name: /^Stage 1 .*Content English$/ }),
+      screen.getByRole('textbox', {
+        name: /^Stage 1 .*Configure content English$/,
+      }),
     ).toBe(editor);
     expect(editor).toHaveTextContent('Some text!');
   });

@@ -257,7 +257,7 @@ describe('StageDraftConflictDialog', () => {
     const downloaded = downloadActiveProtocol.mock.calls[0]?.[2] as
       | CurrentProtocol
       | undefined;
-    expect(downloaded?.stages[0]).toMatchObject({ label: { en: 'A, edited' } });
+    expect(downloaded?.stages[0]).toMatchObject({ label: 'A, edited' });
     // The codebook comes from the protocol rather than from a draft copy of
     // it: an edit made to the codebook while this stage was open was committed
     // when it was made, so it is already here.

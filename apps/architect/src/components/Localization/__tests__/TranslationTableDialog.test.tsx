@@ -71,15 +71,15 @@ const tableButton = (name: string) =>
     { name },
   );
 
-const FRENCH_TITLE = /^Stage 1 .*\bStage name French$/;
+const FRENCH_CONTENT = /^Stage 1 .*\bConfigure content French$/;
 
-/** Opens the cell of the stage's French name, and gives back its editor. */
-const openFrenchTitle = (user: ReturnType<typeof userEvent.setup>) =>
-  openCell(user, FRENCH_TITLE);
+/** Opens the cell of the page's French content, and gives back its editor. */
+const openFrenchContent = (user: ReturnType<typeof userEvent.setup>) =>
+  openCell(user, FRENCH_CONTENT);
 
-const stageTitle = (store: ReturnType<typeof renderPage>['store']) => {
+const pageContent = (store: ReturnType<typeof renderPage>['store']) => {
   const stage = getProtocol(store.getState())?.stages[0];
-  return stage && 'label' in stage ? stage.label : undefined;
+  return stage && 'content' in stage ? stage.content : undefined;
 };
 
 describe('TranslationTableDialog', () => {
@@ -167,19 +167,21 @@ describe('TranslationTableDialog', () => {
     const { user } = renderPage('/protocol/localization?table=open');
     await findTable();
 
-    await openFrenchTitle(user);
+    await openFrenchContent(user);
     await user.keyboard('Bonjour');
-    await user.keyboard('{Escape}');
-    expect(await closedCellOnceLeft(FRENCH_TITLE)).toHaveAccessibleDescription(
-      'Bonjour',
-    );
+    // The first Escape selects the block that the caret is in; the next
+    // leaves the cell.
+    await user.keyboard('{Escape}{Escape}');
+    expect(
+      await closedCellOnceLeft(FRENCH_CONTENT),
+    ).toHaveAccessibleDescription('Bonjour');
 
     await user.keyboard('{Escape}');
     expect(
       screen.getByRole('dialog', { name: 'Translation table' }),
     ).toBeInTheDocument();
     expect(address()).toBe('/protocol/localization?table=open');
-    expect(closedCell(FRENCH_TITLE)).toHaveAccessibleDescription('Bonjour');
+    expect(closedCell(FRENCH_CONTENT)).toHaveAccessibleDescription('Bonjour');
   });
 
   it('saves every change and closes on Save', async () => {
@@ -189,12 +191,15 @@ describe('TranslationTableDialog', () => {
       screen.getByRole('link', { name: 'Open translation table' }),
     );
     await findTable();
-    await openFrenchTitle(user);
+    await openFrenchContent(user);
     await user.keyboard('Bonjour');
     await user.click(tableButton('Save'));
 
     await expectClosed();
-    expect(stageTitle(store)).toEqual({ en: 'Welcome', fr: 'Bonjour' });
+    expect(pageContent(store)).toEqual({
+      en: '# Hello\n\nRead **this** first',
+      fr: 'Bonjour',
+    });
     await waitFor(() => expect(address()).toBe('/protocol/localization'));
   });
 
@@ -216,16 +221,16 @@ describe('TranslationTableDialog', () => {
       screen.getByRole('link', { name: 'Open translation table' }),
     );
     await findTable();
-    await openFrenchTitle(user);
+    await openFrenchContent(user);
     await user.keyboard('Bonjour');
 
     // Kept: the table stays open with the change in it.
     openDialog.mockResolvedValueOnce(false);
     await user.click(tableButton('Cancel'));
     expect(openDialog).toHaveBeenCalledTimes(1);
-    expect(await closedCellOnceLeft(FRENCH_TITLE)).toHaveAccessibleDescription(
-      'Bonjour',
-    );
+    expect(
+      await closedCellOnceLeft(FRENCH_CONTENT),
+    ).toHaveAccessibleDescription('Bonjour');
 
     // Thrown away: the table closes, and the protocol is as it was. It closes
     // by going back, and what guards Back finds nothing left to ask about.
@@ -241,7 +246,9 @@ describe('TranslationTableDialog', () => {
     }
     expect(asked).toEqual([false]);
     expect(openDialog).toHaveBeenCalledTimes(2);
-    expect(stageTitle(store)).toEqual({ en: 'Welcome' });
+    expect(pageContent(store)).toEqual({
+      en: '# Hello\n\nRead **this** first',
+    });
 
     // Opened again, the table shows what the protocol holds, not the text
     // that was thrown away.
@@ -249,8 +256,8 @@ describe('TranslationTableDialog', () => {
       screen.getByRole('link', { name: 'Open translation table' }),
     );
     await findTable();
-    expect(closedCell(FRENCH_TITLE)).toHaveAccessibleDescription(
-      /^Welcome Not translated yet\./,
+    expect(closedCell(FRENCH_CONTENT)).toHaveAccessibleDescription(
+      /^Hello Read this first Not translated yet\./,
     );
   });
 
@@ -263,7 +270,7 @@ describe('TranslationTableDialog', () => {
     await findTable();
     expect(hasDirtyNestedDraft()).toBe(false);
 
-    await openFrenchTitle(user);
+    await openFrenchContent(user);
     await user.keyboard('Bonjour');
     expect(hasDirtyNestedDraft()).toBe(true);
 

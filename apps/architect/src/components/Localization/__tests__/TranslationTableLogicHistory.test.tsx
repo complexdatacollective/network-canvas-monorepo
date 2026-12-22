@@ -206,7 +206,7 @@ describe('TranslationTable: a change to a rule made from a cell', () => {
     expect(isMarkedUnsaved(editor)).toBe(true);
 
     // Saved, the stage keeps only the rule for Sam.
-    await openCell(table.user, /Stage name English$/);
+    await openCell(table.user, /Back button English$/);
     await table.user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       const stage = getProtocol(table.store.getState())?.stages[0];
@@ -220,7 +220,7 @@ describe('TranslationTable: a change to a rule made from a cell', () => {
   it('is taken back by the first Undo once the cell is opened again', async () => {
     const table = renderTranslationTable(protocol);
     await deleteSamuelRule(table);
-    await openCell(table.user, /Stage name English$/);
+    await openCell(table.user, /Back button English$/);
 
     const reopened = await openCell(table.user, CELL);
     expect(samRulesInCell(table.form)).toEqual([testId('rule/Sam')]);
@@ -256,7 +256,7 @@ describe('TranslationTable: a change to a rule made from a cell', () => {
   it('is not taken back by Undo in a popover of another row’s wording', async () => {
     const table = renderTranslationTable(protocol);
     await deleteSamuelRule(table);
-    await openCell(table.user, /Stage name English$/);
+    await openCell(table.user, /Back button English$/);
     const reopened = await openCell(table.user, CELL);
 
     const popover = await openPreferredNamePopover(table.user, reopened);

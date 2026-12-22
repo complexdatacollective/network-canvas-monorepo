@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  SUPPLIED_WORDING,
   withInterfaceText,
   withoutSuppliedWording,
   withSuppliedWording,
@@ -17,6 +18,8 @@ import {
   createDefaultFinishSessionStage,
   type CurrentProtocol,
   DEFAULT_FINISH_SESSION_TEXT,
+  defaultNodeLabel,
+  defaultNodeLabelWording,
   dynamicValueNameFor,
   escapeMessageText,
   fieldBlockMarkdown,
@@ -74,10 +77,13 @@ const everyLocale = (
 ): Record<string, string> =>
   Object.fromEntries(localization.locales.map((locale) => [locale, text]));
 
+/** The starting label of a node type, as a protocol in `locales` has it. */
+const startingLabel = (locales: readonly string[]) =>
+  defaultNodeLabel(defaultNodeLabelWording(SUPPLIED_WORDING, locales)).label;
+
 const protocolIn = (
   localization: CurrentProtocol['localization'],
   text: {
-    stage: Record<string, string>;
     title: Record<string, string>;
     options: [Record<string, string>, Record<string, string>];
   },
@@ -91,10 +97,9 @@ const protocolIn = (
     assetManifest: {},
     codebook: {
       node: {
-        [NODE_TYPE]: nodeTypeFixture({
-          name: 'Person',
-          color: 'node-color-seq-1',
-          shape: { default: 'circle' },
+        [NODE_TYPE]: {
+          ...nodeTypeFixture(),
+          label: startingLabel(localization.locales),
           variables: {
             [VARIABLE]: {
               name: 'closeness',
@@ -114,7 +119,7 @@ const protocolIn = (
               ],
             },
           },
-        }),
+        },
       },
       edge: {},
       ego: {},
@@ -148,7 +153,6 @@ const monolingual = () =>
   protocolIn(
     { defaultLocale: 'en', locales: ['en'] },
     {
-      stage: { en: 'Welcome' },
       title: { en: '# Hello' },
       options: [{ en: 'Close' }, { en: 'Distant' }],
     },
@@ -158,7 +162,6 @@ const bilingual = () =>
   protocolIn(
     { defaultLocale: 'en', locales: ['en', 'fr'] },
     {
-      stage: { en: 'Welcome', fr: 'Bienvenue' },
       title: { en: '# Hello', fr: '# Bonjour' },
       options: [{ en: 'Close', fr: 'Proche' }, { en: 'Distant' }],
     },
@@ -292,10 +295,7 @@ describe('addLocales', () => {
       );
       const finish = protocol.stages.at(-1);
       expect(finish).toMatchObject({
-        label: {
-          'en': DEFAULT_FINISH_SESSION_TEXT.en.label,
-          'pt-BR': DEFAULT_FINISH_SESSION_TEXT['pt-BR'].label,
-        },
+        label: DEFAULT_FINISH_SESSION_TEXT.en.label,
         content: {
           'en': DEFAULT_FINISH_SESSION_TEXT.en.content,
           'pt-BR': DEFAULT_FINISH_SESSION_TEXT['pt-BR'].content,
@@ -305,7 +305,8 @@ describe('addLocales', () => {
           'pt-BR': DEFAULT_FINISH_SESSION_TEXT['pt-BR'].finishedContent,
         },
       });
-      expect(Object.keys(finish?.label ?? {})).not.toContain('ja');
+      if (finish?.type !== 'FinishSession') throw new Error('No finish stage');
+      expect(Object.keys(finish.content ?? {})).toEqual(['en', 'pt-BR']);
       expect(protocol.stages[0]).toEqual(withSuppliedFinish().stages[0]);
       expect((await validateProtocol(protocol)).success).toBe(true);
     });
@@ -333,7 +334,7 @@ describe('addLocales', () => {
       // French was already there, so it is neither overwritten nor filled
       // in; Japanese has no supplied text.
       expect(translated).toMatchObject({
-        label: { en: 'Wrap up', de: DEFAULT_FINISH_SESSION_TEXT.de.label },
+        label: 'Wrap up',
         content: {
           en: 'Thanks for taking part.',
           fr: 'Merci beaucoup.',
@@ -344,7 +345,7 @@ describe('addLocales', () => {
           de: DEFAULT_FINISH_SESSION_TEXT.de.finishedContent,
         },
       });
-      expect(Object.keys(translated.label)).toEqual(['en', 'de']);
+      expect(Object.keys(translated.content ?? {})).toEqual(['en', 'fr', 'de']);
       expect(Object.keys(translated.finishedContent)).toEqual(['en', 'de']);
     });
   });
@@ -429,8 +430,8 @@ describe('removeLocale', () => {
     expect(
       getLocaleRemovalImpact(collectLocalizedStrings(bilingual()), 'fr')
         .translationCount,
-      // Six texts of the protocol's own and the finish stage's three settings.
-    ).toBe(9 + frenchInterfaceText);
+      // Five texts of the protocol's own and the finish stage's three settings.
+    ).toBe(8 + frenchInterfaceText);
   });
 
   it('counts each text once however many readings of it there are', () => {
@@ -448,7 +449,7 @@ describe('removeLocale', () => {
       'fr',
     );
 
-    expect(impact.translationCount).toBe(9 + frenchInterfaceText);
+    expect(impact.translationCount).toBe(8 + frenchInterfaceText);
     expect(impact.strandedStrings).toEqual([unsaved]);
   });
 
@@ -460,7 +461,7 @@ describe('removeLocale', () => {
       locales: ['en'],
     });
     expect(textOf(protocol)).toEqual({
-      stage: { en: 'Welcome' },
+      stage: 'Welcome',
       title: { en: '# Hello' },
       options: [{ en: 'Close' }, { en: 'Distant' }],
     });
@@ -898,18 +899,18 @@ describe('rewriteLocalizedStrings', () => {
           {
             type: 'Information',
             label: 'Welcome',
-            content: { fr: '# Bonjour' },
+            content: { en: '# Hello', fr: '# Bonjour' },
           },
         ],
       },
       movedLocale('en', 'es'),
     ).stages;
 
-    expect(Object.entries(stage?.label ?? {})).toEqual([
-      ['es', 'Welcome'],
-      ['fr', 'Bienvenue'],
+    expect(Object.entries(stage?.content ?? {})).toEqual([
+      ['es', '# Hello'],
+      ['fr', '# Bonjour'],
     ]);
-    expect(stage?.content).toEqual({ fr: '# Bonjour' });
+    expect(stage?.label).toBe('Welcome');
   });
 
   it('answers with the same document when nothing changes', () => {
@@ -933,26 +934,27 @@ describe('setDefaultLocale', () => {
   });
 });
 
-// Swahili is a language Network Canvas has no wording in, so a protocol
+// Japanese is a language Network Canvas has no wording in, and has no closely
+// related language that it does have wording in, so a protocol
 // whose default language it is names a fallback language.
 describe('the fallback language', () => {
-  const withSwahili = () => protocolOf(addLocales(bilingual(), ['sw']));
-  const swahiliDefault = () =>
-    protocolOf(setDefaultLocale(withSwahili(), 'sw'));
+  const withJapanese = () => protocolOf(addLocales(bilingual(), ['ja']));
+  const japaneseDefault = () =>
+    protocolOf(setDefaultLocale(withJapanese(), 'ja'));
   const fallingBackToSpanish = () =>
-    protocolOf(setFallbackLocale(swahiliDefault(), 'es'));
+    protocolOf(setFallbackLocale(japaneseDefault(), 'es'));
 
   it('is not chosen for the researcher when the default language comes to need one', () => {
-    expect(swahiliDefault().localization).toEqual({
-      defaultLocale: 'sw',
-      locales: ['en', 'fr', 'sw'],
+    expect(japaneseDefault().localization).toEqual({
+      defaultLocale: 'ja',
+      locales: ['en', 'fr', 'ja'],
     });
   });
 
   it('is named by the researcher, and need not be a language the protocol declares', () => {
     expect(fallingBackToSpanish().localization).toEqual({
-      defaultLocale: 'sw',
-      locales: ['en', 'fr', 'sw'],
+      defaultLocale: 'ja',
+      locales: ['en', 'fr', 'ja'],
       fallbackLocale: 'es',
     });
   });
@@ -964,10 +966,10 @@ describe('the fallback language', () => {
     ).toBe('fr');
   });
 
-  it.each(['sw', 'es-MX', 'ja', ''])(
+  it.each(['ja', 'es-MX', 'ko', ''])(
     'is refused when it is not a language Network Canvas has wording in (%s)',
     (locale) => {
-      expect(setFallbackLocale(swahiliDefault(), locale)).toEqual({
+      expect(setFallbackLocale(japaneseDefault(), locale)).toEqual({
         ok: false,
         reason: 'not-fallback-choice',
       });
@@ -975,7 +977,7 @@ describe('the fallback language', () => {
   );
 
   it('is refused while the default language is one Network Canvas has wording in', () => {
-    expect(setFallbackLocale(withSwahili(), 'es')).toEqual({
+    expect(setFallbackLocale(withJapanese(), 'es')).toEqual({
       ok: false,
       reason: 'not-fallback-choice',
     });
@@ -990,21 +992,21 @@ describe('the fallback language', () => {
   });
 
   it('is kept when another language Network Canvas has no wording in becomes the default', () => {
-    const withJapanese = protocolOf(addLocales(fallingBackToSpanish(), ['ja']));
-    expect(
-      protocolOf(setDefaultLocale(withJapanese, 'ja')).localization,
-    ).toEqual({
-      defaultLocale: 'ja',
-      locales: ['en', 'fr', 'sw', 'ja'],
-      fallbackLocale: 'es',
-    });
+    const withKorean = protocolOf(addLocales(fallingBackToSpanish(), ['ko']));
+    expect(protocolOf(setDefaultLocale(withKorean, 'ko')).localization).toEqual(
+      {
+        defaultLocale: 'ko',
+        locales: ['en', 'fr', 'ja', 'ko'],
+        fallbackLocale: 'es',
+      },
+    );
   });
 
   it('goes when a language Network Canvas has wording in becomes the default', async () => {
     const english = protocolOf(setDefaultLocale(fallingBackToSpanish(), 'en'));
     expect(english.localization).toEqual({
       defaultLocale: 'en',
-      locales: ['en', 'fr', 'sw'],
+      locales: ['en', 'fr', 'ja'],
     });
     expect((await validateProtocol(english, { draft: true })).success).toBe(
       true,
@@ -1013,7 +1015,7 @@ describe('the fallback language', () => {
 
   it('goes when the default language is corrected to one Network Canvas has wording in', () => {
     expect(
-      protocolOf(changeLocale(fallingBackToSpanish(), 'sw', 'de')).localization,
+      protocolOf(changeLocale(fallingBackToSpanish(), 'ja', 'de')).localization,
     ).toEqual({ defaultLocale: 'de', locales: ['en', 'fr', 'de'] });
   });
 
@@ -1033,7 +1035,7 @@ describe('changeLocale', () => {
       locales: ['es'],
     });
     expect(textOf(protocol)).toEqual({
-      stage: { es: 'Welcome' },
+      stage: 'Welcome',
       title: { es: '# Hello' },
       options: [{ es: 'Close' }, { es: 'Distant' }],
     });
@@ -1053,7 +1055,8 @@ describe('changeLocale', () => {
       defaultLocale: 'en',
       locales: ['en', 'de'],
     });
-    expect(textOf(protocol).stage).toEqual({ en: 'Welcome', de: 'Bienvenue' });
+    expect(textOf(protocol).stage).toBe('Welcome');
+    expect(textOf(protocol).title).toEqual({ en: '# Hello', de: '# Bonjour' });
     expect(textOf(protocol).options).toEqual([
       { en: 'Close', de: 'Proche' },
       { en: 'Distant' },
@@ -1148,8 +1151,9 @@ describe('setTranslation', () => {
     for (const path of [
       ['stages', 0, 'nonexistent'],
       ['stages', 0],
-      ['stages', '0', 'title'],
-      ['stages', 0, 'title', 'en'],
+      ['stages', 0, 'label'],
+      ['stages', '0', 'content'],
+      ['stages', 0, 'content', 'en'],
       [],
     ]) {
       expect(setTranslation(bilingual(), path, 'fr', 'Bonjour')).toEqual({
@@ -1180,7 +1184,8 @@ describe('text Network Canvas supplies, when a language is corrected or the defa
   it('becomes the supplied text of the corrected language, as when an English protocol migrated from schema 8 is really German', async () => {
     const protocol = protocolOf(changeLocale(withSuppliedFinish(), 'en', 'de'));
     expect(protocol.stages.at(-1)).toMatchObject({
-      label: { de: DEFAULT_FINISH_SESSION_TEXT.de.label },
+      // The stage's name is not translated, so it stays as it was.
+      label: DEFAULT_FINISH_SESSION_TEXT.en.label,
       content: { de: DEFAULT_FINISH_SESSION_TEXT.de.content },
       finishedContent: { de: DEFAULT_FINISH_SESSION_TEXT.de.finishedContent },
     });
@@ -1252,6 +1257,40 @@ describe('text Network Canvas supplies, when a language is corrected or the defa
         de: suppliedOptionLabel('pedigreeSexAssignedAtBirth', value, 'de'),
       })),
     );
+  });
+});
+
+describe('the starting label of a node type', () => {
+  const labelOf = (protocol: CurrentProtocol) =>
+    protocol.codebook.node?.[NODE_TYPE]?.label;
+
+  it('gains Network Canvas’s wording in each new language that it is supplied in', async () => {
+    const protocol = protocolOf(addLocales(monolingual(), ['fr', 'ja']));
+
+    expect(labelOf(protocol)).toEqual(startingLabel(['en', 'fr']));
+    expect(Object.keys(labelOf(protocol) ?? {})).toEqual(['en', 'fr']);
+    expect((await validateProtocol(protocol)).success).toBe(true);
+  });
+
+  it('becomes the starting label of the corrected language', () => {
+    expect(
+      labelOf(protocolOf(changeLocale(monolingual(), 'en', 'de'))),
+    ).toEqual(startingLabel(['de']));
+  });
+
+  it('keeps the researcher’s own wording where they have reworded it', () => {
+    const protocol = monolingual();
+    const person = protocol.codebook.node?.[NODE_TYPE];
+    if (person === undefined) throw new Error('No node type');
+    person.label = { en: 'Someone' };
+
+    expect(labelOf(protocolOf(addLocales(protocol, ['fr'])))).toEqual({
+      en: 'Someone',
+      ...startingLabel(['fr']),
+    });
+    expect(labelOf(protocolOf(changeLocale(protocol, 'en', 'de')))).toEqual({
+      de: 'Someone',
+    });
   });
 });
 

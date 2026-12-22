@@ -81,7 +81,13 @@ const FINDINGS: Finding[] = [
   ),
   makeFinding(
     'title',
-    [op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, 'Welcome to our study')],
+    [
+      op(
+        'set',
+        `/stages/${WELCOME_STAGE_ID}/content/en`,
+        'Welcome to our study',
+      ),
+    ],
     { stageId: WELCOME_STAGE_ID, severity: 'suggestion', category: 'burden' },
   ),
   makeFinding('advice', [], { category: 'research_fit' }),

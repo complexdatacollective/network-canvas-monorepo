@@ -232,7 +232,7 @@ describe('LanguageList', () => {
     await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
     // The field goes with the language, and the confirmation says so.
     expect(confirm.mock.lastCall?.[0]?.description).toBe(
-      'All 4 translations written in Spanish will be deleted. The field that collects “age” on the “About you” stage is only in the Spanish form, so it will be removed. Participants will no longer be able to choose this language.',
+      'All 3 translations written in Spanish will be deleted. The field that collects “age” on the “About you” stage is only in the Spanish form, so it will be removed. Participants will no longer be able to choose this language.',
     );
     expect(getProtocol(store.getState())?.localization.locales).toEqual(['en']);
   });
@@ -332,7 +332,7 @@ describe('LanguageList', () => {
 
     await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
     expect(confirm.mock.lastCall?.[0]?.description).toBe(
-      'All 3 translations written in Spanish will be deleted. Participants will no longer be able to choose this language.',
+      'All 2 translations written in Spanish will be deleted. Participants will no longer be able to choose this language.',
     );
   });
 
@@ -428,15 +428,20 @@ describe('LanguageList', () => {
         locales: ['en', 'fr', 'es'],
       }),
     );
-    expect(getProtocol(store.getState())?.stages[0]?.label).toEqual({
-      en: 'Welcome',
-      fr: 'Bienvenue',
+    expect(getProtocol(store.getState())?.stages[0]).toMatchObject({
+      label: 'Welcome',
+      content: { fr: '# Bonjour' },
     });
     expect(rowOf('Spanish')).toBeInTheDocument();
   });
 
   it('moves the translations and the default with the language changed', async () => {
-    const { store } = renderLanguageList();
+    const [welcome] = trilingual.stages;
+    if (welcome?.type !== 'Information') throw new Error('No welcome stage');
+    const { store } = renderLanguageList({
+      ...trilingual,
+      stages: [{ ...welcome, content: { en: '# Hello', fr: '# Bonjour' } }],
+    });
     globalThis.__architectDialogMocks.openDialog.mockResolvedValueOnce({
       languages: ['es'],
     });
@@ -453,9 +458,9 @@ describe('LanguageList', () => {
         locales: ['es', 'fr', 'de'],
       }),
     );
-    expect(getProtocol(store.getState())?.stages[0]?.label).toEqual({
-      es: 'Welcome',
-      fr: 'Bienvenue',
+    expect(getProtocol(store.getState())?.stages[0]).toMatchObject({
+      label: 'Welcome',
+      content: { es: '# Hello', fr: '# Bonjour' },
     });
   });
 
@@ -562,11 +567,12 @@ describe('LanguageList', () => {
     ).toBeInTheDocument();
   });
 
-  // Swahili is a language Network Canvas has no built-in wording in.
+  // Japanese is a language Network Canvas has no built-in wording in, and has no
+  // closely related language that it does have wording in.
   describe('the fallback language', () => {
-    const swahili: CurrentProtocol = {
+    const japanese: CurrentProtocol = {
       ...trilingual,
-      localization: { defaultLocale: 'sw', locales: ['sw'] },
+      localization: { defaultLocale: 'ja', locales: ['ja'] },
       stages: [],
     };
     const fallbackSelect = () =>
@@ -581,21 +587,21 @@ describe('LanguageList', () => {
     });
 
     it('is asked for in a protocol whose only language Network Canvas has no wording in, with nothing chosen', () => {
-      renderLanguageList(swahili);
+      renderLanguageList(japanese);
 
       const select = fallbackSelect();
       expect(select).toBeRequired();
       expect(select).toHaveValue('');
       expect(select).toHaveAccessibleDescription(
         expect.stringContaining(
-          'Network Canvas has no built-in wording in Swahili.',
+          'Network Canvas has no built-in wording in Japanese.',
         ),
       );
       expect(screen.getByText(REQUIRED)).toBeInTheDocument();
     });
 
     it('offers every language Network Canvas has wording in, by name, whether or not the protocol declares it', () => {
-      renderLanguageList(swahili);
+      renderLanguageList(japanese);
 
       const select = fallbackSelect();
       if (!select) throw new Error('No fallback language list');
@@ -620,15 +626,15 @@ describe('LanguageList', () => {
 
     it('is recorded in the protocol when chosen, and can then only be changed', async () => {
       const user = userEvent.setup();
-      const { store } = renderLanguageList(swahili);
+      const { store } = renderLanguageList(japanese);
 
       const select = fallbackSelect();
       if (!select) throw new Error('No fallback language list');
       await user.selectOptions(select, 'Spanish');
 
       expect(getProtocol(store.getState())?.localization).toEqual({
-        defaultLocale: 'sw',
-        locales: ['sw'],
+        defaultLocale: 'ja',
+        locales: ['ja'],
         fallbackLocale: 'es',
       });
       expect(fallbackSelect()).toHaveValue('es');
@@ -642,13 +648,13 @@ describe('LanguageList', () => {
       const user = userEvent.setup();
       const { store } = renderLanguageList({
         ...trilingual,
-        localization: { defaultLocale: 'en', locales: ['en', 'fr', 'sw'] },
+        localization: { defaultLocale: 'en', locales: ['en', 'fr', 'ja'] },
       });
       const defaultSelect = screen.getByRole('combobox', {
         name: 'Default language',
       });
 
-      await user.selectOptions(defaultSelect, 'Swahili');
+      await user.selectOptions(defaultSelect, 'Japanese');
       const select = fallbackSelect();
       if (!select) throw new Error('No fallback language list');
       expect(select).toHaveValue('');
@@ -661,7 +667,7 @@ describe('LanguageList', () => {
       expect(fallbackSelect()).not.toBeInTheDocument();
       expect(getProtocol(store.getState())?.localization).toEqual({
         defaultLocale: 'en',
-        locales: ['en', 'fr', 'sw'],
+        locales: ['en', 'fr', 'ja'],
       });
     });
   });

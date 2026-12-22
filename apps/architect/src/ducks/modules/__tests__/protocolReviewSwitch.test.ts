@@ -121,7 +121,7 @@ const makeStore = () => {
 };
 
 const TITLE: Finding = makeFinding('title', [
-  op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, 'Welcome to our study'),
+  op('set', `/stages/${WELCOME_STAGE_ID}/label`, 'Welcome to our study'),
 ]);
 
 const RESULT: ReviewResult = {

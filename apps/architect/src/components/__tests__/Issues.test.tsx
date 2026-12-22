@@ -30,8 +30,17 @@ import type {
   StageSection,
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
+import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
+import { rootReducer } from '~/ducks/modules/root';
+import {
+  protocolShowingUnplacedLayout,
+  protocolWithReachableLayouts,
+} from '~/templates/__tests__/layoutReadFixtures';
 
-import { useIssuesToolbarControl } from '../Issues';
+import {
+  useIssuesToolbarControl,
+  useProtocolIssuesToolbarControl,
+} from '../Issues';
 
 type FormStoreApi = NonNullable<React.ContextType<typeof FormStoreContext>>;
 
@@ -936,5 +945,50 @@ describe('<Issues /> problems elsewhere', () => {
         name: 'Problems that your changes cause in other parts of the protocol',
       }),
     ).toContainElement(screen.getByTestId('issue-elsewhere'));
+  });
+});
+
+describe('the notes about the whole protocol, outside the stage editor', () => {
+  const ProtocolIssues = () => {
+    const control = useProtocolIssuesToolbarControl();
+    return control ? (
+      <SegmentedToolbar aria-label="Page actions">{control}</SegmentedToolbar>
+    ) : null;
+  };
+
+  const renderWith = (
+    protocol: ReturnType<typeof protocolWithReachableLayouts>,
+  ) => {
+    const store = configureStore({
+      reducer: rootReducer,
+      middleware: (getDefault) =>
+        getDefault({ serializableCheck: false, immutableCheck: false }),
+    });
+    store.dispatch(protocolActions.setActiveProtocol(protocol));
+    return render(
+      <Provider store={store}>
+        <ProtocolIssues />
+      </Provider>,
+    );
+  };
+
+  it('warn when a stage shows a layout no stage places its nodes in', async () => {
+    const title = 'No stage places some nodes in a layout';
+    const countOf = () =>
+      Number(
+        screen
+          .queryByRole('button', { name: /^Issues/ })
+          ?.getAttribute('aria-label')
+          ?.match(/\d+/)?.[0] ?? 0,
+      );
+
+    const reachable = renderWith(protocolWithReachableLayouts());
+    const others = countOf();
+    reachable.unmount();
+
+    renderWith(protocolShowingUnplacedLayout().protocol);
+    expect(countOf()).toBe(others + 1);
+    fireEvent.click(screen.getByRole('button', { name: /^Issues/ }));
+    expect(await screen.findByText(title)).toBeInTheDocument();
   });
 });

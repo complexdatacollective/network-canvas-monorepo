@@ -63,9 +63,9 @@ const openBack = async (user: ReturnType<typeof userEvent.setup>) => {
   return editor;
 };
 
-/** Leaves the cell for the stage name's English cell. */
+/** Leaves the cell for the page content's English cell. */
 const leaveCell = async (user: ReturnType<typeof userEvent.setup>) => {
-  await openCell(user, /Stage name English$/);
+  await openCell(user, /Configure content English$/);
   await waitFor(() =>
     expect(
       screen.queryByRole('textbox', { name: /Back button English$/ }),
@@ -143,11 +143,14 @@ describe('a text Network Canvas words, in the translation table', () => {
   it('still refuses to clear the only translation of a text Network Canvas does not word', async () => {
     const { user } = renderTranslationTable(study());
 
-    await user.clear(await openCell(user, /Stage name English$/));
-    await user.keyboard('{Escape}');
+    await user.clear(await openCell(user, /Configure content English$/));
+    // The first Escape selects the block that the caret is in.
+    await user.keyboard('{Escape}{Escape}');
 
-    const title = await closedCellOnceLeft(/Stage name English$/);
-    await waitFor(() => expect(title).toHaveAttribute('aria-invalid', 'true'));
+    const content = await closedCellOnceLeft(/Configure content English$/);
+    await waitFor(() =>
+      expect(content).toHaveAttribute('aria-invalid', 'true'),
+    );
   });
 
   it('starts the label of a node type in a language that Network Canvas does not word from the logic of its English wording', () => {

@@ -106,15 +106,14 @@ describe('getLocalizationCoverage()', () => {
   it('counts the texts translated into each declared language', () => {
     const coverage = getLocalizationCoverage(stateWith(trilingual()));
 
-    // The attribute's one answer option, the stage's label and its title,
-    // the person type's Label, and the twenty-one words the interview itself
+    // The attribute's one answer option, the stage's content, the person type's Label, and the twenty-one words the interview itself
     // shows (its navigation, buttons and interviewer controls among them),
     // which Network Canvas supplies in all three languages.
-    expect(coverage.total).toBe(25);
+    expect(coverage.total).toBe(24);
     expect(coverage.locales).toEqual([
-      { locale: 'en', isDefault: true, total: 25, translated: 25, missing: 0 },
-      { locale: 'fr', isDefault: false, total: 25, translated: 24, missing: 1 },
-      { locale: 'de', isDefault: false, total: 25, translated: 23, missing: 2 },
+      { locale: 'en', isDefault: true, total: 24, translated: 24, missing: 0 },
+      { locale: 'fr', isDefault: false, total: 24, translated: 23, missing: 1 },
+      { locale: 'de', isDefault: false, total: 24, translated: 22, missing: 2 },
     ]);
   });
 
@@ -148,17 +147,6 @@ describe('getTranslationGroups()', () => {
         key: `stage:${WELCOME_STAGE_ID}`,
         place: { kind: 'stage', stageId: WELCOME_STAGE_ID },
         rows: [
-          {
-            path: ['stages', 0, 'label'],
-            expectedLocales: ['en', 'fr', 'de'],
-            field: ['label'],
-            place: { kind: 'text', owner: ['stages', 0] },
-            format: 'plain',
-            lines: 'single',
-            value: { en: 'Welcome', fr: 'Bienvenue', de: 'Willkommen' },
-            // The declaration of the field it is in.
-            schema: expect.anything(),
-          },
           {
             path: ['stages', 0, 'content'],
             expectedLocales: ['en', 'fr', 'de'],
@@ -318,29 +306,13 @@ describe('getTranslationGroups()', () => {
 });
 
 describe('getStageList()', () => {
-  it('labels each stage in the protocol default language', () => {
+  it('labels each stage with its name, whatever the protocol’s default language is', () => {
     expect(
       getStageList(
         stateWith(
           protocolIn({ defaultLocale: 'fr', locales: ['en', 'fr', 'de'] }),
         ),
       ).map(({ label }) => label),
-    ).toEqual(['Bienvenue']);
-  });
-
-  it('falls back like the interview for a stage not yet translated into the default language', () => {
-    const protocol = protocolIn({
-      defaultLocale: 'de',
-      locales: ['de', 'en'],
-    });
-    const untranslated: CurrentProtocol = {
-      ...protocol,
-      stages: protocol.stages.map((stage) => ({
-        ...stage,
-        label: 'Welcome',
-      })),
-    };
-
-    expect(getStageList(stateWith(untranslated))[0]?.label).toBe('Welcome');
+    ).toEqual(['Welcome']);
   });
 });

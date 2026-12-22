@@ -223,7 +223,22 @@ describe('<ProjectActions />', () => {
     const historyActions = screen.getByRole('toolbar', {
       name: 'History actions',
     });
-    expect(within(pageActions).getAllByRole('separator')).toHaveLength(1);
+    // Return, Preview and Export are each a segment of their own.
+    expect(
+      within(pageActions)
+        .getAllByRole('group')
+        .map((group) => group.getAttribute('aria-label')),
+    ).toEqual(['Navigation actions', 'Preview actions', 'Export actions']);
+    expect(within(pageActions).getAllByRole('separator')).toHaveLength(2);
+    expect(
+      within(
+        within(pageActions).getByRole('group', { name: 'Navigation actions' }),
+      )
+        .getAllByRole('button')
+        .map(
+          (button) => button.getAttribute('aria-label') ?? button.textContent,
+        ),
+    ).toEqual(['Return to Start Screen']);
     expect(within(historyActions).getAllByRole('separator')).toHaveLength(1);
   });
 

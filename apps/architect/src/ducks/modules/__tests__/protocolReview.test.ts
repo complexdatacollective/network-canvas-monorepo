@@ -17,6 +17,7 @@ import { posthog } from '~/analytics';
 import { registerOpenStage } from '~/components/StageEditor/openStageChange';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import {
+  actionCreators,
   setActiveProtocol,
   setProtocolTranslation,
 } from '~/ducks/modules/activeProtocol';
@@ -91,7 +92,7 @@ const FINDINGS: Finding[] = [
   ),
   makeFinding(
     'title',
-    [op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, 'Welcome to our study')],
+    [op('set', `/stages/${WELCOME_STAGE_ID}/label`, 'Welcome to our study')],
     { stageId: WELCOME_STAGE_ID, severity: 'suggestion', category: 'burden' },
   ),
   makeFinding(
@@ -949,10 +950,10 @@ describe('decisions', () => {
     await reviewed(store);
     await store.dispatch(decideFinding('title', 'fix'));
     store.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 0, 'label'],
-        locale: 'en',
-        text: 'Mine now',
+      actionCreators.updateProtocol({
+        stages: protocolOf(store).stages.map((stage, index) =>
+          index === 0 ? { ...stage, label: 'Mine now' } : stage,
+        ),
       }),
     );
     expect(findingOf(store, 'title')).toMatchObject({

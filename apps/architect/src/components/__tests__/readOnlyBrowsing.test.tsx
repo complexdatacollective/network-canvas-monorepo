@@ -2,6 +2,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import type { ByRoleMatcher } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
@@ -57,6 +58,8 @@ const ALLOWED: readonly AllowedControl[] = [
   { role: 'button', name: /^export$/i },
   { role: 'button', name: /^print$/i },
   { role: 'button', name: /^return to stages$/i },
+  // The Issues panel lists what is wrong, and leads to it.
+  { role: 'button', name: /^issues \(\d+\)$/i },
   {
     role: 'button',
     name: /./,
@@ -75,20 +78,23 @@ const ALLOWED: readonly AllowedControl[] = [
   { role: 'button', name: /^(name|used in)$/i },
   { role: 'button', name: /^preview$/i },
   { role: 'button', name: /^download$/i },
-  // Resources: filter by type, preview, download.
+  // Resources: filter by type, and open a resource's menu, whose Preview and
+  // Download only read. The test of the menu below sweeps what is in it.
   {
     role: 'button',
-    name: /^(all|image|video|audio|network|geojson|api key)$/i,
+    name: /^(all|image|video|audio|network data|map layer|api key)$/i,
   },
-  { role: 'button', name: /^preview ./i },
-  { role: 'button', name: /^download ./i },
-  // Stage editor: move between sections, close it, preview the stage.
+  { role: 'button', name: /^actions for ./i },
+  { role: 'menuitem', name: /^(preview|download) resource$/i },
+  // Stage editor: move between sections, close it, open the walkthrough,
+  // preview the stage.
   {
     role: 'button',
     name: /./,
     within: { role: 'navigation', name: /^stage sections$/i },
   },
   { role: 'button', name: /^cancel$/i },
+  { role: 'button', name: /^walk me through this$/i },
   { role: 'button', name: /^preview settings$/i },
   // Which of the protocol's languages the editor shows: a view, not an edit.
   { role: 'button', name: /^editing language/i },
@@ -248,6 +254,22 @@ describe('browsing a protocol another tab holds', () => {
       });
     },
   );
+
+  it('offers nothing that edits in the menu of a resource', async () => {
+    const user = userEvent.setup();
+    await renderRoute('/protocol/assets', 'open-elsewhere');
+
+    const [actions] = await screen.findAllByRole('button', {
+      name: /^actions for ./i,
+    });
+    if (actions === undefined) throw new Error('no resource');
+    await user.click(actions);
+
+    expect(
+      await screen.findByRole('menuitem', { name: 'Delete resource' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(findOperableControls()).toEqual([]);
+  });
 
   // A fixture that lost its stages would leave the sweep below with no cases.
   it('has stage editors to sweep', () => {

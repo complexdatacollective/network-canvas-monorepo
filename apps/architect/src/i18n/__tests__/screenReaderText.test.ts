@@ -30,7 +30,7 @@ const SHOWN_AS_WELL: Record<string, string> = {
     'the same text is the button tooltip',
   'components/Localization/TranslationTable.tsx: messages.search':
     'the same text is the search field placeholder',
-  'components/ProjectNav/StageEditorNav.tsx: messages.previewSettings':
+  'components/ProjectNav/PreviewToolbarGroup.tsx: messages.previewSettings':
     'a toolbar icon button shows its name as a tooltip',
   'components/ProjectNav/historyToolbarItems.tsx: messages.undo':
     'a toolbar icon button shows its name as a tooltip',

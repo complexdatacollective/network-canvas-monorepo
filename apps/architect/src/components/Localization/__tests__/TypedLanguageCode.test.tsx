@@ -356,7 +356,7 @@ describe('typing a language code into the list of languages to change to', () =>
     );
     const [stage] = getProtocol(store.getState())?.stages ?? [];
     expect(stage).toMatchObject({
-      label: { haw: 'Welcome', fr: 'Bienvenue' },
+      label: 'Welcome',
       content: { haw: '# Hello', fr: '# Bonjour' },
     });
   });

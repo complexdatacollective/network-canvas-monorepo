@@ -397,8 +397,11 @@ describe('the logic that a cell changed', () => {
   });
 
   describe('when two cells of the stage changed its logic one after the other', () => {
-    /** The cell of the stage's name, whose owner is the stage too. */
-    const LABEL_EN: Cell = { path: [...STAGE, 'label'], locale: 'en' };
+    /** The cell of the field's question, whose owner is the stage too. */
+    const QUESTION_EN: Cell = {
+      path: [...STAGE, 'form', 'fields', 0, 'prompt'],
+      locale: 'en',
+    };
     const FIRST = 0;
     const SECOND = 1;
     const askedJo = {
@@ -415,7 +418,7 @@ describe('the logic that a cell changed', () => {
 
     /** The first cell changes the rule; the second, the function that the heading shows: it keeps the first two letters of the name in place of its initials. */
     const changeBoth = async () => {
-      const table = renderTableDefinitions(withLogicBlock, [LABEL_EN]);
+      const table = renderTableDefinitions(withLogicBlock, [QUESTION_EN]);
       act(() => {
         table.definitions(FIRST).conditions.set({ [ASKED]: askedAlex });
       });
@@ -430,7 +433,7 @@ describe('the logic that a cell changed', () => {
 
     /** Both cells change the same rule. */
     const changeSameRule = async () => {
-      const table = renderTableDefinitions(withLogicBlock, [LABEL_EN]);
+      const table = renderTableDefinitions(withLogicBlock, [QUESTION_EN]);
       act(() => {
         table.definitions(FIRST).conditions.set({ [ASKED]: askedAlex });
       });

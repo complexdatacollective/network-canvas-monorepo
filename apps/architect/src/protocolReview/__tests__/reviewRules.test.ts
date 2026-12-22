@@ -84,7 +84,7 @@ describe('A: a model-written fix never throws past the engine', () => {
         },
         {
           op: 'set',
-          path: `/stages/${NAMES_STAGE_ID}/label/en`,
+          path: `/stages/${NAMES_STAGE_ID}/label`,
           value: '{oops',
         },
       ]),

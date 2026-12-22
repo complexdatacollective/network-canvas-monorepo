@@ -5,7 +5,6 @@ import { testOptionId } from '@codaco/protocol-builder/testing/testId';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
-  STAGE_LABEL_MAX_LENGTH,
   validateProtocol,
   createProtocolObjectId,
 } from '@codaco/protocol-validation';
@@ -274,63 +273,20 @@ describe('TranslationTable: the rules a field shares with its neighbours', () =>
   });
 });
 
-/** The name of the cell of the second stage's name in `language`, a one-line field of plain text. */
-const stageNameCell = (language: string) =>
-  new RegExp(`^Stage 2 · .* Stage name ${language}$`);
-
-describe('TranslationTable: a stage’s name', () => {
-  it(`refuses a name longer than ${STAGE_LABEL_MAX_LENGTH} characters in its cell, and saves one that long`, async () => {
-    const { store, onSaved, user } = renderTranslationTable(bilingual());
-    const before = getProtocol(store.getState());
-    const longest = 'x'.repeat(STAGE_LABEL_MAX_LENGTH);
-
-    await openCell(user, stageNameCell('Spanish'));
-    await user.paste(`${longest}y`);
-    await openDisease(user, 1, 'English');
-
-    const refused = await closedCellOnceLeft(stageNameCell('Spanish'));
-    await waitFor(() =>
-      expect(refused).toHaveAttribute('aria-invalid', 'true'),
-    );
-    expect(
-      within(cellOf(refused)).getByText(
-        `A stage name can be at most ${STAGE_LABEL_MAX_LENGTH} characters long. Shorten this one.`,
-      ),
-    ).toBeInTheDocument();
-    await save(user);
-    expect(getProtocol(store.getState())).toBe(before);
-    expect(onSaved).not.toHaveBeenCalled();
-
-    await openCell(user, stageNameCell('Spanish'));
-    await user.keyboard('{Backspace}');
-    await openDisease(user, 1, 'English');
-    await waitFor(() =>
-      expect(closedCell(stageNameCell('Spanish'))).toHaveAttribute(
-        'aria-invalid',
-        'false',
-      ),
-    );
-    await save(user);
-    expect(onSaved).toHaveBeenCalledTimes(1);
-    expect(getProtocol(store.getState())?.stages[1]?.label).toEqual({
-      en: 'Welcome and consent',
-      es: longest,
-    });
-  });
-
+describe('TranslationTable: a disease’s name, a one-line plain string', () => {
   // Typing or pasting one becomes a space, so this is the rule behind that:
   // the name's declaration, which is one line, refuses the text in the cell.
   it('refuses a line break the cell holds, saying so in the cell', async () => {
     const { store, onSaved, form, user } = renderTranslationTable(bilingual());
     const before = getProtocol(store.getState());
 
-    const editor = await openCell(user, stageNameCell('Spanish'));
-    await user.type(editor, 'Bienvenida');
+    const editor = await openDisease(user, 2, 'Spanish');
+    await user.type(editor, 'Cardiopatía');
     const name = cellOf(editor).dataset.fieldPath;
     if (name === undefined) throw new Error('The cell has no field');
     act(() => {
       const state = form().getState();
-      state.setFieldValue(name, cellValue('Bienvenida\ny consentimiento'));
+      state.setFieldValue(name, cellValue('Cardiopatía\ncongénita'));
       state.setFieldBlurred(name);
       void state.validateField(name);
     });

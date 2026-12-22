@@ -19,8 +19,8 @@ import LocalizationAlert from '../LocalizationAlert';
 
 const PROTOCOL_ID = 'protocol-1';
 
-// Each stage is missing its label and title in French, so n stages are
-// 2n missing translations.
+// Each stage is missing its content in French, so n stages are n missing
+// translations.
 const stage = (index: number) => ({
   id: createProtocolObjectId(),
   type: 'Information' as const,
@@ -35,18 +35,6 @@ const protocolWithStages = (count: number): CurrentProtocol => ({
   assetManifest: {},
   codebook: { node: {}, edge: {}, ego: {} },
   stages: Array.from({ length: count }, (_, index) => stage(index)),
-});
-
-// Each stage is missing only its title in French, so n stages are n missing
-// translations.
-const protocolWithGaps = (count: number): CurrentProtocol => ({
-  ...protocolWithStages(0),
-  stages: Array.from({ length: count }, (_, index) => ({
-    id: createProtocolObjectId(),
-    type: 'Information' as const,
-    label: `Label ${index}`,
-    content: { en: `# Title ${index}` },
-  })),
 });
 
 const createStore = (app: RootState['app'] = {}) => {
@@ -124,7 +112,7 @@ describe('LocalizationAlert', () => {
 
     expect(screen.queryByText(MISSING_NOTE)).not.toBeInTheDocument();
     expect(getDismissedMissingTranslations(store.getState(), PROTOCOL_ID)).toBe(
-      4,
+      2,
     );
 
     // A reload restores the remembered `app` slice into a fresh store.
@@ -149,7 +137,7 @@ describe('LocalizationAlert', () => {
 
   it('stays hidden while the missing count is the same or lower', () => {
     const store = createStore();
-    store.dispatch(dismissMissingTranslations(PROTOCOL_ID, 4));
+    store.dispatch(dismissMissingTranslations(PROTOCOL_ID, 2));
 
     store.dispatch(setActiveProtocol(protocolWithStages(2)));
     const { unmount } = renderAlert(store);
@@ -163,7 +151,7 @@ describe('LocalizationAlert', () => {
 
   it('returns when more translations are missing than when it was dismissed', () => {
     const store = createStore();
-    store.dispatch(dismissMissingTranslations(PROTOCOL_ID, 2));
+    store.dispatch(dismissMissingTranslations(PROTOCOL_ID, 1));
     store.dispatch(setActiveProtocol(protocolWithStages(1)));
     renderAlert(store);
     expect(screen.queryByText(MISSING_NOTE)).not.toBeInTheDocument();
@@ -188,7 +176,7 @@ describe('LocalizationAlert', () => {
   describe('when fewer translations are missing than when it was dismissed', () => {
     it('brings the warning back for gaps that appear after a partial fix', async () => {
       const store = createStore();
-      store.dispatch(setActiveProtocol(protocolWithGaps(5)));
+      store.dispatch(setActiveProtocol(protocolWithStages(5)));
       const user = userEvent.setup();
       renderAlert(store);
       await user.click(screen.getByRole('button', DISMISS_BUTTON));
@@ -197,7 +185,7 @@ describe('LocalizationAlert', () => {
       ).toBe(5);
 
       act(() => {
-        store.dispatch(setActiveProtocol(protocolWithGaps(1)));
+        store.dispatch(setActiveProtocol(protocolWithStages(1)));
       });
       expect(
         getDismissedMissingTranslations(store.getState(), PROTOCOL_ID),
@@ -205,7 +193,7 @@ describe('LocalizationAlert', () => {
       expect(screen.queryByText(MISSING_NOTE)).not.toBeInTheDocument();
 
       act(() => {
-        store.dispatch(setActiveProtocol(protocolWithGaps(2)));
+        store.dispatch(setActiveProtocol(protocolWithStages(2)));
       });
       expect(screen.getByText(MISSING_NOTE)).toBeInTheDocument();
     });
@@ -213,14 +201,14 @@ describe('LocalizationAlert', () => {
     it('lowers the stored count to zero while the alert renders nothing', () => {
       const store = createStore();
       store.dispatch(dismissMissingTranslations(PROTOCOL_ID, 3));
-      store.dispatch(setActiveProtocol(protocolWithGaps(0)));
+      store.dispatch(setActiveProtocol(protocolWithStages(0)));
       renderAlert(store);
       expect(
         getDismissedMissingTranslations(store.getState(), PROTOCOL_ID),
       ).toBe(0);
 
       act(() => {
-        store.dispatch(setActiveProtocol(protocolWithGaps(1)));
+        store.dispatch(setActiveProtocol(protocolWithStages(1)));
       });
       expect(screen.getByText(MISSING_NOTE)).toBeInTheDocument();
     });
@@ -228,14 +216,14 @@ describe('LocalizationAlert', () => {
     it('leaves the stored count alone when the count is equal or higher', () => {
       const store = createStore();
       store.dispatch(dismissMissingTranslations(PROTOCOL_ID, 2));
-      store.dispatch(setActiveProtocol(protocolWithGaps(2)));
+      store.dispatch(setActiveProtocol(protocolWithStages(2)));
       renderAlert(store);
       expect(
         getDismissedMissingTranslations(store.getState(), PROTOCOL_ID),
       ).toBe(2);
 
       act(() => {
-        store.dispatch(setActiveProtocol(protocolWithGaps(4)));
+        store.dispatch(setActiveProtocol(protocolWithStages(4)));
       });
       expect(
         getDismissedMissingTranslations(store.getState(), PROTOCOL_ID),
@@ -244,7 +232,7 @@ describe('LocalizationAlert', () => {
 
     it('writes nothing when no dismissal is stored', () => {
       const store = createStore();
-      store.dispatch(setActiveProtocol(protocolWithGaps(0)));
+      store.dispatch(setActiveProtocol(protocolWithStages(0)));
       renderAlert(store);
 
       expect(

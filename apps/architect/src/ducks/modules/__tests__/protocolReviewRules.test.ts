@@ -107,7 +107,7 @@ const reload = async (id: string, protocol: CurrentProtocol) => {
 };
 
 const TITLE = makeFinding('title', [
-  op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, 'Welcome to our study'),
+  op('set', `/stages/${WELCOME_STAGE_ID}/label`, 'Welcome to our study'),
 ]);
 
 let store: ReviewStore;
@@ -200,10 +200,10 @@ describe('B: Undo restores exactly what applying the fix changed, or is refused'
     expect(findingOf(store, 'add').status).toBe('fixed');
 
     store.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 2, 'label'],
-        locale: 'en',
-        text: 'My own title',
+      actionCreators.updateProtocol({
+        stages: protocolOf(store).stages.map((held, index) =>
+          index === 2 ? { ...held, label: 'My own title' } : held,
+        ),
       }),
     );
     expect(findingOf(store, 'add')).toMatchObject({
@@ -265,9 +265,9 @@ describe('C: an id-aware path reaches the member with that id, or nothing', () =
   it('does not fix the stage that took the place of a deleted stage', async () => {
     await reviewed(store, [
       makeFinding('welcome', [
-        op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, 'Better'),
+        op('set', `/stages/${WELCOME_STAGE_ID}/label`, 'Better'),
       ]),
-      makeFinding('by-index', [op('set', '/stages/0/label/en', 'Better')]),
+      makeFinding('by-index', [op('set', '/stages/0/label', 'Better')]),
     ]);
     expect(
       await store.dispatch(decideFinding('by-index', 'fix')),
@@ -288,10 +288,7 @@ describe('C: an id-aware path reaches the member with that id, or nothing', () =
     expect(protocolOf(store).stages[0]).toMatchObject({
       id: NAMES_STAGE_ID,
     });
-    expect(protocolOf(store).stages[0]).not.toHaveProperty(
-      'label.en',
-      'Better',
-    );
+    expect(protocolOf(store).stages[0]).toHaveProperty('label', 'Names');
   });
 });
 
@@ -410,14 +407,14 @@ describe('F: the preview shows every text change a fix makes', () => {
 describe('G: a problem reads as fixed only while its fix is made', () => {
   const titleOf = (target: ReviewStore) => {
     const [welcome] = protocolOf(target).stages;
-    return welcome && 'label' in welcome ? welcome.label : undefined;
+    return welcome?.label;
   };
   const setTitle = (target: ReviewStore, text: string) =>
     target.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 0, 'label'],
-        locale: 'en',
-        text,
+      actionCreators.updateProtocol({
+        stages: protocolOf(target).stages.map((stage, index) =>
+          index === 0 ? { ...stage, label: text } : stage,
+        ),
       }),
     );
 
@@ -456,7 +453,7 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
     await store.dispatch(checkFixAvailability());
     await store.dispatch(decideFinding('title', 'fix'));
     store.dispatch(timelineActions.undo());
-    expect(titleOf(store)).toMatchObject({ en: 'Welcome' });
+    expect(titleOf(store)).toBe('Welcome');
     expect(findingOf(store, 'title').status).toBe('undecided');
     // The researcher's own wording, written in place of the fix they undid.
     setTitle(store, 'Good morning');
@@ -480,12 +477,12 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
     setTitle(store, 'Welcome, all');
     store.dispatch(timelineActions.undo());
     store.dispatch(timelineActions.undo());
-    expect(titleOf(store)).toMatchObject({ en: 'Welcome' });
+    expect(titleOf(store)).toBe('Welcome');
     expect(findingOf(store, 'title').status).toBe('undecided');
     store.dispatch(timelineActions.redo());
     expect(findingOf(store, 'title').status).toBe('fixed');
     store.dispatch(timelineActions.redo());
-    expect(titleOf(store)).toMatchObject({ en: 'Welcome, all' });
+    expect(titleOf(store)).toBe('Welcome, all');
     expect(findingOf(store, 'title').status).toBe('fixed');
   });
 
@@ -609,10 +606,10 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
       ]),
     ]);
     store.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 1, 'label'],
-        locale: 'en',
-        text: 'Renamed since the review',
+      actionCreators.updateProtocol({
+        stages: protocolOf(store).stages.map((stage, index) =>
+          index === 1 ? { ...stage, label: 'Renamed since the review' } : stage,
+        ),
       }),
     );
     await store.dispatch(checkFixAvailability());
@@ -625,6 +622,6 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
     });
     const [first] = protocolOf(store).stages;
     expect(first?.id).toBe(NAMES_STAGE_ID);
-    expect(first?.label).toMatchObject({ en: 'Renamed since the review' });
+    expect(first?.label).toBe('Renamed since the review');
   });
 });

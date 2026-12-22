@@ -28,9 +28,10 @@ import {
   tableCellOf,
 } from './renderTranslationTable';
 
-// French is missing the welcome name and content, both thanks texts and the
-// person type's one answer option; Spanish is missing only the thanks texts,
-// which exist only in English.
+// French is missing both pages' content, the person type's label, its one
+// answer option and both sentences of its text pattern; Spanish is missing only
+// the thanks page's content, the label and the pattern's error message, which
+// exist only in English.
 const PERSON = testTypeId('person');
 const KNOWS = testTypeId('knows');
 
@@ -57,6 +58,19 @@ const trilingual: CurrentProtocol = {
                 label: { en: 'Close', es: 'Cercano' },
               },
             ],
+          },
+          // Two plain one-line strings.
+          [testVariableId('nickname')]: {
+            name: 'nickname',
+            type: 'text',
+            component: 'Text',
+            validation: {
+              pattern: {
+                regex: '^\\p{L}+$',
+                hint: { en: 'Letters', es: 'Letras' },
+                errorMessage: { en: 'Use letters' },
+              },
+            },
           },
         },
       }),
@@ -87,23 +101,32 @@ const renderTable = (
 
 type Rendered = RenderedTable;
 
+/** The sentences of the pattern, by the name of the row of each. */
+const SENTENCE_ROWS = { hint: 'Hint', errorMessage: 'Error message' } as const;
+type Sentence = keyof typeof SENTENCE_ROWS;
+
 const cellName = (stage: string, row: string, language: string) =>
   new RegExp(`^Stage ${stage} .*\\b${row} ${language}$`);
 
+/** The name of the cell of one of the pattern's sentences in `language`. */
+const sentenceName = (sentence: Sentence, language: string) =>
+  new RegExp(
+    `nickname › Must match a regular expression › ${SENTENCE_ROWS[sentence]} ${language}$`,
+  );
+
 /**
- * The plain-text cell of `row` under `stage`, in `language`'s column, as it
- * is before it has focus.
+ * The plain-text cell of `sentence`, in `language`'s column, as it is before
+ * it has focus.
  */
-const plainCell = (stage: string, row: string, language: string) =>
-  closedCell(cellName(stage, row, language));
+const plainCell = (sentence: Sentence, language: string) =>
+  closedCell(sentenceName(sentence, language));
 
 /** Opens the same cell, and gives back its editor once it has focus. */
 const openPlainCell = (
   user: RenderedTable['user'],
-  stage: string,
-  row: string,
+  sentence: Sentence,
   language: string,
-) => openCell(user, cellName(stage, row, language));
+) => openCell(user, sentenceName(sentence, language));
 
 /**
  * The formatted-text cell of the first item under `stage`, in `language`'s
@@ -111,13 +134,13 @@ const openPlainCell = (
  */
 const formattedCell = (stage: string, language: string) =>
   screen.getByRole('button', {
-    name: cellName(stage, 'Content', language),
+    name: cellName(stage, 'Configure content', language),
   });
 
 /** The same cell's editor, which focus opens in it. */
 const formattedEditor = async (stage: string, language: string) => {
   const editor = await screen.findByRole('textbox', {
-    name: cellName(stage, 'Content', language),
+    name: cellName(stage, 'Configure content', language),
   });
   await waitFor(() => expect(editor).toHaveFocus());
   return editor;
@@ -147,8 +170,14 @@ const rowHeaders = () =>
 const rowName = (header: HTMLElement) =>
   header.firstElementChild?.textContent ?? '';
 
-const stageName = (store: Rendered['store'], index: number) =>
-  getProtocol(store.getState())?.stages[index]?.label;
+/** What the protocol has for `sentence`, in each language. */
+const savedSentence = (store: Rendered['store'], sentence: Sentence) => {
+  const nickname = getProtocol(store.getState())?.codebook.node?.[PERSON]
+    ?.variables?.[testVariableId('nickname')];
+  return nickname?.type === 'text'
+    ? nickname.validation?.pattern?.[sentence]
+    : undefined;
+};
 
 const shownCount = () => screen.getByText(/^Showing /);
 
@@ -252,16 +281,15 @@ describe('TranslationTable', () => {
     ]);
 
     expect(rowHeaders().map(rowName)).toEqual([
-      // Welcome: label and the page's content.
-      'Stage name',
-      'Content',
-      // Thanks: label and the page's content.
-      'Stage name',
-      'Content',
-      // The person type's Label, which it starts with, and its one answer
-      // option.
+      // The content of each page. A stage's name is not translated.
+      'Configure content',
+      'Configure content',
+      // The person type's label, which it starts with, its one answer option
+      // and the two sentences of its text pattern.
       'label',
       'closeness › Option 1 label',
+      'nickname › Must match a regular expression › Hint',
+      'nickname › Must match a regular expression › Error message',
       // The words the interview itself shows, which Network Canvas supplies
       // in all three languages.
       'Interview navigation › Exit interview button',
@@ -303,9 +331,9 @@ describe('TranslationTable', () => {
     );
 
     // An empty cell shows what participants see instead.
-    const frenchTitle = plainCell('1', 'Stage name', 'French');
+    const frenchTitle = plainCell('hint', 'French');
     expect(frenchTitle).toHaveAccessibleDescription(
-      'Welcome Not translated yet. Participants see it in English, unless their browser also lists a language that has a translation.',
+      'Letters Not translated yet. Participants see it in English, unless their browser also lists a language that has a translation.',
     );
     expect(
       screen.getByText(/^\* Unless the participant’s browser/),
@@ -316,7 +344,7 @@ describe('TranslationTable', () => {
   // Redo. Text that cannot be formatted is offered nothing that formats it.
   it.each([
     {
-      row: /^Stage 1 .*Stage name Spanish$/,
+      row: sentenceName('hint', 'Spanish'),
       kind: 'a plain one-line string',
       formats: false,
     },
@@ -332,12 +360,12 @@ describe('TranslationTable', () => {
       values: true,
     },
     {
-      row: /^Stage 1 .*Content Spanish$/,
+      row: /^Stage 1 .*Configure content Spanish$/,
       kind: 'formatted text of several lines',
       formats: true,
     },
     {
-      row: /(^|\s)Label English$/,
+      row: /node type label English$/,
       kind: 'the starting label, a line with inline logic',
       formats: true,
     },
@@ -384,7 +412,7 @@ describe('TranslationTable', () => {
       // the cell is opened again.
       await user.keyboard('x');
       expect(isMarkedUnsaved(editor)).toBe(true);
-      await openCell(user, /^Stage 1 .*Stage name English$/);
+      await openCell(user, sentenceName('hint', 'English'));
       expect(isMarkedUnsaved(closedCell(row))).toBe(true);
       const reopened = await openCell(user, row);
       await user.click(historyButton(reopened, 'Undo'));
@@ -411,7 +439,7 @@ describe('TranslationTable', () => {
 
     await openCell(user, row);
     await user.keyboard('x');
-    await openCell(user, /^Stage 1 .*Stage name English$/);
+    await openCell(user, sentenceName('hint', 'English'));
     const reopened = await openCell(user, row);
     await user.click(historyButton(reopened, 'Undo'));
 
@@ -435,21 +463,18 @@ describe('TranslationTable', () => {
     const { store, onSaved, user } = renderTable();
     const before = getProtocol(store.getState());
 
-    await user.type(
-      await openPlainCell(user, '1', 'Stage name', 'French'),
-      'Bonjour',
-    );
+    await user.type(await openPlainCell(user, 'hint', 'French'), 'Lettres');
     await user.keyboard('{Escape}');
     expect(getProtocol(store.getState())).toBe(before);
     expect(
-      await closedCellOnceLeft(cellName('1', 'Stage name', 'French')),
-    ).toHaveAccessibleDescription('Bonjour');
+      await closedCellOnceLeft(sentenceName('hint', 'French')),
+    ).toHaveAccessibleDescription('Lettres');
 
     await save(user);
-    expect(stageName(store, 0)).toEqual({
-      en: 'Welcome',
-      es: 'Bienvenida',
-      fr: 'Bonjour',
+    expect(savedSentence(store, 'hint')).toEqual({
+      en: 'Letters',
+      es: 'Letras',
+      fr: 'Lettres',
     });
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
@@ -458,21 +483,21 @@ describe('TranslationTable', () => {
     const { store, user } = renderTable();
     const before = getProtocol(store.getState());
 
+    await user.type(await openPlainCell(user, 'hint', 'French'), 'Lettres');
     await user.type(
-      await openPlainCell(user, '1', 'Stage name', 'French'),
-      'Bonjour',
-    );
-    await user.type(
-      await openPlainCell(user, '2', 'Stage name', 'French'),
-      'Merci',
+      await openPlainCell(user, 'errorMessage', 'French'),
+      'Utilisez',
     );
     await save(user);
-    expect(stageName(store, 0)).toEqual({
-      en: 'Welcome',
-      es: 'Bienvenida',
-      fr: 'Bonjour',
+    expect(savedSentence(store, 'hint')).toEqual({
+      en: 'Letters',
+      es: 'Letras',
+      fr: 'Lettres',
     });
-    expect(stageName(store, 1)).toEqual({ en: 'Thanks', fr: 'Merci' });
+    expect(savedSentence(store, 'errorMessage')).toEqual({
+      en: 'Use letters',
+      fr: 'Utilisez',
+    });
 
     act(() => {
       store.dispatch(timelineActions.undo());
@@ -484,7 +509,7 @@ describe('TranslationTable', () => {
     const { store, onSaved, user } = renderTable();
     const before = getProtocol(store.getState());
 
-    await openPlainCell(user, '1', 'Stage name', 'Spanish');
+    await openPlainCell(user, 'hint', 'Spanish');
     await user.keyboard('{Escape}');
     await save(user);
 
@@ -496,18 +521,16 @@ describe('TranslationTable', () => {
     const { store, user } = renderTable();
     const before = getProtocol(store.getState());
 
-    const spanish = await openPlainCell(user, '1', 'Stage name', 'Spanish');
-    await user.type(spanish, ' amigos');
+    const spanish = await openPlainCell(user, 'hint', 'Spanish');
+    await user.type(spanish, ' y espacios');
     await user.keyboard('{Escape}');
-    const closed = await closedCellOnceLeft(
-      cellName('1', 'Stage name', 'Spanish'),
-    );
+    const closed = await closedCellOnceLeft(sentenceName('hint', 'Spanish'));
     expect(tableCellOf(closed)).not.toContainElement(
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null,
     );
-    expect(closed).toHaveAccessibleDescription('Bienvenida amigos');
+    expect(closed).toHaveAccessibleDescription('Letras y espacios');
     // Marked as not saved yet, with no button of its own besides the one
     // that opens it.
     expect(isMarkedUnsaved(closed)).toBe(true);
@@ -515,30 +538,39 @@ describe('TranslationTable', () => {
     expect(getProtocol(store.getState())).toBe(before);
 
     await save(user);
-    expect(stageName(store, 0)).toEqual({
-      en: 'Welcome',
-      es: 'Bienvenida amigos',
+    expect(savedSentence(store, 'hint')).toEqual({
+      en: 'Letters',
+      es: 'Letras y espacios',
     });
+  });
+
+  it('moves to the next row with Enter from a one-line string', async () => {
+    const { user } = renderTable();
+
+    await openPlainCell(user, 'hint', 'French');
+    await user.keyboard('{Enter}');
+
+    await editorWithFocus(sentenceName('errorMessage', 'French'));
   });
 
   it('undoes and redoes the changes to a cell with the Undo and Redo buttons of its toolbar', async () => {
     const { store, user } = renderTable();
     const before = getProtocol(store.getState());
 
-    const spanish = await openPlainCell(user, '1', 'Stage name', 'Spanish');
+    const spanish = await openPlainCell(user, 'hint', 'Spanish');
     expect(historyButton(spanish, 'Undo')).toHaveAttribute(
       'aria-disabled',
       'true',
     );
     expect(isMarkedUnsaved(spanish)).toBe(false);
-    await user.type(spanish, ' amigos');
+    await user.type(spanish, ' y espacios');
     expect(isMarkedUnsaved(spanish)).toBe(true);
 
     await user.click(historyButton(spanish, 'Undo'));
-    expect(spanish).toHaveTextContent(/^Bienvenida$/);
+    expect(spanish).toHaveTextContent(/^Letras$/);
     expect(isMarkedUnsaved(spanish)).toBe(false);
     await user.click(historyButton(spanish, 'Redo'));
-    expect(spanish).toHaveTextContent(/^Bienvenida amigos$/);
+    expect(spanish).toHaveTextContent(/^Letras y espacios$/);
     expect(isMarkedUnsaved(spanish)).toBe(true);
     await user.click(historyButton(spanish, 'Undo'));
 
@@ -550,52 +582,58 @@ describe('TranslationTable', () => {
     const { store, user } = renderTable();
 
     await user.type(
-      await openPlainCell(user, '1', 'Stage name', 'Spanish'),
-      ' amigos',
+      await openPlainCell(user, 'hint', 'Spanish'),
+      ' y espacios',
     );
     await user.type(
-      await openPlainCell(user, '2', 'Stage name', 'French'),
-      'Merci',
+      await openPlainCell(user, 'errorMessage', 'French'),
+      'Utilisez',
     );
-    const spanish = await openPlainCell(user, '1', 'Stage name', 'Spanish');
-    expect(spanish).toHaveTextContent(/^Bienvenida amigos$/);
+    const spanish = await openPlainCell(user, 'hint', 'Spanish');
+    expect(spanish).toHaveTextContent(/^Letras y espacios$/);
 
     // Back to what the protocol has, in one step, and forward again.
     await user.click(historyButton(spanish, 'Undo'));
-    expect(spanish).toHaveTextContent(/^Bienvenida$/);
+    expect(spanish).toHaveTextContent(/^Letras$/);
     expect(isMarkedUnsaved(spanish)).toBe(false);
     expect(historyButton(spanish, 'Undo')).toHaveAttribute(
       'aria-disabled',
       'true',
     );
     await user.click(historyButton(spanish, 'Redo'));
-    expect(spanish).toHaveTextContent(/^Bienvenida amigos$/);
+    expect(spanish).toHaveTextContent(/^Letras y espacios$/);
     await user.click(historyButton(spanish, 'Undo'));
 
     // The other cell keeps its change: each cell undoes only its own.
     await save(user);
-    expect(stageName(store, 0)).toEqual({ en: 'Welcome', es: 'Bienvenida' });
-    expect(stageName(store, 1)).toEqual({ en: 'Thanks', fr: 'Merci' });
+    expect(savedSentence(store, 'hint')).toEqual({
+      en: 'Letters',
+      es: 'Letras',
+    });
+    expect(savedSentence(store, 'errorMessage')).toEqual({
+      en: 'Use letters',
+      fr: 'Utilisez',
+    });
   });
 
   it('removes a translation that is cleared, rather than storing it empty', async () => {
     const { store, user } = renderTable();
 
-    await user.clear(await openPlainCell(user, '1', 'Stage name', 'Spanish'));
+    await user.clear(await openPlainCell(user, 'hint', 'Spanish'));
     await save(user);
 
-    expect(stageName(store, 0)).toEqual({ en: 'Welcome' });
+    expect(savedSentence(store, 'hint')).toEqual({ en: 'Letters' });
   });
 
   it('says why the only translation a text has cannot be cleared, once its cell is left', async () => {
     const { user } = renderTable();
 
-    await user.clear(await openPlainCell(user, '2', 'Stage name', 'English'));
+    await user.clear(await openPlainCell(user, 'errorMessage', 'English'));
     expect(screen.queryByText(ONLY_ENGLISH)).not.toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     expect(await screen.findByText(ONLY_ENGLISH)).toBeInTheDocument();
-    const english = plainCell('2', 'Stage name', 'English');
+    const english = plainCell('errorMessage', 'English');
     expect(english).toHaveAttribute('aria-invalid', 'true');
     expect(english).toHaveAccessibleDescription(
       `Not translated into any language. ${ONLY_ENGLISH}`,
@@ -616,10 +654,12 @@ describe('TranslationTable', () => {
       ],
     });
 
-    await user.clear(await openPlainCell(user, '1', 'Stage name', 'Arabic'));
-    await user.keyboard('{Escape}');
+    await user.clear(
+      await openCell(user, cellName('1', 'Configure content', 'Arabic')),
+    );
+    await user.keyboard('{Escape}{Escape}');
     const arabic = await closedCellOnceLeft(
-      cellName('1', 'Stage name', 'Arabic'),
+      cellName('1', 'Configure content', 'Arabic'),
     );
     const cell = tableCellOf(arabic);
     expect(cell).toHaveAttribute('dir', 'rtl');
@@ -635,7 +675,7 @@ describe('TranslationTable', () => {
     // and name, and each step of the row's name, apart from the words around
     // them.
     const frenchTitle = await closedCellOnceLeft(
-      /Stage 1.*⁨Stage name⁩ الفرنسية$/,
+      /Stage 1.*⁨Configure content⁩ الفرنسية$/,
     );
     const description = within(tableCellOf(frenchTitle)).getByText(
       /^Not translated yet\./,
@@ -650,71 +690,71 @@ describe('TranslationTable', () => {
     const { store, onSaved, user } = renderTable();
     const before = getProtocol(store.getState());
 
-    await user.type(
-      await openPlainCell(user, '1', 'Stage name', 'French'),
-      'Bonjour',
-    );
-    await user.clear(await openPlainCell(user, '2', 'Stage name', 'English'));
+    await user.type(await openPlainCell(user, 'hint', 'French'), 'Lettres');
+    await user.clear(await openPlainCell(user, 'errorMessage', 'English'));
     await save(user);
 
     expect(getProtocol(store.getState())).toBe(before);
     expect(onSaved).not.toHaveBeenCalled();
-    await editorWithFocus(cellName('2', 'Stage name', 'English'));
+    await editorWithFocus(sentenceName('errorMessage', 'English'));
     expect(screen.getByText(ONLY_ENGLISH)).toBeInTheDocument();
   });
 
   it('lets the only translation be cleared once another is written', async () => {
     const { store, user } = renderTable();
 
-    await user.clear(await openPlainCell(user, '2', 'Stage name', 'English'));
+    await user.clear(await openPlainCell(user, 'errorMessage', 'English'));
     await user.keyboard('{Escape}');
     expect(await screen.findByText(ONLY_ENGLISH)).toBeInTheDocument();
 
     await user.type(
-      await openPlainCell(user, '2', 'Stage name', 'French'),
-      'Merci',
+      await openPlainCell(user, 'errorMessage', 'French'),
+      'Utilisez',
     );
     await waitFor(() =>
       expect(screen.queryByText(ONLY_ENGLISH)).not.toBeInTheDocument(),
     );
 
     await save(user);
-    expect(stageName(store, 1)).toEqual({ fr: 'Merci' });
+    expect(savedSentence(store, 'errorMessage')).toEqual({ fr: 'Utilisez' });
   });
 
   it('treats text participants would not see as no translation', async () => {
     const { store, onSaved, user } = renderTable();
 
     // Saved as no translation, as the protocol would read it.
-    await openPlainCell(user, '1', 'Stage name', 'French');
+    await openPlainCell(user, 'hint', 'French');
     await user.paste('\u200B');
     await save(user);
     expect(onSaved).toHaveBeenCalledTimes(1);
-    expect(stageName(store, 0)).toEqual({ en: 'Welcome', es: 'Bienvenida' });
+    expect(savedSentence(store, 'hint')).toEqual({
+      en: 'Letters',
+      es: 'Letras',
+    });
   });
 
   it('keeps a one-line text on one line, whatever is typed or pasted into it', async () => {
     const { store, user } = renderTable();
 
-    const french = await openPlainCell(user, '2', 'Stage name', 'French');
+    const french = await openPlainCell(user, 'errorMessage', 'French');
     // A line break typed is nothing, and lines pasted are joined by a
     // space.
-    await user.keyboard('Merci{Shift>}{Enter}{/Shift}');
-    await user.paste(' beaucoup\nde fois');
+    await user.keyboard('Utilisez{Shift>}{Enter}{/Shift}');
+    await user.paste(' des\nlettres');
     expect(french).toHaveAttribute('aria-multiline', 'false');
     await save(user);
-    expect(stageName(store, 1)).toEqual({
-      en: 'Thanks',
-      fr: 'Merci beaucoup de fois',
+    expect(savedSentence(store, 'errorMessage')).toEqual({
+      en: 'Use letters',
+      fr: 'Utilisez des lettres',
     });
   });
 
   it('does not count text participants would not see as another translation', async () => {
     const { user } = renderTable();
 
-    await openPlainCell(user, '2', 'Stage name', 'French');
+    await openPlainCell(user, 'errorMessage', 'French');
     await user.paste('\u200B');
-    await user.clear(await openPlainCell(user, '2', 'Stage name', 'English'));
+    await user.clear(await openPlainCell(user, 'errorMessage', 'English'));
     await user.keyboard('{Escape}');
 
     expect(await screen.findByText(ONLY_ENGLISH)).toBeInTheDocument();
@@ -724,26 +764,29 @@ describe('TranslationTable', () => {
     const { store, user } = renderTable();
 
     await user.type(
-      await openPlainCell(user, '2', 'Stage name', 'French'),
-      'Merci',
+      await openPlainCell(user, 'errorMessage', 'French'),
+      'Utilisez',
     );
     await user.type(
       screen.getByRole('searchbox', { name: 'Search translations' }),
-      'bienvenida',
+      'letras',
     );
     expect(rowHeaders()).toHaveLength(1);
 
     await save(user);
-    expect(stageName(store, 1)).toEqual({ en: 'Thanks', fr: 'Merci' });
+    expect(savedSentence(store, 'errorMessage')).toEqual({
+      en: 'Use letters',
+      fr: 'Utilisez',
+    });
   });
 
   it('shows a refused cell the search and the hidden languages had taken away', async () => {
     const { user } = renderTable();
 
-    await user.clear(await openPlainCell(user, '2', 'Stage name', 'English'));
+    await user.clear(await openPlainCell(user, 'errorMessage', 'English'));
     await user.type(
       screen.getByRole('searchbox', { name: 'Search translations' }),
-      'bienvenida',
+      'letras',
     );
     await user.click(screen.getByRole('button', { name: /^Languages/ }));
     await user.click(
@@ -752,21 +795,18 @@ describe('TranslationTable', () => {
     await user.keyboard('{Escape}');
     expect(
       screen.queryByRole('button', {
-        name: cellName('2', 'Stage name', 'English'),
+        name: sentenceName('errorMessage', 'English'),
       }),
     ).not.toBeInTheDocument();
 
     await save(user);
-    await editorWithFocus(cellName('2', 'Stage name', 'English'));
+    await editorWithFocus(sentenceName('errorMessage', 'English'));
   });
 
   it('says above the table when a change can no longer be saved', async () => {
     const { store, onSaved, user } = renderTable();
 
-    await user.type(
-      await openPlainCell(user, '1', 'Stage name', 'English'),
-      '!',
-    );
+    await user.type(await openPlainCell(user, 'hint', 'English'), '!');
     dropEnglish(store);
     const before = getProtocol(store.getState());
     await save(user);
@@ -786,13 +826,15 @@ describe('TranslationTable', () => {
       name: 'Search translations',
     });
 
-    await user.type(search, 'bienvenida');
+    await user.type(search, 'letras');
     expect(shownCount()).toHaveTextContent('Showing 1 of 27 strings');
-    expect(rowHeaders().map(rowName)).toEqual(['Stage name']);
+    expect(rowHeaders().map(rowName)).toEqual([
+      'nickname › Must match a regular expression › Hint',
+    ]);
 
     await user.clear(search);
     await user.type(search, 'thanks');
-    expect(shownCount()).toHaveTextContent('Showing 2 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 1 of 27 strings');
 
     await user.clear(search);
     await user.type(search, 'nothing like this');
@@ -808,14 +850,15 @@ describe('TranslationTable', () => {
     expect(shownCount()).toHaveTextContent('Showing 27 of 27 strings');
     await user.selectOptions(filterMenu(), 'Missing in any shown language');
 
-    // Neither stage's name or content is translated into every language.
-    expect(shownCount()).toHaveTextContent('Showing 5 of 27 strings');
+    // Neither page's content is translated into every language.
+    expect(shownCount()).toHaveTextContent('Showing 6 of 27 strings');
     expect(rowHeaders().map(rowName)).toEqual([
-      'Stage name',
-      'Content',
-      'Stage name',
-      'Content',
+      'Configure content',
+      'Configure content',
+      'label',
       'closeness › Option 1 label',
+      'nickname › Must match a regular expression › Hint',
+      'nickname › Must match a regular expression › Error message',
     ]);
     const thanks = screen
       .getByRole('link', { name: 'Thanks' })
@@ -826,7 +869,7 @@ describe('TranslationTable', () => {
         within(thanks)
           .getAllByRole('rowheader')
           .filter((header) => header.getAttribute('scope') === 'row'),
-      ).toHaveLength(2);
+      ).toHaveLength(1);
     }
     // Kept in the address, which a link to the table can carry.
     expect(window.location.search).toBe('?missing=any');
@@ -841,8 +884,8 @@ describe('TranslationTable', () => {
 
     await user.selectOptions(filterMenu(), 'Missing Spanish');
 
-    // The two of the second stage.
-    expect(shownCount()).toHaveTextContent('Showing 2 of 27 strings');
+    // The second stage's content, the label and the pattern's error message.
+    expect(shownCount()).toHaveTextContent('Showing 3 of 27 strings');
     expect(screen.getByRole('link', { name: 'Thanks' })).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Welcome' }),
@@ -864,7 +907,7 @@ describe('TranslationTable', () => {
     renderTable();
 
     expect(filterMenu()).toHaveDisplayValue('Missing Spanish');
-    expect(shownCount()).toHaveTextContent('Showing 2 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 3 of 27 strings');
   });
 
   it('opens on one language beside the default language when a link asks for it', () => {
@@ -983,9 +1026,9 @@ describe('TranslationTable', () => {
       ).toBeInTheDocument();
 
       await user.type(editor, 'Lisez');
-      await openPlainCell(user, '1', 'Stage name', 'Spanish');
+      await openPlainCell(user, 'hint', 'Spanish');
       expect(
-        await closedCellOnceLeft(cellName('1', 'Content', 'French')),
+        await closedCellOnceLeft(cellName('1', 'Configure content', 'French')),
       ).toHaveAccessibleDescription('Lisez');
       expect(getProtocol(store.getState())).toBe(before);
 
@@ -1081,9 +1124,9 @@ describe('TranslationTable', () => {
 
       await user.click(formattedCell('1', 'Spanish'));
       await user.type(await formattedEditor('1', 'Spanish'), ' ahora');
-      await openPlainCell(user, '2', 'Stage name', 'English');
+      await openPlainCell(user, 'errorMessage', 'English');
       await user.click(
-        await closedCellOnceLeft(cellName('1', 'Content', 'Spanish')),
+        await closedCellOnceLeft(cellName('1', 'Configure content', 'Spanish')),
       );
       const editor = await formattedEditor('1', 'Spanish');
       expect(editor).toHaveTextContent(/^Lea esto primero ahora$/);
@@ -1104,8 +1147,8 @@ describe('TranslationTable', () => {
       await user.type(editor, 'Lisez');
       await user.keyboard('{Control>}{Enter}{/Control}');
 
-      // The next row is the next stage's name.
-      await editorWithFocus(cellName('2', 'Stage name', 'French'));
+      // The next row is the next stage's content.
+      await editorWithFocus(cellName('2', 'Configure content', 'French'));
       await save(user);
       expect(pageContent(store, 0)).toEqual({
         en: 'Read **this** first',
@@ -1181,7 +1224,7 @@ describe('TranslationTable', () => {
       const editor = await formattedEditor('1', 'English');
       expect(editor.querySelector('h2')).toHaveTextContent('Welcome');
       await user.type(editor, '!');
-      await openPlainCell(user, '1', 'Stage name', 'Spanish');
+      await openPlainCell(user, 'hint', 'Spanish');
       await save(user);
 
       expect(pageContent(store, 0)).toEqual({
@@ -1254,7 +1297,7 @@ describe('TranslationTable', () => {
       renderTable(census);
 
       const promptCell = screen.getByRole('button', {
-        name: /^Stage 1 (?!.*Stage name).* English$/,
+        name: /^Stage 1 .* English$/,
       });
       const promptTd = promptCell.closest('td');
       expect(promptTd).not.toBeNull();
@@ -1279,7 +1322,7 @@ describe('TranslationTable', () => {
       await user.click(formattedCell('2', 'English'));
       const editor = await formattedEditor('2', 'English');
       await user.clear(editor);
-      await openPlainCell(user, '2', 'Stage name', 'English');
+      await openPlainCell(user, 'errorMessage', 'English');
       expect(await screen.findByText(ONLY_ENGLISH)).toBeInTheDocument();
       expect(formattedCell('2', 'English')).toHaveAttribute(
         'aria-invalid',

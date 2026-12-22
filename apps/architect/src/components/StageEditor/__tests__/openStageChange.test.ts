@@ -270,8 +270,8 @@ describe('carryIntoOpenStage', () => {
     const rewrite = carry.mock.calls[0]?.[0] as (
       fields: Record<string, unknown>,
     ) => Record<string, unknown>;
-    expect(rewrite({ label: { en: 'Welcome' }, mine: 1 })).toEqual({
-      label: { en: 'Changed' },
+    expect(rewrite({ label: 'Welcome', mine: 1 })).toEqual({
+      label: 'Changed',
       mine: 1,
     });
   });

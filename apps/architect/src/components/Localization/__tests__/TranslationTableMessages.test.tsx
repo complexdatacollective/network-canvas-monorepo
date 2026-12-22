@@ -86,9 +86,9 @@ const editedText = async (language: string) => {
   return text;
 };
 
-/** Leaves the cell for the stage name's English cell. */
+/** Leaves the cell for the English cell of the Back button's wording. */
 const leaveCell = async (user: RenderedTable['user'], language: string) => {
-  await openCell(user, /Stage name English$/);
+  await openCell(user, /Back button English$/);
   await waitFor(() =>
     expect(screen.queryByRole('textbox', { name: cellName(language) })).toBe(
       null,

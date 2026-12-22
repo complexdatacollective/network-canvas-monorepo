@@ -34,8 +34,8 @@ const translations = (index: number, make: (locale: string) => string) =>
 
 /**
  * A protocol with `stages` Information stages in four languages, each stage
- * holding a name and a page content text (a heading and two paragraphs), so
- * the translation table has two rows per stage and the interview's own words
+ * holding a page content text (a heading and two paragraphs), so the
+ * translation table has one row per stage and the interview's own words
  * besides. Generated rather than stored, so a test can ask for the size it
  * needs.
  */

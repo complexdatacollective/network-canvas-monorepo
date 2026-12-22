@@ -174,7 +174,7 @@ const formOf = (store: Rendered['store']) => {
 
 /** The cell of the form's text in `language`, opened for editing. */
 const openFormText = async (user: Rendered['user'], language: string) => {
-  const name = new RegExp(`Form ${language}$`);
+  const name = new RegExp(`Form Configuration ${language}$`);
   await user.click(screen.getByRole('button', { name }));
   const editor = await screen.findByRole('textbox', { name });
   await waitFor(() => expect(editor).toHaveFocus());
@@ -199,9 +199,9 @@ const formCell = (locale: string) => {
   return cell;
 };
 
-/** Leaves the cell for the stage name's English cell. */
+/** Leaves the cell for the English cell of the Back button's wording. */
 const leaveCell = async (user: Rendered['user']) => {
-  await openCell(user, /Stage name English$/);
+  await openCell(user, /Back button English$/);
 };
 
 /**
@@ -307,12 +307,15 @@ describe('moving between the cells of the translation table', () => {
     );
     await user.keyboard('{Escape}');
     // The age question, which Spanish does not use, is the row above the
-    // next stage's name.
+    // next stage's content.
     expect(screen.getByText('Not used in Spanish')).toBeVisible();
 
-    const stageName = await openCell(user, /Stage 2 .*Stage name Spanish$/);
-    // Emptied, so that the caret is at the start of the name.
-    await user.clear(stageName);
+    const content = await openCell(
+      user,
+      /Stage 2 .*Configure content Spanish$/,
+    );
+    // Emptied, so that the caret is at the start of the content.
+    await user.clear(content);
     await user.keyboard('{ArrowUp}');
 
     await waitFor(() =>
@@ -351,7 +354,9 @@ describe('editing the text of a form in the translation table', () => {
     expect(isMarkedUnsaved(editor)).toBe(true);
     await leaveCell(user);
     expect(
-      isMarkedUnsaved(screen.getByRole('button', { name: /Form Spanish$/ })),
+      isMarkedUnsaved(
+        screen.getByRole('button', { name: /Form Configuration Spanish$/ }),
+      ),
     ).toBe(true);
 
     const reopened = await openFormText(user, 'Spanish');
@@ -402,8 +407,8 @@ describe('editing the text of a form in the translation table', () => {
 
     await user.click(screen.getByRole('button', { name: 'Field' }));
 
-    // The list opens in the new field's shelf.
-    const picker = await screen.findByRole('group', {
+    // The list opens in a popover at the new field.
+    const picker = await screen.findByRole('dialog', {
       name: 'Choose an attribute',
     });
     const rows = within(picker).getAllByRole('option');
@@ -568,7 +573,7 @@ describe('editing the text of a form in the translation table', () => {
     await leaveCell(user);
 
     const cell = screen
-      .getByRole('button', { name: /Form English$/ })
+      .getByRole('button', { name: /Form Configuration English$/ })
       .closest('td');
     if (cell === null) throw new Error('The text is not in a cell.');
     expect(
@@ -580,7 +585,7 @@ describe('editing the text of a form in the translation table', () => {
     // The refusal brings the cell that it refused back into use.
     await waitFor(() =>
       expect(
-        screen.getByRole('textbox', { name: /Form English$/ }),
+        screen.getByRole('textbox', { name: /Form Configuration English$/ }),
       ).toHaveFocus(),
     );
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
@@ -602,7 +607,7 @@ describe('editing the text of a form in the translation table', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(
-        screen.getByRole('textbox', { name: /Form English$/ }),
+        screen.getByRole('textbox', { name: /Form Configuration English$/ }),
       ).toHaveFocus(),
     );
     expect(formOf(store)).toEqual(before);
@@ -805,16 +810,18 @@ describe('a form whose attribute is named in Arabic, in an English interface', (
 
     // Each step keeps its own direction, so the full stop is drawn at the
     // end of the Arabic name rather than at its start.
-    expect(rowNames()).toContain(`Form › ${FSI}${ARABIC_AGE}${PDI} › Question`);
+    expect(rowNames()).toContain(
+      `Form Configuration › ${FSI}${ARABIC_AGE}${PDI} › Question`,
+    );
     // What is typed does not contain the isolates, even across steps.
     await user.type(
       screen.getByRole('searchbox', { name: 'Search translations' }),
-      `form › ${ARABIC_AGE} › question`,
+      `form configuration › ${ARABIC_AGE} › question`,
     );
     await waitFor(() =>
       expect(rowNames()).toEqual([
         'Stage 1 · About you · Ego Form',
-        `Form › ${FSI}${ARABIC_AGE}${PDI} › Question`,
+        `Form Configuration › ${FSI}${ARABIC_AGE}${PDI} › Question`,
       ]),
     );
   });

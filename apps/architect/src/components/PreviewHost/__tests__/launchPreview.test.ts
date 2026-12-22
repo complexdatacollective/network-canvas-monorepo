@@ -110,6 +110,7 @@ describe('launchPreview', () => {
       start_stage_index: 1,
       asset_count: 1,
       use_synthetic_data: false,
+      earlier_stage_data: false,
     });
   });
 

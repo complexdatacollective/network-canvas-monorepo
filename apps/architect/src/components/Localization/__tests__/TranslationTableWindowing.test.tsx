@@ -36,8 +36,8 @@ vi.mock('../TranslationCell', async (importOriginal) => {
 
 const STAGES = 400;
 const SCREEN_HEIGHT = 600;
-// What the table expects a stage to take: its heading and two rows.
-const STAGE_HEIGHT = 40 + 2 * 96;
+// What the table expects a stage to take: its heading and one row.
+const STAGE_HEIGHT = 40 + 96;
 
 const ONLY_ENGLISH =
   'This is the only translation, and it is in English. Add a translation in another language before clearing it.';
@@ -150,20 +150,20 @@ const rowNumbers = () =>
     Number(element.getAttribute('data-row')),
   );
 
-/** The name of the cell of stage `stage`'s name in `language`. */
-const titleName = (stage: number, language: string) =>
-  new RegExp(`^Stage ${stage} .*Stage name ${language}$`);
+/** The name of the cell of stage `stage`'s page content in `language`. */
+const contentName = (stage: number, language: string) =>
+  new RegExp(`^Stage ${stage} .*Configure content ${language}$`);
 
 /** The same cell, closed, where its row is drawn. */
-const titleCell = (stage: number, language: string) =>
-  screen.queryByRole('button', { name: titleName(stage, language) });
+const contentCell = (stage: number, language: string) =>
+  screen.queryByRole('button', { name: contentName(stage, language) });
 
 describe('TranslationTable with a large protocol', () => {
   it('draws only the rows near the screen, whatever the protocol holds', () => {
     const { store } = renderTable();
     const groups = getTranslationGroups(store.getState());
     const rows = groups.reduce((sum, group) => sum + group.rows.length, 0);
-    expect(rows).toBeGreaterThan(2 * STAGES);
+    expect(rows).toBeGreaterThan(STAGES);
 
     expect(drawnRows().length).toBeGreaterThan(0);
     expect(drawnRows().length).toBeLessThan(40);
@@ -192,7 +192,7 @@ describe('TranslationTable with a large protocol', () => {
     // The rows keep their numbers in the whole table.
     const firstRow = drawnRows()[0]?.closest('tr');
     expect(Number(firstRow?.getAttribute('aria-rowindex'))).toBeGreaterThan(
-      500,
+      350,
     );
   });
 
@@ -200,23 +200,23 @@ describe('TranslationTable with a large protocol', () => {
     const { store, onSaved, user } = renderTable();
     await scrollTo(stageTop(8));
 
-    // Stage 8's name has no French translation yet.
-    await user.type(await openCell(user, titleName(8, 'French')), 'Bonjour');
-    await user.keyboard('{Escape}');
+    // Stage 8's content has no French translation yet.
+    await user.type(await openCell(user, contentName(8, 'French')), 'Bonjour');
+    await user.keyboard('{Escape}{Escape}');
     await leaveTable(user);
 
     await scrollTo(stageTop(300));
-    expect(titleCell(8, 'French')).not.toBeInTheDocument();
+    expect(contentCell(8, 'French')).not.toBeInTheDocument();
 
     await scrollTo(stageTop(8));
-    expect(titleCell(8, 'French')).toHaveAccessibleDescription('Bonjour');
+    expect(contentCell(8, 'French')).toHaveAccessibleDescription('Bonjour');
 
     // And a row that is not drawn when the table is saved is saved with it.
     await scrollTo(stageTop(300));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
-    expect(getProtocol(store.getState())?.stages[7]?.label).toMatchObject({
-      fr: 'Bonjour',
+    expect(getProtocol(store.getState())?.stages[7]).toMatchObject({
+      content: { fr: 'Bonjour' },
     });
   });
 
@@ -224,34 +224,34 @@ describe('TranslationTable with a large protocol', () => {
     const { user } = renderTable();
     await scrollTo(stageTop(4));
 
-    // Stage 4's name is in English only.
-    await user.clear(await openCell(user, titleName(4, 'English')));
-    await user.keyboard('{Escape}');
+    // Stage 4's content is in English only.
+    await user.clear(await openCell(user, contentName(4, 'English')));
+    await user.keyboard('{Escape}{Escape}');
     expect(await screen.findByText(ONLY_ENGLISH)).toBeInTheDocument();
     await leaveTable(user);
 
     await scrollTo(stageTop(300));
-    expect(titleCell(4, 'English')).not.toBeInTheDocument();
+    expect(contentCell(4, 'English')).not.toBeInTheDocument();
 
     await scrollTo(stageTop(4));
     expect(screen.getByText(ONLY_ENGLISH)).toBeInTheDocument();
-    expect(titleCell(4, 'English')).toHaveAttribute('aria-invalid', 'true');
+    expect(contentCell(4, 'English')).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('takes focus to the cell a refused save names, though its row is not drawn', async () => {
     const { store, onSaved, user } = renderTable();
     await scrollTo(stageTop(4));
 
-    await user.clear(await openCell(user, titleName(4, 'English')));
-    await user.keyboard('{Escape}');
+    await user.clear(await openCell(user, contentName(4, 'English')));
+    await user.keyboard('{Escape}{Escape}');
     await leaveTable(user);
     await scrollTo(stageTop(350));
-    expect(titleCell(4, 'English')).not.toBeInTheDocument();
+    expect(contentCell(4, 'English')).not.toBeInTheDocument();
     const before = getProtocol(store.getState());
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    await editorWithFocus(titleName(4, 'English'));
+    await editorWithFocus(contentName(4, 'English'));
     expect(getProtocol(store.getState())).toBe(before);
     expect(onSaved).not.toHaveBeenCalled();
     expect(screen.getByText(ONLY_ENGLISH)).toBeInTheDocument();
@@ -266,36 +266,26 @@ describe('TranslationTable with a large protocol', () => {
       'Section 250',
     );
 
-    // Every text under the stage that names the section.
+    // The one text under the stage that names the section.
     await waitFor(() => expect(stageHeading(251)).toBeInTheDocument());
-    expect(drawnRows()).toHaveLength(2);
-    expect(screen.getByText(/^Showing 2 of /)).toBeInTheDocument();
+    expect(drawnRows()).toHaveLength(1);
+    expect(screen.getByText(/^Showing 1 of /)).toBeInTheDocument();
   });
 
-  it('moves to the next row with Enter from the last row drawn', async () => {
+  it('moves to the next row with Ctrl+Enter from the last row drawn', async () => {
     const { user } = renderTable();
-
-    // Scrolled until the last row drawn is a stage's name, which is one
-    // line, so that Enter moves on.
-    let last: HTMLElement | undefined;
-    for (let step = 0; step < 20 && last === undefined; step += 1) {
-      await scrollTo(stageTop(20) + step * 50);
-      const lastRow = Math.max(...rowNumbers());
-      const candidate = document.querySelector<HTMLElement>(
-        `button[data-row="${lastRow}"][data-col="0"]`,
-      );
-      if (candidate?.closest('tr')?.textContent?.startsWith('Stage name')) {
-        last = candidate;
-      }
-    }
-    if (!last) throw new Error('The last row drawn is never a stage name');
-    const lastRow = Number(last.getAttribute('data-row'));
+    await scrollTo(stageTop(20));
+    const lastRow = Math.max(...rowNumbers());
+    const last = document.querySelector<HTMLElement>(
+      `button[data-row="${lastRow}"][data-col="0"]`,
+    );
+    if (!last) throw new Error('The last row drawn has no cell');
 
     await user.click(last);
     await waitFor(() =>
       expect(document.activeElement).toHaveAttribute('contenteditable', 'true'),
     );
-    await user.keyboard('{Enter}');
+    await user.keyboard('{Control>}{Enter}{/Control}');
 
     await waitFor(() =>
       expect(
@@ -331,7 +321,7 @@ describe('TranslationTable with a large protocol', () => {
       const { user } = renderTable();
       await scrollTo(stageTop(10));
 
-      const name = /^Stage 10 .*Content English$/;
+      const name = /^Stage 10 .*Configure content English$/;
       await user.click(screen.getByRole('button', { name }));
       const editor = await screen.findByRole('textbox', { name });
       await waitFor(() => expect(editor).toHaveFocus());
@@ -376,7 +366,7 @@ describe('TranslationTable with a large protocol', () => {
       const { user } = renderTable(protocol);
       await scrollTo(stageTop(10));
 
-      const name = /^Stage 10 .*Content English$/;
+      const name = /^Stage 10 .*Configure content English$/;
       await user.click(screen.getByRole('button', { name }));
       const editor = await screen.findByRole('textbox', { name });
       await waitFor(() => expect(editor).toHaveFocus());
@@ -395,8 +385,8 @@ describe('TranslationTable with a large protocol', () => {
       renderTable();
       await scrollTo(stageTop(10));
 
-      // Stage 10's heading names it by its name in the default language.
-      const link = screen.getByRole('link', { name: 'Section 9 en' });
+      // Stage 10's heading names it by its name.
+      const link = screen.getByRole('link', { name: 'Section 9' });
       act(() => link.focus());
       expect(link).toHaveFocus();
 
@@ -435,8 +425,8 @@ describe('TranslationTable with a large protocol', () => {
       const groups = getTranslationGroups(store.getState());
       const rows = groups.reduce((sum, group) => sum + group.rows.length, 0);
       await scrollTo(stageTop(100));
-      // The two texts of stage 100, which is on the screen.
-      const measuredKeys = [298, 299].map((index) => {
+      // The texts of stages 100 and 101, which are on the screen.
+      const measuredKeys = [199, 201].map((index) => {
         const row = item(index);
         laidOutAt(row, 200);
         return row.getAttribute('data-window-key');
@@ -466,14 +456,14 @@ describe('TranslationTable with a large protocol', () => {
       await scrollTo(top);
       expect(scroller().scrollTop).toBe(top);
 
-      // Stage 98's last text ends above the top of the screen, in the rows
+      // Stage 98's text ends above the top of the screen, in the rows
       // drawn beyond it.
-      const above = item(97 * 3 + 2);
+      const above = item(97 * 2 + 1);
       laidOutAt(above, 150);
       expect(scroller().scrollTop).toBe(top + 54);
 
       // A row on the screen is not above it, so nothing moves for it.
-      laidOutAt(item(99 * 3 + 1), 150);
+      laidOutAt(item(99 * 2 + 1), 150);
       expect(scroller().scrollTop).toBe(top + 54);
 
       // And it moves back when the row above is shorter again.
@@ -490,7 +480,7 @@ describe('TranslationTable with a large protocol', () => {
         new DOMRect(0, 0, 800, 180),
       );
 
-      laidOutAt(item(97 * 3 + 2), 150);
+      laidOutAt(item(97 * 2 + 1), 150);
 
       expect(scroller().scrollTop).toBe(top + 54);
     });

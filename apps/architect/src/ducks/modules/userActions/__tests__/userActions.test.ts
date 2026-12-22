@@ -338,7 +338,8 @@ describe('userActions', () => {
         {
           id: expect.any(String),
           type: 'FinishSession',
-          label: DEFAULT_FINISH_SESSION_TEXT.fr.label,
+          // Named in the language of Architect's interface, not translated.
+          label: DEFAULT_FINISH_SESSION_TEXT.en.label,
           mode: 'confirmation',
           content: {
             fr: DEFAULT_FINISH_SESSION_TEXT.fr.content,
@@ -361,7 +362,7 @@ describe('userActions', () => {
   // protocol is written and reopened like any other; only downloading it is
   // refused until the text is written (`bundleProtocol`).
   describe('a new protocol in a language with no supplied closing text', () => {
-    it('is created with an empty finish stage, saved, and reopened', async () => {
+    it('is created with a finish stage whose text is empty, saved, and reopened', async () => {
       const actual = await vi.importActual<
         typeof import('@codaco/protocol-validation')
       >('@codaco/protocol-validation');
@@ -377,7 +378,7 @@ describe('userActions', () => {
         {
           id: expect.any(String),
           type: 'FinishSession',
-          label: {},
+          label: DEFAULT_FINISH_SESSION_TEXT.en.label,
           mode: 'confirmation',
           content: {},
           finishedContent: {},

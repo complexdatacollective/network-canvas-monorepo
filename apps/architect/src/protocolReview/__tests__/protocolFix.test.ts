@@ -146,7 +146,7 @@ describe('a fix that replaces more than one text', () => {
     const normalized = normalizeOperations(protocol, [
       op('set', `/stages/${WELCOME_STAGE_ID}`, {
         ...stage,
-        label: { en: 'Start' },
+        label: 'Start',
         content: { en: '# Hi' },
       }),
     ]);
@@ -154,7 +154,7 @@ describe('a fix that replaces more than one text', () => {
     expect(
       applied.ok && (applied.result as CurrentProtocol).stages[0],
     ).toMatchObject({
-      label: { en: 'Start', fr: 'Bienvenue' },
+      label: 'Start',
       content: { en: '# Hi', fr: '# Bonjour\n\nSalut' },
     });
   });
@@ -397,7 +397,7 @@ describe('a fix that changes another language', () => {
       op('remove', `/stages/${WELCOME_STAGE_ID}`),
       op('insert', `/stages/${NAMES_STAGE_ID}`, {
         ...welcome,
-        label: { en: 'Welcome' },
+        label: 'Hello',
         content: { en: '# Hi there' },
       }),
     ]);
@@ -407,7 +407,7 @@ describe('a fix that changes another language', () => {
       applied.ok && (applied.result as CurrentProtocol).stages[0],
     ).toMatchObject({
       id: WELCOME_STAGE_ID,
-      label: { fr: 'Bienvenue' },
+      label: 'Hello',
       content: { en: '# Hi there', fr: '# Bonjour\n\nSalut' },
     });
   });
@@ -526,7 +526,7 @@ describe('a fix that writes a placeholder', () => {
     expect(record.targets).toBeNull();
     expect(
       recordFix(makeProtocol(), [
-        op('insert', '/stages/-', { id: 'plain', label: { en: 'Plain' } }),
+        op('insert', '/stages/-', { id: 'plain', label: 'Plain' }),
       ]).targets,
     ).not.toBeNull();
   });
@@ -623,14 +623,16 @@ describe('editProtocol', () => {
   it('returns the edited protocol when the result is valid', async () => {
     const protocol = makeProtocol();
     const edit = await editProtocol(protocol, [
-      op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, 'Welcome to the study'),
+      op('set', `/stages/${WELCOME_STAGE_ID}/label`, 'Welcome to the study'),
+      op('set', `/stages/${WELCOME_STAGE_ID}/content/en`, '# Hi'),
     ]);
     expect(edit.ok).toBe(true);
     if (!edit.ok) return;
     expect(edit.protocol.stages[0]).toMatchObject({
-      label: { en: 'Welcome to the study', fr: 'Bienvenue' },
+      label: 'Welcome to the study',
+      content: { en: '# Hi', fr: '# Bonjour\n\nSalut' },
     });
-    expect(protocol.stages[0]).toMatchObject({ label: { en: 'Welcome' } });
+    expect(protocol.stages[0]).toEqual(makeProtocol().stages[0]);
   });
 
   it('refuses edits that leave the protocol invalid', async () => {
@@ -791,7 +793,11 @@ describe('describeFixTextEdits', () => {
   it('shows message syntax as the plain text a participant reads', () => {
     const protocol = makeProtocol();
     const [edit] = describeFixTextEdits(protocol, [
-      op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, "It''s '{'here'}'"),
+      op(
+        'set',
+        `/stages/${NAMES_STAGE_ID}/addNamePlaceholder/en`,
+        "It''s '{'here'}'",
+      ),
     ]);
     expect(edit?.after).toBe("It's {here}");
   });
@@ -802,12 +808,12 @@ describe('describeFixTextEdits', () => {
       op('set', `/stages/${NAMES_STAGE_ID}/prompts/${NAMES_PROMPT_ID}/text`, {
         en: '**Name** people',
       }),
-      op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, 'Hi there'),
+      op('set', `/stages/${WELCOME_STAGE_ID}/label`, 'Hi there'),
       op('set', `/stages/${WELCOME_STAGE_ID}/content/en`, '*Hi*'),
     ]);
     expect(edits.map(({ path, markdown }) => [path, markdown])).toEqual([
       [`/stages/${NAMES_STAGE_ID}/prompts/${NAMES_PROMPT_ID}/text/en`, true],
-      [`/stages/${WELCOME_STAGE_ID}/label/en`, false],
+      [`/stages/${WELCOME_STAGE_ID}/label`, false],
       [`/stages/${WELCOME_STAGE_ID}/content/en`, true],
     ]);
   });
@@ -874,7 +880,7 @@ describe('resolveFixPlace', () => {
   it('sends a fix that edits several stages to the Stages screen', () => {
     expect(
       placeOf(
-        op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, 'Hi'),
+        op('set', `/stages/${WELCOME_STAGE_ID}/label`, 'Hi'),
         op(
           'set',
           `/stages/${NAMES_STAGE_ID}/prompts/${NAMES_PROMPT_ID}/text/en`,
