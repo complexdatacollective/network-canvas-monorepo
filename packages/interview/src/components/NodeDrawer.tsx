@@ -275,17 +275,23 @@ export default function NodeDrawer({
             closeButton={
               collapsible &&
               hasNodes && (
-                <CloseButton
-                  ref={focusOnMount('close')}
-                  variant="default-inverted"
-                  size="sm"
-                  aria-labelledby={`${unplacedId} ${closeLabelId}`}
-                  aria-expanded
-                  onClick={() => {
-                    pendingFocusRef.current = 'open';
-                    setIsExpanded(false);
-                  }}
-                />
+                <>
+                  <CloseButton
+                    ref={focusOnMount('close')}
+                    variant="default-inverted"
+                    size="sm"
+                    aria-labelledby={`${unplacedId} ${closeLabelId}`}
+                    aria-expanded
+                    onClick={() => {
+                      pendingFocusRef.current = 'open';
+                      setIsExpanded(false);
+                    }}
+                  />
+                  <span id={closeLabelId} className="sr-only" lang="en">
+                    {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+                    {'Collapse drawer'}
+                  </span>
+                </>
               )
             }
           >
@@ -328,10 +334,6 @@ export default function NodeDrawer({
           </DrawerSurface>
         </StageChrome>
       )}
-      <span id={closeLabelId} className="sr-only" lang="en">
-        {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-        {'Collapse drawer'}
-      </span>
     </>
   );
 }
