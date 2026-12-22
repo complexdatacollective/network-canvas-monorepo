@@ -285,6 +285,7 @@ export function ResourceBrowserBody({
       >
         {library.failure !== undefined && (
           <ResourceFailureNotice
+            margin={compact ? 'none' : 'default'}
             failure={library.failure}
             onRetry={library.retry}
             retryLabel={intl.formatMessage(messages.retryLibrary)}

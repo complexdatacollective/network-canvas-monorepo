@@ -231,6 +231,7 @@ export default function MapPreviewDialog({
 
         {failure !== undefined && (
           <ResourceFailureNotice
+            margin="none"
             failure={failure}
             onRetry={retry}
             retryLabel={intl.formatMessage(

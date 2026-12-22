@@ -362,6 +362,7 @@ export default function AssetPickerField({
 
             {failure !== undefined && (
               <ResourceFailureNotice
+                margin="none"
                 failure={failure}
                 onRetry={retry}
                 retryLabel={intl.formatMessage(messages.retryInspection)}
