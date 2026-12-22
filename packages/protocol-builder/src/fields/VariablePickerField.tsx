@@ -565,7 +565,10 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
    * hide it and leave no way to change it.
    */
   const nothingToDo =
-    !held && everyOption.length === 0 && onCreateOption === undefined;
+    !held &&
+    everyOption.length === 0 &&
+    onCreateOption === undefined &&
+    actions === undefined;
 
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {

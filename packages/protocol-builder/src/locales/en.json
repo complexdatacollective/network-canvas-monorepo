@@ -1721,22 +1721,18 @@
   },
   "protocolBuilder.columnMapping.attributeColumn": {
     "defaultMessage": "Attribute",
-    "description": "Heading of the second column of the table that maps the columns of a data file to attributes. Each row has a list from which the researcher chooses the attribute that stores the column of the file."
+    "description": "Heading of the last column of the table that maps the columns of a data file to attributes. Each row has a list from which the researcher chooses the attribute that stores the column of the file."
   },
   "protocolBuilder.columnMapping.columnUsesAttribute": {
     "defaultMessage": "The “{column}” column already uses this attribute.",
     "description": "Shown under an attribute that cannot be chosen in the attribute list of a column, because another column of the data file is already stored in it. column is that column’s heading and is not translated."
-  },
-  "protocolBuilder.columnMapping.createDescription": {
-    "defaultMessage": "Its type is taken from the column’s values. You can change the type after the attribute is created.",
-    "description": "Line under the choice that creates a new attribute for a column. The new attribute’s type (Number, Date or Text) is taken from the values in the column, and a control to change it appears in the Type column of the table once the attribute has been created."
   },
   "protocolBuilder.columnMapping.createFromHeading": {
     "defaultMessage": "Create a new attribute named “{heading}”",
     "description": "Row in the attribute list of a column that adds an attribute to the codebook, named after the column’s heading, and stores the column in it. heading is the column’s heading in the data file and is not translated."
   },
   "protocolBuilder.columnMapping.description": {
-    "defaultMessage": "Choose the attribute of {type} nodes that stores each column. Columns that are not mapped are not included in the nodes that this stage creates, and cannot be used for card display, sorting or search.",
+    "defaultMessage": "For each column, select a type, and then the attribute of {type} nodes that stores it. Columns that are not mapped are not included in the nodes that this stage creates, and cannot be used for card display, sorting or search.",
     "description": "Guidance under the label of the table that maps the columns of a roster’s data file to attributes. Card display, sorting and search are settings in later sections of the same stage. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
   },
   "protocolBuilder.columnMapping.encrypted": {
@@ -1789,14 +1785,22 @@
   },
   "protocolBuilder.columnMapping.typeColumn": {
     "defaultMessage": "Type",
-    "description": "Heading of the last column of the table that maps the columns of a data file to attributes. It shows the type of each row’s attribute, which is the kind of answer that the attribute records, as a control that changes the type when nothing else in the protocol depends on it."
+    "description": "Heading of the second column of the table that maps the columns of a data file to attributes. Each row has a list from which the researcher chooses the type of the column, such as Text or Number, before choosing an attribute of that type."
+  },
+  "protocolBuilder.columnMapping.typeFirst": {
+    "defaultMessage": "Select a type first",
+    "description": "Shown inside a row’s attribute picker, which cannot be opened, while the researcher has not chosen the type of the column in the row’s Type list."
+  },
+  "protocolBuilder.columnMapping.typePlaceholder": {
+    "defaultMessage": "Select a type",
+    "description": "Shown inside a row’s Type list while the researcher has not chosen the type of the column yet, such as Text or Number. The type decides which attributes the row’s attribute picker lists."
   },
   "protocolBuilder.columnMapping.unstorableValues": {
     "defaultMessage": "{type, select, number {Some values in this column are not numbers.} boolean {Some values in this column are not Boolean values (true or false).} datetime {Some values in this column are not dates written as YYYY-MM-DD, YYYY-MM or YYYY.} options {Some values in this column are not options of this attribute.} other {Some values in this column cannot be stored in this attribute.}}",
     "description": "Shown under an attribute that cannot be chosen in the attribute list of a column, and under a row’s attribute picker, when the attribute cannot store some of the values in the column of the data file. type is the kind of attribute: number (a Number or scalar attribute), boolean (a Boolean attribute, which accepts only the values “true” and “false” from the file; these words are in English in the file, so they are not translated), datetime (a Date attribute; YYYY-MM-DD, YYYY-MM and YYYY are the date formats and are not translated), options (an attribute whose answers are chosen from a list of options) or other."
   },
   "protocolBuilder.columnMapping.valuesCannotBeStored": {
-    "defaultMessage": "Some columns are mapped to attributes that cannot store their values. Choose another attribute for each marked row, or leave the column unmapped.",
+    "defaultMessage": "Some columns are mapped to attributes that cannot store their values. Choose another type or attribute for each marked row, or leave the column unmapped.",
     "description": "Refusal shown under the table that maps the columns of a data file to attributes, when a column is mapped to an attribute whose type cannot store some of the column’s values, for example a column of names mapped to a Number attribute. Each such row is marked in the table and says why."
   },
   "protocolBuilder.columnMapping.waitingDescription": {
@@ -6004,7 +6008,7 @@
     "description": "Title of the dialog asking a researcher to confirm switching off the section that adds panels of people beside a name generator for the participant to nominate from."
   },
   "protocolBuilder.nodePanels.columnsGroupDescription": {
-    "defaultMessage": "For each column of the data file, choose the attribute of {type} nodes that stores its values. Columns that you do not map are not included in the nodes that this panel creates.",
+    "defaultMessage": "For each column of the data file, select a type, and then the attribute of {type} nodes that stores its values. Columns that you do not map are not included in the nodes that this panel creates.",
     "description": "Description of the part of the side-panel dialog that maps the columns of the panel’s data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
   },
   "protocolBuilder.nodePanels.columnsGroupTitle": {

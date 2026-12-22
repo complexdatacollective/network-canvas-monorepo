@@ -10,7 +10,6 @@ import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
 import {
   type ColumnMappingEntry,
-  type ColumnMappingOwner,
   nodeTypeName,
   useColumnMappingRule,
   useMaintainedColumnMapping,
@@ -34,7 +33,7 @@ const messages = defineMessages({
   description: {
     id: 'protocolBuilder.columnMapping.description',
     defaultMessage:
-      'Choose the attribute of {type} nodes that stores each column. Columns that are not mapped are not included in the nodes that this stage creates, and cannot be used for card display, sorting or search.',
+      'For each column, select a type, and then the attribute of {type} nodes that stores it. Columns that are not mapped are not included in the nodes that this stage creates, and cannot be used for card display, sorting or search.',
     description:
       'Guidance under the label of the table that maps the columns of a roster’s data file to attributes. Card display, sorting and search are settings in later sections of the same stage. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated.',
   },
@@ -46,9 +45,6 @@ const messages = defineMessages({
       'Shown in place of the guidance for the table that maps the columns of a roster’s data file to attributes, while the stage has no node type or no data file yet.',
   },
 });
-
-/** The stage's own column mapping, not a side panel's. */
-const STAGE_MAPPING: ColumnMappingOwner = { kind: 'stage' };
 
 /**
  * Which attribute of the stage's node type stores each column of a roster's
@@ -127,8 +123,6 @@ export default function RosterColumnMapping() {
       component={ColumnMappingField}
       columns={rosterColumns.columns}
       subject={subject}
-      resourceId={resourceId}
-      owner={STAGE_MAPPING}
       {...validation}
     />
   );

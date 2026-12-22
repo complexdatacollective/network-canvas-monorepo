@@ -68,7 +68,6 @@ import BuilderSection, { type SectionCapability } from '../BuilderSection.tsx';
 import {
   readColumnMapping,
   type ColumnMappingEntry,
-  type ColumnMappingOwner,
   nodeTypeName,
   useDataFileColumns,
   useColumnMappingRule,
@@ -331,7 +330,7 @@ export const nodePanelsMessages = defineMessages({
   columnsGroupDescription: {
     id: 'protocolBuilder.nodePanels.columnsGroupDescription',
     defaultMessage:
-      'For each column of the data file, choose the attribute of {type} nodes that stores its values. Columns that you do not map are not included in the nodes that this panel creates.',
+      'For each column of the data file, select a type, and then the attribute of {type} nodes that stores its values. Columns that you do not map are not included in the nodes that this panel creates.',
     description:
       'Description of the part of the side-panel dialog that maps the columns of the panel’s data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated.',
   },
@@ -724,7 +723,6 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
       {dataSource !== INTERVIEW_NETWORK && (
         <PanelColumnMapping
           resourceId={dataSource}
-          panelId={asString(item.id)}
           openedDataSource={openedDataSource}
           openedMapping={item.columnMapping}
         />
@@ -795,13 +793,10 @@ function withPanelColumnMapping(row: RowValues): RowSaveOutcome {
  */
 function PanelColumnMapping({
   resourceId,
-  panelId,
   openedDataSource,
   openedMapping,
 }: Readonly<{
   resourceId: string;
-  /** The panel's id; undefined for a panel that has not been saved yet. */
-  panelId: string | undefined;
   openedDataSource: string;
   openedMapping: unknown;
 }>) {
@@ -843,11 +838,6 @@ function PanelColumnMapping({
     () => readColumnMapping(openedMapping)?.map((entry) => ({ ...entry })),
     [openedMapping],
   );
-  const owner = useMemo<ColumnMappingOwner>(
-    () => ({ kind: 'panel', panelId }),
-    [panelId],
-  );
-
   return (
     <Section
       title={intl.formatMessage(nodePanelsMessages.columnsGroupTitle)}
@@ -873,8 +863,6 @@ function PanelColumnMapping({
         component={ColumnMappingField}
         columns={columns}
         subject={subject}
-        resourceId={resourceId}
-        owner={owner}
         initialValue={initialValue}
         {...validation}
       />

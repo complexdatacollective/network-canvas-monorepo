@@ -75,17 +75,18 @@ const mappingRow = async (canvasElement: HTMLElement, heading: string) => {
 
 /** What a row's attribute control shows: an attribute, or none. */
 const attributeOf = (row: HTMLElement) =>
-  within(row).getAllByRole('combobox')[0]?.textContent;
+  within(row).getAllByRole('combobox')[1]?.textContent;
 
-/** Chooses an option in the attribute list of a row of the table. */
+/** Chooses an option in the Type or Attribute list of a row of the table. */
 const chooseInRow = async (
   canvasElement: HTMLElement,
   heading: string,
   option: RegExp | string,
+  control: 'Type' | 'Attribute' = 'Attribute',
 ) => {
   await userEvent.click(
     within(await mappingRow(canvasElement, heading)).getByRole('combobox', {
-      name: /^Attribute/,
+      name: new RegExp(`^${control}`),
     }),
   );
   // The list opens in a popup outside the editor.
@@ -115,7 +116,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The table that maps each column of a roster’s data file to an attribute of the stage’s node type. It lists the columns in the order of the file. A column whose heading is the name of an attribute is mapped to it at once; the researcher can map a column to another attribute, create an attribute for it, or leave it out.',
+          'The table that maps each column of a roster’s data file to an attribute of the stage’s node type. It lists the columns in the order of the file. A column whose heading is the name of an attribute is mapped to it at once; for each other column, the researcher selects a type and then an attribute of that type, creates one, or leaves the column out.',
       },
     },
   },
@@ -160,9 +161,9 @@ export const MappedAutomatically: Story = {
 };
 
 /**
- * A node type with no attribute named after a column. The researcher creates
- * one, and its type starts at the type that the column's values suggest:
- * every value in the `age` column is a number.
+ * A node type with no attribute named after a column. The researcher chooses
+ * the type of the column, from those that can store its values, and then
+ * creates an attribute of that type.
  */
 export const CreatingAnAttribute: Story = {
   args: {
@@ -177,8 +178,9 @@ export const CreatingAnAttribute: Story = {
     await awaitPassiveEffects();
 
     await expect(attributeOf(await mappingRow(canvasElement, 'age'))).toBe(
-      'Not mapped',
+      'Select a type first',
     );
+    await chooseInRow(canvasElement, 'age', 'Number', 'Type');
     await chooseInRow(
       canvasElement,
       'age',
@@ -208,7 +210,7 @@ export const LeavingAColumnOut: Story = {
 
     await waitFor(async () =>
       expect(attributeOf(await mappingRow(canvasElement, 'age'))).toBe(
-        'Not mapped',
+        'Select a type first',
       ),
     );
   },

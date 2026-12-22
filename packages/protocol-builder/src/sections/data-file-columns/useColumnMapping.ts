@@ -1,15 +1,11 @@
 import { Redacted } from 'effect';
 import { isEqual } from 'es-toolkit';
-import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
 import type { MessageRule } from '@codaco/fresco-ui/form/validation/helpers';
 import {
-  collectEntityAttributeReferences,
   columnCanBeStoredIn,
-  findAttributeCandidates,
-  type FunctionUse,
   hasDataFileOption,
   matchColumnsToVariables,
   type OptionColumnTarget,
@@ -17,16 +13,8 @@ import {
   type Variables,
 } from '@codaco/protocol-validation';
 
-import {
-  type CodebookSubject,
-  documentWithUpdatedVariable,
-} from '../../codebook/editing.ts';
-import {
-  createVariableRefused,
-  useCreateCodebookVariable,
-} from '../../codebook/useCodebookVariableEdits.ts';
-import { useCodebookSectionWrite } from '../../codebook/writes.ts';
-import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
+import { type CodebookSubject } from '../../codebook/editing.ts';
+import { useCreateCodebookVariable } from '../../codebook/useCodebookVariableEdits.ts';
 import { useRecheckWhenChanged } from '../../form/useRecheckWhenChanged.ts';
 import {
   type ProtocolBuilderProtocolContext,
@@ -73,7 +61,7 @@ const messages = defineMessages({
   valuesCannotBeStored: {
     id: 'protocolBuilder.columnMapping.valuesCannotBeStored',
     defaultMessage:
-      'Some columns are mapped to attributes that cannot store their values. Choose another attribute for each marked row, or leave the column unmapped.',
+      'Some columns are mapped to attributes that cannot store their values. Choose another type or attribute for each marked row, or leave the column unmapped.',
     description:
       'Refusal shown under the table that maps the columns of a data file to attributes, when a column is mapped to an attribute whose type cannot store some of the column’s values, for example a column of names mapped to a Number attribute. Each such row is marked in the table and says why.',
   },
@@ -546,289 +534,13 @@ const COLUMN_ATTRIBUTE_TYPES = [
 
 export type ColumnAttributeType = (typeof COLUMN_ATTRIBUTE_TYPES)[number];
 
-const isColumnAttributeType = (type: string): type is ColumnAttributeType =>
-  COLUMN_ATTRIBUTE_TYPES.some((candidate) => candidate === type);
-
-/**
- * The types that an attribute which stores `column` can be changed to: those
- * that can store every one of the column's values, and the type that it has
- * now (`current`).
- */
-export const columnAttributeTypesFor = (
+/** The types that a new attribute for `column` can have: those that can store every one of its values. */
+export const creatableTypesFor = (
   column: DataFileColumn,
-  current: string,
 ): readonly ColumnAttributeType[] =>
-  COLUMN_ATTRIBUTE_TYPES.filter(
-    (type) =>
-      type === current || columnCanBeStoredIn(column, { type }, undefined),
+  COLUMN_ATTRIBUTE_TYPES.filter((type) =>
+    columnCanBeStoredIn(column, { type }),
   );
-
-/**
- * The settings of a roster stage that choose from the attributes that its
- * columns are mapped to (design §8). Each accepts an attribute of any type.
- */
-const ROSTER_SETTINGS: ReadonlySet<string | number> = new Set([
-  'cardOptions',
-  'sortOptions',
-  'searchOptions',
-]);
-
-/**
- * Which column mapping of a stage a Type control is shown in: the stage's own
- * (a roster stage's), or one side panel's. A panel that has not been saved
- * yet has no id.
- */
-export type ColumnMappingOwner =
-  | Readonly<{ kind: 'stage' }>
-  | Readonly<{ kind: 'panel'; panelId: string | undefined }>;
-
-/** The column mapping that a Type control is shown in. */
-export type ColumnMappingPlace = Readonly<{
-  /** The stage being edited; undefined outside a stage editor. */
-  stageId: string | undefined;
-  owner: ColumnMappingOwner;
-  /** The data file whose columns are mapped. */
-  resourceId: string | undefined;
-}>;
-
-/**
- * What a reference to an attribute at `path` in the protocol is:
- * - `anyType`, a roster card, sort or search setting, which accepts an
- *   attribute of any type;
- * - `mapping`, an entry of a column mapping, with the data file and column
- *   that it maps, and whether it is the mapping at `place`;
- * - `other`, any other use.
- */
-type AttributeUse =
-  | Readonly<{ kind: 'anyType' }>
-  | Readonly<{
-      kind: 'mapping';
-      atPlace: boolean;
-      resourceId: string | undefined;
-      column: string | undefined;
-    }>
-  | Readonly<{ kind: 'other' }>;
-
-const stringOf = (value: unknown): string | undefined =>
-  typeof value === 'string' ? value : undefined;
-
-/** The column of the entry `index` of a column mapping, read defensively. */
-const mappedColumnOf = (mapping: unknown, index: unknown) => {
-  if (!Array.isArray(mapping) || typeof index !== 'number') return undefined;
-  const entry: unknown = mapping[index];
-  return isRecord(entry) ? stringOf(entry.column) : undefined;
-};
-
-const attributeUseAt = (
-  stages: ProtocolBuilderProtocolContext['orderedStages'],
-  path: readonly (string | number)[],
-  place: ColumnMappingPlace,
-): AttributeUse => {
-  const stage: unknown =
-    path[0] === 'stages' && typeof path[1] === 'number'
-      ? stages[path[1]]
-      : undefined;
-  if (!isRecord(stage)) return { kind: 'other' };
-  const [key, index, panelKey, panelIndex] = path.slice(2);
-  if (ROSTER_SETTINGS.has(key ?? '')) return { kind: 'anyType' };
-  const inStage = place.stageId !== undefined && stage.id === place.stageId;
-  if (key === 'columnMapping') {
-    return {
-      kind: 'mapping',
-      atPlace: inStage && place.owner.kind === 'stage',
-      resourceId: stringOf(stage.dataSource),
-      column: mappedColumnOf(stage.columnMapping, index),
-    };
-  }
-  if (key === 'panels' && panelKey === 'columnMapping') {
-    const panels: unknown = stage.panels;
-    const panel: unknown =
-      Array.isArray(panels) && typeof index === 'number'
-        ? panels[index]
-        : undefined;
-    if (!isRecord(panel)) return { kind: 'other' };
-    const panelId = stringOf(panel.id);
-    return {
-      kind: 'mapping',
-      atPlace:
-        inStage &&
-        place.owner.kind === 'panel' &&
-        panelId !== undefined &&
-        panelId === place.owner.panelId,
-      resourceId: stringOf(panel.dataSource),
-      column: mappedColumnOf(panel.columnMapping, panelIndex),
-    };
-  }
-  return { kind: 'other' };
-};
-
-/**
- * The attributes of the node type `definition` that a use of Find attribute
- * finds, or would find if the attribute were a Text attribute. Find attribute
- * looks only at Text attributes (`findAttributeCandidates`), so changing the
- * type of one of these can change what the use gives: a Text attribute that
- * becomes a Number attribute is no longer found, and an attribute that becomes Text
- * is found. The uses are those of the node type's definitions, its Label
- * among them (the starting Label searches for "name" and "label"), and every
- * stage, whose text and logic can be about a node of any type. A
- * search that is taken from an answer can find any Text attribute, so it
- * counts for every attribute.
- */
-const attributesFoundByFindAttribute = (
-  definition: NonNullable<
-    ProtocolBuilderProtocolContext['codebook']['node']
-  >[string],
-  stages: ProtocolBuilderProtocolContext['orderedStages'],
-): ReadonlySet<string> => {
-  const asText = Object.fromEntries(
-    Object.entries(definition.variables ?? {}).map(([id, variable]) => [
-      id,
-      { name: variable.name, type: 'text' },
-    ]),
-  );
-  const uses: FunctionUse[] = [
-    ...Object.values(definition.functions ?? {}),
-    ...stages.flatMap((stage) => Object.values(stage.functions ?? {})),
-  ];
-  const found = new Set<string>();
-  for (const use of uses) {
-    if (use.function !== 'findAttribute') continue;
-    const { search } = use;
-    const ids =
-      'value' in search
-        ? Object.keys(asText)
-        : findAttributeCandidates(search, asText);
-    for (const id of ids) found.add(id);
-  }
-  return found;
-};
-
-/**
- * Whether the researcher can change the type of the attribute `variableId`
- * of `subject` in the Type control of the row whose column `column` is
- * mapped to it, in the column mapping at `place` (design §16).
- *
- * The rule: an attribute's type can be changed there when the attribute is a
- * Text, Number, Boolean or Date attribute, is not encrypted, and nothing in
- * the protocol depends on its type. These uses do not depend on its type:
- * - the column mapping at `place`, which is checked against the new type
- *   (`columnCanBeStoredIn`);
- * - any other column mapping, of this stage or of another stage, that maps
- *   the same column of the same data file to the attribute, because the same
- *   values are checked against the same type;
- * - the card, sort and search settings of a roster stage, which accept an
- *   attribute of any type.
- *
- * Every other use depends on its type, wherever it is: a form that asks the
- * attribute, a prompt, skip logic, a filter, a sort order or layout, text
- * that shows the attribute, a validation rule of another attribute, and a
- * column mapping of a different column or data file. So does a use of Find
- * attribute that finds the attribute, or would find it if the attribute were
- * a Text attribute (`attributesFoundByFindAttribute`): the starting Label of
- * a node type finds every Text attribute whose name contains "name" or
- * "label".
- *
- * Changing the type replaces the attribute's input control, options and
- * validation rules (`useSetColumnAttributeType`), which take effect only
- * where a form asks the attribute, and no form does.
- *
- * The rule is read from the protocol, never from what was done while the
- * editor was open. An attribute created for a column by the 8→9 migration, or
- * by "Create a new attribute" in an earlier edit, offers the Type control
- * every time the stage is opened, for as long as nothing else depends on its
- * type. The protocol is read as it is stored, with the codebook changes that
- * the stage editor has not saved yet, so a use that the researcher adds to
- * the stage counts once the stage is saved.
- */
-export const columnAttributeTypeCanChange = (
-  protocol: Pick<ProtocolBuilderProtocolContext, 'codebook' | 'orderedStages'>,
-  subject: CodebookSubject,
-  place: ColumnMappingPlace,
-): ((variableId: string, column: string) => boolean) => {
-  const { codebook, orderedStages: stages } = protocol;
-  // Attribute ids are unique across the codebook's entity types, so a use is
-  // told apart by its id alone, even where its entity could not be resolved.
-  const blocked = new Set<string>();
-  // For each attribute, the data files and columns that other column
-  // mappings map to it, as `JSON.stringify([resourceId, column])`.
-  const mappedFrom = new Map<string, Set<string>>();
-  for (const { path, variableId } of collectEntityAttributeReferences({
-    codebook,
-    stages,
-  })) {
-    const use = attributeUseAt(stages, path, place);
-    if (use.kind === 'anyType') continue;
-    if (use.kind === 'mapping') {
-      if (use.atPlace) continue;
-      if (use.resourceId === undefined || use.column === undefined) {
-        blocked.add(variableId);
-        continue;
-      }
-      const from = mappedFrom.get(variableId) ?? new Set<string>();
-      from.add(JSON.stringify([use.resourceId, use.column]));
-      mappedFrom.set(variableId, from);
-      continue;
-    }
-    blocked.add(variableId);
-  }
-  const definition =
-    subject.entity === 'ego'
-      ? codebook.ego
-      : codebook[subject.entity]?.[subject.type];
-  if (subject.entity === 'node') {
-    const node = codebook.node?.[subject.type];
-    if (node !== undefined) {
-      for (const id of attributesFoundByFindAttribute(node, stages)) {
-        blocked.add(id);
-      }
-    }
-  }
-  const variables = definition?.variables ?? {};
-  return (variableId, column) => {
-    const variable = Object.hasOwn(variables, variableId)
-      ? variables[variableId]
-      : undefined;
-    if (
-      variable === undefined ||
-      !isColumnAttributeType(variable.type) ||
-      variable.encrypted === true ||
-      blocked.has(variableId)
-    ) {
-      return false;
-    }
-    const others = mappedFrom.get(variableId);
-    if (others === undefined) return true;
-    if (place.resourceId === undefined) return false;
-    const here = JSON.stringify([place.resourceId, column]);
-    return [...others].every((from) => from === here);
-  };
-};
-
-/**
- * `columnAttributeTypeCanChange` for the column mapping `owner` of the stage
- * being edited, which maps the columns of `resourceId`. Outside a stage
- * editor, every column mapping is another one. Give `owner` a stable
- * identity, as the answer is worked out again when it changes.
- */
-export function useColumnAttributeTypeCanChange(
-  subject: CodebookSubject | undefined,
-  owner: ColumnMappingOwner,
-  resourceId: string | undefined,
-): (variableId: string, column: string) => boolean {
-  const protocolContext = useProtocolContext();
-  const stageId = useContext(StageEditorFormContext)?.identity.id;
-  return useMemo(
-    () =>
-      subject === undefined
-        ? () => false
-        : columnAttributeTypeCanChange(protocolContext, subject, {
-            stageId,
-            owner,
-            resourceId,
-          }),
-    [protocolContext, stageId, subject, owner, resourceId],
-  );
-}
 
 /**
  * The properties of an attribute of `type` for `column`. A date is stored at
@@ -854,75 +566,25 @@ export type ColumnAttributeOutcome =
   | Readonly<{ status: 'refused'; message: string }>;
 
 /**
- * Creates an attribute, named after a column's heading unless another name is
- * given, of the type inferred
- * from the column's values, for a column to be stored in. Kept with the
- * stage's draft, as every codebook change made in a stage editor is.
+ * Creates an attribute of a type for a column to be stored in, named after the
+ * column's heading unless another name is given. Kept with the stage's draft,
+ * as every codebook change made in a stage editor is.
  */
 export function useCreateColumnAttribute(
   subject: CodebookSubject | undefined,
-): (column: DataFileColumn, name?: string) => Promise<ColumnAttributeOutcome> {
+): (
+  column: DataFileColumn,
+  type: ColumnAttributeType,
+  name?: string,
+) => Promise<ColumnAttributeOutcome> {
   const create = useCreateCodebookVariable(subject);
   return useCallback(
-    async (column, name = column.heading) => {
-      const outcome = await create({
-        name,
-        ...attributeShape(column.inferredType.type, column),
-      });
+    async (column, type, name = column.heading) => {
+      const outcome = await create({ name, ...attributeShape(type, column) });
       return outcome.status === 'created'
         ? { status: 'done', variableId: outcome.variableId }
         : outcome;
     },
     [create],
-  );
-}
-
-/**
- * Changes the type of an attribute that a column is mapped to and that
- * nothing else in the protocol depends on (`columnAttributeTypeCanChange`). Its
- * properties that belong to a type (its input control and the control's
- * settings, its options and its rules) are replaced, as they are when the
- * attribute is created for the column: they take effect only where a form
- * asks the attribute, and no form does.
- */
-export function useSetColumnAttributeType(
-  subject: CodebookSubject | undefined,
-): (
-  variableId: string,
-  type: ColumnAttributeType,
-  column: DataFileColumn,
-) => Promise<ColumnAttributeOutcome> {
-  const write = useCodebookSectionWrite();
-  const intl = useAppIntl();
-  const protocolContext = useProtocolContext();
-  return useCallback(
-    async (variableId, type, column) => {
-      if (subject === undefined) {
-        return {
-          status: 'refused',
-          message: intl.formatMessage(createVariableRefused),
-        };
-      }
-      const outcome = await write(subject, (authoritativeDocument) =>
-        documentWithUpdatedVariable({
-          subject,
-          authoritativeDocument,
-          layouts: protocolContext.codebook.layouts,
-          variableId,
-          draft: attributeShape(type, column),
-          replaceProperties: [
-            'type',
-            'component',
-            'parameters',
-            'options',
-            'validation',
-          ],
-        }),
-      );
-      return outcome.status === 'applied'
-        ? { status: 'done', variableId }
-        : { status: 'refused', message: outcome.message };
-    },
-    [intl, protocolContext, subject, write],
   );
 }

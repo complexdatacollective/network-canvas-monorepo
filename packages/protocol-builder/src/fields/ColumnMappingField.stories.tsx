@@ -8,7 +8,6 @@ import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import type { CodebookSubject } from '../protocol-context.ts';
 import type { DataFileColumn } from '../resources/types.ts';
-import type { ColumnMappingOwner } from '../sections/data-file-columns/useColumnMapping.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
 import {
@@ -104,10 +103,6 @@ const WITH_OPTION_COLUMNS: readonly DataFileColumn[] = [
 /** Where the story's form keeps the mapping. */
 const MAPPING_FIELD = 'storyColumnMapping';
 
-/** The roster stage's own mapping, of the fixture's roster file. */
-const STAGE_MAPPING: ColumnMappingOwner = { kind: 'stage' };
-const ROSTER_FILE = 'roster_data';
-
 function Mapping({
   initialValue,
   readOnly = false,
@@ -124,8 +119,6 @@ function Mapping({
       label="Data file columns"
       columns={columns}
       subject={PERSON}
-      resourceId={ROSTER_FILE}
-      owner={STAGE_MAPPING}
       readOnly={readOnly}
       initialValue={initialValue}
     />
@@ -140,7 +133,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Maps each column of a data file, in the order of the file, to an attribute of the node type that the nodes made from the file belong to. A column can be stored in an existing attribute, in a new attribute named after its heading, or in none: a column that is not mapped is not included in the nodes. A row whose column the file no longer has is marked and can be removed.',
+          'Maps each column of a data file, in the order of the file, to an attribute of the node type that the nodes made from the file belong to. A column can be stored in an existing attribute, in a new attribute named after its heading, or in none. The type of the column is chosen first, and decides which attributes are listed. A column that is not mapped is not included in the nodes. A row whose column the file no longer has is marked and can be removed.',
       },
     },
   },
@@ -178,7 +171,7 @@ const rowOf = async (canvasElement: HTMLElement, heading: string) => {
 
 /** What a row's attribute control shows: an attribute, or none. */
 const attributeOf = (row: HTMLElement) =>
-  within(row).getAllByRole('combobox')[0]?.textContent;
+  within(row).getAllByRole('combobox')[1]?.textContent;
 
 /**
  * One column stored in the attribute whose name matches its heading, and one
@@ -190,7 +183,7 @@ export const OneColumnMapped: Story = {
 
     await expect(attributeOf(await rowOf(canvasElement, 'name'))).toBe('name');
     await expect(attributeOf(await rowOf(canvasElement, 'age'))).toBe(
-      'Not mapped',
+      'Select a type first',
     );
     await expect(
       rowsOf(canvasElement).map(
@@ -247,16 +240,16 @@ export const ReadOnly: Story = {
     await awaitPassiveEffects();
 
     const row = await rowOf(canvasElement, 'name');
-    const [attribute] = within(row).getAllByRole('combobox');
+    const [, attribute] = within(row).getAllByRole('combobox');
     await expect(attribute).toHaveAttribute('aria-disabled', 'true');
   },
 };
 
 /**
- * A column of words mapped to a number attribute: its row says that the
- * values cannot be stored, and why. In its list, the attributes that cannot
- * store the column's values are listed under "Not available here", and
- * choosing one shows the reason, while a text attribute can be chosen.
+ * A column of words mapped to a number attribute: its row says that the values
+ * cannot be stored, and why. Its Type list has only the types that can store
+ * the values, and the type that it has now. In its attribute list, the number
+ * attributes are under "Not available here", and choosing one shows the reason.
  */
 export const AttributesThatCannotStoreTheValues: Story = {
   args: {
@@ -274,34 +267,34 @@ export const AttributesThatCannotStoreTheValues: Story = {
     await awaitPassiveEffects();
 
     const row = await rowOf(canvasElement, 'nickname');
-    const [attribute] = within(row).getAllByRole('combobox');
+    const [, attribute] = within(row).getAllByRole('combobox');
     if (attribute === undefined) throw new Error('The row has no list.');
     await expect(attribute).toHaveAccessibleDescription(
       expect.stringContaining('Some values in this column are not numbers.'),
     );
 
-    await userEvent.click(attribute);
     const list = within(document.body);
-    const flagged = await list.findByRole('option', { name: /^flagged/ });
-    await expect(flagged).toHaveAttribute('aria-disabled', 'true');
-    flagged.scrollIntoView({ block: 'nearest' });
-    await userEvent.click(flagged);
+    const { type } = await controlsOf(canvasElement, 'nickname');
+    await userEvent.click(type);
+    await list.findByRole('option', { name: 'Text' });
+    await expect(list.queryByRole('option', { name: 'Boolean' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(attribute);
+    const age = await list.findByRole('option', { name: /^age/ });
+    await expect(age).toHaveAttribute('aria-disabled', 'true');
+    age.scrollIntoView({ block: 'nearest' });
+    await userEvent.click(age);
     await waitFor(() =>
-      expect(flagged).toHaveAccessibleDescription(
-        expect.stringContaining(
-          'Some values in this column are not Boolean values (true or false).',
-        ),
+      expect(age).toHaveAccessibleDescription(
+        expect.stringContaining('Some values in this column are not numbers.'),
       ),
     );
-    // The words are not options of a categorical attribute either.
-    const contactType = list.getByRole('option', { name: /^contactType/ });
-    await expect(contactType).toHaveAttribute('aria-disabled', 'true');
-    const composer = list.getByRole('option', { name: /^composerName/ });
-    await expect(composer).not.toHaveAttribute('aria-disabled', 'true');
-
-    const surface = flagged.closest<HTMLElement>(
-      '[data-attribute-picker-popup]',
-    );
+    // Attributes of other types are not listed.
+    await expect(
+      list.queryByRole('option', { name: /^composerName/ }),
+    ).toBeNull();
+    const surface = age.closest<HTMLElement>('[data-attribute-picker-popup]');
     if (surface === null) throw new Error('No popup around the list.');
 
     // An attribute that cannot be chosen is dimmed, but the reason under it
@@ -317,8 +310,8 @@ export const AttributesThatCannotStoreTheValues: Story = {
       }
       return opacity;
     };
-    const reason = within(flagged).getByText(
-      'Some values in this column are not Boolean values (true or false).',
+    const reason = within(age).getByText(
+      'Some values in this column are not numbers.',
     );
     await expect(opacityUpTo(reason)).toBe(1);
     await expect(
@@ -327,7 +320,7 @@ export const AttributesThatCannotStoreTheValues: Story = {
         getComputedStyle(surface).backgroundColor,
       ),
     ).toBeGreaterThanOrEqual(4.5);
-    const pill = within(flagged).getByText('flagged');
+    const pill = within(age).getByText('age', { exact: true });
     await expect(opacityUpTo(pill)).toBeLessThanOrEqual(0.5);
     await userEvent.keyboard('{Escape}');
   },
@@ -337,8 +330,7 @@ export const AttributesThatCannotStoreTheValues: Story = {
  * An attribute of the person type that nothing in the protocol uses, with a
  * name as long as `composerName`. Its name contains neither "name" nor
  * "label", so the starting Label does not look at it. `age` is used only by the roster stage that
- * the stories edit, so the type of either could be changed when a column is
- * mapped to it.
+ * the stories edit, and neither name is cut short.
  */
 const HOMETOWN_CITY = testVariableId('hometownCity');
 
@@ -383,17 +375,15 @@ const sectionOfWidth = (width: number) => ({
 /** The attribute control and the Type control of a row. */
 const controlsOf = async (canvasElement: HTMLElement, heading: string) => {
   const row = await rowOf(canvasElement, heading);
-  const attribute = within(row).getAllByRole('combobox')[0];
+  const attribute = within(row).getAllByRole('combobox')[1];
   if (attribute === undefined) throw new Error(`${heading} has no attribute.`);
-  const type = within(row).queryByRole('combobox', { name: /^Type/ });
+  const type = within(row).getByRole('combobox', { name: /^Type/ });
   return { attribute, type };
 };
 
 /**
  * Checks that the table fits its section, and that the names of the attributes
- * mapped to `age` and `nickname` are shown whole. The numbers in `age` can also
- * be stored as text, so it has a Type control, beside its attribute; the words
- * in `nickname` can only be stored as text, so its type is only named.
+ * mapped to `age` and `nickname` are shown whole, each beside its Type control.
  */
 const expectTableFits = async (canvasElement: HTMLElement) => {
   await awaitPassiveEffects();
@@ -415,13 +405,8 @@ const expectTableFits = async (canvasElement: HTMLElement) => {
     if (value === null) throw new Error('The attribute has no value.');
     await expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
     const attributeBox = attribute.getBoundingClientRect();
-    if (heading === 'nickname') {
-      await expect(type).toBeNull();
-      continue;
-    }
-    if (type === null) throw new Error(`${heading} has no Type control.`);
     const typeBox = type.getBoundingClientRect();
-    await expect(typeBox.left).toBeGreaterThanOrEqual(attributeBox.right);
+    await expect(attributeBox.left).toBeGreaterThanOrEqual(typeBox.right);
     await expect(typeBox.top).toBeLessThan(attributeBox.bottom);
   }
 };
@@ -448,7 +433,7 @@ export const FitsAWideSection: Story = {
  * one option, listed after its attribute as "contactType › In person". An
  * option that another column is stored in cannot be chosen, and neither can
  * the attribute itself while columns are stored in its options. A column of
- * names is not offered the options.
+ * names is not offered the Categorical type.
  */
 export const ColumnsMappedToOptions: Story = {
   args: {
@@ -470,18 +455,25 @@ export const ColumnsMappedToOptions: Story = {
     await awaitPassiveEffects();
 
     const mapped = await rowOf(canvasElement, 'met_in_person');
-    const [held] = within(mapped).getAllByRole('combobox');
+    const [, held] = within(mapped).getAllByRole('combobox');
     await expect(held).toHaveTextContent('contactType › In person');
     await expect(attributeOf(await rowOf(canvasElement, 'called'))).toBe(
-      'Not mapped',
+      'Select a type first',
     );
 
-    const [attribute] = within(
+    const [, attribute] = within(
       await rowOf(canvasElement, 'called'),
     ).getAllByRole('combobox');
     if (attribute === undefined) throw new Error('The row has no list.');
-    await userEvent.click(attribute);
     const list = within(document.body);
+    // The type is chosen first; the attributes of that type are then listed.
+    const { type } = await controlsOf(canvasElement, 'called');
+    await userEvent.click(type);
+    await userEvent.click(
+      await list.findByRole('option', { name: 'Categorical' }),
+    );
+    await waitFor(() => expect(attribute).toHaveTextContent('Not mapped'));
+    await userEvent.click(attribute);
     const used = 'The “met_in_person” column already uses this attribute.';
     const inPerson = await list.findByRole('option', {
       name: /^contactType › In person/,
@@ -504,21 +496,19 @@ export const ColumnsMappedToOptions: Story = {
         'contactType › Phone or video call',
       ),
     );
-    const [chosen] = within(await rowOf(canvasElement, 'called')).getAllByRole(
-      'combobox',
-    );
+    const [, chosen] = within(
+      await rowOf(canvasElement, 'called'),
+    ).getAllByRole('combobox');
     await expect(chosen).toHaveTextContent('contactType › Phone or video call');
 
-    // A column of names cannot be stored in an option.
-    const [names] = within(await rowOf(canvasElement, 'name')).getAllByRole(
-      'combobox',
-    );
-    if (names === undefined) throw new Error('The row has no list.');
-    await userEvent.click(names);
-    await list.findByRole('option', { name: /^contactType/ });
+    // A column of names cannot be stored in an option, so its types do not
+    // include Categorical.
+    const names = await controlsOf(canvasElement, 'name');
+    await userEvent.click(names.type);
+    await list.findByRole('option', { name: 'Text' });
     await expect(
-      list.queryAllByRole('option', { name: /^contactType ›/ }),
-    ).toEqual([]);
+      list.queryByRole('option', { name: 'Categorical' }),
+    ).toBeNull();
     await userEvent.keyboard('{Escape}');
   },
 };
@@ -555,7 +545,7 @@ export const TheWholeAttributeFromTheFirstOptionColumn: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
 
-    const [attribute] = within(
+    const [, attribute] = within(
       await rowOf(canvasElement, 'blank'),
     ).getAllByRole('combobox');
     if (attribute === undefined) throw new Error('The row has no list.');
@@ -565,9 +555,12 @@ export const TheWholeAttributeFromTheFirstOptionColumn: Story = {
       name: /^contactType(?! ›)/,
     });
     await expect(whole).toHaveAttribute('aria-disabled', 'true');
-    await expect(whole).toHaveAccessibleDescription(
-      'Already used by the called column',
-    );
+    await userEvent.click(whole);
+    await expect(
+      await within(whole).findByText(
+        'The “called” column already uses this attribute.',
+      ),
+    ).toBeVisible();
     await userEvent.keyboard('{Escape}');
   },
 };
@@ -593,12 +586,14 @@ export const AnOptionColumnThatIsNotTrueOrFalse: Story = {
     await awaitPassiveEffects();
 
     const row = await rowOf(canvasElement, 'nickname');
-    const [attribute] = within(row).getAllByRole('combobox');
+    const [, attribute] = within(row).getAllByRole('combobox');
     await expect(attribute).toHaveTextContent(
       'contactType › Phone or video call',
     );
     await expect(attribute).toHaveAccessibleDescription(
-      'Some values in this column are not Boolean values (true or false).',
+      expect.stringContaining(
+        'Some values in this column are not Boolean values (true or false).',
+      ),
     );
   },
 };

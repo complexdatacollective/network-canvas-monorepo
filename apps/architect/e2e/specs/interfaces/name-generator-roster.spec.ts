@@ -64,12 +64,20 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
   // The "Data file columns" field of the same section maps each column of the
   // file to an attribute of the stage's node type. The new type has no
   // attributes, so nothing is matched by name: two columns get new attributes
-  // named after their headings, whose type is inferred from the column's
-  // values, and the third is left unmapped.
+  // named after their headings, of the type chosen for each, and the third is left unmapped.
   const columns = architectPage.getByRole('region', {
     name: 'Roster configuration',
   });
-  for (const heading of ['name', 'age']) {
+  for (const [heading, type] of [
+    ['name', 'Text'],
+    ['age', 'Number'],
+  ] as const) {
+    // The type comes first: the attribute list has only attributes of that
+    // type, and creates one of that type.
+    await columns.getByRole('combobox', { name: `Type ${heading}` }).click();
+    await architectPage
+      .getByRole('option', { name: type, exact: true })
+      .click();
     await columns
       .getByRole('combobox', { name: `Attribute ${heading}` })
       .click();
@@ -82,20 +90,9 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
       columns.getByRole('combobox', { name: `Attribute ${heading}` }),
     ).toHaveText(heading);
   }
-  // A new attribute offers a Type control while nothing else depends on its
-  // type. The starting Label finds a Text attribute whose name contains
-  // "name", so the "name" column's attribute offers none, once the "age"
-  // column's shows that the controls are drawn, and keeps the type inferred
-  // for it (Text, read from the saved codebook below).
-  await expect(columns.getByRole('combobox', { name: 'Type age' })).toHaveText(
-    'Number',
-  );
-  await expect(
-    columns.getByRole('combobox', { name: 'Type name' }),
-  ).toHaveCount(0);
   await expect(
     columns.getByRole('combobox', { name: 'Attribute nickname' }),
-  ).toHaveText('Not mapped');
+  ).toHaveText('Select a type first');
 
   // The same shared `prompts` list as the other two name generators —
   // accessible name "Prompt text", see name-generator.spec.ts.
