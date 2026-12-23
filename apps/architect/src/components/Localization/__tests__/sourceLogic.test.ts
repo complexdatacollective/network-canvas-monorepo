@@ -126,6 +126,15 @@ describe('isUnwrittenLogic', () => {
     expect(isUnwrittenLogic(started, true)).toBe(true);
   });
 
+  it('does not read a blank line between fields as words', () => {
+    expect(
+      isUnwrittenLogic(
+        `![](field:age)\n\n&nbsp;\n\n{${IS_YOU}, select, true {![](field:job)} other {}}`,
+        true,
+      ),
+    ).toBe(true);
+  });
+
   it('reads a form with words in a logic block, or around it, as a translation', () => {
     expect(
       isUnwrittenLogic(
