@@ -196,7 +196,7 @@ test.describe('the translation table, for text that differs between languages', 
     ).toHaveCount(0);
     // A click on the mood field selects it, and the new field goes after it.
     await editor.locator('[data-field-question]').last().click();
-    await chooseFromInsertMenu(text, /^Field/);
+    await chooseFromInsertMenu(text, /^Form Field/);
     // Only the form's own fields, by their attributes, in the list that opens
     // with the settings of the new field.
     const settings = page.getByRole('dialog', { name: 'Field settings' });

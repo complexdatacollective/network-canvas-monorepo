@@ -127,7 +127,7 @@ export class TextAttributes {
 
   /** Inserts inline logic at the caret, from the Insert menu. */
   async insertLogic(label: string): Promise<void> {
-    await chooseFromInsertMenu(this.field(label), /^Logic Changes/);
+    await chooseFromInsertMenu(this.field(label), /^Logic Change/);
   }
 
   /** The popover that sets up inline logic. */

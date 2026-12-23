@@ -14,7 +14,7 @@
 
 The form is one rich text document. Participants read it from top to bottom, and each question in it is a **field**: a block that shows the question, its hint and its input control as participants will see them.
 
-To add a field, place the cursor where it should go, choose **Insert** in the toolbar, and then choose **Field**. You can also type `/` to open the same menu at the cursor, or press Ctrl+Shift+F (⌘+Shift+F on a Mac). The settings of the new field open, with a list of attributes. Choose the attribute to which the answers are saved. To create a new attribute, type its name in the search box, choose **Create “…”**, and then choose the type of answer that it records. The other settings of the field are then shown. Press Escape to close them, type the question in the field, and add a hint below it if participants need more guidance.
+To add a field, place the cursor where it should go, choose **Insert** in the toolbar, and then choose **Form Field**. You can also type `/` to open the same menu at the cursor, or press Ctrl+Shift+F (⌘+Shift+F on a Mac). The settings of the new field open, with a list of attributes. Choose the attribute to which the answers are saved. To create a new attribute, type its name in the search box, choose **Create “…”**, and then choose the type of answer that it records. The other settings of the field are then shown. Press Escape to close them, type the question in the field, and add a hint below it if participants need more guidance.
 
 Every form must contain at least one field.
 

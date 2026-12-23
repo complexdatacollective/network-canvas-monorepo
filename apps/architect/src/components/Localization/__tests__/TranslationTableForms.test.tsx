@@ -406,7 +406,7 @@ describe('editing the text of a form in the translation table', () => {
     const { store, user } = renderTable();
     const editor = await openFormText(user, 'Spanish');
 
-    await chooseFromInsertMenu(user, editor, /^Field/);
+    await chooseFromInsertMenu(user, editor, /^Form Field/);
 
     // The settings of the new field open in a popover, with the list open.
     const settings = await screen.findByRole('dialog', {

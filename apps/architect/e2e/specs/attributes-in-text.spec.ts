@@ -511,7 +511,7 @@ test.describe('a dynamic attribute', () => {
 
     // Its value is one line, here only inline logic on the mood.
     await dialog.getByRole('textbox', { name: 'Value' }).click();
-    await chooseFromInsertMenu(dialog, /^Logic Changes/);
+    await chooseFromInsertMenu(dialog, /^Logic Change/);
     const logic = attributes.logicPopover();
     await expect(logic).toBeVisible();
     await attributes.chooseLogic(logic, EACH_ANSWER);
