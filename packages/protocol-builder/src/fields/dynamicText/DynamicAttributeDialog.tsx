@@ -38,6 +38,7 @@ import { nodeLabelNameMessages } from '../../codebook/components/DynamicAttribut
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
 import { codebookDefinitionProblems } from '../../localization/dynamicAttributeProblems.ts';
 import {
+  dynamicAttributeAsSaved,
   type DynamicAttributeDraft,
   useCodebookDynamicAttributes,
 } from '../../localization/useCodebookDynamicAttributes.ts';
@@ -72,6 +73,19 @@ const dynamicAttributeMessages = defineMessages({
     defaultMessage: 'Name',
     description:
       'Label of the field for the name of a dynamic attribute. The name is shown on the pill that stands for the dynamic attribute in a text editor.',
+  },
+  descriptionLabel: {
+    id: 'protocolBuilder.dynamicAttributeDialog.descriptionLabel',
+    defaultMessage: 'Description',
+    description:
+      'Label of the field for the description of a dynamic attribute, which may be left empty.',
+  },
+  descriptionHint: {
+    id: 'protocolBuilder.dynamicAttributeDialog.descriptionHint',
+    defaultMessage:
+      'Explain what this dynamic attribute shows. The description helps anyone who edits the protocol, and is shown under the name of the dynamic attribute. Participants never see it.',
+    description:
+      'Guidance under the field for the description of a dynamic attribute. The description is optional.',
   },
   valueLabel: {
     id: 'protocolBuilder.dynamicAttributeDialog.valueLabel',
@@ -172,6 +186,9 @@ export const dynamicAttributeOf = (
   if (!isRecord(stored)) return undefined;
   return {
     name: typeof stored.name === 'string' ? stored.name : '',
+    ...(typeof stored.description === 'string' && {
+      description: stored.description,
+    }),
     text: isRecord(stored.text)
       ? Object.fromEntries(
           Object.entries(stored.text).filter(
@@ -194,7 +211,7 @@ export const withDynamicAttribute = (
         ...entityDefinition,
         dynamicAttributes: {
           ...recordOf(entityDefinition.dynamicAttributes),
-          [id]: { name: draft.name, text: draft.text },
+          [id]: draft,
         },
       };
 
@@ -224,6 +241,7 @@ const editedPart = (entityDefinition: EntityDefinition, id: string) => {
   const dynamicAttribute = dynamicAttributeOf(entityDefinition, id);
   return {
     name: dynamicAttribute?.name ?? '',
+    description: dynamicAttribute?.description?.trim() ?? '',
     text: Object.fromEntries(
       Object.entries(dynamicAttribute?.text ?? {}).filter(
         ([, message]) => message !== '',
@@ -323,10 +341,11 @@ export const dynamicAttributeDraftIssues = (
     id === LABEL_DEFINITION_KEY
       ? undefined
       : dynamicAttributeNameIssue(subject, entityDefinition, id, draft.name);
-  const written = withDynamicAttribute(entityDefinition, id, {
-    name: normalizeCodebookName(draft.name),
-    text: draft.text,
-  });
+  const written = withDynamicAttribute(
+    entityDefinition,
+    id,
+    dynamicAttributeAsSaved(draft),
+  );
   const valueIssue = dynamicAttributeValueIssue(subject, written, id);
   return {
     name,
@@ -377,7 +396,7 @@ export type DynamicAttributeDialogProps = Readonly<{
 
 /**
  * The dialog that creates or changes a dynamic attribute of a node type, an
- * edge type or the participant: its name, and its value, which is one line
+ * edge type or the participant: its name, its description, and its value, which is one line
  * of rich text with attributes, functions and inline logic
  * (`CodebookTextField`).
  */
@@ -456,10 +475,7 @@ function DynamicAttributeDialogBody({
     try {
       const outcome = await onSubmit({
         entityDefinition: written,
-        dynamicAttribute: {
-          name: normalizeCodebookName(draft.name),
-          text: draft.text,
-        },
+        dynamicAttribute: dynamicAttributeAsSaved(draft),
         definitions: {
           conditions: recordOf(written.conditions),
           functions: recordOf(written.functions),
@@ -542,8 +558,9 @@ function DynamicAttributeDialogBody({
 }
 
 /**
- * The fields of a dynamic attribute: its name, and its value with guidance
- * on what a dynamic attribute is for. Used by the dialog and by the popover
+ * The fields of a dynamic attribute: its name, its description (a Label's is
+ * Network Canvas's own, so it has no field), and its value with guidance on
+ * what a dynamic attribute is for. Used by the dialog and by the popover
  * that a dynamic attribute's pill opens.
  */
 export function DynamicAttributeFields({
@@ -593,17 +610,32 @@ export function DynamicAttributeFields({
           disabled
         />
       ) : (
-        <UnconnectedField
-          name="dynamic-attribute-name"
-          label={intl.formatMessage(dynamicAttributeMessages.nameLabel)}
-          component={InputField}
-          value={draft.name}
-          onChange={(name) => onDraftChange({ ...draft, name: name ?? '' })}
-          required
-          disabled={disabled}
-          errors={nameError === undefined ? undefined : [nameError]}
-          showErrors
-        />
+        <>
+          <UnconnectedField
+            name="dynamic-attribute-name"
+            label={intl.formatMessage(dynamicAttributeMessages.nameLabel)}
+            component={InputField}
+            value={draft.name}
+            onChange={(name) => onDraftChange({ ...draft, name: name ?? '' })}
+            required
+            disabled={disabled}
+            errors={nameError === undefined ? undefined : [nameError]}
+            showErrors
+          />
+          <UnconnectedField
+            name="dynamic-attribute-description"
+            label={intl.formatMessage(
+              dynamicAttributeMessages.descriptionLabel,
+            )}
+            hint={intl.formatMessage(dynamicAttributeMessages.descriptionHint)}
+            component={InputField}
+            value={draft.description ?? ''}
+            onChange={(description) =>
+              onDraftChange({ ...draft, description: description ?? '' })
+            }
+            disabled={disabled}
+          />
+        </>
       )}
       <div className="mb-8">
         <p id={valueLabelId} className="mb-2 font-semibold">

@@ -502,6 +502,12 @@ export type DynamicValueStatus =
   | Readonly<{ status: 'available'; argument: DynamicValueArgument }>
   | Readonly<{ status: 'unavailable' | 'unknown'; problem: string }>;
 
+/**
+ * What a dynamic attribute of an entity type is called, and the researcher's
+ * note on what it is, where it has one.
+ */
+type NamedDefinition = Readonly<{ name: string; description?: string }>;
+
 export type DynamicValueSiteContext = Readonly<{
   roles: ReadonlySet<DynamicValueRole>;
   /**
@@ -555,7 +561,7 @@ export type DynamicValueSiteContext = Readonly<{
    */
   dynamicAttributesFor?: (
     role: DynamicValueRole,
-  ) => Readonly<Record<string, Readonly<{ name: string }>>> | undefined;
+  ) => Readonly<Record<string, NamedDefinition>> | undefined;
   /**
    * The codebook type of each role's entity (a node or an edge type's id),
    * or undefined where the role names none.
@@ -1218,16 +1224,27 @@ const variablesIn = (
   );
 };
 
-/** An entity type's dynamic attributes, read leniently: each with a name. */
-const namedDefinitionsIn = (
+/**
+ * An entity type's dynamic attributes, read leniently: each with a name, and
+ * its description where it has one.
+ */
+export const namedDefinitionsIn = (
   definition: unknown,
-): Readonly<Record<string, Readonly<{ name: string }>>> => {
+): Readonly<Record<string, NamedDefinition>> => {
   const dynamicAttributes = entryOf(definition, 'dynamicAttributes');
   if (!isRecord(dynamicAttributes)) return {};
   return Object.fromEntries(
     Object.entries(dynamicAttributes).flatMap(([id, dynamicAttribute]) => {
       const name = entryOf(dynamicAttribute, 'name');
-      return typeof name === 'string' ? [[id, { name }]] : [];
+      const description = entryOf(dynamicAttribute, 'description');
+      return typeof name === 'string'
+        ? [
+            [
+              id,
+              { name, ...(typeof description === 'string' && { description }) },
+            ],
+          ]
+        : [];
     }),
   );
 };

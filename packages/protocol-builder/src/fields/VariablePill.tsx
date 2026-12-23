@@ -86,6 +86,14 @@ export type VariablePillProps = Readonly<{
   lang?: string;
   /** The direction of the name; by default, its own (`auto`). */
   dir?: 'ltr' | 'rtl' | 'auto';
+  /**
+   * What the attribute is, on a line of its own under the pill: what a
+   * function does, or the researcher's description of a dynamic attribute.
+   * Not drawn for an `inline` pill, whose line of text has no room for it.
+   */
+  description?: string | undefined;
+  /** The id of the description, for a control that is described by it. */
+  descriptionId?: string;
   className?: string;
 }>;
 
@@ -145,6 +153,21 @@ const ACCENT_CLASSES = {
   dynamic: '[--variable-pill-accent:oklch(var(--navy-taupe))]',
   function: '[--variable-pill-accent:oklch(var(--sea-serpent))]',
 } as const satisfies Record<VariablePillKind, string>;
+
+/**
+ * The border and glow of a dynamic attribute: one gradient that turns slowly
+ * around the pill, drawn by the root as its border and, blurred, by a
+ * pseudo-element as the light around it. The gradient is a custom property of
+ * the root, which alone is animated: the pseudo-element inherits it with the
+ * angle filled in, so that the two always turn together. `isolate` keeps the
+ * glow behind the pill's surface and in front of what the pill sits on. With
+ * reduced motion the gradient stands still.
+ */
+const DYNAMIC_GLOW_CLASS = cx(
+  '[--variable-pill-gradient:conic-gradient(from_var(--text-glow-angle)_in_oklab,oklch(var(--purple-pizazz)),oklch(var(--cerulean-blue)),oklch(var(--sea-serpent)),oklch(var(--neon-coral)),oklch(var(--purple-pizazz)))]',
+  'animate-text-glow relative isolate bg-(image:--variable-pill-gradient) [animation-duration:10s]',
+  "before:pointer-events-none before:absolute before:-z-1 before:rounded-[inherit] before:bg-(image:--variable-pill-gradient) before:content-[''] print:before:hidden",
+);
 
 const NEUTRAL_ACCENT_CLASS = '[--variable-pill-accent:oklch(var(--charcoal))]';
 const MISSING_ACCENT_CLASS = '[--variable-pill-accent:var(--destructive)]';
@@ -244,6 +267,7 @@ export const variablePillClassNames = ({
   fill?: boolean;
 }): VariablePillClassNames => {
   const inline = size === 'inline';
+  const glows = kind === 'dynamic' && !missing && !dashed;
   let accent: string = NEUTRAL_ACCENT_CLASS;
   if (missing) accent = MISSING_ACCENT_CLASS;
   else if (kind !== undefined) accent = ACCENT_CLASSES[kind];
@@ -259,6 +283,11 @@ export const variablePillClassNames = ({
         ? 'border-2 border-dashed border-current/30'
         : 'bg-(--variable-pill-accent)',
       !dashed && !inline && 'effect-shadow-sm',
+      glows && DYNAMIC_GLOW_CLASS,
+      glows &&
+        (inline || size === 'sm'
+          ? 'before:-inset-px before:opacity-35 before:blur-[3px]'
+          : 'before:-inset-0.5 before:opacity-40 before:blur-sm'),
       size === 'lg' && 'h-12 p-0.5 text-base',
       size === 'md' && 'h-9 p-0.5 text-base',
       size === 'sm' && 'h-6.5 p-px align-middle text-sm',
@@ -369,14 +398,49 @@ export function VariablePillBody({
   );
 }
 
+/**
+ * What an attribute is, under its pill (`description`): for `VariablePill`,
+ * and for a list or a control that draws the pill and this line itself.
+ */
+export function VariablePillDescription({
+  children,
+  className,
+  ...props
+}: Readonly<{
+  'children': string;
+  'id'?: string | undefined;
+  'aria-hidden'?: boolean;
+  'className'?: string;
+}>) {
+  return (
+    <span
+      {...props}
+      dir="auto"
+      className={cx(
+        'text-match-parent min-w-0 ps-1 text-xs wrap-anywhere text-current/70',
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 /** One attribute, drawn with React. */
 export function VariablePill(props: VariablePillProps) {
-  const { name, describeKind = false, lang, dir = 'auto' } = props;
+  const {
+    name,
+    describeKind = false,
+    lang,
+    dir = 'auto',
+    description,
+    descriptionId,
+  } = props;
   const classes = variablePillClassNames(props);
   const kindDescription = describeKind
     ? variablePillKindDescription(props)
     : undefined;
-  return (
+  const pill = (
     <data className={classes.root} {...rootAttributes(props)}>
       <VariablePillBody {...props}>
         {/* oxlint-disable-next-line direction/typed-text-matches-parent -- the name class from `variablePillClassNames` contains `text-match-parent` */}
@@ -390,6 +454,15 @@ export function VariablePill(props: VariablePillProps) {
         </span>
       )}
     </data>
+  );
+  if (description === undefined || props.size === 'inline') return pill;
+  return (
+    <span className="inline-flex max-w-full min-w-0 flex-col items-start gap-1">
+      {pill}
+      <VariablePillDescription id={descriptionId}>
+        {description}
+      </VariablePillDescription>
+    </span>
   );
 }
 
@@ -513,12 +586,12 @@ export const variablePillFrameSpec = (
  * `sm` sits in a line of `text-sm` (the attribute picker's create row, the
  * group headings of the input control list); `lg` stands beside a name and a
  * one-line description (the type step of a new attribute). The icon is 0.6 of
- * the square at both sizes.
+ * the circle at both sizes.
  */
 type VariableKindMarkSize = 'sm' | 'lg';
 
 const kindMarkVariants = cva({
-  base: 'inline-flex shrink-0 items-center justify-center rounded-sm bg-(--variable-pill-accent)',
+  base: 'inline-flex shrink-0 items-center justify-center rounded-full bg-(--variable-pill-accent)',
   variants: {
     size: {
       sm: 'size-5',
@@ -540,7 +613,7 @@ const kindMarkIconVariants = cva({
 });
 
 /**
- * The accent square with a kind's mark, where a whole pill would be too much:
+ * The accent circle with a kind's mark, where a whole pill would be too much:
  * the attribute picker's create row names the type that a new attribute will
  * have with it, and the type step of a new attribute marks each type with it.
  * Decorative: whoever renders it says the kind in words.

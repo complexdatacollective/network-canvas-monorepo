@@ -67,12 +67,15 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * A dynamic attribute of a codebook entity type, other than a node type's
- * Label: its name, which its pill shows, and its text. Its name is unique
- * among the names of its entity type's attributes and dynamic attributes
- * (`CodebookSchema`).
+ * Label: its name, which its pill shows, an optional note on what it is,
+ * shown under the pill to those who edit the protocol, and its text. Its name
+ * is unique among the names of its entity type's attributes and dynamic
+ * attributes (`CodebookSchema`). Like the name, the description is never
+ * shown to a participant, so it is one plain string that is not translated.
  */
 export const CodebookDynamicAttributeSchema = z.strictObject({
   name: CodebookNameSchema,
+  description: z.string().regex(/\S/u).optional(),
   text: CodebookTextSchema,
 });
 

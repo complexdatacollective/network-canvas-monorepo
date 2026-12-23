@@ -200,7 +200,7 @@ describe('the codebook’s editors', () => {
     const person = lists.find((list) => within(list).queryByText('Short name'));
     expect(person).toBeDefined();
     const [first] = within(person as HTMLElement).getAllByRole('listitem');
-    expect(first).toHaveTextContent(/^label$/);
+    expect(first).toHaveTextContent(/^labelText shown on the node$/);
   });
 
   it('opens the participant’s dynamic attributes for editing', async () => {

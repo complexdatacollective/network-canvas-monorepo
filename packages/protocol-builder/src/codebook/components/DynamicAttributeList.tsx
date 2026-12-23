@@ -1,5 +1,5 @@
 import { Pencil } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -18,7 +18,10 @@ const messages = defineMessages({
   },
 });
 
-/** The name of the dynamic attribute that every node type has: its Label. */
+/**
+ * The name and the description of the dynamic attribute that every node type
+ * has: its Label.
+ */
 export const nodeLabelNameMessages = defineMessages({
   labelName: {
     id: 'protocolBuilder.codebookEntity.labelName',
@@ -26,13 +29,23 @@ export const nodeLabelNameMessages = defineMessages({
     description:
       'The name of the dynamic attribute that every node type has, which labels each node: in the list of a node type’s dynamic attributes on its card, in the node type editor, and in the dialog that edits it. Written in lowercase, like the names that researchers give to dynamic attributes.',
   },
+  labelDescription: {
+    id: 'protocolBuilder.entityGroups.labelDescription',
+    defaultMessage: 'Text shown on the node',
+    description:
+      'Second line of the label entry, the first of a node’s dynamic attributes, in the codebook, in the node type editor, in the printable protocol summary, and in the list of what can be inserted into text. The label is the text shown on the node during the interview.',
+  },
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** One of an entity type's dynamic attributes other than a Label. */
-type DynamicAttributeEntry = Readonly<{ id: string; name: string }>;
+type DynamicAttributeEntry = Readonly<{
+  id: string;
+  name: string;
+  description?: string;
+}>;
 
 /**
  * An entity type's dynamic attributes other than a Label, by name, read
@@ -49,7 +62,15 @@ export const dynamicAttributeEntries = (
   return Object.entries(isRecord(dynamicAttributes) ? dynamicAttributes : {})
     .flatMap(([id, dynamicAttribute]) =>
       isRecord(dynamicAttribute) && typeof dynamicAttribute.name === 'string'
-        ? [{ id, name: dynamicAttribute.name }]
+        ? [
+            {
+              id,
+              name: dynamicAttribute.name,
+              ...(typeof dynamicAttribute.description === 'string' && {
+                description: dynamicAttribute.description,
+              }),
+            },
+          ]
         : [],
     )
     .toSorted((first, second) => first.name.localeCompare(second.name, locale));
@@ -119,12 +140,15 @@ const barClassName =
  */
 function Row({
   ariaLabel,
+  descriptionId,
   onEdit,
   disabled,
   children,
 }: Readonly<{
   /** The button's name for a screen reader, in English. */
   ariaLabel: string;
+  /** The id of the description in the row, which the button's name omits. */
+  descriptionId: string | undefined;
   onEdit: (() => void) | undefined;
   disabled: boolean;
   children: ReactNode;
@@ -142,6 +166,7 @@ function Row({
       )}
       disabled={disabled}
       aria-label={ariaLabel}
+      aria-describedby={descriptionId}
       onClick={onEdit}
     >
       {children}
@@ -171,6 +196,7 @@ export default function DynamicAttributeList({
   disabled?: boolean;
 }>) {
   const intl = useAppIntl();
+  const listId = useId();
   if (!hasDynamicAttributeMatch(matches)) return null;
   return (
     <div>
@@ -186,6 +212,7 @@ export default function DynamicAttributeList({
           <li>
             <Row
               ariaLabel={`Edit the label of ${name}`}
+              descriptionId={`${listId}-label`}
               disabled={disabled}
               onEdit={
                 onEdit === undefined
@@ -199,6 +226,10 @@ export default function DynamicAttributeList({
                   kind="dynamic"
                   size="md"
                   lang={intl.locale}
+                  description={intl.formatMessage(
+                    nodeLabelNameMessages.labelDescription,
+                  )}
+                  descriptionId={`${listId}-label`}
                 />
               </span>
             </Row>
@@ -208,6 +239,11 @@ export default function DynamicAttributeList({
           <li key={dynamicAttribute.id}>
             <Row
               ariaLabel={`Edit dynamic attribute ${dynamicAttribute.name}`}
+              descriptionId={
+                dynamicAttribute.description === undefined
+                  ? undefined
+                  : `${listId}-${dynamicAttribute.id}`
+              }
               disabled={disabled}
               onEdit={
                 onEdit === undefined
@@ -220,6 +256,8 @@ export default function DynamicAttributeList({
                   name={dynamicAttribute.name}
                   kind="dynamic"
                   size="md"
+                  description={dynamicAttribute.description}
+                  descriptionId={`${listId}-${dynamicAttribute.id}`}
                 />
               </span>
             </Row>

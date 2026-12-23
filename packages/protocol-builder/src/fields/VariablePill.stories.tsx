@@ -110,17 +110,23 @@ export const Sizes: Story = {
 };
 
 /**
- * A dynamic attribute shows its values, in the navy of dynamic attributes,
- * ending in an ellipsis when they are long.
+ * A dynamic attribute shows its values, ending in an ellipsis when they are
+ * long. Its border is a gradient that turns slowly, with a glow of the same
+ * colours around it, at every size and in a line of text. The gradient stands
+ * still when reduced motion is on, and a dynamic attribute that is missing
+ * from the codebook has neither.
  */
 export const DynamicAttributes: Story = {
   render: () => (
-    <div className="flex flex-col items-start gap-2 p-4">
-      <VariablePill
-        name={dynamicAttributePillName(['their', 'her', 'his'])}
-        kind="dynamic"
-        size="md"
-      />
+    <div className="flex flex-col items-start gap-4 p-4">
+      {(['lg', 'md', 'sm'] as const).map((size) => (
+        <VariablePill
+          key={size}
+          name={dynamicAttributePillName(['their', 'her', 'his'])}
+          kind="dynamic"
+          size={size}
+        />
+      ))}
       <VariablePill
         name={dynamicAttributePillName([
           'partner',
@@ -131,8 +137,26 @@ export const DynamicAttributes: Story = {
         kind="dynamic"
         size="md"
       />
+      <Paragraph>
+        How often do you see{' '}
+        <VariablePill name="Preferred name" kind="dynamic" size="inline" />{' '}
+        outside of work?
+      </Paragraph>
+      <VariablePill name="Preferred name" kind="dynamic" size="md" missing />
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    const pills = [...canvasElement.querySelectorAll('data')];
+    await expect(pills).toHaveLength(6);
+    for (const pill of pills) {
+      const missing = pill.hasAttribute('data-attribute-missing');
+      for (const pseudo of [null, '::before']) {
+        const { backgroundImage } = getComputedStyle(pill, pseudo);
+        if (missing) await expect(backgroundImage).toBe('none');
+        else await expect(backgroundImage).toContain('conic-gradient');
+      }
+    }
+  },
 };
 
 /**
@@ -168,6 +192,40 @@ export const NoLongerInTheCodebook: Story = {
     await expect(missing).not.toBe(getComputedStyle(neutral).backgroundColor);
     neutral.remove();
   },
+};
+
+/**
+ * A description under the pill: what a function does, or the researcher's
+ * description of a dynamic attribute. It wraps within the space that it is
+ * given, and a pill in a line of text never shows one.
+ */
+export const Descriptions: Story = {
+  render: () => (
+    <div className="flex w-80 flex-col items-start gap-4 p-4">
+      <VariablePill
+        name="Initials (attribute)"
+        kind="function"
+        size="md"
+        description="Shows the first letter of each word of the answer to an attribute. Words are separated by spaces."
+      />
+      <VariablePill
+        name="Preferred name"
+        kind="dynamic"
+        size="md"
+        description="The nickname, or the name where there is no nickname."
+      />
+      <VariablePill name="No description" kind="dynamic" size="md" />
+      <p>
+        In a line of text:{' '}
+        <VariablePill
+          name="Preferred name"
+          kind="dynamic"
+          size="inline"
+          description="Not shown here."
+        />
+      </p>
+    </div>
+  ),
 };
 
 /**

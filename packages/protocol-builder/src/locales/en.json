@@ -2231,6 +2231,14 @@
     "defaultMessage": "Create a dynamic attribute",
     "description": "Title of the dialog that creates a dynamic attribute: a value, such as a name or a short phrase, that the codebook defines for a node type, an edge type or the participant, and that can be shown in the text of any stage."
   },
+  "protocolBuilder.dynamicAttributeDialog.descriptionHint": {
+    "defaultMessage": "Explain what this dynamic attribute shows. The description helps anyone who edits the protocol, and is shown under the name of the dynamic attribute. Participants never see it.",
+    "description": "Guidance under the field for the description of a dynamic attribute. The description is optional."
+  },
+  "protocolBuilder.dynamicAttributeDialog.descriptionLabel": {
+    "defaultMessage": "Description",
+    "description": "Label of the field for the description of a dynamic attribute, which may be left empty."
+  },
   "protocolBuilder.dynamicAttributeDialog.editTitle": {
     "defaultMessage": "Edit this dynamic attribute",
     "description": "Title of the dialog that changes the name and the value of a dynamic attribute of a node type, an edge type or the participant."
@@ -2585,7 +2593,7 @@
   },
   "protocolBuilder.entityGroups.labelDescription": {
     "defaultMessage": "Text shown on the node",
-    "description": "Second line of the label entry, the first of a node’s dynamic attributes in the list of what can be inserted into text. The label is the text shown on the node during the interview."
+    "description": "Second line of the label entry, the first of a node’s dynamic attributes, in the codebook, in the node type editor, in the printable protocol summary, and in the list of what can be inserted into text. The label is the text shown on the node during the interview."
   },
   "protocolBuilder.entityGroups.labelDescriptionPlaced": {
     "defaultMessage": "Text shown on the node being placed",
@@ -3263,17 +3271,21 @@
     "defaultMessage": "Shows the answer to the first of the node’s Text attributes that has an answer and whose name contains the text to look for. When the text to look for is a regular expression, the attribute’s name must match the regular expression instead. Attributes whose whole name is the text to look for, or whose whole name matches the regular expression, are tried first. The other attributes are tried after them. Within each of these two groups, attributes are tried in the order in which the codebook lists them.",
     "description": "Explains the function Find attribute above its parameters. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation. A regular expression is a pattern of text written in a standard notation. The codebook is where the protocol defines its node types and their attributes."
   },
+  "protocolBuilder.functions.findAttributeSummary": {
+    "defaultMessage": "Finds a Text attribute of the node by its name, and shows its answer.",
+    "description": "Says what the function Find attribute does, under its name in lists of attributes and functions. The function looks for an attribute whose name contains certain text, such as “name”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation."
+  },
   "protocolBuilder.functions.findValue": {
     "defaultMessage": "Find a value…",
     "description": "Placeholder in the search box at the top of the list of values for a parameter of a function: attributes, dynamic attributes and other functions."
   },
   "protocolBuilder.functions.firstLettersDescription": {
     "defaultMessage": "Shows the first letters of the answer to an attribute.",
-    "description": "Explains the function First letters above its parameters."
+    "description": "Explains the function First letters above its parameters, and under its name in lists of attributes and functions."
   },
   "protocolBuilder.functions.initialsDescription": {
     "defaultMessage": "Shows the first letter of each word of the answer to an attribute. Words are separated by spaces.",
-    "description": "Explains the function Initials above its parameters. A word is any part of the answer between spaces, so an answer written without spaces, as Chinese and Japanese names usually are, gives only its first character."
+    "description": "Explains the function Initials above its parameters, and under its name in lists of attributes and functions. A word is any part of the answer between spaces, so an answer written without spaces, as Chinese and Japanese names usually are, gives only its first character."
   },
   "protocolBuilder.functions.languagesNote": {
     "defaultMessage": "The parameters are the same in every language.",
@@ -3315,6 +3327,10 @@
     "defaultMessage": "The node’s position among the {nodeType} nodes, in the order in which they were added: 1, 2, 3 and so on. When a node is deleted, the nodes after it are numbered again.",
     "description": "Explains the function Node number above its parameters. nodeType is the name of the node type, such as “Person”."
   },
+  "protocolBuilder.functions.nodeNumberSummary": {
+    "defaultMessage": "Shows the node’s position in the order in which the nodes of its type were added.",
+    "description": "Says what the function Node number does, under its name in lists of attributes and functions. The first node that was added is 1, the second is 2, and so on."
+  },
   "protocolBuilder.functions.nodeTypePlaceholder": {
     "defaultMessage": "Choose a node type",
     "description": "Shown in the node type control of the function Number of nodes before the researcher has chosen the node type whose nodes it counts."
@@ -3329,7 +3345,7 @@
   },
   "protocolBuilder.functions.numberOfNodesDescription": {
     "defaultMessage": "How many nodes of the chosen type the network contains.",
-    "description": "Explains the function Number of nodes above its parameters."
+    "description": "Explains the function Number of nodes above its parameters, and under its name in lists of attributes and functions."
   },
   "protocolBuilder.functions.parameterKind": {
     "defaultMessage": "Value that you type",
@@ -3369,7 +3385,7 @@
   },
   "protocolBuilder.functions.todayDescription": {
     "defaultMessage": "The date on the day of the interview, written in the way that is usual in the participant’s language.",
-    "description": "Explains the function Today’s date in the popover that its pill opens."
+    "description": "Explains the function Today’s date in the popover that its pill opens, and under its name in lists of attributes and functions."
   },
   "protocolBuilder.functions.useValue": {
     "defaultMessage": "Use a value",
@@ -10010,10 +10026,6 @@
   "protocolBuilder.variableValidation.missingComparisonTarget": {
     "defaultMessage": "The selected comparison attribute no longer exists.",
     "description": "Why a validation rule cannot be saved: it compares this attribute against another one that has since been deleted from the codebook. \"Attribute\" is a codebook variable."
-  },
-  "protocolBuilder.variableValidation.noOtherAttributeOfThisType": {
-    "defaultMessage": "No other attribute of this type exists to compare against.",
-    "description": "Shown once in the list of validation rules, in place of the rules that compare this attribute with another one, because the type has no other attribute of the same kind. \"Attribute\" is a codebook variable."
   },
   "protocolBuilder.variableValidation.patternErrorHint": {
     "defaultMessage": "Shown to the participant when the answer does not match the expression.",

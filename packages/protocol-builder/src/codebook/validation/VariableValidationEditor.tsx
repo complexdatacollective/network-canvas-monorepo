@@ -1,10 +1,9 @@
-import { Fragment, useId, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import Hint from '@codaco/fresco-ui/form/Hint';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   decimalPlaces,
@@ -127,13 +126,6 @@ type VariableValidationEditorProps = Readonly<{
 }>;
 
 const messages = defineMessages({
-  noOtherAttributeOfThisType: {
-    id: 'protocolBuilder.variableValidation.noOtherAttributeOfThisType',
-    defaultMessage:
-      'No other attribute of this type exists to compare against.',
-    description:
-      'Shown once in the list of validation rules, in place of the rules that compare this attribute with another one, because the type has no other attribute of the same kind. "Attribute" is a codebook variable.',
-  },
   everyComparableAttributeWouldMakeThis: {
     id: 'protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis',
     defaultMessage:
@@ -353,7 +345,6 @@ export default function VariableValidationEditor({
   dateBounds,
 }: VariableValidationEditorProps) {
   const intl = useAppIntl();
-  const editorId = useId();
   /**
    * What is in each number box, while it differs from what the map holds.
    *
@@ -666,7 +657,7 @@ export default function VariableValidationEditor({
     const hostReason = unavailableRules?.[ruleKey];
     if (hostReason !== undefined) return hostReason;
     if (isUnavailable) {
-      // With no other attribute of the type, the list says so once.
+      // With no other attribute of the type, the disabled checkbox is enough.
       return candidateIds.length === 0
         ? undefined
         : intl.formatMessage(messages.everyComparableAttributeWouldMakeThis);
@@ -721,26 +712,9 @@ export default function VariableValidationEditor({
     );
   };
 
-  const noTargetHintId = `${editorId}-no-other-attribute`;
-  const firstComparison = options.find(({ value: ruleKey }) =>
-    isValidationWithListValue(ruleKey),
-  )?.value;
-
   const ruleRow = ({ value: ruleKey, label }: ValidationOption) => {
     const isOn = holdsRule(value, ruleKey);
     const takesTarget = isValidationWithListValue(ruleKey);
-    // With nothing to compare against, the six comparison rows say nothing
-    // that one sentence does not say better. A rule that is already on is
-    // still drawn, so that it can be switched off.
-    if (takesTarget && candidateIds.length === 0 && !isOn) {
-      return ruleKey === firstComparison ? (
-        <div key={ruleKey} className="mb-0.5 py-1.5 last:mb-0">
-          <Hint id={noTargetHintId}>
-            {intl.formatMessage(messages.noOtherAttributeOfThisType)}
-          </Hint>
-        </div>
-      ) : null;
-    }
     const isUnavailable =
       !isOn &&
       ((Object.hasOwn(unavailableRules ?? {}, ruleKey) &&
@@ -788,8 +762,6 @@ export default function VariableValidationEditor({
         issues={issuesFor(ruleKey)}
         {...(control === undefined ? {} : { control })}
         onToggle={toggleRule}
-        {...(takesTarget &&
-          candidateIds.length === 0 && { describedBy: noTargetHintId })}
       >
         {isValidationWithPatternValue(ruleKey) ? (
           <PatternRuleFields

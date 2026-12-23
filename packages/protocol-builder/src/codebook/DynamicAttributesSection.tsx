@@ -290,6 +290,9 @@ export default function DynamicAttributesSection({
                   kind="dynamic"
                   size="md"
                   lang={intl.locale}
+                  description={intl.formatMessage(
+                    nodeLabelNameMessages.labelDescription,
+                  )}
                 />
                 <Button
                   type="button"
@@ -303,10 +306,15 @@ export default function DynamicAttributesSection({
               </div>
             </li>
           )}
-          {dynamicAttributes.map(({ id, name }) => (
+          {dynamicAttributes.map(({ id, name, description }) => (
             <li key={id} className="mb-2 last:mb-0">
               <div className="border-outline flex min-w-0 flex-wrap items-center justify-between gap-3 rounded border px-4 py-2">
-                <VariablePill name={name} kind="dynamic" size="md" />
+                <VariablePill
+                  name={name}
+                  kind="dynamic"
+                  size="md"
+                  description={description}
+                />
                 <span className="flex gap-2">
                   <Button
                     type="button"

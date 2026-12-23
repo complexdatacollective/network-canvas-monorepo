@@ -859,11 +859,12 @@ describe('VariableValidationEditor', () => {
   });
 
   /**
-   * Architect names a comparison rule the researcher cannot switch on, and
-   * says which of the two reasons it is: nothing of the same kind to compare
-   * against, or nothing that could satisfy it.
+   * A comparison rule that has no other attribute to name is listed, but its
+   * checkbox and its attribute picker are disabled, with no explanation.
    */
-  it('says once that there is nothing to compare against, in place of the comparison rules', () => {
+  it('lists the comparison rules as disabled when there is no other attribute of the type', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
     render(
       <VariableValidationEditor
         entity="node"
@@ -871,33 +872,31 @@ describe('VariableValidationEditor', () => {
         currentVariableId="nickname"
         allVariables={variables}
         value={{}}
-        onChange={() => undefined}
+        onChange={onChange}
       />,
     );
 
-    expect(
-      screen.queryByRole('checkbox', {
-        name: 'Must have a different value than another attribute',
-      }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('checkbox', {
-        name: 'Must have the same value as another attribute',
-      }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getAllByText(
-        'No other attribute of this type exists to compare against.',
-      ),
-    ).toHaveLength(1);
+    for (const name of [
+      'Must have a different value than another attribute',
+      'Must have the same value as another attribute',
+    ]) {
+      const checkbox = screen.getByRole('checkbox', { name });
+      expect(checkbox).toHaveAttribute('aria-disabled', 'true');
+      expect(checkbox).not.toHaveAccessibleDescription();
+      await user.click(checkbox);
+      expect(checkbox).not.toBeChecked();
+      expect(
+        screen.getByRole('combobox', { name: new RegExp(`^${name}`) }),
+      ).toHaveAttribute('aria-disabled', 'true');
+    }
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   /**
-   * The other of Architect's two reasons: there IS something of the same kind
-   * to compare against, and none of it could satisfy the rule as the rest of
-   * the map stands.
+   * There IS something of the same kind to compare against, and none of it
+   * could satisfy the rule as the rest of the map stands: the rule says so.
    */
-  it('tells the two reasons a comparison cannot be switched on apart', () => {
+  it('says why a comparison cannot be switched on when every attribute would contradict it', () => {
     render(
       <VariableValidationEditor
         entity="node"

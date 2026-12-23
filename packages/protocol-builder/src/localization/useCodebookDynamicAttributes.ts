@@ -16,11 +16,32 @@ import type { TextDefinitions } from '../fields/dynamicText/editorEnvironment.ts
 import type { CodebookSubject } from '../protocol-context.ts';
 import { useProtocolLocalization } from './ProtocolLocalization.tsx';
 
-/** A dynamic attribute as it is written: its name and its text. */
+/**
+ * A dynamic attribute as it is written: its name, its description, if it has
+ * one, and its text.
+ */
 export type DynamicAttributeDraft = Readonly<{
   name: string;
+  description?: string;
   text: LocalizedString;
 }>;
+
+/**
+ * A dynamic attribute as it is stored: its name normalized, and its
+ * description without surrounding space, left out when it is empty.
+ */
+export const dynamicAttributeAsSaved = ({
+  name,
+  description,
+  text,
+}: DynamicAttributeDraft): DynamicAttributeDraft => {
+  const described = description?.trim() ?? '';
+  return {
+    name: normalizeCodebookName(name),
+    ...(described !== '' && { description: described }),
+    text,
+  };
+};
 
 export type CodebookDynamicAttributeWrites = Readonly<{
   /**
@@ -102,7 +123,7 @@ export function useCodebookDynamicAttributes(): CodebookDynamicAttributeWrites {
     (
       subject: CodebookSubject,
       id: string,
-      { name, text }: DynamicAttributeDraft,
+      dynamicAttribute: DynamicAttributeDraft,
       definitions: TextDefinitions,
     ) =>
       writeDefinition(
@@ -111,7 +132,7 @@ export function useCodebookDynamicAttributes(): CodebookDynamicAttributeWrites {
           ...document,
           dynamicAttributes: {
             ...recordOf(document.dynamicAttributes),
-            [id]: { name: normalizeCodebookName(name), text },
+            [id]: dynamicAttributeAsSaved(dynamicAttribute),
           },
         }),
         definitions,

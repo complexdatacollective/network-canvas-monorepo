@@ -2541,7 +2541,6 @@
   "protocolBuilder.variableValidation.invalidPattern": "Dies ist kein gültiger regulärer Ausdruck.",
   "protocolBuilder.variableValidation.latestDateUnset": "Ohne spätestes Datum kann die teilnehmende Person kein Datum nach dem Datum des Interviews wählen.",
   "protocolBuilder.variableValidation.missingComparisonTarget": "Das ausgewählte Vergleichsattribut existiert nicht mehr.",
-  "protocolBuilder.variableValidation.noOtherAttributeOfThisType": "Es gibt kein anderes Attribut dieses Typs, mit dem verglichen werden kann.",
   "protocolBuilder.variableValidation.patternErrorHint": "Wird der teilnehmenden Person angezeigt, wenn die Antwort nicht zum Ausdruck passt.",
   "protocolBuilder.variableValidation.patternErrorLabel": "Fehlermeldung",
   "protocolBuilder.variableValidation.patternHintHint": "Sagt der teilnehmenden Person, welche Art von Antwort erwartet wird. Der Hinweis wird zusammen mit den anderen Validierungshinweisen angezeigt.",

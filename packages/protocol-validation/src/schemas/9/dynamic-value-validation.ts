@@ -31,6 +31,7 @@ import {
   functionsContextOf,
   interfaceTextValueContext,
   parseDynamicValueName,
+  namedDefinitionsIn,
 } from './dynamic-values.ts';
 import type { Functions } from './functions.ts';
 
@@ -129,26 +130,20 @@ const variablesOf = (
 
 /**
  * The dynamic attributes of a codebook entity type (its `dynamicAttributes`,
- * not its Label), by id, each with its name, read leniently.
+ * not its Label), by id, each with its name and its description, read
+ * leniently.
  */
 const dynamicAttributesOf = (
   codebook: unknown,
   subject: ResolvedSubject | undefined,
-): Readonly<Record<string, Readonly<{ name: string }>>> | undefined => {
-  if (subject === undefined) return undefined;
-  const definitions =
-    subject.entity === 'ego'
-      ? valueAt(codebook, ['ego', 'dynamicAttributes'])
-      : valueAt(codebook, [subject.entity, subject.type, 'dynamicAttributes']);
-  if (!isRecord(definitions)) return {};
-  return Object.fromEntries(
-    Object.entries(definitions).flatMap(([id, definition]) =>
-      isRecord(definition) && typeof definition.name === 'string'
-        ? [[id, { name: definition.name }]]
-        : [],
-    ),
-  );
-};
+): ReturnType<typeof namedDefinitionsIn> | undefined =>
+  subject === undefined
+    ? undefined
+    : namedDefinitionsIn(
+        subject.entity === 'ego'
+          ? valueAt(codebook, ['ego'])
+          : valueAt(codebook, [subject.entity, subject.type]),
+      );
 
 /**
  * The codebook entity that a role's value is read on, on a stage whose

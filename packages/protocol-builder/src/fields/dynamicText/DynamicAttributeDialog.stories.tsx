@@ -61,7 +61,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The dialog that creates a dynamic attribute from the Attribute menu of text: its name and its value, a single line of text that can contain attributes and logic. The name must be new among the attributes and dynamic attributes of the type, and “Label” is the name of every node type’s label. “Create and insert” adds it to the codebook and puts its pill in the text.',
+          'The dialog that creates a dynamic attribute from the Attribute menu of text: its name, an optional description, and its value, a single line of text that can contain attributes and logic. The name must be new among the attributes and dynamic attributes of the type, and “Label” is the name of every node type’s label. “Create and insert” adds it to the codebook and puts its pill in the text.',
       },
     },
   },

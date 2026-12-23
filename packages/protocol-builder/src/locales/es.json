@@ -2541,7 +2541,6 @@
   "protocolBuilder.variableValidation.invalidPattern": "Esta no es una expresión regular válida.",
   "protocolBuilder.variableValidation.latestDateUnset": "Sin una fecha más tardía, la persona participante no puede elegir una fecha posterior a la fecha de la entrevista.",
   "protocolBuilder.variableValidation.missingComparisonTarget": "El atributo de comparación seleccionado ya no existe.",
-  "protocolBuilder.variableValidation.noOtherAttributeOfThisType": "No existe ningún otro atributo de este tipo con el que comparar.",
   "protocolBuilder.variableValidation.patternErrorHint": "Se muestra a la persona participante cuando la respuesta no coincide con la expresión.",
   "protocolBuilder.variableValidation.patternErrorLabel": "Mensaje de error",
   "protocolBuilder.variableValidation.patternHintHint": "Indica a la persona participante qué tipo de respuesta se espera. Se muestra junto con las demás indicaciones de validación.",

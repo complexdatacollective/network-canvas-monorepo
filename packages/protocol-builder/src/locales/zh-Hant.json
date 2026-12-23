@@ -2541,7 +2541,6 @@
   "protocolBuilder.variableValidation.invalidPattern": "這不是有效的正規表示式。",
   "protocolBuilder.variableValidation.latestDateUnset": "未設定最晚日期時，參與者無法選擇訪談日期之後的日期。",
   "protocolBuilder.variableValidation.missingComparisonTarget": "所選的比較屬性已不存在。",
-  "protocolBuilder.variableValidation.noOtherAttributeOfThisType": "沒有其他同類型的屬性可供比較。",
   "protocolBuilder.variableValidation.patternErrorHint": "參與者的回答與正規表示式不符時，會向參與者顯示此訊息。",
   "protocolBuilder.variableValidation.patternErrorLabel": "錯誤訊息",
   "protocolBuilder.variableValidation.patternHintHint": "用來告訴參與者預期的回答類型。此說明會與其他驗證說明一起顯示。",

@@ -98,16 +98,18 @@ const Entity = ({ type, entity, variables, definition }: EntityProps) => {
           {
             id: 'label',
             name: intl.formatMessage(nodeLabelNameMessages.labelName),
+            description: intl.formatMessage(
+              nodeLabelNameMessages.labelDescription,
+            ),
             text: codebookTextOf(label),
           },
         ]
       : []),
-    ...dynamicAttributeEntries(definition, intl.locale).map(({ id, name }) => ({
-      id,
-      name,
+    ...dynamicAttributeEntries(definition, intl.locale).map((entry) => ({
+      ...entry,
       text: codebookTextOf(
         isRecord(definition) && isRecord(definition.dynamicAttributes)
-          ? definition.dynamicAttributes[id]
+          ? definition.dynamicAttributes[entry.id]
           : undefined,
       ),
     })),
@@ -171,13 +173,17 @@ const Entity = ({ type, entity, variables, definition }: EntityProps) => {
                   intl.formatMessage(summaryMessages.name),
                   intl.formatMessage(summaryMessages.value),
                 ],
-                ...dynamicAttributes.map(({ id, name, text }) => [
+                ...dynamicAttributes.map(({ id, name, description, text }) => [
                   <span
                     key={`name-${id}`}
                     id={`dynamic-attribute-${id}`}
                     className="inline-block max-w-[7cm]"
                   >
-                    <VariablePill name={name} kind="dynamic" />
+                    <VariablePill
+                      name={name}
+                      kind="dynamic"
+                      description={description}
+                    />
                   </span>,
                   <SummaryMarkdown key={`value-${id}`} value={text} />,
                 ]),

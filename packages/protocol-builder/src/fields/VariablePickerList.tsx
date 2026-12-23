@@ -47,6 +47,7 @@ import {
   VariableKindMark,
   variableKindEnglishName,
   VariablePill,
+  VariablePillDescription,
   type VariablePillProps,
 } from './VariablePill.tsx';
 
@@ -297,6 +298,14 @@ export const VARIABLE_PICKER_POPUP_MARKER = 'data-attribute-picker-popup';
 const HIGHLIGHT_FIRST_ON_OPEN = { autoHighlight: 'always' } as unknown as {
   autoHighlight: boolean;
 };
+
+/**
+ * Keeps the last row highlighted while the pointer is between rows, over a
+ * heading, or outside the list. By default Base UI clears the highlight there,
+ * and `autoHighlight` then moves it back to the first row. `Combobox.Root`
+ * hands this on as well, but its types leave it out.
+ */
+const KEEP_HIGHLIGHT_BETWEEN_ROWS = { keepHighlight: true };
 
 const ITEM_CLASSES = cx(
   dropdownItemVariants(),
@@ -738,16 +747,13 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         </span>
         {option.description !== undefined && (
           // What the attribute is, beside it: read as the row's description.
-          <span
+          <VariablePillDescription
             id={rowDescriptionId}
             aria-hidden
-            className={cx(
-              'ps-1 pb-1 text-xs text-current/70',
-              isUnavailable && 'opacity-50',
-            )}
+            className={cx('pb-1', isUnavailable && 'opacity-50')}
           >
             {option.description}
-          </span>
+          </VariablePillDescription>
         )}
         {typeDescription !== undefined && (
           <span id={rowTypeId} hidden lang="en">
@@ -1152,6 +1158,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         // Drawn in place (a menu), the first row is highlighted as the list
         // opens, so Enter chooses it at once (design §21.2).
         {...(inline ? HIGHLIGHT_FIRST_ON_OPEN : { autoHighlight: true })}
+        {...KEEP_HIGHLIGHT_BETWEEN_ROWS}
         filter={null}
       >
         {inline ? (

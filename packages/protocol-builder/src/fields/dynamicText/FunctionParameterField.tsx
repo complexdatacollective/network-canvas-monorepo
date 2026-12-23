@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { type ReactNode, useContext, useId, useRef, useState } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
+import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
@@ -24,14 +24,15 @@ import { nodeTypeColor } from '../attributeGroups.ts';
 import EntityTypePickerField from '../EntityTypePickerField.tsx';
 import { VariablePill } from '../VariablePill.tsx';
 import type { FunctionParameterSource } from './editorEnvironment.ts';
+import { valueDescription } from './entityGroups.ts';
 import {
   type CatalogFunction,
   firstLettersOf,
   functionName,
   functionParameterMessages,
   functionParameters,
+  functionDescription,
   initialsOf,
-  TODAY,
 } from './functionCatalog.ts';
 import {
   FunctionParameterMenu,
@@ -74,30 +75,6 @@ const messages = defineMessages({
       'The node’s position among the nodes of its type, in the order in which they were added: 1, 2, 3 and so on. When a node is deleted, the nodes after it are numbered again.',
     description:
       'Explains the function Node number above its parameters, for a node that can be of any type (one end of an edge).',
-  },
-  numberOfNodesDescription: {
-    id: 'protocolBuilder.functions.numberOfNodesDescription',
-    defaultMessage: 'How many nodes of the chosen type the network contains.',
-    description: 'Explains the function Number of nodes above its parameters.',
-  },
-  firstLettersDescription: {
-    id: 'protocolBuilder.functions.firstLettersDescription',
-    defaultMessage: 'Shows the first letters of the answer to an attribute.',
-    description: 'Explains the function First letters above its parameters.',
-  },
-  initialsDescription: {
-    id: 'protocolBuilder.functions.initialsDescription',
-    defaultMessage:
-      'Shows the first letter of each word of the answer to an attribute. Words are separated by spaces.',
-    description:
-      'Explains the function Initials above its parameters. A word is any part of the answer between spaces, so an answer written without spaces, as Chinese and Japanese names usually are, gives only its first character.',
-  },
-  todayDescription: {
-    id: 'protocolBuilder.functions.todayDescription',
-    defaultMessage:
-      'The date on the day of the interview, written in the way that is usual in the participant’s language.',
-    description:
-      'Explains the function Today’s date in the popover that its pill opens.',
   },
   noParameters: {
     id: 'protocolBuilder.functions.noParameters',
@@ -229,9 +206,7 @@ export function FunctionParameters({
   const localization = useProtocolLocalization();
   const use =
     rootId === undefined || data === undefined ? undefined : data.uses[rootId];
-  const description = descriptionOf(kind, use, source, (descriptor, values) =>
-    intl.formatMessage(descriptor, values),
-  );
+  const description = descriptionOf(intl, kind, use, source);
   const parameters = functionParameters(kind);
   const multilingual = (localization?.locales.length ?? 0) > 1;
   return (
@@ -284,17 +259,14 @@ export function FunctionParameters({
 
 /** What a function does, as its parameters' heading says it. */
 const descriptionOf = (
+  intl: IntlShape,
   kind: CatalogFunction,
   use: FunctionUseDraft | undefined,
   source: FunctionParameterSource,
-  say: (
-    descriptor: (typeof messages)[keyof typeof messages],
-    values?: Record<string, string>,
-  ) => string,
 ): string => {
   switch (kind) {
     case 'findAttribute':
-      return say(messages.findAttributeDescription);
+      return intl.formatMessage(messages.findAttributeDescription);
     case 'nodeNumber': {
       const type = source.entities.find(
         (each) => each.role === use?.about,
@@ -302,18 +274,15 @@ const descriptionOf = (
       const name =
         type === undefined ? undefined : source.codebook?.node?.[type]?.name;
       return typeof name === 'string'
-        ? say(messages.nodeNumberDescription, { nodeType: name })
-        : say(messages.nodeNumberAnyTypeDescription);
+        ? intl.formatMessage(messages.nodeNumberDescription, { nodeType: name })
+        : intl.formatMessage(messages.nodeNumberAnyTypeDescription);
     }
     case 'numberOfNodes':
-      return say(messages.numberOfNodesDescription);
     case 'firstLetters':
-      return say(messages.firstLettersDescription);
     case 'initials':
-      return say(messages.initialsDescription);
-    case TODAY:
+    case 'today':
     default:
-      return say(messages.todayDescription);
+      return functionDescription(intl, kind);
   }
 };
 
@@ -554,22 +523,33 @@ function FunctionParameterField({
   // A value, a nested function, or nothing chosen yet.
   const labelId = `${id}-label`;
   const chosenName = shape.kind === 'nested' ? undefined : shape.name;
+  const nestedKind =
+    shape.kind === 'nested' ? data.uses[shape.id]?.function : undefined;
   return (
     <div role="group" aria-labelledby={labelId} className="mb-6">
       <Paragraph id={labelId} intent="smallText" margin="none">
         {label}
       </Paragraph>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-start gap-2">
         {shape.kind === 'nested' ? (
           <VariablePill
             {...source.naming.pillFor(`function_${shape.id}`)}
-            name={functionName(intl, data.uses[shape.id]?.function ?? kind)}
+            name={functionName(intl, nestedKind ?? kind)}
             kind="function"
             size="sm"
+            description={
+              nestedKind === undefined
+                ? undefined
+                : functionDescription(intl, nestedKind)
+            }
           />
         ) : (
           chosenName !== undefined && (
-            <VariablePill {...source.naming.pillFor(chosenName)} size="sm" />
+            <VariablePill
+              {...source.naming.pillFor(chosenName)}
+              size="sm"
+              description={valueDescription(intl, source, chosenName)}
+            />
           )
         )}
         {(shape.kind === 'nested' || chosenName !== undefined) && !readOnly ? (

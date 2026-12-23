@@ -1016,6 +1016,7 @@ function ValueList({ onPick }: { onPick: (value: OfferedValue) => void }) {
       inline
       open
       autoHighlight="always"
+      keepHighlight
       itemToStringValue={(item: OfferedValue) => item.label}
     >
       <div className="flex w-72 flex-col gap-2">
@@ -1931,6 +1932,9 @@ export const InlineLogic: Story = {
         null,
       ),
     );
+    // The keys go to whatever has the keyboard, which the button that was
+    // pressed keeps until the field takes it back.
+    await waitFor(() => expect(otherShow).toHaveFocus());
     await userEvent.keyboard(withMod('z'));
     await waitFor(() =>
       expect(otherShow.querySelector('[data-inline-value="age"]')).toBe(null),
