@@ -541,22 +541,23 @@ const SLICES = [
    complete the dialog with your protocol name, and confirm the editor opens
    with the "Protocol name" textbox showing that name.
 2. "rename": Change the protocol name (append " renamed") and commit it (blur).
-   Confirm the "Undo" button in the History actions toolbar becomes enabled,
+   Confirm the "Undo" button in the Navigation toolbar becomes enabled,
    Undo restores the old name, and Redo re-applies the new one.
-3. "templates": Return to the start screen ("Return to Start Screen") and open
+3. "templates": Return to the start screen ("Close protocol") and open
    the "Templates" tab. Confirm template cards render. Return to your own
    protocols tab.
 4. "reopen": Open your protocol again from its card (card menu > Open) and
    confirm the editor shows it. Return to the start screen.
-5. "export": Open your protocol in the editor and trigger the toolbar's
-   "Download" button, with the download hook installed first. Pass requires
+5. "export": Open your protocol and choose "Download" from the "Export"
+   menu in the toolbar of the stage timeline, with the download hook
+   installed first. Pass requires
    POSITIVE success evidence — absence of errors is not enough, because a
    handler that silently does nothing also produces no errors. Require both
-   the button's transition to its "Downloaded" success state (it reaches it
+   the Export button's transition to its "Downloaded" success state (it reaches it
    only after the export completes) and a captured download named
    "*.netcanvas" whose blob is non-empty and starts with "PK" (a zip). The
    file never reaches disk in this pane; do not mark blocked for that —
-   reserve blocked for the Download control being unreachable.
+   reserve blocked for the Download item being unreachable.
 6. "delete": Delete your protocol from the start screen and confirm its card
    disappears.`,
   },
@@ -783,7 +784,8 @@ row's Remove control.
    default first.", while "Remove English" is now available. Go to the stages
    and confirm a warning titled "This protocol can’t be downloaded yet" says a
    stage that ends the interview has no text for its closing or finished
-   screen in Polish. Press "Download" and confirm a dialog with that same
+   screen in Polish. Choose "Download" from the "Export"
+   menu and confirm a dialog with that same
    title opens and that no file downloads; close it with "OK". Return to the
    "Languages" page, set the "Default language" back to English, go to the
    stages, and confirm the warning is gone.
@@ -854,7 +856,8 @@ the exact spelling.
 3. "variant-not-downloadable": Go to the stages. Confirm a warning titled
    "This protocol can’t be downloaded yet" is shown, saying a stage that
    ends the interview has no text for its closing or finished screen in
-   Mexican Spanish. Press "Download" and confirm a dialog with that same
+   Mexican Spanish. Choose "Download" from the "Export"
+   menu and confirm a dialog with that same
    title opens and no file downloads; close it with "OK".
 4. "base-default": On the "Languages" page set the "Default language"
    select to Spanish. Go to the stages and confirm the warning is gone.
@@ -911,7 +914,8 @@ in a new tab and delete every protocol there whose name begins with
 deck (its arrows or "Go to card N" dots), press its "Delete Protocol" button
 and confirm the "Delete this protocol?" dialog with "Delete Protocol".`,
     checklist: (name) => `
-"Send to Interviewer", in the editor's toolbar beside "Download", opens
+"Send to Interviewer", below "Download" in the "Export" menu in the toolbar
+of the stage timeline, opens
 Interviewer in a new tab and hands it the protocol, which Interviewer then
 imports. This deployment sends to ${interviewerOrigin}. You may use the
 Interviewer tab the app opens, and there you may delete only the protocol
@@ -924,7 +928,7 @@ named "${name}".
    1", or type "# " at the start of the line), type "Sent from Architect",
    press Enter, type any short sentence, and save ("Finished Editing"). Confirm the timeline reads "Welcome", "Finish
    Interview".
-2. "send": Press "Send to Interviewer". Confirm a new tab opens at
+2. "send": Choose "Send to Interviewer" from the "Export" menu. Confirm a new tab opens at
    ${interviewerOrigin} (its address may still carry "?from=architect"), and
    that the Architect tab shows no "Your protocol wasn’t sent to
    Interviewer" dialog.
@@ -1381,7 +1385,7 @@ const pwBrowser = `
   behind it aria-hidden. Take a fresh snapshot before acting on an earlier
   ref, or target controls with a role selector instead, e.g.
   getByRole('button', { name: 'Upload file' }); add exact: true where a name
-  is ambiguous ("Return to Start Screen" also matches the logo button).
+  is ambiguous ("Preview" also matches "Preview settings").
 - Architect's dialogs are in-page modals, not browser dialogs.
 - browser_type replaces a field's content unless you pass slowly: true, which
   types key by key and appends. Rich-text editors need slowly: true, with
@@ -1760,8 +1764,8 @@ const comparePrompt = (analysis, protocolName, buildLog, round) => `${pwOps(
 ${sampleSourceNote}
 Canonical file: ${analysis.canonicalPath}
 Run directory: ${analysis.workDir} (write your files under it)
-1. "export": Open "${protocolName}" and use the editor's Download control, as
-   a user would. Pass only when you hold the downloaded .netcanvas file: a zip
+1. "export": Open "${protocolName}" and choose "Download" from the "Export"
+   menu in the toolbar of the stage timeline, as a user would. Pass only when you hold the downloaded .netcanvas file: a zip
    containing protocol.json and the uploaded assets. Unzip it into
    ${analysis.workDir}/built-round-${round}. If the download cannot be
    captured, mark export blocked and, for the remaining steps only, read the
