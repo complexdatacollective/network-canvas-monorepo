@@ -163,13 +163,13 @@ describe('with animations disabled, an element is drawn whole on the frame it ap
     expect(undrawn()).toEqual([]);
   });
 
-  /** It is also settled at once: nothing below it is clipped by it. */
+  /** It is also at its full height at once: none of its rows are cut off. */
   it('a block’s settings shelf', () => {
     render(<Shelf />);
     fireEvent.click(screen.getByRole('button', { name: 'Open settings' }));
     const shelf = screen.getByRole('group', { name: 'Video settings' });
     expect(undrawn()).toEqual([]);
-    expect(shelf.style.overflow).toBe('visible');
+    expect(shelf.style.height).toBe('auto');
   });
 
   it('the fill of a toggle button that is turned on', () => {

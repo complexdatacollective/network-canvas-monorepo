@@ -15,9 +15,11 @@ function Animated({
   children,
 }: Readonly<{ reducedMotion: ReducedMotionSetting; children: ReactNode }>) {
   // The preview turns animations off in an automated browser as it renders,
-  // so they are turned back on after that and before the story renders.
+  // so they are turned back on after that and before the story renders:
+  // Motion's, and Base UI's wait for what it closes to finish.
   useState(() => {
     MotionGlobalConfig.skipAnimations = false;
+    globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
   });
   return (
     // The preview's own setting would otherwise count, as the outermost.
@@ -43,8 +45,10 @@ export const withAnimations =
 /** For `beforeEach`: puts back what `withAnimations` changes on the page. */
 export const restoreAnimationsAfterwards = () => {
   const { skipAnimations } = MotionGlobalConfig;
+  const { BASE_UI_ANIMATIONS_DISABLED } = globalThis;
   return () => {
     MotionGlobalConfig.skipAnimations = skipAnimations;
+    globalThis.BASE_UI_ANIMATIONS_DISABLED = BASE_UI_ANIMATIONS_DISABLED;
   };
 };
 

@@ -277,7 +277,14 @@ export const Default: Story = {
 export const OpensAndCloses: Story = {
   decorators: [withAnimations()],
   beforeEach: restoreAnimationsAfterwards,
-  render: (args) => <SectionPreview {...args} />,
+  // Slower than usual: on a busy machine one frame can take longer than the
+  // section does to close, and nothing is then drawn in between.
+  render: (args) => (
+    <>
+      <style>{`[class*='transition-[height'] { transition-duration: 1.5s !important; }`}</style>
+      <SectionPreview {...args} />
+    </>
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const toggle = canvas.getByRole('switch', {
