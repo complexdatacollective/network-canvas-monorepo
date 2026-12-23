@@ -85,11 +85,10 @@ test('keeps actions apart from navigation, and returns project subpages to the t
   }
 });
 
-// Undo and redo cover the protocol's own history and not typing inside an
-// editor: the stage editor holds its document in its form until it is saved,
-// and the save is the one step the timeline records. Before this, the History
-// toolbar appeared as soon as a stage name was typed and undid keystrokes.
-test('keeps history to saved changes while a stage editor is open', async ({
+// An open stage editor has an undo history of its own, over what is not saved
+// yet (`stage-undo-redo.spec.ts`). None of its steps reach the protocol's
+// history, in which the save is one step.
+test('keeps the steps of an open stage editor out of the history of the protocol', async ({
   architectPage,
   seed,
 }) => {
@@ -125,13 +124,12 @@ test('keeps history to saved changes while a stage editor is open', async ({
 
   await editor.setStageName('Shared History Toolbar');
 
-  // Typing is not a step: nothing has been saved, so there is nothing to undo
-  // and the protocol's history is not offered.
+  // Typed, and so undone here; the protocol has nothing to undo yet.
   await expect(
     navigation.getByRole('button', { name: 'Finished Editing' }),
   ).toBeVisible();
-  await expect(undo).toHaveCount(0);
-  await expect(redo).toHaveCount(0);
+  await expect(undo).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(redo).toHaveAttribute('aria-disabled', 'true');
 
   await editor.save();
 
@@ -146,6 +144,8 @@ test('keeps history to saved changes while a stage editor is open', async ({
   await undo.click();
   await expect(timeline.stageCard('Shared History Toolbar')).toHaveCount(0);
   await expect(timeline.stageCard('A page to rename')).toBeVisible();
+  // That was the only step, though the name was typed in two.
+  await expect(undo).toHaveAttribute('aria-disabled', 'true');
 });
 
 test('downloads the active protocol as a .netcanvas', async ({
