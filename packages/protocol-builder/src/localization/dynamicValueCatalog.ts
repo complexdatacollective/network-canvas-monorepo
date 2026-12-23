@@ -70,6 +70,8 @@ export type DynamicValueChoice = Readonly<{
    * undefined for anything else.
    */
   variableName: string | undefined;
+  /** The researcher's description of a dynamic attribute that has one. */
+  description?: string;
   /**
    * Its type, as `dynamicValueTypeOf` gives it for every kind of value: the
    * one type vocabulary of values, by which a function's parameter accepts
@@ -335,7 +337,7 @@ export const dynamicValueChoices = (
   const dynamicAttributesOf = (role: DynamicValueRole): DynamicValueChoice[] =>
     isAttributeDynamicValueRole(role)
       ? Object.entries(context.dynamicAttributesFor?.(role) ?? {})
-          .flatMap(([id, { name }]): DynamicValueChoice[] => {
+          .flatMap(([id, { name, description }]): DynamicValueChoice[] => {
             const parsed: ParsedDynamicValuePath = {
               kind: 'dynamicAttribute',
               role,
@@ -349,6 +351,7 @@ export const dynamicValueChoices = (
                 role,
                 variableId: id,
                 variableName: name,
+                ...(description !== undefined && { description }),
                 variableType: dynamicValueTypeOf(parsed, context) ?? 'text',
                 optional: true,
                 numeric: false,

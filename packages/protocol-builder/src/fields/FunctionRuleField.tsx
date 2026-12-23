@@ -9,7 +9,10 @@ import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 
 import type { FunctionRuleSource } from './dynamicText/editorEnvironment.ts';
 import { entityGroups, parseFunctionRow } from './dynamicText/entityGroups.ts';
-import { functionParameters } from './dynamicText/functionCatalog.ts';
+import {
+  functionDescription,
+  functionParameters,
+} from './dynamicText/functionCatalog.ts';
 import { functionPillDataOf, newPill } from './dynamicText/functionPill.ts';
 import {
   functionPillOf,
@@ -20,7 +23,7 @@ import {
   type FunctionRuleValue,
 } from './functionRuleValue.ts';
 import VariablePickerList from './VariablePickerList.tsx';
-import { VariablePill } from './VariablePill.tsx';
+import { VariablePill, VariablePillDescription } from './VariablePill.tsx';
 
 const messages = defineMessages({
   change: {
@@ -108,7 +111,7 @@ export default function FunctionRuleField({
         role="group"
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
-        className="flex flex-wrap items-center gap-3"
+        className="flex min-w-0 flex-col items-start gap-1"
         // The keyboard is still in the field while it is in a slot's menu,
         // which is drawn outside the field's element: the form does not check
         // the field until the keyboard leaves it.
@@ -119,38 +122,43 @@ export default function FunctionRuleField({
         // the pill is then drawn again.
         onFocus={() => setJustChosen(undefined)}
       >
-        {hasSlots ? (
-          <InlineValueControl
-            // Another function is another control, with slots of its own.
-            key={value.id}
-            valueId={name}
-            data={data}
-            slots={slots}
-            onChange={(next) => {
-              const changed = functionPillDataOf(next);
-              if (changed !== undefined) {
-                onChange?.({ id: value.id, uses: changed.uses });
-              }
-            }}
-            entersOnMount={justChosen === value.id}
-          />
-        ) : (
-          <VariablePill
-            name={textOf({ rootId: value.id, data })}
-            kind="function"
-            size="md"
-            describeKind
-          />
-        )}
-        {editable && (
-          <Button
-            type="button"
-            variant="text"
-            onClick={() => setChoosing(true)}
-          >
-            {intl.formatMessage(messages.change)}
-          </Button>
-        )}
+        <div className="flex max-w-full flex-wrap items-center gap-3">
+          {hasSlots ? (
+            <InlineValueControl
+              // Another function is another control, with slots of its own.
+              key={value.id}
+              valueId={name}
+              data={data}
+              slots={slots}
+              onChange={(next) => {
+                const changed = functionPillDataOf(next);
+                if (changed !== undefined) {
+                  onChange?.({ id: value.id, uses: changed.uses });
+                }
+              }}
+              entersOnMount={justChosen === value.id}
+            />
+          ) : (
+            <VariablePill
+              name={textOf({ rootId: value.id, data })}
+              kind="function"
+              size="md"
+              describeKind
+            />
+          )}
+          {editable && (
+            <Button
+              type="button"
+              variant="text"
+              onClick={() => setChoosing(true)}
+            >
+              {intl.formatMessage(messages.change)}
+            </Button>
+          )}
+        </div>
+        <VariablePillDescription>
+          {functionDescription(intl, use.function)}
+        </VariablePillDescription>
         {hasSlots &&
           controlsFor((asked) =>
             asked === name ? functionPillOf(name, data) : undefined,

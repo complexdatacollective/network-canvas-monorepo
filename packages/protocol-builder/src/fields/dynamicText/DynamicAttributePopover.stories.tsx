@@ -28,7 +28,11 @@ function NicknamePill() {
       person={(person) => ({
         ...person,
         dynamicAttributes: {
-          [NICKNAME]: { name: 'Nickname', text: { 'en-US': 'Pal' } },
+          [NICKNAME]: {
+            name: 'Nickname',
+            description: 'The short name that the participant uses.',
+            text: { 'en-US': 'Pal' },
+          },
         },
       })}
     >
@@ -49,7 +53,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'What the pill of a dynamic attribute opens in the text of a stage: its name and what it belongs to, a note that changes apply everywhere that it is used, its name and value, and “Remove from this wording”. Changes reach the codebook when the popover closes, or with the stage inside a stage editor. A popover whose changes cannot be kept stays open and says why.',
+          'What the pill of a dynamic attribute opens in the text of a stage: its name and what it belongs to, a note that changes apply everywhere that it is used, its name, description and value, and “Remove from this wording”. Changes reach the codebook when the popover closes, or with the stage inside a stage editor. A popover whose changes cannot be kept stays open and says why.',
       },
     },
   },

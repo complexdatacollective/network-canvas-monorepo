@@ -10,6 +10,7 @@ import {
   isLabelledDynamicValueRole,
 } from '@codaco/protocol-validation';
 
+import { nodeLabelNameMessages } from '../../codebook/components/DynamicAttributeList.tsx';
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
 import {
   attributeGroupMessages,
@@ -31,6 +32,7 @@ import {
   CONTEXT_FREE_FUNCTIONS,
   ENTITY_FUNCTIONS,
   type CatalogFunction,
+  functionDescription,
   functionMenuLabel,
   functionReading,
   functionResult,
@@ -79,12 +81,6 @@ const messages = defineMessages({
       'A Toggle has no labels for its answers. Use logic that shows different wording for each answer instead.',
     description:
       'Shown under an entry in the Attribute list of a text editor that cannot be chosen. The entry is a Boolean attribute answered with a Toggle (Architect’s name for a single on/off switch, kept as the one word “Toggle” as elsewhere in Architect), which has no labels for its two answers, so the text cannot show the answer itself. Logic in the text can show different wording for each answer.',
-  },
-  labelDescription: {
-    id: 'protocolBuilder.entityGroups.labelDescription',
-    defaultMessage: 'Text shown on the node',
-    description:
-      'Second line of the label entry, the first of a node’s dynamic attributes in the list of what can be inserted into text. The label is the text shown on the node during the interview.',
   },
   labelDescriptionPlaced: {
     id: 'protocolBuilder.entityGroups.labelDescriptionPlaced',
@@ -171,6 +167,48 @@ const unavailableReasonOf = (
   }
 };
 
+/**
+ * What `choice` is, on the line under its pill: what a function does, a
+ * node's Label (named as the one being placed, where the stage places one
+ * node at a time), or the researcher's description of a dynamic attribute.
+ * None for any other value.
+ */
+const choiceDescription = (
+  intl: IntlShape,
+  source: FunctionParameterSource,
+  choice: DynamicValueChoice,
+): string | undefined => {
+  if (choice.kind === 'label') {
+    const placed = source.entities.some(
+      (entity) => entity.role === choice.role && entity.placed === true,
+    );
+    return intl.formatMessage(
+      placed
+        ? messages.labelDescriptionPlaced
+        : nodeLabelNameMessages.labelDescription,
+    );
+  }
+  if (choice.kind === 'function' && choice.function !== undefined) {
+    return functionDescription(intl, choice.function.function);
+  }
+  if (choice.kind === 'intrinsic' && choice.variableId === 'now') {
+    return functionDescription(intl, TODAY);
+  }
+  return choice.description;
+};
+
+/** `choiceDescription`, for the value that `name` names in text. */
+export const valueDescription = (
+  intl: IntlShape,
+  source: FunctionParameterSource,
+  name: string,
+): string | undefined => {
+  const choice = source.choices.find((each) => each.name === name);
+  return choice === undefined
+    ? undefined
+    : choiceDescription(intl, source, choice);
+};
+
 const optionOf = (
   intl: IntlShape,
   source: FunctionParameterSource,
@@ -179,10 +217,12 @@ const optionOf = (
 ): VariablePickerOption => {
   const type = variablePillKindOf(choice.variableType);
   const reason = refused ?? unavailableReasonOf(intl, choice);
+  const description = choiceDescription(intl, source, choice);
   return {
     value: choice.name,
     label: presentationalTextValue(source.naming.valueLabel(choice)),
     ...(type !== undefined && { type }),
+    ...(description !== undefined && { description }),
     ...(reason !== undefined && { unavailableReason: reason }),
   };
 };
@@ -194,6 +234,7 @@ const functionOption = (
 ): VariablePickerOption => ({
   value: kind === TODAY ? 'now' : functionRowValue(kind, role),
   label: functionMenuLabel(intl, kind),
+  description: functionDescription(intl, kind),
 });
 
 /**
@@ -385,14 +426,7 @@ export const entityGroups = (
         : undefined,
     );
     const label = values
-      ? choicesOf(entity.role, ['label']).map((choice) => ({
-          ...optionFor(choice),
-          description: intl.formatMessage(
-            entity.placed === true
-              ? messages.labelDescriptionPlaced
-              : messages.labelDescription,
-          ),
-        }))
+      ? choicesOf(entity.role, ['label']).map(optionFor)
       : [];
     const attributes = values
       ? choicesOf(entity.role, ['attribute']).map(optionFor)

@@ -105,6 +105,55 @@ export const todayMessages = defineMessages({
   },
 });
 
+const functionDescriptionMessages = defineMessages({
+  nodeNumber: {
+    id: 'protocolBuilder.functions.nodeNumberSummary',
+    defaultMessage:
+      'Shows the node’s position in the order in which the nodes of its type were added.',
+    description:
+      'Says what the function Node number does, under its name in lists of attributes and functions. The first node that was added is 1, the second is 2, and so on.',
+  },
+  findAttribute: {
+    id: 'protocolBuilder.functions.findAttributeSummary',
+    defaultMessage:
+      'Finds a Text attribute of the node by its name, and shows its answer.',
+    description:
+      'Says what the function Find attribute does, under its name in lists of attributes and functions. The function looks for an attribute whose name contains certain text, such as “name”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation.',
+  },
+  numberOfNodes: {
+    id: 'protocolBuilder.functions.numberOfNodesDescription',
+    defaultMessage: 'How many nodes of the chosen type the network contains.',
+    description:
+      'Explains the function Number of nodes above its parameters, and under its name in lists of attributes and functions.',
+  },
+  firstLetters: {
+    id: 'protocolBuilder.functions.firstLettersDescription',
+    defaultMessage: 'Shows the first letters of the answer to an attribute.',
+    description:
+      'Explains the function First letters above its parameters, and under its name in lists of attributes and functions.',
+  },
+  initials: {
+    id: 'protocolBuilder.functions.initialsDescription',
+    defaultMessage:
+      'Shows the first letter of each word of the answer to an attribute. Words are separated by spaces.',
+    description:
+      'Explains the function Initials above its parameters, and under its name in lists of attributes and functions. A word is any part of the answer between spaces, so an answer written without spaces, as Chinese and Japanese names usually are, gives only its first character.',
+  },
+  today: {
+    id: 'protocolBuilder.functions.todayDescription',
+    defaultMessage:
+      'The date on the day of the interview, written in the way that is usual in the participant’s language.',
+    description:
+      'Explains the function Today’s date in the popover that its pill opens, and under its name in lists of attributes and functions.',
+  },
+}) satisfies Record<CatalogFunction, unknown>;
+
+/** What a function does, in a sentence or two: the line under its pill. */
+export const functionDescription = (
+  intl: IntlShape,
+  kind: CatalogFunction,
+): string => intl.formatMessage(functionDescriptionMessages[kind]);
+
 /** The name of a function. */
 export const functionName = (intl: IntlShape, kind: CatalogFunction): string =>
   intl.formatMessage(

@@ -47,6 +47,7 @@ import {
   VariableKindMark,
   variableKindEnglishName,
   VariablePill,
+  VariablePillDescription,
   type VariablePillProps,
 } from './VariablePill.tsx';
 
@@ -738,16 +739,13 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         </span>
         {option.description !== undefined && (
           // What the attribute is, beside it: read as the row's description.
-          <span
+          <VariablePillDescription
             id={rowDescriptionId}
             aria-hidden
-            className={cx(
-              'ps-1 pb-1 text-xs text-current/70',
-              isUnavailable && 'opacity-50',
-            )}
+            className={cx('pb-1', isUnavailable && 'opacity-50')}
           >
             {option.description}
-          </span>
+          </VariablePillDescription>
         )}
         {typeDescription !== undefined && (
           <span id={rowTypeId} hidden lang="en">

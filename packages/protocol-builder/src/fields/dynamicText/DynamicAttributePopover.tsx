@@ -10,7 +10,6 @@ import {
   type Codebook,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
-import { normalizeCodebookName } from '@codaco/shared-consts';
 
 import { useCodebookDynamicAttributes } from '../../localization/useCodebookDynamicAttributes.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
@@ -202,15 +201,10 @@ function DynamicAttributeSettings({
       setSubmitted(true);
       return false;
     }
-    const outcome = await saveDynamicAttribute(
-      subject,
-      id,
-      { name: normalizeCodebookName(draft.name), text: draft.text },
-      {
-        conditions: isRecord(written.conditions) ? written.conditions : {},
-        functions: isRecord(written.functions) ? written.functions : {},
-      },
-    );
+    const outcome = await saveDynamicAttribute(subject, id, draft, {
+      conditions: isRecord(written.conditions) ? written.conditions : {},
+      functions: isRecord(written.functions) ? written.functions : {},
+    });
     if (outcome.status === 'refused') {
       setRefusal(outcome.message);
       return false;

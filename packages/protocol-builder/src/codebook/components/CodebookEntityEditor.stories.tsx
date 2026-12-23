@@ -88,7 +88,11 @@ const PERSON_WITH_DYNAMIC_ATTRIBUTES: SectionDoc = {
     en: `Somebody {${dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id: MOOD_ID })}}`,
   },
   dynamicAttributes: {
-    [MOOD_ID]: { name: 'Mood', text: { en: 'happy' } },
+    [MOOD_ID]: {
+      name: 'Mood',
+      description: 'How the person seemed when they were last mentioned.',
+      text: { en: 'happy' },
+    },
     [UNUSED_ID]: { name: 'Unused', text: { en: 'alone' } },
   },
 };
@@ -508,7 +512,7 @@ export const Label: Story = {
     const list = canvas.getByRole('list', { name: 'Dynamic attributes' });
     const [first] = within(list).getAllByRole('listitem');
     if (first === undefined) throw new Error('expected the label’s row');
-    await expect(first.querySelector('span')?.textContent).toBe('label');
+    await expect(first.querySelector('data span')?.textContent).toBe('label');
     await expect(
       within(first).queryByRole('button', { name: /^Delete/ }),
     ).not.toBeInTheDocument();
@@ -544,8 +548,17 @@ export const DynamicAttributes: Story = {
     await expect(
       within(list)
         .getAllByRole('listitem')
-        .map((item) => item.querySelector('span')?.textContent),
+        .map((item) => item.querySelector('data span')?.textContent),
     ).toEqual(['label', 'Mood', 'Unused']);
+    // Each description is under its pill.
+    await expect(
+      within(list).getByText('Text shown on the node'),
+    ).toBeVisible();
+    await expect(
+      within(list).getByText(
+        'How the person seemed when they were last mentioned.',
+      ),
+    ).toBeVisible();
 
     await userEvent.click(
       canvas.getByRole('button', { name: 'Delete dynamic attribute Mood' }),
@@ -571,7 +584,7 @@ export const DynamicAttributes: Story = {
       expect(
         within(list)
           .getAllByRole('listitem')
-          .map((item) => item.querySelector('span')?.textContent),
+          .map((item) => item.querySelector('data span')?.textContent),
       ).toEqual(['label', 'Mood', 'Nickname', 'Unused']),
     );
   },

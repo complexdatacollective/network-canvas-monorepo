@@ -77,7 +77,9 @@ export type VariablePickerOption = Readonly<{
   marker?: string;
   /**
    * A second line under the attribute, read as its description: what it is
-   * where the name alone does not say (the Label: "Text shown on the node").
+   * where the name alone does not say (the Label: "Text shown on the node"),
+   * what a function does, or the researcher's description of a dynamic
+   * attribute.
    */
   description?: string;
   /**

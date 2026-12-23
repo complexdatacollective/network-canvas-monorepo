@@ -171,6 +171,40 @@ export const NoLongerInTheCodebook: Story = {
 };
 
 /**
+ * A description under the pill: what a function does, or the researcher's
+ * description of a dynamic attribute. It wraps within the space that it is
+ * given, and a pill in a line of text never shows one.
+ */
+export const Descriptions: Story = {
+  render: () => (
+    <div className="flex w-80 flex-col items-start gap-4 p-4">
+      <VariablePill
+        name="Initials (attribute)"
+        kind="function"
+        size="md"
+        description="Shows the first letter of each word of the answer to an attribute. Words are separated by spaces."
+      />
+      <VariablePill
+        name="Preferred name"
+        kind="dynamic"
+        size="md"
+        description="The nickname, or the name where there is no nickname."
+      />
+      <VariablePill name="No description" kind="dynamic" size="md" />
+      <p>
+        In a line of text:{' '}
+        <VariablePill
+          name="Preferred name"
+          kind="dynamic"
+          size="inline"
+          description="Not shown here."
+        />
+      </p>
+    </div>
+  ),
+};
+
+/**
  * A name longer than the space that it is given is cut short with an
  * ellipsis, rather than pushing its container wider.
  */

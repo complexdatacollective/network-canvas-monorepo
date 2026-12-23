@@ -86,6 +86,14 @@ export type VariablePillProps = Readonly<{
   lang?: string;
   /** The direction of the name; by default, its own (`auto`). */
   dir?: 'ltr' | 'rtl' | 'auto';
+  /**
+   * What the attribute is, on a line of its own under the pill: what a
+   * function does, or the researcher's description of a dynamic attribute.
+   * Not drawn for an `inline` pill, whose line of text has no room for it.
+   */
+  description?: string | undefined;
+  /** The id of the description, for a control that is described by it. */
+  descriptionId?: string;
   className?: string;
 }>;
 
@@ -369,14 +377,49 @@ export function VariablePillBody({
   );
 }
 
+/**
+ * What an attribute is, under its pill (`description`): for `VariablePill`,
+ * and for a list or a control that draws the pill and this line itself.
+ */
+export function VariablePillDescription({
+  children,
+  className,
+  ...props
+}: Readonly<{
+  'children': string;
+  'id'?: string | undefined;
+  'aria-hidden'?: boolean;
+  'className'?: string;
+}>) {
+  return (
+    <span
+      {...props}
+      dir="auto"
+      className={cx(
+        'text-match-parent min-w-0 ps-1 text-xs wrap-anywhere text-current/70',
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 /** One attribute, drawn with React. */
 export function VariablePill(props: VariablePillProps) {
-  const { name, describeKind = false, lang, dir = 'auto' } = props;
+  const {
+    name,
+    describeKind = false,
+    lang,
+    dir = 'auto',
+    description,
+    descriptionId,
+  } = props;
   const classes = variablePillClassNames(props);
   const kindDescription = describeKind
     ? variablePillKindDescription(props)
     : undefined;
-  return (
+  const pill = (
     <data className={classes.root} {...rootAttributes(props)}>
       <VariablePillBody {...props}>
         {/* oxlint-disable-next-line direction/typed-text-matches-parent -- the name class from `variablePillClassNames` contains `text-match-parent` */}
@@ -390,6 +433,15 @@ export function VariablePill(props: VariablePillProps) {
         </span>
       )}
     </data>
+  );
+  if (description === undefined || props.size === 'inline') return pill;
+  return (
+    <span className="inline-flex max-w-full min-w-0 flex-col items-start gap-1">
+      {pill}
+      <VariablePillDescription id={descriptionId}>
+        {description}
+      </VariablePillDescription>
+    </span>
   );
 }
 
