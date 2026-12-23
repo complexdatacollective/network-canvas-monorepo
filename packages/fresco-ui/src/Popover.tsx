@@ -12,12 +12,17 @@ import {
   type ReactNode,
   useContext,
   useId,
+  useRef,
   useState,
 } from 'react';
 
 import { ContainerButtonSize } from './ContainerButtonSize';
 import { useAnimationsDisabled } from './hooks/useSafeAnimate';
-import Surface, { type SurfaceVariants } from './layout/Surface';
+import useSmoothHeight from './hooks/useSmoothHeight';
+import Surface, {
+  surfaceSpacingVariants,
+  type SurfaceVariants,
+} from './layout/Surface';
 import { popupPresence } from './motion';
 import {
   POPOVER_ARROW_CLASS_NAME,
@@ -52,8 +57,36 @@ type BaseUISharedPopoverContainerProps = Omit<
    * while a newer one opens; `none` does not animate.
    */
   animation?: keyof typeof popupAnimations;
+  /** See `PopoverContent`'s `followsContent`. */
+  followsContent?: boolean;
   children?: ReactNode;
 };
+
+/**
+ * What is in a popup that follows its content: a column that is as high as
+ * what is in it, up to the room for the popup, less the popup's border. It
+ * has the popup's padding, so that the padding is part of that height. The
+ * popup is drawn round it, so the column has its new height at once while the
+ * popup is still on its way there.
+ */
+function FollowedContent({
+  spacing,
+  children,
+}: Readonly<{ spacing: SurfaceVariants['spacing']; children: ReactNode }>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useSmoothHeight(ref, { settles: true });
+  return (
+    <div
+      ref={ref}
+      className={cx(
+        surfaceSpacingVariants({ spacing }),
+        'flex max-h-[calc(var(--available-height)-2*var(--floating-border-width))] flex-col',
+      )}
+    >
+      {children}
+    </div>
+  );
+}
 
 /**
  * What a Base UI popup renders as: an unstyled layer that Base UI positions
@@ -70,6 +103,7 @@ export function BaseUISharedPopoverContainer({
   spacing = 'xs',
   shadow = 'md',
   animation = 'spring',
+  followsContent = false,
   children,
   ...layerProps
 }: BaseUISharedPopoverContainerProps) {
@@ -86,11 +120,17 @@ export function BaseUISharedPopoverContainer({
       <Surface
         floating
         noContainer
-        spacing={spacing}
+        spacing={followsContent ? 'none' : spacing}
         shadow={shadow}
         className={cx('max-w-(--available-width)', className)}
       >
-        <ContainerButtonSize size="sm">{children}</ContainerButtonSize>
+        <ContainerButtonSize size="sm">
+          {followsContent ? (
+            <FollowedContent spacing={spacing}>{children}</FollowedContent>
+          ) : (
+            children
+          )}
+        </ContainerButtonSize>
       </Surface>
       {/* After the surface, so the arrow paints over its border. */}
       {arrow}
@@ -282,6 +322,14 @@ type PopoverContentProps = Omit<
      * open.
      */
     keepsFocus?: boolean;
+    /**
+     * The popup grows and shrinks smoothly as what is in it does, and stops at
+     * the height that there is room for: a part of the content that has to
+     * scroll from there (a `ScrollArea`) is given `min-h-0`, because the
+     * content is laid out as a column. For a popup of settings that open and
+     * close while it is up. The popup opens at its own height.
+     */
+    followsContent?: boolean;
   };
 
 // What Tab can stop on: a control or a box that takes focus, enabled, shown,
@@ -343,6 +391,7 @@ function PopoverContent({
   collisionBoundary,
   spacing = 'md',
   keepsFocus = false,
+  followsContent = false,
   onKeyDown,
   ...props
 }: PopoverContentProps) {
@@ -376,6 +425,7 @@ function PopoverContent({
                 <BaseUISharedPopoverContainer
                   className={className}
                   spacing={spacing}
+                  followsContent={followsContent}
                   arrow={
                     showArrow && (
                       <BasePopover.Arrow className={POPOVER_ARROW_CLASS_NAME}>

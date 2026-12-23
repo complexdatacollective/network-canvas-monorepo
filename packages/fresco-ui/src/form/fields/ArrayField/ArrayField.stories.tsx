@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { useState } from 'react';
 import { action } from 'storybook/actions';
 import { useArgs } from 'storybook/preview-api';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -12,6 +12,12 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button, IconButton, MotionButton } from '../../../Button';
 import Dialog from '../../../dialogs/Dialog';
 import Surface from '../../../layout/Surface';
+import {
+  nextDrawing,
+  pressAndHold,
+  restoreAnimationsAfterwards,
+  withAnimations,
+} from '../../../storybook-support/withAnimations';
 import { withDialogProvider } from '../../../storybook-support/withDialogProvider';
 import { cx } from '../../../utils/cva';
 import Field from '../../Field/Field';
@@ -418,12 +424,8 @@ function TagInlineItem({
   // Edit mode
   if (isBeingEdited) {
     return (
-      <motion.div
-        key="edit-mode"
-        layout
-        className={cx('flex w-full flex-col gap-4 p-4')}
-      >
-        <motion.div layout className="flex flex-col gap-2">
+      <div className={cx('flex w-full flex-col gap-4 p-4')}>
+        <div className="flex flex-col gap-2">
           <label htmlFor="tag-label-input" className="text-sm font-medium">
             Label
           </label>
@@ -434,10 +436,10 @@ function TagInlineItem({
             onChange={(v) => setLabel(v ?? '')}
             placeholder="Enter tag label"
           />
-        </motion.div>
-        <motion.div layout className="flex flex-col gap-2">
+        </div>
+        <div className="flex flex-col gap-2">
           <span className="text-sm font-medium">Color</span>
-          <motion.div layout className="flex gap-2">
+          <div className="flex gap-2">
             {(Object.keys(TAG_COLORS) as TagItem['color'][]).map((c) => (
               <button
                 key={c}
@@ -453,9 +455,9 @@ function TagInlineItem({
                 aria-label={c}
               />
             ))}
-          </motion.div>
-        </motion.div>
-        <motion.div layout className="flex gap-2">
+          </div>
+        </div>
+        <div className="flex gap-2">
           <Button
             color="primary"
             size="sm"
@@ -467,17 +469,13 @@ function TagInlineItem({
           <Button size="sm" onClick={onCancel}>
             Cancel
           </Button>
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
     );
   }
 
   return (
-    <motion.div
-      key="view-mode"
-      layout
-      className="flex w-full items-center gap-2"
-    >
+    <div className="flex w-full items-center gap-2">
       {isSortable && (
         <ArrayFieldDragHandle
           dragControls={dragControls}
@@ -487,10 +485,8 @@ function TagInlineItem({
           disabled={disabled}
         />
       )}
-      <motion.div layout className="flex-1">
-        {item.label}
-      </motion.div>
-      <motion.div layout className="ms-auto flex items-center gap-1">
+      <div className="flex-1">{item.label}</div>
+      <div className="ms-auto flex items-center gap-1">
         <IconButton
           size="sm"
           variant="text"
@@ -509,8 +505,8 @@ function TagInlineItem({
           icon={<X />}
           aria-label="Remove item"
         />
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   );
 }
 
@@ -531,6 +527,7 @@ The item component handles both display and edit modes:
 - In edit mode, call \`onChange(updatedItem)\` to save
 - Call \`onCancel()\` to cancel and discard changes
 - Use \`isNewItem\` to show "Add" vs "Save" button labels
+- Do not animate the size of what the item draws: the list does so
         `,
       },
     },
@@ -578,6 +575,123 @@ The item component handles both display and edit modes:
         }
       />
     );
+  },
+};
+
+const heightOf = (element: Element) => element.getBoundingClientRect().height;
+
+/** The largest scale that anything in an element, or round it, is drawn at. */
+const scaleOf = (element: HTMLElement) => {
+  const scales = [element, ...element.querySelectorAll<HTMLElement>('*')]
+    .filter(({ offsetHeight }) => offsetHeight > 0)
+    .map((part) => Math.abs(heightOf(part) / part.offsetHeight - 1))
+    // An element a few pixels high is off by more than this from rounding.
+    .filter((scale) => Number.isFinite(scale) && scale > 0.1);
+  return Math.max(0, ...scales);
+};
+
+/** Styles that an animation of the height could have left in a list. */
+const leftBehindIn = (list: HTMLElement) =>
+  [list, ...list.querySelectorAll<HTMLElement>('li, li > *')].filter(
+    ({ style }) =>
+      [style.height, style.marginBottom, style.overflow].some(
+        (value) => value !== '',
+      ),
+  );
+
+/**
+ * A row that opens in place grows by its real height: its text is never
+ * stretched, and the rows and the button below it move with its edge. Closing
+ * it half way carries on from the height that it has by then.
+ */
+export const OpensByRealHeight: Story = {
+  tags: ['!autodocs'],
+  decorators: [withAnimations()],
+  beforeEach: restoreAnimationsAfterwards,
+  render: InlineEditing.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const list = await canvas.findByRole('list');
+    const [row, next] = canvas.getAllByRole('listitem');
+    const add = canvas.getByRole('button', { name: 'Add Tag' });
+    if (!row || !next) throw new Error('the list has too few rows');
+    const edit = within(row).getByRole('button', { name: 'Edit item' });
+    const closed = heightOf(row);
+    const closedList = heightOf(list);
+    const gap =
+      next.getBoundingClientRect().top - row.getBoundingClientRect().bottom;
+
+    await nextDrawing();
+    const opening = await pressAndHold(edit);
+    // A picture of the row's line fades out over the fields that fade in.
+    const picture = row.lastElementChild;
+    await expect(row.children).toHaveLength(2);
+    await expect(picture).toHaveAttribute('aria-hidden', 'true');
+    const heights: number[] = [];
+    for (const time of [0, 40, 80, 120, 160, 240, 320]) {
+      opening.at(time);
+      heights.push(heightOf(row));
+      await expect(scaleOf(row)).toBe(0);
+      await expect(
+        next.getBoundingClientRect().top - row.getBoundingClientRect().bottom,
+      ).toBeCloseTo(gap, 0);
+      await expect(heightOf(list) - closedList).toBeCloseTo(
+        heightOf(row) - closed,
+        0,
+      );
+    }
+    await expect(Math.abs((heights[0] ?? 0) - closed)).toBeLessThan(1);
+    await expect(heights).toEqual(heights.toSorted((a, b) => a - b));
+    await expect(new Set(heights.map(Math.round)).size).toBe(heights.length);
+
+    // Half way, the row is closed again.
+    opening.at(80);
+    const halfWay = heightOf(row);
+    const closing = await pressAndHold(
+      within(row).getByRole('button', { name: 'Cancel' }),
+    );
+    closing.at(0);
+    opening.at(80);
+    await expect(Math.abs(heightOf(row) - halfWay)).toBeLessThan(1);
+    await expect(scaleOf(row)).toBe(0);
+
+    await opening.finish();
+    await closing.finish();
+    await waitFor(() =>
+      expect(row.getAnimations({ subtree: true })).toEqual([]),
+    );
+    await expect(heightOf(row)).toBeCloseTo(closed, 0);
+    await expect(row.children).toHaveLength(1);
+    await expect(leftBehindIn(list)).toEqual([]);
+    await expect(add).toBeVisible();
+  },
+};
+
+/** With reduced motion, a row that opens in place is open at once. */
+export const OpensAtOnceWithReducedMotion: Story = {
+  tags: ['!autodocs'],
+  decorators: [withAnimations('always')],
+  beforeEach: restoreAnimationsAfterwards,
+  render: InlineEditing.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const list = await canvas.findByRole('list');
+    const [row] = canvas.getAllByRole('listitem');
+    if (!row) throw new Error('the list has no rows');
+    const closed = heightOf(row);
+    await nextDrawing();
+
+    const { held } = await pressAndHold(
+      within(row).getByRole('button', { name: 'Edit item' }),
+    );
+    // Neither a margin nor a fade: nothing of the row is animated but colours.
+    await expect(
+      held.filter((animation) => !(animation instanceof CSSTransition)),
+    ).toEqual([]);
+    await expect(heightOf(row)).toBeGreaterThan(closed * 2);
+    await expect(row.scrollHeight).toBeLessThanOrEqual(row.clientHeight);
+    await expect(row.children).toHaveLength(1);
+    await expect(leftBehindIn(list)).toEqual([]);
   },
 };
 

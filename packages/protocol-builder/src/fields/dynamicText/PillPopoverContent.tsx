@@ -39,7 +39,12 @@ export function PillPopoverHeading({
 
 type PillPopoverContentProps = Omit<
   ComponentProps<typeof PopoverContent>,
-  'side' | 'align' | 'spacing' | 'keepsFocus' | 'collisionPadding'
+  | 'side'
+  | 'align'
+  | 'spacing'
+  | 'keepsFocus'
+  | 'followsContent'
+  | 'collisionPadding'
 > & {
   /**
    * The side of what opened it that the popover stands on, where it is not
@@ -66,7 +71,8 @@ const sameClearance = (one: Clearance, other: Clearance) =>
  * title, the bar that saves the stage), which it keeps clear of as a block's
  * settings did (`hostClearanceAt`). It is never taller than the room on its
  * side: what does not fit scrolls within it, under its heading
- * (`PillPopoverHeading`), which stays in sight. Tab moves round its own
+ * (`PillPopoverHeading`), which stays in sight. As what is in it grows and
+ * shrinks, the popover does so smoothly (`followsContent`). Tab moves round its own
  * controls (`keepsFocus`): past the edges of the popover is the text, which
  * the keyboard goes back to only once the popover closes.
  */
@@ -100,7 +106,8 @@ export function PillPopoverContent({
         collisionPadding={clearance}
         keepsFocus
         spacing="none"
-        className={cx('flex max-h-(--available-height) flex-col', className)}
+        followsContent
+        className={className}
         {...props}
       >
         <div

@@ -39,6 +39,7 @@ import useDialog from '../../../dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '../../../dnd/useAccessibilityAnnouncements';
 import { useKeyboardReorder } from '../../../dnd/useKeyboardReorder';
 import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
+import useSmoothHeight from '../../../hooks/useSmoothHeight';
 import useTokenRadius from '../../../hooks/useTokenRadius';
 import Surface, { useSurfaceSeries } from '../../../layout/Surface';
 import {
@@ -54,6 +55,7 @@ import { cva, cx } from '../../../utils/cva';
 import type { CreateFormFieldProps } from '../../Field/types';
 import { getInputState } from '../../utils/getInputState';
 import { omitWidgetOnlyAria } from '../../utils/omitWidgetOnlyAria';
+import { ArrayFieldRowContent } from './ArrayFieldRowContent';
 import {
   useArrayFieldItems,
   type ArrayFieldOperation,
@@ -172,8 +174,10 @@ const arrayFieldOwnVariants = cva({
   // `fit-content` of every row at once — a row of selects and buttons — so
   // the group refused to shrink below ~428px and pushed the roster editor
   // past a 390px viewport (#1388). The list wraps and clips its own rows
-  // (`overflow-hidden text-wrap`), so it has no need of a content floor.
-  base: 'relative w-full min-w-0 flex-col overflow-hidden text-wrap',
+  // (`overflow-clip text-wrap`), so it has no need of a content floor. `clip`
+  // rather than `hidden`, because a list that is still growing round a new row
+  // must not scroll when the row's field takes focus.
+  base: 'relative w-full min-w-0 flex-col overflow-clip text-wrap',
 });
 
 const arrayFieldVariants = cva({
@@ -238,6 +242,26 @@ const getItemAnimationProps = {
   }),
   animate: { opacity: 1, scale: 1 },
   exit: { opacity: 0, scale: 0.6 },
+};
+
+/**
+ * The last row of a list, or its empty message, that takes up room: one that
+ * is on its way out no longer does.
+ */
+const lastRow = (list: HTMLElement): HTMLElement | null => {
+  for (
+    let row = list.lastElementChild;
+    row !== null;
+    row = row.previousElementSibling
+  ) {
+    if (
+      row instanceof HTMLElement &&
+      getComputedStyle(row).position !== 'absolute'
+    ) {
+      return row;
+    }
+  }
+  return null;
 };
 
 /**
@@ -628,6 +652,8 @@ type ArrayFieldItemWrapperProps<T extends Record<string, unknown>> = {
   isBeingEdited: boolean;
   isNewItem: boolean;
   hasOpened: boolean;
+  /** Whether the row is edited in a dialog that it morphs into. */
+  hasEditor: boolean;
   onCancel: () => void;
   onChange?: (value: T) => void;
   // Answers the same way `onMoveItem` below does, and for the same reason: a
@@ -673,6 +699,7 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
     isBeingEdited,
     isNewItem,
     hasOpened,
+    hasEditor,
     onDeleteItem,
     onDiscardItem,
     onEditItem,
@@ -774,36 +801,46 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
       aria-hidden={isPresent ? undefined : true}
       inert={!isPresent}
       custom={hasOpened}
-      layout
+      // A row changes size by its real height (`ArrayFieldRowContent`), so
+      // Motion only moves it: resizing it as well would be a scale, which
+      // stretches its text. One that is edited in a dialog takes the size of
+      // the dialog on the way back from it.
+      layout={hasEditor ? true : 'position'}
       layoutId={item._internalId}
       variants={getItemAnimationProps}
       initial="initial"
       animate="animate"
       exit="exit"
     >
-      <ItemComponent
-        item={item}
-        index={index}
-        committedIndex={committedIndex}
-        itemCount={itemCount}
-        isSortable={isSortable}
+      <ArrayFieldRowContent
         isBeingEdited={isBeingEdited}
-        onCancel={onCancel}
-        onChange={onChange}
-        onUpdate={onUpdate}
-        isNewItem={isNewItem}
-        onDelete={onDelete}
-        onDiscard={onDiscard}
-        onEdit={onEdit}
-        onMove={onMove}
-        disabled={disabled}
-        readOnly={readOnly}
-        dragControls={dragControls}
-        editTriggerRef={editTriggerRef}
-        deleteTriggerRef={deleteTriggerRef}
-        itemLabel={itemLabel}
-        getAddTrigger={getAddTrigger}
-      />
+        opens={hasOpened}
+        hasEditor={hasEditor}
+      >
+        <ItemComponent
+          item={item}
+          index={index}
+          committedIndex={committedIndex}
+          itemCount={itemCount}
+          isSortable={isSortable}
+          isBeingEdited={isBeingEdited}
+          onCancel={onCancel}
+          onChange={onChange}
+          onUpdate={onUpdate}
+          isNewItem={isNewItem}
+          onDelete={onDelete}
+          onDiscard={onDiscard}
+          onEdit={onEdit}
+          onMove={onMove}
+          disabled={disabled}
+          readOnly={readOnly}
+          dragControls={dragControls}
+          editTriggerRef={editTriggerRef}
+          deleteTriggerRef={deleteTriggerRef}
+          itemLabel={itemLabel}
+          getAddTrigger={getAddTrigger}
+        />
+      </ArrayFieldRowContent>
     </Surface>
   );
 }
@@ -1300,6 +1337,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
   // for a numeric radius, so its `rounded-*` class's value goes to `style`.
   const groupRef = useRef<HTMLUListElement>(null);
   const groupRadius = useTokenRadius(groupRef);
+  useSmoothHeight(groupRef, { getCarrier: lastRow });
   const isAtCapacity =
     maxItems !== undefined && confirmedItemCount >= Math.max(0, maxItems);
   const effectiveSortable = sortable && !isInteractionDisabled;
@@ -1357,7 +1395,6 @@ export default function ArrayField<T extends Record<string, unknown>>({
             // from a list styled without markers, so the role stays explicit.
             // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
             role="list"
-            layout
             // `role="list"` allows neither `aria-readonly` nor `aria-required`,
             // and this field has no widget to move them onto. The read-only
             // state shows in the suppressed add, edit and delete affordances;
@@ -1368,7 +1405,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
             <AnimatePresence mode="popLayout">
               {renderableItems.length === 0 && (
                 <motion.li
-                  layout
+                  layout="position"
                   key="no-items"
                   className={cx(
                     'text-sm text-current/70',
@@ -1399,6 +1436,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
                     itemCount={items.length}
                     isSortable={effectiveSortable}
                     hasOpened={hasOpened}
+                    hasEditor={EditorComponent !== undefined}
                     onDeleteItem={
                       isInteractionDisabled ? undefined : requestDelete
                     }
@@ -1436,7 +1474,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
           {!isAtCapacity && (
             <MotionButton
               ref={addButtonRef}
-              layout
+              layout="position"
               key="add-button"
               color="primary"
               onClick={() => {
