@@ -8,6 +8,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -26,6 +27,7 @@ import {
 } from './typography/EnclosingHeadingLevel';
 import Heading from './typography/Heading';
 import Paragraph from './typography/Paragraph';
+import { pictureOf } from './utils/pictureOf';
 
 type SectionBaseProps = {
   title: ReactNode;
@@ -95,9 +97,21 @@ const sectionHeadingTag = (
 ): HeadingTag =>
   enclosingLevel === null ? surfaceLevel : headingTagBelow(enclosingLevel);
 
+/** The picture of a closing section's contents, for as long as it shrinks. */
+function ClosingContents({ picture }: { picture: Node | null }) {
+  const place = useRef<HTMLDivElement>(null);
+  // A layout effect, so that it is in place before the panel around it
+  // measures how tall it is as it starts to close.
+  useLayoutEffect(() => {
+    place.current?.replaceChildren(...(picture === null ? [] : [picture]));
+  }, [picture]);
+  return <div ref={place} inert aria-hidden="true" />;
+}
+
 /**
- * A single-panel form section. Closing a toggleable section removes its panel
- * from the DOM and clears descendant Fresco field values. The cleared values
+ * A single-panel form section. Closing a toggleable section takes its contents
+ * off the page at once and clears descendant Fresco field values, while a
+ * picture of the contents shrinks away in their place. The cleared values
  * remain absent when the section is reopened during the same form session.
  */
 export default function Section({
@@ -122,6 +136,8 @@ export default function Section({
   const [isChangePending, setIsChangePending] = useState(false);
   const changePending = useRef(false);
   const discardOnUnmountRef = useRef(false);
+  const contents = useRef<HTMLFieldSetElement>(null);
+  const [closingPicture, setClosingPicture] = useState<Node | null>(null);
   const formStore = useContext(FormStoreContext);
   const formRestoreVersion = useSyncExternalStore(
     formStore?.subscribe ?? subscribeToNothing,
@@ -151,6 +167,12 @@ export default function Section({
 
       changePending.current = true;
       setIsChangePending(true);
+      // Taken before the host is asked, as it may clear the values as it
+      // answers.
+      const picture =
+        nextOpen || contents.current === null
+          ? null
+          : pictureOf(contents.current);
       try {
         const requestedChange = onOpenChange?.(nextOpen);
         const permitted =
@@ -160,6 +182,7 @@ export default function Section({
         if (!permitted) return;
 
         discardOnUnmountRef.current = !nextOpen;
+        setClosingPicture(picture);
         setOpen(nextOpen);
       } finally {
         changePending.current = false;
@@ -258,12 +281,13 @@ export default function Section({
           one that could scroll would hold what sticks inside it (a block's
           tab in a rich text) to itself rather than to the page.
         */}
-          <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-clip border-t border-current/10 opacity-100 transition-[height,opacity] duration-200 data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0">
-            {open && (
+          <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-clip border-t border-current/10 opacity-100 transition-[height,opacity] duration-200 data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none">
+            {open ? (
               <FieldUnmountPolicyProvider
                 discardOnUnmountRef={discardOnUnmountRef}
               >
                 <fieldset
+                  ref={contents}
                   disabled={disabled}
                   className="m-0 min-w-0 border-0 px-8 py-6 disabled:opacity-60"
                 >
@@ -277,6 +301,8 @@ export default function Section({
                   </EnclosingHeadingLevel>
                 </fieldset>
               </FieldUnmountPolicyProvider>
+            ) : (
+              <ClosingContents picture={closingPicture} />
             )}
           </Collapsible.Panel>
         </ContainerButtonSize>

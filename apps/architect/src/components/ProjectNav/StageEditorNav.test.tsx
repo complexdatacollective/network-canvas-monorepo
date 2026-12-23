@@ -290,6 +290,17 @@ describe('Undo and Redo of the open stage', () => {
     }
     expect(history.undo).not.toHaveBeenCalled();
 
+    // A button that the editor draws in its text is not the text.
+    const island = document.createElement('div');
+    island.setAttribute('contenteditable', 'false');
+    const inText = document.createElement('button');
+    island.append(inText);
+    text.append(island);
+    inText.focus();
+    await user.keyboard('{Meta>}z{/Meta}');
+    expect(history.undo).toHaveBeenCalledOnce();
+    history.undo.mockClear();
+
     screen.getByRole('button', { name: 'Cancel' }).focus();
     const dialog = document.createElement('div');
     dialog.setAttribute('role', 'dialog');

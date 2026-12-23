@@ -117,12 +117,16 @@ describe('a stage opened with a heading larger than its form allows', () => {
     );
 
     const editor = await formEditor();
-    await harness.user.click(within(editor).getByText('Health'));
-    await harness.user.click(
-      within(fieldAround(editor)).getByRole('button', {
-        name: /^Text style: /,
-      }),
-    );
+    // The caret is in the heading once the toolbar says so. The editor puts
+    // back its own selection shortly after it takes focus, and in jsdom that
+    // can come before it has read where the press put the caret.
+    const textStyle = await waitFor(async () => {
+      await harness.user.click(within(editor).getByText('Health'));
+      return within(fieldAround(editor)).getByRole('button', {
+        name: 'Text style: Heading 2',
+      });
+    });
+    await harness.user.click(textStyle);
     await harness.user.click(
       await screen.findByRole('menuitemradio', { name: 'Heading 3' }),
     );

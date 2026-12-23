@@ -29,8 +29,10 @@ export function textEntryOf(target: EventTarget | null): Element | undefined {
     return TYPED_INPUTS.has(target.type) ? target : undefined;
   }
   if (target instanceof HTMLTextAreaElement) return target;
-  return (
-    target.closest('[contenteditable="true"], [contenteditable=""]') ??
-    undefined
-  );
+  // The nearest one decides: a button that an editor draws in its text, such as
+  // those in a form field's settings, is in an island that is not edited.
+  const nearest = target.closest('[contenteditable]');
+  return nearest === null || nearest.getAttribute('contenteditable') === 'false'
+    ? undefined
+    : nearest;
 }

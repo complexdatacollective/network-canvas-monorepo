@@ -104,20 +104,22 @@ export const selectField = async (
   );
 };
 
-/** The popover that shows the settings of a field, once it is open. */
-export const settingsPopover = () =>
-  screen.findByRole('dialog', { name: 'Field settings' });
+/** The settings of a field, under the field, once they are open. */
+export const openedSettings = () =>
+  screen.findByRole('group', { name: 'Field settings' });
 
-/** The settings of a field, in the popover at its settings button. */
-export const fieldSettings = async () => within(await settingsPopover());
+/** What the settings of a field contain, once they are open. */
+export const fieldSettings = async () => within(await openedSettings());
 
 /** Whether no field's settings are open. */
 export const noFieldSettings = () =>
-  expect(screen.queryByRole('dialog', { name: 'Field settings' })).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
 
 /** The id of the field whose settings are open. */
 export const fieldInSettings = async (): Promise<string> =>
-  (await settingsPopover()).dataset.fieldSettings ?? '';
+  (await openedSettings())
+    .closest('[data-field-id]')
+    ?.getAttribute('data-field-id') ?? '';
 
 /** The settings button in the tab of the field `fieldId`. */
 export const settingsButtonOf = (editor: HTMLElement, fieldId: string) =>

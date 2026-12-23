@@ -10,6 +10,10 @@ import InputField from './form/fields/InputField';
 import Form from './form/Form';
 import SubmitButton from './form/SubmitButton';
 import Section from './Section';
+import {
+  restoreAnimationsAfterwards,
+  withAnimations,
+} from './storybook-support/withAnimations';
 import { withDialogProvider } from './storybook-support/withDialogProvider';
 import Paragraph from './typography/Paragraph';
 import { OrderedList } from './typography/UnorderedList';
@@ -23,7 +27,7 @@ const meta = {
       description: {
         component: `A single-panel section for grouping related form fields.
 
-\`Section\` composes Base UI Collapsible, Fresco UI Surface, and the existing Toggle control. Closing a toggleable section unregisters its Fresco form fields and clears their current values. They remain cleared if the section is reopened during the same form session. Use \`onOpenChange\` to confirm or block a requested change before data is discarded.
+\`Section\` composes Base UI Collapsible, Fresco UI Surface, and the existing Toggle control. Closing a toggleable section unregisters its Fresco form fields and clears their current values. They remain cleared if the section is reopened during the same form session. While the section closes, it shows a picture of the contents that it had, which cannot be used. Use \`onOpenChange\` to confirm or block a requested change before data is discarded.
 
 \`\`\`tsx
 <Section
@@ -262,6 +266,62 @@ export const Default: Story = {
       expect(canvas.getByLabelText('GeoJSON resource')).toBeVisible(),
     );
     await expect(canvas.getByLabelText('GeoJSON resource')).toHaveValue('');
+  },
+};
+
+/**
+ * The section opens and closes smoothly. Its fields leave the page as it
+ * starts to close, and a picture of them, with what was typed in them, is
+ * drawn until it has closed.
+ */
+export const OpensAndCloses: Story = {
+  decorators: [withAnimations()],
+  beforeEach: restoreAnimationsAfterwards,
+  render: (args) => <SectionPreview {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const toggle = canvas.getByRole('switch', {
+      name: 'Data source for map layers',
+    });
+    const section = canvas.getByRole('region', {
+      name: 'Data source for map layers',
+    });
+    const height = () => section.offsetHeight;
+    const resource = canvas.getByLabelText('GeoJSON resource');
+    await userEvent.clear(resource);
+    await userEvent.type(resource, 'Edited');
+    const open = height();
+
+    // The height at each frame until it has stayed the same for a while.
+    const heightsAfterPress = async () => {
+      toggle.click();
+      const heights = [height()];
+      for (let still = 0; still < 20;) {
+        await new Promise(requestAnimationFrame);
+        const next = height();
+        still = next === heights.at(-1) ? still + 1 : 0;
+        heights.push(next);
+      }
+      return heights;
+    };
+
+    const shrinking = heightsAfterPress();
+    await expect(canvas.queryByLabelText('GeoJSON resource')).toBeNull();
+    const picture = canvas.getByDisplayValue('Edited');
+    await expect(picture.closest('[inert]')).not.toBeNull();
+    const closing = await shrinking;
+    await waitFor(() => expect(picture).not.toBeInTheDocument());
+    const closed = height();
+    await expect(closed).toBeLessThan(open - 100);
+    const between = (heights: number[]) =>
+      heights.filter((each) => each > closed + 20 && each < open - 20);
+    await expect(Math.abs((closing[0] ?? 0) - open)).toBeLessThanOrEqual(1);
+    await expect(between(closing)).not.toHaveLength(0);
+
+    const opening = await heightsAfterPress();
+    await expect(Math.abs((opening[0] ?? 0) - closed)).toBeLessThanOrEqual(1);
+    await expect(between(opening)).not.toHaveLength(0);
+    await expect(Math.abs(height() - open)).toBeLessThanOrEqual(1);
   },
 };
 

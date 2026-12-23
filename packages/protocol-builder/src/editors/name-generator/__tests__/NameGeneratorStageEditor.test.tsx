@@ -21,7 +21,7 @@ import {
   newFieldPicker,
   offeredIn,
   openFieldSettings,
-  settingsPopover,
+  openedSettings,
   reasonIn,
   selectField,
 } from '../../../sections/form-document/__tests__/formDocumentTesting.ts';
@@ -715,7 +715,7 @@ describe('a stage that already asks and assigns the same attribute', () => {
     expect(
       await offeredAttributes(
         harness.user,
-        attributeField('Attribute', await settingsPopover()),
+        attributeField('Attribute', await openedSettings()),
       ),
     ).toContain(HIGHLIGHTED);
   });

@@ -195,12 +195,16 @@ test('a form field put in and left with no attribute is no change to undo', asyn
 
   await focusFormEndForField(form);
   await chooseFromInsertMenu(formEditor(form), /^Form Field/);
-  await expect(
-    page.getByRole('combobox', { name: 'Find or create an attribute' }),
-  ).toBeVisible();
+  const list = page.getByRole('combobox', {
+    name: 'Find or create an attribute',
+  });
+  await expect(list).toBeVisible();
   await expect(fields).toHaveCount(before + 1);
-  // The list of attributes, and then the settings under it.
+  // One Escape closes the list of attributes, and the next the settings.
   await page.keyboard.press('Escape');
+  await expect(
+    fieldSettings(form).getByRole('combobox', { name: /^Attribute/ }),
+  ).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(fieldSettings(form)).toHaveCount(0);
   await expect(fields).toHaveCount(before);
@@ -212,9 +216,6 @@ test('a form field put in and left with no attribute is no change to undo', asyn
   await chooseFromInsertMenu(formEditor(form), /^Form Field/);
   await expect(fields).toHaveCount(before + 1);
   // The list of attributes can cover the toolbar.
-  const list = page.getByRole('combobox', {
-    name: 'Find or create an attribute',
-  });
   await expect(list).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(list).toBeHidden();

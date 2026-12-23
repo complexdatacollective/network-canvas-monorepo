@@ -49,8 +49,7 @@ import {
  * line. A block with buttons of its own has a tab (`BlockTab`) in the gutter
  * at the end of the line, or on the top edge of its box, and its settings
  * open in a shelf in the page's flow, after the block's own content
- * (`BlockShelf`), or in a popover at its settings button
- * (`useBlockSettingsOpen`). The tab and the shelf are drawn by the block's
+ * (`BlockShelf`). The tab and the shelf are drawn by the block's
  * own view, so that they keep their place in the page's Tab order.
  * Only one block shows its grip and tab at a time (`BlockFrameStore`).
  */
@@ -191,7 +190,7 @@ export type TabColumn = Readonly<{
  * 1. the block whose tab has focus, unless a press of the pointer gave the
  *    tab focus and the pointer has since moved over another block
  *    (`BlockTab`);
- * 2. the block whose settings are open, in its shelf or in a popover;
+ * 2. the block whose settings are open, in its shelf;
  * 3. the block under the pointer, unless a key has been pressed in the text
  *    since the pointer last moved;
  * 4. the selected block, while the editor is active.
@@ -459,9 +458,8 @@ export function useBlockShowsChrome(): boolean {
  * Says that the settings of the block whose view this is called in are open:
  * the block keeps its grip, its tab and its frame while they are,
  * wherever the keyboard and the pointer go, and `close` closes them at once
- * as the block is picked up to be moved. For settings that open in a popover
- * at the block's settings button; a block's shelf (`BlockShelfRoot`) says so
- * itself.
+ * as the block is picked up to be moved. A block's shelf (`BlockShelfRoot`)
+ * calls it.
  */
 export function useBlockSettingsOpen(open: boolean, close: () => void): void {
   const chrome = useContext(BlockChromeContext);

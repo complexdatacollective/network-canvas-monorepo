@@ -86,6 +86,18 @@ describe('ScrollArea keyboard reachability', () => {
 
     await waitFor(() => expect(viewport()).toHaveAttribute('tabindex', '0'));
   });
+
+  it('takes no focus while it is presentational, though it overflows', () => {
+    // ARIA ignores the role on an element that can take focus, `-1` included.
+    stubOverflow(900, 100);
+    render(
+      <ScrollArea role="presentation" data-testid="viewport">
+        long
+      </ScrollArea>,
+    );
+
+    expect(viewport()).not.toHaveAttribute('tabindex');
+  });
 });
 
 describe('ScrollArea content that grows on its own', () => {

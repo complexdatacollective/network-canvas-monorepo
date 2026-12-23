@@ -600,7 +600,7 @@ export default function VariableValidationEditor({
    * Why a pattern rule's expression cannot be read, if it cannot. Said under
    * the box that the expression is typed in (`PatternRuleFields`), which it
    * marks as invalid, not under the rule: the rule's hint and error message
-   * lie between the two, and in a field's settings popover the rule's foot is
+   * lie between the two, and in a field's settings the rule's foot is
    * out of view while the researcher types.
    */
   const regexIssueFor = (ruleKey: string): string | undefined =>

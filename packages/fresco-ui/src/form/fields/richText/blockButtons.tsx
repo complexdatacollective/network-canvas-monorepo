@@ -35,9 +35,7 @@ type BlockSettingsButtonProps = Omit<
  * colour while its settings are open, since it says so (`aria-expanded`).
  *
  * It is the trigger of the block's shelf (`BlockShelfRoot`, `BlockShelf`): a
- * press opens or closes it. For a block whose settings open in a popover, it
- * is given to the popover's trigger (`PopoverTrigger`, with `asChild` and
- * `nativeButton`), which says what a press does and whether they are open.
+ * press opens or closes it.
  *
  * Enter on the selected block presses it (`blockActionProps`).
  */

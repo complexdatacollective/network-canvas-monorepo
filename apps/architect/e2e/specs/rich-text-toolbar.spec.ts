@@ -6,7 +6,9 @@ import {
   PHOTO_FILE,
   test,
 } from '../fixtures/information-page.js';
+import { chooseFromInsertMenu } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
+import { TextAttributes } from '../pageobjects/text-attributes.js';
 
 // The toolbar of a rich text field: the controls above the text that format
 // it and insert media. Exercised on an Information stage's page, whose
@@ -68,6 +70,18 @@ const buttonsOutOfRow = (toolbar: Locator) =>
       .map((button) => button.getAttribute('aria-label') ?? button.textContent);
   });
 
+/**
+ * Attributes are added from the Insert menu, and have no button of their own
+ * in the toolbar: the menu's item opens the list of attributes.
+ */
+const expectAttributeListFromInsertMenu = async (toolbar: Locator) => {
+  await expect(
+    toolbar.getByRole('button', { name: 'Attribute', exact: true }),
+  ).toHaveCount(0);
+  await chooseFromInsertMenu(toolbar, /^Attribute/);
+  await expect(new TextAttributes(toolbar.page()).menu()).toBeInViewport();
+};
+
 test('draws every control on one row where there is room for them', async ({
   architectPage,
   openInformationPage,
@@ -86,7 +100,6 @@ test('draws every control on one row where there is room for them', async ({
     'Italic',
     'List',
     'Add link',
-    'Attribute',
     'Insert',
     'Undo',
     'Redo',
@@ -99,6 +112,7 @@ test('draws every control on one row where there is room for them', async ({
     toolbar.getByRole('button', { name: 'More', exact: true }),
   ).toHaveCount(0);
   expect(await buttonsOutOfRow(toolbar)).toEqual([]);
+  await expectAttributeListFromInsertMenu(toolbar);
 });
 
 test('keeps to one row in a narrow window, with the rest in the More menu', async ({
@@ -115,7 +129,7 @@ test('keeps to one row in a narrow window, with the rest in the More menu', asyn
   const toolbar = editor.section('Configure content').getByRole('toolbar');
   const more = toolbar.getByRole('button', { name: 'More', exact: true });
   await expect(more).toBeVisible();
-  for (const name of [/^Text style:/, 'Bold', 'Attribute', 'Insert']) {
+  for (const name of [/^Text style:/, 'Bold', 'Insert']) {
     await expect(
       toolbar.getByRole('button', { name, exact: true }),
     ).toBeVisible();
@@ -136,6 +150,9 @@ test('keeps to one row in a narrow window, with the rest in the More menu', asyn
   for (const name of [/^Add link/, /^Undo/, /^Redo/]) {
     await expect(architectPage.getByRole('menuitem', { name })).toBeVisible();
   }
+  await architectPage.keyboard.press('Escape');
+  await expect(architectPage.getByRole('menu')).toHaveCount(0);
+  await expectAttributeListFromInsertMenu(toolbar);
 });
 
 test('stays in view while a long text scrolls', async ({

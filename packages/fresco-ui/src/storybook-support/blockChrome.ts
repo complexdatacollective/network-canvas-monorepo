@@ -1,3 +1,5 @@
+import { waitFor } from 'storybook/test';
+
 /**
  * Measures for the stories that check a rich text editor's block chrome:
  * the tab of the block that shows it (`[data-block-tab]`), its shelf
@@ -95,11 +97,44 @@ export const pointAtBlock = (block: Element) => {
 };
 
 /**
+ * Points at `block` and resolves with its tab, the only one drawn, once both
+ * are at rest. What was done just before can still move the page (settings
+ * that close, a scroll), and the tab goes as its block moves from under the
+ * pointer: the block is then pointed at again. Call it right before a press
+ * on the tab, too.
+ */
+export const tabOfPointedBlock = (
+  host: Element,
+  block: HTMLElement,
+): Promise<HTMLElement> =>
+  waitFor(
+    async () => {
+      await settledAt(block);
+      pointAtBlock(block);
+      await settledAt(block);
+      const shown = [...host.querySelectorAll<HTMLElement>('[data-block-tab]')];
+      const [tab] = shown;
+      if (tab === undefined || shown.length > 1 || !block.contains(tab)) {
+        throw new Error(
+          `${shown.length} tabs are drawn, and not the block’s alone`,
+        );
+      }
+      return tab;
+    },
+    { timeout: 5000 },
+  );
+
+/**
  * What the chrome drawn for `block` covers that it must not, one line for
  * each: another block's line, the block's own content (`BLOCK_OWN_CONTENT`),
  * anything outside the branch or the text that the block is in, from top
  * to bottom (its tab, outside their content; the rest, outside their
  * border), or anything outside the editor's frame, from side to side.
+ *
+ * A field's tab may cover one line: the one right before the field. The space
+ * between the two is the interview's, which is less than the tab's height, and
+ * the tab goes as the pointer moves over that line.
+ *
  * `counts` says how much was measured, so that a story can check that the
  * answer is not empty for want of anything to check.
  */
@@ -128,7 +163,15 @@ export const blockChromeProblems = (
     .map((part) => part.getBoundingClientRect());
   const others = lines
     .filter((line) => !line.contains(block) && !block.contains(line))
-    .map((line) => line.getBoundingClientRect());
+    .map((line) => ({ line, box: line.getBoundingClientRect() }));
+  // The innermost line that the block is in: that of the branch, for a block
+  // in a logic block.
+  const before = lines.findLast((line) =>
+    line.contains(block),
+  )?.previousElementSibling;
+  const isField = block.matches('[data-field-block-view]');
+  const mayCover = (marker: string, line: HTMLElement) =>
+    isField && marker === 'data-block-tab' && line === before;
   const branch = block.parentElement?.closest('[data-logic-branch-content]');
   const inBranch =
     branch instanceof HTMLElement && editor.contains(branch) ? branch : null;
@@ -147,7 +190,11 @@ export const blockChromeProblems = (
   const problems: string[] = [];
   for (const { marker, drawn } of chrome) {
     const what = `${name}: ${marker}`;
-    if (others.some((line) => overlaps(drawn, line))) {
+    if (
+      others.some(
+        ({ line, box }) => overlaps(drawn, box) && !mayCover(marker, line),
+      )
+    ) {
       problems.push(`${what} covers another line`);
     }
     if (own.some((box) => overlaps(drawn, box))) {

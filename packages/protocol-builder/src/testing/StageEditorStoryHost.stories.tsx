@@ -7,6 +7,7 @@ import {
   CHROME_BLOCK_SELECTOR,
   pointAtBlock,
   settledAt,
+  tabOfPointedBlock,
 } from '@codaco/fresco-ui/storybook-support/blockChrome';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
@@ -350,10 +351,9 @@ const CHROME_FORM = {
  * No block's tab, shelf, handle or picture corner covers what the form
  * shows: another block's line, the block's own question, file or heading,
  * or the edge of the branch or the text that the block is in. Each block
- * is pointed at, and then has its settings opened where it has any: in the
- * block's shelf or, for a field, in a popover over the page, which leaves
- * the form as it was. Audio
- * at the end of a branch or of the form has its tab moved up beside it.
+ * is pointed at, and then has its settings opened in its shelf, where it has
+ * any. Audio at the end of a branch or of the form has its tab moved up
+ * beside it.
  */
 export const BlockChromeNeverCoversContent: Story = {
   args: {
@@ -417,27 +417,14 @@ export const BlockChromeNeverCoversContent: Story = {
     };
     for (const block of blocks) {
       block.scrollIntoView({ block: 'center' });
-      pointAtBlock(block);
-      const tab = await waitFor(() => {
-        const shown = host.querySelectorAll<HTMLElement>('[data-block-tab]');
-        expect(shown).toHaveLength(1);
-        const [only] = shown;
-        if (only === undefined || !block.contains(only)) {
-          throw new Error('The tab is another block’s');
-        }
-        return only;
-      });
-      await settledAt(tab);
+      await tabOfPointedBlock(host, block);
       await check(block, 'pointed at');
+      const tab = await tabOfPointedBlock(host, block);
       const settings = tab.querySelector<HTMLElement>('[data-block-action]');
       if (settings === null) continue;
       await userEvent.click(settings);
       const opened = await waitFor(() => {
-        const found = editor.ownerDocument.querySelector(
-          block.dataset.fieldId === undefined
-            ? '[data-block-shelf]'
-            : '[data-field-settings]',
-        );
+        const found = block.querySelector('[data-block-shelf]');
         if (found === null) throw new Error('No settings');
         return found;
       });
@@ -447,6 +434,10 @@ export const BlockChromeNeverCoversContent: Story = {
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(opened).not.toBeInTheDocument());
       editor.focus();
+      // The selection that comes back can show or hide a field's empty hint,
+      // which moves the blocks after it.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await settledAt(editor);
     }
     // Every block pointed at, and the eight that have settings opened too:
     // the file that the protocol does not have has none.

@@ -441,14 +441,12 @@ export {
   blockBoxProps,
   BlockTab,
   RICH_TEXT_COVERED_TOP,
-  useBlockSettingsOpen,
   useBlockShowsChrome,
 } from './richText/blockFrames';
 export {
   BlockShelf,
   BlockShelfRoot,
   firstSettingsControlIn,
-  useBlockShelfOpener,
 } from './richText/blockShelf';
 export type {
   BlockShelfChange,
@@ -1456,9 +1454,11 @@ function createCustomExtensions({
 // its text, in its toolbar, or in what either has opened over the page. While
 // that is in one of its blocks, or on a value or inline logic that is
 // selected, that has the ring in place of the field (`data-focused-part`), so
-// that only one of them has it at a time.
+// that only one of them has it at a time. An input in a block's settings is
+// inside the field too, and the shared ring looks for one; its selector is the
+// more specific, hence `!`.
 const editorContainerOwnVariants = cva({
-  base: 'data-working:not-data-focused-part:focus-styles flex h-auto w-full min-w-0 outline-(--focus-color,currentColor)',
+  base: 'data-working:not-data-focused-part:focus-styles flex h-auto w-full min-w-0 outline-(--focus-color,currentColor) data-focused-part:outline-none!',
   variants: {
     singleLine: {
       // The tools stand at the end of the line, or under it where the field

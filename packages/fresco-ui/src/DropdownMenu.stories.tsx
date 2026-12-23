@@ -517,7 +517,11 @@ export const TallerThanTheRoom: Story = {
       canvas.getByRole('button', { name: 'Choose a year' }),
     );
     const menu = await screen.findByRole('menu');
-    const region = within(menu).getByRole('group');
+    // What scrolls is not part of the menu's structure: the items are the
+    // menu's own, in no group.
+    const region = within(menu).getByRole('presentation');
+    await expect(region).not.toHaveAttribute('tabindex');
+    await expect(within(menu).queryByRole('group')).toBeNull();
     await waitFor(() =>
       expect(region.scrollHeight).toBeGreaterThan(region.clientHeight),
     );
