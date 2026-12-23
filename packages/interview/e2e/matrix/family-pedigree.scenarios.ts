@@ -717,6 +717,8 @@ function smokeAddBothParents(): ScenarioDefinition {
     ],
     smoke: true,
     visual: true,
+    // Fills in two whole forms: over 20 seconds in WebKit on a CI runner.
+    slow: true,
     seedNetwork: true,
     build: () => synth,
     run: async (ctx) => {
