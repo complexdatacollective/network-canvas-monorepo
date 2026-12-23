@@ -24,6 +24,7 @@ export type ArabicPageAuditOptions = Readonly<{
    * Messages of the interface that have no Arabic yet and are shown in
    * English until they are translated (`pendingTranslations`). Matched
    * against the whole of a text, so that the same words anywhere else count.
+   * A `#` stands for any number.
    */
   pending?: readonly string[];
   /**
@@ -88,8 +89,9 @@ export function auditArabicPage(
     ),
   );
 
-  const pending = new Set(options.pending ?? []);
-  const isPending = (text: string) => pending.has(text.trim());
+  const withoutNumbers = (text: string) => text.trim().replace(/\d+/g, '#');
+  const pending = new Set((options.pending ?? []).map(withoutNumbers));
+  const isPending = (text: string) => pending.has(withoutNumbers(text));
 
   const describe = (element: Element) => {
     const id = element.id ? `#${element.id}` : '';
