@@ -608,8 +608,8 @@ function AssetBlockView({
  * with the handle beside its corner (`AssetBlockResizeHandle`).
  */
 /**
- * The command that puts a block showing `assetId` in at the caret, where a
- * block can stand there (see `placeBlocks`), and selects it: what a
+ * The command that puts a block showing `assetId` in after the caret's line, where
+ * a block can stand there (see `placeBlocks`), and selects it: what a
  * researcher does next with a file just placed is say how it shows, and
  * Enter on the selected block opens its settings. A block that would end the
  * text brings an empty paragraph with it, as a rule does: nothing else

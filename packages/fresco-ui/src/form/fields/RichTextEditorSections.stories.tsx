@@ -367,9 +367,6 @@ function StoryInsertTools({
 }
 
 const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
-  label: withField
-    ? 'Insert an attribute, field or logic block'
-    : 'Insert an attribute or logic block',
   render: function renderInsertTools(insert: RichTextInsertState) {
     return <StoryInsertTools insert={insert} withField={withField} />;
   },

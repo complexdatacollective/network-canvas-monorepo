@@ -599,13 +599,37 @@
     "defaultMessage": "Weak",
     "description": "Password strength rating shown beside the meter."
   },
+  "frescoUi.richTextEditor.addLink": {
+    "defaultMessage": "Add link",
+    "description": "Name and tooltip of the rich text editor toolbar button that makes the selected text a link."
+  },
   "frescoUi.richTextEditor.applyLinkShort": {
     "defaultMessage": "Apply",
     "description": "Visible label of the link popover button applying the link."
   },
+  "frescoUi.richTextEditor.audio": {
+    "defaultMessage": "Audio",
+    "description": "Item of the rich text editor’s Insert menu, which adds a sound recording."
+  },
+  "frescoUi.richTextEditor.bold": {
+    "defaultMessage": "Bold",
+    "description": "Name and tooltip of the rich text editor toolbar button that makes the selected text bold."
+  },
+  "frescoUi.richTextEditor.bulletList": {
+    "defaultMessage": "Bullet list",
+    "description": "Item of the rich text editor’s menu of lists."
+  },
+  "frescoUi.richTextEditor.editLink": {
+    "defaultMessage": "Edit link",
+    "description": "Name and tooltip of the rich text editor’s link button while the caret is in a link."
+  },
+  "frescoUi.richTextEditor.emoji": {
+    "defaultMessage": "Emoji",
+    "description": "Item of the rich text editor’s Insert menu, which opens a searchable menu of emoji."
+  },
   "frescoUi.richTextEditor.emojiMenu": {
     "defaultMessage": "Insert emoji",
-    "description": "Accessible name and tooltip of the toolbar button in the rich text editor that opens a searchable menu of emoji to insert into the text. Also names the menu."
+    "description": "Accessible name of the searchable menu of emoji that the Emoji item of the rich text editor’s Insert menu opens."
   },
   "frescoUi.richTextEditor.emojiMenuNoMatches": {
     "defaultMessage": "Nothing matches your search.",
@@ -619,6 +643,34 @@
     "defaultMessage": "Shows nothing",
     "description": "Muted hint shown inside an empty version of a piece of text, such as the version shown when a participant’s name is not known. An empty version is allowed: in that case nothing is shown in its place. The hint is not part of the text."
   },
+  "frescoUi.richTextEditor.horizontalLine": {
+    "defaultMessage": "Horizontal line",
+    "description": "Item of the rich text editor’s Insert menu, which adds a line across the page between two paragraphs."
+  },
+  "frescoUi.richTextEditor.image": {
+    "defaultMessage": "Image",
+    "description": "Item of the rich text editor’s Insert menu."
+  },
+  "frescoUi.richTextEditor.insert": {
+    "defaultMessage": "Insert",
+    "description": "Label and tooltip of the rich text editor toolbar button that opens a menu of what can be added to the text, such as a question, an image or an emoji."
+  },
+  "frescoUi.richTextEditor.insertInSentence": {
+    "defaultMessage": "In the sentence",
+    "description": "Heading in the rich text editor’s Insert menu, over the things that are added among the words of a sentence, such as an emoji."
+  },
+  "frescoUi.richTextEditor.insertOnOwnLine": {
+    "defaultMessage": "On a line of its own",
+    "description": "Heading in the rich text editor’s Insert menu, over the things that are added below the line that the caret is in, such as a field, a horizontal line or an image."
+  },
+  "frescoUi.richTextEditor.italic": {
+    "defaultMessage": "Italic",
+    "description": "Name and tooltip of the rich text editor toolbar button that makes the selected text italic."
+  },
+  "frescoUi.richTextEditor.linkNotHere": {
+    "defaultMessage": "{place, select, question {A question cannot contain a link.} hint {A hint cannot contain a link.} other {A link cannot be added at the current position in the text.}}",
+    "description": "Reason in the tooltip of the link button while it is off. {place} is where the caret is: the question of a form field, its hint, or anywhere else."
+  },
   "frescoUi.richTextEditor.linkUrlLabel": {
     "defaultMessage": "Link URL",
     "description": "Label of the URL input in the link popover."
@@ -627,17 +679,77 @@
     "defaultMessage": "https://example.com",
     "description": "Example URL shown as the placeholder of the link popover input."
   },
+  "frescoUi.richTextEditor.list": {
+    "defaultMessage": "List",
+    "description": "Name and tooltip of the rich text editor toolbar button that opens a menu of the kinds of list: a bullet list or a numbered list."
+  },
+  "frescoUi.richTextEditor.listNotHere": {
+    "defaultMessage": "{place, select, question {A question cannot contain a list.} hint {A hint cannot contain a list.} other {A list cannot be added at the current position in the text.}}",
+    "description": "Reason in the tooltip of the list button while it is off. {place} is where the caret is: the question of a form field, its hint, or anywhere else."
+  },
+  "frescoUi.richTextEditor.more": {
+    "defaultMessage": "More",
+    "description": "Name and tooltip of the rich text editor toolbar button that opens a menu of the controls that do not fit in a narrow toolbar."
+  },
+  "frescoUi.richTextEditor.notHere": {
+    "defaultMessage": "This is not available at the current position in the text.",
+    "description": "Reason in the tooltip of a rich text editor toolbar button that cannot be used where the caret is."
+  },
+  "frescoUi.richTextEditor.nothingToRedo": {
+    "defaultMessage": "There is nothing to redo.",
+    "description": "Reason in the tooltip of the Redo button while it is off."
+  },
+  "frescoUi.richTextEditor.nothingToUndo": {
+    "defaultMessage": "There is nothing to undo.",
+    "description": "Reason in the tooltip of the Undo button while it is off."
+  },
+  "frescoUi.richTextEditor.numberedList": {
+    "defaultMessage": "Numbered list",
+    "description": "Item of the rich text editor’s menu of lists."
+  },
+  "frescoUi.richTextEditor.ownLineNotHere": {
+    "defaultMessage": "{place, select, question {These cannot be added to a question. Move the caret outside the field first.} hint {These cannot be added to a hint. Move the caret outside the field first.} list {These cannot be added to a list. Move the caret outside the list first.} lines {These cannot be added while more than one line is selected.} other {These cannot be added at the current position in the text.}}",
+    "description": "Shown in the rich text editor’s Insert menu under the heading “On a line of its own”, when none of the items under it (such as a field, a horizontal line or an image) can be added where the caret is. {place} is where the caret is: the question of a form field, its hint, a list, a selection of more than one line, or anywhere else."
+  },
+  "frescoUi.richTextEditor.redo": {
+    "defaultMessage": "Redo",
+    "description": "Name and tooltip of the rich text editor’s Redo button."
+  },
   "frescoUi.richTextEditor.removeLinkShort": {
     "defaultMessage": "Remove",
     "description": "Visible label of the link popover button removing the link."
+  },
+  "frescoUi.richTextEditor.textStyle": {
+    "defaultMessage": "Text style",
+    "description": "Tooltip of the rich text editor toolbar control that chooses whether the line is a paragraph or a heading."
   },
   "frescoUi.richTextEditor.textStyleHeading": {
     "defaultMessage": "Heading {level}",
     "description": "Choice in the rich text editor toolbar’s list of text styles, and what the list shows while the line the caret is in is a heading. {level} is the heading’s level, a number from 1 (the largest) to 4."
   },
+  "frescoUi.richTextEditor.textStyleHint": {
+    "defaultMessage": "Hint",
+    "description": "What the rich text editor toolbar’s text style control shows while the caret is in the hint of a form field, whose text style cannot be changed."
+  },
+  "frescoUi.richTextEditor.textStyleNotHere": {
+    "defaultMessage": "{place, select, question {The text style of a question cannot be changed.} hint {The text style of a hint cannot be changed.} other {The text style cannot be changed at the current position in the text.}}",
+    "description": "Reason in the tooltip of the text style control while it is off. {place} is where the caret is: the question of a form field, its hint, or anywhere else."
+  },
   "frescoUi.richTextEditor.textStyleParagraph": {
     "defaultMessage": "Paragraph",
     "description": "Choice in the rich text editor toolbar’s list of text styles, and what the list shows while the line the caret is in is ordinary text rather than a heading."
+  },
+  "frescoUi.richTextEditor.textStyleQuestion": {
+    "defaultMessage": "Question",
+    "description": "What the rich text editor toolbar’s text style control shows while the caret is in the question of a form field, whose text style cannot be changed."
+  },
+  "frescoUi.richTextEditor.undo": {
+    "defaultMessage": "Undo",
+    "description": "Name and tooltip of the rich text editor’s Undo button."
+  },
+  "frescoUi.richTextEditor.video": {
+    "defaultMessage": "Video",
+    "description": "Item of the rich text editor’s Insert menu."
   },
   "frescoUi.selectAllHeader.deselectAll": {
     "defaultMessage": "Deselect all",

@@ -370,7 +370,8 @@ export const MarksOnLine = Extension.create({
  *   selected in it (`from` to `to`) taken out first: in place of the line
  *   when that leaves it empty, before it when the caret is at its start,
  *   after it when the caret is at its end, and otherwise splitting it at
- *   the caret.
+ *   the caret. A block that is not to split the line goes after it, or in
+ *   place of it when it is empty.
  */
 type BlockPlacement =
   | Readonly<{ kind: 'at'; at: number }>
@@ -384,9 +385,45 @@ type BlockPlacement =
     }>;
 
 /**
+ * What a block put in on a line of text does to the line: `split` puts it
+ * exactly at the caret, as pasting and typing `---` do; `keep` leaves the
+ * line whole and puts the block after it, as the commands of the toolbar do.
+ */
+type LineTreatment = 'split' | 'keep';
+
+/** Where on its line a block goes (`BlockPlacement`), and what it replaces. */
+const placeOnLine = (
+  { $from, $to }: Selection,
+  treatment: LineTreatment,
+): Readonly<{
+  where: 'replace' | 'before' | 'after' | 'inside';
+  from: number;
+  to: number;
+}> => {
+  const line = $from.parent;
+  if (treatment === 'keep') {
+    return {
+      where: line.content.size === 0 ? 'replace' : 'after',
+      from: $to.pos,
+      to: $to.pos,
+    };
+  }
+  const leftEmpty = $from.parentOffset === 0;
+  const rightEmpty = $to.parentOffset === line.content.size;
+  const where = leftEmpty
+    ? rightEmpty
+      ? 'replace'
+      : 'before'
+    : rightEmpty
+      ? 'after'
+      : 'inside';
+  return { where, from: $from.pos, to: $to.pos };
+};
+
+/**
  * Where the blocks `content` go in at `selection`, or null where they
- * cannot: exactly at the caret, in the node its line stands in, which must
- * allow them there; after a selected block, in the node it stands in; at a
+ * cannot: on the caret's line, as `treatment` says, in the node the line
+ * stands in, which must allow them there; after a selected block, in the node it stands in; at a
  * gap. Never in an ancestor further out: a field cannot go in with the caret
  * in another field's question or hint, or in a list item, and a rule or a
  * file cannot split a field. Nothing goes in where there is no caret
@@ -395,6 +432,7 @@ type BlockPlacement =
 const blockPlacementAt = (
   selection: Selection,
   content: Fragment,
+  treatment: LineTreatment,
 ): BlockPlacement | null => {
   if (content.childCount === 0) return null;
   let inline = false;
@@ -420,18 +458,7 @@ const blockPlacementAt = (
   if (!$from.sameParent($to) || $from.depth === 0) return null;
   const container = $from.node(-1);
   const index = $from.index(-1);
-  const left = line.cut(0, $from.parentOffset);
-  const right = line.cut($to.parentOffset);
-  const leftEmpty = left.content.size === 0;
-  const rightEmpty = right.content.size === 0;
-  const where =
-    leftEmpty && rightEmpty
-      ? 'replace'
-      : leftEmpty
-        ? 'before'
-        : rightEmpty
-          ? 'after'
-          : 'inside';
+  const { where, from, to } = placeOnLine(selection, treatment);
   const fits =
     where === 'replace'
       ? container.canReplace(index, index + 1, content)
@@ -442,15 +469,17 @@ const blockPlacementAt = (
           : container.canReplace(
               index,
               index + 1,
-              Fragment.from(left).append(content).addToEnd(right),
+              Fragment.from(line.cut(0, $from.parentOffset))
+                .append(content)
+                .addToEnd(line.cut($to.parentOffset)),
             );
   return fits
     ? {
         kind: 'line',
         start: $from.before(),
         end: $from.after(),
-        from: $from.pos,
-        to: $to.pos,
+        from,
+        to,
         where,
       }
     : null;
@@ -464,7 +493,7 @@ const blockPlacementAt = (
 export const blockFitsAt = (
   selection: Selection,
   node: ProseMirrorNode,
-): boolean => blockPlacementAt(selection, Fragment.from(node)) !== null;
+): boolean => blockPlacementAt(selection, Fragment.from(node), 'keep') !== null;
 
 /** Puts `content` in at `placement`, in `tr`, and gives back where it went. */
 const applyPlacement = (
@@ -518,8 +547,9 @@ export const placeBlocks = (
   tr: Transaction,
   content: Fragment,
   select: BlockSelection,
+  treatment: LineTreatment = 'split',
 ): number | null => {
-  const placement = blockPlacementAt(tr.selection, content);
+  const placement = blockPlacementAt(tr.selection, content, treatment);
   if (placement === null) return null;
   const at = applyPlacement(tr, placement, content);
   const after = at + content.size;
@@ -555,8 +585,8 @@ export const placeBlocks = (
 };
 
 /**
- * The command that puts the block `make` builds in at the selection (see
- * `placeBlocks`), or that says, asked through `editor.can()`, whether it can
+ * The command that puts the block `make` builds in after the line the caret
+ * is in, or in place of an empty one (see `placeBlocks`), or that says, asked through `editor.can()`, whether it can
  * go there. `then` adds to the edit once the block is in, given where.
  */
 export const insertBlockCommand =
@@ -575,8 +605,10 @@ export const insertBlockCommand =
     } catch {
       return false;
     }
-    if (!dispatch) return blockPlacementAt(tr.selection, content) !== null;
-    const at = placeBlocks(tr, content, select);
+    if (!dispatch) {
+      return blockPlacementAt(tr.selection, content, 'keep') !== null;
+    }
+    const at = placeBlocks(tr, content, select, 'keep');
     if (at === null) return false;
     then?.(tr, at);
     return true;
@@ -727,7 +759,8 @@ export const insertAtCaret =
       return true;
     }
     if (range !== undefined) return false;
-    if (!dispatch) return blockPlacementAt(tr.selection, fragment) !== null;
+    if (!dispatch)
+      return blockPlacementAt(tr.selection, fragment, 'split') !== null;
     return placeBlocks(tr, fragment, 'node') !== null;
   };
 

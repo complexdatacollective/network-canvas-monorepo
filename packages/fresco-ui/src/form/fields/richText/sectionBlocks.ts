@@ -361,7 +361,7 @@ const modKeyName = (): 'Meta' | 'Control' =>
  * Mod-Shift-F, which puts in a field, as `aria-keyshortcuts` names it: on
  * the editor, and on a button that does the same.
  */
-export const insertFieldKeyShortcut = (): string => `${modKeyName()}+Shift+F`;
+const insertFieldKeyShortcut = (): string => `${modKeyName()}+Shift+F`;
 
 /**
  * Whether a field can go in at the selection of `state`: where Mod-Shift-F

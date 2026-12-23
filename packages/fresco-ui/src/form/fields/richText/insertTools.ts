@@ -2,6 +2,8 @@ import type { JSONContent } from '@tiptap/core';
 import type { ReactNode, RefObject } from 'react';
 
 import type { PresentationalText } from '../../../PresentationalText';
+import type { ToolbarLook } from './EditorToolbar';
+import type { CaretAt } from './followCaret';
 import type { RichTextLogicBranch } from './logicBlockNode';
 import type { RichTextVersionPlace } from './versionsNode';
 
@@ -137,10 +139,10 @@ export type RichTextVersionsInsert = Readonly<{
 }>;
 
 /**
- * What the consumer's insert tools (`insertTools`) are drawn with: the
- * field's commands, and the state of the text as it is in this render.
+ * What the consumer's items of the Insert menu are given: the field's
+ * commands, and what can go in at the caret as it is in this render.
  */
-export type RichTextInsertState = Readonly<{
+export type RichTextInsertAbility = Readonly<{
   commands: RichTextCommands;
   /**
    * Whether a field block (`insertFieldBlock`) can go in at the caret now:
@@ -159,8 +161,6 @@ export type RichTextInsertState = Readonly<{
    * be typed, and below a selected block.
    */
   canInsertInline: boolean;
-  /** Where the trigger character was typed, while it is waiting for a value. */
-  trigger: RichTextInsertTrigger | null;
   /**
    * The versions that what is put in goes into, outermost first: those of
    * the version the trigger was typed in, or else of the one the toolbar
@@ -169,22 +169,61 @@ export type RichTextInsertState = Readonly<{
   versionPlace: readonly RichTextVersionPlace[];
 }>;
 
+/** What the consumer's controls in the toolbar are drawn with. */
+export type RichTextInsertState = Readonly<{
+  /** Where the trigger character was typed, while it is waiting for a value. */
+  trigger: RichTextInsertTrigger | null;
+  /**
+   * How the toolbar draws its insert controls now: with their labels, or as
+   * icons where it has less room (`ToolbarButton`'s `look`).
+   */
+  look: ToolbarLook;
+}> &
+  RichTextInsertAbility;
+
+/** One thing that the toolbar's Insert menu can add to the text. */
+export type RichTextInsertItem = Readonly<{
+  key: string;
+  /**
+   * Where it goes, which is the group of the menu it is listed in: among the
+   * words of the sentence, or on a line of its own below the caret's.
+   */
+  place: 'sentence' | 'ownLine';
+  icon: ReactNode;
+  /** Its name, in the interface's words. */
+  label: string;
+  /** What it does, as a sentence. */
+  description?: string;
+  /** The keys that do the same, as a keymap names them (`Mod-Shift-f`). */
+  shortcut?: string;
+  /** Or what can be typed in the text instead (`---`). */
+  typed?: string;
+  /** It cannot be added where the caret is. */
+  disabled: boolean;
+  /**
+   * Why, for an item that is off for a reason of its own. The menu says
+   * itself where the caret has to be for something on a line of its own.
+   */
+  reason?: string;
+  /**
+   * Adds it at the caret. `at` is where the menu was opened in the text, for
+   * an item that opens something else first; null from the toolbar.
+   */
+  onSelect: (at: CaretAt | null) => void;
+}>;
+
 /**
- * The consumer's tools for putting things in the text (values, fields, logic
- * blocks), drawn as one group of the toolbar. Typing `INSERT_TRIGGER` in the
- * text asks them for a value at the caret (`RichTextInsertState.trigger`).
+ * The consumer's tools for putting things in the text: the controls it adds
+ * to the toolbar, for what is used most (such as its Attribute menu), and
+ * its items of the Insert menu. Typing `INSERT_TRIGGER` in the text asks the
+ * controls for a value at the caret (`RichTextInsertState.trigger`).
  */
 export type RichTextInsertTools = Readonly<{
   /**
-   * The name of the group, as a screen reader says it: what the tools put
-   * in, such as "Insert an attribute, field or logic block". English, as
-   * every name in the toolbar is.
-   */
-  label: string;
-  /**
-   * Draws the tools. Each control should be a `ToolbarButton`, so the
-   * toolbar's arrow keys reach it; a labelled one is drawn with
-   * `look="labelled"`.
+   * Draws the controls. Each should be a `ToolbarButton`, so the toolbar's
+   * arrow keys reach it, drawn with the `look` it is given.
    */
   render: (insert: RichTextInsertState) => ReactNode;
+  /** Its items of the Insert menu, before the field's own in each group. */
+  items?: (insert: RichTextInsertAbility) => readonly RichTextInsertItem[];
 }>;

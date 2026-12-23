@@ -176,8 +176,8 @@ const logicBlockContent = (
 });
 
 /**
- * The command that puts a new logic block in at the caret, selected: only
- * where the caret is and a logic block can stand there (see
+ * The command that puts a new logic block in after the caret's line, selected:
+ * only where a logic block can stand there (see
  * `blockPlacementAt`), so not in a field's question or hint, or in a list.
  * Asked through `editor.can()`, it says whether one can go in at the caret.
  */

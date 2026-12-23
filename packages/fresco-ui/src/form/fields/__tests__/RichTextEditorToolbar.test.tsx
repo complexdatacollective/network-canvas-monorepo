@@ -49,7 +49,6 @@ const everything: Partial<FieldProps> = {
   toolbarOptions: { links: true, thematicBreak: true },
   inlineValues: inlineValuesFor({ name: 'Name' }),
   insertTools: {
-    label: 'Insert an attribute or logic block',
     render: () => (
       <>
         <ToolbarButton look="labelled">Attribute</ToolbarButton>

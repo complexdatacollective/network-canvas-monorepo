@@ -27,6 +27,7 @@ import {
   useEditorState,
 } from '@tiptap/react';
 import { isEqual } from 'es-toolkit';
+import { Smile } from 'lucide-react';
 import {
   createContext,
   Fragment as ReactFragment,
@@ -49,16 +50,18 @@ import {
   presentationalTextValue,
 } from '../../../PresentationalText';
 import { insertAtCaret } from './allowedHere';
+import { AtCaret } from './AtCaret';
 import {
   EditorToolbar,
-  EmojiMenuButton,
-  formattingToolbarGroup,
-  type ToolbarGroup,
+  type FormattingMark,
+  MarkButton,
+  type ToolbarContents,
 } from './EditorToolbar';
 import { emojiMenuItems, loadEmoji } from './emojiMenu';
 import type { RichTextEmojiMenuItem } from './EmojiMenuList';
+import { EmojiMenuPopover } from './EmojiMenuPopover';
 import { contentInSchema, readableContent } from './fitToSchema';
-import { placeOverCaret, useFollowCaret } from './followCaret';
+import { type CaretAt, placeOverCaret, useFollowCaret } from './followCaret';
 import {
   placedInlineValue,
   redrawWithInlineValues,
@@ -69,14 +72,20 @@ import {
   type RemovalFocus,
   takeBackInsertion,
 } from './insertionTakeBack';
+import { InsertMenu, TypedInsertMenu } from './InsertMenu';
 import {
   INSERT_TRIGGER,
   type RichTextCommands,
+  type RichTextInsertAbility,
   type RichTextInsertState,
   type RichTextInsertTools,
 } from './insertTools';
 import { updateNodeAttributes } from './keepNodeSelected';
 import { documentFor, replaceDocument } from './replaceDifference';
+import {
+  type TypedSuggestionHooks,
+  useTypedInsertCommand,
+} from './typedSuggestions';
 import { useCaretHandBack } from './useCaretHandBack';
 import { VERSIONS_NODE } from './versionsNodeName';
 import {
@@ -236,13 +245,18 @@ export type VersionFieldSupport = Readonly<{
     hooks: Readonly<{
       /** Absent when the Show field has no insert tools. */
       onTrigger?: (editor: Editor, position: number) => void;
+      /** Drives the Insert menu opened by typing `/`. */
+      insertCommand: TypedSuggestionHooks;
       placeholder: () => string;
     }>,
   ) => AnyExtension[];
   bold: boolean;
   italic: boolean;
-  /** Names the emoji button; absent when the field offers no emoji. */
-  emojiLabel?: string;
+  /**
+   * Names the Insert menu's Emoji item and the menu of emoji it opens;
+   * absent when the field offers no emoji.
+   */
+  emoji?: Readonly<{ label: string; menuLabel: string }>;
   /** Shown in an empty Show field unless its consumer says otherwise. */
   placeholder: string;
   containerClassName: string;
@@ -1039,8 +1053,8 @@ export type RichTextVersionFieldProps = Readonly<{
   'placeholder'?: string;
   /**
    * The consumer's tools for putting things in the version, such as its
-   * Attribute menu, drawn after Bold, Italic and Emoji (see
-   * `RichTextInsertTools`). Typing `{` asks them for a value.
+   * Attribute menu, drawn after Bold and Italic and before the Insert menu
+   * (see `RichTextInsertTools`). Typing `{` asks them for a value.
    */
   'insertTools'?: RichTextInsertTools;
 }>;
@@ -1051,8 +1065,9 @@ type ShowFieldTrigger = Readonly<{ editor: Editor; position: number }>;
 /**
  * One version of an element, written in the consumer's
  * settings: the Show field of inline logic. A single-line rich text editor
- * with its own toolbar (Bold, Italic and Emoji as the field offers them,
- * then the consumer's `insertTools`). Its edits are edits of the field's
+ * with its own tools at the end of the line (Bold and Italic as the field
+ * offers them, the consumer's `insertTools`, and the Insert menu, which has
+ * emoji). Its edits are edits of the field's
  * text, so undo and redo, in the Show field or in the field, step through
  * one history.
  */
@@ -1075,13 +1090,22 @@ export function RichTextVersionField({
   const [own, setOwn] = useState<Editor | null>(null);
   const [triggered, setTriggered] = useState<ShowFieldTrigger | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  // Where the emoji menu was opened, when that was in the text.
+  const [emojiAt, setEmojiAt] = useState<CaretAt | null>(null);
+  const {
+    command: typedCommand,
+    close: closeTypedCommand,
+    hooks: insertCommand,
+    onKeys: onInsertCommandKeys,
+  } = useTypedInsertCommand();
+  const insertButtonRef = useRef<HTMLButtonElement>(null);
   const [emojiItems, setEmojiItems] = useState<
     readonly RichTextEmojiMenuItem[]
   >([]);
-  // Where `{` was typed, for the insert tools to open beside, kept there as
-  // the Show field's text scrolls.
+  // Where `{` or `/` was typed, for the insert tools or the emoji menu to
+  // open beside, kept there as the Show field's text scrolls.
   const anchorRef = useRef<HTMLSpanElement>(null);
-  useFollowCaret(anchorRef, triggered, placeOverCaret);
+  useFollowCaret(anchorRef, triggered ?? emojiAt, placeOverCaret);
   const placeholderText = placeholder ?? support?.placeholder ?? '';
   const placeholderRef = useRef(placeholderText);
   useLayoutEffect(() => {
@@ -1103,9 +1127,10 @@ export function RichTextVersionField({
     () =>
       support?.createExtensions({
         ...(offersTrigger && { onTrigger }),
+        insertCommand,
         placeholder: () => placeholderRef.current,
       }) ?? [],
-    [support, offersTrigger, onTrigger],
+    [support, offersTrigger, onTrigger, insertCommand],
   );
   const ownNested = useMemo(
     (): NestedEditing | null =>
@@ -1121,22 +1146,23 @@ export function RichTextVersionField({
     [nested, extensions],
   );
   // Which marks are on, and what the Show field's controls can do at its
-  // caret, as `editor.can()` says of the command each runs.
+  // caret, as `editor.can()` says of the command each runs. Read from `own`
+  // and not from the snapshot, which still has no editor when the Show
+  // field's is first reported and until something changes in it.
   const marks = useEditorState({
     editor: own,
-    selector: ({ editor: current }) => {
+    selector: () => {
       const has = (name: string) =>
-        current !== null &&
-        !current.isDestroyed &&
-        name in current.extensionManager.commands;
+        own !== null &&
+        !own.isDestroyed &&
+        name in own.extensionManager.commands;
       return {
-        bold: current?.isActive('bold') ?? false,
-        italic: current?.isActive('italic') ?? false,
-        canBold: has('toggleBold') && current?.can().toggleBold() === true,
-        canItalic:
-          has('toggleItalic') && current?.can().toggleItalic() === true,
+        bold: own?.isActive('bold') ?? false,
+        italic: own?.isActive('italic') ?? false,
+        canBold: has('toggleBold') && own?.can().toggleBold() === true,
+        canItalic: has('toggleItalic') && own?.can().toggleItalic() === true,
         canText:
-          current?.can().command(insertAtCaret({ type: 'text', text: ' ' })) ===
+          own?.can().command(insertAtCaret({ type: 'text', text: ' ' })) ===
           true,
       };
     },
@@ -1244,77 +1270,103 @@ export function RichTextVersionField({
   }
 
   const editable = ownNested.editable;
-  const insertState: RichTextInsertState = {
+  const insertAbility: RichTextInsertAbility = {
     commands,
     canInsertFieldBlocks: false,
     canInsertLogicBlocks: false,
     canInsertVersions: false,
     canInsertInline: editable && marks?.canText === true,
+    versionPlace: own === null ? [] : versionPlaceOf(own),
+  };
+  const insertState: RichTextInsertState = {
+    ...insertAbility,
     trigger:
       triggered === null
         ? null
         : { anchor: anchorRef, dismiss: () => setTriggered(null) },
-    versionPlace: own === null ? [] : versionPlaceOf(own),
+    look: 'icon',
   };
-  const toggle = (mark: 'bold' | 'italic') => {
+  const toggle = (mark: FormattingMark) => {
     if (own === null || own.isDestroyed) return;
     if (mark === 'bold') own.chain().focus().toggleBold().run();
     else own.chain().focus().toggleItalic().run();
   };
-  const groups: readonly ToolbarGroup[] = [
-    formattingToolbarGroup({
-      offered: { bold: support.bold, italic: support.italic },
-      active: { bold: marks?.bold ?? false, italic: marks?.italic ?? false },
-      disabled: {
-        bold: !editable || marks?.canBold !== true,
-        italic: !editable || marks?.canItalic !== true,
+  const openEmojiMenu = (at: CaretAt | null) => {
+    void loadEmoji().then((loaded) => setEmojiItems(emojiMenuItems(loaded)));
+    // Opened from the toolbar, the menu hands nothing back unless an emoji
+    // is picked from it.
+    setCaretReturnsTo(at === null ? null : at.editor);
+    setEmojiAt(at);
+    setEmojiOpen(true);
+  };
+  const insertContents = {
+    items: [
+      ...(insertTools?.items?.(insertAbility) ?? []),
+      ...(support.emoji === undefined
+        ? []
+        : [
+            {
+              key: 'emoji',
+              place: 'sentence' as const,
+              icon: <Smile />,
+              label: support.emoji.label,
+              typed: ':',
+              disabled: !insertState.canInsertInline,
+              onSelect: openEmojiMenu,
+            },
+          ]),
+    ],
+    caretPlace: 'other' as const,
+  };
+  const toolbar: ToolbarContents = {
+    start: [
+      {
+        key: 'format',
+        label: 'Format',
+        items: [
+          support.bold && (
+            <MarkButton
+              key="bold"
+              mark="bold"
+              active={marks?.bold ?? false}
+              disabled={!editable || marks?.canBold !== true}
+              onToggle={toggle}
+            />
+          ),
+          support.italic && (
+            <MarkButton
+              key="italic"
+              mark="italic"
+              active={marks?.italic ?? false}
+              disabled={!editable || marks?.canItalic !== true}
+              onToggle={toggle}
+            />
+          ),
+        ],
       },
-      toggle,
-    }),
-    {
-      key: 'insert',
-      label: 'Insert an emoji',
-      items: [
-        support.emojiLabel !== undefined && (
-          <EmojiMenuButton
-            key="emoji"
-            label={support.emojiLabel}
-            items={emojiItems}
-            open={emojiOpen}
-            disabled={!insertState.canInsertInline}
-            onOpenChange={(open) => {
-              if (open) {
-                void loadEmoji().then((loaded) =>
-                  setEmojiItems(emojiMenuItems(loaded)),
-                );
-                // Opened from its button, the menu hands nothing back unless
-                // an emoji is picked from it.
-                setCaretReturnsTo(null);
-              }
-              setEmojiOpen(open);
-            }}
-            finalFocus={commands.returnFocus}
-            onPick={(item) => {
-              setEmojiOpen(false);
-              commands.insertContent(item.content);
-            }}
-          />
-        ),
-      ],
-    },
-    {
-      key: 'insertTools',
-      label: insertTools?.label ?? '',
-      items: [
-        insertTools !== undefined && (
-          <ReactFragment key="insertTools">
-            {insertTools.render(insertState)}
-          </ReactFragment>
-        ),
-      ],
-      named: true,
-    },
-  ];
+      {
+        key: 'insert',
+        label: 'Insert',
+        items: [
+          insertTools !== undefined && (
+            <ReactFragment key="insertTools">
+              {insertTools.render(insertState)}
+            </ReactFragment>
+          ),
+          insertContents.items.length > 0 && (
+            <InsertMenu
+              key="insertMenu"
+              contents={insertContents}
+              look="icon"
+              buttonRef={insertButtonRef}
+              fieldUnavailable={!editable}
+            />
+          ),
+        ],
+      },
+    ],
+    end: [],
+  };
 
   return (
     <NestedEditingContext.Provider value={ownNested}>
@@ -1348,14 +1400,51 @@ export function RichTextVersionField({
             onEditor: setOwn,
           }}
         />
-        <EditorToolbar groups={groups} unavailable={!editable} />
-        {triggered !== null && (
-          // Where `{` was typed, for the insert tools to open beside.
-          <span
-            ref={anchorRef}
-            aria-hidden
-            className="pointer-events-none fixed w-0"
+        <EditorToolbar
+          layout="inline"
+          full={toolbar}
+          fieldLabel={ariaLabel ?? version.label}
+          unavailable={!editable}
+        />
+        {support.emoji !== undefined && (
+          <EmojiMenuPopover
+            label={support.emoji.menuLabel}
+            items={emojiItems}
+            open={emojiOpen && editable}
+            onOpenChange={(open) => {
+              if (open) return;
+              setEmojiOpen(false);
+              setEmojiAt(null);
+            }}
+            anchor={emojiAt === null ? insertButtonRef : anchorRef}
+            finalFocus={() =>
+              commands.returnFocus() ? insertButtonRef.current : false
+            }
+            onPick={(item) => {
+              setEmojiOpen(false);
+              setEmojiAt(null);
+              commands.insertContent(item.content);
+            }}
           />
+        )}
+        {typedCommand !== null && editable && (
+          <TypedInsertMenu
+            command={typedCommand}
+            contents={insertContents}
+            onClose={closeTypedCommand}
+            onKeys={onInsertCommandKeys}
+          />
+        )}
+        {(triggered !== null || emojiAt !== null) && (
+          // For what opens in the text to be placed beside.
+          <AtCaret>
+            {' '}
+            <span
+              ref={anchorRef}
+              aria-hidden
+              className="pointer-events-none fixed w-0"
+            />
+          </AtCaret>
         )}
       </div>
     </NestedEditingContext.Provider>

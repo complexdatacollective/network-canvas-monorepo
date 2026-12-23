@@ -1096,7 +1096,6 @@ function ValueMenu({ insert }: { insert: RichTextInsertState }) {
 }
 
 const valueMenu: RichTextInsertTools = {
-  label: 'Insert a value',
   render: (insert: RichTextInsertState) => <ValueMenu insert={insert} />,
 };
 
@@ -1718,7 +1717,6 @@ const IF_ELSE = [
 
 /** A consumer's Logic tool: wraps the line, or what is selected, in logic. */
 const logicTool: RichTextInsertTools = {
-  label: 'Insert logic',
   render: (insert: RichTextInsertState) => (
     <ToolbarButton
       look="labelled"
@@ -1740,7 +1738,6 @@ const logicTool: RichTextInsertTools = {
 
 /** The Show fields' Attribute tool: puts in the Age value. */
 const attributeTool: RichTextInsertTools = {
-  label: 'Insert an attribute',
   render: ({ commands, canInsertInline }: RichTextInsertState) => (
     <ToolbarButton
       look="labelled"

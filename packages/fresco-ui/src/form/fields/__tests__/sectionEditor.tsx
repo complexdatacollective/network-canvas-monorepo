@@ -239,7 +239,6 @@ export const renderSections = ({
         logicBlocks={logicBlocks}
         assetBlocks={{ View: AssetView }}
         insertTools={{
-          label: 'Insert',
           render: (given) => {
             insert = given;
             return null;

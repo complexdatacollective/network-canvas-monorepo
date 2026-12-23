@@ -1164,7 +1164,7 @@ describe('undo and redo of values and versions', () => {
         inlineValues={inlineValuesFor(
           bound ? { age: labels.age, name: labels.name } : labels,
         )}
-        insertTools={{ label: 'Insert a value', render: insertName }}
+        insertTools={{ render: insertName }}
         changeMode="input"
         value={value}
         onChange={(next) => {

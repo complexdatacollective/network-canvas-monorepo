@@ -84,7 +84,6 @@ describe('interface words in the toolbar of text in another language', () => {
   it('an insert tool that shows its name says the interface’s language', async () => {
     renderIn('ar', ENGLISH_TEXT, {
       insertTools: {
-        label: 'Insert an attribute or logic',
         render: () => (
           <>
             <ToolbarButton look="labelled">السمة</ToolbarButton>
@@ -109,7 +108,6 @@ describe('interface words in the toolbar of text in another language', () => {
   it('names every group of the toolbar in English over Arabic text', async () => {
     renderIn('en', ARABIC_TEXT, {
       insertTools: {
-        label: 'Insert an attribute or logic',
         render: () => <ToolbarButton look="labelled">Attribute</ToolbarButton>,
       },
     });

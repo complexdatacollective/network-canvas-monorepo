@@ -328,8 +328,8 @@ const fieldBlockPosition = (
 };
 
 /**
- * The command that puts a new field block in at the caret, with the caret in
- * its question: only where the caret is and a field can stand there (see
+ * The command that puts a new field block in after the caret's line, with the
+ * caret in its question: only where a field can stand there (see
  * `blockPlacementAt`), so never with the caret in a field's question or
  * hint, or in a list. It remembers where the selection was, which removing
  * the block before it has an attribute or words puts back
@@ -386,7 +386,7 @@ export const insertFieldBlock = (
  * Removes the field block at `position`, as one edit. A block still as it
  * was put in (no attribute, no words) is taken back as if it had never been
  * put in, where nothing else has changed since (`takeBackInsertion`): the
- * line it split is whole again, and the caret is where it was. Otherwise
+ * text is as it was, and the caret is where it was. Otherwise
  * the selection goes where it was when the block was put in, if the block
  * is still as it was then (see `insertFieldBlock`), or else to the end of
  * the line before it, so that what is typed next never goes into the field

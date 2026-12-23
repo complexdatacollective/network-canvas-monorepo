@@ -1,6 +1,6 @@
 'use client';
 
-import { Split } from 'lucide-react';
+import { Split, SquareSplitVertical } from 'lucide-react';
 import { Fragment, type ReactNode, useLayoutEffect, useRef } from 'react';
 
 import {
@@ -56,13 +56,18 @@ export const inlineLogicPillClasses = (className?: string) =>
   );
 
 /**
- * The icon of logic, wherever logic is shown or put in: the toolbar's Logic
- * and Logic block buttons, a logic block's heading, the heading of inline
- * logic's settings and the mark of its pill. Always upright, so that every
- * one of them looks the same. Decorative: what it marks is named beside it.
+ * The icon of logic within a sentence, wherever it is shown or put in: the
+ * Insert menu's Logic item, the heading of its settings and the mark of its
+ * pill. Always upright, so that every one of them looks the same.
+ * Decorative: what it marks is named beside it.
  */
 export const LogicIcon = ({ className }: { className?: string }) => (
   <Split aria-hidden className={className} />
+);
+
+/** The icon of a logic block: in the Insert menu, and in its heading. */
+export const LogicBlockIcon = ({ className }: { className?: string }) => (
+  <SquareSplitVertical aria-hidden className={className} />
 );
 
 /** The logic mark at the start of an inline logic pill. */

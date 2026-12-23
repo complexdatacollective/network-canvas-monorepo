@@ -141,7 +141,6 @@ function Host({
               aria-label={`Show for ${version.key}`}
               placeholder="Nothing is shown"
               insertTools={{
-                label: 'Insert an attribute',
                 render: ({ commands }: RichTextInsertState) => (
                   <ToolbarButton
                     onClick={() => commands.insertInlineValue('name')}

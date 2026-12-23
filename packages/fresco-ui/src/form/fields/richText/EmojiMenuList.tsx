@@ -95,7 +95,7 @@ export function EmojiMenuList({
               value={item}
               onClick={() => onPick(item)}
               className={cx(
-                'flex cursor-default flex-col rounded-sm px-2 py-1.5 text-sm select-none',
+                'flex cursor-default flex-col rounded-sm px-2 py-1.5 text-sm wrap-anywhere select-none',
                 'data-highlighted:bg-primary data-highlighted:text-primary-contrast',
               )}
             >
