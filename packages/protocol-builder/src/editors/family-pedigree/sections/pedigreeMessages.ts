@@ -11,7 +11,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 export const familyPedigreeMessages = defineMessages({
   nodeConfigurationTitle: {
     id: 'protocolBuilder.pedigree.personAttributesTitle',
-    defaultMessage: 'Person attributes',
+    defaultMessage: 'Person configuration',
     description:
       'Heading of the section where a researcher chooses the codebook attributes a Family Pedigree records about every family member the participant adds.',
   },
@@ -30,14 +30,14 @@ export const familyPedigreeMessages = defineMessages({
   },
   symbolsLabel: {
     id: 'protocolBuilder.pedigree.symbolsLabel',
-    defaultMessage: 'Symbols',
+    defaultMessage: 'Map node shape',
     description:
       'Label of the choice, at the end of the person attributes section, of what sets the symbol (circle, square or diamond) each family member is drawn with on the family tree.',
   },
   symbolsHint: {
     id: 'protocolBuilder.pedigree.symbolsHint',
     defaultMessage:
-      'A person’s symbol comes from the shape of the person type in the codebook. Choosing an option changes that shape when you save this stage, and changes how people of this type are drawn throughout the interview.',
+      'Conventional family pedigree drawings use the shape of the person to indicate their biological sex. Here, you can automatically map node shape to either sex assigned at birth, or gender identity. Note that node shape is displayed consistently throughout the interview.',
     description:
       'Guidance under the symbols choice. The shape is the Shape setting, with its mapping from an attribute, in the node appearance group of the codebook’s node type editor. The change is saved to the codebook with the stage, so cancelling the stage undoes it, and once saved it applies on every stage that draws this node type.',
   },
@@ -89,14 +89,14 @@ export const familyPedigreeMessages = defineMessages({
   },
   symbolsCodebookLabel: {
     id: 'protocolBuilder.pedigree.symbolsCodebookLabel',
-    defaultMessage: 'Set in the codebook',
+    defaultMessage: 'Set manually in the codebook',
     description:
       'Option of the symbols choice that leaves the symbols to the shape setting of the person type in the codebook. Its description says what that setting draws.',
   },
   symbolsNotMapped: {
     id: 'protocolBuilder.pedigree.symbolsNotMapped',
     defaultMessage:
-      '{shape, select, circle {Everyone is drawn as a circle.} square {Everyone is drawn as a square.} other {Everyone is drawn as a diamond.}}',
+      '{shape, select, circle {Everyone is drawn as a circle} square {Everyone is drawn as a square} other {Everyone is drawn as a diamond}} until you create your own attribute mapping by editing the node type.',
     description:
       'Description of the set-in-the-codebook option of the symbols choice when the codebook draws every family member with the same symbol, or will once the option is chosen. shape is the stored shape name: circle, square, or diamond (the other branch).',
   },
@@ -201,7 +201,7 @@ export const familyPedigreeMessages = defineMessages({
   genderIdentityDescription: {
     id: 'protocolBuilder.pedigree.genderIdentityDescription',
     defaultMessage:
-      'When off, the question isn’t asked, and words such as mother or brother follow each person’s sex assigned at birth.',
+      "Choose whether to capture the gender identity of each family member. When off, gendered kinship terms such as 'mother' or 'brother' follow each person’s sex assigned at birth.",
     description:
       'Explains what happens when the gender identity question is switched off: it is not asked, and the kinship words (mother, brother, parent) follow the sex a person was assigned at birth instead. Female takes feminine words, male masculine words, and anyone else, or no answer, neutral words.',
   },
@@ -233,7 +233,7 @@ export const familyPedigreeMessages = defineMessages({
   relationshipToParticipantDescription: {
     id: 'protocolBuilder.pedigree.relationshipToParticipantDescription',
     defaultMessage:
-      'Saves how each person is related to the participant, such as parent, sibling or cousin, so that later stages can filter or skip on it. The attribute is automatically calculated based on the pedigree structure.',
+      'Saves how each person is related to the participant (such as parent, sibling or cousin), so that later stages can filter or skip based on it. The attribute value is automatically calculated based on the pedigree structure.',
     description:
       'Explains what recording the relationship to the participant does. A filter or skip logic in a later stage can only test a person’s own attributes, which is why the relationship is saved as one. It is updated every time the participant leaves the stage.',
   },
@@ -297,20 +297,20 @@ export const familyPedigreeMessages = defineMessages({
   genderOptionsEditHint: {
     id: 'protocolBuilder.pedigree.genderOptionsEditHint',
     defaultMessage:
-      'This stage decides the words each option takes, so the options can only be edited from a Family Pedigree stage that uses this attribute. Elsewhere in Architect they are read-only.',
+      'This stage controls these values, so the options can only be edited from a Family Pedigree stage that uses this attribute. Elsewhere in Architect they are read-only.',
     description:
       'Explains why the button that edits the gender identity options is on this stage: the options belong to the stage because it decides which kinship words each one takes, so no other part of the app can change them. A Family Pedigree stage is the interview step this page configures. Architect is the name of the app.',
   },
   genderIdentityLabel: {
     id: 'protocolBuilder.pedigree.genderIdentityLabel',
-    defaultMessage: 'Gender identity',
+    defaultMessage: 'Gender identity attribute',
     description:
       'Label of the control choosing the categorical attribute that holds each family member’s gender identity.',
   },
   genderIdentityHint: {
     id: 'protocolBuilder.pedigree.genderIdentityHint',
     defaultMessage:
-      'Records each person’s gender identity. Set its options, and the words each one takes, below.',
+      'Select or create a categorical attribute to store the gender identity. Option values are provided by Architect, but can be edited below.',
     description:
       'Guidance under the gender identity attribute control. The options are the researcher’s own, and are edited and given kinship words in the controls that follow, which appear once an attribute is chosen.',
   },
@@ -358,14 +358,14 @@ export const familyPedigreeMessages = defineMessages({
   },
   genderTermsLabel: {
     id: 'protocolBuilder.pedigree.genderTermsLabel',
-    defaultMessage: 'Words for each gender identity',
+    defaultMessage: 'Gender identity option values',
     description:
       'Label of the read-only table showing, for each option of the gender identity attribute, the kinship words used for a person who has it, such as mother or father.',
   },
   genderTermsHint: {
     id: 'protocolBuilder.pedigree.genderTermsHint',
     defaultMessage:
-      'A family member without a name is shown by a kinship word such as mother, brother or aunt. These are the words each gender identity takes. Change them, and the options, with Edit options. An option with neutral words is called a parent, sibling or child. These words are used when the wording is everyday kinship words.',
+      "Available options for describing a family member's gender identity are shown below. You can customize these options using the 'edit options' button.",
     description:
       'Guidance over the read-only table showing the kinship words each gender identity option takes. Edit options is the label of the button below it, which opens the dialog where the options and their words are edited together. Neutral words are the ones that do not depend on gender. Everyday kinship words is a choice in the Wording section. A family member is shown by their name when they have one, so the words are only used for people without a name.',
   },
@@ -453,14 +453,14 @@ export const familyPedigreeMessages = defineMessages({
 
   relationshipsTitle: {
     id: 'protocolBuilder.pedigree.relationshipsTitle',
-    defaultMessage: 'Relationships',
+    defaultMessage: 'Relationship configuration',
     description:
       'Heading of the section where a researcher chooses how a Family Pedigree records the relationships between family members.',
   },
   relationshipsDescription: {
     id: 'protocolBuilder.pedigree.relationshipsDescription',
     defaultMessage:
-      'Choose the edge type family relationships are recorded as, and the attributes the interface writes on each one. Siblings are not recorded directly: two people are siblings when they share a parent.',
+      'Configure how the family pedigree structure is converted into edges in the interview network.',
     description:
       'Description of the relationships section. An edge is a connection between two members of the network.',
   },
@@ -473,7 +473,7 @@ export const familyPedigreeMessages = defineMessages({
   relationshipTypeHint: {
     id: 'protocolBuilder.pedigree.relationshipTypeHint',
     defaultMessage:
-      'Every partnership and parent–child relationship the participant draws is recorded as an edge of this type.',
+      'Select or create an edge type which will be used to connect every partnership and parent–child relationship in the pedigree.',
     description: 'Guidance under the relationship edge type control.',
   },
   relationshipTypeDirected: {
@@ -485,14 +485,14 @@ export const familyPedigreeMessages = defineMessages({
   },
   kindLabel: {
     id: 'protocolBuilder.pedigree.kindLabel',
-    defaultMessage: 'Relationship kind',
+    defaultMessage: 'Relationship kind attribute',
     description:
       'Label of the control choosing the categorical attribute that records what kind of relationship each edge is: a partnership, or a kind of parenthood.',
   },
   kindHint: {
     id: 'protocolBuilder.pedigree.kindHint',
     defaultMessage:
-      'Records whether a relationship is a partnership or which kind of parent one person is to the other. The interface sets the options this attribute offers.',
+      'Select or create a categorical attribute to record the specific nature of the relationship between two individuals. The option values are set automatically, and cannot be edited.',
     description:
       'Guidance under the relationship kind attribute control. The options are a fixed list the interface owns.',
   },

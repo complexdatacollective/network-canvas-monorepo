@@ -1162,7 +1162,8 @@ panels are now Information stages.
    family", and ending with the two finish stages "Finish Interview" and "Not
    Taking Part".
 2. "family-pedigree": Open "Family pedigree". Confirm the "Stage sections"
-   outline lists "Prompt", "Person attributes", "Relationships" and
+   outline lists "Prompt", "Person configuration",
+   "Relationship configuration" and
    "Customize built-in wording" (spelled "Customise" when the app is in
    British English) and reports no section with a problem. Append " (RT)" to the "Prompt text", save, reopen the stage, and confirm
    the prompt ends with "(RT)". Leave the editor.

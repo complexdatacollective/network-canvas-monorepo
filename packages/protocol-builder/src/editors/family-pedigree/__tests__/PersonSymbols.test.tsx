@@ -60,8 +60,10 @@ const GENDER_SYMBOLS = {
 };
 
 const CODEBOOK = {
-  notMappedCircle: 'Everyone is drawn as a circle.',
-  notMappedDiamond: 'Everyone is drawn as a diamond.',
+  notMappedCircle:
+    'Everyone is drawn as a circle until you create your own attribute mapping by editing the node type.',
+  notMappedDiamond:
+    'Everyone is drawn as a diamond until you create your own attribute mapping by editing the node type.',
   customSex:
     'Follows sex assigned at birth, with shapes set differently in the codebook.',
   other: 'Follows the attribute is_ego, set in the codebook.',
@@ -107,12 +109,12 @@ const receiveShape = (harness: StageEditorHarness, shape: unknown): void => {
 
 /** The symbols choice: one card per answer. */
 const symbols = async () =>
-  within(await screen.findByRole('listbox', { name: 'Symbols' }));
+  within(await screen.findByRole('listbox', { name: 'Map node shape' }));
 
 const OPTION = {
   sex: /^Sex assigned at birth/,
   gender: /^Gender identity/,
-  codebook: /^Set in the codebook/,
+  codebook: /^Set manually in the codebook/,
 } as const;
 
 const option = async (name: RegExp) =>
@@ -135,7 +137,9 @@ const choose = async (harness: StageEditorHarness, name: RegExp) => {
 describe('the pedigree symbols choice', () => {
   it('comes last in the person attributes, after the gender identity subsection', async () => {
     await openFixture();
-    const listbox = await screen.findByRole('listbox', { name: 'Symbols' });
+    const listbox = await screen.findByRole('listbox', {
+      name: 'Map node shape',
+    });
     const genderSwitch = screen.getByRole('switch', {
       name: 'Ask about gender identity',
     });
@@ -400,7 +404,7 @@ describe('the pedigree symbols choice', () => {
     await openFixture({ readOnly: true });
     await expectChosen(OPTION.codebook);
     expect(
-      await screen.findByRole('listbox', { name: 'Symbols' }),
+      await screen.findByRole('listbox', { name: 'Map node shape' }),
     ).toHaveAttribute('aria-disabled', 'true');
   });
 });

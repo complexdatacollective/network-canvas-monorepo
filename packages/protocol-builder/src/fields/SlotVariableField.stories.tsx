@@ -123,7 +123,7 @@ const meta = {
   },
   args: {
     stageId: fixtureStageId('family-pedigree-1'),
-    sectionTitle: 'Person attributes',
+    sectionTitle: 'Person configuration',
     children: <ParticipantSlot />,
   },
   tags: ['autodocs'],

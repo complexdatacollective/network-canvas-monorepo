@@ -71,8 +71,8 @@ const SECTION_LIST_EDITORS: SectionListEditorCase[] = [
     sections: [
       'Node configuration',
       'Prompt',
-      'Person attributes',
-      'Relationships',
+      'Person configuration',
+      'Relationship configuration',
       'Wording',
       'Additional form fields',
       'Completeness',

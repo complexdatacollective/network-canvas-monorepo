@@ -25,7 +25,7 @@ const OPTIONS = [
   ...option,
 }));
 
-const LABEL = 'Words for each gender identity';
+const LABEL = 'Gender identity option values';
 
 function GenderIdentityWordsSummary({
   initialValue,
@@ -73,7 +73,7 @@ const meta = {
   },
   args: {
     stageId: fixtureStageId('family-pedigree-1'),
-    sectionTitle: 'Person attributes',
+    sectionTitle: 'Person configuration',
     children: <GenderIdentityWordsSummary />,
   },
   tags: ['autodocs'],

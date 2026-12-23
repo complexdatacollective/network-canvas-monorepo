@@ -69,7 +69,7 @@ const choiceFor = (state: PersonSymbolState): SymbolChoice => {
  * One choice whose selected answer is what the codebook's shape amounts to
  * (`personSymbolState`), read every render, so a change made in the codebook
  * editor or by a collaborator moves it without anything of this control's
- * own. "Set in the codebook" is the answer for no mapping, a mapping of
+ * own. "Set manually in the codebook" is the answer for no mapping, a mapping of
  * either attribute set differently by hand, and a mapping of another
  * attribute, and its description says which.
  *
@@ -82,7 +82,7 @@ const choiceFor = (state: PersonSymbolState): SymbolChoice => {
  *
  * - Sex assigned at birth, or gender identity, writes a mapping of every
  *   option of that attribute with a diamond default.
- * - Set in the codebook, chosen over one of those, removes the mapping and
+ * - Set manually in the codebook, chosen over one of those, removes the mapping and
  *   keeps the default. Over anything else it is already the answer.
  * - Replacing a mapping someone set by hand asks first.
  * - Gender identity symbols left behind by changed options or words stay
@@ -152,7 +152,7 @@ export default function PersonSymbolsControl({
   });
   const detected = choiceFor(state);
 
-  // What "Set in the codebook" draws: the mapping that is not one of the
+  // What "Set manually in the codebook" draws: the mapping that is not one of the
   // other two answers, or — over one of them — the default that choosing it
   // leaves everyone with.
   const codebookDescription = (() => {

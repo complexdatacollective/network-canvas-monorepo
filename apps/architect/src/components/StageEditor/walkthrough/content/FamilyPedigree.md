@@ -82,11 +82,11 @@ With **Ask about gender identity** switched off, the question is not asked, and 
 <!-- field: pedigree-symbols -->
 <!-- scene: family-pedigree-symbols -->
 
-**Symbols** sets the shape each person is drawn as, following standard pedigree nomenclature:
+**Map node shape** sets the shape each person is drawn as, following standard pedigree nomenclature:
 
 - **Sex assigned at birth**: a circle for female, a square for male and a diamond for everyone else.
 - **Gender identity**: a circle for options with feminine words, a square for options with masculine words and a diamond for all other options.
-- **Set in the codebook**: any other shape mapping, made in the codebook.
+- **Set manually in the codebook**: any other shape mapping, made in the codebook.
 
 The choice is saved to the codebook when you save the stage, and it is discarded if you cancel your changes to the stage. Once it is saved, it applies wherever nodes of this type are drawn, including on other stages.
 
@@ -108,7 +108,7 @@ Switch on **Record each person’s relationship to the participant** to save eac
 
 Pick the **Relationship edge type** used to save every partnership and parent-child relationship. Then choose the attributes the stage stores on each edge:
 
-- **Relationship kind**: partner, biological, adoptive, step or social parent, egg or sperm donor, surrogate, or twin.
+- **Relationship kind attribute**: partner, biological, adoptive, step or social parent, egg or sperm donor, surrogate, or twin.
 - **Gestational carrier**: whether a parent carried the pregnancy.
 - **Current partner**: whether a partnership is current or has ended.
 
