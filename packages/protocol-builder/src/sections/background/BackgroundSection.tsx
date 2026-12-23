@@ -1,10 +1,4 @@
-import {
-  forwardRef,
-  type ReactNode,
-  useCallback,
-  useMemo,
-  useState,
-} from 'react';
+import { forwardRef, type ReactNode, useCallback, useMemo } from 'react';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -24,6 +18,7 @@ import { IntegerFieldControl } from '../../fields/IntegerField.tsx';
 import { REQUIRED } from '../../form/requiredField.ts';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import { useDiscardStageValues } from '../../form/stageFormHooks.ts';
+import { useStageChoice } from '../../form/StageHistoryProvider.tsx';
 import { protocolAuthoringLinks } from '../../interfaces/documentation.ts';
 import BuilderSection from '../BuilderSection.tsx';
 
@@ -240,9 +235,10 @@ export default function BackgroundSection() {
    * resets it to the interface's circles — and a control left on Image over a
    * ring count saves the next image chosen beside it.
    */
-  const [chosenMode, setChosenMode] = useState<BackgroundMode | null>(null);
+  const [chosenMode, setChosenMode] = useStageChoice('background-mode', null);
   const mode: BackgroundMode =
-    modeOfBackground(committedFields.background) ?? chosenMode ?? 'circles';
+    modeOfBackground(committedFields.background) ??
+    (chosenMode === 'image' ? 'image' : 'circles');
 
   const chooseMode = useCallback(
     (next: string | number | (string | number)[] | undefined) => {
@@ -265,7 +261,7 @@ export default function BackgroundSection() {
       }
       setChosenMode(nextMode);
     },
-    [discardStageValues, mode],
+    [discardStageValues, mode, setChosenMode],
   );
 
   return (

@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
+import { useJoinStageStep } from '../form/StageHistoryProvider.tsx';
 import { useLatest } from '../state/useLatest.ts';
 import { computeAutoNameUpdate } from './computeAutoNameUpdate.ts';
 import {
@@ -44,7 +45,14 @@ export function useAutoStageName(): AutoStageName {
   const namingLocale = useStageNameLocale();
   const liveLabel = useLiveStageLabel();
   const proposal = useProposedStageLabel();
-  const write = useStageNameWriter();
+  const writeName = useStageNameWriter();
+  const join = useJoinStageStep();
+  // The editor's own writes, never a step of their own for Undo: a proposal
+  // belongs to the change it follows from.
+  const write = useCallback(
+    (name: string) => join(() => writeName(name, 'proposed')),
+    [join, writeName],
+  );
 
   // The stable blur handler reads the latest values, not the ones it closed
   // over.
@@ -67,8 +75,12 @@ export function useAutoStageName(): AutoStageName {
     // changed it, is taken back first, whether or not there is a new one to
     // make: the name then reads as empty and is proposed afresh (or left to
     // the researcher) below.
-    if (isNewStage && releaseSupersededProposal(storeApi, namingLocale)) {
-      return;
+    if (isNewStage) {
+      let released = false;
+      join(() => {
+        released = releaseSupersededProposal(storeApi, namingLocale);
+      });
+      if (released) return;
     }
     // No proposal, because Network Canvas supplies no wording in a language
     // that may name the stage: nothing is written, and the name is the
@@ -84,10 +96,11 @@ export function useAutoStageName(): AutoStageName {
     });
     ownership.isCustom = update.nextIsCustom;
     if (update.label !== undefined) {
-      write(update.label, 'proposed');
+      write(update.label);
     }
   }, [
     isNewStage,
+    join,
     liveLabel,
     namingLocale,
     proposal,
@@ -100,7 +113,7 @@ export function useAutoStageName(): AutoStageName {
     if (!isNewStage || readOnly) return;
     const proposed = latestProposal();
     if (latestLiveLabel().trim() === '' && proposed !== undefined) {
-      write(proposed, 'proposed');
+      write(proposed);
     }
   }, [isNewStage, latestLiveLabel, latestProposal, readOnly, write]);
 

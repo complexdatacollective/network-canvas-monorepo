@@ -17,6 +17,7 @@ import {
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 
+import { useJoinStageStep } from '../../form/StageHistoryProvider.tsx';
 import { useLanguageNaming } from '../../localization/LanguageNaming.tsx';
 import {
   logicBlockMetaOf,
@@ -103,6 +104,8 @@ function LogicBlockView({
   );
   const changesLogic = editable && environment.changesLogic;
 
+  // Part of putting the block in, for the stage's Undo, not a deletion.
+  const join = useJoinStageStep();
   const setSettingsOpen = (
     next: boolean,
     { takeOut = takeOutNow }: Readonly<{ takeOut?: TakeOut }> = {},
@@ -121,7 +124,7 @@ function LogicBlockView({
     // The keyboard stays where the researcher moved it, if they closed the
     // settings by moving it to something else on the page.
     if (logicWithoutRules(state, environment.conditions.values)) {
-      takeOut(takeBack);
+      takeOut((focus) => join(() => takeBack(focus)));
     }
   };
   const openSettings = () => setSettingsOpen(true);

@@ -91,6 +91,21 @@ export type StageProblemsStore = Readonly<{
   getServerSnapshot: () => readonly string[];
 }>;
 
+/**
+ * The undo history of the open stage editor: every change the researcher has
+ * made since the stage was opened or last saved, in steps. A host draws Undo
+ * and Redo from `getSnapshot`, and calls `undo` and `redo`, which answer
+ * whether anything was changed. A read-only editor has nothing to step
+ * through.
+ */
+export type StageHistoryStore = Readonly<{
+  subscribe: (listener: () => void) => () => void;
+  getSnapshot: () => Readonly<{ canUndo: boolean; canRedo: boolean }>;
+  getServerSnapshot: () => Readonly<{ canUndo: boolean; canRedo: boolean }>;
+  undo: () => boolean;
+  redo: () => boolean;
+}>;
+
 /** Whether the editor may write to the stage yet: see `StageEditorActionContext`. */
 export type StageEditorAccess = 'pending' | 'editing' | 'readOnly';
 
@@ -140,6 +155,8 @@ export type StageEditorActionContext = Readonly<{
    * like the rest. No section answers for them, so a host lists them itself.
    */
   elsewhere: StageElsewhereStore;
+  /** Undo and Redo over the changes that the researcher has made here. */
+  history: StageHistoryStore;
 }>;
 
 export type StageEditorActions = (

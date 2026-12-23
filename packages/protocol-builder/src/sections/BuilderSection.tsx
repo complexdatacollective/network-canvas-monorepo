@@ -19,6 +19,7 @@ import {
   useDiscardStageValues,
   useStageHasAnyValue,
 } from '../form/stageFormHooks.ts';
+import { useStageChoice } from '../form/StageHistoryProvider.tsx';
 import { useOutlineSection } from '../form/useOutlineSection.ts';
 import { useOnResearcherChange } from './researcherChange.ts';
 import type { SectionKey } from './sectionKeys.ts';
@@ -179,9 +180,13 @@ export default function BuilderSection({
   const { confirm } = useDialog();
   const discardStageValues = useDiscardStageValues();
   const configured = useStageHasAnyValue(capability?.fields ?? NO_FIELDS);
-  const [switchedOn, setSwitchedOn] = useState(
+  // Undone and redone with the rest of the stage: a section switched on and
+  // still empty says so nowhere in the stage itself.
+  const [recordedSwitch, setSwitchedOn] = useStageChoice(
+    `section:${sectionKey}`,
     configured || startOn || optional?.startOn === true,
   );
+  const switchedOn = recordedSwitch === true;
   // Holding a value is itself proof the capability is on, which is what keeps
   // this mirror of Fresco's Section in step with it rather than drifting.
   const enabled = switchedOn || configured;
@@ -262,7 +267,15 @@ export default function BuilderSection({
       setSwitchedOn(false);
       return true;
     },
-    [capability, configured, confirm, discardStageValues, intl, optional],
+    [
+      capability,
+      configured,
+      confirm,
+      discardStageValues,
+      intl,
+      optional,
+      setSwitchedOn,
+    ],
   );
 
   // Only on the RESEARCHER changing it — `useOnResearcherChange` is what tells

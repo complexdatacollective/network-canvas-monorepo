@@ -28,6 +28,7 @@ import {
   VariablePill,
   variablePillKindOf,
 } from '../../fields/VariablePill.tsx';
+import { useJoinStageStep } from '../../form/StageHistoryProvider.tsx';
 import { useLatest } from '../../state/useLatest.ts';
 import { TranslationFieldSettings } from './FieldAttributePicker.tsx';
 import { FieldSettings } from './FieldSettings.tsx';
@@ -140,6 +141,8 @@ export function FieldTab({
   // it is answered once.
   const dismissing = useRef(false);
 
+  const join = useJoinStageStep();
+
   const dismiss = (takeOut: TakeOut) => {
     if (dismissing.current) return;
     dismissing.current = true;
@@ -150,7 +153,8 @@ export function FieldTab({
       const { variable: held, component } = now.field.attributes;
       const nothingInIt = now.field.empty && held === '' && component === '';
       if (nothingInIt && (focus || !pressedInBlock.current)) {
-        remove({ focus });
+        // Part of putting the field in, for the stage's Undo, not a deletion.
+        join(() => remove({ focus }));
         environment.closeSettings({ focusText: focus });
         return;
       }

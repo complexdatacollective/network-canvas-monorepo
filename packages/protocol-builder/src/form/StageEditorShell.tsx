@@ -127,6 +127,10 @@ import {
   StageEditorFormContext,
 } from './stageEditorContext.ts';
 import {
+  StageHistoryProvider,
+  useStageHistory,
+} from './StageHistoryProvider.tsx';
+import {
   createStageProblemsStore,
   createStageSectionsStore,
 } from './stageSections.ts';
@@ -272,9 +276,11 @@ function StageDocument({
 
   return (
     <FormStoreProvider initialValues={document}>
-      <StagedCodebookProvider>
-        {children(document, setDocument, saved, setSaved)}
-      </StagedCodebookProvider>
+      <StageHistoryProvider>
+        <StagedCodebookProvider>
+          {children(document, setDocument, saved, setSaved)}
+        </StagedCodebookProvider>
+      </StageHistoryProvider>
     </FormStoreProvider>
   );
 }
@@ -362,6 +368,7 @@ function StageEditorFormBody({
   const latestProtocol = useLatest(protocol);
   const storeApi = useContext(FormStoreContext);
   const stagedCodebook = useStagedCodebookStore();
+  const history = useStageHistory();
   // The document as the controls last left it, and what a structural write
   // reads and writes. Held in the body that does both, and seeded from the
   // document it mounts with; the caller's key remounts the two together.
@@ -690,6 +697,21 @@ function StageEditorFormBody({
   }, [check, stagedResources, localization, languageName]);
   const recheck = useCallback(() => check.recheck(), [check]);
 
+  // The undo history begins at the stage as the editor opened it, once the
+  // stage can be written and the sections have settled what they write as they
+  // open (their effects run before this one).
+  useEffect(() => {
+    if (readOnly || history === undefined) return undefined;
+    return history.attach({
+      read: () => working.read(),
+      write: (next) => {
+        working.write(next);
+        setDocument(next);
+      },
+      subscribe: (listener) => working.subscribe(listener),
+    });
+  }, [history, readOnly, setDocument, working]);
+
   /**
    * How this form writes structurally, as a list editor commits one row
    * operation rather than as a researcher types into a control.
@@ -731,14 +753,24 @@ function StageEditorFormBody({
    */
   const mapDocuments = useCallback(
     (rewrite: (fields: StageFormDraft) => StageFormDraft) => {
-      if (storeApi !== undefined) {
-        rewriteFormStore(storeApi, liveDraft(), rewrite);
+      const carry = () => {
+        if (storeApi !== undefined) {
+          rewriteFormStore(storeApi, liveDraft(), rewrite);
+        }
+        working.write(rewrite(working.read()));
+      };
+      // The host's change, not the researcher's: no step of theirs, and
+      // carried into the steps they have taken, so that Undo cannot put back
+      // what the host took away.
+      if (history === undefined) carry();
+      else {
+        history.join(carry);
+        history.rewrite(rewrite);
       }
-      working.write(rewrite(working.read()));
       setDocument(rewrite);
       setSaved(rewrite);
     },
-    [liveDraft, setDocument, setSaved, storeApi, working],
+    [history, liveDraft, setDocument, setSaved, storeApi, working],
   );
 
   const handleSubmit = useCallback<FormSubmitHandler>(
@@ -766,7 +798,9 @@ function StageEditorFormBody({
         }),
         { localization, staged: stagedCodebook?.read() ?? NOTHING_STAGED },
       );
-      working.write(fields);
+      // Not a step for Undo: asking to save is not a change to the stage.
+      if (history === undefined) working.write(fields);
+      else history.join(() => working.write(fields));
 
       // The shared words changed in the stage editor, and those the stage is
       // the first to use, are saved with it, so a word that cannot be saved
@@ -859,6 +893,8 @@ function StageEditorFormBody({
           ),
         });
         clearRefusedWrite();
+        // What was undone from here on would be the protocol's own stage.
+        history?.reset();
         return { success: true };
       }
       if (outcome.status === 'lost') {
@@ -877,6 +913,7 @@ function StageEditorFormBody({
       check,
       clearRefusedWrite,
       discardDraft,
+      history,
       identity,
       latestProtocol,
       localization,
@@ -1021,7 +1058,9 @@ function StageEditorFormBody({
     ],
   );
 
-  if (context === null || sections === undefined) return null;
+  if (context === null || sections === undefined || history === undefined) {
+    return null;
+  }
 
   return (
     <StageEditorFormContext value={context}>
@@ -1052,6 +1091,7 @@ function StageEditorFormBody({
               problems,
               check,
               elsewhere,
+              history,
             })}
             <form
               id={formId}
@@ -1107,6 +1147,7 @@ function StageEditorFormBody({
               problems,
               check,
               elsewhere,
+              history,
             })}
           </div>
         </div>

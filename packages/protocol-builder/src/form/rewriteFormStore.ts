@@ -1,5 +1,6 @@
 import { isEqual } from 'es-toolkit';
 
+import type { FormFieldsSnapshot } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type {
   FieldState,
   FieldValue,
@@ -24,8 +25,10 @@ type HeldField = Readonly<{
 }>;
 
 /** Every field the form holds, mounted or parked, with where it lives. */
-function heldFields(storeApi: StageFormStoreApi): HeldField[] {
-  const { fields, dormantValues } = storeApi.getState();
+function heldFields({
+  fields,
+  dormantValues,
+}: FormFieldsSnapshot): HeldField[] {
   return [...fields, ...dormantValues].flatMap(([name, field]) => {
     const path = field.path ?? safeFieldPath(name);
     return path === null || path.length === 0 || holdsStagedCodebook(path[0])
@@ -59,6 +62,35 @@ function rewrittenAt(
 }
 
 /**
+ * `rewriteFormStore` for a snapshot of the form rather than the form itself:
+ * the same fields, with the value and the baseline of each rewritten.
+ */
+export function rewriteFields(
+  snapshot: FormFieldsSnapshot,
+  live: StageFormDraft,
+  rewrite: StageRewrite,
+): FormFieldsSnapshot {
+  const rewritten = new Map(
+    heldFields(snapshot).map(({ path, field }) => [
+      field,
+      {
+        ...field,
+        value: rewrittenAt(live, path, field.value, rewrite),
+        initialValue: rewrittenAt(live, path, field.initialValue, rewrite),
+      },
+    ]),
+  );
+  const carried = (fields: ReadonlyMap<string, FieldState>) =>
+    new Map(
+      [...fields].map(([name, field]) => [name, rewritten.get(field) ?? field]),
+    );
+  return {
+    fields: carried(snapshot.fields),
+    dormantValues: carried(snapshot.dormantValues),
+  };
+}
+
+/**
  * Carries `rewrite` into what every field holds and into the baseline its
  * unsaved-change check is measured against, so a field the researcher had not
  * touched is still untouched afterwards and one they had edited keeps the edit,
@@ -72,7 +104,7 @@ export function rewriteFormStore(
   live: StageFormDraft,
   rewrite: StageRewrite,
 ): void {
-  const held = heldFields(storeApi);
+  const held = heldFields(storeApi.getState());
   const baselines = held.map(({ path, field }) => ({
     path,
     before: field.initialValue,

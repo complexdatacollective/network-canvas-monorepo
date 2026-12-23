@@ -25,6 +25,7 @@ import {
   type TextHeadingLevel,
 } from '@codaco/protocol-validation';
 
+import { useJoinStageStep } from '../../form/StageHistoryProvider.tsx';
 import type { ConditionDraft } from '../../localization/conditionText.ts';
 import {
   type DynamicValueChoice,
@@ -324,6 +325,9 @@ export function DynamicMessageEditor({
   const slot = useCodebookDefinitionSlot();
   // The inline logic whose settings are open, and the value whose popover
   // is open.
+  // What a close takes out of the text is part of what put it there, for the
+  // stage's Undo, not a deletion.
+  const join = useJoinStageStep();
   const [openLogic, setOpenLogic] = useState<RichTextVersionsHandle | null>(
     null,
   );
@@ -542,7 +546,7 @@ export function DynamicMessageEditor({
       // The keyboard stays where the researcher moved it, if they closed
       // the settings by moving it to something else on the page.
       const { wrapped } = putInLogic;
-      takeOut((focus) => handle.takeBack(wrapped, focus));
+      takeOut((focus) => join(() => handle.takeBack(wrapped, focus)));
     }
   };
 
@@ -678,7 +682,7 @@ export function DynamicMessageEditor({
               if (
                 parseDynamicValueName(openValue.valueName)?.kind === 'function'
               ) {
-                takeOut(() => openValue.handle.leave());
+                takeOut(() => join(() => openValue.handle.leave()));
               }
             }}
             {...(!readOnly &&

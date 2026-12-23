@@ -20,6 +20,11 @@ import {
 
 import { type CodebookSubject } from '../../codebook/editing.ts';
 import { useCreateCodebookVariable } from '../../codebook/useCodebookVariableEdits.ts';
+import { useStageEditorForm } from '../../form/stageEditorContext.ts';
+import {
+  useJoinStageStep,
+  useStageRestoreCount,
+} from '../../form/StageHistoryProvider.tsx';
 import { useRecheckWhenChanged } from '../../form/useRecheckWhenChanged.ts';
 import {
   type ProtocolBuilderProtocolContext,
@@ -401,15 +406,24 @@ export function useMaintainedColumnMapping({
       ? subject.type
       : undefined;
   const latestWrite = useLatest(write);
+  const join = useJoinStageStep();
+  const { storeApi } = useStageEditorForm();
+  const restores = useStageRestoreCount(storeApi);
 
   // What the mapping was last made for, and what has changed since that the
   // mapping has to follow once the new file's columns are known. A new type
   // outweighs a new file: the old mapping names the old type's attributes.
   const basis = useRef({ resourceId: mappedFor, type: subjectType });
   const pending = useRef<'none' | 'file' | 'type'>('none');
+  const seenRestores = useRef(restores);
 
   useEffect(() => {
-    if (basis.current.type !== subjectType) {
+    if (seenRestores.current !== restores) {
+      // Undo or Redo put the file, the type and the mapping back together, so
+      // the mapping is the one made for them.
+      seenRestores.current = restores;
+      pending.current = 'none';
+    } else if (basis.current.type !== subjectType) {
       pending.current = 'type';
     } else if (
       basis.current.resourceId !== resourceId &&
@@ -435,14 +449,16 @@ export function useMaintainedColumnMapping({
           ? mappingForReplacedFile(held, columns, variables)
           : withMappableTargets(held, variables);
     pending.current = 'none';
-    if (!isEqual(next, mapping)) latestWrite()(next);
+    if (!isEqual(next, mapping)) join(() => latestWrite()(next));
   }, [
     columns,
+    join,
     latestWrite,
     mapping,
     protocolContext,
     readOnly,
     resourceId,
+    restores,
     subject,
     subjectType,
   ]);

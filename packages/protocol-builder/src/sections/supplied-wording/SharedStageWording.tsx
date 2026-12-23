@@ -20,6 +20,7 @@ import {
   sharedWordingValidation,
 } from '../../form/sharedWordingDraft.ts';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
+import { useJoinStageStep } from '../../form/StageHistoryProvider.tsx';
 import {
   hintInterfaceText,
   nameInterfaceText,
@@ -137,6 +138,7 @@ function SharedWord({
 }>) {
   const intl = useAppIntl();
   const { readOnly, storeApi } = useStageEditorForm();
+  const join = useJoinStageStep();
   const { defaultLocale } = localization;
   const name = sharedWordingFieldName(group, wordKey);
   const heldWording = useStableWording(held);
@@ -161,9 +163,9 @@ function SharedWord({
     if (isEqual(previous, standing)) return;
     const inForm = sharedWordingInForm(storeApi, group, wordKey);
     if (inForm !== undefined && isEqual(inForm.value, previous)) {
-      storeApi.getState().setFieldValue(name, standing);
+      join(() => storeApi.getState().setFieldValue(name, standing));
     }
-  }, [group, name, standing, storeApi, wordKey]);
+  }, [group, join, name, standing, storeApi, wordKey]);
 
   const validation = useMemo(
     () => sharedWordingValidation(group, wordKey, heldWording, defaultLocale),
