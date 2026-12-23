@@ -6,9 +6,7 @@
 
 Architect can put values the interview fills in into participant text: for
 example the participant's name, a person's answer, the two people a census
-asks about, or today's date. Each text field that accepts values has an
-**Attribute** button in its toolbar, with a searchable list of only the values
-available in that field. Typing `{` opens the same list. In the editor, a value
+asks about, or today's date. In each text field that accepts values, **Attribute** in the **Insert** menu opens a searchable list of only the values available in that field. Typing `{` opens the same list. In the editor, a value
 shows as a pill, and a value that is missing during the interview shows
 nothing. Inserting, removing and editing values can be undone and redone like
 any other edit, and a value's pill can be dragged to another place in the
