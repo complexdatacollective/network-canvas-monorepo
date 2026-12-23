@@ -17,6 +17,7 @@ import {
 } from '../../testing/dynamicTextStories.tsx';
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../../testing/host/createInMemoryHost.ts';
+import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import { testId } from '../../testing/testId.ts';
 import { hostBarsStyle } from '../hostBars.ts';
 
@@ -58,7 +59,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Inline logic: wording inside a line that changes with the case. It is drawn as a pill that shows its versions, and clicking the pill opens its settings: the logic and its rules, which logic blocks share, and the wording of each case, written in a Show field with Bold, Italic, Emoji and the Attribute menu.',
+          'Inline logic: wording inside a line that changes with the case. It is drawn as a pill that shows its versions, and clicking the pill opens its settings: the logic and its rules, which logic blocks share, and the wording of each case, written in a Show field with Bold, Italic, the Attribute menu and an Insert menu for emoji.',
       },
     },
   },
@@ -152,7 +153,7 @@ export const WritingACase: Story = {
 };
 
 /**
- * The Logic tool wraps the line in new logic, whose first case shows the
+ * The Insert menu’s Logic item wraps the line in new logic, whose first case shows the
  * line, and opens its settings at once.
  */
 export const PuttingInLogic: Story = {
@@ -163,7 +164,7 @@ export const PuttingInLogic: Story = {
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await userEvent.click(editor);
     await userEvent.keyboard('Welcome back');
-    await userEvent.click(canvas.getByRole('button', { name: 'Logic' }));
+    await chooseFromInsertMenu(canvasElement, /^Logic(?! block)/);
     const settings = within(
       await within(canvasElement.ownerDocument.body).findByRole('dialog', {
         name: 'Logic',

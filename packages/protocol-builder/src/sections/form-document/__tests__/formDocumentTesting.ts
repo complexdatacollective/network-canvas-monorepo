@@ -3,6 +3,7 @@ import { expect } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
+import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import {
   fixtureTypeId,
   fixtureVariableId,
@@ -199,13 +200,13 @@ export const editIn = async (harness: Harness, language: RegExp) => {
 };
 
 /**
- * Puts in a new field from the Field button, and answers with the attribute
+ * Puts in a new field from the Insert menu, and answers with the attribute
  * list that its settings open with.
  */
 export const newFieldPicker = async (harness: Harness) => {
   const editor = await formEditor();
   await harness.user.click(editor);
-  await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+  await chooseFromInsertMenu(harness.user, /^Field/, editor);
   return attributeList();
 };
 

@@ -244,7 +244,7 @@ type OpenValue = Readonly<{
   handle: RichTextInlineValueHandle;
 }>;
 /**
- * Inline logic that the Logic tool has just put in, and the words that it
+ * Inline logic that Logic in the Insert menu has just put in, and the words that it
  * wrapped (`RichTextVersionsInsert.wrapSelection`), until its settings close.
  */
 type PutInLogic = Readonly<{
@@ -263,7 +263,7 @@ const EMPTY_DOCUMENT: RichTextContent = {
  * button, or typing `{`) offers what this place can show. A function's
  * parameters are written in the slots of its pill (`useFunctionPills`), or
  * in the popover that its pill opens; a Label's or a dynamic attribute's
- * pill opens its own, where the codebook's editors provide them. Inline logic (the Logic tool)
+ * pill opens its own, where the codebook's editors provide them. Inline logic (Logic in the Insert menu)
  * chooses the wording of part of a line by rules, an answer or a number; its
  * pill opens its settings (`InlineLogicPopover`). Text of several lines can
  * also contain logic blocks: content shown only in some cases.
@@ -323,7 +323,7 @@ export function DynamicMessageEditor({
   const [openLogic, setOpenLogic] = useState<RichTextVersionsHandle | null>(
     null,
   );
-  // Set by the Logic tool while the logic that it puts in is being drawn,
+  // Set by Logic in the Insert menu while the logic that it puts in is being drawn,
   // whose settings then open (`versions.onActivate`).
   const puttingInLogic = useRef(false);
   const [putInLogic, setPutInLogic] = useState<PutInLogic | null>(null);

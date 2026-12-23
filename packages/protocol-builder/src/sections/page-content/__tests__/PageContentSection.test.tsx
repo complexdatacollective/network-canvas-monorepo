@@ -35,18 +35,15 @@ describe('a page of content rather than a task', () => {
   });
 
   it('offers the toolbar for text and for putting attributes, logic blocks and media into it', async () => {
-    renderStageEditor(openEditor());
+    const harness = renderStageEditor(openEditor());
     await screen.findByRole('textbox', { name: 'Create or edit content' });
 
-    for (const name of [
-      /^Text style:/,
-      'Attribute',
-      'Logic block',
-      'Insert image',
-      'Insert audio',
-      'Insert video',
-    ]) {
+    for (const name of [/^Text style:/, 'Attribute', 'Insert']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+    await harness.user.click(screen.getByRole('button', { name: 'Insert' }));
+    for (const name of [/^Logic block/, /^Image/, /^Audio/, /^Video/]) {
+      expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument();
     }
   });
 

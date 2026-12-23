@@ -12,6 +12,7 @@ import { egoFormStageEditor } from '../../editors/ego-form/EgoFormStageEditor.ts
 import { nameGeneratorStageEditor } from '../../editors/name-generator/NameGeneratorStageEditor.ts';
 import StageEditor from '../../StageEditor.tsx';
 import { chooseEditingLanguage } from '../../testing/chooseEditingLanguage.ts';
+import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import {
   fixtureProtocolSections,
   fixtureStageId,
@@ -83,7 +84,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A form, written as one document in each language: its text, and a block for each question among its paragraphs. Each field block shows the question and hint that the researcher types in place, and the control that the participant answers with: clicking the control opens the list of input controls. While the pointer is over a field, or the field is selected, a tab on its top edge names its attribute and shows a settings button and a delete button; the settings button opens the field’s settings in a popover, in which its attribute is chosen and its input control and validation are set. The Field button (or Mod-Shift-F) adds a field and opens its settings.',
+          'A form, written as one document in each language: its text, and a block for each question among its paragraphs. Each field block shows the question and hint that the researcher types in place, and the control that the participant answers with: clicking the control opens the list of input controls. While the pointer is over a field, or the field is selected, a tab on its top edge names its attribute and shows a settings button and a delete button; the settings button opens the field’s settings in a popover, in which its attribute is chosen and its input control and validation are set. The Field item of the Insert menu (or Mod-Shift-F) adds a field and opens its settings.',
       },
     },
   },
@@ -261,11 +262,10 @@ const chooseThenType = async (
   await userEvent.setup({ delay: null }).keyboard(`{Escape}${text}`);
 };
 
-/** The Field button adds a field and opens its settings at the attribute list. */
+/** The Insert menu’s Field item adds a field and opens its settings at the attribute list. */
 export const InsertFieldFromToolbar: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
-    const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
     const editor = await formEditor(canvasElement);
     await caretInQuestion(editor, AGE_FIELD);
@@ -273,7 +273,7 @@ export const InsertFieldFromToolbar: Story = {
     // the caret in a question.
     await userEvent.keyboard('{Escape}');
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(canvasElement, /^Field/);
 
     const picker = await attributeList(canvasElement.ownerDocument.body);
     const added = await fieldInSettings(canvasElement.ownerDocument.body);
@@ -301,16 +301,22 @@ export const InsertFieldWithKeyboard: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
-    // The key is named on the editor and on the Field button, which does
-    // the same, and described in the editor's description.
+    // The key is named on the editor and on the Insert menu’s Field item,
+    // which does the same, and described in the editor's description.
     await expect(editor).toHaveAttribute(
       'aria-keyshortcuts',
       expect.stringMatching(/ (Meta|Control)\+Shift\+F$/),
     );
     const key = editor.getAttribute('aria-keyshortcuts')?.split(' ').at(-1);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Insert' }),
+    );
     await expect(
-      within(canvasElement).getByRole('button', { name: 'Field' }),
+      await body.findByRole('menuitem', { name: /^Field/ }),
     ).toHaveAttribute('aria-keyshortcuts', key);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(body.queryByRole('menu')).toBeNull());
     await expect(editor).toHaveAccessibleDescription(
       /Press (Command|Control)\+Shift\+F to add a field\.$/,
     );
@@ -632,7 +638,6 @@ export const ChooseInputControlBeforeAttribute: Story = {
 export const MoveFieldIntoLogicBranch: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
-    const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
     const editor = await formEditor(canvasElement);
 
@@ -643,7 +648,7 @@ export const MoveFieldIntoLogicBranch: Story = {
     // Selected, so that what goes in goes after it: nothing goes in with
     // the caret in a question.
     await userEvent.keyboard('{Escape}');
-    await userEvent.click(canvas.getByRole('button', { name: 'Logic block' }));
+    await chooseFromInsertMenu(canvasElement, /^Logic block/);
     const settings = await body.findByRole('group', {
       name: 'Logic block settings',
     });

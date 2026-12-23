@@ -26,6 +26,7 @@ import {
   findCreateRow,
   searchAttributes,
 } from '../../testing/attributePicker.ts';
+import { chooseFromInsertMenu } from '../../testing/insertMenu.ts';
 import { MINTED_ID } from '../../testing/mintedId.ts';
 import type {
   CodebookPatch,
@@ -330,7 +331,7 @@ export const authorsValuesFromField = async (
   const categoricalId = seedCategoricalAttribute(harness, subject);
   const editor = await formEditor();
 
-  // A new field, from the Field button, collecting the seeded attribute.
+  // A new field, from the Insert menu, collecting the seeded attribute.
   const fieldId = await addFieldFromToolbar(harness, editor, (picker) =>
     picker.querySelector<HTMLElement>(
       `[role="option"][data-attribute-id="${categoricalId}"]:not([aria-disabled="true"])`,
@@ -391,7 +392,7 @@ export const authorsDateSettingsFromField = async (
 ) => {
   const editor = await formEditor();
 
-  // A new field, from the Field button, collecting a new date attribute: the
+  // A new field, from the Insert menu, collecting a new date attribute: the
   // name is typed into the list's search box, and the type chosen after it.
   const fieldId = await addFieldFromToolbar(harness, editor, async (picker) => {
     await searchAttributes(harness.user, picker, 'met_on');
@@ -456,7 +457,7 @@ export const authorsDateSettingsFromField = async (
 };
 
 /**
- * Adds a field from the Field button, after the form's first field, and
+ * Adds a field from the Insert menu, after the form's first field, and
  * finishes it with the attribute list's row that `rowOf` finds. Answers with
  * the new field's id, once its block has the attribute and the caret is in
  * its question.
@@ -476,7 +477,7 @@ const addFieldFromToolbar = async (
   }
   // Selected: a new field goes in after it, never from its question.
   await selectField(harness, editor, first);
-  await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+  await chooseFromInsertMenu(harness.user, /^Field/, editor);
   const picker = await attributeList();
   const fieldId = await fieldInSettings();
   const row = await rowOf(picker);

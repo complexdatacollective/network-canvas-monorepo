@@ -129,7 +129,7 @@ const conditionsWithoutRules = (
 
 /**
  * The definitions whose text, in any language, has an “If” whose condition
- * has no rules. The Logic tool creates an “If” without rules, and the
+ * has no rules. Logic in the Insert menu creates an “If” without rules, and the
  * protocol refuses a condition that has none.
  */
 const rulelessConditionProblems = (

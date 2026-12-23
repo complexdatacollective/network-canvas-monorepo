@@ -10,6 +10,7 @@ import {
 } from '../../sections/form-document/__tests__/formDocumentTesting.ts';
 import FormDocumentSection from '../../sections/form-document/FormDocumentSection.tsx';
 import SubjectSection from '../../sections/subject-picker/SubjectSection.tsx';
+import { chooseFromInsertMenu } from '../../testing/insertMenu.ts';
 import {
   fixtureStageId,
   loadFixtureStage,
@@ -144,7 +145,7 @@ describe('the stage draft a host follows', () => {
     // Selected: a new field goes in after it, never from its question.
     await selectField(harness, editor, first.id);
 
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
     await attributeList();
     await waitFor(() => expect(seen.draft?.unsaved).toBe(true));
 

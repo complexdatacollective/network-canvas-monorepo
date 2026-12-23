@@ -11,6 +11,7 @@ import {
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
 import StageEditor from '../../StageEditor.tsx';
+import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import {
   fixtureProtocolSections,
   fixtureTypeId,
@@ -101,7 +102,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A field of a form, drawn in a box: its question, its hint and its input control, which opens the list of input controls. While the pointer is over the field, or while the field is selected, a tab on the top edge of the box names the field’s attribute and shows the settings and delete buttons. A selected field has a ring outside its box. The field’s settings, in which its attribute is chosen, open in a popover at the settings button. A field put in from the toolbar is scrolled to the middle of the page, and its settings open by themselves.',
+          'A field of a form, drawn in a box: its question, its hint and its input control, which opens the list of input controls. While the pointer is over the field, or while the field is selected, a tab on the top edge of the box names the field’s attribute and shows the settings and delete buttons. A selected field has a ring outside its box. The field’s settings, in which its attribute is chosen, open in a popover at the settings button. A new field is scrolled to the middle of the page, and its settings open by themselves.',
       },
     },
   },
@@ -329,7 +330,7 @@ export const InputControlOpen: Story = {
 };
 
 /**
- * A field put in from the toolbar opens its settings by itself, with the
+ * A field put in from the Insert menu opens its settings by itself, with the
  * attribute list open and the keyboard in its search box. Choosing an
  * attribute keeps the settings open, and the rest of them appear. As they
  * close, the keyboard goes to the field's question.
@@ -337,13 +338,12 @@ export const InputControlOpen: Story = {
 export const ChoosingAnAttribute: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
-    const canvas = within(canvasElement);
     const body = canvasElement.ownerDocument.body;
     const editor = await formEditor(canvasElement);
     const block = fieldBlock(editor, RELATIONSHIP_FIELD);
     block.scrollIntoView({ block: 'center' });
     await selectField(block);
-    await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(canvasElement, /^Field/);
 
     await attributeList(body);
     const settings = await settingsPopover(body);

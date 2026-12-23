@@ -33,6 +33,7 @@ import {
   createInMemoryHost,
   type InMemoryHost,
 } from '../../../testing/host/createInMemoryHost.ts';
+import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import {
   fixtureProtocolSections,
   fixtureStageId,
@@ -1050,7 +1051,7 @@ describe('the dynamic attributes of an entity type', () => {
     });
     await user.click(value);
     await user.keyboard('Calm');
-    await user.click(within(dialog).getByRole('button', { name: 'Logic' }));
+    await chooseFromInsertMenu(user, /^Logic(?! block)/);
     await screen.findByRole('dialog', { name: 'Logic' });
     await user.keyboard('{Escape}');
     await waitFor(() =>

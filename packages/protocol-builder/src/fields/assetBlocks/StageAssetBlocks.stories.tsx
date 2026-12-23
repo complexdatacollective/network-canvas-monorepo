@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import { PageContentStoryHost } from '../../testing/PageContentStoryHost.tsx';
 
 /**
@@ -36,9 +37,7 @@ export const PuttingAPictureIntoThePage: Story = {
     const body = within(canvasElement.ownerDocument.body);
     const text = await pageText(canvasElement);
     await userEvent.click(text);
-    await userEvent.click(
-      within(canvasElement).getByRole('button', { name: 'Insert image' }),
-    );
+    await chooseFromInsertMenu(canvasElement, /^Image/);
 
     const browser = await body.findByRole('dialog', {
       name: 'Choose an image',
@@ -75,9 +74,7 @@ export const ClosedWithNothingChosen: Story = {
     const body = within(canvasElement.ownerDocument.body);
     const text = await pageText(canvasElement);
     await userEvent.click(text);
-    await userEvent.click(
-      within(canvasElement).getByRole('button', { name: 'Insert audio' }),
-    );
+    await chooseFromInsertMenu(canvasElement, /^Audio/);
 
     await body.findByRole('dialog', { name: 'Choose an audio file' });
     await userEvent.keyboard('{Escape}');

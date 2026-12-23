@@ -15,6 +15,7 @@ import {
 import type { ProtocolLocalization } from '../../../localization/localizedText.ts';
 import { conditionVersionKey } from '../../../localization/messageDocument.ts';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
+import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import { selectBlock } from '../../../testing/selectBlock.ts';
 import { testId, testVariableId } from '../../../testing/testId.ts';
 import {
@@ -51,6 +52,9 @@ const MOOD = dynamicValueNameFor({
   role: 'ego',
   variableId: MOOD_ID,
 });
+// The Insert menu's items are named by their label and what they do.
+const LOGIC_ITEM = /^Logic(?! block)/;
+const LOGIC_BLOCK_ITEM = /^Logic block/;
 const HAPPY = testId('option/happy');
 const HAPPY_KEY = optionCaseKey(HAPPY);
 const MOOD_VARIABLE = {
@@ -102,6 +106,8 @@ type HostOptions = Readonly<{
    * here, and written through `writeDefinitions`.
    */
   owner?: EditorOwner['owner'];
+  /** Whether that owner's definitions can only be read. */
+  definitionsOnlyRead?: boolean;
   /** For built-in wording: its contextual attributes. */
   contextual?: ContextualBinding;
 }>;
@@ -121,6 +127,7 @@ const renderHost = ({
   allowEgoRules = false,
   slot = {},
   owner,
+  definitionsOnlyRead = false,
   contextual,
 }: HostOptions) => {
   const held: { current: Held } = {
@@ -192,10 +199,12 @@ const renderHost = ({
             value={{
               owner,
               definitions,
-              writeDefinitions: (update) => {
-                writeDefinitions(update);
-                setDefinitions(update);
-              },
+              ...(!definitionsOnlyRead && {
+                writeDefinitions: (update) => {
+                  writeDefinitions(update);
+                  setDefinitions(update);
+                },
+              }),
             }}
           >
             {editor}
@@ -553,7 +562,7 @@ describe('a logic block', () => {
     });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Logic block' }));
+    await chooseFromInsertMenu(user, LOGIC_BLOCK_ITEM);
     await screen.findByRole('group', { name: 'Logic block settings' });
     await waitFor(() =>
       expect(held.current.message).toMatch(/\{condition_\w+, select,/),
@@ -577,14 +586,21 @@ describe('a logic block', () => {
     // popover over the text.
     {
       insert: 'Logic block',
+      item: LOGIC_BLOCK_ITEM,
       settings: 'Logic block settings',
       role: 'group',
       multiLine: true,
     },
-    { insert: 'Logic', settings: 'Logic', role: 'dialog', multiLine: false },
+    {
+      insert: 'Logic',
+      item: LOGIC_ITEM,
+      settings: 'Logic',
+      role: 'dialog',
+      multiLine: false,
+    },
   ])(
     'taken out as a press on another control closes its settings ($insert), leaves the keyboard there',
-    async ({ insert, settings, role, multiLine }) => {
+    async ({ item, settings, role, multiLine }) => {
       const { user, held } = renderHost({
         message: 'Intro',
         multiLine,
@@ -596,7 +612,7 @@ describe('a logic block', () => {
       document.body.append(stageName);
       try {
         await user.click(editor);
-        await user.click(screen.getByRole('button', { name: insert }));
+        await chooseFromInsertMenu(user, item);
         await screen.findByRole(role, { name: settings });
         await waitFor(() => expect(held.current.message).not.toBe('Intro'));
 
@@ -631,7 +647,7 @@ describe('a logic block', () => {
       return held.current.message;
     });
     separateInHistory();
-    await user.click(screen.getByRole('button', { name: 'Logic block' }));
+    await chooseFromInsertMenu(user, LOGIC_BLOCK_ITEM);
     await screen.findByRole('group', { name: 'Logic block settings' });
     await waitFor(() =>
       expect(held.current.message).toMatch(/\{condition_\w+, select,/),
@@ -649,11 +665,11 @@ describe('a logic block', () => {
     expect(editor.querySelector('[data-logic-block]')).toBeNull();
   });
 
-  it('is put in from the toolbar with its settings open', async () => {
+  it('is put in from the Insert menu with its settings open', async () => {
     const { user, held } = renderHost({ message: 'Intro', multiLine: true });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Logic block' }));
+    await chooseFromInsertMenu(user, LOGIC_BLOCK_ITEM);
 
     expect(
       await screen.findByRole('group', { name: 'Logic block settings' }),
@@ -723,28 +739,61 @@ describe('a logic block for singular or plural numbers', () => {
   });
 });
 
-describe('the toolbar group of the insert tools', () => {
-  it('is named by what it contains: an attribute and logic, and a logic block in text with several lines', async () => {
-    const { unmount } = renderHost({ message: 'Hello' });
-    const line = await screen.findByRole('group', {
-      name: 'Insert an attribute or logic',
-    });
-    expect(line).toContainElement(
-      screen.getByRole('button', { name: 'Attribute' }),
-    );
-    expect(line).toContainElement(
-      screen.getByRole('button', { name: 'Logic' }),
-    );
-    unmount();
+describe('logic in the Insert menu', () => {
+  const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
+    await screen.findByRole('textbox');
+    await user.click(screen.getByRole('button', { name: 'Insert' }));
+    return screen.findByRole('group', { name: 'In the sentence' });
+  };
 
-    renderHost({ message: 'Intro', multiLine: true });
-    const group = await screen.findByRole('group', {
-      name: 'Insert an attribute, logic or a logic block',
-    });
-    expect(group).toContainElement(
-      screen.getByRole('button', { name: 'Logic block' }),
-    );
+  it('offers Logic in the sentence, and Logic block on a line of its own', async () => {
+    const { user } = renderHost({ message: 'Intro', multiLine: true });
+    const sentence = await openMenu(user);
+    expect(
+      within(sentence).getByRole('menuitem', { name: LOGIC_ITEM }),
+    ).toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole('group', { name: 'On a line of its own' }),
+      ).getByRole('menuitem', { name: LOGIC_BLOCK_ITEM }),
+    ).toBeInTheDocument();
   });
+
+  it('offers Logic but not Logic block in a one-line string', async () => {
+    const { user } = renderHost({ message: 'Hello' });
+    const sentence = await openMenu(user);
+    expect(
+      within(sentence).getByRole('menuitem', { name: LOGIC_ITEM }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: LOGIC_BLOCK_ITEM }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { length: 'one line', multiLine: false, items: [/^Logic/] },
+    {
+      length: 'several lines',
+      multiLine: true,
+      items: [LOGIC_ITEM, LOGIC_BLOCK_ITEM],
+    },
+  ])(
+    'says that logic cannot be added where it cannot be changed, in a string of $length',
+    async ({ multiLine, items }) => {
+      const { user } = renderHost({
+        message: 'Hello',
+        multiLine,
+        owner: { kind: 'codebook', entity: 'ego' },
+        definitionsOnlyRead: true,
+      });
+      await openMenu(user);
+      for (const name of items) {
+        const item = screen.getByRole('menuitem', { name });
+        expect(item).toHaveAttribute('aria-disabled', 'true');
+        expect(item).toHaveTextContent('Logic cannot be added here.');
+      }
+    },
+  );
 });
 
 describe('undo', () => {
@@ -853,14 +902,14 @@ describe('inline logic', () => {
     await waitFor(() => expect(held.current.message).toBe(IF_ELSE));
   });
 
-  it('is put in from the Logic tool around the line, as an “If” whose first version is the line, with its settings open', async () => {
+  it('is put in from the Insert menu around the line, as an “If” whose first version is the line, with its settings open', async () => {
     const { user, held } = renderHost({
       message: 'Hello there',
       allowEgoRules: true,
     });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    await chooseFromInsertMenu(user, LOGIC_ITEM);
 
     const settings = await screen.findByRole('dialog', { name: 'Logic' });
     await waitFor(() =>
@@ -885,7 +934,7 @@ describe('inline logic', () => {
     });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    await chooseFromInsertMenu(user, LOGIC_ITEM);
     await screen.findByRole('dialog', { name: 'Logic' });
     await waitFor(() =>
       expect(held.current.message).toMatch(/^\{condition_\w+, select,/),
@@ -914,7 +963,7 @@ describe('inline logic', () => {
       return held.current.message;
     });
     separateInHistory();
-    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    await chooseFromInsertMenu(user, LOGIC_ITEM);
     await screen.findByRole('dialog', { name: 'Logic' });
     await waitFor(() =>
       expect(held.current.message).toMatch(/^\{condition_\w+, select,/),
@@ -939,7 +988,7 @@ describe('inline logic', () => {
     });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    await chooseFromInsertMenu(user, LOGIC_ITEM);
     await screen.findByRole('dialog', { name: 'Logic' });
     const conditionId = await waitFor(() => {
       const [written] = Object.keys(held.current.conditions);
@@ -996,7 +1045,7 @@ describe('inline logic', () => {
     });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    await chooseFromInsertMenu(user, LOGIC_ITEM);
     const settings = await screen.findByRole('dialog', { name: 'Logic' });
     expect(within(settings).queryByText('Add at least one rule.')).toBeNull();
   });
@@ -1013,7 +1062,7 @@ describe('inline logic', () => {
     act(() => {
       editorOf(editor).commands.setTextSelection({ from: 7, to: 12 });
     });
-    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    await chooseFromInsertMenu(user, LOGIC_ITEM);
 
     const settings = await screen.findByRole('dialog', { name: 'Logic' });
     await waitFor(() =>
@@ -1030,7 +1079,7 @@ describe('inline logic', () => {
     const { user, held } = renderHost({ message: 'Hello' });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    await chooseFromInsertMenu(user, LOGIC_ITEM);
     await screen.findByRole('dialog', { name: 'Logic' });
     await waitFor(() =>
       expect(held.current.message).toBe(
@@ -1047,7 +1096,7 @@ describe('inline logic', () => {
     });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    await chooseFromInsertMenu(user, LOGIC_ITEM);
     await screen.findByRole('dialog', { name: 'Logic' });
     await waitFor(() => expect(writeDefinitions).toHaveBeenCalled());
     const [conditionId] = Object.keys(held.current.conditions);

@@ -18,6 +18,7 @@ import {
 } from '../../testing/dynamicTextStories.tsx';
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../../testing/host/createInMemoryHost.ts';
+import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import { testId } from '../../testing/testId.ts';
 
 const meta = {
@@ -314,7 +315,7 @@ export const RulesInTheInterfaceLanguage: Story = {
 };
 
 /**
- * A logic block put in from the toolbar opens its settings at once, with one
+ * A logic block put in from the Insert menu opens its settings at once, with one
  * part for when its rules are met and one for otherwise. "Add new rule" in
  * the settings opens the rule editor over them, whether it is pressed with
  * Enter or with a click: the settings stay open behind it, the new block
@@ -332,7 +333,7 @@ export const PutInFromTheToolbar: Story = {
 
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await userEvent.click(editor);
-    await userEvent.click(canvas.getByRole('button', { name: 'Logic block' }));
+    await chooseFromInsertMenu(canvasElement, /^Logic block/);
 
     const settings = await body.findByRole('group', {
       name: 'Logic block settings',

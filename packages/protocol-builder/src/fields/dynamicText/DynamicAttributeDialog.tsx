@@ -98,14 +98,14 @@ const dynamicAttributeMessages = defineMessages({
     defaultMessage:
       'Use a dynamic attribute for a value that stands on its own, such as a name or a short phrase. If the wording of a sentence depends on an answer, add logic to the sentence instead.',
     description:
-      'Guidance under the value of a dynamic attribute. Logic is the Logic tool of a text editor, which chooses between versions of the wording according to the participant’s answers.',
+      'Guidance under the value of a dynamic attribute. Logic is an item in the Insert menu of a text editor, which chooses between versions of the wording according to the participant’s answers.',
   },
   valuePlaceholder: {
     id: 'protocolBuilder.dynamicAttributeDialog.valuePlaceholder',
     defaultMessage:
       'Write the value, or insert attributes and logic from the toolbar…',
     description:
-      'Placeholder in the empty editor of a dynamic attribute’s value. The toolbar above the editor has an Attribute button and a Logic button.',
+      'Placeholder in the empty editor of a dynamic attribute’s value. The toolbar above the editor has an Attribute button, and an Insert button whose menu contains Logic.',
   },
   nameRequired: {
     id: 'protocolBuilder.dynamicAttributeDialog.nameRequired',

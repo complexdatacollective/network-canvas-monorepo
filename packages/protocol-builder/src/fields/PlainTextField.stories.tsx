@@ -51,7 +51,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The box for a string that cannot be formatted, such as a stage name in the translation table. It uses the same editor as formatted text, but its toolbar has only the undo and redo buttons, and typing a colon does not suggest emoji. The value is the words as they are typed: an asterisk stays an asterisk.',
+          'The box for a string that cannot be formatted, such as a stage name in the translation table. It uses the same editor as formatted text, but its toolbar has only the undo and redo buttons (a one-line string has no toolbar), and typing a colon does not suggest emoji. The value is the words as they are typed: an asterisk stays an asterisk.',
       },
     },
   },

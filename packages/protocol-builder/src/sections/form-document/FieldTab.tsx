@@ -103,7 +103,7 @@ function FieldAttribute({
  * there is room for them, and otherwise below or above it: in a stage editor
  * `FieldSettings`, and in the translation table only the choice of the
  * field's attribute (`TranslationFieldSettings`). They open by themselves as
- * a field is put in, from the Field button or with Mod-Shift-F.
+ * a field is put in, from the Insert menu or with Mod-Shift-F.
  *
  * Changes made in the settings apply at once. Dismissing them takes away a
  * field that has nothing in it, without an attribute, an input control, a

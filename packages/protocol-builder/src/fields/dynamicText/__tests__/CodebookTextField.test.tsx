@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useEffect, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import {
   dynamicValueNameFor,
   LABEL_DEFINITION_KEY,
@@ -215,7 +216,7 @@ describe('CodebookTextField', () => {
     ).toBeInTheDocument();
   });
 
-  it('takes back a rule changed in the settings of its logic with its Undo, and makes it again with its Redo', async () => {
+  it('takes back a rule changed in the settings of its logic with the keys for undo, and makes it again with those for redo', async () => {
     const NAMED = testId('condition/named');
     const rule = (key: string, operator: string) => ({
       id: testId(`rule/${key}`),
@@ -251,21 +252,21 @@ describe('CodebookTextField', () => {
       name: /^Delete rule:/,
     });
     if (second === undefined) throw new Error('The logic has one rule.');
-    // Without asking first, as Undo takes it back.
+    // Without asking first, as it can be undone.
     await user.click(second);
     await waitFor(() => expect(rulesHeld()).toEqual([HAS_NAME]));
     expect(screen.queryByRole('dialog', { name: 'Are you sure?' })).toBeNull();
     if (screen.queryByRole('dialog', { name: 'Logic' }) !== null) {
       await user.keyboard('{Escape}');
     }
-    const undo = screen.getByRole('button', { name: 'Undo' });
-    await waitFor(() => expect(undo).toHaveAttribute('aria-disabled', 'false'));
 
-    await user.click(undo);
+    // A one-line string has no Undo and Redo buttons, only their keys.
+    await user.click(editor);
+    await user.keyboard(withMod('z'));
     await waitFor(() => expect(rulesHeld()).toEqual([HAS_NAME, HAS_NO_NAME]));
     expect(editor).toHaveTextContent('Pal');
 
-    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    await user.keyboard(withMod('{Shift>}z{/Shift}'));
     await waitFor(() => expect(rulesHeld()).toEqual([HAS_NAME]));
   });
 });

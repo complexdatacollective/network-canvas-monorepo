@@ -9,6 +9,7 @@ import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import PageContentSection from '../../../sections/page-content/PageContentSection.tsx';
 import type { StageEditorActionContext } from '../../../stage-editor-contract.ts';
+import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import {
   fixtureStageIds,
   fixtureStageId,
@@ -241,9 +242,7 @@ describe('the editor for a page of content', () => {
     const editor = await pageEditor();
     await harness.user.click(editor);
 
-    await harness.user.click(
-      screen.getByRole('button', { name: 'Insert image' }),
-    );
+    await chooseFromInsertMenu(harness.user, /^Image/, editor);
     await harness.user.click(
       await screen.findByRole('button', { name: 'Harbour map' }),
     );

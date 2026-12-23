@@ -216,10 +216,14 @@ describe('a single-line rich text field', () => {
       screen.queryByRole('button', { name: /^Text style:/ }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Bullet list' }),
+      screen.queryByRole('button', { name: 'List' }),
     ).not.toBeInTheDocument();
+    await field.user.click(screen.getByRole('button', { name: 'Insert' }));
     expect(
-      screen.queryByRole('button', { name: 'Thematic break' }),
+      await screen.findByRole('menuitem', { name: /^Emoji/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: /^Horizontal line/ }),
     ).not.toBeInTheDocument();
   });
 });

@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import { writeInto } from '../../../editors/__tests__/writeInto.ts';
+import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import {
   fixtureTypeId,
   fixtureVariableId,
@@ -169,13 +170,13 @@ const closeAttributeList = async (
 describe('the settings of a new field', () => {
   // The settings open over the page at the settings button in the new
   // field's tab, with the attribute list open and the keyboard in its search
-  // box. The settings button says that they are open; the Field button says
-  // nothing of them.
+  // box. The settings button says that they are open; the Insert button's own
+  // menu stays closed.
   it.each([
     {
-      insertWith: 'the Field button',
+      insertWith: 'the Insert menu',
       insert: (harness: ReturnType<typeof renderStageEditor>) =>
-        harness.user.click(screen.getByRole('button', { name: 'Field' })),
+        chooseFromInsertMenu(harness.user, /^Field/),
     },
     {
       insertWith: 'Mod-Shift-F',
@@ -209,11 +210,41 @@ describe('the settings of a new field', () => {
       expect(await attributePillOf(editor, fieldId)).toHaveTextContent(
         'Choose an attribute',
       );
-      expect(screen.getByRole('button', { name: 'Field' })).not.toHaveAttribute(
+      expect(screen.getByRole('button', { name: 'Insert' })).toHaveAttribute(
         'aria-expanded',
+        'false',
       );
     },
   );
+
+  it('offers Field in the Insert menu, on a line of its own', async () => {
+    const { harness } = await openForm();
+
+    await harness.user.click(screen.getByRole('button', { name: 'Insert' }));
+
+    const ownLine = await screen.findByRole('group', {
+      name: 'On a line of its own',
+    });
+    expect(
+      within(ownLine).getByRole('menuitem', { name: /^Field/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('puts a field in when “/fie” is typed and Enter pressed', async () => {
+    const { harness, editor } = await openFormWithText();
+    await caretAtEndOfFirstParagraph(harness, editor);
+
+    await harness.user.keyboard(' /fie');
+    const list = await screen.findByRole('listbox', { name: 'Insert' });
+    expect(
+      within(list).getByRole('option', { name: /^Field/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await harness.user.keyboard('{Enter}');
+
+    await attributeList();
+    expect(fieldBlocks(editor)).toHaveLength(3);
+    expect(editor).not.toHaveTextContent('/fie');
+  });
 
   // A press in the field goes on working on it, so the field stays although
   // it is still empty: what is typed next is its question.
@@ -245,7 +276,7 @@ describe('the settings of a new field', () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
     await attributeList();
     expect(fieldBlocks(editor)).toHaveLength(3);
 
@@ -277,7 +308,7 @@ describe('the settings of a new field', () => {
     document.body.append(stageName);
     try {
       await selectField(harness, editor, FIRST_FIELD.id);
-      await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+      await chooseFromInsertMenu(harness.user, /^Field/, editor);
       await attributeList();
       expect(fieldBlocks(editor)).toHaveLength(3);
 
@@ -304,7 +335,7 @@ describe('the settings of a new field', () => {
   it('leave the caret where a press in the form’s text put it', async () => {
     const { harness, editor } = await openFormWithText();
     await caretAtEndOfFirstParagraph(harness, editor);
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
     await attributeList();
     expect(fieldBlocks(editor)).toHaveLength(3);
 
@@ -357,7 +388,7 @@ describe('the settings of a new field', () => {
     await caretAtEndOfFirstParagraph(harness, editor);
     await harness.user.keyboard(' Hello');
     await waitFor(() => expect(editor).toHaveTextContent('First words. Hello'));
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
     await attributeList();
     expect(fieldBlocks(editor)).toHaveLength(3);
 
@@ -395,7 +426,7 @@ describe('the settings of a new field', () => {
       await waitFor(() =>
         expect(editor).toHaveTextContent('First words. Hello'),
       );
-      await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+      await chooseFromInsertMenu(harness.user, /^Field/, editor);
       const picker = await attributeList();
       if (inTypeStep) {
         await harness.user.keyboard('age_y');
@@ -438,7 +469,7 @@ describe('the settings of a new field', () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
     await attributeList();
     const added = newBlockIn(editor);
     expect(fieldBlocks(editor)).toHaveLength(3);
@@ -464,7 +495,7 @@ describe('the settings of a new field', () => {
   // the field back, and there is nothing to redo.
   it('remove the empty field, and nothing more, when Undo is pressed with them opened again', async () => {
     const { harness, editor } = await openFormWithText();
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
     await attributeList();
     const added = newBlockIn(editor);
     await harness.user.click(await settingsButtonIn(added));
@@ -502,7 +533,7 @@ describe('the settings of a new field', () => {
     const { harness, editor } = await openFormWithText();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await caretAtEndOfFirstParagraph(harness, editor);
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
     await attributeList();
     expect(fieldBlocks(editor)).toHaveLength(3);
 
@@ -526,7 +557,7 @@ describe('the settings of a new field', () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
 
     const reason = 'Another field on this stage already uses this attribute.';
     const taken = await attributeRow('relationship_to_ego');
@@ -554,7 +585,7 @@ describe('the settings of a new field', () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
 
     const picker = await attributeList();
     const heading = picker.querySelector<HTMLElement>(
@@ -570,7 +601,7 @@ describe('the settings of a new field', () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
 
     await harness.user.click(await attributeRow('age'));
 
@@ -676,7 +707,7 @@ describe('the settings of a new field', () => {
 
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
     await harness.user.click(await attributeRow('name'));
     await waitFor(() =>
       expect(componentIn(harness.editorCodebook())).toBe('Text'),
@@ -746,14 +777,14 @@ describe('the settings of a new field', () => {
 
 /**
  * Asks for a new attribute named `name` of `type` in the settings of a field
- * put in from the Field button.
+ * put in from the Insert menu.
  */
 const createIn = async (
   harness: ReturnType<typeof renderStageEditor>,
   name: string,
   type: string,
 ) => {
-  await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+  await chooseFromInsertMenu(harness.user, /^Field/, await formEditor());
   const picker = await attributeList();
   await harness.user.type(within(picker).getByRole('combobox'), name);
   await harness.user.click(
@@ -930,7 +961,7 @@ describe('a new attribute that a name and a type finish', () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
     const picker = await attributeList();
     await harness.user.keyboard('nickname');
     await within(picker).findByRole('option', { name: /Create “nickname”/ });
@@ -977,7 +1008,7 @@ describe('a new attribute that a name and a type finish', () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
     await attributeList();
     await harness.user.keyboard('{Escape}');
     await waitFor(() => noAttributeList());
@@ -995,7 +1026,7 @@ describe('a new attribute that a name and a type finish', () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
     const fieldId = await fieldInSettings();
 
     await closeAttributeList(harness);
@@ -1012,7 +1043,7 @@ describe('a new attribute that a name and a type finish', () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(harness.user, /^Field/, editor);
     const askForType = async () => {
       const picker = await attributeList();
       await harness.user.keyboard('nickname');

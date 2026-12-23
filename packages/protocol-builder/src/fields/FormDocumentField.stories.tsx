@@ -7,6 +7,7 @@ import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPa
 import type { FormAttributeRules } from '../sections/form-document/formDocumentEnvironment.ts';
 import { useStageSubject } from '../sections/useStageSubject.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
+import { chooseFromInsertMenu } from '../testing/insertMenuStories.ts';
 import { fixtureStageId } from '../testing/protocolFixture.ts';
 import {
   FORM_CONTENT_PATH,
@@ -51,7 +52,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The text of a form, in one language, with a block for each question among its paragraphs. Each field block shows the question and hint, which the researcher types in place, and a picture of the control that the participant answers with. The tab of a selected field names the attribute that the answer is stored in, and opens the field’s settings, in which the attribute is chosen. The Field button adds a field at the caret and opens its settings. Mounted by `FormDocumentSection`, which every form stage uses.',
+          'The text of a form, in one language, with a block for each question among its paragraphs. Each field block shows the question and hint, which the researcher types in place, and a picture of the control that the participant answers with. The tab of a selected field names the attribute that the answer is stored in, and opens the field’s settings, in which the attribute is chosen. The Field item of the Insert menu adds a field at the caret and opens its settings. Mounted by `FormDocumentSection`, which every form stage uses.',
       },
     },
   },
@@ -85,7 +86,7 @@ export const Main: Story = {
 };
 
 /**
- * The Field button adds a field and opens its settings; dismissed without a
+ * The Insert menu’s Field item adds a field and opens its settings; dismissed without a
  * choice, the new field is taken out again.
  */
 export const AddingAndDismissingAField: Story = {
@@ -99,7 +100,7 @@ export const AddingAndDismissingAField: Story = {
     await userEvent.click(editor);
     await userEvent.keyboard('{Escape}');
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(canvasElement, /^Field/);
     const settings = await body.findByRole('dialog', {
       name: 'Field settings',
     });

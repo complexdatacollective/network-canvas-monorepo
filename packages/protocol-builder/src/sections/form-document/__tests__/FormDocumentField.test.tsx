@@ -13,6 +13,7 @@ import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 import { useFormContentValidation } from '../../../fields/FormDocumentField.tsx';
 import { problemLocaleOf } from '../../../localization/problemLanguage.ts';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
+import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import {
   fixtureTypeId,
   fixtureVariableId,
@@ -543,7 +544,7 @@ describe('the actions row of a field block', () => {
   });
 });
 
-describe('what the Field button puts in', () => {
+describe('what the Insert menu’s Field item puts in', () => {
   const centred = (spy: MockInstance<Element['scrollIntoView']>) =>
     spy.mock.calls.flatMap((call, index) => {
       const [options] = call;
@@ -569,7 +570,7 @@ describe('what the Field button puts in', () => {
     await harness.user.keyboard('{Escape}');
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     try {
-      await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+      await chooseFromInsertMenu(harness.user, /^Field/, editor);
       const picker = await attributeList();
       const fieldId = await fieldInSettings();
       await waitFor(() => expect(centred(scrolled)).toHaveLength(1));
