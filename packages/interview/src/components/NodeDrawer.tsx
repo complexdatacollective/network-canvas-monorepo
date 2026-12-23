@@ -9,7 +9,6 @@ import {
   useMotionValue,
 } from 'motion/react';
 import {
-  type CSSProperties,
   Fragment,
   type ReactNode,
   useCallback,
@@ -21,6 +20,7 @@ import {
 } from 'react';
 
 import { useDndStore, useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
+import { springs } from '@codaco/fresco-ui/motion';
 import NodeDropAnimation from '@codaco/fresco-ui/NodeDropAnimation';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
@@ -36,13 +36,8 @@ import {
   type DropTargetProp,
   toDropTargetOptions,
 } from './dragAndDropProps';
-import {
-  leaveTransitions,
-  morphContents,
-  morphTransition,
-  OPEN_RADIUS,
-} from './morph';
-import { StageChrome } from './StageChrome';
+import { morphContents, morphTransition, OPEN_RADIUS } from './morph';
+import { StageChrome, stageFade } from './StageChrome';
 import SurfaceBorder from './SurfaceBorder';
 
 type NodeDrawerProps = {
@@ -90,10 +85,15 @@ const DROP_ZONE_ID = 'node-drawer';
 // Where the drawer waits off screen, below its place in the bottom row: past
 // the bottom edge even from the row above the navigation on a narrow screen.
 const OFF_SCREEN = '15rem';
-// The drawer's background is read through `--drawer-bg`, so the swatches in
-// its button can separate themselves in whatever colour it currently has.
+// The drawer's background is `--drawer-bg`, which is what changes gradually
+// (`styles.css` registers it as a colour), so that the swatches in its button
+// and the fades at the ends of its row always have the colour that it has.
 const HOVER_BACKGROUND =
   'hover:[--drawer-bg:color-mix(in_oklab,var(--surface)_85%,var(--surface-contrast)_15%)]';
+// How long the drawer rests, collapsed, between reaching its place and opening,
+// in seconds. The end of the spring that brings it in takes up some of it.
+const REST_BEFORE_OPENING = 0.4;
+
 const dropBackgrounds = {
   none: '[--drawer-bg:var(--surface)]',
   valid:
@@ -107,8 +107,9 @@ const dropBackgrounds = {
  * button has grown into a row of them, which floats over the stage. With no
  * one waiting, it drops off the bottom of the screen.
  *
- * It always comes on screen collapsed, and opens once it is there. When its
- * stage is left, it collapses and drops away while the stage fades out.
+ * It always comes on screen collapsed, rests there, and then opens. If it is
+ * open when its last person is placed, it collapses before it drops away. When
+ * its stage is left, it fades out with the stage.
  */
 export default function NodeDrawer({
   nodes,
@@ -239,12 +240,27 @@ export default function NodeDrawer({
   // a person over it opens it only for as long as they are there, without
   // changing what the participant chose.
   const isLeaving = !useIsPresent();
+  const reduceMotion = usePrefersReducedMotion();
   const [hasArrived, setHasArrived] = useState(false);
-  const isShown = !isLeaving && (hasNodes || acceptsDrag);
+  const [hasRested, setHasRested] = useState(false);
+  const isShown = hasNodes || acceptsDrag;
   const isOpen =
-    !isLeaving &&
-    ((hasArrived && hasNodes && (!collapsible || isExpanded)) ||
-      (willAccept && isOver));
+    (hasRested && hasNodes && (!collapsible || isExpanded)) ||
+    (willAccept && isOver);
+  // A person carried over the drawer opens it before it has rested. It must
+  // not close and open again when they are dropped into it.
+  if (isOpen && !hasRested) setHasRested(true);
+
+  useEffect(() => {
+    if (!hasArrived) return undefined;
+    // Timed by Motion, not by a timeout, so that it is skipped wherever
+    // animation is turned off.
+    const rest = animate(0, 1, {
+      duration: reduceMotion ? 0 : REST_BEFORE_OPENING,
+      onComplete: () => setHasRested(true),
+    });
+    return () => rest.stop();
+  }, [hasArrived, reduceMotion]);
 
   // The row is on screen only while the drawer is open, so the selected person
   // is brought into view each time that it opens.
@@ -278,7 +294,9 @@ export default function NodeDrawer({
       {isPresent && (
         <StageChrome zone="bottomCentre">
           <DrawerSurface
-            key="node-drawer"
+            // The next stage's drawer is another one, which comes on screen
+            // for itself.
+            key={`node-drawer-${unplacedId}`}
             isShown={isShown}
             isOpen={isOpen}
             isLeaving={isLeaving}
@@ -286,6 +304,7 @@ export default function NodeDrawer({
             onArrived={() => setHasArrived(true)}
             onLeft={() => {
               setHasArrived(false);
+              setHasRested(false);
               setIsPresent(false);
             }}
             dropZoneProps={
@@ -307,6 +326,7 @@ export default function NodeDrawer({
                 className="focusable flex items-center justify-center rounded-full enabled:cursor-pointer"
                 onClick={() => {
                   pendingFocusRef.current = 'close';
+                  setHasRested(true);
                   setIsExpanded(true);
                 }}
               >
@@ -353,20 +373,23 @@ export default function NodeDrawer({
                 ref={viewportRef}
                 orientation="horizontal"
                 // People moving to their new places briefly reach past the end
-                // of a row that they fit in, which must not add a scrollbar.
-                viewportClassName={canScroll ? undefined : 'overflow-x-hidden'}
-                fade
+                // of a row that they fit in. That must not add a scrollbar or
+                // cut them off before the drawer has shrunk around them.
+                viewportClassName={canScroll ? undefined : 'overflow-visible'}
+                fade={canScroll}
                 remeasureKey={remeasureKey}
                 data-testid="node-drawer-nodes"
               >
                 <div
                   data-drawer-contents
-                  className="flex w-max min-w-(--drawer-closed-width) items-center justify-center gap-4 px-4.5 py-4"
+                  // At least as wide as the empty drawer, whose contents need
+                  // this much room.
+                  className="flex w-max min-w-56 items-center justify-center gap-4 px-4.5 py-4"
                 >
                   {isEmpty && (
                     // As tall as a person, so the empty drawer opens to a full
                     // row.
-                    <div className="flex h-24 items-center px-4">
+                    <div className="flex h-24 items-center">
                       <NodeDropAnimation />
                     </div>
                   )}
@@ -433,7 +456,7 @@ function observeSize(element: HTMLElement, report: (size: Size) => void) {
 type DrawerSurfaceProps = {
   isShown: boolean;
   isOpen: boolean;
-  /** Whether the drawer's stage is being left. */
+  /** Whether the drawer's stage is being left, and so fading out. */
   isLeaving: boolean;
   /** Whether pressing the collapsed drawer opens it. */
   isPressable: boolean;
@@ -481,8 +504,10 @@ function DrawerSurface({
   children,
 }: DrawerSurfaceProps) {
   const reduceMotion = usePrefersReducedMotion();
-  const leave = leaveTransitions(reduceMotion);
-  const morph = isLeaving ? leave.close : morphTransition(reduceMotion);
+  const morph = morphTransition(reduceMotion);
+  // A drawer whose stage has gone is already invisible, and must not take up
+  // room in the row while the next stage's drawer comes in.
+  const isInRow = useIsPresent();
   const morphRef = useRef(morph);
   useLayoutEffect(() => {
     morphRef.current = morph;
@@ -559,20 +584,31 @@ function DrawerSurface({
     }
   }, [size, isOpen, width, height, borderRadius]);
 
-  const zoneStyle: CSSProperties & { '--drawer-closed-width': string } = {
-    '--drawer-closed-width': `${closedSize.width}px`,
-  };
+  // A drawer that is open when it is emptied collapses in its place first, and
+  // only then leaves the screen.
+  const [previous, setPrevious] = useState({ isShown, isOpen });
+  const [collapsesFirst, setCollapsesFirst] = useState(false);
+  if (previous.isShown !== isShown || previous.isOpen !== isOpen) {
+    setPrevious({ isShown, isOpen });
+    if (isShown) setCollapsesFirst(false);
+    else if (previous.isShown) setCollapsesFirst(previous.isOpen);
+  }
 
   return (
-    <div
+    <motion.div
       ref={zoneRef}
       {...dropZoneProps}
       data-drop-target-valid={dropState !== 'none' || undefined}
       data-drop-target-over={dropState === 'over' || undefined}
-      inert={!isShown}
-      style={zoneStyle}
+      inert={!isShown || isLeaving}
+      // The bottom row is outside the stage, so the drawer fades by itself, in
+      // step with the stage.
+      initial={false}
+      animate={{ opacity: isLeaving ? 0 : 1 }}
+      transition={stageFade}
       className={cx(
         'relative min-w-0',
+        !isInRow && 'hidden',
         // Three people and half of the next, which shows that there are more.
         isOpen ? 'max-w-[min(100%,--spacing(100.5))]' : 'max-w-full',
       )}
@@ -581,10 +617,13 @@ function DrawerSurface({
       <motion.div
         initial={{ y: OFF_SCREEN }}
         animate={{ y: isShown ? '0rem' : OFF_SCREEN }}
-        exit={{ y: OFF_SCREEN }}
-        transition={isLeaving ? leave.drop : morphTransition(reduceMotion)}
+        transition={
+          collapsesFirst
+            ? morphTransition(reduceMotion, springs.heavy.visualDuration)
+            : morph
+        }
         // It has arrived when it first reaches its place, before the spring has
-        // settled, so that it opens without a pause.
+        // settled.
         onUpdate={({ y }) => {
           if (isShown && parseFloat(String(y)) <= 0) onArrived();
         }}
@@ -606,7 +645,7 @@ function DrawerSurface({
           <motion.div
             style={{ width, height, borderRadius }}
             className={cx(
-              'publish-colors effect-shadow-lg relative bg-(--drawer-bg) transition-colors',
+              'publish-colors effect-shadow-lg relative bg-(--drawer-bg) transition-[--drawer-bg]',
               dropBackgrounds[dropState],
               isPressable &&
                 !isOpen &&
@@ -650,6 +689,6 @@ function DrawerSurface({
           </motion.div>
         </motion.div>
       </motion.div>
-    </div>
+    </motion.div>
   );
 }

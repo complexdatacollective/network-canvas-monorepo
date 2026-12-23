@@ -24,6 +24,7 @@ import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { writeSucceeded } from '../../forms/writeSubmissionResult';
 import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
 import useNodeTypeSortedList from '../../hooks/useNodeTypeSortedList';
+import useReadyForNextStage from '../../hooks/useReadyForNextStage';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import {
   getEdges,
@@ -100,6 +101,15 @@ const Sociogram = (stageProps: SociogramProps) => {
     prompt.sortOrder,
     stage.subject.types,
   );
+
+  // A layout task is finished once everyone has been placed. In the other tasks
+  // the participant may still have connections or selections to make.
+  const isLayoutTask = createEdge === null && highlight === undefined;
+  const allPlaced = unplacedNodes.length === 0;
+  const { updateReady } = useReadyForNextStage();
+  useEffect(() => {
+    updateReady(isLayoutTask && allPlaced);
+  }, [isLayoutTask, allPlaced, updateReady]);
 
   const canvasNodes = layoutMode === 'AUTOMATIC' ? allNodes : placedNodes;
   const edges = useStageSelector(getEdges);

@@ -220,13 +220,16 @@ describe('NodeDrawer', () => {
     await waitFor(() => expectExpanded(true));
   });
 
-  it('collapses as its stage is left', async () => {
+  it('stays open and fades out as its stage is left', async () => {
     function Stage({ isLeft }: { isLeft: boolean }) {
       return (
         <AnimatePresence>
           {!isLeft && (
             <motion.div key="stage" exit={{ opacity: 0 }}>
-              <NodeDrawer nodes={[placed]} />
+              <NodeDrawer
+                nodes={[placed]}
+                dragSource={{ type: 'UNPLACED_NODE' }}
+              />
             </motion.div>
           )}
         </AnimatePresence>
@@ -235,15 +238,13 @@ describe('NodeDrawer', () => {
     const { rerender } = renderInChrome(<Stage isLeft={false} />);
     await waitFor(() => expectExpanded(true));
 
+    const zone = document.querySelector('[data-zone-id="node-drawer"]');
+
     rerender(<Stage isLeft />);
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', {
-          name: /collapse drawer/i,
-          hidden: true,
-        }),
-      ).toBeNull(),
-    );
+    await waitFor(() => expect(zone).toHaveStyle({ opacity: '0' }));
+    expect(
+      zone?.querySelector('[data-testid="node-drawer-nodes"]'),
+    ).toBeInTheDocument();
   });
 
   it('takes back a person dragged out of it, and lights up only once they have been outside it', async () => {

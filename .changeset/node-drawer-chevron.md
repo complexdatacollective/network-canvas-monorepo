@@ -15,11 +15,10 @@ On the sociogram the open drawer is on top of the canvas, on the Ordinal Bin
 it slightly overlaps the bins, and on the Categorical Bin the bins move up to
 make room for it. The open drawer shows up to three and a half people, and the
 participant scrolls to see the others. When a stage starts, the drawer comes on
-screen closed and then opens. When the participant leaves the stage, the drawer
-closes and leaves the screen while the stage fades out. While the participant is
-dragging a person out of the drawer, they can still put that person back. When
-the last person is placed, the drawer leaves by the bottom of the screen. On the
-sociogram it comes back when the participant drags a placed person, and it opens
+screen closed, pauses, and then opens. When the participant leaves the stage, the drawer
+fades out with it. While the participant is dragging a person out of the drawer,
+they can still put that person back. When the last person is placed, the drawer
+closes and then leaves by the bottom of the screen. On the sociogram it comes back when the participant drags a placed person, and it opens
 while that person is over it. It also comes back when the participant returns a
 person with Delete or Backspace. Screen readers
 still announce how many people are left. On bin stages where people are placed by tapping, the drawer

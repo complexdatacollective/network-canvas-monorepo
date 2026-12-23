@@ -327,8 +327,8 @@ export const ClosedHovered: Story = {
 };
 
 /**
- * A compatible drag is under way, so the button lights up as a place to
- * drop. The swatches' outlines follow the changed background.
+ * A compatible drag is under way, so the button lights up as a place to drop.
+ * The swatches' outlines follow the changed background.
  */
 export const ClosedAsDropTarget: Story = {
   args: {

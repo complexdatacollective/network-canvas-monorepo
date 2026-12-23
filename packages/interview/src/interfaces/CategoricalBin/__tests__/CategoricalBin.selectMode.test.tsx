@@ -316,6 +316,9 @@ const startDragOf = (getDndStore: () => StoreApi<DndStore>, node: NcNode) =>
       );
   });
 
+// The drawer comes on screen closed and shows its people once it has opened.
+const drawerOpened = () => screen.findByTestId('node-drawer-nodes');
+
 const announcement = (name: string) =>
   screen.findAllByText(`Choose where ${name} belongs.`);
 
@@ -340,6 +343,7 @@ describe('CategoricalBin in select mode (#1652)', () => {
     const { attributesOf } = renderStage('select');
 
     await announcement('Ann');
+    await drawerOpened();
     // The person being placed is shown once, selected in the drawer.
     expect(screen.getAllByText('Ann')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Ann' })).toHaveAttribute(
@@ -435,6 +439,8 @@ describe('CategoricalBin in select mode (#1652)', () => {
     async (mode, present) => {
       const { getDndStore } = renderStage(mode);
       await screen.findByRole('button', { name: /Family/ });
+
+      await drawerOpened();
 
       // A drag source announces itself with the grab cursor at rest.
       expect(document.querySelector('[style*="cursor: grab"]') !== null).toBe(
@@ -561,6 +567,7 @@ describe('CategoricalBin in select mode (#1652)', () => {
     const { attributesOf } = renderStage('select');
 
     await announcement('Ann');
+    await drawerOpened();
     fireEvent.click(screen.getByRole('button', { name: 'Cal' }));
     await announcement('Cal');
 
