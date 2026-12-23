@@ -1,11 +1,4 @@
-import {
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -15,11 +8,13 @@ import RichTextEditorField, {
   type RichTextFieldBlocks,
   type RichTextInlineValueHandle,
   type RichTextInlineValues,
+  type RichTextInsertAbility,
+  type RichTextInsertItem,
   type RichTextInsertState,
   type RichTextVersion,
   type RichTextVersionsHandle,
+  LogicBlockIcon,
   LogicIcon,
-  ToolbarButton,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import {
   dynamicValueNamesIn,
@@ -92,7 +87,31 @@ const messages = defineMessages({
     id: 'protocolBuilder.dynamicText.logicBlockButton',
     defaultMessage: 'Logic block',
     description:
-      'Button in the toolbar of a text editor that puts in a logic block: content that is shown only in some cases, such as only when the participant is over 18.',
+      'Item of a text editor’s Insert menu that puts in a logic block: content that is shown only in some cases, such as only when the participant is over 18.',
+  },
+  logicBlockDescription: {
+    id: 'protocolBuilder.dynamicText.logicBlockDescription',
+    defaultMessage: 'Shows paragraphs and fields when a rule is met.',
+    description:
+      'What “Logic block” does, under its name in the Insert menu of the editor of a form.',
+  },
+  logicBlockTextDescription: {
+    id: 'protocolBuilder.dynamicText.logicBlockTextDescription',
+    defaultMessage: 'Shows paragraphs when a rule is met.',
+    description:
+      'What “Logic block” does, under its name in the Insert menu of a text editor that has no form fields.',
+  },
+  logicDescription: {
+    id: 'protocolBuilder.dynamicText.logicDescription',
+    defaultMessage: 'Changes some of the words when a rule is met.',
+    description:
+      'What “Logic” does, under its name in the Insert menu of a text editor.',
+  },
+  logicUnavailable: {
+    id: 'protocolBuilder.dynamicText.logicUnavailable',
+    defaultMessage: 'Logic cannot be added here.',
+    description:
+      'Shown under “Logic” and “Logic block” in the Insert menu of a text editor in which no new logic can be added, such as a translation.',
   },
   unreadable: {
     id: 'protocolBuilder.dynamicText.unreadable',
@@ -118,8 +137,8 @@ type DynamicMessageFields = Readonly<{
    * called where the blocks contain no text (`blocks.text`).
    */
   onFieldTextsChange?: (fieldTexts: ReadonlyMap<string, FieldText>) => void;
-  /** The toolbar's button that puts in a field. */
-  insertTool: (insert: RichTextInsertState) => ReactNode;
+  /** The Insert menu's item that puts in a field. */
+  insertItem: (insert: RichTextInsertAbility) => RichTextInsertItem;
 }>;
 
 type DynamicMessageEditorProps = Readonly<{
@@ -183,23 +202,6 @@ type DynamicMessageEditorProps = Readonly<{
    */
   logicLabelsRef?: RefObject<InlineLogicLabels | null>;
 }>;
-
-/**
- * What the toolbar calls the group of insert tools, by what the tools put
- * in: every text offers attributes and logic, a form's text offers fields,
- * and text of several lines offers logic blocks. English, as every name in
- * the toolbar is.
- */
-const INSERT_TOOLS_LABELS = {
-  text: {
-    singleLine: 'Insert an attribute or logic',
-    multiLine: 'Insert an attribute, logic or a logic block',
-  },
-  form: {
-    singleLine: 'Insert an attribute, logic or a field',
-    multiLine: 'Insert an attribute, logic, a field or a logic block',
-  },
-} as const;
 
 /**
  * Whether the pill of the value `valueName` opens a popover: a function's
@@ -485,7 +487,7 @@ export function DynamicMessageEditor({
 
   // Wraps the line, or what is selected, in new inline logic whose first
   // version contains it; its settings open as it is drawn.
-  const insertInlineLogic = (insert: RichTextInsertState) => {
+  const insertInlineLogic = (insert: RichTextInsertAbility) => {
     if (logicOption === undefined) return;
     const written: Record<string, ConditionDraft> = {};
     const empty: LogicBlockState = {
@@ -547,37 +549,47 @@ export function DynamicMessageEditor({
       ? []
       : missingContextualValuesOf(message, context.contextual, locale);
 
-  // Attribute, then Field, then the two kinds of logic side by side.
+  // Attributes, which are put in most, have a button of their own. Logic and
+  // fields are items of the Insert menu.
   const renderInsertTools = (insert: RichTextInsertState) => (
-    <>
-      <AttributeMenu insert={insert} missing={missing} />
-      {fields?.insertTool(insert)}
-      <ToolbarButton
-        look="labelled"
-        disabled={!insert.canInsertVersions || logicOption === undefined}
-        onClick={() => insertInlineLogic(insert)}
-      >
-        <LogicIcon />
-        {intl.formatMessage(inlineLogicTitle)}
-      </ToolbarButton>
-      {multiLine && (
-        <ToolbarButton
-          look="labelled"
-          disabled={!insert.canInsertLogicBlocks || logicOption === undefined}
-          onClick={insertLogicBlock}
-        >
-          <LogicIcon />
-          {intl.formatMessage(messages.logicBlock)}
-        </ToolbarButton>
-      )}
-    </>
+    <AttributeMenu insert={insert} missing={missing} />
   );
-
-  // What the toolbar calls the group of these tools, by what it contains.
-  const insertToolsLabel =
-    INSERT_TOOLS_LABELS[fields === undefined ? 'text' : 'form'][
-      multiLine ? 'multiLine' : 'singleLine'
-    ];
+  const noLogic = logicOption === undefined && {
+    reason: intl.formatMessage(messages.logicUnavailable),
+  };
+  const insertItems = (
+    insert: RichTextInsertAbility,
+  ): readonly RichTextInsertItem[] => [
+    {
+      key: 'logic',
+      place: 'sentence',
+      icon: <LogicIcon />,
+      label: intl.formatMessage(inlineLogicTitle),
+      description: intl.formatMessage(messages.logicDescription),
+      disabled: !insert.canInsertVersions || logicOption === undefined,
+      ...noLogic,
+      onSelect: () => insertInlineLogic(insert),
+    },
+    ...(fields === undefined ? [] : [fields.insertItem(insert)]),
+    ...(multiLine
+      ? [
+          {
+            key: 'logicBlock',
+            place: 'ownLine' as const,
+            icon: <LogicBlockIcon />,
+            label: intl.formatMessage(messages.logicBlock),
+            description: intl.formatMessage(
+              fields === undefined
+                ? messages.logicBlockTextDescription
+                : messages.logicBlockDescription,
+            ),
+            disabled: !insert.canInsertLogicBlocks || logicOption === undefined,
+            ...noLogic,
+            onSelect: insertLogicBlock,
+          },
+        ]
+      : []),
+  ];
 
   const toolbarOptions = markdown
     ? richTextToolbarFor(singleLine, [], topHeadingLevel)
@@ -614,7 +626,7 @@ export function DynamicMessageEditor({
               setOpenLogic(handle);
             },
           }}
-          insertTools={{ label: insertToolsLabel, render: renderInsertTools }}
+          insertTools={{ render: renderInsertTools, items: insertItems }}
           {...(multiLine && { logicBlocks })}
           {...(fields !== undefined && { fieldBlocks: fields.blocks })}
           {...(assetBlocks !== undefined && { assetBlocks })}

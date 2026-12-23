@@ -10,7 +10,7 @@ import {
   BlockShelf,
   BlockShelfRoot,
   BlockTab,
-  LogicIcon,
+  LogicBlockIcon,
   type RichTextLogicBlocks,
   type RichTextLogicBlockViewProps,
   type RichTextLogicBranchLabelProps,
@@ -205,7 +205,7 @@ function LogicBlockView({
           data-logic-block-heading=""
           className="bg-info/10 border-info/40 flex items-center gap-2 border-b border-dashed px-4 py-2 text-sm select-none"
         >
-          <LogicIcon className="text-info size-4 shrink-0" />
+          <LogicBlockIcon className="text-info size-4 shrink-0" />
           <span className="text-info shrink-0 font-bold">
             {intl.formatMessage(logicBlockMessages.title)}
           </span>

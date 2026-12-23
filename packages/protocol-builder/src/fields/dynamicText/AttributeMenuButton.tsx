@@ -10,6 +10,7 @@ import {
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
+  INSERT_TRIGGER,
   type RichTextInsertState,
   ToolbarButton,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
@@ -78,6 +79,7 @@ export function AttributeMenuButton({
   children: ReactNode;
 }>) {
   const intl = useAppIntl();
+  const name = intl.formatMessage(messages.attribute);
   const button = useRef<HTMLButtonElement>(null);
   const missingId = useId();
   const { trigger, commands } = insert;
@@ -103,7 +105,8 @@ export function AttributeMenuButton({
       <PopoverTrigger asChild nativeButton disabled={!insert.canInsertInline}>
         <ToolbarButton
           ref={button}
-          look="labelled"
+          look={insert.look}
+          tip={{ name, typed: INSERT_TRIGGER }}
           className={missing === undefined ? undefined : 'relative'}
           disabled={!insert.canInsertInline}
           // The button keeps its name; what is missing is its description.
@@ -111,8 +114,12 @@ export function AttributeMenuButton({
           data-missing={missing === undefined ? undefined : ''}
         >
           <Braces aria-hidden />
-          {intl.formatMessage(messages.attribute)}
-          <ChevronDown aria-hidden />
+          {insert.look === 'labelled' && (
+            <>
+              {name}
+              <ChevronDown aria-hidden className="size-4!" />
+            </>
+          )}
           {missing !== undefined && (
             <>
               <span

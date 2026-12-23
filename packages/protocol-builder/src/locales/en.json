@@ -2421,7 +2421,19 @@
   },
   "protocolBuilder.dynamicText.logicBlockButton": {
     "defaultMessage": "Logic block",
-    "description": "Button in the toolbar of a text editor that puts in a logic block: content that is shown only in some cases, such as only when the participant is over 18."
+    "description": "Item of a text editor’s Insert menu that puts in a logic block: content that is shown only in some cases, such as only when the participant is over 18."
+  },
+  "protocolBuilder.dynamicText.logicBlockDescription": {
+    "defaultMessage": "Shows paragraphs and fields when a rule is met.",
+    "description": "What “Logic block” does, under its name in the Insert menu of the editor of a form."
+  },
+  "protocolBuilder.dynamicText.logicBlockTextDescription": {
+    "defaultMessage": "Shows paragraphs when a rule is met.",
+    "description": "What “Logic block” does, under its name in the Insert menu of a text editor that has no form fields."
+  },
+  "protocolBuilder.dynamicText.logicDescription": {
+    "defaultMessage": "Changes some of the words when a rule is met.",
+    "description": "What “Logic” does, under its name in the Insert menu of a text editor."
   },
   "protocolBuilder.dynamicText.logicIf": {
     "defaultMessage": "If … else",
@@ -2430,6 +2442,10 @@
   "protocolBuilder.dynamicText.logicIfNot": {
     "defaultMessage": "If not … else",
     "description": "Choice of logic for a dynamic attribute or a logic block: one version is shown when rules that the researcher sets are NOT met, and another version otherwise. The ellipsis stands for the rules."
+  },
+  "protocolBuilder.dynamicText.logicUnavailable": {
+    "defaultMessage": "Logic cannot be added here.",
+    "description": "Shown under “Logic” and “Logic block” in the Insert menu of a text editor in which no new logic can be added, such as a translation."
   },
   "protocolBuilder.dynamicText.needsAnswerLabels": {
     "defaultMessage": "Add labels for its yes and no answers first",
@@ -3009,7 +3025,11 @@
   },
   "protocolBuilder.formDocument.fieldButton": {
     "defaultMessage": "Field",
-    "description": "Button in the toolbar of the form editor that adds a field: one question that the participant answers, saved to an attribute."
+    "description": "Item of the form editor’s Insert menu that adds a field: one question that the participant answers, saved to an attribute."
+  },
+  "protocolBuilder.formDocument.fieldButtonDescription": {
+    "defaultMessage": "Asks a question and stores the answer.",
+    "description": "What “Field” does, under its name in the form editor’s Insert menu."
   },
   "protocolBuilder.formDocument.formInLanguage": {
     "defaultMessage": "Form in {language}",

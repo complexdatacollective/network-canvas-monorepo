@@ -84,12 +84,8 @@ const messages = defineMessages({
   },
 });
 
-/**
- * What a Show field offers after Bold, Italic and Emoji: the Attribute menu
- * (English, as every name in the toolbar is).
- */
+/** What a Show field offers besides marks and emoji: the Attribute menu. */
 const SHOW_FIELD_TOOLS: RichTextInsertTools = {
-  label: 'Insert an attribute',
   render: (insert) => <AttributeMenu insert={insert} />,
 };
 

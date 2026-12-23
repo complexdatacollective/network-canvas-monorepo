@@ -3,12 +3,11 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
-  insertFieldKeyShortcut,
   type RichTextAssetBlocks,
   type RichTextCommands,
   type RichTextFieldBlocks,
-  type RichTextInsertState,
-  ToolbarButton,
+  type RichTextInsertAbility,
+  type RichTextInsertItem,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import {
   createProtocolObjectId,
@@ -55,34 +54,6 @@ import {
 // The drawing of a field in a cell of the translation table that shows the
 // text of a form, which this editor draws in a cell that edits it: a host
 // that shows the text draws its fields with it, so the two look the same.
-
-/**
- * The Field button of the editor's toolbar, which puts in a field without an
- * attribute and opens the new field's settings, in which its attribute is
- * chosen. Its key is the editor's Mod-Shift-F.
- */
-function FieldToolbarButton({
-  insert,
-  onInsert,
-}: Readonly<{
-  insert: RichTextInsertState;
-  onInsert: (commands: RichTextCommands) => void;
-}>) {
-  const intl = useAppIntl();
-  return (
-    <ToolbarButton
-      look="labelled"
-      disabled={!insert.canInsertFieldBlocks}
-      onClick={() => onInsert(insert.commands)}
-      // Mod-Shift-F, in the editor, does what the button does.
-      aria-keyshortcuts={insertFieldKeyShortcut()}
-      data-insert-field=""
-    >
-      <TextCursorInput aria-hidden />
-      {intl.formatMessage(messages.fieldButton)}
-    </ToolbarButton>
-  );
-}
 
 /**
  * What a stage editor adds to the form's editor: the questions and hints of
@@ -393,7 +364,7 @@ export function FormDocumentEditor({
     ],
   );
 
-  // The Field button and Mod-Shift-F put in a field without an attribute
+  // The Insert menu's Field item and Mod-Shift-F put in a field without an attribute
   // (which scrolls it to the middle of the page), and its settings open, in
   // which its attribute is chosen: at once if the block is drawn, or else as
   // soon as it is (`registerBlock`).
@@ -410,9 +381,18 @@ export function FormDocumentEditor({
     if (block === null) return;
     openSettingsOfNew(fieldId);
   };
-  const fieldInsertTool = (insert: RichTextInsertState) => (
-    <FieldToolbarButton insert={insert} onInsert={insertField} />
-  );
+  const fieldInsertItem = (
+    insert: RichTextInsertAbility,
+  ): RichTextInsertItem => ({
+    key: 'field',
+    place: 'ownLine',
+    icon: <TextCursorInput />,
+    label: intl.formatMessage(messages.fieldButton),
+    description: intl.formatMessage(messages.fieldButtonDescription),
+    shortcut: 'Mod-Shift-f',
+    disabled: !insert.canInsertFieldBlocks,
+    onSelect: () => insertField(insert.commands),
+  });
 
   const fieldBlocks: RichTextFieldBlocks =
     stage === undefined
@@ -471,7 +451,7 @@ export function FormDocumentEditor({
             onFieldTextsChange: (fieldTexts) =>
               latestStage()?.onFieldTextsChange(fieldTexts),
           }),
-          insertTool: fieldInsertTool,
+          insertItem: fieldInsertItem,
         }}
         commandsRef={commands}
         logicLabelsRef={logicLabels}

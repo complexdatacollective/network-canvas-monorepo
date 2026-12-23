@@ -45,7 +45,7 @@ function Editor() {
         name="attribute-menu-button"
         aria-label="Prompt"
         singleLine
-        insertTools={{ label: 'Insert an attribute', render: greetingMenu }}
+        insertTools={{ render: greetingMenu }}
         changeMode="input"
         value={value}
         onChange={setValue}
