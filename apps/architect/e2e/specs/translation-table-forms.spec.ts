@@ -379,7 +379,7 @@ test.describe('the translation table, for text that differs between languages', 
     // The text ends with a field, whose question and hint are hidden here.
     await page.keyboard.press('Control+End');
     const attributes = new TextAttributes(page);
-    await text.getByRole('button', { name: 'Attribute', exact: true }).click();
+    await chooseFromInsertMenu(text, /^Attribute/);
     await expect(attributes.menu()).toBeVisible();
     await attributes
       .menu()

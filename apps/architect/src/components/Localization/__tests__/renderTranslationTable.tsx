@@ -169,3 +169,11 @@ export const chooseFromInsertMenu = async (
 /** Whether the cell that `inCell` is in is marked as not saved yet. */
 export const isMarkedUnsaved = (inCell: HTMLElement) =>
   tableCellOf(inCell).querySelector('[data-unsaved-mark]') !== null;
+
+/** Opens the Attribute list from the Insert menu of the open cell's editor. */
+export const insertAttribute = async (
+  user: ReturnType<typeof userEvent.setup>,
+) => {
+  await user.click(screen.getByRole('button', { name: 'Insert' }));
+  await user.click(await screen.findByRole('menuitem', { name: /^Attribute/ }));
+};

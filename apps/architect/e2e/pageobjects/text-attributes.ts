@@ -3,9 +3,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { chooseFromInsertMenu, placeCaretAtEnd } from './rich-text.js';
 
 /**
- * The attributes in a text that participants read: the toolbar's
- * "Attribute" button and the `{` key, which open the "Insert an attribute"
- * menu of the values the text can show, and the pills of the values that
+ * The attributes in a text that participants read: Attribute
+ * in the Insert menu and the `{` key, which open the "Insert an attribute"
+ * list of the values the text can show, and the pills of the values that
  * it shows.
  *
  * A text is found by the name of its rich text box, within the field that
@@ -34,9 +34,9 @@ export class TextAttributes {
     await placeCaretAtEnd(this.textbox(label));
   }
 
-  attributeButton(label: string): Locator {
+  insertButton(label: string): Locator {
     return this.field(label).getByRole('button', {
-      name: 'Attribute',
+      name: 'Insert',
       exact: true,
     });
   }
@@ -69,7 +69,7 @@ export class TextAttributes {
   }
 
   async openMenu(label: string): Promise<void> {
-    await this.attributeButton(label).click();
+    await chooseFromInsertMenu(this.field(label), /^Attribute/);
     await expect(this.menu()).toBeVisible();
   }
 
