@@ -21,10 +21,7 @@ import { previewBlockOf } from './previewBlock';
 import { closeStageDraft, publishStageDraft } from './stageDraftBeacon';
 import StageSectionOutline from './StageSectionOutline';
 import StageTitle from './StageTitle';
-import { hasWalkthrough } from './walkthrough/parseWalkthrough';
 import StageWalkthrough from './walkthrough/StageWalkthrough';
-import { useWalkthroughState } from './walkthrough/walkthroughStore';
-import { WalkthroughToolbarControl } from './walkthrough/WalkthroughToolbarControl';
 
 type StageEditorActionsProps = Readonly<{
   /** The DOM id of the stage form, so the toolbar's save control can submit it. */
@@ -166,12 +163,6 @@ function StageEditorActions({
   elsewhere,
   onCancel,
 }: StageEditorActionsProps) {
-  const { identity } = useStageEditorForm();
-  // The toolbar offers the walkthrough while it is closed, and a ring to
-  // restore it while it is minimised; its open panel needs neither.
-  const walkthroughPanelOpen = useWalkthroughState(
-    (state) => state.open && !state.collapsed,
-  );
   const checked = useSyncExternalStore(
     check.subscribe,
     check.getSnapshot,
@@ -207,17 +198,6 @@ function StageEditorActions({
       previewBlock={previewBlockOf(checked)}
       previewStart={checked.result?.preview}
       isOpeningPreview={isOpeningPreview}
-      walkthrough={
-        identity !== undefined &&
-        hasWalkthrough(identity.type) &&
-        !walkthroughPanelOpen ? (
-          <WalkthroughToolbarControl
-            key="walkthrough"
-            stage={identity.id}
-            type={identity.type}
-          />
-        ) : undefined
-      }
     />
   );
 }

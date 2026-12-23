@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { stageTypeDocumentationUrl } from '@codaco/protocol-builder/interfaces/documentation';
@@ -10,6 +10,11 @@ import { renderStageEditor } from '@codaco/protocol-builder/testing/renderStageE
 import { STAGE_HERO_HEIGHT_VARIABLE } from '~/utils/stageHeroHeight';
 
 import StageTitle from '../StageTitle';
+import {
+  closeWalkthrough,
+  goToWalkthroughStep,
+  setWalkthroughCollapsed,
+} from '../walkthrough/walkthroughStore';
 
 /**
  * Architect's own stage title, mounted through the editor's HEADER slot as the
@@ -102,6 +107,56 @@ describe('where the researcher starts', () => {
     // And nothing else in the title took it either, so the route's own
     // landing point is still free to have it.
     expect(document.body).toHaveFocus();
+  });
+});
+
+/**
+ * The button beside the stage's name that opens its walkthrough. The panel is
+ * drawn elsewhere on the page, so its own controls are stood in for by the
+ * store they write to.
+ */
+describe('the Walkthrough button', () => {
+  afterEach(() => {
+    act(() => closeWalkthrough({ restoreFocus: false }));
+  });
+
+  const openWithWalkthrough = async () => {
+    openTitle('information-1');
+    return screen.findByRole('button', { name: 'Walkthrough' });
+  };
+
+  it('stays in place, unavailable, while the walkthrough is open', async () => {
+    const button = await openWithWalkthrough();
+    fireEvent.click(button);
+
+    expect(screen.getByRole('button', { name: 'Walkthrough' })).toBe(button);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('takes focus back when the walkthrough closes', async () => {
+    const button = await openWithWalkthrough();
+    fireEvent.click(button);
+    act(() => closeWalkthrough());
+
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('resumes a minimized walkthrough, and says how far it had got', async () => {
+    const button = await openWithWalkthrough();
+    fireEvent.click(button);
+    act(() => {
+      goToWalkthroughStep(1);
+      setWalkthroughCollapsed(true);
+    });
+
+    expect(button).toHaveAccessibleName('Resume walkthrough');
+    expect(button).toHaveAccessibleDescription(/^Step 2 of \d+: \S/);
+    expect(button).toHaveFocus();
+
+    fireEvent.click(button);
+    expect(button).toHaveAccessibleName('Walkthrough');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
   });
 });
 

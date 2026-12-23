@@ -87,9 +87,9 @@ const messages = defineMessages({
 // (NestedDraftReclaimDialog). This banner is what remains on screen while
 // either answer is pending.
 //
-// No "return to start screen" action here: the toolbar on the same page already
-// carries one, and two controls with the same accessible name on one page is a
-// worse experience for anyone navigating by name.
+// No "return to start screen" action here: the navigation toolbar on the
+// same page already has "Close protocol", which goes there, and two controls
+// that do the same thing are worse than one.
 const ProtocolLockBanner = () => {
   const intl = useAppIntl();
   const dispatch = useAppDispatch();

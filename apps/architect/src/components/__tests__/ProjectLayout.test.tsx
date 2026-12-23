@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
@@ -71,11 +72,13 @@ const openProtocolWithHistory = (store: TestStore) => {
 const renderLayout = (store: TestStore) =>
   render(
     <Provider store={store}>
-      <ActionToolbarProvider>
-        <ProjectLayout>
-          <div data-testid="page">Page</div>
-        </ProjectLayout>
-      </ActionToolbarProvider>
+      <Toast.Provider>
+        <ActionToolbarProvider>
+          <ProjectLayout>
+            <div data-testid="page">Page</div>
+          </ProjectLayout>
+        </ActionToolbarProvider>
+      </Toast.Provider>
     </Provider>,
   );
 

@@ -67,7 +67,7 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
         mode={mode}
         additionalActions={
           location === '/protocol/summary' ? (
-            <PrintProtocolAction />
+            <PrintProtocolAction key="print" />
           ) : (
             reviewAction
           )

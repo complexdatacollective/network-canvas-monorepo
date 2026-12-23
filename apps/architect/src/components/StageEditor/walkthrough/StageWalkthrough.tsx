@@ -74,7 +74,7 @@ const messages = defineMessages({
     id: 'architect.stageEditor.walkthrough.collapse',
     defaultMessage: 'Hide the walkthrough for now',
     description:
-      'Button that minimises the walkthrough panel to a progress ring in the stage editor toolbar, so the researcher can work on the page behind it. The ring opens it again at the same step.',
+      'Button that minimises the walkthrough panel to the “Resume walkthrough” button beside the name of the stage, so the researcher can work on the page behind it. That button opens it again at the same step.',
   },
 });
 
@@ -108,7 +108,7 @@ export default function StageWalkthrough() {
 
   useEffect(() => () => closeWalkthrough({ restoreFocus: false }), []);
 
-  // Minimised, the walkthrough sits in the editor's toolbar instead.
+  // Minimised, the walkthrough is the button beside the stage's name instead.
   if (!open || collapsed || walkthrough === undefined) return null;
   if (walkthrough.steps.length === 0) return null;
 

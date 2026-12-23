@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
@@ -69,9 +70,13 @@ const renderActions = async () => {
 
   render(
     <Provider store={store}>
-      <ActionToolbarProvider>
-        <ProjectActions />
-      </ActionToolbarProvider>
+      <Router hook={memoryLocation({ path: '/protocol' }).hook}>
+        <Toast.Provider>
+          <ActionToolbarProvider>
+            <ProjectActions />
+          </ActionToolbarProvider>
+        </Toast.Provider>
+      </Router>
     </Provider>,
   );
 
@@ -161,9 +166,11 @@ describe('ProjectActions return button', () => {
     render(
       <Provider store={store}>
         <Router hook={memoryLocation({ path }).hook}>
-          <ActionToolbarProvider>
-            <ProjectActions />
-          </ActionToolbarProvider>
+          <Toast.Provider>
+            <ActionToolbarProvider>
+              <ProjectActions />
+            </ActionToolbarProvider>
+          </Toast.Provider>
         </Router>
       </Provider>,
     );

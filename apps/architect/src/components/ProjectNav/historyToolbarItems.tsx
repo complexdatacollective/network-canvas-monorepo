@@ -6,7 +6,6 @@ import {
   defineToolbarChild,
   ToolbarGroup,
   ToolbarIconButton,
-  ToolbarSeparator,
   type ToolbarGroupProps,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 const messages = defineMessages({
@@ -33,8 +32,8 @@ type HistoryToolbarControlsProps = {
 };
 
 /**
- * Shared history controls used by both whole-protocol pages and the stage
- * editor. Keep both controls present while either operation is possible so
+ * Undo and Redo, the first controls of the navigation toolbar on the pages of a
+ * protocol, before a separator. Keep both controls present while either operation is possible so
  * their positions do not jump as the history cursor moves.
  */
 export const HistoryToolbarControls = defineToolbarChild(
@@ -47,14 +46,13 @@ export const HistoryToolbarControls = defineToolbarChild(
   }: HistoryToolbarControlsProps) {
     const intl = useAppIntl();
     return (
-      <ToolbarGroup ref={ref} aria-label={'History controls'}>
+      <ToolbarGroup ref={ref} aria-label="History controls">
         <ToolbarIconButton
           aria-label={intl.formatMessage(messages.undo)}
           icon={<Undo />}
           disabled={!canUndo}
           onClick={onUndo}
         />
-        <ToolbarSeparator />
         <ToolbarIconButton
           aria-label={intl.formatMessage(messages.redo)}
           icon={<Redo />}

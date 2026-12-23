@@ -40,17 +40,17 @@ vi.mock('@codaco/fresco-ui/navigation/FeedbackDialog', () => ({
   },
 }));
 
-import FloatingFeedback from '../FloatingFeedback';
+import FeedbackAction from './FeedbackAction';
 
 const SURVEY_ID = '01a20a16-0382-0000-64b9-70293a6eed37';
 
-describe('FloatingFeedback', () => {
+describe('FeedbackAction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it('reports the form opening as usage, through posthog-js', () => {
-    render(<FloatingFeedback />);
+    render(<FeedbackAction />);
     fireEvent.click(screen.getByRole('button', { name: 'Feedback' }));
 
     expect(capture).toHaveBeenCalledExactlyOnceWith('survey shown', {
@@ -62,7 +62,7 @@ describe('FloatingFeedback', () => {
   // posthog-js would attach the installation ID and its persistent identity
   // to the response, linking an email given in it to the installation's usage.
   it('sends a response through the anonymous sender, never posthog-js', async () => {
-    render(<FloatingFeedback />);
+    render(<FeedbackAction />);
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
     await waitFor(() =>
