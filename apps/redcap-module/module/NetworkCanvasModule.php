@@ -64,7 +64,8 @@ class NetworkCanvasModule extends AbstractExternalModule
         if ($instrument !== $this->getProjectSetting('interview-instrument')) return;
         if ($record === null || $record === '') {
             // A public survey link creates the record on submit, so the interview
-            // has no record to save into yet.
+            // has no record to save into yet (unless REDCap supports
+            // @CREATE-RECORD-ON-OPEN, which creates it when the survey opens).
             echo '<div class="alert alert-danger" style="margin:20px">This interview has to be reached from an earlier survey in this project.</div>';
             return;
         }
@@ -99,7 +100,8 @@ class NetworkCanvasModule extends AbstractExternalModule
     /**
      * Proposed hook (not in REDCap yet; see redcap_module_draft_mode_changed
      * in the External Module framework's hooks.md): the project's Draft Mode
-     * changed. Architect's part is in ArchitectTrait.php.
+     * changed. $action is enter, submit, approve, auto_approve, reject,
+     * reset or cancel. Architect's part is in ArchitectTrait.php.
      */
     public function redcap_module_draft_mode_changed($project_id, $action)
     {
@@ -108,13 +110,148 @@ class NetworkCanvasModule extends AbstractExternalModule
     }
 
     /**
+     * Proposed hook (not in REDCap yet): the project moved between
+     * development (0), production (1) and analysis/cleanup (2). Moving back
+     * to development also discards an open or submitted draft.
+     */
+    public function redcap_module_project_status_changed($project_id, $old_status, $new_status)
+    {
+        if (!$project_id) return;
+        $this->archDraftModeChanged((int)$project_id, 'status_' . (int)$old_status . '_to_' . (int)$new_status);
+    }
+
+    /**
+     * Proposed hook (not in REDCap yet; see
+     * redcap_module_survey_requires_return_code in the External Module
+     * framework's hooks.md): a participant opened their own link (an
+     * invitation, an Automated Survey Invitation, the Survey Queue or the
+     * record's survey link) to a started response, which REDCap would not
+     * reopen from the link alone: it asks for the return code (Save &
+     * Return Later on) or offers only "Start over" (Save & Return Later
+     * off). REDCap never asks this for the public survey link.
+     *
+     * The module lets the participant's own link reopen their interview
+     * while it is in progress, as "return without a code" would, and only
+     * then: the interview instrument, in an event that has the interview,
+     * a link that REDCap made for this record (a participant row with an
+     * email address, never the public link's row), and a response that is
+     * not completed. Every other case is left to REDCap (null), so the
+     * public link, a finished interview and the project's other surveys
+     * still ask for the code.
+     */
+    public function redcap_module_survey_requires_return_code($project_id, $record, $instrument, $event_id, $repeat_instance, $survey_hash, $response_id, $completed)
+    {
+        if ($completed || !$project_id || $record === null || $record === '') return null;
+        if ($instrument !== $this->getProjectSetting('interview-instrument', $project_id)) return null;
+        $event = $this->interviewEvent($project_id, $event_id);
+        if ($event === null) return null;
+        if (!$this->isOwnParticipantLink((int)$project_id, (string)$record, (string)$instrument, (int)$event_id, (int)($repeat_instance ?: 1), (string)$survey_hash)) return null;
+        if (($this->getHostValues($project_id, $record, $event)['nc_status'] ?? '') !== '1') return null;
+        return false;
+    }
+
+    /**
+     * Whether $hash is a participant link that REDCap made for this record's
+     * response to this survey, event and instance: a Participant List row
+     * (participant_email is not null; the public link's row has null).
+     */
+    private function isOwnParticipantLink($pid, $record, $form, $eventId, $instance, $hash)
+    {
+        if ($hash === '') return false;
+        $q = $this->query(
+            'select 1 from redcap_surveys_participants p
+             join redcap_surveys s on s.survey_id = p.survey_id
+             join redcap_surveys_response r on r.participant_id = p.participant_id
+             where p.hash = ? and p.participant_email is not null and s.project_id = ? and s.form_name = ?
+               and p.event_id = ? and r.record = ? and r.instance = ? limit 1',
+            [$hash, $pid, $form, $eventId, $record, $instance]
+        );
+        return (bool)$q->fetch_assoc();
+    }
+
+    /**
+     * Whether this REDCap has a change that the module has proposed to
+     * REDCap. The module uses the change where REDCap has it and keeps its
+     * own workaround where it does not. Framework methods and core classes
+     * are found by name. A hook is found in the core page that calls it,
+     * because the REDCap version does not tell (a release would name the
+     * first version that ships it instead).
+     */
+    private function redcapHas($change)
+    {
+        static $hooks = [];
+        return match ($change) {
+            'importDataDictionaryToDraft', 'markSurveyResponseStarted', 'deleteFile', 'deleteFileVersion' => method_exists($this->framework, $change),
+            'setFormRepeating', 'canSetFormRepeating', 'copyFormRights' => method_exists(\ExternalModules\Project::class, $change),
+            'sendDownloadRangeHeaders' => method_exists(\Files::class, $change),
+            '@CREATE-RECORD-ON-OPEN' => isset(\Form::getActionTags()[$change]),
+            'redcap_module_survey_requires_return_code' => $hooks[$change] ??= str_contains((string)file_get_contents(APP_PATH_DOCROOT . 'Surveys/index.php'), "'$change'"),
+        };
+    }
+
+    /**
+     * Proposed hook (not in REDCap yet; see
+     * redcap_module_survey_settings_saved in the External Module framework's
+     * hooks.md): an instrument's survey settings were saved. When the
+     * interview survey no longer lets respondents return without a code, the
+     * partial-response marks are cleared at once, as the unmark-partial API
+     * action does by hand. Not needed where REDCap has
+     * redcap_module_survey_requires_return_code: the participant's own link
+     * then reopens a marked interview without a code.
+     */
+    public function redcap_module_survey_settings_saved($project_id, $instrument)
+    {
+        if (!$project_id || $this->redcapHas('redcap_module_survey_requires_return_code')) return;
+        $pid = (int)$project_id;
+        $host = (string)$this->getProjectSetting('interview-instrument', $pid);
+        if ($host === '' || (string)$instrument !== $host) return;
+        $survey = $this->surveySettings($pid, $host);
+        if (!$survey || ((int)$survey['save_and_return'] === 1 && (int)$survey['save_and_return_code_bypass'] === 1)) return;
+        try {
+            $this->unmarkPartial($pid, false);
+        } catch (\Throwable $e) {
+            // The unmark-partial API action does the same by hand.
+        }
+    }
+
+    /**
+     * Without either proposed hook: a participant link that opens the interview
+     * survey while it requires a return code clears this participant's
+     * partial-response mark before REDCap checks for a code (Surveys/index.php
+     * asks for one only when first_submit_time is set). This hook runs in
+     * REDCap's project initialisation, before that check.
+     */
+    public function redcap_every_page_before_render($project_id)
+    {
+        if (!$project_id || !defined('PAGE') || PAGE !== 'surveys/index.php') return;
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET' || !isset($_GET['s'])) return;
+        try {
+            $pid = (int)$project_id;
+            $host = (string)$this->getProjectSetting('interview-instrument', $pid);
+            if ($host === '') return;
+            $survey = $this->surveySettings($pid, $host);
+            if (!$survey || ((int)$survey['save_and_return'] === 1 && (int)$survey['save_and_return_code_bypass'] === 1)) return;
+            if ($this->redcapHas('redcap_module_survey_requires_return_code')) return;
+            $row = $this->query(
+                'select r.record from redcap_surveys_participants p join redcap_surveys_response r on r.participant_id = p.participant_id
+                 where p.hash = ? and p.survey_id = ? and r.completion_time is null and r.first_submit_time is not null limit 1',
+                [(string)$_GET['s'], (int)$survey['survey_id']]
+            )->fetch_assoc();
+            if ($row) $this->unmarkPartial($pid, false, (string)$row['record']);
+        } catch (\Throwable $e) {
+            // Never break REDCap's survey page.
+        }
+    }
+
+    /**
      * Display only: an interview in progress is shown as a partial response
      * (REDCap's own orange icon, titled "Network Canvas interview in
      * progress") for the interview instrument on the Participant List, the
-     * Record Status Dashboard and the record home page. With Save & Return
-     * Later requiring a return code the module does not mark the response as
-     * partial (see markResponseStarted), so REDCap itself shows these
-     * interviews as not started. Nothing in REDCap's data changes: exports,
+     * Record Status Dashboard and the record home page. In a REDCap without
+     * the proposed hook redcap_module_survey_requires_return_code, unless the
+     * survey allows returning without a code, the module does not mark the
+     * response as partial (see markResponseStarted), so REDCap itself shows
+     * these interviews as not started. Nothing in REDCap's data changes: exports,
      * reports, the dashboard's status filters and the invitation dialog's
      * "responded" choices still see a response that has not been started.
      * The script changes an icon only where it finds the link and the icon it
@@ -406,7 +543,7 @@ HTML;
 
         switch ($action) {
             case 'get-protocol':
-                return $this->protocolPayload($project_id, $t0);
+                return $this->protocolPayload($project_id, $t0, 'stages', $survey_hash);
             case 'load':
                 return $this->load($project_id, $record, $event, $t0);
             case 'previous-wave':
@@ -428,12 +565,12 @@ HTML;
      * name parts and a signed address for each resource (ResourceTrait.php).
      * The resources are fetched one by one, only when a stage shows them.
      */
-    private function protocolPayload($pid, $t0, $keys = 'stages')
+    private function protocolPayload($pid, $t0, $keys = 'stages', $surveyHash = null)
     {
         try {
             // API keys: interviews get the keys that a stage uses (a map
             // token); the export page gets none (SecretTrait.php).
-            return $this->resPayload($pid, $t0, $keys);
+            return $this->resPayload($pid, $t0, $keys, $surveyHash);
         } catch (\Throwable $e) {
             return ['error' => 'The protocol could not be loaded: ' . $e->getMessage()];
         }
@@ -475,13 +612,19 @@ HTML;
      *
      * @return array{unmarked: string[], kept: string[]}
      */
-    private function unmarkPartial($pid, $dryRun)
+    private function unmarkPartial($pid, $dryRun, $onlyRecord = null)
     {
         $host = (string)$this->getProjectSetting('interview-instrument', $pid);
         $survey = $this->surveySettings($pid, $host);
         if (!$survey) return ['unmarked' => [], 'kept' => [], 'note' => 'the interview instrument is not a survey'];
-        $log = \Logging::getLogEventTable($pid);
-        $q = $this->query("select pk, ts from $log where project_id = ? and description = 'Network Canvas interview started' order by log_event_id", [$pid]);
+        $log = $this->getProject($pid)->getLogTable();
+        $sql = "select pk, ts from $log where project_id = ? and description = 'Network Canvas interview started'";
+        $params = [$pid];
+        if ($onlyRecord !== null) {
+            $sql .= ' and pk = ?';
+            $params[] = (string)$onlyRecord;
+        }
+        $q = $this->query("$sql order by log_event_id", $params);
         $marks = [];
         while ($r = $q->fetch_assoc()) $marks[(string)$r['pk']][] = \DateTime::createFromFormat('YmdHis', (string)$r['ts'])->format('Y-m-d H:i:s');
         $out = ['unmarked' => [], 'kept' => []];
@@ -906,7 +1049,7 @@ HTML;
         //    history.
         $previousDoc = (string)($stored['host']['nc_network'] ?? '');
         if ($previousDoc !== '' && $previousDoc !== (string)$networkDoc && ($stored['host']['nc_status'] ?? '') !== '2') {
-            $this->discardFile($pid, $previousDoc);
+            $this->discardNetworkVersion($pid, $record, $event, $previousDoc);
         }
 
         if ($finished) {
@@ -989,10 +1132,40 @@ HTML;
         return $add;
     }
 
-    /** Marks a stored file for deletion (REDCap deletes it from the server 30 days later). */
+    /**
+     * Marks a stored file that nothing refers to as deleted (REDCap deletes it
+     * from the server 30 days later). With the framework's deleteFile, a file
+     * that something still uses is kept, and the module log says why.
+     */
     private function discardFile($pid, $docId)
     {
         if (!ctype_digit((string)$docId)) return;
+        if ($this->redcapHas('deleteFile')) {
+            try {
+                $this->framework->deleteFile((int)$docId, (int)$pid);
+            } catch (\Throwable $e) {
+                $this->log('nc-file-kept', ['doc_id' => (int)$docId, 'reason' => $e->getMessage()]);
+            }
+            return;
+        }
+        $this->query('update redcap_edocs_metadata set delete_date = ? where doc_id = ? and project_id = ? and delete_date is null', [NOW, (int)$docId, (int)$pid]);
+    }
+
+    /**
+     * Deletes the record's previous network file, as REDCap's File Version
+     * History does: it shows as a deleted version of nc_network.
+     */
+    private function discardNetworkVersion($pid, $record, $event, $docId)
+    {
+        if (!ctype_digit((string)$docId)) return;
+        if ($this->redcapHas('deleteFileVersion')) {
+            try {
+                $this->framework->deleteFileVersion((string)$record, self::HOST_FIELDS['network'], (int)$docId, $event ?: null, 1);
+            } catch (\Throwable $e) {
+                $this->log('nc-file-kept', ['record' => (string)$record, 'doc_id' => (int)$docId, 'reason' => $e->getMessage()]);
+            }
+            return;
+        }
         $this->query('update redcap_edocs_metadata set delete_date = ? where doc_id = ? and project_id = ? and delete_date is null', [NOW, (int)$docId, (int)$pid]);
     }
 
@@ -1229,21 +1402,40 @@ HTML;
      *
      * REDCap asks for a return code (Save & Return Later on) or offers only
      * "Start over" (Save & Return Later off) when a participant link opens a
-     * partial response. Only "Allow respondents to return without needing a
+     * partial response. "Allow respondents to return without needing a
      * return code" lets the invitation, ASI and survey queue links open it
-     * directly, so the response is changed only when the interview survey has
-     * Save & Return Later with that option. Otherwise it is left as it is.
+     * directly; so does the module's answer to the proposed hook
+     * redcap_module_survey_requires_return_code where REDCap has it, with or
+     * without Save & Return Later. So the response is changed only when
+     * REDCap has the hook, or the interview survey allows returning without
+     * a code. Otherwise it is left as it is.
      *
-     * There is no REDCap method for this; it updates redcap_surveys_response
-     * (an internal table) for this record's own response only.
+     * The External Module framework's markSurveyResponseStarted() does this
+     * where the framework has it. Otherwise the module updates
+     * redcap_surveys_response (an internal table) for this record's own
+     * response only.
      */
     private function markResponseStarted($pid, $record, $form, $eventId, $instance, $responseId)
     {
         $survey = $this->surveySettings($pid, $form);
         if (!$survey) return 'no-survey';
-        if ((int)$survey['save_and_return'] !== 1 || (int)$survey['save_and_return_code_bypass'] !== 1) return 'unchanged: survey settings';
+        $returnWithoutCode = (int)$survey['save_and_return'] === 1 && (int)$survey['save_and_return_code_bypass'] === 1;
+        if (!$returnWithoutCode && !$this->redcapHas('redcap_module_survey_requires_return_code')) return 'unchanged: survey settings';
         $instance = (int)($instance ?: 1);
         if (!$eventId) $eventId = (new \Project($pid))->firstEventId;
+        if ($this->redcapHas('markSurveyResponseStarted')) {
+            // The External Module framework's method (proposed): REDCap's own
+            // update, logged by REDCap, for this record's participant response.
+            try {
+                $res = $this->framework->markSurveyResponseStarted($pid, (string)$record, $form, $eventId, $instance);
+            } catch (\Throwable $e) {
+                return 'unchanged: ' . $e->getMessage();
+            }
+            if ($res['status'] === 'completed') return 'complete';
+            if ($res['status'] === 'already-started') return 'partial';
+            \REDCap::logEvent('Network Canvas interview started', 'Survey response marked as partially completed', null, (string)$record, (int)$eventId, (int)$pid);
+            return 'marked partial';
+        }
         $q = $this->query(
             'select r.response_id, r.first_submit_time, r.completion_time from redcap_surveys_response r
              join redcap_surveys_participants p on p.participant_id = r.participant_id

@@ -535,7 +535,9 @@ function Details() {
             instrument before REDCap has saved the record, and the interview
             cannot start without a saved record. Move another instrument before
             it on the <Link to="designer">Online Designer</Link> page, or choose
-            another instrument in the module&apos;s settings.
+            another instrument in the module&apos;s settings. (A REDCap that
+            supports the @CREATE-RECORD-ON-OPEN action tag saves the record when
+            the survey opens; this warning then goes away.)
           </p>
         </Section>
       )}

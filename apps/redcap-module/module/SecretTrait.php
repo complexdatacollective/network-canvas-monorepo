@@ -208,6 +208,7 @@ trait SecretTrait
                 $versions = $this->resJson($pid, 'nc-versions') ?: [];
                 $current = $this->resJson($pid, 'protocol-current');
                 $published = $this->resJson($pid, 'architect-published');
+                $sealed = [];
                 foreach ($versions as $i => $entry) {
                     $old = (int)$entry['doc'];
                     $v = $this->resReadVersion($old);
@@ -218,13 +219,14 @@ trait SecretTrait
                     $versions[$i]['doc'] = $new;
                     if ($current && (int)$current['doc'] === $old) $current['doc'] = $new;
                     if ($published && (int)($published['versionDoc'] ?? 0) === $old) $published['versionDoc'] = $new;
-                    \Files::deleteFileByDocId($old, (int)$pid);
+                    $sealed[] = $old;
                     $done['versions']++;
                 }
                 if ($done['versions']) {
                     $this->resPut($pid, 'nc-versions', $versions);
                     if ($current) $this->resPut($pid, 'protocol-current', $current);
                     if ($published) $this->resPut($pid, 'architect-published', $published);
+                    foreach ($sealed as $old) $this->resDeleteFile($pid, $old);
                 }
                 // 3. The uploaded protocol file (.netcanvas).
                 $fileDoc = (int)$this->getProjectSetting('protocol-file', $pid);
@@ -243,7 +245,7 @@ trait SecretTrait
                             $published['docId'] = $new;
                             $this->resPut($pid, 'architect-published', $published);
                         }
-                        \Files::deleteFileByDocId($fileDoc, (int)$pid);
+                        $this->resDeleteFile($pid, $fileDoc);
                         $fileDoc = $new;
                         $done['file'] = 1;
                     }

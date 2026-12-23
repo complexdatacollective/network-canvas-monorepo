@@ -46,7 +46,7 @@
     },
     {
       "key": "interview-instrument",
-      "name": "Instrument that hosts the interview<br><small>Do not choose the first instrument. A public survey link opens the first instrument before REDCap has saved the record, and the interview cannot start without a saved record. Architect creates its own instrument (\"network_canvas\") after your instruments.</small>",
+      "name": "Instrument that hosts the interview<br><small>Do not choose the first instrument, unless your REDCap supports the @CREATE-RECORD-ON-OPEN action tag. A public survey link opens the first instrument before REDCap has saved the record, and the interview cannot start without a saved record. Architect creates its own instrument (\"network_canvas\") after your instruments.</small>",
       "type": "form-list"
     }
   ],
