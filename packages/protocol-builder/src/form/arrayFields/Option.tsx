@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
   type ComponentType,
-  type ReactNode,
   type RefObject,
 } from 'react';
 
@@ -355,7 +354,41 @@ function OptionSummary({
 }
 
 /**
- * The option's fields, with the buttons that close the row under them.
+ * How an open option is laid out, by the width of its own row: one line,
+ * aligned at the top, wherever everything fits on it, and otherwise stacked
+ * with the buttons at the end.
+ *
+ * The line starts at the least width that it fits in: 17.5rem for the label,
+ * whose toolbar wraps in anything narrower, 9rem for the value, and the
+ * buttons with the gaps between them. Only the fields' own bottom margin
+ * separates them where they are stacked.
+ */
+const editorLayout = {
+  row: 'flex flex-col @min-[34rem]:flex-row @min-[34rem]:items-start @min-[34rem]:gap-x-4',
+  label:
+    'mb-8 min-w-0 @min-[34rem]:mb-0 @min-[34rem]:min-w-70 @min-[34rem]:flex-3',
+  value: 'mb-8 min-w-0 @min-[34rem]:mb-0 @min-[34rem]:flex-2',
+  choice: '',
+  buttons: 'flex shrink-0 items-center gap-1 self-end @min-[34rem]:self-start',
+};
+
+/**
+ * The same with the host's choice, which needs a wider row. In between, the
+ * label is on a line of its own, above the value, the choice and the buttons.
+ */
+const editorWithChoiceLayout = {
+  row: 'flex flex-col @min-[30rem]:flex-row @min-[30rem]:flex-wrap @min-[30rem]:items-start @min-[30rem]:gap-x-4 @min-[46rem]:flex-nowrap @min-[46rem]:gap-x-3',
+  label:
+    'mb-8 min-w-0 @min-[30rem]:basis-full @min-[46rem]:mb-0 @min-[46rem]:min-w-70 @min-[46rem]:flex-4',
+  value:
+    'mb-8 min-w-0 @min-[30rem]:mb-0 @min-[30rem]:flex-2 @min-[46rem]:min-w-36',
+  choice:
+    'mb-8 min-w-0 @min-[30rem]:mb-0 @min-[30rem]:flex-3 @min-[46rem]:min-w-44',
+  buttons: 'flex shrink-0 items-center gap-1 self-end @min-[30rem]:self-start',
+};
+
+/**
+ * The option's fields, with the buttons that close the row after them.
  *
  * Mounted for as long as the row is open. Each change goes to the list as it
  * is typed, so what the option was when the row opened is kept here, for
@@ -381,6 +414,8 @@ function OptionEditor({
     useOptionsContext();
   const { hasEdited, markEdited } = useEditedCells();
   const interactionDisabled = disabled || readOnly;
+  const layout =
+    rowChoice === undefined ? editorLayout : editorWithChoiceLayout;
   const rowFieldName = `${arrayName}[${committedIndex ?? index}]`;
   const [asOpened] = useState(() => ({
     option: stripManagedProperties<OptionValue>(item),
@@ -438,7 +473,7 @@ function OptionEditor({
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only catches Escape bubbling up from the focusable editor controls inside; the row is not itself a control
     <div
-      className="w-full py-1"
+      className="@container w-full py-1"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || interactionDisabled) return;
         // A menu that a field opens is drawn elsewhere in the document, but
@@ -453,99 +488,88 @@ function OptionEditor({
         cancelEditing();
       }}
     >
-      <UnconnectedField
-        name={`${rowFieldName}.label`}
-        label={intl.formatMessage(messages.labelLabel)}
-        component={LocalizedOptionLabelField}
-        placeholder={intl.formatMessage(messages.labelPlaceholder)}
-        value={asLocalizedString(item.label)}
-        onChange={(label: LocalizedString | undefined) => {
-          // Canonical, escaped and single-line already: `OptionLabelField`
-          // owns all three, and withholds the change the editor emits as it
-          // mounts — so anything arriving here is an edit the researcher made.
-          markEdited('label', label, item.label);
-          onUpdate?.({ label });
-        }}
-        // The button that opened the row went with its one line.
-        autoFocus
-        errors={labelErrors}
-        showErrors={showLabelErrors}
-        aria-invalid={showLabelErrors}
-        disabled={interactionDisabled}
-      />
-      <BesideEachOther beside={rowChoice !== undefined}>
-        <UnconnectedField
-          name={`${rowFieldName}.value`}
-          label={intl.formatMessage(messages.valueLabel)}
-          component={FrescoInputField}
-          placeholder={intl.formatMessage(messages.valuePlaceholder)}
-          value={item.value}
-          onChange={(value: unknown) => {
-            const next = parseOptionValue(
-              typeof value === 'string' || typeof value === 'number'
-                ? String(value)
-                : '',
-            );
-            markEdited('value', next, item.value);
-            onUpdate?.({ value: next } as Partial<OptionValue>);
-          }}
-          errors={valueErrors}
-          showErrors={showValueErrors}
-          aria-invalid={showValueErrors}
-          disabled={interactionDisabled}
-        />
-        {rowChoice !== undefined && (
+      <div className={layout.row}>
+        <div className={layout.label}>
           <UnconnectedField
-            name={`${rowFieldName}.choice`}
-            label={rowChoice.label}
-            component={NativeSelectField}
-            options={[...rowChoice.choices]}
-            value={rowChoice.chosenFor(item)}
-            onChange={(choice) => {
-              if (typeof choice === 'string') rowChoice.choose(item, choice);
+            name={`${rowFieldName}.label`}
+            label={intl.formatMessage(messages.labelLabel)}
+            component={LocalizedOptionLabelField}
+            placeholder={intl.formatMessage(messages.labelPlaceholder)}
+            value={asLocalizedString(item.label)}
+            onChange={(label: LocalizedString | undefined) => {
+              // Canonical, escaped and single-line already: `OptionLabelField`
+              // owns all three, and withholds the change the editor emits as it
+              // mounts — so anything arriving here is an edit the researcher made.
+              markEdited('label', label, item.label);
+              onUpdate?.({ label });
             }}
+            // The button that opened the row went with its one line.
+            autoFocus
+            errors={labelErrors}
+            showErrors={showLabelErrors}
+            aria-invalid={showLabelErrors}
             disabled={interactionDisabled}
           />
+        </div>
+        <div className={layout.value}>
+          <UnconnectedField
+            name={`${rowFieldName}.value`}
+            label={intl.formatMessage(messages.valueLabel)}
+            component={FrescoInputField}
+            placeholder={intl.formatMessage(messages.valuePlaceholder)}
+            value={item.value}
+            onChange={(value: unknown) => {
+              const next = parseOptionValue(
+                typeof value === 'string' || typeof value === 'number'
+                  ? String(value)
+                  : '',
+              );
+              markEdited('value', next, item.value);
+              onUpdate?.({ value: next } as Partial<OptionValue>);
+            }}
+            errors={valueErrors}
+            showErrors={showValueErrors}
+            aria-invalid={showValueErrors}
+            disabled={interactionDisabled}
+          />
+        </div>
+        {rowChoice !== undefined && (
+          <div className={layout.choice}>
+            <UnconnectedField
+              name={`${rowFieldName}.choice`}
+              label={rowChoice.label}
+              component={NativeSelectField}
+              options={[...rowChoice.choices]}
+              value={rowChoice.chosenFor(item)}
+              onChange={(choice) => {
+                if (typeof choice === 'string') rowChoice.choose(item, choice);
+              }}
+              disabled={interactionDisabled}
+            />
+          </div>
         )}
-      </BesideEachOther>
-      <div className="flex items-center justify-end gap-1">
-        <IconButton
-          icon={<X />}
-          aria-label="Cancel editing option"
-          lang="en"
-          variant="text"
-          className="focus:outline-current"
-          disabled={interactionDisabled}
-          onClick={cancelEditing}
-        />
-        <IconButton
-          icon={<Check />}
-          aria-label="Finish editing option"
-          lang="en"
-          color="primary"
-          // Green is too faint for a ring on the accent row.
-          className="focus:outline-current"
-          disabled={interactionDisabled}
-          onClick={finishEditing}
-        />
+        <div className={layout.buttons}>
+          <IconButton
+            icon={<X />}
+            aria-label="Cancel editing option"
+            lang="en"
+            variant="text"
+            className="focus:outline-current"
+            disabled={interactionDisabled}
+            onClick={cancelEditing}
+          />
+          <IconButton
+            icon={<Check />}
+            aria-label="Finish editing option"
+            lang="en"
+            color="primary"
+            // Green is too faint for a ring on the accent row.
+            className="focus:outline-current"
+            disabled={interactionDisabled}
+            onClick={finishEditing}
+          />
+        </div>
       </div>
-    </div>
-  );
-}
-
-/**
- * An option's value and the host's choice for it, side by side where the row
- * has the room, and stacked where it does not. Without a host choice the value
- * field is laid out on its own.
- */
-function BesideEachOther({
-  beside,
-  children,
-}: Readonly<{ beside: boolean; children: ReactNode }>) {
-  if (!beside) return <>{children}</>;
-  return (
-    <div className="@container">
-      <div className="grid gap-x-4 @min-[32rem]:grid-cols-2">{children}</div>
     </div>
   );
 }

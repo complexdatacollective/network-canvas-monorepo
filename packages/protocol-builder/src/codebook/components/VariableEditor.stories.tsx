@@ -439,7 +439,7 @@ export const NewCategoricalVariable: Story = {};
  * An attribute whose options are already written: the same section, with the
  * same list, as the settings of a field and the prompts show them in. An
  * option is deleted from its one line, and an open option is cancelled or
- * finished with the buttons under its fields.
+ * finished with the buttons after its fields, on the same line.
  */
 export const ExistingVariable: Story = {
   args: { mode: 'update' },
@@ -462,11 +462,15 @@ export const ExistingVariable: Story = {
     await expect(
       options.queryByRole('button', { name: 'Remove option 1' }),
     ).toBeNull();
-    // The buttons that close the option are under its fields.
+    // The buttons that close the option follow its fields on the same line,
+    // which there is room for here.
     const cancel = options.getByRole('button', {
       name: 'Cancel editing option',
     });
-    await expect(cancel.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    await expect(cancel.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      value.getBoundingClientRect().right,
+    );
+    await expect(cancel.getBoundingClientRect().top).toBeLessThan(
       value.getBoundingClientRect().bottom,
     );
 
