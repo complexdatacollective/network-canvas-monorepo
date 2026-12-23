@@ -211,9 +211,8 @@ describe('the settings of a field', () => {
     noFieldSettings();
   });
 
-  // The padding of the field's box is the box's own, outside the rows that
-  // the view draws inside it.
-  it('do not open as the padding of the field’s box is clicked, which selects the field', async () => {
+  // The field itself, outside the rows that the view draws inside it.
+  it('do not open as the field is clicked outside its question and control, which selects the field', async () => {
     const { harness, editor } = await openForm();
     const box = blockFor(editor, AGE_FIELD);
     expect(box).not.toHaveAttribute('data-selected');

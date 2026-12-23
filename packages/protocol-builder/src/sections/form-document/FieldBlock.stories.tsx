@@ -102,7 +102,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A field of a form, drawn in a box: its question, its hint and its input control, which opens the list of input controls. While the pointer is over the field, or while the field is selected, a tab on the top edge of the box names the field’s attribute and shows the settings and delete buttons. A selected field has a ring outside its box. The field’s settings, in which its attribute is chosen, open in a popover at the settings button. A new field is scrolled to the middle of the page, and its settings open by themselves.',
+          'A field of a form: its question, its hint and its input control, which opens the list of input controls. While the pointer is over the field, or while the field is selected, a tab on its top edge names the field’s attribute and shows the settings and delete buttons, and the field has an outline: platinum under the pointer, and yellow while it is selected. The field’s settings, in which its attribute is chosen, open in a popover at the settings button. A new field is scrolled to the middle of the page, and its settings open by themselves.',
       },
     },
   },
@@ -172,8 +172,9 @@ const tabOf = (block: HTMLElement) =>
   });
 
 /**
- * The tab is a row on the top edge of the field's box, within the box from
- * side to side, with the attribute's pill before its two buttons.
+ * The tab is a row on the top edge of the field, clear of its question and
+ * within the field from side to side, with the attribute's pill before its
+ * two buttons.
  */
 const expectTabOnTheTopEdge = async (block: HTMLElement) => {
   const tab = await tabOf(block);
@@ -181,7 +182,7 @@ const expectTabOnTheTopEdge = async (block: HTMLElement) => {
     const row = tab.getBoundingClientRect();
     const box = block.getBoundingClientRect();
     expect(row.top).toBeLessThan(box.top);
-    expect(row.bottom).toBeGreaterThan(box.top);
+    expect(row.bottom).toBeLessThanOrEqual(box.top + 1);
     expect(row.left).toBeGreaterThanOrEqual(box.left);
     expect(row.right).toBeLessThanOrEqual(box.right);
     // None of its own parts is pushed out of it.
@@ -201,16 +202,18 @@ const selectField = async (block: HTMLElement) => {
   if (question === null) throw new Error('No question');
   await userEvent.click(question);
   await userEvent.keyboard('{Escape}');
-  await waitFor(() =>
-    expect(getComputedStyle(block).outlineStyle).toBe('solid'),
-  );
+  // The outline alone would not tell a selected field from one that is only
+  // under the pointer.
+  await waitFor(() => {
+    expect(block).toHaveAttribute('data-selected');
+    expect(getComputedStyle(block).outlineStyle).toBe('solid');
+  });
 };
 
 /**
  * A field shows its tab, with its attribute and its settings and delete
- * buttons, on the top edge of its box while the pointer is over it, and
- * while it is selected. The field's box stays as it is under the pointer. A
- * selected field gives way to the block under the pointer, until a key is
+ * buttons, on its top edge, and has an outline, while the pointer is over it
+ * and while it is selected. A selected field gives way to the block under the pointer, until a key is
  * pressed in the text.
  */
 export const ActionsOfAField: Story = {
@@ -219,7 +222,7 @@ export const ActionsOfAField: Story = {
     const editor = await formEditor(canvasElement);
     const block = fieldBlock(editor, RELATIONSHIP_FIELD);
     block.scrollIntoView({ block: 'center' });
-    const border = getComputedStyle(block).borderTopColor;
+    await expect(getComputedStyle(block).outlineStyle).toBe('none');
     await expect(block.querySelector('[data-block-tab]')).toBeNull();
 
     pointAt(block);
@@ -232,13 +235,13 @@ export const ActionsOfAField: Story = {
     const tab = await expectTabOnTheTopEdge(block);
     await expect(tab).toHaveTextContent('Attribute: relationship_to_ego');
     // The pointer reaches the tab from the field without losing it: the part
-    // of the tab outside the box counts as the field.
+    // of the tab outside the field counts as the field.
     for (const button of tab.querySelectorAll('button')) {
       pointAt(button);
       await new Promise((resolve) => setTimeout(resolve, 50));
       await expect(block.querySelector('[data-block-tab]')).toBe(tab);
     }
-    await expect(getComputedStyle(block).borderTopColor).toBe(border);
+    await expect(getComputedStyle(block).outlineStyle).toBe('solid');
 
     // Selected, with the pointer over a paragraph: the paragraph's handle,
     // and no tab, until a key is pressed in the text.
@@ -521,8 +524,8 @@ export const LongNameRightToLeft: Story = {
 };
 
 /**
- * A field in a branch of a logic block shows its tab on the top edge of its
- * box, as any field does, and opens its settings in a popover there.
+ * A field in a branch of a logic block shows its tab on its top edge, as any
+ * field does, and opens its settings in a popover there.
  */
 export const FieldInsideALogicBranch: Story = {
   args: {
