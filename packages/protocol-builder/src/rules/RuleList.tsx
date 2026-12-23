@@ -248,6 +248,7 @@ function RuleListItem({
               icon={<Trash2 />}
               aria-labelledby={`${deleteActionId} ${textId}`}
               variant="text"
+              color="destructive"
               size="sm"
               disabled={interactionDisabled}
               onClick={onDelete}

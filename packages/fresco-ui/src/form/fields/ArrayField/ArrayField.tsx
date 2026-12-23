@@ -395,10 +395,9 @@ type ArrayFieldCustomProps<T extends Record<string, unknown>> = {
    * How much room the list takes. `'compact'` is for a short list inside
    * other settings, such as the options of an attribute or a popover: the
    * list has no frame, each row is a single line on a neutral surface with
-   * little padding and no shadow, and the add button is small and filled,
-   * like the other buttons in the settings around it. Its drag handles are
-   * 24 px wide, because the rows sit too close for the spacing exception
-   * described at `ArrayFieldDragHandle`.
+   * little padding and no shadow. The add button is the same as in any other
+   * list. Its drag handles are 24 px wide, because the rows sit too close for
+   * the spacing exception described at `ArrayFieldDragHandle`.
    *
    * @default 'default'
    */
@@ -1398,9 +1397,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
               ref={addButtonRef}
               layout
               key="add-button"
-              {...(density === 'compact'
-                ? ({ size: 'sm' } as const)
-                : ({ color: 'primary' } as const))}
+              color="primary"
               onClick={() => {
                 // The one route by which a row reaches a list that has never
                 // rendered one. Set with the add, so the render it schedules

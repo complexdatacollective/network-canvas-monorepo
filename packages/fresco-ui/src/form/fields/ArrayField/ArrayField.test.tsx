@@ -259,18 +259,16 @@ describe('ArrayField', () => {
     expect(item).not.toHaveAttribute('tabindex');
   });
 
-  /**
-   * A compact list sits among other settings, whose buttons are small and
-   * filled. A dashed outline with no fill made its add button the one button
-   * there that looked like a placeholder rather than an action.
-   */
-  it('gives a compact list a small filled add button', () => {
+  /** Every editable list is added to with the same button. */
+  it('gives a compact list the same add button as any other list', () => {
+    const { unmount } = renderField({ density: 'default' });
+    const usual = screen.getByRole('button', { name: 'Add Item' }).className;
+    unmount();
     renderField({ density: 'compact' });
 
-    const add = screen.getByRole('button', { name: 'Add Item' });
-    expect(add).not.toHaveClass('border-dashed');
-    // Filled, as a default button is, and raised off the surface.
-    expect(add).toHaveClass('bg-(--component-text)', 'elevation-low');
+    expect(screen.getByRole('button', { name: 'Add Item' }).className).toBe(
+      usual,
+    );
   });
 
   it('keeps draft additions out of onChange until they are saved', async () => {

@@ -294,6 +294,7 @@ export default function Option({
             aria-label={`Remove option ${index + 1}`}
             lang="en"
             variant="text"
+            color="destructive"
             size="sm"
             disabled={interactionDisabled}
             onClick={onDelete}
@@ -318,7 +319,7 @@ export default function Option({
           icon={<Check />}
           aria-label="Finish editing option"
           lang="en"
-          variant="text"
+          color="primary"
           size="sm"
           disabled={interactionDisabled}
           onClick={handleFinishEditing}
@@ -329,6 +330,7 @@ export default function Option({
           aria-label={`Remove option ${index + 1}`}
           lang="en"
           variant="text"
+          color="destructive"
           size="sm"
           disabled={interactionDisabled}
           onClick={onDelete}
