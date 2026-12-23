@@ -17,8 +17,11 @@ export class Toolbar {
 
   button(id: string) {
     // Target either an icon button's aria-label or a text button's content.
+    // The rich text editors of a stage have an Undo and a Redo in toolbars of
+    // their own, so those two are looked for among the navigation.
+    const history = id === 'undo' || id === 'redo';
     return this.page
-      .getByRole('toolbar')
+      .getByRole('toolbar', history ? { name: 'Navigation', exact: true } : {})
       .getByRole('button', { name: this.labelFor(id) });
   }
 
