@@ -146,7 +146,7 @@ test.describe('the Attribute menu', () => {
     expect(switchesIn(content)).toEqual([]);
   });
 
-  test('is on the toolbar of each text that can show a value, and no other', async ({
+  test('is in the Insert menu of each text that can show a value, and no other', async ({
     architectPage: page,
     seed,
   }) => {
@@ -154,16 +154,18 @@ test.describe('the Attribute menu', () => {
     await openStage(page, INFO_STAGE_ID);
 
     // The stage's own name is shown to researchers, not participants, so the
-    // page's one Attribute button belongs to its text.
+    // page's one Insert menu belongs to its text.
     await expect(
       page.getByRole('textbox', { name: 'Stage name', exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Attribute', exact: true }),
+      page.getByRole('button', { name: 'Insert', exact: true }),
     ).toHaveCount(1);
+    const attributes = new TextAttributes(page);
+    await attributes.insertButton(PAGE_TEXT).click();
     await expect(
-      new TextAttributes(page).attributeButton(PAGE_TEXT),
-    ).toHaveCount(1);
+      page.getByRole('menuitem', { name: /^Attribute/ }),
+    ).toBeVisible();
   });
 });
 

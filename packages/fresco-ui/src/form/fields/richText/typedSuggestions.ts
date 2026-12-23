@@ -47,6 +47,10 @@ export const createTypedSuggestions = (
   };
   return Extension.create({
     name,
+    // An open list takes its keys before the block that the caret is in: in
+    // a field's question, Enter moves to the hint and Escape selects the
+    // field. Above `fieldBlock` (1000) and `inlineValueKeys` (1100).
+    priority: 1200,
     addProseMirrorPlugins() {
       const { editor } = this;
       let open = false;

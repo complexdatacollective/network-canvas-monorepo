@@ -18,6 +18,7 @@ import {
 } from '../../sections/form-document/__tests__/formDocumentTesting.ts';
 import { subjectPicker } from '../../sections/subject-picker/subjectPicker.tsx';
 import { stageFieldsOf } from '../../stageDocument.ts';
+import { chooseFromInsertMenu } from '../../testing/insertMenu.ts';
 import {
   loadFixtureStage,
   fixtureStageId,
@@ -45,7 +46,7 @@ const NUMBER = testId('function/number');
 const NUMBER_NAME = dynamicValueNameFor({ kind: 'function', id: NUMBER });
 const USES_NUMBER = `Is person {${NUMBER_NAME}} a friend?`;
 
-/** The name of the list that the toolbar's Attribute button opens. */
+/** The name of the list that Attribute in the Insert menu opens. */
 const ATTRIBUTE_MENU = 'Insert an attribute';
 
 const openCensus = () => {
@@ -84,7 +85,11 @@ const openAttributeMenu = async (
   harness: Harness,
   dialog: ReturnType<typeof within>,
 ) => {
-  await harness.user.click(dialog.getByRole('button', { name: 'Attribute' }));
+  await chooseFromInsertMenu(
+    harness.user,
+    /^Attribute/,
+    dialog.getByRole('textbox', { name: /^Prompt text/ }),
+  );
   return within(await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }));
 };
 
@@ -394,7 +399,7 @@ describe("a form's text", () => {
     const [first] = fixtureFields();
     if (first === undefined) throw new Error('The fixture has no field.');
     await caretInQuestion(harness, editor, first.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(harness.user, /^Attribute/);
     const menu = within(
       await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }),
     );
@@ -419,7 +424,7 @@ describe("a form's text", () => {
     const [first] = fixtureFields();
     if (first === undefined) throw new Error('The fixture has no field.');
     await caretInQuestion(harness, editor, first.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(harness.user, /^Attribute/);
     const menu = within(
       await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }),
     );
@@ -468,7 +473,7 @@ describe('a function inserted in a form’s text', () => {
     const [first] = form.fields;
     if (first === undefined) throw new Error('The fixture has no field.');
     await caretInQuestion(harness, editor, first.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(harness.user, /^Attribute/);
     const menu = within(
       await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }),
     );

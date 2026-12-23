@@ -373,7 +373,11 @@
   },
   "protocolBuilder.attributeMenu.attribute": {
     "defaultMessage": "Attribute",
-    "description": "Button in the toolbar of a text editor that opens the list of attributes that can be put in the text, such as the name of the node or today’s date."
+    "description": "Item in the Insert menu of a text editor. It opens the list of attributes that can be added to the text, such as the name of the node or today’s date."
+  },
+  "protocolBuilder.attributeMenu.description": {
+    "defaultMessage": "Shows the value of an attribute or a function.",
+    "description": "What “Attribute” does, under its name in the Insert menu of a text editor."
   },
   "protocolBuilder.attributeMenu.searchPlaceholder": {
     "defaultMessage": "Find an attribute or function…",
@@ -692,8 +696,8 @@
     "description": "Read by a screen reader for one row of the diagram of a Dyad Census or Tie-Strength Census prompt with a directed edge type that is asked about in one direction only. source and target are node type names."
   },
   "protocolBuilder.censusPrompts.dyadDirectedQuestionGuidance": {
-    "defaultMessage": "Write a yes-or-no question about an edge from the first node to the second node. To show the labels of the two nodes in the question, choose “First node: label” and “Second node: label” from the Attribute menu in the toolbar.",
-    "description": "Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is directed. The two quoted names are entries in the list that the Attribute button in the toolbar opens, and must match those entries’ own translations. “Attribute” is that button’s label, and must match its own translation."
+    "defaultMessage": "Write a yes-or-no question about an edge from the first node to the second node. To show the labels of the two nodes in the question, open the Insert menu and choose Attribute, then “First node: label” or “Second node: label”.",
+    "description": "Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is directed. “Insert” is the label of a button in the toolbar, whose menu contains “Attribute”; each must match its own translation. The two quoted names are entries in the list that Attribute opens, and must match those entries’ own translations."
   },
   "protocolBuilder.censusPrompts.dyadEdgeTypeUnusable": {
     "defaultMessage": "{count, plural, =1 {The edge type {edgeType} cannot connect two nodes of type {nodeType}, so the participant would not be asked about any pair of nodes.} other {The edge type {edgeType} cannot connect any two of the node types of this prompt, so the participant would not be asked about any pair of nodes.}} Choose another edge type, change the node types of this prompt, or change the allowed connections of {edgeType}.",
@@ -732,8 +736,8 @@
     "description": "Placeholder shown in the empty box where a researcher writes a Dyad Census prompt. The trailing dots are an ellipsis written as three full stops."
   },
   "protocolBuilder.censusPrompts.dyadQuestionGuidance": {
-    "defaultMessage": "Write a yes-or-no question about the two nodes. To show the labels of the two nodes in the question, choose “First node: label” and “Second node: label” from the Attribute menu in the toolbar.",
-    "description": "Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is undirected, or before an edge type is chosen. The two quoted names are entries in the list that the Attribute button in the toolbar opens, and must match those entries’ own translations. “Attribute” is that button’s label, and must match its own translation."
+    "defaultMessage": "Write a yes-or-no question about the two nodes. To show the labels of the two nodes in the question, open the Insert menu and choose Attribute, then “First node: label” or “Second node: label”.",
+    "description": "Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is undirected, or before an edge type is chosen. “Insert” is the label of a button in the toolbar, whose menu contains “Attribute”; each must match its own translation. The two quoted names are entries in the list that Attribute opens, and must match those entries’ own translations."
   },
   "protocolBuilder.censusPrompts.dyadSummaryAllowedDirections": {
     "defaultMessage": "The participant is shown two nodes at a time, with an arrow from the first node to the second node, and answers yes or no. A pair of nodes is shown once for each direction that the allowed connections of {edgeType} include, as shown under “Pairs that the participant is asked about”. When both directions are included, the two questions come one after the other. A yes creates an edge of type {edgeType} from the first node to the second node.",
@@ -1064,8 +1068,8 @@
     "description": "Description of the group holding the question one Tie-Strength Census prompt shows the participant."
   },
   "protocolBuilder.censusPrompts.tieStrengthPromptTextHint": {
-    "defaultMessage": "Refer clearly to the two nodes shown. Phrase the prompt so that every point of the scale is a sensible answer, and so is the decline response, which participants choose to say that the two nodes are not connected. To show the two nodes’ labels in the prompt, choose “First node: label” and “Second node: label” from the Attribute menu in the toolbar.",
-    "description": "Guidance under the box where a researcher writes a Tie-Strength Census prompt, saying what the question has to name and what answers it has to suit: the points of the scale set by the response attribute, and the decline response that the participant uses to say the two nodes are not connected. A node is one entity in the network, which may not be a person. The two quoted names are entries in the list that the Attribute button in the toolbar opens, and must match those entries’ own translations. “Attribute” is that button’s label, and must match its own translation."
+    "defaultMessage": "Refer clearly to the two nodes shown. Phrase the prompt so that every point of the scale is a sensible answer, and so is the decline response, which participants choose to say that the two nodes are not connected. To show the labels of the two nodes in the prompt, open the Insert menu and choose Attribute, then “First node: label” or “Second node: label”.",
+    "description": "Guidance under the box where a researcher writes a Tie-Strength Census prompt, saying what the question has to name and what answers it has to suit: the points of the scale set by the response attribute, and the decline response that the participant uses to say the two nodes are not connected. A node is one entity in the network, which may not be a person. “Insert” is the label of a button in the toolbar, whose menu contains “Attribute”; each must match its own translation. The two quoted names are entries in the list that Attribute opens, and must match those entries’ own translations."
   },
   "protocolBuilder.censusPrompts.tieStrengthResponseDescription": {
     "defaultMessage": "Configure the edge and ordinal value created by an affirmative response.",
@@ -2281,7 +2285,7 @@
   },
   "protocolBuilder.dynamicAttributeDialog.valuePlaceholder": {
     "defaultMessage": "Write the value, or insert attributes and logic from the toolbar…",
-    "description": "Placeholder in the empty editor of a dynamic attribute’s value. The toolbar above the editor has an Attribute button, and an Insert button whose menu contains Logic."
+    "description": "Placeholder in the empty editor of a dynamic attribute’s value. The toolbar above the editor has an Insert button, whose menu contains Attribute and Logic."
   },
   "protocolBuilder.dynamicAttributePopover.appliesEverywhere": {
     "defaultMessage": "Changes apply everywhere that this dynamic attribute is used.",
@@ -2385,11 +2389,11 @@
   },
   "protocolBuilder.dynamicText.dyadSourceValue": {
     "defaultMessage": "First node: {attribute}",
-    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that the Attribute button of a text editor opens): an attribute, the label or a dynamic attribute of the first of two nodes that the text refers to, either the first node of a pair that a question asks about together or the first of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
+    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): an attribute, the label or a dynamic attribute of the first of two nodes that the text refers to, either the first node of a pair that a question asks about together or the first of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
   },
   "protocolBuilder.dynamicText.dyadTargetValue": {
     "defaultMessage": "Second node: {attribute}",
-    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that the Attribute button of a text editor opens): an attribute, the label or a dynamic attribute of the second of two nodes that the text refers to, either the second node of a pair that a question asks about together or the second of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
+    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): an attribute, the label or a dynamic attribute of the second of two nodes that the text refers to, either the second node of a pair that a question asks about together or the second of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
   },
   "protocolBuilder.dynamicText.elseIfNotRow": {
     "defaultMessage": "Else if not: {rules}",
@@ -2417,7 +2421,7 @@
   },
   "protocolBuilder.dynamicText.label": {
     "defaultMessage": "label",
-    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that the Attribute button of a text editor opens): the label of a node, which is shown on the node during the interview. Every node type has a label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: label” or “Second node: label” for one of two nodes. Written in lowercase, like the names that researchers give to dynamic attributes. A node is one entity in the network, which may not be a person."
+    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): the label of a node, which is shown on the node during the interview. Every node type has a label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: label” or “Second node: label” for one of two nodes. Written in lowercase, like the names that researchers give to dynamic attributes. A node is one entity in the network, which may not be a person."
   },
   "protocolBuilder.dynamicText.logicBlockButton": {
     "defaultMessage": "Logic block",
@@ -3925,7 +3929,7 @@
   },
   "protocolBuilder.labelSection.placeholder": {
     "defaultMessage": "Write the label, or insert attributes and logic from the toolbar…",
-    "description": "Placeholder in the empty editor of a node type’s label. The toolbar above the editor has an Attribute button, and an Insert button whose menu contains Logic."
+    "description": "Placeholder in the empty editor of a node type’s label. The toolbar above the editor has an Insert button, whose menu contains Attribute and Logic."
   },
   "protocolBuilder.languageChooser.headingHint": {
     "defaultMessage": "Shown above the list of languages. When a participant chooses a language, the heading is shown in that language.",
@@ -4236,8 +4240,8 @@
     "description": "Note under an entry in the Attribute menu, such as the name of the person, while the researcher edits wording supplied by Network Canvas. Shown when the version of the wording being written must include the entry and does not include it yet."
   },
   "protocolBuilder.localizedMessage.requiredMissing": {
-    "defaultMessage": "This wording is missing something that it requires",
-    "description": "Read by a screen reader as the description of the Attribute button of the toolbar, above wording supplied by Network Canvas, while the version of the wording being written lacks something that it must include, such as the name of the person. The button shows a dot for sighted users."
+    "defaultMessage": "This wording is missing something that it requires.",
+    "description": "Shown under “Attribute” in the Insert menu, above wording supplied by Network Canvas, while the version of the wording being written lacks something that it must include, such as the name of the person. Also read by a screen reader as the description of the Insert button, which shows a dot for sighted users."
   },
   "protocolBuilder.localizedTextNames.diseasePosition": {
     "defaultMessage": "Disease {position, number}",

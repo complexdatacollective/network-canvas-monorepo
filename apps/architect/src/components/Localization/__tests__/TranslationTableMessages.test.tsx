@@ -5,6 +5,7 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { getProtocol } from '~/selectors/protocol';
 
 import {
+  insertAttribute,
   type RenderedTable,
   openCell,
   renderTranslationTable,
@@ -124,7 +125,7 @@ describe('TranslationTable: built-in wording', () => {
     // A translation can word the text its own way: here one phrase that
     // names everyone, the participant included.
     await user.type(text, 'Frères et sœurs de ');
-    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await insertAttribute(user);
     const menu = await screen.findByRole('dialog', {
       name: 'Insert an attribute',
     });

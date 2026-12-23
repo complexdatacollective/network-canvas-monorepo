@@ -9,10 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { inlineValuesFor } from '../../../testing/inlineValues';
 import { withMod } from '../../../testing/modKey';
 import { withSafeTypingIntoRichText } from '../../../testing/withSafeTypingIntoRichText';
-import type {
-  RichTextCommands,
-  RichTextInsertState,
-} from '../richText/insertTools';
+import type { RichTextCommands } from '../richText/insertTools';
 import {
   INLINE_LOGIC_VERSION_LENGTH,
   inlineLogicVersionPreview,
@@ -21,7 +18,6 @@ import RichTextEditorField, {
   type RichTextVersionsActivate,
   type RichTextVersionsHandle,
   RichTextVersionField,
-  ToolbarButton,
 } from '../RichTextEditor';
 import {
   branch,
@@ -142,13 +138,16 @@ function Host({
               aria-label={`Show for ${version.key}`}
               placeholder="Nothing is shown"
               insertTools={{
-                render: ({ commands }: RichTextInsertState) => (
-                  <ToolbarButton
-                    onClick={() => commands.insertInlineValue('name')}
-                  >
-                    Attribute
-                  </ToolbarButton>
-                ),
+                items: ({ commands }) => [
+                  {
+                    key: 'attribute',
+                    place: 'sentence',
+                    icon: null,
+                    label: 'Attribute',
+                    disabled: false,
+                    onSelect: () => commands.insertInlineValue('name'),
+                  },
+                ],
               }}
             />
           ))}
@@ -488,7 +487,7 @@ describe('the Show fields of inline logic', () => {
     return within(await screen.findByRole('region', { name: 'Settings' }));
   };
 
-  it('are single-line editors with Bold, Italic, Insert and the consumer’s tools', async () => {
+  it('are single-line editors with Bold, Italic and Insert', async () => {
     const view = renderHost();
     const settings = await open(view);
     const show = settings.getByRole('textbox', { name: 'Show for named' });
@@ -501,7 +500,6 @@ describe('the Show fields of inline logic', () => {
     expect(toolbar.getByRole('button', { name: 'Bold' })).toBeVisible();
     expect(toolbar.getByRole('button', { name: 'Italic' })).toBeVisible();
     expect(toolbar.getByRole('button', { name: 'Insert' })).toBeVisible();
-    expect(toolbar.getByRole('button', { name: 'Attribute' })).toBeVisible();
     // Nothing a single line cannot hold.
     expect(toolbar.queryByRole('button', { name: 'List' })).toBeNull();
     expect(toolbar.queryByRole('button', { name: 'Undo' })).toBeNull();
@@ -583,9 +581,9 @@ describe('the Show fields of inline logic', () => {
       name: 'Show for participant',
     });
     await view.user.click(show);
-    await view.user.click(
-      settings.getAllByRole('button', { name: 'Attribute' })[0]!,
-    );
+    const field = show.closest('[data-version-field]');
+    if (!(field instanceof HTMLElement)) throw new Error('no Show field');
+    await chooseInsertItem(view.user, /^Attribute/, field);
 
     await waitFor(() =>
       expect(show.querySelector('[data-inline-value="name"]')).not.toBeNull(),

@@ -17,6 +17,7 @@ import { getProtocol } from '~/selectors/protocol';
 import { FIRST_NAME } from './dynamicValuesProtocol';
 import { largeTranslationProtocol } from './largeTranslationProtocol';
 import {
+  insertAttribute,
   editorWithFocus,
   openCell,
   renderTranslationTable,
@@ -370,7 +371,7 @@ describe('TranslationTable with a large protocol', () => {
       await user.click(screen.getByRole('button', { name }));
       const editor = await screen.findByRole('textbox', { name });
       await waitFor(() => expect(editor).toHaveFocus());
-      await user.click(screen.getByRole('button', { name: 'Attribute' }));
+      await insertAttribute(user);
       const [option] = await screen.findAllByRole('option', {
         name: /first_name/,
       });

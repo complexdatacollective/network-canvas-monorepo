@@ -13,6 +13,7 @@ import {
   CodebookDefinitionStoryHost,
   PERSON,
 } from '../../codebook/codebookDefinitionStoryHost.tsx';
+import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import { testId } from '../../testing/testId.ts';
 import { CodebookTextField } from './CodebookTextField.tsx';
 import type { TextDefinitions } from './editorEnvironment.ts';
@@ -140,7 +141,7 @@ export const OfferedValues: Story = {
     const body = within(canvasElement.ownerDocument.body);
     const editor = await canvas.findByRole('textbox', { name: 'Value' });
     await userEvent.click(editor);
-    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(canvasElement, /^Attribute/);
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );

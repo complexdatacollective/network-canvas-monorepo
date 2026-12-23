@@ -54,10 +54,10 @@ The values available to a translatable string depend on where the string appears
 
 ## Inserting piped text in Architect
 
-Every text field that accepts piped text has an **Attribute** button in its toolbar. To insert a value:
+You can insert a value in every text field that accepts piped text:
 
 1. Place the cursor in the text where the value should appear.
-2. Click **Attribute**, or type `{`.
+2. Open the [**Insert** menu](#the-insert-menu) and choose **Attribute**, or type `{`.
 3. A list shows the values that this string can show. Type in **Find an attribute or function…** to filter the list.
 4. Choose a value by clicking it, or press Enter to choose the highlighted value.
 
@@ -170,7 +170,7 @@ Dynamic attributes are not data. They are not stored with the node, edge or part
 To create a dynamic attribute while you write a translatable string:
 
 1. Place the cursor where the value should appear.
-2. Click **Attribute**, or type `{`, and choose **Create dynamic attribute** in the group of the entity that the new dynamic attribute will belong to. The line beneath **Create dynamic attribute** says where the dynamic attribute is added, such as **The new dynamic attribute is added to the Person node type.**
+2. Open the **Insert** menu and choose **Attribute**, or type `{`. Then choose **Create dynamic attribute** in the group of the entity that the new dynamic attribute will belong to. The line beneath **Create dynamic attribute** says where the dynamic attribute is added, such as **The new dynamic attribute is added to the Person node type.**
 3. In the **Create a dynamic attribute** dialog, write its **Name**.
 4. If you want to, write a **Description** that explains what it shows.
 5. Write its **Value**, using the toolbar to insert attributes, functions and logic.
@@ -201,12 +201,12 @@ Both choose a version in the same ways, which Architect calls their **Logic** (s
 
 ### The Insert menu
 
-Logic is added from the **Insert** menu of the editor. In a field of one line, the button that opens the menu is a plus sign at the end of the line. The menu has two groups:
+Everything that can be added to a string is in the **Insert** menu of the editor. In a field of one line, the button that opens the menu is a plus sign at the end of the line. The menu is one list, which can contain:
 
-- **In the sentence** lists what becomes part of the line that you are writing, such as logic and emoji.
-- **On a line of its own** lists what is added as a separate block after the line that contains the cursor, such as a field, a logic block, a horizontal line, an image, audio or video. A field of one line does not have this group.
+- **Attribute**, **Logic** and **Emoji**, which are added to the line that you are writing.
+- **Field**, **Logic block**, **Horizontal line**, **Image**, **Audio** and **Video**, each of which is added as a separate block. The block goes after the line that contains the cursor. If the cursor is in the question or hint of a field, the block goes below that field.
 
-The menu lists only what the string that you are editing can contain. An item that cannot be added at the cursor is dimmed. For example, a block cannot be added inside the question of a field.
+The menu lists only what the string that you are editing can contain. For example, the menu of a field of one line does not list blocks. An item that cannot be added at the cursor is dimmed, and the reason is shown below its name. For example, a block cannot be added inside a list.
 
 To open the menu without leaving the keyboard, type `/` at the start of a line or after a space. The menu opens at the cursor. Type part of a name to filter the list, such as `/logic`, use the arrow keys to move through it, and press Enter to add the highlighted item. What you typed is then removed from the text. To close the menu and keep what you typed, press Escape.
 
@@ -216,7 +216,7 @@ To add inline logic, select the words that should change, or place the cursor in
 
 1. Choose its **Logic** (see [Logic options](#logic-options)).
 2. Set the rules for each case, or choose the attribute whose answer or number decides which version is shown.
-3. Write each version in its **Show** field. Like other text of one line, a version can be bold or italic, and the **Attribute** button of its toolbar inserts values. A version that is left empty reads **Nothing is shown**, and the participant then sees nothing in its place.
+3. Write each version in its **Show** field. Like other text of one line, a version can be bold or italic, and you can insert values from its **Insert** menu. A version that is left empty reads **Nothing is shown**, and the participant then sees nothing in its place.
 
 In the text, inline logic is drawn as a pill that shows its versions, such as **Are you living or deceased? / Is [name] living or deceased? / Is this person living or deceased?**. Select it to open its settings again. **Delete logic** deletes it from the text, with the wording of all of its versions. Architect asks you to confirm when a version contains wording.
 
@@ -349,7 +349,7 @@ The contextual attributes of the wording are always known where the wording is s
 
 Some strings of this wording must show some of their contextual attributes, either in every version or only in the versions for certain cases. The notice about the minimum number of nodes must show that number. The title of a Family Pedigree's panel must show the person's name in each version that is used when the panel is about someone other than the participant. Without these values, the participant could not tell what the wording refers to.
 
-In Architect, the wording supplied by Network Canvas is edited in the same way as any other piped text, with the same toolbar and the same **Attribute** list, on the stage and in the [translation table](/en/design-protocols/tutorials/translating-your-protocol#the-translation-table). Its contextual attributes are listed first, under **Contextual attributes**, and are shown as pills named in the same way, such as **Person’s name**. Choose a Boolean or categorical contextual attribute in the **Attribute** control of [logic](#logic), which gives the wording a version for each of its cases. While the version of the wording that the cursor is in does not show a contextual attribute that it must show, that attribute is marked **Required in this wording** in the **Attribute** list, and the **Attribute** button shows a dot, which a screen reader announces as "This wording is missing something that it requires". When you save the stage, or leave a cell of the translation table, a message names any contextual attribute that is missing, and the wording cannot be saved until it shows it (see [Problems that you can encounter while editing](#problems-that-you-can-encounter-while-editing)).
+In Architect, the wording supplied by Network Canvas is edited in the same way as any other piped text, with the same toolbar and the same **Attribute** list, on the stage and in the [translation table](/en/design-protocols/tutorials/translating-your-protocol#the-translation-table). Its contextual attributes are listed first, under **Contextual attributes**, and are shown as pills named in the same way, such as **Person’s name**. Choose a Boolean or categorical contextual attribute in the **Attribute** control of [logic](#logic), which gives the wording a version for each of its cases. While the version of the wording that the cursor is in does not show a contextual attribute that it must show, that attribute is marked **Required in this wording** in the **Attribute** list. The **Insert** button and the **Attribute** item in its menu also show a dot, which a screen reader announces as "This wording is missing something that it requires." When you save the stage, or leave a cell of the translation table, a message names any contextual attribute that is missing, and the wording cannot be saved until it shows it (see [Problems that you can encounter while editing](#problems-that-you-can-encounter-while-editing)).
 
 The wording supplied by Network Canvas can also show the values that other translatable strings in the same place can show. The wording of a stage can show the participant's attributes and dynamic attributes, the interview attributes, **Today’s date** and **Number of nodes**. The interview wording, such as the validation messages that a form shows, can show the interview attributes and **Today’s date**.
 
@@ -419,7 +419,7 @@ Each translation is checked on its own, by the same rules as the localized strin
 
 **A translation starts from the logic of the default language.** When you translate a localized string that contains logic, the translation starts with the logic of the localized string in the protocol's default language: the same rules and the same versions, each of them empty and waiting for its translation. A translator writes the versions, and changes the logic only when the language needs it. If the logic in the default language later gains a version, the localized string in each other language needs translating again. The new version is shown empty in the logic of that localized string until it is translated, and the string's row in the translation table is tagged **Needs translation**.
 
-To translate in the stage editor, choose the language in the text field's language menu (see [Translating within the stage editor](/en/design-protocols/tutorials/translating-your-protocol#translating-within-the-stage-editor)). In the [translation table](/en/design-protocols/tutorials/translating-your-protocol#the-translation-table), a cell shows values, dynamic attributes and inline logic as pills. An open cell has the same **Attribute** button and **Insert** menu as the stage editor. The text of a form can also be edited in the table (see [Editing translations](/en/design-protocols/tutorials/translating-your-protocol#editing-translations)).
+To translate in the stage editor, choose the language in the text field's language menu (see [Translating within the stage editor](/en/design-protocols/tutorials/translating-your-protocol#translating-within-the-stage-editor)). In the [translation table](/en/design-protocols/tutorials/translating-your-protocol#the-translation-table), a cell shows values, dynamic attributes and inline logic as pills. An open cell has the same **Insert** menu as the stage editor. The text of a form can also be edited in the table (see [Editing translations](/en/design-protocols/tutorials/translating-your-protocol#editing-translations)).
 
 A dynamic attribute's value is a translatable string, and it is translated in the same way, in one row of the translation table for each dynamic attribute. The row is in the group of rows for the codebook entity to which it belongs, and is named after the dynamic attribute, such as **Dynamic attribute › Preferred name**. A node type's own label has a row named **label**.
 

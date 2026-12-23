@@ -30,7 +30,6 @@ import { isEqual } from 'es-toolkit';
 import { Smile } from 'lucide-react';
 import {
   createContext,
-  Fragment as ReactFragment,
   useCallback,
   useContext,
   useEffect,
@@ -72,7 +71,7 @@ import {
   type RemovalFocus,
   takeBackInsertion,
 } from './insertionTakeBack';
-import { InsertMenu, TypedInsertMenu } from './InsertMenu';
+import { InsertList, InsertMenu, TypedInsertMenu } from './InsertMenu';
 import {
   INSERT_TRIGGER,
   type RichTextCommands,
@@ -1052,22 +1051,27 @@ export type RichTextVersionFieldProps = Readonly<{
   /** Shown while the version is empty; the field's own words when absent. */
   'placeholder'?: string;
   /**
-   * The consumer's tools for putting things in the version, such as its
-   * Attribute menu, drawn after Bold and Italic and before the Insert menu
-   * (see `RichTextInsertTools`). Typing `{` asks them for a value.
+   * The consumer's tools for putting things in the version, such as its list
+   * of attributes (see `RichTextInsertTools`).
    */
   'insertTools'?: RichTextInsertTools;
 }>;
 
-/** Where a typed `{` sits in a Show field. */
-type ShowFieldTrigger = Readonly<{ editor: Editor; position: number }>;
+/** The list open over a Show field: the emoji menu, or the consumer's. */
+type ShowFieldList = Readonly<{
+  menu: 'emoji' | 'list';
+  /** Where in the text it was asked for; null from the toolbar. */
+  at: CaretAt | null;
+  /** What was typed to open it, which an insertion replaces. */
+  typed: string;
+}>;
 
 /**
  * One version of an element, written in the consumer's
  * settings: the Show field of inline logic. A single-line rich text editor
  * with its own tools at the end of the line (Bold and Italic as the field
- * offers them, the consumer's `insertTools`, and the Insert menu, which has
- * emoji). Its edits are edits of the field's
+ * offers them, and the Insert menu, which has the consumer's `insertTools`
+ * and emoji). Its edits are edits of the field's
  * text, so undo and redo, in the Show field or in the field, step through
  * one history.
  */
@@ -1088,10 +1092,8 @@ export function RichTextVersionField({
   });
   const version = attributes?.versions.find(({ key }) => key === versionKey);
   const [own, setOwn] = useState<Editor | null>(null);
-  const [triggered, setTriggered] = useState<ShowFieldTrigger | null>(null);
-  const [emojiOpen, setEmojiOpen] = useState(false);
-  // Where the emoji menu was opened, when that was in the text.
-  const [emojiAt, setEmojiAt] = useState<CaretAt | null>(null);
+  const [openList, setOpenList] = useState<ShowFieldList | null>(null);
+  const openedAt = openList?.at ?? null;
   const {
     command: typedCommand,
     close: closeTypedCommand,
@@ -1102,23 +1104,27 @@ export function RichTextVersionField({
   const [emojiItems, setEmojiItems] = useState<
     readonly RichTextEmojiMenuItem[]
   >([]);
-  // Where `{` or `/` was typed, for the insert tools or the emoji menu to
-  // open beside, kept there as the Show field's text scrolls.
+  // Where `{` or `/` was typed, for a list to open beside, kept there as the
+  // Show field's text scrolls.
   const anchorRef = useRef<HTMLSpanElement>(null);
-  useFollowCaret(anchorRef, triggered ?? emojiAt, placeOverCaret);
+  useFollowCaret(anchorRef, openedAt, placeOverCaret);
   const placeholderText = placeholder ?? support?.placeholder ?? '';
   const placeholderRef = useRef(placeholderText);
   useLayoutEffect(() => {
     placeholderRef.current = placeholderText;
   });
-  const offersTrigger = insertTools !== undefined;
+  const offersTrigger = insertTools?.list !== undefined;
   // Where the keyboard goes as a menu over the Show field closes, as in the
   // field's toolbar: back to this text once something is put in, or after
   // `{` was typed here; otherwise to the menu's button.
   const { setCaretReturnsTo, handCaretBack } = useCaretHandBack();
   const onTrigger = useCallback(
     (typedIn: Editor, position: number) => {
-      setTriggered({ editor: typedIn, position });
+      setOpenList({
+        menu: 'list',
+        at: { editor: typedIn, position },
+        typed: INSERT_TRIGGER,
+      });
       setCaretReturnsTo(typedIn);
     },
     [setCaretReturnsTo],
@@ -1171,10 +1177,10 @@ export function RichTextVersionField({
   // The Show field's commands, for its insert tools: one object for its
   // life, acting on its editor as it is when they run.
   const latestOwn = useRef(own);
-  const latestTrigger = useRef(triggered);
+  const latestList = useRef(openList);
   useLayoutEffect(() => {
     latestOwn.current = own;
-    latestTrigger.current = triggered;
+    latestList.current = openList;
   });
   const [commands] = useState((): RichTextCommands => {
     const editable = () => {
@@ -1188,24 +1194,24 @@ export function RichTextVersionField({
     ): Readonly<{ into: Editor; before: EditorState }> | null => {
       const into = editable();
       if (into === null) return null;
-      const typed = latestTrigger.current;
+      const opened = latestList.current;
+      const position = opened?.at?.position;
+      const typed = opened?.typed ?? '';
       const { doc } = into.state;
       // In place of the trigger typed, if it is still there; otherwise at
       // the caret, through the command everything put in at a caret uses.
       const range =
-        typed !== null &&
+        position !== undefined &&
+        typed !== '' &&
         doc.textBetween(
-          typed.position,
-          Math.min(typed.position + INSERT_TRIGGER.length, doc.content.size),
-        ) === INSERT_TRIGGER
-          ? {
-              from: typed.position,
-              to: typed.position + INSERT_TRIGGER.length,
-            }
+          position,
+          Math.min(position + typed.length, doc.content.size),
+        ) === typed
+          ? { from: position, to: position + typed.length }
           : undefined;
       const before = into.state;
       into.chain().focus().command(insertAtCaret(given, range)).run();
-      setTriggered(null);
+      setOpenList(null);
       setCaretReturnsTo(into);
       return { into, before };
     };
@@ -1254,7 +1260,8 @@ export function RichTextVersionField({
         const into = latestOwn.current;
         if (into !== null && !into.isDestroyed) into.view.focus();
       },
-      returnFocus: () => handCaretBack(latestOwn.current),
+      returnFocus: () =>
+        handCaretBack(latestOwn.current) && insertButtonRef.current,
     };
   });
 
@@ -1270,6 +1277,14 @@ export function RichTextVersionField({
   }
 
   const editable = ownNested.editable;
+  const openListAt = (menu: ShowFieldList['menu'], at: CaretAt | null) => {
+    // Opened from the toolbar, the list hands nothing back unless something
+    // is picked from it.
+    setCaretReturnsTo(at === null ? null : at.editor);
+    setOpenList({ menu, at, typed: '' });
+  };
+  const closeList = () => setOpenList(null);
+  const listAnchor = openedAt === null ? insertButtonRef : anchorRef;
   const insertAbility: RichTextInsertAbility = {
     commands,
     canInsertFieldBlocks: false,
@@ -1277,14 +1292,14 @@ export function RichTextVersionField({
     canInsertVersions: false,
     canInsertInline: editable && marks?.canText === true,
     versionPlace: own === null ? [] : versionPlaceOf(own),
+    openList: (at) => openListAt('list', at),
   };
   const insertState: RichTextInsertState = {
     ...insertAbility,
-    trigger:
-      triggered === null
-        ? null
-        : { anchor: anchorRef, dismiss: () => setTriggered(null) },
-    look: 'icon',
+    list:
+      openList?.menu === 'list' && editable
+        ? { anchor: listAnchor, dismiss: closeList }
+        : null,
   };
   const toggle = (mark: FormattingMark) => {
     if (own === null || own.isDestroyed) return;
@@ -1293,15 +1308,11 @@ export function RichTextVersionField({
   };
   const openEmojiMenu = (at: CaretAt | null) => {
     void loadEmoji().then((loaded) => setEmojiItems(emojiMenuItems(loaded)));
-    // Opened from the toolbar, the menu hands nothing back unless an emoji
-    // is picked from it.
-    setCaretReturnsTo(at === null ? null : at.editor);
-    setEmojiAt(at);
-    setEmojiOpen(true);
+    openListAt('emoji', at);
   };
   const insertContents = {
     items: [
-      ...(insertTools?.items?.(insertAbility) ?? []),
+      ...(insertTools?.items(insertAbility) ?? []),
       ...(support.emoji === undefined
         ? []
         : [
@@ -1348,11 +1359,6 @@ export function RichTextVersionField({
         key: 'insert',
         label: 'Insert',
         items: [
-          insertTools !== undefined && (
-            <ReactFragment key="insertTools">
-              {insertTools.render(insertState)}
-            </ReactFragment>
-          ),
           insertContents.items.length > 0 && (
             <InsertMenu
               key="insertMenu"
@@ -1410,23 +1416,19 @@ export function RichTextVersionField({
           <EmojiMenuPopover
             label={support.emoji.menuLabel}
             items={emojiItems}
-            open={emojiOpen && editable}
+            open={openList?.menu === 'emoji' && editable}
             onOpenChange={(open) => {
-              if (open) return;
-              setEmojiOpen(false);
-              setEmojiAt(null);
+              if (!open) closeList();
             }}
-            anchor={emojiAt === null ? insertButtonRef : anchorRef}
-            finalFocus={() =>
-              commands.returnFocus() ? insertButtonRef.current : false
-            }
+            anchor={listAnchor}
+            finalFocus={commands.returnFocus}
             onPick={(item) => {
-              setEmojiOpen(false);
-              setEmojiAt(null);
+              closeList();
               commands.insertContent(item.content);
             }}
           />
         )}
+        <InsertList draw={insertTools?.list} insert={insertState} />
         {typedCommand !== null && editable && (
           <TypedInsertMenu
             command={typedCommand}
@@ -1435,7 +1437,7 @@ export function RichTextVersionField({
             onKeys={onInsertCommandKeys}
           />
         )}
-        {(triggered !== null || emojiAt !== null) && (
+        {openedAt !== null && (
           // For what opens in the text to be placed beside.
           <AtCaret>
             {' '}

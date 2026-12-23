@@ -125,6 +125,8 @@ const CARETS: readonly Readonly<{
   where: string;
   caret: Caret;
   expected: Expected;
+  /** Whether a pasted field arrives as one; as `expected.field` if absent. */
+  pastedField?: boolean;
 }>[] = [
   {
     where: 'inside a paragraph',
@@ -168,26 +170,32 @@ const CARETS: readonly Readonly<{
   {
     where: 'in a field’s question',
     caret: caretIn('How old?', 3),
+    // A block goes below the field; what is pasted goes in at the caret, so
+    // it arrives as words.
     expected: {
-      field: false,
-      logic: false,
-      rule: false,
-      file: false,
+      field: true,
+      logic: true,
+      rule: true,
+      file: true,
       bullet: false,
       textStyle: false,
     },
+    pastedField: false,
   },
   {
     where: 'in a field’s hint',
     caret: caretIn('In years', 2),
+    // A block goes below the field; what is pasted goes in at the caret, so
+    // it arrives as words.
     expected: {
-      field: false,
-      logic: false,
-      rule: false,
-      file: false,
+      field: true,
+      logic: true,
+      rule: true,
+      file: true,
       bullet: false,
       textStyle: false,
     },
+    pastedField: false,
   },
   {
     where: 'in a branch of a logic block',
@@ -272,7 +280,7 @@ const fieldBlockCount = (editor: Editor) =>
 describe('what can be put in or changed at the caret', () => {
   it.each(CARETS)(
     'gives one answer from the toolbar, the command, the key and paste $where',
-    async ({ caret, expected }) => {
+    async ({ caret, expected, pastedField = expected.field }) => {
       const view = render();
       const editor = await view.editor();
       const reset = () => {
@@ -356,7 +364,7 @@ describe('what can be put in or changed at the caret', () => {
       const html = copiedField(editor);
       const pastedFields = fieldBlockCount(editor);
       paste(editor, html);
-      expect(fieldBlockCount(editor) > pastedFields).toBe(expected.field);
+      expect(fieldBlockCount(editor) > pastedFields).toBe(pastedField);
       // In the field's own question or hint, its words join that line.
       expect(originals(editor).field).toHaveLength(1);
       expect(originals(editor).splitHalves).toEqual([]);

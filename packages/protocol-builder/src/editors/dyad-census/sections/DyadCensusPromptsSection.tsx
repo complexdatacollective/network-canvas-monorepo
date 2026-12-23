@@ -90,16 +90,16 @@ const messages = defineMessages({
   questionGuidance: {
     id: 'protocolBuilder.censusPrompts.dyadQuestionGuidance',
     defaultMessage:
-      'Write a yes-or-no question about the two nodes. To show the labels of the two nodes in the question, choose “First node: label” and “Second node: label” from the Attribute menu in the toolbar.',
+      'Write a yes-or-no question about the two nodes. To show the labels of the two nodes in the question, open the Insert menu and choose Attribute, then “First node: label” or “Second node: label”.',
     description:
-      'Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is undirected, or before an edge type is chosen. The two quoted names are entries in the list that the Attribute button in the toolbar opens, and must match those entries’ own translations. “Attribute” is that button’s label, and must match its own translation.',
+      'Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is undirected, or before an edge type is chosen. “Insert” is the label of a button in the toolbar, whose menu contains “Attribute”; each must match its own translation. The two quoted names are entries in the list that Attribute opens, and must match those entries’ own translations.',
   },
   directedQuestionGuidance: {
     id: 'protocolBuilder.censusPrompts.dyadDirectedQuestionGuidance',
     defaultMessage:
-      'Write a yes-or-no question about an edge from the first node to the second node. To show the labels of the two nodes in the question, choose “First node: label” and “Second node: label” from the Attribute menu in the toolbar.',
+      'Write a yes-or-no question about an edge from the first node to the second node. To show the labels of the two nodes in the question, open the Insert menu and choose Attribute, then “First node: label” or “Second node: label”.',
     description:
-      'Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is directed. The two quoted names are entries in the list that the Attribute button in the toolbar opens, and must match those entries’ own translations. “Attribute” is that button’s label, and must match its own translation.',
+      'Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is directed. “Insert” is the label of a button in the toolbar, whose menu contains “Attribute”; each must match its own translation. The two quoted names are entries in the list that Attribute opens, and must match those entries’ own translations.',
   },
 });
 

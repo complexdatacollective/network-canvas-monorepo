@@ -82,6 +82,7 @@ import { Button } from '../../Button';
 import { useFocusWithin } from '../../hooks/useFocusWithin';
 import Surface from '../../layout/Surface';
 import { LINK_ADDRESS_PATTERN, linkAddress } from '../../linkAddress';
+import { MenuScrollArea } from '../../MenuScrollArea';
 import { Popover, PopoverContent, PopoverTrigger } from '../../Popover';
 import {
   controlVariants,
@@ -182,6 +183,7 @@ import {
   removalMark,
 } from './richText/insertionTakeBack';
 import {
+  InsertList,
   InsertMenu,
   matchInsertItems,
   TypedInsertMenu,
@@ -377,9 +379,7 @@ export type {
   RichTextInsertItem,
   RichTextInsertState,
   RichTextInsertTools,
-  RichTextInsertTrigger,
 } from './richText/insertTools';
-export { ToolbarButton } from './richText/EditorToolbar';
 /**
  * On the field while a list is open at the caret: the Insert menu opened by
  * `/`, or the emoji suggested for a name. The list takes Enter, Tab, Escape
@@ -388,7 +388,6 @@ export { ToolbarButton } from './richText/EditorToolbar';
  */
 export const RICH_TEXT_CARET_LIST = 'data-caret-list';
 
-export type { ToolbarLook } from './richText/EditorToolbar';
 export { INSERT_TRIGGER } from './richText/insertTools';
 export type {
   RichTextAssetBlockAttributes,
@@ -457,6 +456,11 @@ export {
 } from './richText/versionsPill';
 
 const swallowKeystroke = () => true;
+
+/** The ref of a list's highlighted option, for a list too long for its room. */
+const scrollOptionIntoView = (option: HTMLElement | null) => {
+  option?.scrollIntoView({ block: 'nearest' });
+};
 
 /** The element a node at `position` is drawn as, for anchoring to. */
 const elementAt = (into: Editor, position: number | null) => {
@@ -2061,16 +2065,18 @@ export default function RichTextEditorField({
   const offersVersions = versionsOption !== undefined;
   const onActivateVersions = versionsOption?.onActivate;
   const onChangeRef = useRef(onChange);
-  // Where the insert trigger was typed: the editor, and where the character
-  // sits. Null until it is typed, and again once the insert tools are done.
+  // Where in the text what is open (`openMenu`) was asked for: the editor,
+  // and the position. Null when it was asked for from the toolbar, and once
+  // it is done with.
   const [triggered, setTriggered] = useState<{
     editor: Editor;
     position: number;
-    /** What was typed, which an insertion replaces. */
+    /** What was typed to open it, which an insertion replaces. */
     typed: string;
   } | null>(null);
-  // Whether the emoji menu is open.
-  const [openMenu, setOpenMenu] = useState<'emoji' | null>(null);
+  // Which list an item of the Insert menu opened: the emoji menu, or the
+  // consumer's own (`insertTools.list`).
+  const [openMenu, setOpenMenu] = useState<'emoji' | 'list' | null>(null);
   // The emoji, once they have been asked for: the list is loaded then.
   const [emojiList, setEmojiList] = useState<readonly EmojiSuggestion[] | null>(
     null,
@@ -2158,7 +2164,7 @@ export default function RichTextEditorField({
     },
     onKey: (event) => emojiKeys.current(event),
   }));
-  // The editor closing the emoji menu hands the caret back to: the one an
+  // The editor that a closing list hands the caret back to: the one an
   // item was just put into, so the next key, Undo included, acts on the text
   // the item went into rather than on the button that opened the menu, or
   // else the one the insert trigger was typed in. Null when the menu was
@@ -2166,11 +2172,11 @@ export default function RichTextEditorField({
   // the menu is asked to open — including an open that lands in the same
   // render as a pick's close, and so never shows the menu as closed.
   const { setCaretReturnsTo, handCaretBack } = useCaretHandBack();
-  // Typed, the trigger asks the insert tools for a value at the caret.
+  // Typed, the trigger opens the consumer's list of values at the caret.
   // Read apart, so that drawing them does not read as a change to the props.
-  const renderInsertTools = insertTools?.render;
+  const drawInsertList = insertTools?.list;
   const insertToolsItems = insertTools?.items;
-  const triggerCharacter = insertTools === undefined ? '' : INSERT_TRIGGER;
+  const triggerCharacter = drawInsertList === undefined ? '' : INSERT_TRIGGER;
   const onTrigger = useCallback(
     (typedIn: Editor, position: number) => {
       setTriggered({
@@ -2179,8 +2185,9 @@ export default function RichTextEditorField({
         typed: triggerCharacter,
       });
       setCaretReturnsTo(typedIn);
+      setOpenMenu('list');
     },
-    [setTriggered, setCaretReturnsTo, triggerCharacter],
+    [setTriggered, setCaretReturnsTo, setOpenMenu, triggerCharacter],
   );
   const emojiSuggestions = offersEmoji ? emojiHooks : undefined;
   // The Insert menu that typing `/` opens at the caret.
@@ -3028,13 +3035,20 @@ export default function RichTextEditorField({
     if (inserted !== null && !inserted.typed) revealInserted(inserted.into);
     return inserted;
   };
-  // Opened by the Insert menu's Emoji item: beside the menu's button, or at
+  // Opened by an item of the Insert menu: beside the menu's button, or at
   // the caret where the menu was opened there.
-  const openEmojiMenu = (at: CaretAt | null) => {
-    askForEmoji();
+  const openMenuAt = (menu: 'emoji' | 'list', at: CaretAt | null) => {
     setTriggered(at === null ? null : { ...at, typed: '' });
     setCaretReturnsTo(at === null ? null : at.editor);
-    setOpenMenu('emoji');
+    setOpenMenu(menu);
+  };
+  const openEmojiMenu = (at: CaretAt | null) => {
+    askForEmoji();
+    openMenuAt('emoji', at);
+  };
+  const closeOpenMenu = () => {
+    setOpenMenu(null);
+    setTriggered(null);
   };
   // The commands the consumer is given (`commandsRef`, and the insert tools'
   // `commands`): one object for the field's life, whose commands act through
@@ -3151,7 +3165,7 @@ export default function RichTextEditorField({
         // the next frame.
         target.commands.focus();
       },
-      returnFocus: () => handCaretBack(editor),
+      returnFocus: () => handCaretBack(editor) && insertButtonRef.current,
     };
   });
   const [commands] = useState((): RichTextCommands => ({
@@ -3169,7 +3183,7 @@ export default function RichTextEditorField({
     refreshInlineValueData: (refresh) =>
       drawnCommands.current?.refreshInlineValueData(refresh),
     focus: () => drawnCommands.current?.focus(),
-    returnFocus: () => drawnCommands.current?.returnFocus() ?? true,
+    returnFocus: () => drawnCommands.current?.returnFocus() ?? null,
   }));
   useImperativeHandle(commandsRef, () => commands, [commands]);
   // What the removal of an element from the text (`removalMark`) was as a
@@ -3591,16 +3605,18 @@ export default function RichTextEditorField({
     canInsertVersions: !isDisabled && offersVersions && available.versions,
     canInsertInline: !isDisabled && available.text,
     versionPlace: versionPlaceOf(triggered?.editor ?? actOn),
+    openList: (at) => openMenuAt('list', at),
   };
-  const insertStateFor = (look: ToolbarLook): RichTextInsertState => ({
+  const insertState: RichTextInsertState = {
     ...insertAbility,
-    // Not while the emoji menu is what is open at that place.
-    trigger:
-      triggered === null || openMenu !== null
-        ? null
-        : { anchor: caretAnchorRef, dismiss: () => setTriggered(null) },
-    look,
-  });
+    list:
+      openMenu === 'list' && !isDisabled
+        ? {
+            anchor: triggered === null ? insertButtonRef : caretAnchorRef,
+            dismiss: closeOpenMenu,
+          }
+        : null,
+  };
 
   // What the Insert menu offers, in the toolbar and at the caret: the
   // consumer's items, then the field's own.
@@ -3658,17 +3674,12 @@ export default function RichTextEditorField({
         }))),
   ];
   const insertContents = { items: insertItems, caretPlace: place };
-  // What goes in at the caret: the consumer's own controls, for what is used
-  // most, and the menu of everything else.
+  // The menu of everything that can be added, which is the only control that
+  // adds something.
   const insertGroup = (look: ToolbarLook, more?: ReactNode) => ({
     key: 'insert',
     label: 'Insert',
     items: [
-      renderInsertTools !== undefined && (
-        <ReactFragment key="insertTools">
-          {renderInsertTools(insertStateFor(look))}
-        </ReactFragment>
-      ),
       insertItems.length > 0 && (
         <InsertMenu
           key="insertMenu"
@@ -3856,7 +3867,7 @@ export default function RichTextEditorField({
         />
       )}
       {triggered !== null && (
-        // Where the trigger was typed, for the insert tools to open beside.
+        // Where a list was asked for in the text, for it to open beside.
         <AtCaret>
           {' '}
           <span
@@ -3884,41 +3895,54 @@ export default function RichTextEditorField({
             lang="en"
             aria-label="Emoji suggestions"
             data-emoji-suggestions=""
-            className="fixed z-3000 flex w-max max-w-72 flex-col"
+            className="fixed z-3000 flex max-h-[min(18rem,calc(50dvh-2rem))] w-max max-w-72 flex-col"
+            // The caret stays in the text when the list's padding or its
+            // scrollbar is pressed.
+            onMouseDown={(event) => event.preventDefault()}
           >
-            {suggestions.map((suggestion, index) => (
-              <div
-                key={suggestion.emoji}
-                role="option"
-                aria-selected={index === typedEmoji.index}
-                tabIndex={-1}
-                data-highlighted={index === typedEmoji.index || undefined}
-                className={cx(
-                  'flex cursor-default items-center gap-2 rounded-sm px-2 py-1 text-sm select-none',
-                  'data-highlighted:bg-primary data-highlighted:text-primary-contrast',
-                )}
-                // Before the editor would lose the caret to the click.
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  pickEmoji(suggestion);
-                }}
-                // Highlighted where the pointer is moved, not where the list
-                // passes under a pointer that stays still: the list follows
-                // the caret as the text scrolls, and the browser tells the
-                // emoji it passes under that the pointer entered them.
-                onMouseMove={(event) => {
-                  if (event.movementX === 0 && event.movementY === 0) return;
-                  if (index !== typedEmoji.index) {
-                    setTypedEmoji({ ...typedEmoji, index });
+            <MenuScrollArea>
+              {suggestions.map((suggestion, index) => (
+                <div
+                  key={suggestion.emoji}
+                  ref={
+                    index === typedEmoji.index
+                      ? scrollOptionIntoView
+                      : undefined
                   }
-                }}
-              >
-                <span aria-hidden>{suggestion.emoji}</span>
-                <span dir="ltr" className="text-match-parent">
-                  :{suggestion.names[0]}:
-                </span>
-              </div>
-            ))}
+                  role="option"
+                  aria-selected={index === typedEmoji.index}
+                  tabIndex={-1}
+                  data-highlighted={index === typedEmoji.index || undefined}
+                  className={cx(
+                    'flex cursor-default items-center gap-2 rounded-sm px-2 py-1 text-sm select-none',
+                    'data-highlighted:bg-primary data-highlighted:text-primary-contrast',
+                  )}
+                  // Before the editor would lose the caret to the click.
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    pickEmoji(suggestion);
+                  }}
+                  // Highlighted where the pointer is moved, not where the list
+                  // passes under a pointer that stays still: the list follows
+                  // the caret as the text scrolls, and the browser tells the
+                  // emoji it passes under that the pointer entered them.
+                  onMouseMove={(event) => {
+                    if (event.movementX === 0 && event.movementY === 0) return;
+                    if (index !== typedEmoji.index) {
+                      setTypedEmoji({ ...typedEmoji, index });
+                    }
+                  }}
+                >
+                  <span aria-hidden>{suggestion.emoji}</span>
+                  <span
+                    dir="ltr"
+                    className="text-match-parent min-w-0 wrap-anywhere"
+                  >
+                    :{suggestion.names[0]}:
+                  </span>
+                </div>
+              ))}
+            </MenuScrollArea>
           </Surface>
         </AtCaret>
       )}
@@ -3962,19 +3986,16 @@ export default function RichTextEditorField({
           items={emojiMenuList}
           open={openMenu === 'emoji' && !isDisabled}
           onOpenChange={(open) => {
-            if (open) return;
-            setOpenMenu(null);
-            setTriggered(null);
+            if (!open) closeOpenMenu();
           }}
           anchor={triggered === null ? insertButtonRef : caretAnchorRef}
           // Closed by a pick, or opened in the text, the menu hands the
           // caret back to the text.
-          finalFocus={() =>
-            handCaretBack(editor) ? insertButtonRef.current : false
-          }
+          finalFocus={commands.returnFocus}
           onPick={(item) => insertItemFromMenu(item)}
         />
       )}
+      <InsertList draw={drawInsertList} insert={insertState} />
       {typedCommand !== null && !isDisabled && (
         <TypedInsertMenu
           command={typedCommand}

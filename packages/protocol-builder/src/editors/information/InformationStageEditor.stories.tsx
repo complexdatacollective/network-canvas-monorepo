@@ -4,7 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
-import { ATTRIBUTE_MENU_LABEL } from '../../fields/dynamicText/AttributeMenuButton.tsx';
+import { ATTRIBUTE_MENU_LABEL } from '../../fields/dynamicText/AttributeMenuPopover.tsx';
 import StageEditor from '../../StageEditor.tsx';
 import {
   fixtureStageId,

@@ -11,6 +11,7 @@ import {
   pageContentField,
 } from '../../testing/dynamicTextStories.tsx';
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
+import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
 
 const meta = {
@@ -21,7 +22,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The list of what a text can show, opened from the Attribute button or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), its attributes, its dynamic attributes (a node’s label first), and the functions that read it; then, under Interview, the interview’s own attributes and the functions that read no entity (Number of nodes, Today’s date). Built-in wording lists its contextual attributes first: the values that Network Canvas supplies where the wording is shown, such as the stage’s node type; one that the wording must show is marked until it does. A function goes into the text at once; one with parameters takes the keyboard in its first parameter, written in the pill itself. A value that cannot be shown here is dimmed in its place, and choosing it shows the reason.',
+          'The list of what a text can show, opened from Attribute in the Insert menu or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), its attributes, its dynamic attributes (a node’s label first), and the functions that read it; then, under Interview, the interview’s own attributes and the functions that read no entity (Number of nodes, Today’s date). Built-in wording lists its contextual attributes first: the values that Network Canvas supplies where the wording is shown, such as the stage’s node type; one that the wording must show is marked until it does. A function goes into the text at once; one with parameters takes the keyboard in its first parameter, written in the pill itself. A value that cannot be shown here is dimmed in its place, and choosing it shows the reason.',
       },
     },
   },
@@ -45,7 +46,7 @@ export const FromTheToolbar: Story = {
 
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await userEvent.click(editor);
-    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(canvasElement, /^Attribute/);
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
@@ -107,7 +108,12 @@ export const BuiltInWording: Story = {
     });
     await userEvent.click(editor);
     await userEvent.keyboard('Add more people');
-    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    await expect(
+      canvas.getByRole('button', { name: 'Insert' }),
+    ).toHaveAccessibleDescription(
+      'This wording is missing something that it requires.',
+    );
+    await chooseFromInsertMenu(canvasElement, /^Attribute/);
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
@@ -161,7 +167,7 @@ export const AFunctionWithParameters: Story = {
 
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await userEvent.click(editor);
-    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(canvasElement, /^Attribute/);
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
@@ -210,7 +216,7 @@ export const AnIncompleteFunctionIsTakenBack: Story = {
 
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await userEvent.click(editor);
-    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(canvasElement, /^Attribute/);
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
@@ -260,7 +266,7 @@ export const CreateADynamicAttribute: Story = {
 
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await userEvent.click(editor);
-    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(canvasElement, /^Attribute/);
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );

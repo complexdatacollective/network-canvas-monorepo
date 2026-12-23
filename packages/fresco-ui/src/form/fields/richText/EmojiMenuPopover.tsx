@@ -29,7 +29,7 @@ export function EmojiMenuPopover({
   items: readonly RichTextEmojiMenuItem[];
   onPick: (item: RichTextEmojiMenuItem) => void;
   anchor: RefObject<Element | null>;
-  finalFocus: () => boolean | HTMLElement | null;
+  finalFocus: () => false | HTMLElement | null;
 }>) {
   const interfaceWords = useInterfaceLanguage();
   return (

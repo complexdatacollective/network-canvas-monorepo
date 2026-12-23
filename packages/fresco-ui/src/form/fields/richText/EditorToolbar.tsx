@@ -212,8 +212,7 @@ export const ToolbarButton = ({
         {...interfaceWords}
         side="bottom"
         sideOffset={8}
-        className="bg-primary text-primary-contrast max-w-64"
-        arrowClassName="[&_path]:fill-primary"
+        className="max-w-64"
       >
         <span className="flex items-center gap-2 font-bold">
           {tip.name}

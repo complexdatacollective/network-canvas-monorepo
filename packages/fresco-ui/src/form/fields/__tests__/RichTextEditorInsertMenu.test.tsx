@@ -9,7 +9,9 @@ import { doc, paragraph, renderField } from './richTextEditorField';
 import {
   doc as sectionsDoc,
   field,
+  json,
   paragraph as sectionsParagraph,
+  press,
   renderSections,
   text,
 } from './sectionEditor';
@@ -115,6 +117,47 @@ describe('the Insert menu opened by typing a slash', () => {
   });
 });
 
+describe('the Insert menu opened by typing a slash in a field’s question', () => {
+  const typeInQuestion = async () => {
+    const view = renderSections({
+      value: sectionsDoc(field('f1', 'age', 'How old?', 'In years')),
+      toolbarOptions: { thematicBreak: true },
+    });
+    const editor = await view.editor();
+    act(() => {
+      editor.commands.focus(2 + 'How old?'.length);
+      editor.commands.insertContent(' /hor');
+    });
+    const list = await insertList();
+    expect(within(list).getAllByRole('option')).toHaveLength(1);
+    return editor;
+  };
+
+  it('takes Enter, which otherwise moves to the hint', async () => {
+    const editor = await typeInQuestion();
+
+    press(editor, 'Enter');
+
+    await waitFor(() =>
+      expect(json(editor).content?.slice(0, 2)).toEqual([
+        field('f1', 'age', 'How old? ', 'In years'),
+        { type: 'horizontalRule' },
+      ]),
+    );
+  });
+
+  it('takes Escape, which otherwise selects the field', async () => {
+    const editor = await typeInQuestion();
+    const { from } = editor.state.selection;
+
+    press(editor, 'Escape');
+
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    expect(editor.state.selection.empty).toBe(true);
+    expect(editor.state.selection.from).toBe(from);
+  });
+});
+
 describe('what goes on a line of its own', () => {
   it('is added below the caret’s line, which is not split', async () => {
     const rendered = renderField({ toolbarOptions: { thematicBreak: true } });
@@ -132,11 +175,13 @@ describe('what goes on a line of its own', () => {
     expect(rendered.lastDocument()?.content?.[1]?.type).toBe('horizontalRule');
   });
 
-  it('is off in a field’s question, and the menu says why', async () => {
+  it('is added below the field whose question the caret is in', async () => {
+    const question = field('f1', 'age', 'How old?');
     const view = renderSections({
       value: sectionsDoc(
         sectionsParagraph(text('Intro')),
-        field('f1', 'age', 'How old?'),
+        question,
+        sectionsParagraph(text('After')),
       ),
       toolbarOptions: { thematicBreak: true },
     });
@@ -144,20 +189,93 @@ describe('what goes on a line of its own', () => {
     act(() => {
       let at = 0;
       editor.state.doc.descendants((node, position) => {
-        if (node.type.name === 'fieldLabel') at = position + 1;
+        if (node.type.name === 'fieldLabel') at = position + 3;
       });
       editor.commands.setTextSelection(at);
     });
 
+    await chooseInsertItem(userEvent.setup(), /^Horizontal line/);
+
+    await waitFor(() =>
+      expect(json(editor)).toEqual(
+        sectionsDoc(
+          sectionsParagraph(text('Intro')),
+          question,
+          { type: 'horizontalRule' },
+          sectionsParagraph(text('After')),
+        ),
+      ),
+    );
+  });
+
+  it('is off across several lines, and the menu says why', async () => {
+    const view = renderSections({
+      value: sectionsDoc(
+        sectionsParagraph(text('One')),
+        sectionsParagraph(text('Two')),
+      ),
+      toolbarOptions: { thematicBreak: true },
+    });
+    const editor = await view.editor();
+    act(() => {
+      editor.commands.setTextSelection({ from: 2, to: 8 });
+    });
+
     const menu = await openToolbarMenu(userEvent.setup(), 'Insert');
 
-    expect(
-      within(menu).getByRole('menuitem', { name: /^Horizontal line/ }),
-    ).toHaveAttribute('aria-disabled', 'true');
-    expect(
-      within(menu).getByRole('group', { name: 'On a line of its own' }),
-    ).toHaveAccessibleDescription(
-      'These cannot be added to a question. Move the caret outside the field first.',
+    const rule = within(menu).getByRole('menuitem', {
+      name: /^Horizontal line/,
+    });
+    expect(rule).toHaveAttribute('aria-disabled', 'true');
+    expect(rule).toHaveTextContent(
+      'This cannot be added while more than one line is selected.',
     );
+  });
+});
+
+describe('an item that adds what the text lacks', () => {
+  const MISSING = 'This text must show a name.';
+  const nameItem = (
+    openList: RichTextInsertItem['onSelect'],
+    missing: boolean,
+  ): RichTextInsertItem => ({
+    key: 'name',
+    place: 'sentence',
+    icon: null,
+    label: 'Name',
+    description: 'Shows a name.',
+    ...(missing && { missing: MISSING }),
+    disabled: false,
+    onSelect: openList,
+  });
+
+  it('is described by what is missing, and so is the Insert button', async () => {
+    const rendered = renderField({
+      insertTools: { items: ({ openList }) => [nameItem(openList, true)] },
+    });
+    await rendered.editor();
+
+    expect(
+      screen.getByRole('button', { name: 'Insert' }),
+    ).toHaveAccessibleDescription(MISSING);
+    const menu = await openToolbarMenu(rendered.user, 'Insert');
+    const name = within(menu).getByRole('menuitem', { name: /^Name/ });
+    expect(name).toHaveTextContent(MISSING);
+    expect(name).not.toHaveTextContent('Shows a name.');
+  });
+
+  it('is described by what it does once nothing is missing', async () => {
+    const rendered = renderField({
+      insertTools: { items: ({ openList }) => [nameItem(openList, false)] },
+    });
+    await rendered.editor();
+
+    expect(
+      screen.getByRole('button', { name: 'Insert' }),
+    ).not.toHaveAccessibleDescription();
+    const menu = await openToolbarMenu(rendered.user, 'Insert');
+    expect(
+      within(menu).getByRole('menuitem', { name: /^Name/ }),
+    ).toHaveTextContent('Shows a name.');
   });
 });

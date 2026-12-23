@@ -2,24 +2,25 @@ import type { JSONContent } from '@tiptap/core';
 import type { ReactNode, RefObject } from 'react';
 
 import type { PresentationalText } from '../../../PresentationalText';
-import type { ToolbarLook } from './EditorToolbar';
 import type { CaretAt } from './followCaret';
 import type { RichTextLogicBranch } from './logicBlockNode';
 import type { RichTextVersionPlace } from './versionsNode';
 
 /**
- * The character that, typed in a field with insert tools, asks the tools for
- * a value at the caret: `{`, as an ICU argument is written.
+ * The character that, typed in a field whose insert tools have a list
+ * (`RichTextInsertTools.list`), opens the list at the caret: `{`, as an ICU
+ * argument is written.
  */
 export const INSERT_TRIGGER = '{';
 
 /**
- * The trigger character (`INSERT_TRIGGER`) typed at the caret: the
- * consumer opens its menu of values at `anchor`, an element placed where the
- * character was typed. A value inserted while it is open replaces the
- * character; `dismiss` leaves the character where it is.
+ * The consumer's list of values, while it is open: at `anchor`, the place in
+ * the text where it was asked for, or the toolbar's Insert button. A value
+ * inserted while it is open closes it, and replaces the character typed to
+ * open it (`INSERT_TRIGGER`); `dismiss` closes it and leaves the character
+ * where it is.
  */
-export type RichTextInsertTrigger = Readonly<{
+export type RichTextInsertList = Readonly<{
   anchor: RefObject<HTMLElement | null>;
   dismiss: () => void;
 }>;
@@ -97,15 +98,15 @@ export type RichTextCommands = Readonly<{
   /** Gives the keyboard back to the text, with the caret where it was. */
   focus: () => void;
   /**
-   * For the `finalFocus` of a menu the tools open over the text: as it
+   * For the `finalFocus` of a list the tools open over the text: as it
    * closes, hands the keyboard to the text a value was just put into, or
-   * else the text the trigger was typed in, with the caret where it was
+   * else the text the list was opened in, with the caret where it was
    * (focused by the browser instead, the caret can land at the start of the
    * text). Leaves focus alone if it is already back in the text. False once
-   * it has handed the keyboard back; true when it has nowhere to hand it,
-   * leaving focus to the menu.
+   * it has handed the keyboard back; otherwise the toolbar's Insert button,
+   * which the list was opened from.
    */
-  returnFocus: () => boolean;
+  returnFocus: () => false | HTMLElement | null;
 }>;
 
 /** How a value is put in (`RichTextCommands.insertInlineValue`). */
@@ -146,9 +147,8 @@ export type RichTextInsertAbility = Readonly<{
   commands: RichTextCommands;
   /**
    * Whether a field block (`insertFieldBlock`) can go in at the caret now:
-   * where the caret is, and a field can stand there. Not with the caret in a
-   * field's question or hint, or in a list, since nothing is put in anywhere
-   * but at the caret.
+   * below the caret's line, or below the field whose question or hint the
+   * caret is in. Not with the caret in a list.
    */
   canInsertFieldBlocks: boolean;
   /** Whether a logic block (`insertLogicBlock`) can go in at the caret now. */
@@ -163,21 +163,22 @@ export type RichTextInsertAbility = Readonly<{
   canInsertInline: boolean;
   /**
    * The versions that what is put in goes into, outermost first: those of
-   * the version the trigger was typed in, or else of the one the toolbar
-   * acts on; none in the field's own line.
+   * the version the list was opened in, or else of the one the toolbar acts
+   * on; none in the field's own line.
    */
   versionPlace: readonly RichTextVersionPlace[];
+  /**
+   * Opens the consumer's list of values (`RichTextInsertTools.list`): the
+   * `onSelect` of the item that stands for it, given where the menu was
+   * opened.
+   */
+  openList: (at: CaretAt | null) => void;
 }>;
 
-/** What the consumer's controls in the toolbar are drawn with. */
+/** What the consumer's list of values is drawn with. */
 export type RichTextInsertState = Readonly<{
-  /** Where the trigger character was typed, while it is waiting for a value. */
-  trigger: RichTextInsertTrigger | null;
-  /**
-   * How the toolbar draws its insert controls now: with their labels, or as
-   * icons where it has less room (`ToolbarButton`'s `look`).
-   */
-  look: ToolbarLook;
+  /** Where the list is open; null while it is closed. */
+  list: RichTextInsertList | null;
 }> &
   RichTextInsertAbility;
 
@@ -185,8 +186,9 @@ export type RichTextInsertState = Readonly<{
 export type RichTextInsertItem = Readonly<{
   key: string;
   /**
-   * Where it goes, which is the group of the menu it is listed in: among the
-   * words of the sentence, or on a line of its own below the caret's.
+   * Where it goes: among the words of the sentence, or on a line of its own
+   * below the caret's (below the whole field, with the caret in a field's
+   * question or hint). The menu lists what goes in the sentence first.
    */
   place: 'sentence' | 'ownLine';
   icon: ReactNode;
@@ -198,11 +200,18 @@ export type RichTextInsertItem = Readonly<{
   shortcut?: string;
   /** Or what can be typed in the text instead (`---`). */
   typed?: string;
+  /**
+   * What the text lacks that the item adds, as a sentence. The item says so
+   * in place of its description and is marked with a dot, and so is the
+   * Insert button.
+   */
+  missing?: string;
   /** It cannot be added where the caret is. */
   disabled: boolean;
   /**
-   * Why, for an item that is off for a reason of its own. The menu says
-   * itself where the caret has to be for something on a line of its own.
+   * Why, for an item that is off for a reason of its own. The menu gives the
+   * reason itself for something on a line of its own that cannot be added
+   * where the caret is.
    */
   reason?: string;
   /**
@@ -213,17 +222,18 @@ export type RichTextInsertItem = Readonly<{
 }>;
 
 /**
- * The consumer's tools for putting things in the text: the controls it adds
- * to the toolbar, for what is used most (such as its Attribute menu), and
- * its items of the Insert menu. Typing `INSERT_TRIGGER` in the text asks the
- * controls for a value at the caret (`RichTextInsertState.trigger`).
+ * The consumer's tools for putting things in the text. Everything that can be
+ * added is an item of the Insert menu, in the toolbar and at the caret alike:
+ * the toolbar has no other button that adds something.
  */
 export type RichTextInsertTools = Readonly<{
+  /** Its items of the Insert menu, before the field's own of the same place. */
+  items: (insert: RichTextInsertAbility) => readonly RichTextInsertItem[];
   /**
-   * Draws the controls. Each should be a `ToolbarButton`, so the toolbar's
-   * arrow keys reach it, drawn with the `look` it is given.
+   * Draws the list of values that one of the items opens (`openList`), and
+   * that typing `INSERT_TRIGGER` in the text opens at the caret: a popover,
+   * open while `RichTextInsertState.list` is given. Drawn while it is closed
+   * too, so that it can close in its own time.
    */
-  render: (insert: RichTextInsertState) => ReactNode;
-  /** Its items of the Insert menu, before the field's own in each group. */
-  items?: (insert: RichTextInsertAbility) => readonly RichTextInsertItem[];
+  list?: (insert: RichTextInsertState) => ReactNode;
 }>;

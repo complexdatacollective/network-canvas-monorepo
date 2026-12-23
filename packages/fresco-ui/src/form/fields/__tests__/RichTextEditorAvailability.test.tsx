@@ -37,10 +37,11 @@ import {
 import { menuOffers, pressMenuItem } from './toolbarMenus';
 
 /**
- * Josh's ruling of 2 December 2026 (§23): the toolbar offers only what can
- * be done where the caret is, and nothing is put in anywhere but at the
- * caret. With the caret in a field's question or hint, no field (and no
- * logic block) can be put in.
+ * The toolbar offers only what can be done where the caret is, and what is
+ * put in goes at the caret, or below the caret's line. With the caret in a
+ * field's question or hint, a block goes below the whole field; pasted,
+ * dropped or typed there, which would put it in the line itself, it does not
+ * go in at all.
  *
  * For every place the caret can be and every control, this checks that one
  * answer comes from each way of asking or acting:
@@ -183,6 +184,8 @@ type Position = Readonly<{
   /** Puts the caret at the start of the same line, for typing a rule. */
   lineStart: (target: Editor) => void;
   expected: Expected;
+  /** The controls whose content cannot be typed, pasted or dropped there. */
+  onlyFromControl?: readonly ControlName[];
 }>;
 
 const onMain =
@@ -192,14 +195,17 @@ const onMain =
     return Promise.resolve(main);
   };
 
+const BLOCK_CONTROLS = ['rule', 'file', 'field', 'logicBlock'] as const;
+
 // In a field's question or hint: words, bold, italic, values and inline
-// logic only. Nothing that is a block, and no link.
+// logic, and the blocks, which go below the field. No link, and nothing that
+// changes the line.
 const IN_FIELD_TEXT: Expected = {
-  ...all(false),
-  bold: true,
-  italic: true,
-  attribute: true,
-  versions: true,
+  ...all(true),
+  link: false,
+  textStyle: false,
+  bulletList: false,
+  orderedList: false,
 };
 
 const POSITIONS: readonly Position[] = [
@@ -238,6 +244,7 @@ const POSITIONS: readonly Position[] = [
     place: onMain(caretIn('How old?', 3)),
     lineStart: caretIn('How old?', 0),
     expected: IN_FIELD_TEXT,
+    onlyFromControl: BLOCK_CONTROLS,
   },
   {
     where: 'in a field’s hint',
@@ -245,6 +252,7 @@ const POSITIONS: readonly Position[] = [
     place: onMain(caretIn('In years', 2)),
     lineStart: caretIn('In years', 0),
     expected: IN_FIELD_TEXT,
+    onlyFromControl: BLOCK_CONTROLS,
   },
   {
     where: 'in a branch of a logic block',
@@ -997,6 +1005,8 @@ describe('what each control can do at the caret', () => {
     async ({ position, control: name }) => {
       const control = CONTROL[name];
       const expected = position.expected[name];
+      const inTheLine =
+        expected && position.onlyFromControl?.includes(name) !== true;
 
       // The toolbar (or the insert tools' flag), and `editor.can()` of the
       // command the control runs.
@@ -1041,7 +1051,9 @@ describe('what each control can do at the caret', () => {
       if (control.rule !== undefined && position.kind === 'text') {
         context = await setUp(position);
         position.lineStart(context.target);
-        const canRule = control.rule.can(context.target);
+        const canRule =
+          control.rule.can(context.target) &&
+          position.onlyFromControl?.includes(name) !== true;
         before = snapshot(context);
         typeAtCaret(context.target, control.rule.typed);
         expect({ rule: control.rule.fired(context, before) }).toEqual({
@@ -1050,8 +1062,8 @@ describe('what each control can do at the caret', () => {
         expectWhole(context.main, 'rule');
       }
 
-      // Pasting what the control puts in brings it where the control is
-      // available, and only its words (or nothing) where it is not.
+      // Pasting what the control puts in brings it where it can stand at the
+      // caret, and only its words (or nothing) where it cannot.
       if (
         control.paste !== undefined &&
         (position.kind === 'text' || control.paste.textOnly !== true)
@@ -1065,8 +1077,8 @@ describe('what each control can do at the caret', () => {
         });
         expect({
           pasted: control.paste.count(context.target) > count,
-        }).toEqual({ pasted: expected });
-        if (expected && control.paste.find !== undefined) {
+        }).toEqual({ pasted: inTheLine });
+        if (inTheLine && control.paste.find !== undefined) {
           expectAtCaret(
             context.target,
             beforePaste,
@@ -1087,8 +1099,8 @@ describe('what each control can do at the caret', () => {
         dropAtCaret(context.target, html);
         expect({
           dropped: control.paste.count(context.target) > count,
-        }).toEqual({ dropped: expected });
-        if (expected && control.paste.find !== undefined) {
+        }).toEqual({ dropped: inTheLine });
+        if (inTheLine && control.paste.find !== undefined) {
           expectAtCaret(
             context.target,
             beforeDrop,
@@ -1102,35 +1114,49 @@ describe('what each control can do at the caret', () => {
   );
 });
 
-describe('Josh’s ruling: no field goes in from a field’s question or hint', () => {
-  it.each(POSITIONS.filter(({ where }) => /question|hint/.test(where)))(
-    '$where, no field or logic block can be put in',
-    async (position) => {
-      const context = await setUp(position);
-      const { view, main } = context;
-      const insert = view.insert();
-      expect(insert.canInsertFieldBlocks).toBe(false);
-      expect(insert.canInsertLogicBlocks).toBe(false);
+describe('a block put in from a field’s question or hint', () => {
+  const cases = POSITIONS.filter(({ where }) => /question|hint/.test(where));
+  /** The place of the field `f1` among the blocks of the text. */
+  const indexOfField = (main: Editor) => {
+    let index = -1;
+    main.state.doc.forEach((node, _offset, at) => {
+      if (node.attrs.fieldId === 'f1') index = at;
+    });
+    return index;
+  };
 
-      const before = main.state.doc;
-      let element: HTMLElement | null = null;
+  it.each(cases)(
+    '$where, goes right below the field, and a new field takes the caret',
+    async (position) => {
+      const { view, main } = await setUp(position);
+      const below = indexOfField(main) + 1;
+      const blocks = main.state.doc.childCount;
+
       act(() => {
-        element = view.commands().insertFieldBlock({
-          fieldId: 'n',
-          variable: '',
-        });
+        view.commands().insertFieldBlock({ fieldId: 'n', variable: '' });
       });
-      expect(element).toBeNull();
+
+      expect(main.state.doc.childCount).toBe(blocks + 1);
+      expect(main.state.doc.child(below).attrs.fieldId).toBe('n');
+      const { $from } = main.state.selection;
+      expect($from.parent.type.name).toBe('fieldLabel');
+      expect($from.node(-1).attrs.fieldId).toBe('n');
+      expectWhole(main, 'field');
+    },
+  );
+
+  it.each(cases)(
+    '$where, a logic block goes right below the field',
+    async (position) => {
+      const { view, main } = await setUp(position);
+      const below = indexOfField(main) + 1;
+
       act(() => {
-        element = view
-          .commands()
-          .insertLogicBlock(null, [{ key: 'a', meta: null }]);
+        view.commands().insertLogicBlock(null, [{ key: 'a', meta: null }]);
       });
-      expect(element).toBeNull();
-      pressKey(main, 'f', { shift: true });
-      expect(main.state.doc.eq(before)).toBe(true);
-      expect(view.onInsert).not.toHaveBeenCalled();
-      expectWhole(main, 'ruling');
+
+      expect(main.state.doc.child(below).type.name).toBe('logicBlock');
+      expectWhole(main, 'logic block');
     },
   );
 });

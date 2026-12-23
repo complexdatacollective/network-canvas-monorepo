@@ -217,16 +217,13 @@ describe('the settings of a new field', () => {
     },
   );
 
-  it('offers Field in the Insert menu, on a line of its own', async () => {
+  it('offers Field in the Insert menu', async () => {
     const { harness } = await openForm();
 
     await harness.user.click(screen.getByRole('button', { name: 'Insert' }));
 
-    const ownLine = await screen.findByRole('group', {
-      name: 'On a line of its own',
-    });
     expect(
-      within(ownLine).getByRole('menuitem', { name: /^Field/ }),
+      await screen.findByRole('menuitem', { name: /^Field/ }),
     ).toBeInTheDocument();
   });
 

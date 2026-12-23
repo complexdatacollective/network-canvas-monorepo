@@ -45,6 +45,7 @@ import {
 import { useMessageDocument } from '../../localization/useMessageDocument.ts';
 import type { RichTextContent } from '../../markdown/markdownAdapter.ts';
 import { type TakeOut, takeOutNow, takeOutOnClose } from '../takeOutOnClose.ts';
+import { attributeInsertItem } from './attributeInsertItem.tsx';
 import { AttributeMenu } from './AttributeMenu.tsx';
 import {
   type CodebookDefinitionSlot,
@@ -543,15 +544,14 @@ export function DynamicMessageEditor({
   };
 
   // Built-in wording that must show a contextual attribute, in a version
-  // that leaves it out: the Attribute menu marks it (`AttributeMenu`).
+  // that leaves it out: the Insert menu's Attribute item and its list mark
+  // it (`attributeInsertItem`, `AttributeMenu`).
   const missing =
     context.contextual === undefined || message === ''
       ? []
       : missingContextualValuesOf(message, context.contextual, locale);
 
-  // Attributes, which are put in most, have a button of their own. Logic and
-  // fields are items of the Insert menu.
-  const renderInsertTools = (insert: RichTextInsertState) => (
+  const attributeList = (insert: RichTextInsertState) => (
     <AttributeMenu insert={insert} missing={missing} />
   );
   const noLogic = logicOption === undefined && {
@@ -560,6 +560,7 @@ export function DynamicMessageEditor({
   const insertItems = (
     insert: RichTextInsertAbility,
   ): readonly RichTextInsertItem[] => [
+    attributeInsertItem(intl, insert, missing),
     {
       key: 'logic',
       place: 'sentence',
@@ -626,7 +627,7 @@ export function DynamicMessageEditor({
               setOpenLogic(handle);
             },
           }}
-          insertTools={{ render: renderInsertTools, items: insertItems }}
+          insertTools={{ items: insertItems, list: attributeList }}
           {...(multiLine && { logicBlocks })}
           {...(fields !== undefined && { fieldBlocks: fields.blocks })}
           {...(assetBlocks !== undefined && { assetBlocks })}

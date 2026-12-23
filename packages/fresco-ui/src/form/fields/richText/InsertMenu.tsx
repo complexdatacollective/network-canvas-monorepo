@@ -2,7 +2,6 @@
 
 import { ChevronDown, Plus } from 'lucide-react';
 import {
-  Fragment,
   type RefObject,
   useEffect,
   useId,
@@ -11,26 +10,27 @@ import {
   useState,
 } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../DropdownMenu';
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
 import Surface from '../../../layout/Surface';
+import { MenuScrollArea } from '../../../MenuScrollArea';
 import { cx } from '../../../utils/cva';
 import { AtCaret } from './AtCaret';
 import type { CaretPlace } from './caretPlace';
 import { KeyCap, ToolbarButton, type ToolbarLook } from './EditorToolbar';
 import { placeListAtCaret, useFollowCaret } from './followCaret';
-import type { RichTextInsertItem } from './insertTools';
+import type {
+  RichTextInsertItem,
+  RichTextInsertState,
+  RichTextInsertTools,
+} from './insertTools';
 import { ariaShortcut } from './keys';
 import { toolbarMessages } from './toolbarMessages';
 import {
@@ -39,65 +39,50 @@ import {
 } from './typedSuggestions';
 import { TOOLBAR_MENU_PLACE, useMenuOverText } from './useMenuOverText';
 
-const messages = defineMessages({
-  inSentence: {
-    id: 'frescoUi.richTextEditor.insertInSentence',
-    defaultMessage: 'In the sentence',
-    description:
-      'Heading in the rich text editor’s Insert menu, over the things that are added among the words of a sentence, such as an emoji.',
-  },
-  ownLine: {
-    id: 'frescoUi.richTextEditor.insertOnOwnLine',
-    defaultMessage: 'On a line of its own',
-    description:
-      'Heading in the rich text editor’s Insert menu, over the things that are added below the line that the caret is in, such as a field, a horizontal line or an image.',
-  },
-});
-
-/** The menu's groups, in order: by where what they add goes. */
-const PLACES = [
-  { place: 'sentence', heading: messages.inSentence },
-  { place: 'ownLine', heading: messages.ownLine },
-] as const;
-
 /** What the Insert menu offers, in the toolbar and at the caret alike. */
 export type InsertMenuContents = Readonly<{
   items: readonly RichTextInsertItem[];
-  /** Where the caret is, for why nothing can go on a line of its own there. */
+  /** Where the caret is, for why an item is off there. */
   caretPlace: CaretPlace;
 }>;
 
-/** The groups of `items` that have any, each with why all of it is off. */
-function useInsertGroups({ items, caretPlace }: InsertMenuContents) {
+/**
+ * The items in the order that the menu lists them: what goes in the sentence,
+ * then what goes on a line of its own. One of the latter that is off, and has
+ * no reason of its own, says why it cannot be added where the caret is.
+ */
+function useListedItems({
+  items,
+  caretPlace,
+}: InsertMenuContents): readonly RichTextInsertItem[] {
   const intl = useAppIntl();
-  return PLACES.flatMap(({ place, heading }) => {
-    const own = items.filter((item) => item.place === place);
-    if (own.length === 0) return [];
-    // An item off for a reason of its own says that itself.
-    const allOff =
-      own.every((item) => item.disabled) &&
-      own.some((item) => item.reason === undefined);
-    return [
-      {
-        place,
-        heading: intl.formatMessage(heading),
-        items: own,
-        ...(place === 'ownLine' &&
-          allOff && {
-            reason: intl.formatMessage(toolbarMessages.ownLineNotHere, {
-              place: caretPlace,
-            }),
-          }),
-      },
-    ];
+  const notHere = intl.formatMessage(toolbarMessages.insertNotHere, {
+    place: caretPlace,
   });
+  return [
+    ...items.filter((item) => item.place === 'sentence'),
+    ...items
+      .filter((item) => item.place === 'ownLine')
+      .map((item) =>
+        item.disabled ? { ...item, reason: item.reason ?? notHere } : item,
+      ),
+  ];
+}
+
+/** Marks what adds something that the text lacks (`RichTextInsertItem.missing`). */
+function MissingDot({ className }: Readonly<{ className?: string }>) {
+  return (
+    <span
+      aria-hidden
+      className={cx('bg-warning size-2 rounded-full', className)}
+    />
+  );
 }
 
 /** One thing that can be added: its icon, its name, what it does, its keys. */
 function InsertItemContent({ item }: Readonly<{ item: RichTextInsertItem }>) {
-  const detail = item.disabled
-    ? (item.reason ?? item.description)
-    : item.description;
+  const description = item.missing ?? item.description;
+  const detail = item.disabled ? (item.reason ?? description) : description;
   return (
     <>
       <span
@@ -107,7 +92,10 @@ function InsertItemContent({ item }: Readonly<{ item: RichTextInsertItem }>) {
         {item.icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-semibold">{item.label}</span>
+        <span className="flex items-center gap-2 font-semibold">
+          {item.label}
+          {item.missing !== undefined && <MissingDot />}
+        </span>
         {detail !== undefined && (
           <span className="text-xs opacity-80">{detail}</span>
         )}
@@ -117,11 +105,13 @@ function InsertItemContent({ item }: Readonly<{ item: RichTextInsertItem }>) {
   );
 }
 
-const GROUP_HEADING = 'px-3 pt-2 pb-1 text-xs font-bold opacity-80';
-const GROUP_REASON = 'px-3 pb-1 text-xs';
 const MENU_WIDTH = 'w-104 max-w-[calc(100vw-1rem)]';
 
-/** The toolbar's button that opens the menu of what can be added. */
+/**
+ * The toolbar's button that opens the menu of what can be added. While the
+ * text lacks something that an item adds, the button carries a dot, and its
+ * description says so.
+ */
 export function InsertMenu({
   contents,
   look,
@@ -136,13 +126,14 @@ export function InsertMenu({
 }>) {
   const intl = useAppIntl();
   const interfaceWords = useInterfaceLanguage();
-  const groups = useInsertGroups(contents);
-  const id = useId();
+  const items = useListedItems(contents);
+  const missingId = useId();
   // Only with the field: a menu whose every item is off can still be opened,
   // since it says why.
   const { pick, finalFocus, ...menu } = useMenuOverText(fieldUnavailable);
   const label = intl.formatMessage(toolbarMessages.insert);
-  if (groups.length === 0) return null;
+  const missing = items.find((item) => item.missing !== undefined)?.missing;
+  if (items.length === 0) return null;
   return (
     <DropdownMenu {...menu}>
       <DropdownMenuTrigger
@@ -153,6 +144,12 @@ export function InsertMenu({
             look={look}
             disabled={fieldUnavailable}
             tip={{ name: label, typed: INSERT_MENU_TRIGGER }}
+            {...(missing !== undefined && {
+              'className': 'relative',
+              // The button keeps its name.
+              'aria-describedby': missingId,
+              'data-missing': '',
+            })}
           />
         }
       >
@@ -163,6 +160,14 @@ export function InsertMenu({
             <ChevronDown aria-hidden className="size-4!" />
           </>
         )}
+        {missing !== undefined && (
+          <>
+            <MissingDot className="absolute inset-e-1 top-1" />
+            <span id={missingId} hidden>
+              {missing}
+            </span>
+          </>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         {...TOOLBAR_MENU_PLACE}
@@ -170,41 +175,33 @@ export function InsertMenu({
         className={MENU_WIDTH}
         finalFocus={finalFocus}
       >
-        {groups.map(({ place, heading, reason, items }, index) => (
-          <Fragment key={place}>
-            {index > 0 && <DropdownMenuSeparator />}
-            <DropdownMenuGroup
-              aria-describedby={
-                reason === undefined ? undefined : `${id}-${place}`
-              }
-            >
-              <DropdownMenuLabel className={GROUP_HEADING}>
-                {heading}
-              </DropdownMenuLabel>
-              {reason !== undefined && (
-                <p id={`${id}-${place}`} className={GROUP_REASON}>
-                  {reason}
-                </p>
-              )}
-              {items.map((item) => (
-                <DropdownMenuItem
-                  key={item.key}
-                  disabled={item.disabled}
-                  className="gap-3 px-3"
-                  {...(item.shortcut !== undefined && {
-                    'aria-keyshortcuts': ariaShortcut(item.shortcut),
-                  })}
-                  onClick={() => pick(() => item.onSelect(null))}
-                >
-                  <InsertItemContent item={item} />
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-          </Fragment>
+        {items.map((item) => (
+          <DropdownMenuItem
+            key={item.key}
+            disabled={item.disabled}
+            className="gap-3 px-3"
+            {...(item.shortcut !== undefined && {
+              'aria-keyshortcuts': ariaShortcut(item.shortcut),
+            })}
+            onClick={() => pick(() => item.onSelect(null))}
+          >
+            <InsertItemContent item={item} />
+          </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/** The consumer's own list of values, which an item of the menu opens. */
+export function InsertList({
+  draw,
+  insert,
+}: Readonly<{
+  draw: RichTextInsertTools['list'];
+  insert: RichTextInsertState;
+}>) {
+  return draw?.(insert) ?? null;
 }
 
 const wordsOf = (text: string): string[] =>
@@ -297,16 +294,12 @@ export function TypedInsertMenu({
   const intl = useAppIntl();
   const interfaceWords = useInterfaceLanguage();
   const list = useRef<HTMLElement>(null);
-  const id = useId();
   const { editor, from, typed } = command;
-  const groups = useInsertGroups({
+  const items = useListedItems({
     ...contents,
     items: matchInsertItems(contents.items, typed),
   });
-  // In the order they are drawn, for the arrow keys.
-  const choices = groups
-    .flatMap((group) => group.items)
-    .filter((item) => !item.disabled);
+  const choices = items.filter((item) => !item.disabled);
   // What is typed next narrows the list, so its first is the best again.
   const [moved, setMoved] = useState({ typed, key: '' });
   const highlighted =
@@ -343,7 +336,7 @@ export function TypedInsertMenu({
     return () => onKeys(() => false);
   });
 
-  if (groups.length === 0) return null;
+  if (items.length === 0) return null;
   return (
     <>
       <AtCaret>
@@ -359,32 +352,24 @@ export function TypedInsertMenu({
           data-insert-suggestions=""
           className={cx(
             // Tall enough for every item where half the window is.
-            'fixed z-3000 max-h-[min(36rem,calc(50dvh-2rem))] overflow-y-auto overscroll-contain',
+            'fixed z-3000 flex max-h-[min(36rem,calc(50dvh-2rem))] flex-col',
             MENU_WIDTH,
           )}
+          // The caret stays in the text when the list's padding or its
+          // scrollbar is pressed.
+          onMouseDown={(event) => event.preventDefault()}
         >
-          {groups.map(({ place, heading, reason, items }, index) => (
-            <div
-              key={place}
-              role="group"
-              aria-labelledby={`${id}-${place}`}
-              className={cx(index > 0 && 'mt-1 border-t border-current/20')}
-            >
-              <p id={`${id}-${place}`} className={GROUP_HEADING}>
-                {heading}
-              </p>
-              {reason !== undefined && <p className={GROUP_REASON}>{reason}</p>}
-              {items.map((item) => (
-                <TypedOption
-                  key={item.key}
-                  item={item}
-                  highlighted={item === highlighted}
-                  onPick={() => pick(item)}
-                  onHighlight={() => setMoved({ typed, key: item.key })}
-                />
-              ))}
-            </div>
-          ))}
+          <MenuScrollArea>
+            {items.map((item) => (
+              <TypedOption
+                key={item.key}
+                item={item}
+                highlighted={item === highlighted}
+                onPick={() => pick(item)}
+                onHighlight={() => setMoved({ typed, key: item.key })}
+              />
+            ))}
+          </MenuScrollArea>
         </Surface>
       </AtCaret>
       {/* The keyboard is in the text, not in the list, so the item

@@ -492,6 +492,57 @@ export const Complex: Story = {
 };
 
 /**
+ * A menu with more items than there is room for scrolls inside its surface:
+ * the scrollbar is within the padding and the rounded corners, and the items
+ * fade at an edge that has more beyond it.
+ */
+export const TallerThanTheRoom: Story = {
+  render: () => (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button />}>
+        Choose a year
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-56">
+        {Array.from({ length: 60 }, (_, index) => (
+          <DropdownMenuItem key={index}>
+            {String(2026 - index)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Choose a year' }),
+    );
+    const menu = await screen.findByRole('menu');
+    const region = within(menu).getByRole('group');
+    await waitFor(() =>
+      expect(region.scrollHeight).toBeGreaterThan(region.clientHeight),
+    );
+
+    // The menu fits the window, and what scrolls fits inside the menu.
+    const outer = menu.getBoundingClientRect();
+    const inner = region.getBoundingClientRect();
+    await expect(outer.bottom).toBeLessThanOrEqual(window.innerHeight);
+    await expect(inner.top).toBeGreaterThan(outer.top);
+    await expect(inner.right).toBeLessThan(outer.right);
+    await expect(inner.bottom).toBeLessThan(outer.bottom);
+
+    // The keyboard reaches the last item, and brings it into view.
+    await userEvent.keyboard('{End}');
+    const last = within(menu).getByRole('menuitem', { name: '1967' });
+    await waitFor(() => expect(last).toHaveFocus());
+    await waitFor(() =>
+      expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        inner.bottom,
+      ),
+    );
+  },
+};
+
+/**
  * The menu in a right-to-left region. Base UI opens a nested menu on the
  * `inline-end` side, which is the left here, so the disclosure chevron has to
  * turn around with it — otherwise it points away from the submenu it opens.

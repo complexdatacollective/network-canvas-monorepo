@@ -9,6 +9,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import {
   LogicIcon,
+  type RichTextInsertState,
   type RichTextInsertTools,
   RichTextVersionField,
   type RichTextVersionsHandle,
@@ -20,6 +21,7 @@ import type { ConditionDraft } from '../../localization/conditionText.ts';
 import { inlineLogicMetaOf } from '../../localization/messageDocument.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
 import { type TakeOut, takeOutNow, takeOutOnClose } from '../takeOutOnClose.ts';
+import { attributeInsertItem } from './attributeInsertItem.tsx';
 import { AttributeMenu } from './AttributeMenu.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import {
@@ -84,10 +86,10 @@ const messages = defineMessages({
   },
 });
 
-/** What a Show field offers besides marks and emoji: the Attribute menu. */
-const SHOW_FIELD_TOOLS: RichTextInsertTools = {
-  render: (insert) => <AttributeMenu insert={insert} />,
-};
+/** The list that the Attribute item of a Show field's Insert menu opens. */
+const attributeList = (insert: RichTextInsertState) => (
+  <AttributeMenu insert={insert} />
+);
 
 /** The keys of the versions of the element that show something. */
 const versionsWithContent = (handle: RichTextVersionsHandle): string[] =>
@@ -173,6 +175,12 @@ function InlineLogicSettings({
     onClose();
   };
 
+  // What a Show field offers besides marks and emoji.
+  const showFieldTools: RichTextInsertTools = {
+    items: (insert) => [attributeInsertItem(intl, insert)],
+    list: attributeList,
+  };
+
   // The case's wording, written in its Show field.
   const showField = (key: string) => (
     <div>
@@ -186,7 +194,7 @@ function InlineLogicSettings({
         // with the case's heading as it is shown.
         aria-label={`Show: ${presentationalTextValue(headingOf(key))}`}
         placeholder={intl.formatMessage(messages.nothingShown)}
-        insertTools={SHOW_FIELD_TOOLS}
+        insertTools={showFieldTools}
       />
     </div>
   );

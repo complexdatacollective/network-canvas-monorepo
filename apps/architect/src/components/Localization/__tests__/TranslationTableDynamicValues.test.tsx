@@ -18,6 +18,7 @@ import { getProtocol } from '~/selectors/protocol';
 import { cellValue, readCellValue, translationFieldName } from '../cellNames';
 import { dynamicValuesProtocol, FIRST_NAME } from './dynamicValuesProtocol';
 import {
+  insertAttribute,
   chooseFromInsertMenu,
   pressUndo,
   isMarkedUnsaved,
@@ -110,7 +111,7 @@ describe('TranslationTable: text that shows values', () => {
       name: cellName('English'),
     });
     await waitFor(() => expect(editor).toHaveFocus());
-    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await insertAttribute(user);
     const [option] = await screen.findAllByRole('option', {
       name: /Today’s date/,
     });
@@ -175,7 +176,7 @@ describe('TranslationTable: text that shows values', () => {
       name: cellName('French'),
     });
     await waitFor(() => expect(editor).toHaveFocus());
-    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await insertAttribute(user);
     const offered = (await screen.findAllByRole('option')).map(
       (option) => option.textContent ?? '',
     );
@@ -191,7 +192,7 @@ describe('TranslationTable: text that shows values', () => {
       name: cellName('French'),
     });
     await waitFor(() => expect(editor).toHaveFocus());
-    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await insertAttribute(user);
     await user.click(await screen.findByRole('option', { name: /^Initials/ }));
     // In the text at once, with the menu of its attribute open.
     const values = await screen.findByRole('listbox', {
@@ -408,7 +409,7 @@ describe('TranslationTable: the text of a codebook definition', () => {
     await user.click(screen.getByRole('button', { name }));
     const editor = await screen.findByRole('textbox', { name });
     await waitFor(() => expect(editor).toHaveFocus());
-    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await insertAttribute(user);
     const menu = await screen.findByRole('dialog', {
       name: 'Insert an attribute',
     });
