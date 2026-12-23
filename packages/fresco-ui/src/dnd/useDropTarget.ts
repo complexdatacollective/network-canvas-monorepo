@@ -30,6 +30,13 @@ type DropTargetOptions = {
    */
   acceptsFilter?: (item: DragMetadata) => boolean;
   /**
+   * Lets a thing that a pointer drag took out of this target be put back into
+   * it. While the drag is over the target, the target shows that it will take
+   * the drop, and nothing beneath it does. The drop then cancels the drag, so
+   * `onDrop` is not called. Without this, a target ignores its own things.
+   */
+  acceptsReturns?: boolean;
+  /**
    * Human-readable name for screen reader announcements, and the drop zone's
    * accessible name. Without it, a keyboard drag announces the target by its
    * position alone.
@@ -54,6 +61,7 @@ export function useDropTarget(
     id,
     accepts,
     acceptsFilter,
+    acceptsReturns = false,
     announcedName,
     onDrop,
     dropFeedback,
@@ -189,6 +197,7 @@ export function useDropTarget(
       ...bounds,
       accepts: acceptsRef.current,
       acceptsFilter: stableAcceptsFilter,
+      acceptsReturns,
       announcedName,
     });
 
@@ -279,6 +288,7 @@ export function useDropTarget(
     updateBounds,
     announcedName,
     stableAcceptsFilter,
+    acceptsReturns,
   ]);
 
   // Handle drag enter/leave callbacks
@@ -378,6 +388,7 @@ export function useDropTarget(
         ...bounds,
         accepts: acceptsRef.current,
         acceptsFilter: stableAcceptsFilter,
+        acceptsReturns,
         announcedName,
       });
     }
@@ -388,12 +399,14 @@ export function useDropTarget(
     dropIdRef,
     announcedName,
     stableAcceptsFilter,
+    acceptsReturns,
   ]);
 
   // Memoize the return object to prevent unnecessary re-renders
   return useMemo(() => {
-    // Check if this is the source zone for the current drag item
+    // Whether the drag came from this zone, and the zone does not take it back
     const isSourceZone =
+      !acceptsReturns &&
       dragItem &&
       dropIdRef.current &&
       dragItem._sourceZone === dropIdRef.current;
@@ -413,5 +426,13 @@ export function useDropTarget(
       willAccept: isSourceZone ? false : canDrop,
       isDragging: isSourceZone ? false : isDragging,
     };
-  }, [setRef, canDrop, isDragging, isOver, dragItem, announcedName]);
+  }, [
+    setRef,
+    canDrop,
+    isDragging,
+    isOver,
+    dragItem,
+    announcedName,
+    acceptsReturns,
+  ]);
 }
