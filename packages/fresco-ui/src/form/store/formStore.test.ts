@@ -3175,3 +3175,134 @@ describe('container paths', () => {
     });
   });
 });
+
+describe('restoreFields', () => {
+  const open = (document?: Record<string, unknown>) =>
+    createFormStore(
+      document === undefined ? {} : { getInitialValues: () => document },
+    );
+  const valueOf = (store: ReturnType<typeof createFormStore>, name: string) =>
+    store.getState().getFieldState(name)?.value;
+
+  beforeEach(() => {
+    mockValidateFieldValue.mockReset();
+    mockValidateFieldValue.mockResolvedValue({
+      success: true,
+      data: undefined,
+    });
+  });
+
+  it('puts back mounted and parked values in one update that says so', () => {
+    const store = open();
+    const state = store.getState();
+    state.registerField({ name: 'shown', initialValue: 'a' });
+    state.registerField({ name: 'hidden', initialValue: 'b' });
+    state.setFieldValue('hidden', 'parked');
+    state.unregisterField('hidden');
+    const snapshot = store.getState();
+    state.setFieldValue('shown', 'changed');
+    state.setFieldValue('hidden', 'changed too');
+    const versionBefore = store.getState().formRestoreVersion;
+    const updates = vi.fn();
+    store.subscribe(updates);
+
+    state.restoreFields(snapshot);
+
+    expect(updates).toHaveBeenCalledOnce();
+    expect(store.getState().formRestoreVersion).toBe(versionBefore + 1);
+    expect(valueOf(store, 'shown')).toBe('a');
+    expect(valueOf(store, 'hidden')).toBe('parked');
+    // Parked still: it is not on screen, so it is no part of the output.
+    expect(store.getState().getFormValues()).toEqual({ shown: 'a' });
+  });
+
+  it('parks a field that has left the screen since, for it to come back to', () => {
+    const store = open();
+    const state = store.getState();
+    state.registerField({ name: 'optional', initialValue: undefined });
+    state.setFieldValue('optional', 'written');
+    const snapshot = store.getState();
+    state.clearValue('optional');
+    state.unregisterField('optional');
+
+    state.restoreFields(snapshot);
+    state.registerField({ name: 'optional', initialValue: undefined });
+
+    expect(valueOf(store, 'optional')).toBe('written');
+  });
+
+  it('starts a field shown since then on what the document had for it', () => {
+    const store = open({ later: 'now' });
+    const state = store.getState();
+    const snapshot = store.getState();
+    state.registerField({ name: 'later', initialValue: 'now' });
+    state.registerField({ name: 'own', initialValue: 'its own start' });
+    state.setFieldValue('later', 'typed');
+    state.setFieldValue('own', 'typed');
+
+    state.restoreFields(snapshot, { later: 'then' });
+
+    expect(valueOf(store, 'later')).toBe('then');
+    expect(valueOf(store, 'own')).toBe('its own start');
+    expect(selectIsFormDirty(store.getState())).toBe(false);
+  });
+
+  it('keeps the order that the fields registered in', () => {
+    const store = open();
+    const state = store.getState();
+    const snapshot = store.getState();
+    for (const name of ['one', 'two', 'three']) {
+      state.registerField({ name, initialValue: name });
+    }
+    const between = store.getState();
+    state.setFieldValue('one', 'changed');
+    state.restoreFields(between);
+    expect(Object.keys(store.getState().getFormValues())).toEqual([
+      'one',
+      'two',
+      'three',
+    ]);
+    state.restoreFields(snapshot);
+    expect(Object.keys(store.getState().getFormValues())).toEqual([
+      'one',
+      'two',
+      'three',
+    ]);
+  });
+
+  it('takes away an error about a value that it replaced, and judges a field left by then again', async () => {
+    const store = open();
+    const state = store.getState();
+    const validation = z.string().check(z.minLength(3));
+    state.registerField({ name: 'left', initialValue: '', validation });
+    state.setFieldBlurred('left');
+    const invalid = store.getState();
+    state.setFieldValue('left', 'long enough');
+    const valid = store.getState();
+    state.setFieldValue('left', 'x');
+    mockValidateFieldValue.mockResolvedValueOnce({
+      success: false,
+      error: new z.core.$ZodError([
+        { code: 'custom', path: [], message: 'Too short', input: 'x' },
+      ]),
+    } as ValidationResult);
+    await state.validateField('left');
+    expect(store.getState().getFieldErrors('left')).toEqual(['Too short']);
+
+    state.restoreFields(valid);
+    await vi.waitFor(() =>
+      expect(store.getState().getFieldErrors('left') ?? []).toEqual([]),
+    );
+
+    mockValidateFieldValue.mockResolvedValueOnce({
+      success: false,
+      error: new z.core.$ZodError([
+        { code: 'custom', path: [], message: 'Required', input: '' },
+      ]),
+    } as ValidationResult);
+    state.restoreFields(invalid);
+    await vi.waitFor(() =>
+      expect(store.getState().getFieldErrors('left')).toEqual(['Required']),
+    );
+  });
+});
