@@ -314,7 +314,10 @@ export const MixedShapes: Story = {
   },
 };
 
-/** Hovered, the swatches keep separating themselves from each other. */
+/**
+ * Hovered, the button changes colour to show that it can be pressed, and the
+ * swatches keep separating themselves from each other.
+ */
 export const ClosedHovered: Story = {
   args: { types: ['person', 'home', 'organisation'] },
   play: async ({ canvasElement }) => {
@@ -410,6 +413,7 @@ export const NotCollapsible: Story = {
   },
 };
 
+/** The open drawer shows three and a half people, and the rest by scrolling. */
 export const ManyPeople: Story = {
   args: { initiallyExpanded: true, people: 8 },
 };
