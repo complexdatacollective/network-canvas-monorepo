@@ -13,9 +13,10 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import { ContainerButtonSize } from './ContainerButtonSize';
 import { FieldUnmountPolicyProvider } from './form/FieldUnmountPolicy';
 import { FormStoreContext } from './form/store/formStoreProvider';
-import Surface, { type SurfaceDepth, useSurfaceDepth } from './layout/Surface';
+import Surface, { useSurfaceDepth } from './layout/Surface';
 import Toggle from './Toggle';
 import {
   EnclosingHeadingLevel,
@@ -52,14 +53,6 @@ type SectionBaseProps = {
    * section's heading. Without this, the title names the section.
    */
   accessibleName?: string;
-  /**
-   * The surface level to draw the section at, wherever it is mounted, for a
-   * section that must look the same in every place it is used. It decides the
-   * background and the size of the title. Without it, both follow how deeply
-   * the section is nested. The heading's level in the page outline is always
-   * taken from the heading above it.
-   */
-  depth?: SurfaceDepth;
   children?: ReactNode;
 };
 
@@ -117,13 +110,12 @@ export default function Section({
   id,
   headerAction,
   accessibleName,
-  depth,
   children,
 }: SectionProps) {
   const titleId = useId();
   const descriptionId = useId();
-  const nestedDepth = useSurfaceDepth();
-  const headingLevel = (depth ?? nestedDepth) === 0 ? 'h3' : 'h4';
+  const surfaceDepth = useSurfaceDepth();
+  const headingLevel = surfaceDepth === 0 ? 'h3' : 'h4';
   const enclosingHeadingLevel = useEnclosingHeadingLevel();
   const headingTag = sectionHeadingTag(enclosingHeadingLevel, headingLevel);
   const [open, setOpen] = useState(toggleable ? defaultOpen : true);
@@ -202,7 +194,6 @@ export default function Section({
       <Surface
         as="section"
         noContainer
-        depth={depth}
         spacing="none"
         shadow="sm"
         id={id}
@@ -215,78 +206,80 @@ export default function Section({
         aria-disabled={disabled || undefined}
         className="group w-full overflow-visible!"
       >
-        <header className="flex items-start justify-between gap-6 px-8 py-6">
-          <div className="min-w-0 group-aria-disabled:opacity-50">
-            {headerAction === undefined ? (
-              heading
-            ) : (
-              // As tall as the small icon button that a header action usually
-              // is, so the header keeps its height while an action that its
-              // host loads later is not drawn yet.
-              <div className="flex min-h-10 items-center gap-2">
-                {heading}
-                {headerAction}
-              </div>
-            )}
-            {description && (
-              <Paragraph
-                id={descriptionId}
-                emphasis="muted"
-                className="mt-2 mb-0!"
-                // A description made of elements can hold paragraphs and
-                // lists, which a <p> cannot contain.
-                render={typeof description === 'string' ? undefined : <div />}
-              >
-                {description}
-              </Paragraph>
-            )}
-          </div>
-
-          {toggleable && (
-            <Collapsible.Trigger
-              aria-busy={isChangePending || undefined}
-              aria-labelledby={titleId}
-              aria-describedby={description ? descriptionId : undefined}
-              disabled={isChangePending}
-              render={(triggerProps, state) => (
-                <Toggle
-                  {...triggerProps}
-                  checked={state.open}
-                  disabled={state.disabled || isChangePending}
-                  size="md"
-                  className="shrink-0"
-                />
+        <ContainerButtonSize size="sm">
+          <header className="flex items-start justify-between gap-6 px-8 py-6">
+            <div className="min-w-0 group-aria-disabled:opacity-50">
+              {headerAction === undefined ? (
+                heading
+              ) : (
+                // As tall as the small icon button that a header action usually
+                // is, so the header keeps its height while an action that its
+                // host loads later is not drawn yet.
+                <div className="flex min-h-10 items-center gap-2">
+                  {heading}
+                  {headerAction}
+                </div>
               )}
-            />
-          )}
-        </header>
+              {description && (
+                <Paragraph
+                  id={descriptionId}
+                  emphasis="muted"
+                  className="mt-2 mb-0!"
+                  // A description made of elements can hold paragraphs and
+                  // lists, which a <p> cannot contain.
+                  render={typeof description === 'string' ? undefined : <div />}
+                >
+                  {description}
+                </Paragraph>
+              )}
+            </div>
 
-        {/*
+            {toggleable && (
+              <Collapsible.Trigger
+                aria-busy={isChangePending || undefined}
+                aria-labelledby={titleId}
+                aria-describedby={description ? descriptionId : undefined}
+                disabled={isChangePending}
+                render={(triggerProps, state) => (
+                  <Toggle
+                    {...triggerProps}
+                    checked={state.open}
+                    disabled={state.disabled || isChangePending}
+                    size="md"
+                    className="shrink-0"
+                  />
+                )}
+              />
+            )}
+          </header>
+
+          {/*
           Clipped as it opens and closes, without being a box that scrolls:
           one that could scroll would hold what sticks inside it (a block's
           tab in a rich text) to itself rather than to the page.
         */}
-        <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-clip border-t border-current/10 opacity-100 transition-[height,opacity] duration-200 data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0">
-          {open && (
-            <FieldUnmountPolicyProvider
-              discardOnUnmountRef={discardOnUnmountRef}
-            >
-              <fieldset
-                disabled={disabled}
-                className="m-0 min-w-0 border-0 px-8 py-6 disabled:opacity-60"
+          <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-clip border-t border-current/10 opacity-100 transition-[height,opacity] duration-200 data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0">
+            {open && (
+              <FieldUnmountPolicyProvider
+                discardOnUnmountRef={discardOnUnmountRef}
               >
-                {/* The title above is the nearest heading to everything in
+                <fieldset
+                  disabled={disabled}
+                  className="m-0 min-w-0 border-0 px-8 py-6 disabled:opacity-60"
+                >
+                  {/* The title above is the nearest heading to everything in
                     here, so this is where the ladder continues from. Without
                     it a nested section counted from the dialog rather than
                     from the section it sits in, and an alert's title landed
                     beside its own section's heading instead of under it. */}
-                <EnclosingHeadingLevel level={headingTag}>
-                  {children}
-                </EnclosingHeadingLevel>
-              </fieldset>
-            </FieldUnmountPolicyProvider>
-          )}
-        </Collapsible.Panel>
+                  <EnclosingHeadingLevel level={headingTag}>
+                    {children}
+                  </EnclosingHeadingLevel>
+                </fieldset>
+              </FieldUnmountPolicyProvider>
+            )}
+          </Collapsible.Panel>
+        </ContainerButtonSize>
       </Surface>
     </Collapsible.Root>
   );

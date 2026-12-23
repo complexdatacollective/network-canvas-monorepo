@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 
+import { ContainerButtonSize } from '../../../ContainerButtonSize';
 import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
 import { exitTween, reduced, springs } from '../../../motion';
@@ -423,7 +424,7 @@ export function BlockShelf({
               margins={margins}
               escape={shelf.escape}
             >
-              {children}
+              <ContainerButtonSize size="sm">{children}</ContainerButtonSize>
             </ShelfBody>
           )}
         />

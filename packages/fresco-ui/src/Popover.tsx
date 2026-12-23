@@ -15,6 +15,7 @@ import {
   useState,
 } from 'react';
 
+import { ContainerButtonSize } from './ContainerButtonSize';
 import { useAnimationsDisabled } from './hooks/useSafeAnimate';
 import Surface, { type SurfaceVariants } from './layout/Surface';
 import { popupPresence } from './motion';
@@ -89,7 +90,7 @@ export function BaseUISharedPopoverContainer({
         shadow={shadow}
         className={cx('max-w-(--available-width)', className)}
       >
-        {children}
+        <ContainerButtonSize size="sm">{children}</ContainerButtonSize>
       </Surface>
       {/* After the surface, so the arrow paints over its border. */}
       {arrow}

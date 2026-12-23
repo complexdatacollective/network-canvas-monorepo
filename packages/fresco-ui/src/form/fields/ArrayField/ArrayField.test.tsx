@@ -271,6 +271,41 @@ describe('ArrayField', () => {
     );
   });
 
+  it('draws the rows of a compact list on the same surface as any other list', () => {
+    const surfaceOf = (density: 'default' | 'compact') => {
+      const { unmount } = renderField({
+        density,
+        value: [{ id: 'a', label: 'Alpha' }],
+      });
+      const row = screen.getByTestId('item-Alpha').closest('li');
+      const background = row?.className.match(/bg-surface\S*/)?.[0];
+      unmount();
+      return background;
+    };
+
+    expect(surfaceOf('default')).toBe('bg-surface-accent');
+    expect(surfaceOf('compact')).toBe('bg-surface-accent');
+  });
+
+  it('draws the rows of a list inside an accent row one level deeper than the row', () => {
+    render(
+      <Surface series="accent">
+        <ArrayField<Item>
+          density="compact"
+          value={[{ id: 'a', label: 'Alpha' }]}
+          onChange={vi.fn()}
+          getId={(item) => item.id}
+          itemComponent={TestItem}
+        />
+      </Surface>,
+      { wrapper: DialogProvider },
+    );
+
+    expect(screen.getByTestId('item-Alpha').closest('li')).toHaveClass(
+      'bg-surface-accent-1',
+    );
+  });
+
   it('keeps draft additions out of onChange until they are saved', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

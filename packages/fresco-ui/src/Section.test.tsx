@@ -434,30 +434,6 @@ describe('Section', () => {
     expect(nestedHeading).toHaveClass('text-lg');
   });
 
-  it('draws the same surface and title at a fixed depth, wherever it is mounted', () => {
-    render(
-      <>
-        <Section title="Alone" depth={1} />
-        <Section title="Parent section">
-          <Section title="Middle section">
-            <Section title="Nested" depth={1} />
-          </Section>
-        </Section>
-      </>,
-    );
-
-    const alone = screen.getByRole('region', { name: 'Alone' });
-    const nested = screen.getByRole('region', { name: 'Nested' });
-    expect(alone).toHaveClass('bg-surface-1');
-    expect(nested.className).toBe(alone.className);
-    // The size of the title is fixed with the surface; its level in the
-    // outline still comes from the heading above it.
-    expect(within(alone).getByRole('heading')).toHaveClass('text-lg');
-    expect(
-      within(nested).getByRole('heading', { name: 'Nested', level: 5 }),
-    ).toHaveClass('text-lg');
-  });
-
   /**
    * A section's level is only correct relative to the heading above it, and
    * inside a dialog that heading is the dialog's own `h2` title.

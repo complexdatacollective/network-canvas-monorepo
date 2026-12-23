@@ -23,6 +23,7 @@
     "./Badge": "./src/Badge.tsx",
     "./Button": "./src/Button.tsx",
     "./CloseButton": "./src/CloseButton.tsx",
+    "./ContainerButtonSize": "./src/ContainerButtonSize.tsx",
     "./DataTable/ColumnHeader": "./src/DataTable/ColumnHeader.tsx",
     "./DataTable/DataTable": "./src/DataTable/DataTable.tsx",
     "./DataTable/DataTableFacetedFilter": "./src/DataTable/DataTableFacetedFilter.tsx",
@@ -268,6 +269,10 @@
       "./CloseButton": {
         "types": "./dist/CloseButton.d.ts",
         "default": "./dist/CloseButton.js"
+      },
+      "./ContainerButtonSize": {
+        "types": "./dist/ContainerButtonSize.d.ts",
+        "default": "./dist/ContainerButtonSize.js"
       },
       "./DataTable/ColumnHeader": {
         "types": "./dist/DataTable/ColumnHeader.d.ts",

@@ -34,12 +34,13 @@ import {
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 
 import { MotionButton } from '../../../Button';
+import { ContainerButtonSize } from '../../../ContainerButtonSize';
 import useDialog from '../../../dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '../../../dnd/useAccessibilityAnnouncements';
 import { useKeyboardReorder } from '../../../dnd/useKeyboardReorder';
 import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
 import useTokenRadius from '../../../hooks/useTokenRadius';
-import Surface from '../../../layout/Surface';
+import Surface, { useSurfaceSeries } from '../../../layout/Surface';
 import {
   controlVariants,
   groupSpacingVariants,
@@ -403,8 +404,8 @@ type ArrayFieldCustomProps<T extends Record<string, unknown>> = {
   /**
    * How much room the list takes. `'compact'` is for a short list inside
    * other settings, such as the options of an attribute or a popover: the
-   * list has no frame, each row is a single line on a neutral surface with
-   * little padding and no shadow. The add button is the same as in any other
+   * list has no frame, each row is a single line with little padding
+   * and no shadow. The add button is the same as in any other
    * list. Its drag handles are 24 px wide, because the rows sit too close for
    * the spacing exception described at `ArrayFieldDragHandle`.
    *
@@ -548,7 +549,7 @@ const dragHandleVariants = cva({
 });
 
 const compactDragHandleClasses =
-  'inline-flex h-8 w-6 shrink-0 items-center justify-center';
+  'inline-flex h-8 w-6 shrink-0 items-center justify-center focus:outline-current';
 
 /**
  * Pointer drag handle with an arrow-key equivalent, for any reorderable list.
@@ -694,6 +695,7 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
 ) {
   const dragControls = useDragControls();
   const density = useContext(ArrayFieldDensityContext);
+  const isOnAccent = useSurfaceSeries() === 'accent';
   // A row morphs into the dialog that edits it through its `layoutId`. Motion
   // mixes the two ends' radii and leaves the row with the result, so the row
   // must hold its `rounded-*` value as a number as well, or the morph runs
@@ -751,11 +753,11 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
     <Surface
       as={Reorder.Item}
       noContainer
-      // A compact row is one step above the surface behind the list, in
-      // that surface's own colours.
-      {...(density === 'compact'
-        ? ({ spacing: 'none', shadow: 'none' } as const)
-        : ({ series: 'accent' } as const))}
+      // Naming the series starts it again from its first level, which would
+      // draw the row in the colour of an accent row that the list is in.
+      {...(!isOnAccent && ({ series: 'accent' } as const))}
+      {...(density === 'compact' &&
+        ({ spacing: 'none', shadow: 'none' } as const))}
       ref={itemRefs}
       data-item-id={itemId}
       style={{ borderRadius: itemRadius }}
@@ -1321,7 +1323,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
     ...safeAriaProps
   } = ariaProps;
 
-  return (
+  const list = (
     <ArrayFieldDensityContext.Provider value={density}>
       <LayoutGroup id={id} inherit={false}>
         {/* `min-w-0`, never a fixed floor. The 24rem `min-w-sm` this carried
@@ -1474,5 +1476,11 @@ export default function ArrayField<T extends Record<string, unknown>>({
         </motion.div>
       </LayoutGroup>
     </ArrayFieldDensityContext.Provider>
+  );
+  // A compact list's rows are one small button high wherever it is drawn.
+  return density === 'compact' ? (
+    <ContainerButtonSize size="sm">{list}</ContainerButtonSize>
+  ) : (
+    list
   );
 }

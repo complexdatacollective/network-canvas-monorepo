@@ -3,6 +3,7 @@
 import * as React from 'react';
 
 import { Button, type ButtonProps } from './Button';
+import { useDefaultButtonSize } from './ContainerButtonSize';
 import { Popover, PopoverContent, PopoverTrigger } from './Popover';
 import { cx } from './utils/cva';
 
@@ -155,13 +156,15 @@ const SplitButton = React.forwardRef<HTMLButtonElement, SplitButtonProps>(
       open,
       popover,
       segment,
-      size = 'md',
+      size: sizeProp,
       type = 'button',
       variant,
       ...buttonProps
     },
     ref,
   ) => {
+    const defaultSize = useDefaultButtonSize();
+    const size = sizeProp ?? defaultSize;
     const generatedSegmentId = React.useId();
     const popoverContentProps = getPopoverContentProps(popover);
     const {

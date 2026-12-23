@@ -53,8 +53,8 @@ const surfaceOwnVariants = cva({
   // avoid clashing with the `elevation-*` Tailwind plugin utilities.
   base: 'publish-colors relative min-h-0 overflow-clip rounded',
   variants: {
-    // `depth` is derived from nesting by the Surface component unless its
-    // own `depth` prop fixes it; there is deliberately no default so that
+    // `depth` is derived from nesting by the Surface component and is not
+    // part of its public props; there is deliberately no default so that
     // class-level consumers (which only ever use `floating`) don't pick up
     // a surface background by accident.
     depth: {
@@ -151,10 +151,7 @@ export const surfaceVariants = cva({
 
 const MAX_SURFACE_DEPTH = 4;
 
-/** A level of the surface colour scale. */
-export type SurfaceDepth = 0 | 1 | 2 | 3 | 4;
-
-const clampDepth = (depth: number): SurfaceDepth => {
+const clampDepth = (depth: number): 0 | 1 | 2 | 3 | 4 => {
   if (depth <= 0) return 0;
   if (depth === 1) return 1;
   if (depth === 2) return 2;
@@ -220,13 +217,6 @@ export type SurfaceVariants = Omit<
 type SurfaceProps<T extends ElementType = 'div'> = {
   as?: T;
   noContainer?: boolean;
-  /**
-   * The level to draw this surface at, wherever it is mounted, for one that
-   * must look the same in every place it is used. The surfaces inside it
-   * count from this level. Without it, the level comes from nesting. A
-   * `floating` surface has no level, so it ignores this.
-   */
-  depth?: SurfaceDepth;
 } & SurfaceVariants &
   ResponsiveContainerProps &
   Omit<
@@ -235,7 +225,6 @@ type SurfaceProps<T extends ElementType = 'div'> = {
     | keyof ResponsiveContainerProps
     | 'as'
     | 'noContainer'
-    | 'depth'
   >;
 
 /**
@@ -247,8 +236,7 @@ type SurfaceProps<T extends ElementType = 'div'> = {
  * The visual level is derived from nesting: each Surface renders one step
  * above the Surface it is mounted inside (via context, so portals keep their
  * component-tree position). A named `series` starts a new color ladder at
- * depth 0; descendants inherit that series. `depth` fixes the level instead,
- * and descendants count from it. Depths beyond the token scale
+ * depth 0; descendants inherit that series. Depths beyond the token scale
  * clamp to the deepest token and warn in development. `floating` applies the
  * popover treatment regardless of depth and restarts the default ladder for
  * its children.
@@ -272,7 +260,6 @@ const SurfaceComponent = forwardRef<HTMLDivElement, SurfaceProps>(
       maxWidth,
       baseSize,
       noContainer = false,
-      depth: fixedDepth,
       ...rest
     },
     ref,
@@ -284,8 +271,7 @@ const SurfaceComponent = forwardRef<HTMLDivElement, SurfaceProps>(
     // Naming a series starts that color ladder rather than carrying a depth
     // from a different visual family into it. This also lets a nested
     // `series="default"` explicitly return to the default ladder.
-    const derivedDepth = series !== undefined ? 0 : parentSurface.depth;
-    const depth = floating ? 0 : (fixedDepth ?? derivedDepth);
+    const depth = floating || series !== undefined ? 0 : parentSurface.depth;
     const renderedDepth = floating ? 0 : clampDepth(depth);
     const accentReset =
       resolvedSeries === 'default' && parentSurface.series === 'accent';

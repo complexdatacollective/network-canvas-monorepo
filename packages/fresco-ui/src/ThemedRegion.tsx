@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { ButtonSizeByContainer } from './ContainerButtonSize';
 import { PortalContainerProvider } from './PortalContainer';
 import { cx } from './utils/cva';
 
@@ -37,7 +38,14 @@ export function ThemedRegion({
   // (color-scheme: dark) for native UI like form controls and scrollbars;
   // studio is a light/dark pair and declares `color-scheme` per mode itself.
   const themeClasses = cx('theme-base', theme === 'interview' && 'scheme-dark');
-  const body = <PortalContainerProvider>{children}</PortalContainerProvider>;
+  const themed =
+    theme === 'interview' ? (
+      // What an interview draws looks the same in every app that shows it.
+      <ButtonSizeByContainer enabled={false}>{children}</ButtonSizeByContainer>
+    ) : (
+      children
+    );
+  const body = <PortalContainerProvider>{themed}</PortalContainerProvider>;
 
   if (render && isValidElement<HTMLAttributes<HTMLElement>>(render)) {
     return cloneElement(

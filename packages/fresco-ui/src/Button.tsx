@@ -4,6 +4,7 @@ import { Slot, Slottable } from '@radix-ui/react-slot';
 import { motion } from 'motion/react';
 import * as React from 'react';
 
+import { useDefaultButtonSize } from './ContainerButtonSize';
 import { Skeleton } from './Skeleton';
 import {
   controlVariants,
@@ -338,10 +339,11 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const isLinkVariant = variant === 'link';
+    const defaultSize = useDefaultButtonSize();
     const classes = buttonVariants({
       variant,
       color,
-      size,
+      size: size ?? defaultSize,
       iconPosition,
       // Either source counts. `selected={false}` on a control that is also an
       // open disclosure describes the prop's own concern, not the ARIA one.
@@ -447,7 +449,7 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
     {
       icon,
       className,
-      size = 'md',
+      size,
       variant,
       color,
       selected,
@@ -456,13 +458,14 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
     },
     ref,
   ) => {
+    const defaultSize = useDefaultButtonSize();
     return (
       <button
         ref={ref}
         type={type}
         className={cx(
           iconButtonVariants({
-            size,
+            size: size ?? defaultSize,
             variant,
             color,
             selected: selected || hasAriaSelectedState(props),
@@ -479,11 +482,12 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
 IconButton.displayName = 'IconButton';
 
 const ButtonSkeleton = (props: ButtonProps) => {
+  const defaultSize = useDefaultButtonSize();
   const classes = cx(
     buttonVariants({
       variant: props.variant,
       color: props.color,
-      size: props.size,
+      size: props.size ?? defaultSize,
       textStyle: props.textStyle,
     }),
     props.className,
