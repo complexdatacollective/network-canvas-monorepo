@@ -18,9 +18,12 @@ import { EnclosingHeadingLevel } from '../../../typography/EnclosingHeadingLevel
 import Field from '../../Field/Field';
 import Form from '../../Form';
 import SubmitButton from '../../SubmitButton';
-import type { RichTextInsertState } from '../richText/insertTools';
-import RichTextEditorField, { ToolbarButton } from '../RichTextEditor';
-import { openToolbarMenu } from './toolbarMenus';
+import type {
+  RichTextInsertAbility,
+  RichTextInsertItem,
+} from '../richText/insertTools';
+import RichTextEditorField from '../RichTextEditor';
+import { chooseInsertItem, openToolbarMenu } from './toolbarMenus';
 
 const documentWithText = {
   type: 'doc',
@@ -1143,13 +1146,18 @@ describe('undo and redo of values and versions', () => {
    * A host like Architect's: the placeholders it offers come back in another
    * order once a value is bound, as inserting one binds it.
    */
-  function insertName({ commands }: RichTextInsertState) {
-    return (
-      <ToolbarButton onClick={() => commands.insertContent(NAME_TOKEN)}>
-        Insert Name
-      </ToolbarButton>
-    );
-  }
+  const nameItem = ({
+    commands,
+  }: RichTextInsertAbility): readonly RichTextInsertItem[] => [
+    {
+      key: 'name',
+      place: 'sentence',
+      icon: null,
+      label: 'Name',
+      disabled: false,
+      onSelect: () => commands.insertContent(NAME_TOKEN),
+    },
+  ];
   function ReorderingHost({ initial }: { initial: JSONContent }) {
     const [value, setValue] = useState<JSONContent | undefined>(initial);
     const [bound, setBound] = useState(false);
@@ -1165,7 +1173,7 @@ describe('undo and redo of values and versions', () => {
         inlineValues={inlineValuesFor(
           bound ? { age: labels.age, name: labels.name } : labels,
         )}
-        insertTools={{ render: insertName }}
+        insertTools={{ items: nameItem }}
         changeMode="input"
         value={value}
         onChange={(next) => {
@@ -1182,7 +1190,7 @@ describe('undo and redo of values and versions', () => {
     const editor = await screen.findByRole('textbox', { name: 'Greeting' });
 
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Insert Name' }));
+    await chooseInsertItem(user, /^Name/);
     await waitFor(() =>
       expect(editor.querySelector('[data-inline-value="name"]')).not.toBeNull(),
     );

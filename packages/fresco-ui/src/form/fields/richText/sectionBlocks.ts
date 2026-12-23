@@ -366,8 +366,7 @@ const insertFieldKeyShortcut = (): string => `${modKeyName()}+Shift+F`;
 /**
  * Whether a field can go in at the selection of `state`: where Mod-Shift-F
  * puts one in (`fieldBlockInsertion`, which asks the same of the field it
- * makes). Not in a document without fields, and not with the caret in a
- * field's question or hint, or in a list.
+ * makes). Not in a document without fields, and not with the caret in a list.
  */
 const fieldFitsAt = (state: EditorState): boolean => {
   const field = state.schema.nodes.fieldBlock?.createAndFill();

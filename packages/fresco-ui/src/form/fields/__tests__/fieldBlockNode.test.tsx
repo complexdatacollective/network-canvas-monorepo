@@ -1048,7 +1048,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
   const offersRule = (user: UserEvent) =>
     menuOffers(user, 'Insert', /^Horizontal line/);
 
-  it('offers only bold and italic in a question or hint, and every control in a paragraph', async () => {
+  it('offers no control that changes a line in a question or hint, and every control in a paragraph', async () => {
     const user = userEvent.setup();
     const view = renderForm();
     const editor = await view.editor();
@@ -1058,7 +1058,8 @@ describe('the toolbar and keys in a field’s question and hint', () => {
       for (const name of BLOCK_CONTROLS) {
         expect(control(name)).toHaveAttribute('aria-disabled', 'true');
       }
-      expect(await offersRule(user)).toBe(false);
+      // A rule goes below the field.
+      expect(await offersRule(user)).toBe(true);
       expect(control('Bold')).not.toHaveAttribute('aria-disabled', 'true');
       expect(control('Italic')).not.toHaveAttribute('aria-disabled', 'true');
     }

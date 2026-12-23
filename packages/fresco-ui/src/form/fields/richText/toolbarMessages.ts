@@ -108,11 +108,11 @@ export const toolbarMessages = defineMessages({
     description:
       'Reason in the tooltip of the link button while it is off. {place} is where the caret is: the question of a form field, its hint, or anywhere else.',
   },
-  ownLineNotHere: {
-    id: 'frescoUi.richTextEditor.ownLineNotHere',
+  insertNotHere: {
+    id: 'frescoUi.richTextEditor.insertNotHere',
     defaultMessage:
-      '{place, select, question {These cannot be added to a question. Move the caret outside the field first.} hint {These cannot be added to a hint. Move the caret outside the field first.} list {These cannot be added to a list. Move the caret outside the list first.} lines {These cannot be added while more than one line is selected.} other {These cannot be added at the current position in the text.}}',
+      '{place, select, list {This cannot be added to a list.} lines {This cannot be added while more than one line is selected.} other {This cannot be added at the current position in the text.}}',
     description:
-      'Shown in the rich text editor’s Insert menu under the heading “On a line of its own”, when none of the items under it (such as a field, a horizontal line or an image) can be added where the caret is. {place} is where the caret is: the question of a form field, its hint, a list, a selection of more than one line, or anywhere else.',
+      'Shown under the name of an item in the rich text editor’s Insert menu (such as a field, a horizontal line or an image) while the item is off, in place of what the item does. {place} is where the caret is: a list, a selection of more than one line, or anywhere else.',
   },
 });

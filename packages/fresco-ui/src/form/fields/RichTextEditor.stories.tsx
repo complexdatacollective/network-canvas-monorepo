@@ -2,7 +2,7 @@ import { Autocomplete } from '@base-ui/react/autocomplete';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { JSONContent } from '@tiptap/react';
 import { Braces, Split, Trash2 } from 'lucide-react';
-import { type ComponentProps, useRef, useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { action } from 'storybook/actions';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { z } from 'zod/mini';
@@ -29,7 +29,6 @@ import RichTextEditorField, {
   type RichTextInlineValueSlots,
   type RichTextVersionsHandle,
   RichTextVersionField,
-  ToolbarButton,
 } from './RichTextEditor';
 
 const meta: Meta<typeof RichTextEditorField> = {
@@ -1054,60 +1053,48 @@ function ValueList({ onPick }: { onPick: (value: OfferedValue) => void }) {
 }
 
 /**
- * A consumer's insert tools: a toolbar button that opens a searchable list
- * of values, which also opens where `{` is typed. A pick goes in through
- * `insert.commands.insertContent`, in place of the brace.
+ * A consumer's list of values, open where `{` was typed or under the Insert
+ * button. A pick goes in through `insert.commands.insertContent`, in place of
+ * the brace.
  */
 function ValueMenu({ insert }: { insert: RichTextInsertState }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const { trigger, commands } = insert;
-  const open = menuOpen || trigger !== null;
-  const close = () => {
-    setMenuOpen(false);
-    trigger?.dismiss();
-  };
-  const pick = (item: OfferedValue) => {
-    setMenuOpen(false);
-    commands.insertContent(item.content);
-  };
+  const { list, commands } = insert;
   return (
-    <>
-      <ToolbarButton
-        ref={button}
-        look={insert.look}
-        tip={{ name: 'Value', typed: '{' }}
-        disabled={!insert.canInsertInline}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setMenuOpen((was) => !was)}
+    <Popover
+      open={list !== null}
+      onOpenChange={(open) => {
+        if (!open) list?.dismiss();
+      }}
+    >
+      <PopoverContent
+        anchor={list?.anchor}
+        side="bottom"
+        align="start"
+        spacing="xs"
+        aria-label={INSERT_LABEL}
+        finalFocus={commands.returnFocus}
       >
-        <Braces aria-hidden />
-        {insert.look === 'labelled' && 'Value'}
-      </ToolbarButton>
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          if (!next) close();
-        }}
-      >
-        <PopoverContent
-          anchor={trigger?.anchor ?? button}
-          side="bottom"
-          align="start"
-          spacing="xs"
-          aria-label={INSERT_LABEL}
-          finalFocus={commands.returnFocus}
-        >
-          <ValueList onPick={pick} />
-        </PopoverContent>
-      </Popover>
-    </>
+        <ValueList onPick={(item) => commands.insertContent(item.content)} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
+/** The item of the Insert menu that opens the list, and the list. */
 const valueMenu: RichTextInsertTools = {
-  render: (insert: RichTextInsertState) => <ValueMenu insert={insert} />,
+  items: ({ canInsertInline, openList }) => [
+    {
+      key: 'value',
+      place: 'sentence',
+      icon: <Braces aria-hidden />,
+      label: 'Value',
+      description: 'Shows an answer that the participant gave.',
+      typed: '{',
+      disabled: !canInsertInline,
+      onSelect: openList,
+    },
+  ],
+  list: (insert: RichTextInsertState) => <ValueMenu insert={insert} />,
 };
 
 function EditorWithValue({ initial }: { initial: JSONContent | undefined }) {
@@ -1175,9 +1162,9 @@ const typeIntoTheValueMenu = async (canvasElement: HTMLElement) => {
 };
 
 /**
- * Typing `{` (`INSERT_TRIGGER`) tells the insert tools where it was typed
- * (`insert.trigger`), and these open their menu there. Choosing an item replaces
- * the brace; Escape closes the menu and keeps it as text (`trigger.dismiss`).
+ * Typing `{` (`INSERT_TRIGGER`) opens the insert tools' list where it was
+ * typed (`insert.list`). Choosing an item replaces the brace; Escape closes
+ * the list and keeps the brace as text (`insert.list.dismiss`).
  * Either way the caret comes back where it was. Pasting a placeholder written
  * as text, such as `{age}`, makes the placeholder.
  */
@@ -1728,10 +1715,9 @@ const IF_ELSE = [
 
 /**
  * A consumer's Logic item of the Insert menu: wraps the line, or what is
- * selected, in logic. It adds no button of its own to the toolbar.
+ * selected, in logic.
  */
 const logicTool: RichTextInsertTools = {
-  render: () => null,
   items: ({ commands, canInsertVersions }) => [
     {
       key: 'logic',
@@ -1752,19 +1738,18 @@ const logicTool: RichTextInsertTools = {
   ],
 };
 
-/** The Show fields' Attribute button: puts in the Age value. */
+/** The Show fields' Attribute item: puts in the Age value. */
 const attributeTool: RichTextInsertTools = {
-  render: ({ commands, canInsertInline, look }: RichTextInsertState) => (
-    <ToolbarButton
-      look={look}
-      tip={{ name: 'Attribute' }}
-      disabled={!canInsertInline}
-      onClick={() => commands.insertInlineValue('age')}
-    >
-      <Braces aria-hidden />
-      {look === 'labelled' && 'Attribute'}
-    </ToolbarButton>
-  ),
+  items: ({ commands, canInsertInline }) => [
+    {
+      key: 'attribute',
+      place: 'sentence',
+      icon: <Braces aria-hidden />,
+      label: 'Attribute',
+      disabled: !canInsertInline,
+      onSelect: () => commands.insertInlineValue('age'),
+    },
+  ],
 };
 
 type OpenedLogic = Readonly<{
@@ -1871,8 +1856,9 @@ function InlineLogicEditor({ initial }: { initial: JSONContent }) {
  * as a pill that shows them ("Are you / Is this person"); clicking it, or
  * Enter or Space while it is selected, asks the consumer to open its
  * settings, where each version is written in a single-line Show field
- * (`RichTextVersionField`) with Bold, Italic, the consumer's own buttons and
- * an Insert menu of emoji. The Show fields' edits are the line's: one history undoes both.
+ * (`RichTextVersionField`) with Bold, Italic and an Insert menu of the
+ * consumer's own items and emoji. The Show fields' edits are the line's: one
+ * history undoes both.
  * The Logic item of the Insert menu here puts it in with
  * `commands.insertVersions`, wrapping the line into the first version.
  *
@@ -1881,7 +1867,6 @@ function InlineLogicEditor({ initial }: { initial: JSONContent }) {
  *   singleLine
  *   versions={{ onActivate: (meta, element, position, handle) => open(...) }}
  *   insertTools={{
- *     render: () => null,
  *     items: ({ commands }) => [
  *       { key: 'logic', place: 'sentence', icon, label: 'Logic', disabled: false,
  *         onSelect: () => commands.insertVersions({ meta, versions, wrapSelection: true }) },
@@ -1922,15 +1907,14 @@ export const InlineLogic: Story = {
     });
     await expect(pill).toHaveAttribute('aria-haspopup', 'dialog');
 
-    // A Show field has Bold, Italic, the consumer's Attribute button and the
-    // Insert menu.
+    // A Show field has Bold, Italic and the Insert menu.
     const otherShow = within(settings).getByRole('textbox', {
       name: 'Show: Otherwise',
     });
     const otherField = otherShow.closest<HTMLElement>('[data-version-field]');
     if (otherField === null) throw new Error('No Show field');
     const toolbar = within(within(otherField).getByRole('toolbar'));
-    for (const name of ['Bold', 'Italic', 'Attribute', 'Insert']) {
+    for (const name of ['Bold', 'Italic', 'Insert']) {
       await expect(toolbar.getByRole('button', { name })).toBeVisible();
     }
 
@@ -1945,14 +1929,14 @@ export const InlineLogic: Story = {
 
     // Undone from the Show field, in the field's one history.
     await new Promise((resolve) => setTimeout(resolve, 600));
-    await userEvent.click(toolbar.getByRole('button', { name: 'Attribute' }));
+    await chooseInsertItem(otherField, /^Attribute/);
     await waitFor(() =>
       expect(otherShow.querySelector('[data-inline-value="age"]')).not.toBe(
         null,
       ),
     );
-    // The keys go to whatever has the keyboard, which the button that was
-    // pressed keeps until the field takes it back.
+    // The keys go to whatever has the keyboard, which the menu keeps until
+    // the field takes it back.
     await waitFor(() => expect(otherShow).toHaveFocus());
     await userEvent.keyboard(withMod('z'));
     await waitFor(() =>
@@ -2846,16 +2830,30 @@ export const InlineValueWithSlotsKeepsTheLineInOneLineFields: StoryObj<
   },
 };
 
-/**
- * What a page editor adds to the toolbar: the Attribute button, and the Logic
- * item of the Insert menu.
- */
+/** What a page editor adds to the Insert menu. */
 const pageTools: RichTextInsertTools = {
-  ...attributeTool,
-  items: logicTool.items,
+  ...valueMenu,
+  items: (insert) => [...valueMenu.items(insert), ...logicTool.items(insert)],
 };
 
-function EditorWithInsertMenu() {
+/** The same, while the text lacks a value that it must show. */
+const pageToolsMissingAValue: RichTextInsertTools = {
+  ...pageTools,
+  items: (insert) =>
+    pageTools
+      .items(insert)
+      .map((item) =>
+        item.key === 'value' ? { ...item, missing: MISSING_VALUE } : item,
+      ),
+};
+
+const MISSING_VALUE = 'This text must show the participant’s name.';
+
+function EditorWithInsertMenu({
+  insertTools = pageTools,
+}: {
+  insertTools?: RichTextInsertTools;
+}) {
   return (
     <PageContentField
       id="insert-menu"
@@ -2864,16 +2862,16 @@ function EditorWithInsertMenu() {
       inlineValues={offeredValues}
       versions={{ onActivate: () => undefined }}
       assetBlocks={storyAssetBlocks}
-      insertTools={pageTools}
+      insertTools={insertTools}
       initial={{ type: 'doc', content: [{ type: 'paragraph' }] }}
     />
   );
 }
 
 /**
- * The toolbar's Insert menu lists everything that can be added to the text,
- * by where it goes: among the words of the sentence, or on a line of its own
- * below the caret's line.
+ * The toolbar's Insert menu lists everything that can be added to the text:
+ * first what goes among the words of the sentence, then what goes on a line
+ * of its own below the caret's line.
  */
 export const InsertMenu: Story = {
   render: () => <EditorWithInsertMenu />,
@@ -2884,18 +2882,11 @@ export const InsertMenu: Story = {
       await canvas.findByRole('button', { name: 'Insert' }),
     );
     const menu = within(await body.findByRole('menu'));
-    const sentence = within(
-      menu.getByRole('group', { name: 'In the sentence' }),
-    );
-    await expect(
-      sentence.getByRole('menuitem', { name: /^Logic/ }),
-    ).toBeInTheDocument();
-    const ownLine = within(
-      menu.getByRole('group', { name: 'On a line of its own' }),
-    );
-    await expect(
-      ownLine.getByRole('menuitem', { name: /^Horizontal line/ }),
-    ).toBeInTheDocument();
+    const [first] = menu.getAllByRole('menuitem');
+    await expect(first).toHaveTextContent(/^Value/);
+    for (const name of [/^Logic/, /^Horizontal line/]) {
+      await expect(menu.getByRole('menuitem', { name })).toBeInTheDocument();
+    }
   },
 };
 
@@ -2919,6 +2910,47 @@ export const InsertMenuFromSlash: Story = {
     await userEvent.keyboard('{Enter}');
     await within(editor).findByRole('separator');
     await expect(editor).not.toHaveTextContent('/hor');
+  },
+};
+
+/**
+ * An item of the consumer's can open a list of its own. It opens under the
+ * Insert button, and what is chosen goes in where the caret was.
+ */
+export const InsertMenuOpensAList: Story = {
+  render: () => <EditorWithInsertMenu />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const editor = await canvas.findByRole('textbox', { name: 'Page content' });
+    await userEvent.click(editor);
+    await chooseInsertItem(canvasElement, /^Value/);
+    await body.findByRole('dialog', { name: INSERT_LABEL });
+    await searchHasFocus(body);
+    await userEvent.keyboard('age{Enter}');
+    await waitFor(() =>
+      expect(editor.querySelector('[data-inline-value="age"]')).not.toBeNull(),
+    );
+    await waitFor(() => expect(editor).toHaveFocus());
+  },
+};
+
+/**
+ * While the text lacks something that an item adds (`missing`), the Insert
+ * button and the item each have a dot, and the item says what is missing.
+ */
+export const InsertMenuMissingAValue: Story = {
+  render: () => <EditorWithInsertMenu insertTools={pageToolsMissingAValue} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const button = await canvas.findByRole('button', { name: 'Insert' });
+    await expect(button).toHaveAccessibleDescription(MISSING_VALUE);
+    await userEvent.click(button);
+    const menu = within(await body.findByRole('menu'));
+    await expect(
+      menu.getByRole('menuitem', { name: /^Value/ }),
+    ).toHaveTextContent(MISSING_VALUE);
   },
 };
 

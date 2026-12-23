@@ -36,7 +36,6 @@ import RichTextEditorField, {
   type RichTextLogicBlocks,
   type RichTextLogicBlockViewProps,
   type RichTextLogicBranchLabelProps,
-  ToolbarButton,
   useBlockSettingsOpen,
 } from './RichTextEditor';
 
@@ -296,62 +295,72 @@ const ifElse = (option = 'If … else') => ({
 
 let createdFields = 0;
 
-/** The Attribute button, which a form editor adds to the toolbar. */
-function StoryInsertTools({
+/** A form editor's list of attributes, which the Attribute item opens. */
+function StoryAttributeList({
   insert,
 }: Readonly<{ insert: RichTextInsertState }>) {
-  const { commands } = insert;
+  const { list, commands } = insert;
   return (
-    <>
-      <ToolbarButton
-        look={insert.look}
-        tip={{ name: 'Attribute', typed: '{' }}
-        disabled={!insert.canInsertInline}
-        onClick={() => commands.insertInlineValue('name')}
+    <Popover
+      open={list !== null}
+      onOpenChange={(open) => {
+        if (!open) list?.dismiss();
+      }}
+    >
+      <PopoverContent
+        anchor={list?.anchor}
+        side="bottom"
+        align="start"
+        aria-label="Insert an attribute"
+        spacing="xs"
+        finalFocus={commands.returnFocus}
       >
-        <Braces aria-hidden />
-        {insert.look === 'labelled' && 'Attribute'}
-      </ToolbarButton>
-      {/* Opened by typing `{` at the caret: a value replaces it. */}
-      <Popover
-        open={insert.trigger !== null}
-        onOpenChange={(open) => {
-          if (!open) insert.trigger?.dismiss();
-        }}
-      >
-        <PopoverContent
-          anchor={insert.trigger?.anchor}
-          aria-label="Insert an attribute"
-          spacing="xs"
-        >
-          <div className="flex flex-col">
-            {Object.entries(LABELS).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className="rounded-sm px-2 py-1 text-start hover:bg-current/10"
-                onClick={() => commands.insertInlineValue(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </PopoverContent>
-      </Popover>
-    </>
+        <div className="flex flex-col">
+          {Object.entries(LABELS).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className="rounded-sm px-2 py-1 text-start hover:bg-current/10"
+              onClick={() => commands.insertInlineValue(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
+const attributeList = (insert: RichTextInsertState) => (
+  <StoryAttributeList insert={insert} />
+);
+
 /**
- * A form editor's toolbar tools: the Attribute button, and the Field and
- * Logic block items of the Insert menu.
+ * What a form editor adds to the Insert menu: Attribute, Field and Logic
+ * block.
  */
 const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
-  render: function renderInsertTools(insert: RichTextInsertState) {
-    return <StoryInsertTools insert={insert} />;
-  },
-  items: ({ commands, canInsertFieldBlocks, canInsertLogicBlocks }) => {
-    const items: RichTextInsertItem[] = [];
+  list: attributeList,
+  items: ({
+    commands,
+    canInsertInline,
+    canInsertFieldBlocks,
+    canInsertLogicBlocks,
+    openList,
+  }) => {
+    const items: RichTextInsertItem[] = [
+      {
+        key: 'attribute',
+        place: 'sentence',
+        icon: <Braces aria-hidden />,
+        label: 'Attribute',
+        description: 'Shows the value of an attribute.',
+        typed: '{',
+        disabled: !canInsertInline,
+        onSelect: openList,
+      },
+    ];
     if (withField) {
       items.push({
         key: 'field',
@@ -700,9 +709,66 @@ export const LogicBlocks: Story = {
   },
 };
 
+/** Opens the toolbar's Insert menu and picks the item whose name matches. */
+const chooseInsertItem = async (canvasElement: HTMLElement, name: RegExp) => {
+  await userEvent.click(
+    within(canvasElement).getByRole('button', { name: 'Insert' }),
+  );
+  await userEvent.click(
+    await within(canvasElement.ownerDocument.body).findByRole('menuitem', {
+      name,
+    }),
+  );
+};
+
 /**
- * Values among the words, drawn by the consumer. The Attribute button puts
- * one in at the caret; so does typing `{` and choosing one.
+ * With the caret in a field's question or hint, what goes on a line of its
+ * own is added below the field, which stays as it was. A new field takes the
+ * caret into its question.
+ */
+export const AddedBelowTheField: Story = {
+  render: () => (
+    <FormEditor
+      initial={{
+        type: 'doc',
+        content: [
+          fieldBlock('f1', 'name', 'What is your name?', 'As you say it'),
+          paragraph(words('Thank you.')),
+        ],
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Form' });
+    await userEvent.click(editor);
+    const question = editor.querySelector('[data-field-label]');
+    if (question === null) throw new Error('No question');
+    caretIn(question, 'end');
+
+    await chooseInsertItem(canvasElement, /^Field/);
+    await waitFor(() =>
+      expect(blockTypes(documentIn(canvasElement, 'Form'))).toEqual([
+        'fieldBlock',
+        'fieldBlock',
+        'paragraph',
+      ]),
+    );
+    await expect(question).toHaveTextContent('What is your name?');
+
+    // Typed at once, the words are the new field's question.
+    await waitFor(() => expect(editor).toHaveFocus());
+    await userEvent.keyboard('How old are you?');
+    const questions = editor.querySelectorAll('[data-field-label]');
+    await waitFor(() =>
+      expect(questions[1]).toHaveTextContent('How old are you?'),
+    );
+  },
+};
+
+/**
+ * Values among the words, drawn by the consumer. The Attribute item of the
+ * Insert menu opens the list of them; so does typing `{`.
  */
 export const InlineValues: Story = {
   render: () => (
@@ -719,7 +785,10 @@ export const InlineValues: Story = {
     await userEvent.click(editor);
     caretIn(editor.querySelector('p') ?? editor, 'end');
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    await chooseInsertItem(canvasElement, /^Attribute/);
+    await userEvent.click(
+      await body.findByRole('button', { name: LABELS.name }),
+    );
     await waitFor(() =>
       expect(editor.querySelector('[data-inline-value="name"]')).not.toBeNull(),
     );
@@ -741,8 +810,8 @@ export const InlineValues: Story = {
 
 /**
  * The toolbar's buttons sit next to each other, with a thin rule between
- * groups. The Attribute button and the Insert menu come after the formatting
- * controls, and Undo and Redo stand at the end of the row.
+ * groups. The Insert menu comes after the formatting controls, and Undo and
+ * Redo stand at the end of the row.
  */
 export const ToolbarWithoutSpacers: Story = {
   // Wide enough for the full row of controls.
@@ -760,7 +829,6 @@ export const ToolbarWithoutSpacers: Story = {
       ['Bold', 'Italic'],
       ['Italic', 'List'],
       ['List', 'Add link'],
-      ['Attribute', 'Insert'],
       ['Undo', 'Redo'],
     ] as const) {
       await expect(
@@ -769,17 +837,15 @@ export const ToolbarWithoutSpacers: Story = {
       ).toBeLessThan(0.5);
     }
     // Between groups there is a rule, and room for it.
-    await expect(box('Attribute').left - box('Add link').right).toBeGreaterThan(
-      8,
-    );
+    await expect(box('Insert').left - box('Add link').right).toBeGreaterThan(8);
     const follows = (before: string, after: string) =>
       Boolean(
         button(before).compareDocumentPosition(button(after)) &
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
-    await expect(follows('Add link', 'Attribute')).toBe(true);
+    await expect(follows('Add link', 'Insert')).toBe(true);
     await expect(follows('Insert', 'Undo')).toBe(true);
-    // The row is filled out between the insert tools and the history.
+    // The row is filled out between the Insert menu and the history.
     await expect(box('Undo').left - box('Insert').right).toBeGreaterThan(8);
   },
 };

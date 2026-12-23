@@ -329,9 +329,9 @@ const fieldBlockPosition = (
 
 /**
  * The command that puts a new field block in after the caret's line, with the
- * caret in its question: only where a field can stand there (see
- * `blockPlacementAt`), so never with the caret in a field's question or
- * hint, or in a list. It remembers where the selection was, which removing
+ * caret in its question, or after the field whose question or hint the caret
+ * is in: only where a field can stand there (see `blockPlacementAt`), so
+ * never with the caret in a list. It remembers where the selection was, which removing
  * the block before it has an attribute or words puts back
  * (`removeFieldBlock`). Asked through `editor.can()`, it says whether a
  * field can go in at the caret.
@@ -794,9 +794,9 @@ const selectEnclosingBlock = (editor: Editor): boolean => {
  *   presses the settings button in its tab (see `DocumentBlocks`). Enter on a
  *   value selected in the label or hint is the value's own (see
  *   `createInlineValueNode`).
- * - Mod-Shift-F puts in a new field at the caret, where a field can go
- *   there (`fieldBlockInsertion`): not in a label or hint, and so
- *   the key does nothing there, as Field in the Insert menu is disabled.
+ * - Mod-Shift-F puts in a new field where Field in the Insert menu would
+ *   (`fieldBlockInsertion`): from a label or hint, below its field. The key
+ *   does nothing where that item is disabled, such as in a list.
  *
  * Text pasted into a label or hint arrives as one line, since a field can
  * hold nothing else there (see `ContentAtCaret`).

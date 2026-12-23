@@ -23,7 +23,7 @@ import {
 import { headingVariants } from '../../../typography/Heading';
 import { paragraphVariants } from '../../../typography/Paragraph';
 import { toolbarMessages } from '../richText/toolbarMessages';
-import RichTextEditorField, { ToolbarButton } from '../RichTextEditor';
+import RichTextEditorField from '../RichTextEditor';
 import {
   doc,
   type FieldProps,
@@ -62,14 +62,37 @@ const everything: Partial<FieldProps> = {
   toolbarOptions: { links: true, thematicBreak: true },
   inlineValues: inlineValuesFor({ name: 'Name' }),
   insertTools: {
-    render: () => (
-      <>
-        <ToolbarButton look="labelled">Attribute</ToolbarButton>
-        <ToolbarButton look="labelled">Logic block</ToolbarButton>
-      </>
-    ),
+    items: () => [
+      {
+        key: 'attribute',
+        place: 'sentence',
+        icon: null,
+        label: 'Attribute',
+        disabled: false,
+        onSelect: () => undefined,
+      },
+      {
+        key: 'logicBlock',
+        place: 'ownLine',
+        icon: null,
+        label: 'Logic block',
+        disabled: false,
+        onSelect: () => undefined,
+      },
+    ],
   },
 };
+
+/** The Insert menu's items with `everything`, in order. */
+const EVERY_ITEM = [
+  /^Attribute/,
+  /^Emoji/,
+  /^Logic block/,
+  /^Horizontal line/,
+  /^Image/,
+  /^Audio/,
+  /^Video/,
+];
 
 describe('the toolbar of a multi-line field', () => {
   it('is named after its field, and comes before its text', async () => {
@@ -103,8 +126,6 @@ describe('the toolbar of a multi-line field', () => {
       'Italic',
       'List',
       'Add link',
-      'Attribute',
-      'Logic block',
       'Insert',
       'Undo',
       'Redo',
@@ -113,13 +134,12 @@ describe('the toolbar of a multi-line field', () => {
     const group = (name: string) =>
       names(within(screen.getByRole('group', { name })).getAllByRole('button'));
     expect(group('Format')).toEqual(['Bold', 'Italic', 'List', 'Add link']);
-    // The consumer's insert tools are one entry of the group, however many
-    // controls they draw, and the Insert menu follows them.
-    expect(group('Insert')).toEqual(['Attribute', 'Logic block', 'Insert']);
+    // What the consumer adds is in the menu, never beside it.
+    expect(group('Insert')).toEqual(['Insert']);
     expect(group('History')).toEqual(['Undo', 'Redo']);
   });
 
-  it('offers the rest of what can be added in the Insert menu, by where it goes', async () => {
+  it('offers everything that can be added in the Insert menu, in one list', async () => {
     const field = renderField({
       ...everything,
       pick: vi.fn(() => Promise.resolve(undefined)),
@@ -127,23 +147,12 @@ describe('the toolbar of a multi-line field', () => {
     await field.editor();
 
     const menu = await openToolbarMenu(field.user, 'Insert');
-    const items = (name: string) =>
-      within(within(menu).getByRole('group', { name })).getAllByRole(
-        'menuitem',
-      );
-    const [emoji, ...inSentence] = items('In the sentence');
-    expect(inSentence).toEqual([]);
-    expect(emoji).toHaveAccessibleName(/^Emoji/);
-    const ownLine = items('On a line of its own');
-    expect(ownLine).toHaveLength(4);
-    for (const [index, name] of [
-      /^Horizontal line/,
-      /^Image/,
-      /^Audio/,
-      /^Video/,
-    ].entries()) {
-      expect(ownLine[index]).toHaveAccessibleName(name);
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items).toHaveLength(EVERY_ITEM.length);
+    for (const [index, name] of EVERY_ITEM.entries()) {
+      expect(items[index]).toHaveAccessibleName(name);
     }
+    expect(within(menu).queryByRole('separator')).toBeNull();
   });
 
   it('offers the kinds of list in the menu of its one list button', async () => {
@@ -874,7 +883,7 @@ describe('what the toolbar puts in', () => {
       await act(async () => {
         await Promise.resolve();
       });
-      expect(typed.insert().trigger).not.toBe(null);
+      expect(typed.insert().list).not.toBe(null);
       act(() => {
         typed.commands().insertInlineValue('name');
       });

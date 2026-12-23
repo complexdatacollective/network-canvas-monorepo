@@ -362,10 +362,24 @@ export const MarksOnLine = Extension.create({
 });
 
 /**
+ * Whether the line at `$pos` is the only one of its kind that the node it
+ * stands in can hold there: a field's question or hint, a single-line text,
+ * a version's line. Such a line cannot become two, by Enter or by what is
+ * pasted or dropped in it: a hard break, or a line break inside pasted
+ * words, would put a second line in it all the same.
+ */
+const isOneLine = ($pos: ResolvedPos): boolean => {
+  const line = $pos.parent;
+  if (!line.isTextblock || $pos.depth === 0) return false;
+  const after = $pos.index(-1) + 1;
+  return !$pos.node(-1).canReplaceWith(after, after, line.type);
+};
+
+/**
  * Where blocks put in at the selection go (see `blockPlacementAt`):
  *
- * - `at`: at a position between blocks (after a selected block, or at a
- *   gap).
+ * - `at`: at a position between blocks (after a selected block, after the
+ *   field whose question or hint the caret is in, or at a gap).
  * - `line`: at the caret's line, from `start` to `end`, with what is
  *   selected in it (`from` to `to`) taken out first: in place of the line
  *   when that leaves it empty, before it when the caret is at its start,
@@ -388,6 +402,8 @@ type BlockPlacement =
  * What a block put in on a line of text does to the line: `split` puts it
  * exactly at the caret, as pasting and typing `---` do; `keep` leaves the
  * line whole and puts the block after it, as the commands of the toolbar do.
+ * A field's question or hint is one line that nothing can follow inside the
+ * field, so with `keep` the block goes after the field.
  */
 type LineTreatment = 'split' | 'keep';
 
@@ -423,10 +439,11 @@ const placeOnLine = (
 /**
  * Where the blocks `content` go in at `selection`, or null where they
  * cannot: on the caret's line, as `treatment` says, in the node the line
- * stands in, which must allow them there; after a selected block, in the node it stands in; at a
- * gap. Never in an ancestor further out: a field cannot go in with the caret
- * in another field's question or hint, or in a list item, and a rule or a
- * file cannot split a field. Nothing goes in where there is no caret
+ * stands in, which must allow them there; after a selected block, in the node
+ * it stands in; at a gap. With the caret in a field's question or hint, after
+ * the field where the line is to be kept, and nowhere otherwise: a block
+ * never splits a field. Never further out of anything else: a field cannot go
+ * in with the caret in a list item. Nothing goes in where there is no caret
  * (everything selected), or across a selection of several lines.
  */
 const blockPlacementAt = (
@@ -456,6 +473,12 @@ const blockPlacementAt = (
       : null;
   }
   if (!$from.sameParent($to) || $from.depth === 0) return null;
+  if (treatment === 'keep' && $from.depth > 1 && isOneLine($from)) {
+    const below = $from.index(-2) + 1;
+    return $from.node(-2).canReplace(below, below, content)
+      ? { kind: 'at', at: $from.after(-1) }
+      : null;
+  }
   const container = $from.node(-1);
   const index = $from.index(-1);
   const { where, from, to } = placeOnLine(selection, treatment);
@@ -586,8 +609,10 @@ export const placeBlocks = (
 
 /**
  * The command that puts the block `make` builds in after the line the caret
- * is in, or in place of an empty one (see `placeBlocks`), or that says, asked through `editor.can()`, whether it can
- * go there. `then` adds to the edit once the block is in, given where.
+ * is in, in place of an empty one, or after the field whose question or hint
+ * the caret is in (see `placeBlocks`), or that says, asked through
+ * `editor.can()`, whether it can go there. `then` adds to the edit once the
+ * block is in, given where.
  */
 export const insertBlockCommand =
   (
@@ -795,20 +820,6 @@ const sliceFitsAt = ($pos: ResolvedPos, content: Fragment): boolean => {
       $pos.index(-1) + 1,
       halves.append(content).append(halves),
     );
-};
-
-/**
- * Whether the line at `$pos` is the only one of its kind that the node it
- * stands in can hold there: a field's question or hint, a single-line text,
- * a version's line. Such a line cannot become two, by Enter or by what is
- * pasted or dropped in it: a hard break, or a line break inside pasted
- * words, would put a second line in it all the same.
- */
-const isOneLine = ($pos: ResolvedPos): boolean => {
-  const line = $pos.parent;
-  if (!line.isTextblock || $pos.depth === 0) return false;
-  const after = $pos.index(-1) + 1;
-  return !$pos.node(-1).canReplaceWith(after, after, line.type);
 };
 
 /**
