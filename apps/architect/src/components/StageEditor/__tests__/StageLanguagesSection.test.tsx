@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -152,9 +153,11 @@ const mountEditor = async (
   store.dispatch(setActiveProtocol(opened));
   render(
     <Provider store={store}>
-      <ActionToolbarProvider>
-        <Editor store={store} {...(target === undefined ? {} : { target })} />
-      </ActionToolbarProvider>
+      <Toast.Provider>
+        <ActionToolbarProvider>
+          <Editor store={store} {...(target === undefined ? {} : { target })} />
+        </ActionToolbarProvider>
+      </Toast.Provider>
     </Provider>,
   );
   const name = await screen.findByRole('textbox', { name: 'Stage name' });

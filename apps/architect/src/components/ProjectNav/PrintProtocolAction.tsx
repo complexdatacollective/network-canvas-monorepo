@@ -73,6 +73,8 @@ export const PrintProtocolAction = defineToolbarChild(
       <ToolbarButton
         ref={ref}
         icon={<Printer />}
+        variant="default"
+        color="primary"
         collapsible
         onClick={handlePrint}
       >

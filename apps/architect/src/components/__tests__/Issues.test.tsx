@@ -183,7 +183,7 @@ describe('<Issues />', () => {
       ),
     });
 
-    const control = await screen.findByRole('button', { name: 'Issues (1)' });
+    const control = await screen.findByRole('button', { name: '1 issue' });
     expect(control).toBeVisible();
     expect(screen.queryByTestId('issue')).toBeNull();
 
@@ -206,7 +206,7 @@ describe('<Issues />', () => {
     });
 
     expect(await screen.findAllByTestId('issue')).toHaveLength(4);
-    expect(screen.getByRole('button', { name: 'Issues (4)' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '4 issues' })).toBeVisible();
   });
 
   /**
@@ -228,7 +228,9 @@ describe('<Issues />', () => {
     // Put right: the control goes with the problem.
     act(() => state().setErrors(null));
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: /^Issues/ })).toBeNull(),
+      expect(
+        screen.queryByRole('button', { name: /^\d+ issues?$/ }),
+      ).toBeNull(),
     );
 
     // A new problem: counted, not opened.
@@ -236,7 +238,7 @@ describe('<Issues />', () => {
       state().setErrors({ formErrors: [], fieldErrors: { foo: ['bar'] } }),
     );
     expect(
-      await screen.findByRole('button', { name: 'Issues (1)' }),
+      await screen.findByRole('button', { name: '1 issue' }),
     ).toBeVisible();
     expect(screen.queryByTestId('issue')).toBeNull();
 
@@ -510,7 +512,7 @@ describe('a field the stage editor renders itself', () => {
     await screen.findAllByTestId('issue');
     expect(row().querySelector('a')).toBeNull();
 
-    const trigger = screen.getByRole('button', { name: 'Issues (1)' });
+    const trigger = screen.getByRole('button', { name: '1 issue' });
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() =>
       expect(trigger).toHaveAttribute('aria-expanded', 'false'),
@@ -530,7 +532,7 @@ describe('a field the stage editor renders itself', () => {
  * An issue row is a promise to take the researcher to the thing they have to
  * correct. Before this it only scrolled: the scroll target was an `sr-only`
  * anchor with no control in it, so Base UI's popover handed focus straight
- * back to the "Issues (n)" button, and a keyboard or screen-reader user was
+ * back to the Issues button, and a keyboard or screen-reader user was
  * left exactly where they started with the invalid control somewhere below.
  */
 describe('<Issues /> focus', () => {
@@ -634,7 +636,7 @@ describe('<Issues /> focus', () => {
     clickRow(1);
     expect(document.activeElement).toBe(controlFor(TEXT));
 
-    const trigger = screen.getByRole('button', { name: 'Issues (2)' });
+    const trigger = screen.getByRole('button', { name: '2 issues' });
     fireEvent.click(trigger);
     fireEvent.keyDown(document, { key: 'Escape' });
 
@@ -842,7 +844,7 @@ describe('<Issues /> problems elsewhere', () => {
       children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
     });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Issues (1)' }));
+    fireEvent.click(await screen.findByRole('button', { name: '1 issue' }));
 
     expect(
       await screen.findByText(
@@ -864,7 +866,7 @@ describe('<Issues /> problems elsewhere', () => {
       children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
     });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Issues (1)' }));
+    fireEvent.click(await screen.findByRole('button', { name: '1 issue' }));
 
     const lists = await screen.findAllByRole('list');
     expect(lists).toHaveLength(1);
@@ -885,7 +887,7 @@ describe('<Issues /> problems elsewhere', () => {
       children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
     });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Issues (1)' }));
+    fireEvent.click(await screen.findByRole('button', { name: '1 issue' }));
 
     const row = await screen.findByTestId('issue-elsewhere');
     const dialog = screen.getByRole('dialog');
@@ -911,7 +913,7 @@ describe('<Issues /> problems elsewhere', () => {
       view.getStoreApi().getState().setErrors({ formErrors: [], fieldErrors });
       view.reportRefusedSubmit();
     });
-    await screen.findByRole('button', { name: 'Issues (4)' });
+    await screen.findByRole('button', { name: '4 issues' });
 
     const rows = [
       ...screen.getAllByTestId('issue'),
@@ -936,7 +938,7 @@ describe('<Issues /> problems elsewhere', () => {
     });
 
     expect(
-      await screen.findByRole('button', { name: 'Issues (4)' }),
+      await screen.findByRole('button', { name: '4 issues' }),
     ).toBeVisible();
     expect(screen.getAllByTestId('issue')).toHaveLength(3);
     expect(screen.getAllByTestId('issue-elsewhere')).toHaveLength(1);
@@ -977,9 +979,8 @@ describe('the notes about the whole protocol, outside the stage editor', () => {
     const countOf = () =>
       Number(
         screen
-          .queryByRole('button', { name: /^Issues/ })
-          ?.getAttribute('aria-label')
-          ?.match(/\d+/)?.[0] ?? 0,
+          .queryByRole('button', { name: /^\d+ issues?$/ })
+          ?.textContent.match(/\d+/)?.[0] ?? 0,
       );
 
     const reachable = renderWith(protocolWithReachableLayouts());
@@ -988,7 +989,7 @@ describe('the notes about the whole protocol, outside the stage editor', () => {
 
     renderWith(protocolShowingUnplacedLayout().protocol);
     expect(countOf()).toBe(others + 1);
-    fireEvent.click(screen.getByRole('button', { name: /^Issues/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^\d+ issues?$/ }));
     expect(await screen.findByText(title)).toBeInTheDocument();
   });
 });

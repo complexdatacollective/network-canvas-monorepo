@@ -1588,9 +1588,19 @@ const hoverRinged = (field: Element) => {
   );
 };
 
-/** Whether a field draws its selected ring (its own frame). */
+/** Whether a field has the focus ring. */
 const ringed = (field: Element) =>
   getComputedStyle(field).outlineStyle === 'solid' && !hoverRinged(field);
+
+/**
+ * Whether the editor itself has the focus ring, which it has while the
+ * researcher is working in it and in none of its blocks.
+ */
+const editorRinged = (editor: Element) => {
+  const field = editor.closest('[data-rich-text-field]');
+  if (field === null) throw new Error('No editor');
+  return getComputedStyle(field).outlineStyle === 'solid';
+};
 
 /** Whether `element` is drawn, as CSS's `visibility` says. */
 const isVisible = (element: Element) =>
@@ -1727,8 +1737,9 @@ export const BlockFramesOnHover: Story = {
 
 /**
  * Escape in a block's text selects the block. A selected paragraph or
- * heading shows no frame (the selection marks it); a selected block of any
- * other kind shows one in the primary colour, round the whole of it: round
+ * heading shows no frame (the selection marks it, and the editor keeps its
+ * focus ring); a selected block of any other kind has the focus ring in place
+ * of the editor, round the whole of it: round
  * a list's markers too, whose handle stands where every other block's does.
  * Mod-Shift-ArrowDown and Mod-Shift-ArrowUp move the selected block.
  */
@@ -1744,6 +1755,7 @@ export const SelectAndMoveABlock: Story = {
     // Selected (its handle shows beside it), with no frame.
     const paragraphHandle = await handleOf(editor, para);
     await expect(frameOf(editor, 'selected')).toBeNull();
+    await expect(editorRinged(editor)).toBe(true);
 
     // A list: its frame takes in its markers, and its handle is in line
     // with the paragraph's.
@@ -1763,6 +1775,7 @@ export const SelectAndMoveABlock: Story = {
       expect(drawn?.left).toBeCloseTo(text.left - 4, 0);
       expect(item.getBoundingClientRect().left - (drawn?.left ?? 0)).toBe(36);
     });
+    await expect(editorRinged(editor)).toBe(false);
     const listGrip = (await handleOf(editor, list)).getBoundingClientRect();
     await expect(listGrip.left).toBeCloseTo(paragraphGrip, 0);
 
@@ -1835,6 +1848,8 @@ export const SettingsFromTheButton: Story = {
     const settings = await screen.findByRole('dialog', {
       name: 'Field settings',
     });
+    await expect(ringed(field)).toBe(true);
+    await expect(editorRinged(editor)).toBe(false);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(settings).not.toBeInTheDocument());
     await waitFor(() => expect(button).toHaveFocus());
@@ -2028,7 +2043,7 @@ export const ArrowOffTheLastBlock: Story = {
  * A press on a field that is not on its question or its control
  * selects the field, whether the caret is in its question or the field is
  * already selected: it does not put the caret in the question nearest the
- * press.
+ * press. The field has the focus ring in both states.
  */
 export const PressAFieldBesideItsQuestion: Story = {
   parameters: { layout: 'padded' },
@@ -2041,12 +2056,15 @@ export const PressAFieldBesideItsQuestion: Story = {
     if (!(field instanceof HTMLElement) || !label) throw new Error('No field');
     await userEvent.click(label);
     caretIn(label, 'end');
-    await expect(ringed(field)).toBe(false);
+    await waitFor(() => expect(ringed(field)).toBe(true));
+    await expect(field).not.toHaveAttribute('data-selected');
 
     // The field itself, not what is drawn in it.
     await userEvent.click(field);
-    await waitFor(() => expect(ringed(field)).toBe(true));
+    await waitFor(() => expect(field).toHaveAttribute('data-selected'));
+    await expect(ringed(field)).toBe(true);
     await userEvent.click(field);
+    await expect(field).toHaveAttribute('data-selected');
     await expect(ringed(field)).toBe(true);
   },
 };
@@ -2479,12 +2497,15 @@ const resolvedColour = (inside: Element, value: string) => {
 };
 
 /**
- * A field draws its own ring when it is selected, 8px outside it, so that it
- * is clear of the question and the control, in the selected colour; while the field has a problem (an element
- * inside its view carries `data-field-invalid`) the ring is in the invalid
- * colour. The frame layer draws no frame round a field.
+ * Only one thing in the editor has the focus ring at a time. The editor has
+ * it while the caret is in its text. A field has it, in place of the editor,
+ * while the caret is in its question, while it is selected and while its
+ * settings are open. It is 8px outside the field, so that it is clear of the
+ * question and the control. While the field has a problem (an element inside
+ * its view carries `data-field-invalid`), the ring is in the invalid colour.
+ * The frame layer draws no frame round a field.
  */
-export const SelectedFieldRing: Story = {
+export const FocusedFieldRing: Story = {
   render: () => (
     <FormEditor
       initial={{
@@ -2500,14 +2521,28 @@ export const SelectedFieldRing: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const editor = await canvas.findByRole('textbox', { name: 'Form' });
+    const after = Array.from(editor.querySelectorAll(':scope > p')).at(-1);
+    if (after === undefined) throw new Error('No paragraph');
+    await expect(editorRinged(editor)).toBe(false);
+    await userEvent.click(after);
+    caretIn(after, 'end');
+    await waitFor(() => expect(editorRinged(editor)).toBe(true));
+    const host = editor.closest('[data-rich-text-field]');
+    if (host === null) throw new Error('No editor');
+    const editorRingColour = getComputedStyle(host).outlineColor;
+
     const select = async (fieldId: string) => {
       const field = sectionIn(editor, `[data-field-id="${fieldId}"]`);
       const label = field.querySelector('[data-field-label]');
       if (label === null) throw new Error('No label');
       await userEvent.click(label);
       caretIn(label, 'end');
-      press(editor, 'Escape', 27);
       await waitFor(() => expect(ringed(field)).toBe(true));
+      await expect(editorRinged(editor)).toBe(false);
+      press(editor, 'Escape', 27);
+      await waitFor(() => expect(field).toHaveAttribute('data-selected'));
+      await expect(ringed(field)).toBe(true);
+      await expect(editorRinged(editor)).toBe(false);
       return field;
     };
 
@@ -2515,9 +2550,8 @@ export const SelectedFieldRing: Story = {
     const ring = getComputedStyle(first);
     await expect(ring.outlineWidth).toBe('2px');
     await expect(ring.outlineOffset).toBe('8px');
-    await expect(ring.outlineColor).toBe(
-      resolvedColour(first, 'var(--selected)'),
-    );
+    // The field has the same ring as the editor.
+    await expect(ring.outlineColor).toBe(editorRingColour);
     await expect(frameOf(editor, 'selected')).toBeNull();
 
     const second = await select('f2');

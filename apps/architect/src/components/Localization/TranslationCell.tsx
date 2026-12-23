@@ -182,16 +182,23 @@ export type TranslationCellProps = {
 };
 
 // A cell pointed at gets a thin frame and a cell being edited a thick one, so
-// the two read apart without relying on colour.
+// the two read apart without relying on colour. The thick one is the focus
+// ring of a form field, drawn inside the cell. A cell is being edited while
+// focus is in it, or in what its editor has opened over the page
+// (`data-working`). While that is in a part of the text, such as a block, the
+// part has the ring in place of the cell (`data-focused-part`).
 const CELL_CLASSES = cx(
   'border-outline relative border-e border-b p-0 align-top',
-  'hover:not-focus-within:bg-current/3 hover:not-focus-within:outline-1 hover:not-focus-within:-outline-offset-1 hover:not-focus-within:outline-current/30',
-  'focus-within:bg-input focus-within:text-input-contrast focus-within:outline-primary focus-within:outline-2 focus-within:-outline-offset-2',
+  'hover:not-focus-within:not-has-data-working:bg-current/3 hover:not-focus-within:not-has-data-working:outline-1 hover:not-focus-within:not-has-data-working:-outline-offset-1 hover:not-focus-within:not-has-data-working:outline-current/30',
+  'focus-within:bg-input focus-within:text-input-contrast focus-within:outline-2 focus-within:-outline-offset-2',
+  'has-data-working:bg-input has-data-working:text-input-contrast has-data-working:outline-2 has-data-working:-outline-offset-2',
+  'has-data-focused-part:outline-none!',
 );
 
 // A cell whose text cannot be saved is framed as an error, beside the note
 // that says why.
-const INVALID_CELL_CLASSES = 'focus-within:outline-destructive';
+const INVALID_CELL_CLASSES =
+  'focus-within:outline-destructive has-data-working:outline-destructive';
 
 /**
  * Marks a change not yet saved into the protocol, in the end corner of its

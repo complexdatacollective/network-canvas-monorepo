@@ -29,6 +29,7 @@ import RichTextEditorField, {
   type RichTextInlineValueSlots,
   type RichTextVersionsHandle,
   RichTextVersionField,
+  useInlineSettingsOpen,
 } from './RichTextEditor';
 
 const meta: Meta<typeof RichTextEditorField> = {
@@ -1776,6 +1777,7 @@ function LogicSettings({
   onClose: () => void;
 }) {
   const versions = opened?.handle.attributes()?.versions ?? [];
+  useInlineSettingsOpen(opened?.element);
   return (
     <Popover
       open={opened !== null}
@@ -1864,7 +1866,9 @@ function InlineLogicEditor({ initial }: { initial: JSONContent }) {
  * settings, where each version is written in a single-line Show field
  * (`RichTextVersionField`) with Bold, Italic and an Insert menu of the
  * consumer's own items and emoji. The Show fields' edits are the line's: one
- * history undoes both.
+ * history undoes both. The logic has the focus ring in place of the line while
+ * it is selected, and keeps it while its settings are open, with
+ * `useInlineSettingsOpen`.
  * The Logic item of the Insert menu here puts it in with
  * `commands.insertVersions`, wrapping the line into the first version.
  *
@@ -1958,6 +1962,10 @@ export const InlineLogic: Story = {
     await waitFor(() => expect(editor).toHaveFocus());
     const logicPill = canvas.getByRole('button', { name: /^Logic: / });
     await waitFor(() => expect(logicPill).toHaveAttribute('data-selected'));
+    const line = editor.closest('[data-rich-text-field]');
+    if (line === null) throw new Error('No field');
+    await expect(line).toHaveAttribute('data-focused-part', 'inline');
+    await expect(getComputedStyle(line).outlineStyle).toBe('none');
 
     // Enter opens the settings again; the pill never opens in place.
     await userEvent.keyboard('{Enter}');
@@ -1970,6 +1978,9 @@ export const InlineLogic: Story = {
     await waitFor(() => expect(logicPill).toHaveAttribute('data-selected'));
     await userEvent.keyboard('{ArrowLeft}');
     await waitFor(() => expect(logicPill).not.toHaveAttribute('data-selected'));
+    await waitFor(() =>
+      expect(getComputedStyle(line).outlineStyle).toBe('solid'),
+    );
     await userEvent.keyboard('{ArrowRight}');
     await waitFor(() => expect(logicPill).toHaveAttribute('data-selected'));
 

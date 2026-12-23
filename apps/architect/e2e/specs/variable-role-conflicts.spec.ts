@@ -165,7 +165,7 @@ test('surfaces a form+bin variable role conflict in the timeline alert and Stage
   await gotoProtocol(architectPage);
 
   // The note is in the Issues panel of the toolbar.
-  await architectPage.getByRole('button', { name: /^Issues \(\d+\)$/ }).click();
+  await architectPage.getByRole('button', { name: /^\d+ issues?$/ }).click();
 
   // VariableRoleConflictsAlert.tsx: singular title text for exactly one
   // conflict (our fixture has only one: sharedVar).

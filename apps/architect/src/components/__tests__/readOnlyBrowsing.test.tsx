@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -45,13 +46,14 @@ type AllowedControl = {
   within?: { role: ByRoleMatcher; name: RegExp };
 };
 
-const WALKTHROUGH_BUTTON = /^walk me through this$/i;
+const WALKTHROUGH_BUTTON = /^walkthrough$/i;
 
 // What a tab that cannot edit may still do: move around the protocol, look at
 // it, and take a copy of it.
 const ALLOWED: readonly AllowedControl[] = [
   // Header and app menu.
   { role: 'button', name: /^return to start screen$/i },
+  { role: 'button', name: /^close protocol$/i },
   { role: 'button', name: /^open menu$/i },
   { role: 'combobox', name: /^interface language:/i },
   // Feedback about the app goes to the team; it writes nothing here.
@@ -62,7 +64,7 @@ const ALLOWED: readonly AllowedControl[] = [
   { role: 'button', name: /^print$/i },
   { role: 'button', name: /^return to stages$/i },
   // The Issues panel lists what is wrong, and leads to it.
-  { role: 'button', name: /^issues \(\d+\)$/i },
+  { role: 'button', name: /^\d+ issues?$/i },
   {
     role: 'button',
     name: /./,
@@ -89,21 +91,19 @@ const ALLOWED: readonly AllowedControl[] = [
   },
   { role: 'button', name: /^actions for ./i },
   { role: 'menuitem', name: /^(preview|download) resource$/i },
-  // Stage editor: move between sections, close it, open the walkthrough,
-  // preview the stage.
+  // Stage editor: move between sections, close it, preview the stage.
   {
     role: 'button',
     name: /./,
     within: { role: 'navigation', name: /^stage sections$/i },
   },
   { role: 'button', name: /^cancel$/i },
-  { role: 'button', name: /^walk me through this$/i },
   { role: 'button', name: /^preview settings$/i },
   // The walkthrough explains the stage in a panel of its own; it writes nothing
   // here.
   { role: 'button', name: WALKTHROUGH_BUTTON },
   // Lists the stage's problems and moves focus to them; it changes none of them.
-  { role: 'button', name: /^issues \(\d+\)$/i },
+  { role: 'button', name: /^\d+ issues?$/i },
   // Which of the protocol's languages the editor shows: a view, not an edit.
   { role: 'button', name: /^editing language/i },
 ];
@@ -210,7 +210,9 @@ const renderRoute = async (path: string, lockState: ProtocolLockState) => {
     <Provider store={createStore(lockState)}>
       <QueryClientProvider client={new QueryClient()}>
         <Router hook={hook}>
-          <Routes />
+          <Toast.Provider>
+            <Routes />
+          </Toast.Provider>
         </Router>
       </QueryClientProvider>
     </Provider>,

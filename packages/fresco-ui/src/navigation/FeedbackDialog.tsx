@@ -204,9 +204,12 @@ export type FeedbackDialogProps = {
    * The trigger element, in place of the `Button` that `variant`, `color`,
    * `size` and `className` style: for a host whose bar dresses its own
    * controls. The icon, and the label unless `display` is `icon`, are its
-   * children.
+   * children. For a control that places the two itself, such as a toolbar
+   * button, a function that is given them and returns the element.
    */
-  renderTrigger?: ReactElement<TriggerElementProps>;
+  renderTrigger?:
+    | ReactElement<TriggerElementProps>
+    | ((parts: { icon: ReactElement; label: string }) => ReactElement);
   /** Open on first render; for documentation, hosts never need it. */
   defaultOpen?: boolean;
 };
@@ -231,6 +234,10 @@ function FeedbackTrigger({
   const intl = useAppIntl();
   const label = intl.formatMessage(messages.trigger);
   const icon = <MessageSquareText aria-hidden />;
+
+  if (typeof renderTrigger === 'function') {
+    return <PopoverTrigger render={renderTrigger({ icon, label })} />;
+  }
 
   if (display !== 'icon') {
     const trigger = renderTrigger ? (

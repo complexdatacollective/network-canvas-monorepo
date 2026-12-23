@@ -153,7 +153,7 @@ export function usePanel(target: HTMLElement | null, reducedMotion: boolean) {
     targetNow.current = target;
   }, [reducedMotion, target]);
 
-  /** Restored from the toolbar: the first step shown keeps the panel's place. */
+  /** Restored after it was minimised: the first step shown keeps the panel's place. */
   const restoring = useRef(start !== undefined);
   /** Dragged by the researcher: it stays put until a step about another section. */
   const byHand = useRef(start?.byHand ?? false);

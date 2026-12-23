@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -143,9 +144,11 @@ const mount = (freeze = false) => {
   store.dispatch(setActiveProtocol(protocol));
   render(
     <Provider store={store}>
-      <ActionToolbarProvider>
-        <Editor store={store} />
-      </ActionToolbarProvider>
+      <Toast.Provider>
+        <ActionToolbarProvider>
+          <Editor store={store} />
+        </ActionToolbarProvider>
+      </Toast.Provider>
     </Provider>,
   );
   return {
@@ -211,7 +214,7 @@ describe('Preview in the stage editor', () => {
     // launched, and no dialog asks the researcher anything.
     await waitFor(() => expect(realCheck().getSnapshot().reporting).toBe(true));
     const issues = await screen.findByRole('dialog');
-    expect(issues).toHaveTextContent(/Issues \(\d+\)/);
+    expect(issues).toHaveTextContent(/\d+ issues?/);
     expect(issues).toHaveTextContent('Stage name');
     expect(launchPreview).not.toHaveBeenCalled();
     expect(screen.getAllByRole('dialog')).toEqual([issues]);
@@ -234,7 +237,7 @@ describe('Preview in the stage editor', () => {
     );
     expect(realCheck().getSnapshot().reporting).toBe(true);
 
-    expect(screen.queryByRole('button', { name: /^Issues/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^\d+ issues?$/ })).toBeNull();
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: 'Preview' }),

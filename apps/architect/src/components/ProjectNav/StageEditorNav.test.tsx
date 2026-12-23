@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { act, render, screen } from '@testing-library/react';
 import { type ReactNode, useContext } from 'react';
@@ -66,7 +67,9 @@ const renderToolbar = ({
     <Provider store={store}>
       <FormStoreProvider>
         <Probe />
-        <ActionToolbarProvider>{children}</ActionToolbarProvider>
+        <Toast.Provider>
+          <ActionToolbarProvider>{children}</ActionToolbarProvider>
+        </Toast.Provider>
       </FormStoreProvider>
     </Provider>
   );
@@ -101,7 +104,7 @@ const previewButton = () => screen.getByRole('button', { name: 'Preview' });
  * researcher who could not press it was told nothing.
  */
 describe('the Preview button', () => {
-  it('says to fix the problems listed under Issues when the check refuses what is listed', () => {
+  it('says to fix the issues listed in the toolbar when the check refuses what is listed', () => {
     renderToolbar({
       previewBlock: { reason: 'refused' },
       problems: ['This wording is shown under a title.'],
@@ -109,11 +112,9 @@ describe('the Preview button', () => {
 
     expect(previewButton()).toHaveAttribute('aria-disabled', 'true');
     expect(previewButton()).toHaveAccessibleDescription(
-      'Fix the problems listed under Issues before you preview this stage.',
+      'Fix the issues listed in the toolbar before you preview this stage.',
     );
-    expect(
-      screen.getByRole('button', { name: 'Issues (1)' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '1 issue' })).toBeInTheDocument();
   });
 
   it('says to finish the stage when the check refuses what is not listed yet', () => {
@@ -125,7 +126,7 @@ describe('the Preview button', () => {
     );
   });
 
-  it('says to fix the problems listed under Issues for a field error on screen before any save', () => {
+  it('says to fix the issues listed in the toolbar for a field error on screen before any save', () => {
     // A new stage with a value the field's own rule refuses: the check shows
     // the error at its field at once, so it is listed, and the tooltip says so.
     const view = renderToolbar({ previewBlock: { reason: 'refused' } });
@@ -136,11 +137,9 @@ describe('the Preview button', () => {
       }),
     );
 
-    expect(
-      screen.getByRole('button', { name: 'Issues (1)' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '1 issue' })).toBeInTheDocument();
     expect(previewButton()).toHaveAccessibleDescription(
-      'Fix the problems listed under Issues before you preview this stage.',
+      'Fix the issues listed in the toolbar before you preview this stage.',
     );
   });
 

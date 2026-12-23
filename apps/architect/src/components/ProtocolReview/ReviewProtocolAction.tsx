@@ -230,6 +230,7 @@ const ReviewProtocolAction = defineToolbarChild(function ReviewProtocolAction({
           <ToolbarButton
             ref={triggerRef}
             icon={icon}
+            variant="gradient-outline"
             collapsible
             badge={badge}
             aria-busy={running || undefined}

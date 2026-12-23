@@ -108,9 +108,10 @@ type ViewControl = {
 // every route in jsdom; this one sweeps them as a browser computes them.
 const VIEW_CONTROLS: readonly ViewControl[] = [
   { role: 'button', name: /^return to start screen$/i },
+  { role: 'button', name: /^close protocol$/i },
   { role: 'button', name: /^return to stages$/i },
   // The Issues panel lists what is wrong, and leads to it.
-  { role: 'button', name: /^issues \(\d+\)$/i },
+  { role: 'button', name: /^\d+ issues?$/i },
   { role: 'button', name: /^open menu$/i },
   { role: 'combobox', name: /^interface language:/i },
   // Feedback about the app goes to the team; it writes nothing here.
@@ -153,7 +154,7 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
   { role: 'button', name: /^cancel$/i },
   { role: 'button', name: /^preview settings$/i },
   // Opens the stage's walkthrough, which explains the editor and changes nothing.
-  { role: 'button', name: /^walk me through this$/i },
+  { role: 'button', name: /^walkthrough$/i },
 ];
 
 const ACTION_ROLES: readonly Role[] = [
@@ -434,7 +435,7 @@ test('the leave dialog describes persistence honestly and never shows a stack tr
   // The owning tab: its work really is saved on this device.
   await architectPage
     .getByRole('toolbar')
-    .getByRole('button', { name: 'Return to Start Screen' })
+    .getByRole('button', { name: 'Close protocol' })
     .click();
   const ownerDialog = architectPage.getByRole('dialog', {
     name: 'Return to start screen?',
@@ -448,7 +449,7 @@ test('the leave dialog describes persistence honestly and never shows a stack tr
   await expect(readOnlyBanner(secondTab)).toBeVisible();
   await secondTab
     .getByRole('toolbar')
-    .getByRole('button', { name: 'Return to Start Screen' })
+    .getByRole('button', { name: 'Close protocol' })
     .click();
 
   // The read-only tab must not be told its work is saved here.

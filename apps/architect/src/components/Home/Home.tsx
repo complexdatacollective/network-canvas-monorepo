@@ -420,9 +420,12 @@ const Home = () => {
           end={<AppUpdatePill />}
         />
 
-        {/* Hero section */}
+        {/* Hero section. Below the tablet-landscape breakpoint the library
+            fills the width of the window, so it ends above the toolbar with
+            Feedback in it (`--architect-action-toolbar-reach`). From there up
+            the toolbar is under the timeline beside it. */}
 
-        <main className="laptop:px-0 mx-auto mt-8 flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-x-hidden overflow-y-auto px-8 pb-8">
+        <main className="laptop:px-0 max-tablet-landscape:pb-[calc(var(--architect-action-toolbar-reach,3.5rem)+0.75rem)] mx-auto mt-8 flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-x-hidden overflow-y-auto px-8 pb-8">
           <div className="tablet-landscape:flex-row laptop:gap-4 flex min-h-0 w-full min-w-0 flex-1 flex-col items-stretch gap-6">
             <div
               aria-hidden

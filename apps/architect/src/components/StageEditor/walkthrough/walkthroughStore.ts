@@ -35,7 +35,7 @@ const CLOSED: WalkthroughState = {
 let state: WalkthroughState = CLOSED;
 /**
  * Where the panel is until the walkthrough closes. Kept apart from the state
- * above: the panel remounts when it is restored from the toolbar, and reading
+ * above: the panel remounts when it is restored, and reading
  * this then puts it back where it was, while writing it on every move would
  * re-render the panel for nothing.
  */
@@ -163,10 +163,12 @@ export function closeWalkthrough({ restoreFocus = true } = {}) {
   returnFocusTo = null;
   if (!restoreFocus) return;
   if (target?.isConnected) {
-    target.focus();
+    // Without scrolling: the researcher stays with the settings that the last
+    // step was about, wherever on the page the walkthrough was opened.
+    target.focus({ preventScroll: true });
     return;
   }
-  // The control that opened it is gone (it is replaced while the walkthrough
-  // is open): the toolbar control that comes back takes focus instead.
+  // The control that opened it is gone: the button beside the stage's name
+  // takes focus instead.
   focusPending = true;
 }

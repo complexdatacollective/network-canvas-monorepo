@@ -1,8 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 
+import {
+  defineToolbarChild,
+  SegmentedToolbar,
+  ToolbarButton,
+  type ToolbarButtonProps,
+  ToolbarGroup,
+} from '../SegmentedToolbar/SegmentedToolbar';
 import { withToastProvider } from '../storybook-support/withToastProvider';
-import FeedbackDialog, { FeedbackFormScope } from './FeedbackDialog';
+import FeedbackDialog, {
+  type FeedbackDialogProps,
+  FeedbackFormScope,
+} from './FeedbackDialog';
 
 const documentation = `
 The feedback control shared by Architect and Interviewer: a button
@@ -38,7 +48,9 @@ import { appFeedbackSurvey } from '@codaco/shared-consts';
   trigger's \`Button\` look, so it matches the controls beside it.
 - **\`renderTrigger\`** — an element to render the trigger as instead of that
   \`Button\`, for a host whose bar dresses its own controls. The icon, and the
-  label unless \`display\` is \`icon\`, are its children.
+  label unless \`display\` is \`icon\`, are its children. Or a function that
+  receives \`{ icon, label }\` and returns the element, for a control that
+  takes them as separate props.
 `;
 
 const meta = {
@@ -158,34 +170,45 @@ export const SendsFeedback: Story = {
   },
 };
 
+const ToolbarFeedback = defineToolbarChild(function ToolbarFeedback({
+  ref,
+  ...props
+}: FeedbackDialogProps & { ref?: ToolbarButtonProps['ref'] }) {
+  return (
+    <FeedbackDialog
+      {...props}
+      renderTrigger={({ icon, label }) => (
+        <ToolbarButton ref={ref} icon={icon}>
+          {label}
+        </ToolbarButton>
+      )}
+    />
+  );
+});
+
 /**
- * Architect's control: the icon alone, in the bottom corner at the start edge
- * of the window. The form opens in a popover attached to the button, with no
- * Cancel button.
+ * Architect's control: a button of the toolbar in the bottom corner at the
+ * start edge of the window. The form opens in a popover attached to the
+ * button, with no Cancel button.
  */
 export const InArchitect: Story = {
-  args: {
-    display: 'icon',
-    variant: 'default',
-    color: 'info',
-    size: 'md',
-    className: 'elevation-medium',
-  },
   parameters: { layout: 'fullscreen' },
-  decorators: [
-    (Story) => (
-      <div className="relative h-screen">
-        <div className="absolute inset-s-4 bottom-5">
-          <Story />
-        </div>
+  render: (args) => (
+    <div className="relative h-screen">
+      <div className="absolute inset-s-4 bottom-5">
+        <SegmentedToolbar aria-label="Actions">
+          <ToolbarGroup aria-label="Actions">
+            <ToolbarFeedback {...args} />
+          </ToolbarGroup>
+        </SegmentedToolbar>
       </div>
-    ),
-  ],
+    </div>
+  ),
   play: async ({ args, canvas, step }) => {
     const trigger = canvas.getByRole('button', { name: 'Feedback' });
 
-    await step('The button shows its icon and no text', async () => {
-      await expect(trigger).toHaveTextContent(/^$/);
+    await step('The button shows its icon and its label', async () => {
+      await expect(trigger).toHaveTextContent('Feedback');
       await expect(trigger.querySelector('svg')).not.toBeNull();
     });
 

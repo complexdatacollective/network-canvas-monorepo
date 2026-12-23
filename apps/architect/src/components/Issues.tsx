@@ -16,7 +16,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { resolveFieldErrorTarget } from '@codaco/fresco-ui/form/utils/focusFirstError';
 import {
-  ToolbarIconButton,
+  ToolbarButton,
   ToolbarPopover,
   type ToolbarPopoverProps,
 } from '@codaco/fresco-ui/SegmentedToolbar';
@@ -52,10 +52,10 @@ const messages = defineMessages({
       'Heading of the second list in the Issues panel of the stage editor. The list names problems in other stages, the codebook or the protocol’s settings that the unsaved changes to this stage would cause. These changes cannot be saved until the problems are fixed.',
   },
   issues: {
-    id: 'architect.issues.issues',
-    defaultMessage: 'Issues ({issueCount, number})',
+    id: 'architect.issues.issueCount',
+    defaultMessage: '{issueCount, plural, one {# issue} other {# issues}}',
     description:
-      'Accessible name and tooltip of the warning icon button in the toolbar, and heading of the list it opens. The list contains the problems that must be fixed in the open stage and the notes about the protocol as a whole. issueCount is how many items the list contains.',
+      'Label of the button at the end of the toolbar that opens a list of issues, and heading of that list. The list contains the problems that must be fixed in the open stage and the notes about the protocol as a whole. issueCount is how many items the list contains.',
   },
   protocolHeading: {
     id: 'architect.issues.protocolHeading',
@@ -72,6 +72,7 @@ const messages = defineMessages({
  */
 const issuesPanelProps: ToolbarPopoverProps['contentProps'] = {
   side: 'top',
+  align: 'start',
   className:
     'p-0 max-w-[min(var(--available-width),var(--container-2xl))] max-h-(--available-height) flex flex-col',
   showArrow: true,
@@ -91,41 +92,18 @@ const IssuesHeading = ({ label }: { label: string }) => (
 );
 
 /**
- * The Issues control's button: an icon with the count in a badge, filled with
- * the warning colour so that it stands out while there is anything to fix.
- * The label, which includes the count, is its accessible name and tooltip.
+ * The Issues control's button: how many issues there are, on a pale tint of the
+ * warning colour, so that it reads as a status beside the page's actions. It
+ * keeps its label while the actions are drawn as icons.
  */
-const IssuesTrigger = ({
-  label,
-  count,
-  ref,
-  ...props
-}: Omit<
-  React.ComponentProps<typeof ToolbarIconButton>,
-  'icon' | 'aria-label' | 'aria-labelledby'
-> & {
-  label: string;
-  count: string;
-}) => (
-  <ToolbarIconButton
-    ref={ref}
+const IssuesTrigger = (
+  props: Omit<React.ComponentProps<typeof ToolbarButton>, 'icon'>,
+) => (
+  <ToolbarButton
     {...props}
-    aria-label={label}
-    tooltipSide="top"
-    variant="default"
+    variant="soft"
     color="warning"
-    className="relative overflow-visible"
-    icon={
-      <>
-        <TriangleAlert aria-hidden />
-        <span
-          aria-hidden
-          className="bg-warning-contrast text-text text-2xs absolute inset-e-0 top-0 inline-flex min-w-4 items-center justify-center rounded-full px-1 leading-4 font-bold shadow-[0_1px_3px_color-mix(in_oklab,var(--shadow-color)_35%,transparent),0_2px_6px_color-mix(in_oklab,var(--shadow-color)_18%,transparent)]"
-        >
-          {count}
-        </span>
-      </>
-    }
+    icon={<TriangleAlert aria-hidden />}
   />
 );
 
@@ -148,10 +126,8 @@ export function useProtocolIssuesToolbarControl(): React.ReactNode {
       key="protocol-issues"
       open={open}
       onOpenChange={setOpen}
-      contentProps={issuesPanelProps}
-      trigger={
-        <IssuesTrigger label={label} count={intl.formatNumber(issueCount)} />
-      }
+      contentProps={{ ...issuesPanelProps, 'aria-label': label }}
+      trigger={<IssuesTrigger>{label}</IssuesTrigger>}
     >
       <IssuesHeading label={label} />
       <ProtocolIssueList />
@@ -485,7 +461,8 @@ export function useIssuesToolbarControl(
         onOpenChange={setOpen}
         contentProps={{
           ...issuesPanelProps,
-          finalFocus: () => {
+          'aria-label': label,
+          'finalFocus': () => {
             const target = finalFocusRef.current;
             if (target === null || target === false) return target ?? true;
             // The panel hands focus back once it has finished closing,
@@ -500,9 +477,7 @@ export function useIssuesToolbarControl(
             return stayed ? target : false;
           },
         }}
-        trigger={
-          <IssuesTrigger label={label} count={intl.formatNumber(issueCount)} />
-        }
+        trigger={<IssuesTrigger>{label}</IssuesTrigger>}
       >
         <IssuesHeading label={label} />
         {/*

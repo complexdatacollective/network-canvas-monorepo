@@ -257,11 +257,16 @@ test('a refused import leaves the undo history exactly as it was', async ({
 
   // Nothing has been changed yet, so there is nothing to undo. This is the
   // baseline the refusal must not move. With neither operation available the
-  // shared history toolbar is absent altogether.
-  const historyActions = architectPage.getByRole('toolbar', {
-    name: 'History actions',
+  // navigation toolbar has only the way back.
+  const navigation = architectPage.getByRole('toolbar', {
+    name: 'Navigation',
+    exact: true,
   });
-  await expect(historyActions).toHaveCount(0);
+  await expect(
+    navigation.getByRole('button', { name: 'Return to Stages' }),
+  ).toBeVisible();
+  const undo = navigation.getByRole('button', { name: 'Undo' });
+  await expect(undo).toHaveCount(0);
   const manifestBefore = assetManifestOf(
     await readProtocolJson(architectPage),
   ).map((asset) => asset.name);
@@ -275,9 +280,9 @@ test('a refused import leaves the undo history exactly as it was', async ({
   await errorDialog.getByTestId('dialog-primary').click();
   await expect(errorDialog).toHaveCount(0);
 
-  // A history toolbar appearing here means the refusal recorded a history
+  // Undo appearing here means the refusal recorded a history
   // point, even though it changed nothing the researcher can see.
-  await expect(historyActions).toHaveCount(0);
+  await expect(undo).toHaveCount(0);
   expect(
     assetManifestOf(await readProtocolJson(architectPage)).map(
       (asset) => asset.name,

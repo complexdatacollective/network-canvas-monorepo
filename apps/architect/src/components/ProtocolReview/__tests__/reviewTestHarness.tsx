@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,7 +9,6 @@ import { Router, useLocation } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
-import { ToolbarGroup } from '@codaco/fresco-ui/SegmentedToolbar';
 import type {
   Finding,
   ReviewResult,
@@ -145,18 +145,7 @@ const Toolbar = ({
   mode: ProjectActionsMode;
 }) => {
   const action = useReviewProtocolToolbarAction(location, mode);
-  const props = useMemo(
-    () => ({
-      children: action ? (
-        <ToolbarGroup key="review" aria-label="Review">
-          {action}
-        </ToolbarGroup>
-      ) : (
-        []
-      ),
-    }),
-    [action],
-  );
+  const props = useMemo(() => ({ actions: action }), [action]);
   useActionToolbar(props);
   return null;
 };
@@ -178,11 +167,13 @@ export const renderToolbar = (
       <ArchitectI18nProvider>
         <Router hook={memoryLocation({ path }).hook}>
           <DialogProvider>
-            <ActionToolbarProvider>
-              <Toolbar location={path} mode={mode} />
-              <LocationProbe />
-              {children}
-            </ActionToolbarProvider>
+            <Toast.Provider>
+              <ActionToolbarProvider>
+                <Toolbar location={path} mode={mode} />
+                <LocationProbe />
+                {children}
+              </ActionToolbarProvider>
+            </Toast.Provider>
           </DialogProvider>
         </Router>
       </ArchitectI18nProvider>

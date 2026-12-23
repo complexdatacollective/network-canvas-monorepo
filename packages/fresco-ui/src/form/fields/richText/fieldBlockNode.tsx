@@ -429,7 +429,7 @@ function FieldBlockView({
   const chrome = useMemo(() => ({ editor, getPos }), [editor, getPos]);
   const attributes = fieldBlockAttributesOf(node.attrs);
   const indeterminate = attributes.variable === '';
-  const { shows } = useBlockChrome(editor, getPos);
+  const { shows, framed } = useBlockChrome(editor, getPos);
   // A block with no text is a leaf: it has no label or hint to be empty.
   const empty =
     node.isLeaf ||
@@ -444,8 +444,7 @@ function FieldBlockView({
       data-field-block-view=""
       data-field-id={attributes.fieldId}
       data-selected={selected || undefined}
-      data-active={active || undefined}
-      data-chromed={shows || undefined}
+      data-ring={framed ? 'focused' : shows ? 'hovered' : undefined}
       data-indeterminate={indeterminate || undefined}
       {...BLOCK_OWN_FRAME_PROPS}
       className={FIELD_BLOCK_CLASSES}
@@ -507,23 +506,25 @@ function FieldBlockView({
 }
 
 // A field has no box of its own at rest: it is drawn as wide as the text
-// round it. While it shows its tab (the pointer is over it), it has a ring
-// outside it in platinum. The selected block (with focus in the editor) has
-// the same ring in the selected colour, which turns to the invalid colour
-// while an element inside the view says the field has a problem
+// round it. While the pointer is over it, it has a ring outside it in
+// platinum. While the researcher is working in it (the caret is in its
+// question or hint, it is selected, or its settings are open: `framed`), it
+// has the same ring as a form field with focus, which the editor then does not
+// have (`data-focused-part`), unless a value or inline logic in its text is
+// selected, which then has the ring. The ring turns to the invalid colour while an
+// element inside the view says the field has a problem
 // (`data-field-invalid`); the frame layer draws no other frame for it
-// (`data-block-own-frame`). Its spacing is on the element the editor draws
-// round the view (see `addNodeView`).
+// (`data-block-own-frame`). The ring's corners grow with its distance from
+// the field, so the field's own are that much smaller than the corners of
+// other blocks' frames. Its spacing is on the element the editor draws round
+// the view (see `addNodeView`).
 const FIELD_BLOCK_CLASSES = cx(
-  'relative rounded-sm outline-offset-8',
-  'data-chromed:outline-platinum data-chromed:outline-2 [[data-block-lifted]_&]:outline-none',
-  'data-selected:data-active:outline-selected data-selected:data-active:outline-2',
-  'data-selected:data-active:has-[[data-field-invalid]]:outline-destructive',
-  // While its settings are open the field has its ring, though focus may be in
-  // them, or in a list or a dialog opened from them, outside the editor, and
-  // the caret may be in its question.
-  'has-[[data-block-button=settings][aria-expanded=true]]:outline-selected has-[[data-block-button=settings][aria-expanded=true]]:outline-2',
-  'has-[[data-block-button=settings][aria-expanded=true]]:has-[[data-field-invalid]]:outline-destructive',
+  'relative rounded-[calc(var(--radius-sm)-10px)] outline-offset-8',
+  'data-[ring=hovered]:outline-platinum data-[ring=hovered]:outline-2',
+  'data-[ring=focused]:outline-2 data-[ring=focused]:outline-(--focus-color,currentColor)',
+  'data-[ring=focused]:has-[[data-field-invalid]]:outline-destructive',
+  'data-[ring=focused]:in-data-[focused-part=inline]:outline-none',
+  '[[data-block-lifted]_&]:outline-none',
 );
 
 // The label looks as the interview's field label does, the hint as its hint.

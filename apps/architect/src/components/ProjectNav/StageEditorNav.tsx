@@ -1,5 +1,5 @@
 import { Check, Loader2, X } from 'lucide-react';
-import { type ReactNode, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useLocation } from 'wouter';
 
@@ -10,8 +10,6 @@ import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import {
   defineToolbarChild,
   ToolbarButton,
-  ToolbarGroup,
-  ToolbarSeparator,
   type ToolbarButtonProps,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
@@ -48,11 +46,11 @@ const messages = defineMessages({
       'Button in the stage editor toolbar that saves the stage and returns to the timeline. Finished is the past tense: the researcher has finished editing.',
   },
   previewNeedsFixes: {
-    id: 'architect.projectNav.stageEditorNav.previewNeedsFixes',
+    id: 'architect.projectNav.stageEditorNav.fixIssuesBeforePreview',
     defaultMessage:
-      'Fix the problems listed under Issues before you preview this stage.',
+      'Fix the issues listed in the toolbar before you preview this stage.',
     description:
-      'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because the stage has problems. Issues is the label of the toolbar button that lists those problems.',
+      'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because the stage has problems. The issues are listed by the button at the end of the same toolbar, whose label is their number, such as “2 issues”.',
   },
   previewNeedsFinishing: {
     id: 'architect.projectNav.stageEditorNav.previewNeedsFinishing',
@@ -134,8 +132,8 @@ const FinishedEditingControl = defineToolbarChild(
         type="submit"
         variant="default"
         color="primary"
+        collapsible="last"
         icon={isSubmitting ? <Loader2 className="animate-spin" /> : <Check />}
-        className="bg-sea-green rounded-full text-white"
         disabled={!canCommit || isSubmitting}
         aria-busy={isSubmitting}
         onClick={openIssues}
@@ -164,15 +162,11 @@ export type StageEditorToolbarProps = Readonly<{
   /** What the last check would preview, or undefined when it would not. */
   previewStart: PreviewStart | undefined;
   isOpeningPreview: boolean;
-  /**
-   * The walkthrough's control, if the stage has one: in a group with the
-   * Issues control, between the editing actions and the preview.
-   */
-  walkthrough?: ReactNode;
 }>;
 
 /**
- * The stage editor's actions, published to the protocol toolbar.
+ * The stage editor's actions and its ways out, published to the toolbars along
+ * the foot of the window.
  *
  * Rendered inside the editor's action slot, which is inside the stage form: the
  * save control is a `<button form={formId} type="submit">` and the issues
@@ -190,7 +184,6 @@ export const StageEditorToolbar = ({
   previewBlock,
   previewStart,
   isOpeningPreview,
-  walkthrough,
 }: StageEditorToolbarProps) => {
   const intl = useAppIntl();
   const {
@@ -254,35 +247,21 @@ export const StageEditorToolbar = ({
 
   const toolbarProps = useMemo(
     () => ({
-      'aria-label': 'Stage editor actions',
-      'children': [
-        reviewControl,
-        reviewControl ? <ToolbarSeparator key="review-separator" /> : null,
-        <ToolbarGroup key="stage-editing" aria-label={'Editing actions'}>
-          <ToolbarButton icon={<X />} collapsible onClick={onCancel}>
-            {intl.formatMessage(commonMessages.cancel)}
-          </ToolbarButton>
-          {hasUnsavedChanges || isNewStage ? (
-            <FinishedEditingControl
-              key="finished-editing"
-              formId={formId}
-              openIssues={openIssues}
-              isSubmitting={isSubmitting}
-              canCommit={canCommit}
-            />
-          ) : null}
-        </ToolbarGroup>,
-        walkthrough || issuesControl ? (
-          <ToolbarSeparator key="walkthrough-separator" />
+      actions: [previewGroup, reviewControl],
+      issues: issuesControl,
+      navigation: [
+        <ToolbarButton key="cancel" icon={<X />} collapsible onClick={onCancel}>
+          {intl.formatMessage(commonMessages.cancel)}
+        </ToolbarButton>,
+        hasUnsavedChanges || isNewStage ? (
+          <FinishedEditingControl
+            key="finished-editing"
+            formId={formId}
+            openIssues={openIssues}
+            isSubmitting={isSubmitting}
+            canCommit={canCommit}
+          />
         ) : null,
-        walkthrough || issuesControl ? (
-          <ToolbarGroup key="walkthrough" aria-label={'Issues and walkthrough'}>
-            {issuesControl}
-            {walkthrough}
-          </ToolbarGroup>
-        ) : null,
-        <ToolbarSeparator key="stage-preview-separator" />,
-        previewGroup,
       ],
     }),
     [
@@ -296,7 +275,6 @@ export const StageEditorToolbar = ({
       openIssues,
       previewGroup,
       reviewControl,
-      walkthrough,
       intl,
     ],
   );

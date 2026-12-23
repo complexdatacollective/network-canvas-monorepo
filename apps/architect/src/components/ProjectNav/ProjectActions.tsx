@@ -1,10 +1,12 @@
 import {
-  ArrowLeftToLine,
+  ArrowLeft,
   Check,
+  ChevronDown,
   Download,
   Save,
   Send,
   Share,
+  X,
 } from 'lucide-react';
 import {
   createElement,
@@ -23,7 +25,6 @@ import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { DropdownMenuItem } from '@codaco/fresco-ui/DropdownMenu';
 import {
   ToolbarButton,
-  ToolbarGroup,
   ToolbarMenu,
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
@@ -58,11 +59,11 @@ const chromeMessages = defineMessages({
     description:
       'Label of the toolbar button, shown on the Resources, Codebook, Languages and Summary pages, that goes back to the Stages page showing the stage timeline.',
   },
-  returnToStartScreen: {
-    id: 'architect.chrome.projectNav.projectActions.returnToStartScreen',
-    defaultMessage: 'Return to Start Screen',
+  closeProtocol: {
+    id: 'architect.projectNav.projectActions.closeProtocol',
+    defaultMessage: 'Close protocol',
     description:
-      'Label of the toolbar button, shown on the Stages page, that closes the protocol and goes back to the start screen listing protocols.',
+      'Label of the toolbar button, shown on the Stages page, that closes the protocol and goes back to the start screen listing protocols. Close is a verb.',
   },
 });
 const messages = defineMessages({
@@ -230,9 +231,6 @@ const ProjectActions = ({
     '/protocol/summary',
   ].includes(location);
   const returnDestination = returnsToTimeline ? '/protocol' : '/';
-  const returnLabel = returnsToTimeline
-    ? intl.formatMessage(chromeMessages.returnToStages)
-    : intl.formatMessage(chromeMessages.returnToStartScreen);
   const handleReturn = useCallback(
     () => setLocation(returnDestination),
     [returnDestination, setLocation],
@@ -492,8 +490,9 @@ const ProjectActions = ({
 
   const issuesControl = useProtocolIssuesToolbarControl();
 
-  // The Stages page previews the whole interview, from its first stage.
-  const offersPreview = location === '/protocol';
+  // The Stages page previews the whole interview, from its first stage, and is
+  // where the protocol as a whole is exported.
+  const onStagesPage = location === '/protocol';
   const hasStages = (protocol?.stages.length ?? 0) > 0;
   const resolvePreview = useCallback(
     () =>
@@ -521,55 +520,21 @@ const ProjectActions = ({
 
   const toolbarProps = useMemo(
     () => ({
-      leadingActions: showHistoryActions ? (
-        <HistoryToolbarControls
-          key="history-controls"
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-        />
-      ) : undefined,
-      children: [
-        <ToolbarGroup
-          key="project-navigation"
-          aria-label={'Navigation actions'}
-        >
-          <ToolbarButton
-            icon={<ArrowLeftToLine className="rtl:rotate-180" />}
-            collapsible
-            onClick={handleReturn}
-          >
-            {returnLabel}
-          </ToolbarButton>
-        </ToolbarGroup>,
-        <ToolbarSeparator key="project-navigation-separator" />,
-        additionalActions ? (
-          <ToolbarGroup key="additional" aria-label={'Additional actions'}>
-            {additionalActions}
-          </ToolbarGroup>
-        ) : null,
-        additionalActions ? (
-          <ToolbarSeparator key="additional-separator" />
-        ) : null,
-        issuesControl ? (
-          <ToolbarGroup key="issues" aria-label={'Issues'}>
-            {issuesControl}
-          </ToolbarGroup>
-        ) : null,
-        issuesControl ? <ToolbarSeparator key="issues-separator" /> : null,
-        offersPreview ? previewGroup : null,
-        offersPreview ? <ToolbarSeparator key="preview-separator" /> : null,
-        <ToolbarGroup key="export" aria-label={'Export actions'}>
-          {/* Export stays last: it is the action an overflowing toolbar
-              keeps in view. While an item runs, or just after, the button
-              says how it went in place of its own name. */}
+      actions: [
+        onStagesPage ? previewGroup : null,
+        onStagesPage ? (
+          // While an item runs, or just after, the button says how it went in
+          // place of its own name.
           <ToolbarMenu
+            key="export"
+            contentProps={{ side: 'top', align: 'start' }}
             trigger={
               <ToolbarButton
                 icon={downloadSuccess || sendSuccess ? <Check /> : <Share />}
+                trailingIcon={<ChevronDown aria-hidden />}
                 variant="default"
-                className="bg-sea-green text-white"
+                color="primary"
+                collapsible
                 disabled={isExporting || isSending}
               >
                 {downloadSuccess
@@ -591,24 +556,57 @@ const ProjectActions = ({
               {intl.formatMessage(messages.sendToInterviewer)}
             </DropdownMenuItem>
           </ToolbarMenu>
-        </ToolbarGroup>,
-        canSaveToSource ? <ToolbarSeparator key="source-separator" /> : null,
-        canSaveToSource ? (
-          <ToolbarGroup key="source" aria-label={'Source actions'}>
-            <ToolbarButton
-              icon={sourceSaveSuccess ? <Check /> : <Save />}
-              collapsible
-              disabled={isSavingSource}
-              onClick={handleSaveSource}
-            >
-              {sourceSaveSuccess
-                ? intl.formatMessage(messages.saved)
-                : isSavingSource
-                  ? intl.formatMessage(messages.saving)
-                  : intl.formatMessage(messages.saveToSource)}
-            </ToolbarButton>
-          </ToolbarGroup>
         ) : null,
+        additionalActions,
+      ],
+      developerActions: canSaveToSource ? (
+        <ToolbarButton
+          key="save-to-source"
+          icon={sourceSaveSuccess ? <Check /> : <Save />}
+          collapsible
+          disabled={isSavingSource}
+          onClick={handleSaveSource}
+        >
+          {sourceSaveSuccess
+            ? intl.formatMessage(messages.saved)
+            : isSavingSource
+              ? intl.formatMessage(messages.saving)
+              : intl.formatMessage(messages.saveToSource)}
+        </ToolbarButton>
+      ) : undefined,
+      issues: issuesControl,
+      navigation: [
+        showHistoryActions ? (
+          <HistoryToolbarControls
+            key="history"
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+          />
+        ) : null,
+        showHistoryActions ? (
+          <ToolbarSeparator key="history-separator" />
+        ) : null,
+        returnsToTimeline ? (
+          <ToolbarButton
+            key="return"
+            icon={<ArrowLeft className="rtl:-scale-x-100" />}
+            collapsible
+            onClick={handleReturn}
+          >
+            {intl.formatMessage(chromeMessages.returnToStages)}
+          </ToolbarButton>
+        ) : (
+          <ToolbarButton
+            key="close"
+            icon={<X />}
+            collapsible
+            onClick={handleReturn}
+          >
+            {intl.formatMessage(chromeMessages.closeProtocol)}
+          </ToolbarButton>
+        ),
       ],
     }),
     [
@@ -627,9 +625,9 @@ const ProjectActions = ({
       isSavingSource,
       issuesControl,
       isSending,
-      offersPreview,
+      onStagesPage,
       previewGroup,
-      returnLabel,
+      returnsToTimeline,
       sendSuccess,
       showHistoryActions,
       sourceSaveSuccess,

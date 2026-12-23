@@ -14,11 +14,6 @@ import {
   type ToolbarButtonProps,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@codaco/fresco-ui/Tooltip';
-import {
   startsWithNothingToShow,
   type PreviewStart,
 } from '~/components/PreviewHost/previewStart';
@@ -78,9 +73,6 @@ const messages = defineMessages({
   },
 });
 
-const previewButtonClassName =
-  'bg-slate-blue! text-white! ui-enabled:hover:bg-slate-blue! ui-enabled:hover:text-white!';
-
 type PreviewControlProps = {
   label: string;
   isOpening: boolean;
@@ -106,33 +98,21 @@ const PreviewControl = defineToolbarChild(function PreviewControl({
   onPreview,
   ref,
 }: PreviewControlProps) {
-  const reasonId = useId();
-  const button = (
+  return (
     <ToolbarButton
       ref={ref}
-      className={`${previewButtonClassName} relative rounded-e-none! focus-visible:z-10`}
+      variant="default"
+      color="secondary"
+      collapsible
       // The walkthrough's Preview step points at this button.
       data-walkthrough-control="preview"
       disabled={isOpening || unavailableReason !== undefined}
-      aria-describedby={unavailableReason === undefined ? undefined : reasonId}
+      tooltip={unavailableReason}
       icon={isOpening ? <Loader2 className="animate-spin" /> : <Eye />}
       onClick={onPreview}
     >
       {label}
-      {/* The description only: a hidden element is left out of the name. */}
-      {unavailableReason !== undefined && (
-        <span hidden id={reasonId}>
-          {unavailableReason}
-        </span>
-      )}
     </ToolbarButton>
-  );
-  if (unavailableReason === undefined) return button;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={button} />
-      <TooltipContent>{unavailableReason}</TooltipContent>
-    </Tooltip>
   );
 });
 
@@ -244,11 +224,7 @@ export function usePreviewToolbarGroup({
 
   return useMemo(
     () => (
-      <ToolbarGroup
-        key="preview"
-        aria-label={'Preview actions'}
-        className="gap-[0.16em]"
-      >
+      <ToolbarGroup key="preview" aria-label="Preview actions" joined>
         <PreviewControl
           key="preview"
           isOpening={isOpening}
@@ -261,11 +237,12 @@ export function usePreviewToolbarGroup({
         <ToolbarPopover
           open={settingsOpen}
           onOpenChange={setSettingsOpen}
-          contentProps={{ side: 'top', align: 'end' }}
+          contentProps={{ side: 'top', align: 'start' }}
           trigger={
             <ToolbarIconButton
               aria-label={intl.formatMessage(messages.previewSettings)}
-              className={`${previewButtonClassName} relative rounded-s-none! focus-visible:z-10 [&>.lucide]:-translate-x-0.5 rtl:[&>.lucide]:translate-x-0.5`}
+              variant="default"
+              color="secondary"
               icon={<Settings />}
             />
           }

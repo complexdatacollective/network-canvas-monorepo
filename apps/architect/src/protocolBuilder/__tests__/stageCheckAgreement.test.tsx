@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -122,9 +123,11 @@ const mount = (protocol: CurrentProtocol, stageId: string) => {
   store.dispatch(setActiveProtocol(protocol));
   render(
     <Provider store={store}>
-      <ActionToolbarProvider>
-        <Editor store={store} />
-      </ActionToolbarProvider>
+      <Toast.Provider>
+        <ActionToolbarProvider>
+          <Editor store={store} />
+        </ActionToolbarProvider>
+      </Toast.Provider>
     </Provider>,
   );
   return {

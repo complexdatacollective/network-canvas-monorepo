@@ -1,9 +1,10 @@
+import { BookOpenText } from 'lucide-react';
 import { useId } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
-import { NativeLink } from '@codaco/fresco-ui/NativeLink';
+import { Button } from '@codaco/fresco-ui/Button';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import StageNameField from '@codaco/protocol-builder/fields/StageNameField';
@@ -12,6 +13,9 @@ import { useStageTypeInfo } from '@codaco/protocol-builder/interfaces/useStageTy
 import { useStageName } from '@codaco/protocol-builder/naming/useStageName';
 import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
 import { STAGE_HERO_HEIGHT_VARIABLE } from '~/utils/stageHeroHeight';
+
+import WalkthroughButton from './walkthrough/WalkthroughButton';
+
 const messages = defineMessages({
   position: {
     id: 'architect.stageEditor.stageTitle.position',
@@ -125,15 +129,23 @@ export default function StageTitle({
           </Paragraph>
         )}
         <StageNameField proposeName />
-        <div className="mt-2 flex flex-wrap items-center gap-5 text-sm">
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
           <Badge color="neon-coral">{interfaceName}</Badge>
-          <NativeLink
-            href={documentationUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <WalkthroughButton />
+          <Button
+            asChild
+            size="sm"
+            color="secondary"
+            icon={<BookOpenText aria-hidden />}
           >
-            {intl.formatMessage(messages.documentation)}
-          </NativeLink>
+            <a
+              href={documentationUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {intl.formatMessage(messages.documentation)}
+            </a>
+          </Button>
         </div>
       </div>
     </div>

@@ -13,7 +13,8 @@
     --primary: oklch(var(--sea-green));
     --neutral: oklch(var(--platinum));
     --neutral-contrast: oklch(var(--cyber-grape));
-    --secondary: oklch(var(--neon-coral));
+    --secondary: oklch(var(--slate-blue));
+    --secondary-contrast: oklch(var(--white));
     --accent: oklch(var(--slate-blue));
     --selected: oklch(var(--mustard));
     --link: oklch(var(--neon-coral));

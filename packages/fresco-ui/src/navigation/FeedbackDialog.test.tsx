@@ -280,6 +280,29 @@ describe('FeedbackDialog', () => {
     expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
   });
 
+  it('lets the host place the icon and the label in a control of its own', async () => {
+    const user = userEvent.setup();
+    render(
+      <FeedbackDialog
+        onSubmit={vi.fn()}
+        renderTrigger={({ icon, label }) => (
+          <button type="button">
+            <span data-testid="icon">{icon}</span>
+            <span data-testid="label">{label}</span>
+          </button>
+        )}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Feedback' });
+    expect(screen.getByTestId('icon').querySelector('svg')).not.toBeNull();
+    expect(screen.getByTestId('label')).toHaveTextContent('Feedback');
+    await user.click(trigger);
+    expect(
+      await screen.findByRole('dialog', { name: 'Share feedback' }),
+    ).toBeInTheDocument();
+  });
+
   it('renders the host’s own trigger with the icon and label inside it', () => {
     render(
       <FeedbackDialog

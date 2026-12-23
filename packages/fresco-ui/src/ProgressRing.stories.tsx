@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Check } from 'lucide-react';
 
+import { Button } from './Button';
 import ProgressRing from './ProgressRing';
 
 const STEP = '3/18';
@@ -27,6 +28,7 @@ import ProgressRing from '@codaco/fresco-ui/ProgressRing';
 Props:
 - \`value\`: how much of the ring is filled, from 0 to 1. Values outside that range are clamped.
 - \`complete\`: draws the filled arc in the success colour.
+- \`tone\`: \`primary\` (the default) draws the arc in the primary color; \`current\` draws it in the color of the text around it, for a ring on a filled button.
 - \`children\`: centred over the ring.
 - \`className\`: sizes the ring.`,
       },
@@ -93,6 +95,16 @@ export const StepCount: Story = {
         {STEP}
       </span>
     </ProgressRing>
+  ),
+};
+
+/** On a filled button, in the color of its text. */
+export const OnAFilledButton: Story = {
+  args: { value: 3 / 18, tone: 'current', className: 'size-5 shrink-0' },
+  render: (args) => (
+    <Button color="info" size="sm" icon={<ProgressRing {...args} />}>
+      Resume
+    </Button>
   ),
 };
 
