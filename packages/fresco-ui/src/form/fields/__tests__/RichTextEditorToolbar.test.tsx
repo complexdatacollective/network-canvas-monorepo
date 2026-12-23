@@ -485,7 +485,7 @@ describe('the toolbar without media', () => {
     await field.editor();
 
     // The rest of the menu is still there.
-    const rest = [/^Attribute/, /^Emoji/, /^Logic block/, /^Horizontal line/];
+    const rest = [/^Attribute/, /^Emoji/, /^Horizontal line/, /^Logic block/];
     const items = await insertItemNames(field);
     expect(items).toHaveLength(rest.length);
     for (const [index, name] of rest.entries()) {
