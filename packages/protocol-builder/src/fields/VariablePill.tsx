@@ -586,12 +586,12 @@ export const variablePillFrameSpec = (
  * `sm` sits in a line of `text-sm` (the attribute picker's create row, the
  * group headings of the input control list); `lg` stands beside a name and a
  * one-line description (the type step of a new attribute). The icon is 0.6 of
- * the square at both sizes.
+ * the circle at both sizes.
  */
 type VariableKindMarkSize = 'sm' | 'lg';
 
 const kindMarkVariants = cva({
-  base: 'inline-flex shrink-0 items-center justify-center rounded-sm bg-(--variable-pill-accent)',
+  base: 'inline-flex shrink-0 items-center justify-center rounded-full bg-(--variable-pill-accent)',
   variants: {
     size: {
       sm: 'size-5',
@@ -613,7 +613,7 @@ const kindMarkIconVariants = cva({
 });
 
 /**
- * The accent square with a kind's mark, where a whole pill would be too much:
+ * The accent circle with a kind's mark, where a whole pill would be too much:
  * the attribute picker's create row names the type that a new attribute will
  * have with it, and the type step of a new attribute marks each type with it.
  * Decorative: whoever renders it says the kind in words.
