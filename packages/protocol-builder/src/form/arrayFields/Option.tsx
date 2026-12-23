@@ -142,10 +142,6 @@ const parseOptionValue = (value: string) => {
   return isNumberLike(canonical) ? toNumber(canonical) : canonical;
 };
 
-// Background, rounding and the error-state border live on the ArrayField item
-// Surface (see Options.tsx itemClasses); this inner wrapper only owns layout.
-const ROW_CLASSES = 'w-full p-5';
-
 export type OptionsContextValue = {
   /** Resolved name of the array field these rows belong to. */
   arrayName: string;
@@ -245,7 +241,9 @@ export default function Option({
     const label = localize(item.label);
 
     return (
-      <div className={cx('flex items-center gap-3', ROW_CLASSES)}>
+      // One line, on the compact list's neutral surface: the handle, the
+      // label and the value, and small icon buttons, as a compact rule has.
+      <div className="flex w-full min-w-0 items-center gap-2">
         {isSortable && (
           <ArrayFieldDragHandle
             dragControls={dragControls}
@@ -253,25 +251,26 @@ export default function Option({
             itemCount={itemCount}
             onMove={onMove}
             disabled={interactionDisabled}
+            className="shrink-0"
             label={`Reorder option ${index + 1} of ${itemCount}`}
           />
         )}
-        <div className="min-w-0 flex-1 truncate">
+        <div className="min-w-0 flex-1 truncate py-1">
           {hasLabel ? (
             <OptionLabel
               label={label.text}
               render={<span lang={label.lang} dir={label.dir} />}
             />
           ) : (
-            <span className="text-current/50 italic">
+            <span className="text-current/70 italic">
               {intl.formatMessage(messages.untitled)}
             </span>
           )}
-          <span className="text-current/50"> — </span>
+          <span className="text-current/70"> — </span>
           <span
             className={cx(
               'font-monospace',
-              !hasValue && 'text-current/50 italic',
+              !hasValue && 'text-current/70 italic',
             )}
           >
             {hasValue
@@ -279,9 +278,11 @@ export default function Option({
               : intl.formatMessage(messages.noValue)}
           </span>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1">
           <IconButton
             icon={<Pencil />}
+            variant="text"
+            size="sm"
             aria-label={`Edit option ${index + 1}`}
             lang="en"
             disabled={interactionDisabled}
@@ -292,7 +293,8 @@ export default function Option({
             icon={<Trash2 />}
             aria-label={`Remove option ${index + 1}`}
             lang="en"
-            color="destructive"
+            variant="text"
+            size="sm"
             disabled={interactionDisabled}
             onClick={onDelete}
           />
@@ -304,19 +306,20 @@ export default function Option({
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only catches Escape bubbling up from the focusable editor controls inside; the row is not itself a control
     <div
-      className={ROW_CLASSES}
+      className="w-full py-1"
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
         handleFinishEditing();
       }}
     >
-      <div className="mb-4 flex items-center justify-end gap-2">
+      <div className="mb-2 flex items-center justify-end gap-1">
         <IconButton
           icon={<Check />}
           aria-label="Finish editing option"
           lang="en"
-          color="primary"
+          variant="text"
+          size="sm"
           disabled={interactionDisabled}
           onClick={handleFinishEditing}
         />
@@ -325,7 +328,8 @@ export default function Option({
           icon={<Trash2 />}
           aria-label={`Remove option ${index + 1}`}
           lang="en"
-          color="destructive"
+          variant="text"
+          size="sm"
           disabled={interactionDisabled}
           onClick={onDelete}
         />

@@ -282,7 +282,7 @@ export default function Options({
         // The list-level error border goes on the row's Surface, which owns
         // the rounding: drawn on a child, the Surface's clip cuts its corners.
         itemClasses={cx(
-          'border-2 border-transparent p-0! shadow-none transition-colors duration-300 ease-in-out',
+          'border-2 border-transparent transition-colors duration-300 ease-in-out',
           ariaInvalid && 'border-destructive',
         )}
         addButtonLabel={addButtonLabel}
@@ -290,6 +290,7 @@ export default function Options({
         emptyStateMessage={intl.formatMessage(messages.emptyState)}
         immediateAdd
         sortable
+        density="compact"
       />
     </OptionsContext>
   );
