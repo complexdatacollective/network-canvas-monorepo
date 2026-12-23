@@ -37,7 +37,7 @@ const meta = {
 </Section>
 \`\`\`
 
-Props: \`title\`, \`description?\`, \`toggleable?\`, \`defaultOpen?\` and \`onOpenChange?\` (only accepted when \`toggleable\` is true), \`disabled?\`, \`headerAction?\` (a small control beside the title), and \`children\`.`,
+Props: \`title\`, \`description?\`, \`toggleable?\`, \`defaultOpen?\` and \`onOpenChange?\` (only accepted when \`toggleable\` is true), \`disabled?\`, \`headerAction?\` (a small control beside the title), \`depth?\` (the surface level to draw the section at wherever it is mounted, instead of the level that its nesting gives), and \`children\`.`,
       },
     },
   },
@@ -69,6 +69,11 @@ Props: \`title\`, \`description?\`, \`toggleable?\`, \`defaultOpen?\` and \`onOp
     disabled: {
       control: 'boolean',
       description: 'Disables the disclosure control and any visible fields.',
+    },
+    depth: {
+      control: { type: 'number', min: 0, max: 4 },
+      description:
+        'The surface level to draw the section at, for a section that must look the same wherever it is mounted. Follows nesting when omitted.',
     },
     children: {
       control: false,

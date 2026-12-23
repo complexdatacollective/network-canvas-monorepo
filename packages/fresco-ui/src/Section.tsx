@@ -15,7 +15,7 @@ import {
 
 import { FieldUnmountPolicyProvider } from './form/FieldUnmountPolicy';
 import { FormStoreContext } from './form/store/formStoreProvider';
-import Surface, { useSurfaceDepth } from './layout/Surface';
+import Surface, { type SurfaceDepth, useSurfaceDepth } from './layout/Surface';
 import Toggle from './Toggle';
 import {
   EnclosingHeadingLevel,
@@ -52,6 +52,14 @@ type SectionBaseProps = {
    * section's heading. Without this, the title names the section.
    */
   accessibleName?: string;
+  /**
+   * The surface level to draw the section at, wherever it is mounted, for a
+   * section that must look the same in every place it is used. It decides the
+   * background and the size of the title. Without it, both follow how deeply
+   * the section is nested. The heading's level in the page outline is always
+   * taken from the heading above it.
+   */
+  depth?: SurfaceDepth;
   children?: ReactNode;
 };
 
@@ -109,12 +117,13 @@ export default function Section({
   id,
   headerAction,
   accessibleName,
+  depth,
   children,
 }: SectionProps) {
   const titleId = useId();
   const descriptionId = useId();
-  const surfaceDepth = useSurfaceDepth();
-  const headingLevel = surfaceDepth === 0 ? 'h3' : 'h4';
+  const nestedDepth = useSurfaceDepth();
+  const headingLevel = (depth ?? nestedDepth) === 0 ? 'h3' : 'h4';
   const enclosingHeadingLevel = useEnclosingHeadingLevel();
   const headingTag = sectionHeadingTag(enclosingHeadingLevel, headingLevel);
   const [open, setOpen] = useState(toggleable ? defaultOpen : true);
@@ -193,6 +202,7 @@ export default function Section({
       <Surface
         as="section"
         noContainer
+        depth={depth}
         spacing="none"
         shadow="sm"
         id={id}

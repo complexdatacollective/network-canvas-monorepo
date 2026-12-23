@@ -60,6 +60,23 @@ describe('Surface depth derivation', () => {
     expect(getSurface('s1').className).toContain('[--surface-depth:1]');
   });
 
+  it('draws a fixed depth wherever it is mounted, and its children count from it', () => {
+    render(
+      <Surface>
+        <Surface>
+          <Surface>
+            <Surface depth={1} data-testid="fixed">
+              <Surface data-testid="inside" />
+            </Surface>
+          </Surface>
+        </Surface>
+      </Surface>,
+    );
+    expect(getSurface('fixed')).toHaveClass('bg-surface-1');
+    expect(getSurface('fixed')).not.toHaveClass('bg-surface-3');
+    expect(getSurface('inside')).toHaveClass('bg-surface-2');
+  });
+
   it('renders the deepest token level without warning', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     render(

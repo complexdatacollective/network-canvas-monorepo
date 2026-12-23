@@ -284,6 +284,15 @@ export type ArrayFieldItemProps<T extends Record<string, unknown>> = {
    */
   onDelete?: () => void;
   /**
+   * Remove this item at once, with no confirmation, and send focus to the
+   * list's add button. For an item component that edits in place and lets the
+   * researcher cancel an item that they have just added with `immediateAdd`:
+   * there is nothing yet to confirm the loss of. Everything else is a
+   * deletion, which is `onDelete`. Undefined when the field is disabled or
+   * read-only.
+   */
+  onDiscard?: () => void;
+  /**
    * Undefined when the field is disabled or read-only — an ItemComponent
    * that renders its edit affordance from handler presence should omit it
    * then, rather than wiring a live-looking control to a no-op.
@@ -625,6 +634,7 @@ type ArrayFieldItemWrapperProps<T extends Record<string, unknown>> = {
   // reaches the item component, and still typechecks.
   onUpdateItem?: (internalId: string, value: Partial<T>) => void | boolean;
   onDeleteItem?: (internalId: string) => void;
+  onDiscardItem?: (internalId: string) => void;
   onEditItem?: (internalId: string) => void;
   // Carries the refusal channel through the wrapper too, for the reason given
   // on `ArrayFieldItemProps.onMove`: a `=> void` hop anywhere along the way
@@ -663,6 +673,7 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
     isNewItem,
     hasOpened,
     onDeleteItem,
+    onDiscardItem,
     onEditItem,
     onMoveItem,
     onDragStartItem,
@@ -721,6 +732,11 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
     [onDeleteItem, item._internalId],
   );
 
+  const onDiscard = useMemo(
+    () => (onDiscardItem ? () => onDiscardItem(item._internalId) : undefined),
+    [onDiscardItem, item._internalId],
+  );
+
   const onEdit = useMemo(
     () => (onEditItem ? () => onEditItem(item._internalId) : undefined),
     [onEditItem, item._internalId],
@@ -775,6 +791,7 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
         onUpdate={onUpdate}
         isNewItem={isNewItem}
         onDelete={onDelete}
+        onDiscard={onDiscard}
         onEdit={onEdit}
         onMove={onMove}
         disabled={disabled}
@@ -1122,6 +1139,25 @@ export default function ArrayField<T extends Record<string, unknown>>({
     [deleteTriggerElements],
   );
 
+  const discardItem = useCallback(
+    (internalId: string) => {
+      const position =
+        items
+          .filter((item) => !item._draft)
+          .findIndex((item) => item._internalId === internalId) + 1;
+      removeItem(internalId);
+      if (position > 0) {
+        const remaining = confirmedItemCount - 1;
+        announce(
+          `Removed item ${position}. ${remaining} ${remaining === 1 ? 'item' : 'items'} remaining.`,
+        );
+      }
+      // The item is going, and the control in it that was pressed with it.
+      addButtonRef.current?.focus();
+    },
+    [announce, confirmedItemCount, items, removeItem],
+  );
+
   // Handle delete with optional confirmation for non-draft items
   const requestDelete = useCallback(
     async (internalId: string) => {
@@ -1363,6 +1399,9 @@ export default function ArrayField<T extends Record<string, unknown>>({
                     hasOpened={hasOpened}
                     onDeleteItem={
                       isInteractionDisabled ? undefined : requestDelete
+                    }
+                    onDiscardItem={
+                      isInteractionDisabled ? undefined : discardItem
                     }
                     onEditItem={
                       isInteractionDisabled ? undefined : startEditing
