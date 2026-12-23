@@ -19,7 +19,8 @@ import { parse } from 'yaml';
  * `in`, `Object.hasOwn`, `Reflect.get`, lodash `get` with a key, an array path
  * or a dotted path, and a constant that later indexes an object are all reads.
  * Declaring the fields in a type, writing them as the keys of an object
- * literal or class, and a sentence that mentions them are not reads.
+ * literal or class, a sentence that mentions them, and a validation problem
+ * that starts with a path (`path: sentence`) are not reads.
  *
  * The allow-list names the helpers, the codebook check that validates the
  * fields, the schema 8 to 9 migration and Interviewer's schema 8 export input
@@ -116,6 +117,10 @@ const propertyNameText = (name) =>
 const pathNamesField = (text) =>
   text.split('.').some((segment) => FIELDS.has(segment));
 
+// A validation problem as it is reported, `path: sentence`, such as
+// `'codebook.edge.x.directed: Expected boolean'`. No accessor takes one.
+const isReportedProblem = (text) => /^\S+: \S/.test(text);
+
 /**
  * Whether an object or array literal is the target of an assignment, so its
  * properties are read rather than written: the left of `=`, the head of a
@@ -191,7 +196,7 @@ const isWrittenName = (node) => {
  */
 const namesFieldInString = (node) => {
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-    return pathNamesField(node.text);
+    return !isReportedProblem(node.text) && pathNamesField(node.text);
   }
   if (ts.isTemplateExpression(node)) {
     return [
@@ -499,6 +504,7 @@ describe('edge type field readers', () => {
     "const d = get(codebook, ['edge', type, 'directed']);",
     "const d = get(codebook, 'edge.knows.endpointRules');",
     'const d = get(codebook, `edge.${type}.directed`);',
+    "const d = get(codebook, 'edge.close friends.directed');",
     "const { ['directed']: d } = definition;",
     'let d; ({ a: { directed: d } } = wrapper);',
     'let d; [{ directed: d }] = list;',
@@ -528,6 +534,7 @@ describe('edge type field readers', () => {
     "import directed from 'directed';",
     'const message = `Edge type "${name}" is directed, which this stage cannot use.`;',
     "const message = 'The edge type is directed.';",
+    'const problem = \'codebook.edge.x.endpointRules.0.sourceType: Edge type "visits" names a missing node type.\';',
     'let d; d = { directed: true };',
   ])('does not flag %j', (source) => {
     expect(readsEdgeTypeField(source)).toBe(false);
