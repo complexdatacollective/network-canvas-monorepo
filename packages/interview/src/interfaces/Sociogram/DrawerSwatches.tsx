@@ -47,7 +47,7 @@ export default function DrawerSwatches({ nodes }: { nodes: NcNode[] }) {
         return (
           <span
             key={node[entityPrimaryKeyProperty]}
-            className="flex shrink-0 transition-[filter] not-first:-ms-3"
+            className="flex shrink-0 not-first:-ms-3"
             style={index > 0 ? { filter: SEPARATOR_FILTER } : undefined}
           >
             <UINode

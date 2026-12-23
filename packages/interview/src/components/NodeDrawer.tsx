@@ -53,9 +53,9 @@ type NodeDrawerProps = {
   /**
    * When provided, the drawer registers as a DnD drop target so dragged nodes
    * can be returned to it (e.g. unplacing a placed sociogram node). During a
-   * drag it accepts, the drawer comes on screen even when no one is waiting.
-   * While the person is over it, it lights up and is open, whether or not the
-   * participant had opened it.
+   * drag it accepts, the drawer comes on screen even when no one is waiting,
+   * and lights up. While the person is over it, it lights up more strongly and
+   * is open, whether or not the participant had opened it.
    */
   dropTarget?: DropTargetProp;
   /**
@@ -85,20 +85,21 @@ const DROP_ZONE_ID = 'node-drawer';
 // Where the drawer waits off screen, below its place in the bottom row: past
 // the bottom edge even from the row above the navigation on a narrow screen.
 const OFF_SCREEN = '15rem';
-// The drawer's background is read through `--drawer-bg`, so the swatches in
-// its button can separate themselves in whatever colour it currently has.
+// The drawer's background is `--drawer-bg`, which is what changes gradually
+// (`styles.css` registers it as a colour), so that the swatches in its button
+// and the fades at the ends of its row always have the colour that it has.
 const HOVER_BACKGROUND =
   'hover:[--drawer-bg:color-mix(in_oklab,var(--surface)_85%,var(--surface-contrast)_15%)]';
 // How long the drawer rests, collapsed, between reaching its place and opening,
 // in seconds. The end of the spring that brings it in takes up some of it.
-const REST_BEFORE_OPENING = 0.55;
+const REST_BEFORE_OPENING = 0.4;
 
-const REST_BACKGROUND = '[--drawer-bg:var(--surface)]';
-// Only a person held over the drawer lights it up. Lighting it for the whole
-// of every drag that it could take made it flash each time that anyone was
-// placed or moved.
-const OVER_BACKGROUND =
-  '[--drawer-bg:color-mix(in_oklab,var(--surface)_20%,var(--accent)_80%)]';
+const dropBackgrounds = {
+  none: '[--drawer-bg:var(--surface)]',
+  valid:
+    '[--drawer-bg:color-mix(in_oklab,var(--surface)_70%,var(--accent)_30%)]',
+  over: '[--drawer-bg:color-mix(in_oklab,var(--surface)_20%,var(--accent)_80%)]',
+};
 
 /**
  * The people waiting to be placed, in the centre of the bottom row. Collapsed,
@@ -372,9 +373,10 @@ export default function NodeDrawer({
                 ref={viewportRef}
                 orientation="horizontal"
                 // People moving to their new places briefly reach past the end
-                // of a row that they fit in, which must not add a scrollbar.
-                viewportClassName={canScroll ? undefined : 'overflow-x-hidden'}
-                fade
+                // of a row that they fit in. That must not add a scrollbar or
+                // cut them off before the drawer has shrunk around them.
+                viewportClassName={canScroll ? undefined : 'overflow-visible'}
+                fade={canScroll}
                 remeasureKey={remeasureKey}
                 data-testid="node-drawer-nodes"
               >
@@ -643,8 +645,8 @@ function DrawerSurface({
           <motion.div
             style={{ width, height, borderRadius }}
             className={cx(
-              'publish-colors effect-shadow-lg relative bg-(--drawer-bg) transition-colors',
-              dropState === 'over' ? OVER_BACKGROUND : REST_BACKGROUND,
+              'publish-colors effect-shadow-lg relative bg-(--drawer-bg) transition-[--drawer-bg]',
+              dropBackgrounds[dropState],
               isPressable &&
                 !isOpen &&
                 dropState === 'none' &&
