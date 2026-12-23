@@ -2152,8 +2152,9 @@ export const DragShowsWhereTheBlockGoes: Story = {
     );
     await expect(host?.querySelector('[data-block-drag-preview]')).toBeNull();
     await expect(editor.querySelector('[data-block-drop-preview]')).toBeNull();
-    // Right below the file now, the field's tab stands on the top edge of
-    // its own box, at the end of the line: off the file.
+    // Right below the file now, the field's tab stands on the field's top
+    // edge, at the end of the line: over the end of the file, for there is
+    // only the interview's space between them.
     const placed = blocksOf(editor).field;
     pointAt(placed);
     const tab = await waitFor(() => {
@@ -2162,10 +2163,17 @@ export const DragShowsWhereTheBlockGoes: Story = {
       return found.getBoundingClientRect();
     });
     const fileNow = file.getBoundingClientRect();
-    await expect(tab.top).toBeGreaterThanOrEqual(fileNow.bottom);
-    await expect(tab.top).toBeLessThan(placed.getBoundingClientRect().top);
+    await expect(tab.top).toBeGreaterThan(fileNow.top);
+    await expect(tab.bottom).toBeLessThanOrEqual(
+      placed.getBoundingClientRect().top,
+    );
     await expect(tab.right).toBeLessThanOrEqual(
       placed.getBoundingClientRect().right,
+    );
+    // The whole file shows again as the pointer moves over it.
+    pointAt(file);
+    await waitFor(() =>
+      expect(placed.querySelector('[data-block-tab]')).toBeNull(),
     );
     await userEvent.keyboard(withMod('z'));
     await waitFor(() =>
@@ -2369,7 +2377,8 @@ export const TextPickedUpOnACard: Story = {
 
 /**
  * Blocks are spaced as the interview spaces the same form: a field 32px
- * above what follows it, a paragraph and a list 1em, a file 16px each side,
+ * above what follows it, a paragraph and a list 1em above what follows them
+ * (a field, with its tab, included), a file 16px each side,
  * and nothing after the last block.
  */
 export const SpacedAsTheInterview: Story = {
@@ -2403,6 +2412,12 @@ export const SpacedAsTheInterview: Story = {
     await expect(below(block('p:last-child'))).toBe('0px');
     // Space taken by the field's margin is between it and the logic block.
     const field = block('.node-fieldBlock').getBoundingClientRect();
+    // A field adds none above itself: there is only what the line before it
+    // has below it, as in the interview.
+    const beforeIt = block(':has(+ .node-fieldBlock)');
+    await expect(
+      Math.round(field.top - beforeIt.getBoundingClientRect().bottom),
+    ).toBe(Number.parseFloat(below(beforeIt)));
     const logic = block('.node-logicBlock').getBoundingClientRect();
     await expect(Math.round(logic.top - field.bottom)).toBe(32);
   },
