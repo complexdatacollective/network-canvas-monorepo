@@ -46,7 +46,6 @@ export function InputControlSettings({
           subject={subject}
           variableId={variableId}
           rowComponent={component}
-          density="compact"
           {...(options === 'choice' && {
             heading: intl.formatMessage(messages.optionsLabel),
           })}
@@ -56,7 +55,6 @@ export function InputControlSettings({
         subject={subject}
         variableId={variableId}
         rowComponent={component}
-        density="compact"
       />
     </InlineAttributeDraft>
   );

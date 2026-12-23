@@ -91,14 +91,12 @@ function OptionsOfContactType() {
           variableId={CONTACT_TYPE}
           rowComponent={component}
           heading="Options"
-          density="compact"
         />
       </InlineAttributeDraft>
       {/* As in a field's settings, below the options. */}
       <CodebookVariableValidationSection
         subject={SUBJECT}
         variableId={CONTACT_TYPE}
-        density="compact"
       />
     </section>
   );

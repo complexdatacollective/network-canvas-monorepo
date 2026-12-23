@@ -35,12 +35,6 @@ export type AttributeParameterFieldsProps = Readonly<{
   rowComponent: unknown;
   invented?: string;
   revealWhenChosenIn?: string;
-  /**
-   * How much room the section takes round the settings: `compact` inside a
-   * popover, such as the input control popup of a field in a form. Defaults
-   * to `default`.
-   */
-  density?: 'default' | 'compact';
 }>;
 
 export default function AttributeParameterFields({
@@ -49,7 +43,6 @@ export default function AttributeParameterFields({
   rowComponent,
   invented,
   revealWhenChosenIn,
-  density = 'default',
 }: AttributeParameterFieldsProps) {
   const intl = useAppIntl();
   const { readOnly } = useStageEditorForm();
@@ -108,7 +101,6 @@ export default function AttributeParameterFields({
   return (
     <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey={shape}>
       <Section
-        density={density}
         title={intl.formatMessage(variableParametersMessages.parametersLegend)}
         description={intl.formatMessage(
           variableParametersMessages.parametersHint,

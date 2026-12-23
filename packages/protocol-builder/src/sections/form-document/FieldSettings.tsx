@@ -159,7 +159,6 @@ function AttributeSettings({
       <CodebookVariableValidationSection
         subject={subject}
         variableId={variableId}
-        density="compact"
       />
       <UnconnectedField
         name={`${fieldId}-validation-hints`}

@@ -102,11 +102,6 @@ export type CodebookVariableValidationSectionProps = Readonly<{
    */
   unavailableRules?: Readonly<Record<string, string>>;
   /**
-   * `compact` for a section inside a popover (a field's settings), where
-   * every line counts (see fresco-ui's `Section`).
-   */
-  density?: 'default' | 'compact';
-  /**
    * The earliest and latest dates, for a host that stores them somewhere
    * other than the attribute's own `parameters` — a Network Composer field
    * keeps its own. `null` for a host whose control is not the date picker, so
@@ -147,7 +142,6 @@ export default function CodebookVariableValidationSection({
   disabled = false,
   stageRendering,
   unavailableRules,
-  density = 'default',
   dateBounds,
   accessibleName,
 }: CodebookVariableValidationSectionProps) {
@@ -180,13 +174,9 @@ export default function CodebookVariableValidationSection({
         title ?? intl.formatMessage(validationSectionMessages.sectionTitle)
       }
       {...(accessibleName !== undefined && { accessibleName })}
-      // A section in a popover has no description, unless its host gives one.
-      {...((description !== undefined || density === 'default') && {
-        description: intl.formatMessage(
-          description ?? validationSectionMessages.sectionDescription,
-        ),
-      })}
-      density={density}
+      description={intl.formatMessage(
+        description ?? validationSectionMessages.sectionDescription,
+      )}
       disabled={disabled || readOnly}
       {...(stageRendering === undefined ? {} : { stageRendering })}
       {...(unavailableRules === undefined ? {} : { unavailableRules })}
@@ -228,7 +218,6 @@ function VariableValidationSection({
   title,
   accessibleName,
   description,
-  density,
   disabled,
   stageRendering,
   unavailableRules,
@@ -241,7 +230,6 @@ function VariableValidationSection({
   title: string;
   accessibleName?: string;
   description?: string;
-  density: 'default' | 'compact';
   disabled: boolean;
   stageRendering?: StageRendering;
   unavailableRules?: Readonly<Record<string, string>>;
@@ -426,7 +414,6 @@ function VariableValidationSection({
       title={title}
       {...(accessibleName !== undefined && { accessibleName })}
       {...(description !== undefined && { description })}
-      density={density}
       disabled={disabled}
       toggleable
       defaultOpen={configured}

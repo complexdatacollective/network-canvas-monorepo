@@ -25,7 +25,6 @@ import {
 } from './typography/EnclosingHeadingLevel';
 import Heading from './typography/Heading';
 import Paragraph from './typography/Paragraph';
-import { cx } from './utils/cva';
 
 type SectionBaseProps = {
   title: ReactNode;
@@ -53,11 +52,6 @@ type SectionBaseProps = {
    * section's heading. Without this, the title names the section.
    */
   accessibleName?: string;
-  /**
-   * How much room the header and the panel take round their content:
-   * `compact` for a section inside a popover, where every line counts.
-   */
-  density?: 'default' | 'compact';
   children?: ReactNode;
 };
 
@@ -115,7 +109,6 @@ export default function Section({
   id,
   headerAction,
   accessibleName,
-  density = 'default',
   children,
 }: SectionProps) {
   const titleId = useId();
@@ -212,12 +205,7 @@ export default function Section({
         aria-disabled={disabled || undefined}
         className="group w-full overflow-visible!"
       >
-        <header
-          className={cx(
-            'flex items-start justify-between gap-6',
-            density === 'compact' ? 'px-4 py-2' : 'px-8 py-6',
-          )}
-        >
+        <header className="flex items-start justify-between gap-6 px-8 py-6">
           <div className="min-w-0 group-aria-disabled:opacity-50">
             {headerAction === undefined ? (
               heading
@@ -275,10 +263,7 @@ export default function Section({
             >
               <fieldset
                 disabled={disabled}
-                className={cx(
-                  'm-0 min-w-0 border-0 disabled:opacity-60',
-                  density === 'compact' ? 'px-4 py-3' : 'px-8 py-6',
-                )}
+                className="m-0 min-w-0 border-0 px-8 py-6 disabled:opacity-60"
               >
                 {/* The title above is the nearest heading to everything in
                     here, so this is where the ladder continues from. Without
