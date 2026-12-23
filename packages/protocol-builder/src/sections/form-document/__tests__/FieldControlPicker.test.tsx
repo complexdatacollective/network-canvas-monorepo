@@ -23,6 +23,7 @@ import {
   openControlList,
   openFieldSettings,
   formEditor,
+  fieldSettings,
   noFieldSettings,
   selectField,
   settingsButtonOf,
@@ -440,10 +441,9 @@ describe('the input control of a field with an attribute', () => {
       }),
     );
 
-    // The press on the field's control closes the settings.
+    // The settings stay open as the field's control is chosen.
     await chooseControl(harness, editor, BIRTH_FIELD, 'Relative Date Picker');
-    noFieldSettings();
-    const settings = await openFieldSettings(harness, editor, BIRTH_FIELD);
+    const settings = await fieldSettings();
     expect(await settings.findByText('Anchor date')).toBeInTheDocument();
     expect(settings.getByText('Days before')).toBeInTheDocument();
     expect(settings.getByText('Days after')).toBeInTheDocument();

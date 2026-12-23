@@ -199,7 +199,7 @@ test.describe('the translation table, for text that differs between languages', 
     await chooseFromInsertMenu(text, /^Form Field/);
     // Only the form's own fields, by their attributes, in the list that opens
     // with the settings of the new field.
-    const settings = page.getByRole('dialog', { name: 'Field settings' });
+    const settings = text.getByRole('group', { name: 'Field settings' });
     await expect(settings).toBeVisible();
     const list = page.locator('[data-attribute-picker-popup][data-open]');
     await expect(list.getByRole('option')).toHaveCount(3);

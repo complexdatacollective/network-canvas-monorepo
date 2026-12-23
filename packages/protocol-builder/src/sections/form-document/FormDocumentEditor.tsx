@@ -148,7 +148,7 @@ const NO_PROBLEM_FIELDS: ReadonlySet<string> = new Set();
  * The text editor of one language's document of a form, with the form's
  * fields as blocks in it, and Field in the Insert menu. Used by the stage editor
  * (`FormDocumentField`), where the fields' questions and hints are typed in
- * their blocks and their settings open in popovers, and by the translation
+ * their blocks and their settings open under them, and by the translation
  * table, where only the text is translated.
  */
 export function FormDocumentEditor({

@@ -2,10 +2,11 @@
 
 import { Collapsible } from '@base-ui/react/collapsible';
 import type { Editor } from '@tiptap/core';
-import { AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   createContext,
   type HTMLAttributes,
+  type KeyboardEvent,
   type ReactNode,
   useCallback,
   useContext,
@@ -20,6 +21,7 @@ import { flushSync } from 'react-dom';
 
 import { ContainerButtonSize } from '../../../ContainerButtonSize';
 import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
+import useSmoothHeight from '../../../hooks/useSmoothHeight';
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
 import { exitTween, reduced, springs } from '../../../motion';
 import {
@@ -320,26 +322,14 @@ export function BlockShelfRoot({
 }
 
 /**
- * What a button that opens a block's shelf is given (`BlockSettingsButton`,
- * or another opener such as a field's drawn control): `aria-controls`, and
- * a way to remember itself as what opened the shelf. Null outside a
- * `BlockShelfRoot`.
+ * A way for a block's settings button (`BlockSettingsButton`) to remember
+ * itself as what opened the shelf. Null outside a `BlockShelfRoot`.
  */
 export const useBlockShelfOpener = (): Readonly<{
-  panelId: string;
-  open: boolean;
-  /** Opens or closes the shelf, as its own button does. */
-  toggle: (open: boolean) => void;
   opened: (by: HTMLElement | null) => void;
 }> | null => {
   const shelf = useContext(BlockShelfContext);
-  if (shelf === null) return null;
-  return {
-    panelId: shelf.panelId,
-    open: shelf.open,
-    toggle: shelf.toggle,
-    opened: shelf.setOpener,
-  };
+  return shelf === null ? null : { opened: shelf.setOpener };
 };
 
 // What a researcher can operate in a block's settings. Elements that take
@@ -360,19 +350,6 @@ export const firstSettingsControlIn = (
   ) ?? null;
 
 /**
- * The shelf itself: the block's settings, drawn in the page's flow where the
- * block's view puts it (after the block's own content), on the toolbar's
- * surface, in the interface's language and direction, while the shelf is
- * open (`BlockShelfRoot`). Its fields are spaced by their own margins. It
- * has no title and no close button: Escape, its button, or selecting
- * something else closes it.
- *
- * It grows open and shrinks closed, and clips what it contains only while
- * it does, so that focus rings are not cut off. Opening it moves focus to
- * its first control, without scrolling, and once it is open, scrolls the
- * page as little as shows that control's row, if any of it is hidden.
- */
-/**
  * Whether `control` has a list open that is not part of `shelf`: a select's
  * list, drawn over the page. A list in the shelf itself, such as the list of
  * attributes under its search box, is part of the shelf.
@@ -385,6 +362,19 @@ function opensListOutside(control: Element, shelf: HTMLElement): boolean {
   return list === null || !shelf.contains(list);
 }
 
+/**
+ * The shelf itself: the block's settings, drawn in the page's flow where the
+ * block's view puts it (after the block's own content), on the toolbar's
+ * surface, in the interface's language and direction, while the shelf is
+ * open (`BlockShelfRoot`). Its fields are spaced by their own margins. It
+ * has no title and no close button: Escape, its button, or selecting
+ * something else closes it.
+ *
+ * It grows open and shrinks closed, and grows and shrinks with its contents
+ * while it is open. Opening it moves focus to
+ * its first control, without scrolling, and once it is open, scrolls the
+ * page as little as shows that control's row, if any of it is hidden.
+ */
 export function BlockShelf({
   name,
   className,
@@ -433,11 +423,15 @@ export function BlockShelf({
   );
 }
 
-/** Scrolls the row of the shelf's focused control into view, whole. */
+/**
+ * Scrolls the row of the shelf's focused control into view, whole. Settings
+ * that wrap their rows in elements of their own mark the innermost of them
+ * with `data-block-shelf-rows`, as the shelf marks its own.
+ */
 function revealFocusedRow(drawn: HTMLElement) {
-  const rows = drawn.querySelector('[data-block-shelf-rows]');
   const control = firstSettingsControlIn(drawn);
-  if (rows === null || control === null) return;
+  const rows = control?.closest('[data-block-shelf-rows]');
+  if (control === null || rows === null || rows === undefined) return;
   const row = Array.from(rows.children).find((child) =>
     child.contains(control),
   );
@@ -468,14 +462,12 @@ function ShelfBody({
   const interfaceLanguage = useInterfaceLanguage();
   const nameId = useId();
   const ref = useRef<HTMLDivElement>(null);
-  // With animations off it opens at its full size, so it is settled at once.
-  const [settled, setSettled] = useState(animationsDisabled);
-  // Whether it is still meant to be open: false while it shrinks closed.
-  const present = useIsPresent();
-  const latestEscape = useRef(escape);
-  useLayoutEffect(() => {
-    latestEscape.current = escape;
-  });
+  // Whether the opening animation has completed, as the closing one completes
+  // too. With animations off there is none.
+  const opened = useRef(animationsDisabled);
+  // Once open, it grows and shrinks smoothly with what it contains.
+  const rowsRef = useRef<HTMLDivElement>(null);
+  useSmoothHeight(rowsRef, { settles: true });
 
   // Focus goes to its first control, without scrolling, as it opens.
   useLayoutEffect(() => {
@@ -485,31 +477,26 @@ function ShelfBody({
   }, []);
 
   // Escape in the shelf, and not in a list that it opened over the page,
-  // which closes first by itself: heard on the shelf, so that nothing round
-  // it (the editor, a cell of a table) acts on it too. A control whose list
-  // is open over the page counts as that list: the keyboard can still be on
-  // the control while its list opens.
-  useEffect(() => {
-    const drawn = ref.current;
-    if (drawn === null) return undefined;
-    const key = (event: KeyboardEvent) => {
-      if (
-        event.key !== 'Escape' ||
-        event.defaultPrevented ||
-        event.isComposing ||
-        !(event.target instanceof Element) ||
-        !drawn.contains(event.target) ||
-        opensListOutside(event.target, drawn)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      latestEscape.current(drawn);
-    };
-    drawn.addEventListener('keydown', key);
-    return () => drawn.removeEventListener('keydown', key);
-  }, []);
+  // which closes first by itself. A control whose list is open over the page
+  // counts as that list: the keyboard can still be on the control while its
+  // list opens. Heard through React, after what is inside the shelf, so that
+  // a row being edited there can cancel its edit and keep the key.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const drawn = event.currentTarget;
+    if (
+      event.key !== 'Escape' ||
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      !(event.target instanceof Element) ||
+      !drawn.contains(event.target) ||
+      opensListOutside(event.target, drawn)
+    ) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    escape(drawn);
+  };
 
   // Once it is open, the row of the control that took focus is shown whole.
   const reveal = () => {
@@ -537,6 +524,7 @@ function ShelfBody({
       aria-labelledby={nameId}
       contentEditable={false}
       data-block-shelf=""
+      onKeyDown={onKeyDown}
       initial={
         animationsDisabled
           ? false
@@ -557,19 +545,17 @@ function ShelfBody({
       }}
       transition={reduced(springs.snap, reduceMotion)}
       onAnimationComplete={() => {
-        if (settled) return;
-        setSettled(true);
+        if (opened.current) return;
+        opened.current = true;
         // A frame later, once the shelf is drawn at its full height and
         // margins: an animation that is skipped (reduced motion) completes
         // before they are applied, and the row would then be shown short.
         requestAnimationFrame(reveal);
       }}
-      // Clipped whenever it is not wholly open, as it grows and as it
-      // shrinks, so that its rows are never drawn over what is below it.
-      style={{
-        ...props.style,
-        overflow: settled && present ? 'visible' : 'clip',
-      }}
+      // Clipped below, so that its rows are never drawn over what is under it
+      // while it grows or shrinks. The space round the rows leaves room for
+      // their focus rings.
+      style={{ ...props.style, overflowY: 'clip' }}
       {...interfaceLanguage}
       className={cx(
         '@container flow-root',
@@ -582,7 +568,7 @@ function ShelfBody({
       <span id={nameId} className="sr-only" lang="en">
         {name}
       </span>
-      <div data-block-shelf-rows="" className="px-4 pt-3 pb-1">
+      <div ref={rowsRef} data-block-shelf-rows="" className="px-4 pt-3 pb-1">
         {children}
       </div>
     </motion.div>

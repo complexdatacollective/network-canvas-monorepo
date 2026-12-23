@@ -11,8 +11,8 @@ import { chooseFromInsertMenu } from '../rich-text.js';
 // field's top edge, shows its attribute's pill, a "Field settings" button
 // and a "Delete field" button while the pointer is over the field or the
 // field is selected (Escape from its question). Pressing Enter on the
-// selected block presses the settings button, which opens its settings in a
-// popover: its attribute, the attribute's options, the settings of its input
+// selected block presses the settings button, which opens its settings under
+// the field: its attribute, the attribute's options, the settings of its input
 // control and its validation. The input control is chosen on the
 // field itself: a click on the control drawn in the block opens the list of
 // the input controls for the attribute's type.
@@ -332,11 +332,9 @@ const editorSelectionIsIn = (region: Locator): Promise<boolean> =>
     return element.contains(node);
   });
 
-/** The open settings of a field: a popover over the page. */
+/** The open settings of a field, under the field. */
 export function fieldSettings(section: Locator): Locator {
-  return section
-    .page()
-    .getByRole('dialog', { name: 'Field settings', exact: true });
+  return section.getByRole('group', { name: 'Field settings', exact: true });
 }
 
 /**

@@ -59,22 +59,21 @@ const Shelf = ({
 };
 
 describe('BlockShelf', () => {
-  // Its rows would otherwise be drawn over the text below it, which moves up
-  // under them as it shrinks.
-  it('clips what it contains while it shrinks closed', async () => {
+  // Its rows would otherwise be drawn over the text below it, which moves as
+  // the shelf grows and shrinks.
+  it('clips what it contains below it, also while it shrinks closed', async () => {
     await withAnimationsEnabled(async () => {
       render(<Shelf />);
       act(() => screen.getByRole('button', { name: 'Toggle' }).click());
       const shelf = await screen.findByRole('group', {
         name: 'Video settings',
       });
-      // Wholly open: focus rings are not cut off.
-      await waitFor(() => expect(shelf.style.overflow).toBe('visible'));
+      expect(shelf.style.overflowY).toBe('clip');
 
       act(() => screen.getByRole('button', { name: 'Toggle' }).click());
       // Still drawn as it shrinks, and clipped from its first frame.
       expect(shelf.isConnected).toBe(true);
-      expect(shelf.style.overflow).toBe('clip');
+      expect(shelf.style.overflowY).toBe('clip');
       await waitFor(() => expect(shelf.isConnected).toBe(false));
     });
   });
@@ -96,6 +95,34 @@ describe('BlockShelf', () => {
 
     // A list that is part of the shelf closes with it.
     fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), {
+      key: 'Escape',
+    });
+    expect(changes).toEqual([false]);
+  });
+
+  // An option being edited in the shelf cancels its edit with Escape.
+  it('stays open on Escape that something inside it keeps for itself', () => {
+    const changes: boolean[] = [];
+    render(
+      <BlockShelfRoot open onOpenChange={(open) => changes.push(open)}>
+        <BlockShelf name="Field settings">
+          <div
+            role="presentation"
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <input aria-label="Option" />
+          </div>
+          <input aria-label="Description" />
+        </BlockShelf>
+      </BlockShelfRoot>,
+    );
+
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Option' }), {
+      key: 'Escape',
+    });
+    expect(changes).toEqual([]);
+
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Description' }), {
       key: 'Escape',
     });
     expect(changes).toEqual([false]);

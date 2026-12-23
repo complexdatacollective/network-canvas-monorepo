@@ -1,29 +1,18 @@
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   BlockDeleteButton,
   BlockSettingsButton,
+  BlockShelf,
+  BlockShelfRoot,
   BlockTab,
   type RichTextFieldBlockViewProps,
-  useBlockSettingsOpen,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
-import { Popover, PopoverTrigger } from '@codaco/fresco-ui/Popover';
 import type { Variable } from '@codaco/protocol-validation';
 
-import { PillPopoverContent } from '../../fields/dynamicText/PillPopoverContent.tsx';
-import {
-  BESIDE_COLLISIONS,
-  DROPDOWN_COLLISIONS,
-} from '../../fields/popupCollisions.ts';
-import {
-  type TakeOut,
-  takeOutNow,
-  takeOutOnClose,
-} from '../../fields/takeOutOnClose.ts';
-import { useSideWithRoom } from '../../fields/useSideWithRoom.ts';
-import { VARIABLE_PICKER_POPUP_MARKER } from '../../fields/VariablePickerList.tsx';
+import { type TakeOut, takeOutNow } from '../../fields/takeOutOnClose.ts';
 import {
   VariablePill,
   variablePillKindOf,
@@ -39,9 +28,6 @@ import { formDocumentMessages as messages } from './formDocumentMessages.ts';
  * only by a screen reader, so plain English.
  */
 const SETTINGS_NAME = 'Field settings';
-
-/** How wide the settings are, where there is room, as in their class name. */
-const SETTINGS_WIDTH_IN_REM = 36;
 
 /**
  * What a field's tab says of the field: the attribute that it collects, that
@@ -96,25 +82,13 @@ function FieldAttribute({
 
 /**
  * The tab of a field (`BlockTab`), on the top edge of the field while the
- * field shows its chrome (the pointer is over it, or it is selected):
- * the attribute's pill, the button that opens the field's settings, where it
- * has any here (`hasSettings`), and the button that deletes the field. The
- * settings open in a popover at their button, on its left or its right where
- * there is room for them, and otherwise below or above it: in a stage editor
- * `FieldSettings`, and in the translation table only the choice of the
- * field's attribute (`TranslationFieldSettings`). They open by themselves as
- * a field is put in, from the Insert menu or with Mod-Shift-F.
- *
- * Changes made in the settings apply at once. Dismissing them takes away a
- * field that has nothing in it, without an attribute, an input control, a
- * question or a hint, unless they were dismissed by a press in the field's
- * own block, to write its question first, say, or on their button. Once they
- * close, the keyboard goes to the question of a field just put in, or else
- * back to the button, unless the researcher moved it elsewhere, which keeps
- * it (`takeOutOnClose`).
+ * field shows its chrome (the pointer is over it, or it is selected): the
+ * attribute's pill, the button that opens the field's settings
+ * (`FieldSettingsShelf`), where it has any here (`hasSettings`), and the
+ * button that deletes the field. Drawn inside a `FieldSettingsRoot`.
  */
 export function FieldTab({
-  field,
+  field: { attributes, remove },
   variable,
   hasSettings,
 }: Readonly<{
@@ -122,167 +96,119 @@ export function FieldTab({
   variable: Readonly<Variable> | undefined;
   hasSettings: boolean;
 }>) {
+  return (
+    <BlockTab place="top-edge">
+      <FieldAttribute chosen={attributes.variable !== ''} variable={variable} />
+      {hasSettings && <BlockSettingsButton name={SETTINGS_NAME} />}
+      <BlockDeleteButton name="Delete field" onClick={() => remove()} />
+    </BlockTab>
+  );
+}
+
+/**
+ * Keeps whether the settings of a field are open (`BlockShelfRoot`), round
+ * everything that the field's view draws. They open from the button in the
+ * field's tab, and by themselves as a field is put in, from the Insert menu
+ * or with Mod-Shift-F.
+ *
+ * Changes made in the settings apply at once. As they close, a field that has
+ * nothing in it, without an attribute, an input control, a question or a
+ * hint, is taken away, unless they were closed from their own button, as its
+ * question may be written first. A press anywhere outside such a field closes
+ * them too. Closed with Escape, they give the keyboard to the question of a
+ * field just put in, or else back to what opened them.
+ */
+export function FieldSettingsRoot({
+  field,
+  hasSettings,
+  children,
+}: Readonly<{
+  field: RichTextFieldBlockViewProps;
+  hasSettings: boolean;
+  children: ReactNode;
+}>) {
   const environment = useFormDocumentEnvironment();
-  const { attributes, remove, selectKeepingFocus, element } = field;
-  const { fieldId } = attributes;
-  // The popover opens once the tab has drawn the button that it stands at.
-  const [button, setButton] = useState<HTMLElement | null>(null);
+  const { attributes, empty, remove, selectKeepingFocus, element } = field;
+  const { fieldId, variable, component } = attributes;
   const settings =
     hasSettings && environment.settings?.fieldId === fieldId
       ? environment.settings
       : undefined;
   const open = settings !== undefined;
-  const side = useSideWithRoom(button, open, SETTINGS_WIDTH_IN_REM);
-  const popup = useRef<HTMLDivElement>(null);
-  const latest = useLatest({ field, settings, button });
-  const pressedInBlock = usePressedInBlock(element);
-  // Set while a dismissal waits for the press that made it to land, so that
-  // it is answered once.
-  const dismissing = useRef(false);
+  const nothingInIt = empty && variable === '' && component === '';
+  // Set while a close waits for the press that made it to land, so that it is
+  // answered once.
+  const closing = useRef(false);
+  const latest = useLatest({ settings, nothingInIt });
 
-  const dismiss = (takeOut: TakeOut) => {
-    if (dismissing.current) return;
-    dismissing.current = true;
+  const close = (takeOut: TakeOut) => {
+    if (closing.current) return;
+    closing.current = true;
     takeOut(({ focus }) => {
-      dismissing.current = false;
+      closing.current = false;
       const now = latest();
       if (now.settings === undefined) return;
-      const { variable: held, component } = now.field.attributes;
-      const nothingInIt = now.field.empty && held === '' && component === '';
-      if (nothingInIt && (focus || !pressedInBlock.current)) {
-        remove({ focus });
-        environment.closeSettings({ focusText: focus });
-        return;
-      }
-      if (focus && !now.settings.justPutIn) now.button?.focus();
+      if (now.nothingInIt) remove({ focus });
       environment.closeSettings({
-        focusText: focus && now.settings.justPutIn,
+        focusText: focus && (now.nothingInIt || now.settings.justPutIn),
       });
     });
   };
 
-  // The field keeps its tab, which the popover stands at, and its ring.
-  useBlockSettingsOpen(open, () =>
-    environment.closeSettings({ focusText: false }),
-  );
   // Until the field has an attribute, the keyboard's Undo and Redo close the
   // settings (`useHistoryKeysClose`).
-  useHistoryKeysClose(open && attributes.variable === '', element, () =>
-    dismiss(takeOutNow),
+  useHistoryKeysClose(open && variable === '', element, () =>
+    close(takeOutNow),
   );
 
   return (
-    <Popover
-      open={open && button !== null}
-      onOpenChange={(next, { reason, event }) => {
+    <BlockShelfRoot
+      open={open}
+      onOpenChange={(next, { takeOut, reason }) => {
         if (next) {
           // The field is drawn as the one being worked on.
           selectKeepingFocus();
           environment.openSettings(fieldId);
-          return;
-        }
-        if (inDialogOver(event, popup.current, element())) return;
-        if (reason === 'trigger-press') {
-          // Closed at their own button: the field stays, even a new one that
-          // is still empty, as its question may be written first.
-          button?.focus();
+        } else if (reason === 'trigger' || reason === 'picked-up') {
           environment.closeSettings({ focusText: false });
-          return;
+        } else {
+          close(takeOut);
         }
-        dismiss(takeOutOnClose(reason, event, settingsElements(popup)));
       }}
+      closesOnOutsidePress={nothingInIt}
     >
-      <BlockTab place="top-edge">
-        <FieldAttribute
-          chosen={attributes.variable !== ''}
-          variable={variable}
-        />
-        {hasSettings && (
-          <PopoverTrigger asChild nativeButton ref={setButton}>
-            <BlockSettingsButton name={SETTINGS_NAME} />
-          </PopoverTrigger>
-        )}
-        <BlockDeleteButton name="Delete field" onClick={() => remove()} />
-      </BlockTab>
-      <PillPopoverContent
-        ref={popup}
-        aria-label={SETTINGS_NAME}
-        side={side}
-        collisionAvoidance={
-          side === undefined ? DROPDOWN_COLLISIONS : BESIDE_COLLISIONS
-        }
-        className="w-[min(36rem,var(--available-width))]"
-        data-field-settings={fieldId}
-        // The attribute list of a field that has no attribute opens at once,
-        // and takes the keyboard itself.
-        {...(variable === undefined && { initialFocus: false })}
-        // The close says where the keyboard goes (`dismiss`).
-        finalFocus={false}
-      >
-        {environment.editing.kind === 'stage' ? (
-          <FieldSettings block={field} variable={variable} />
-        ) : (
-          <TranslationFieldSettings block={field} />
-        )}
-      </PillPopoverContent>
-    </Popover>
+      {children}
+    </BlockShelfRoot>
   );
 }
 
-/** Whether `element` is in the settings, or in an attribute list they opened. */
-const settingsElements = (popup: RefObject<HTMLElement | null>) => ({
-  contains: (element: Element) =>
-    popup.current?.contains(element) === true ||
-    element.closest(`[${VARIABLE_PICKER_POPUP_MARKER}]`) !== null,
-});
-
 /**
- * Whether what would close the settings (`event`) happened in a dialog that
- * they opened over the page: a question that asks first, or the codebook's
- * own editor of a new attribute, in which Escape, a press and the keyboard
- * are the dialog's own. The dialog is drawn outside the popover, so Base UI
- * does not know that it belongs to it. A dialog that the form itself is in
- * is not one.
+ * The settings of a field, under the field and inside its ring
+ * (`BlockShelf`), as the settings of a picture are: in a stage editor
+ * `FieldSettings`, and in the translation table only the choice of the
+ * field's attribute (`TranslationFieldSettings`).
  */
-const inDialogOver = (
-  event: Event,
-  popup: HTMLElement | null,
-  block: HTMLElement | null,
-): boolean => {
-  const at = [
-    event.target,
-    event instanceof FocusEvent ? event.relatedTarget : null,
-    popup?.ownerDocument.activeElement ?? null,
-  ];
-  return at.some((target) => {
-    if (!(target instanceof Element)) return false;
-    const dialog = target.closest('[role="dialog"], [role="alertdialog"]');
-    return (
-      dialog !== null &&
-      dialog !== popup &&
-      !dialog.contains(block) &&
-      !dialog.hasAttribute(VARIABLE_PICKER_POPUP_MARKER)
-    );
-  });
-};
-
-/**
- * Whether the last press on the page was in the field's own block: a press
- * that closes the settings there goes on working on the field (writing its
- * question, choosing its input control), so the field is kept.
- */
-function usePressedInBlock(element: () => HTMLElement | null) {
-  const latestElement = useLatest(element);
-  const pressed = useRef(false);
-  useEffect(() => {
-    const press = ({ target }: PointerEvent) => {
-      pressed.current =
-        target instanceof Node && latestElement()()?.contains(target) === true;
-    };
-    document.addEventListener('pointerdown', press, true);
-    return () => document.removeEventListener('pointerdown', press, true);
-  }, [latestElement]);
-  return pressed;
+export function FieldSettingsShelf({
+  field,
+  variable,
+}: Readonly<{
+  field: RichTextFieldBlockViewProps;
+  variable: Readonly<Variable> | undefined;
+}>) {
+  const { editing } = useFormDocumentEnvironment();
+  return (
+    <BlockShelf
+      name={SETTINGS_NAME}
+      className="rounded-sm"
+      margins={{ top: '0.5rem' }}
+    >
+      {editing.kind === 'stage' ? (
+        <FieldSettings block={field} variable={variable} />
+      ) : (
+        <TranslationFieldSettings block={field} />
+      )}
+    </BlockShelf>
+  );
 }
 
 /**

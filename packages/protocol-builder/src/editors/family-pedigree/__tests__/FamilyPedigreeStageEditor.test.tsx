@@ -562,9 +562,9 @@ describe('the attribute slots', () => {
   });
 
   /**
-   * The settings popover of a person form's field has a Validation section of
-   * its own, and the popover is not modal, so the page under it stays in a
-   * screen reader's list of landmarks. The name attribute's section is named
+   * The settings of a person form's field have a Validation section of
+   * their own, in the page itself, so both sections are in a screen reader's
+   * list of landmarks. The name attribute's section is named
    * after its setting, so that no two regions there have the same name.
    */
   it('names the name attribute’s Validation section apart from a field’s settings', async () => {

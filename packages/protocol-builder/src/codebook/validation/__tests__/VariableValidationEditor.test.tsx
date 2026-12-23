@@ -549,7 +549,7 @@ describe('VariableValidationEditor', () => {
 
     // Said under the box that the expression is typed in, which it marks as
     // invalid: under the rule, it would come after the hint and the error
-    // message, out of view in a field's settings popover.
+    // message, out of view in a field's settings.
     const box = screen.getByRole('textbox', { name: 'Regular expression' });
     expect(
       screen.getByRole('checkbox', { name: 'Must match a regular expression' }),
@@ -571,7 +571,7 @@ describe('VariableValidationEditor', () => {
 
   // What is wrong with the rule as a whole is said under its row, which it
   // describes, before the boxes that the rule asks for: after them, it would
-  // be out of view in a field's settings popover.
+  // be out of view in a field's settings.
   it('says what is wrong with a text pattern rule above its boxes', () => {
     render(
       <VariableValidationEditor

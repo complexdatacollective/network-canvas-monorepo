@@ -132,7 +132,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The settings of a field, in a popover at its settings button: the attribute that the field collects, the options of a categorical or ordinal attribute, the settings of its input control, the attribute’s validation, and whether the field shows its validation hints.',
+          'The settings of a field, which open under the field from its settings button: the attribute that the field collects, the options of a categorical or ordinal attribute, the settings of its input control, the attribute’s validation, and whether the field shows its validation hints.',
       },
     },
   },
@@ -190,7 +190,7 @@ const openSettings = async (
     await within(block).findByRole('button', { name: 'Field settings' }),
   );
   const settings = await within(canvasElement.ownerDocument.body).findByRole(
-    'dialog',
+    'group',
     { name: 'Field settings' },
   );
   await waitFor(() =>
@@ -258,15 +258,14 @@ export const CancellingAnOption: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
-    const dialog = await openSettings(canvasElement, editor, CONTACT_FIELD);
-    const settings = within(dialog);
+    const shelf = await openSettings(canvasElement, editor, CONTACT_FIELD);
+    const settings = within(shelf);
 
     await userEvent.click(
       settings.getByRole('button', { name: 'Edit option 2' }),
     );
     const label = await settings.findByRole('textbox', { name: 'Label' });
-    // Through the frame in which a popover that lost the focused element
-    // would take focus for itself.
+    // Still there once the button that opened the option has gone.
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await waitFor(() => expect(label).toHaveFocus());
@@ -276,64 +275,33 @@ export const CancellingAnOption: Story = {
     await userEvent.keyboard('{Escape}');
     const edit = await settings.findByRole('button', { name: 'Edit option 2' });
     await expect(edit).toHaveFocus();
-    await expect(edit.closest('li')).not.toHaveTextContent('again');
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toHaveAttribute('data-open');
+    // The option's fields are drawn until they have finished closing.
+    await waitFor(() =>
+      expect(edit.closest('li')).not.toHaveTextContent('again'),
+    );
+    await expect(shelf).toBeVisible();
   },
 };
 
-/** What scrolls `element`: its nearest ancestor that scrolls. */
-const scrollerOf = (element: HTMLElement): HTMLElement => {
-  for (
-    let ancestor = element.parentElement;
-    ancestor !== null;
-    ancestor = ancestor.parentElement
-  ) {
-    if (
-      /(auto|scroll)/.test(getComputedStyle(ancestor).overflowY) &&
-      ancestor.scrollHeight > ancestor.clientHeight
-    ) {
-      return ancestor;
-    }
-  }
-  throw new Error('The page does not scroll.');
-};
-
 /**
- * Settings that are taller than the room on the screen scroll inside their
- * popover, and stay scrolled where the researcher scrolled them as they
- * change height (an option added at the end of the options). The popover opens
- * on the side of its button that has room for it, and stays there. The field
- * stays selected as the settings change it (Show validation hints).
+ * The settings scroll with the page, which stays where the researcher
+ * scrolled it as the settings change height (an option added at the end of
+ * the options). The field stays selected as the settings change it (Show
+ * validation hints).
  */
 export const KeepTheirPlaceAsTheyChange: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
-    const dialog = await openSettings(canvasElement, editor, CONTACT_FIELD);
-    const settings = within(dialog);
+    const shelf = await openSettings(canvasElement, editor, CONTACT_FIELD);
+    const settings = within(shelf);
     const block = fieldBlock(editor, CONTACT_FIELD);
     await waitFor(() => expect(block).toHaveAttribute('data-selected'));
 
     const create = settings.getByRole('button', { name: 'Create new option' });
-    const scroller = scrollerOf(create);
-    await expect(dialog.contains(scroller)).toBe(true);
-    await expect(dialog.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      window.innerHeight,
-    );
-    // Beside its button, not over it, wherever one side is wide enough.
-    const button = within(block)
-      .getByRole('button', { name: 'Field settings' })
-      .getBoundingClientRect();
-    const opened = dialog.getBoundingClientRect();
-    const room = Math.max(button.left, window.innerWidth - button.right);
-    await expect(room).toBeGreaterThan(opened.width + 20);
-    await expect(
-      opened.right <= button.left || opened.left >= button.right,
-    ).toBe(true);
-    scroller.scrollTop = 50;
+    create.scrollIntoView({ block: 'center' });
+    const scroller = document.documentElement;
     const scrolledTo = scroller.scrollTop;
-    await expect(scrolledTo).toBe(50);
 
     await userEvent.click(create);
     await settings.findByRole('textbox', { name: 'Label' });
@@ -341,7 +309,6 @@ export const KeepTheirPlaceAsTheyChange: Story = {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await expect(scroller.scrollTop).toBeGreaterThanOrEqual(scrolledTo);
-    await expect(dialog.getBoundingClientRect().left).toBe(opened.left);
 
     await userEvent.click(
       settings.getByRole('switch', { name: 'Show validation hints' }),
@@ -413,8 +380,8 @@ export const ComparisonPickersBesideTheirRules: Story = {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
     await addDateAndScale(canvasElement, editor);
-    const dialog = await openSettings(canvasElement, editor, CLOSENESS_FIELD);
-    const settings = within(dialog);
+    const shelf = await openSettings(canvasElement, editor, CLOSENESS_FIELD);
+    const settings = within(shelf);
     // The scale has no rules yet, so its Validation section is off.
     await userEvent.click(settings.getByRole('switch', { name: 'Validation' }));
     await settings.findByRole('checkbox', { name: 'Required' });
@@ -473,8 +440,8 @@ export const DatePickerWithDateRows: Story = {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
     await addDateAndScale(canvasElement, editor);
-    const dialog = await openSettings(canvasElement, editor, MET_ON_FIELD);
-    const settings = within(dialog);
+    const shelf = await openSettings(canvasElement, editor, MET_ON_FIELD);
+    const settings = within(shelf);
 
     // The new date has no rules yet, so its Validation section is off.
     await userEvent.click(settings.getByRole('switch', { name: 'Validation' }));
@@ -492,7 +459,7 @@ export const DatePickerWithDateRows: Story = {
       true,
     );
 
-    const box = dialog.querySelector<HTMLInputElement>(
+    const box = shelf.querySelector<HTMLInputElement>(
       'input[name="validation-value-earliestDate"]',
     );
     await expect(box).toBeDisabled();

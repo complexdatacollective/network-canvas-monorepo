@@ -59,13 +59,13 @@ export type CodebookVariableValidationSectionProps = Readonly<{
   description?: MessageDescriptor;
   /**
    * The name of the section's region, in place of its title, for a section
-   * on a stage editor's page where the settings of a field can be open over
-   * it with a Validation section of their own: the field dialog of the
-   * network composer's form, or the settings popover of a field in a form,
-   * such as the Family Pedigree's person form. A screen reader's list of
-   * landmarks cannot tell two regions that are both named "Validation" apart,
-   * and the page stays in that list while the settings are open: the popover
-   * is not modal, and a modal dialog leaves a field's error message, which is
+   * on a stage editor's page where the settings of a field can be open with a
+   * Validation section of their own: the field dialog of the network
+   * composer's form, or the settings of a field in a form, such as the Family
+   * Pedigree's person form. A screen reader's list of landmarks cannot tell
+   * two regions that are both named "Validation" apart, and the page stays in
+   * that list while the settings are open: those of a field in a form are in
+   * the page itself, and a modal dialog leaves a field's error message, which is
    * a live region, exposed with the elements around it. The section is named
    * after its setting, such as "Quick add attribute validation" or "Name
    * validation", and its heading still reads "Validation". Only a screen

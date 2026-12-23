@@ -101,7 +101,7 @@ export const AddingAndDismissingAField: Story = {
     await userEvent.keyboard('{Escape}');
 
     await chooseFromInsertMenu(canvasElement, /^Form Field/);
-    const settings = await body.findByRole('dialog', {
+    const settings = await body.findByRole('group', {
       name: 'Field settings',
     });
     const list = await body.findByRole('listbox');

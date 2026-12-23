@@ -23,8 +23,7 @@ import {
 } from './NewAttributeTypeStep.tsx';
 
 /**
- * What a field's settings show, in the popover at the settings button of the
- * field's tab (`FieldTab`): the attribute that the field collects
+ * What a field's settings show, under the field (`FieldSettingsShelf`): the attribute that the field collects
  * (`StageAttributePicker`); and, once it has one, the attribute's options and
  * the settings of its input control (`InputControlSettings`), the attribute's
  * validation, whether the field shows its validation hints, and whether its
@@ -108,11 +107,11 @@ export function FieldSettings({
       {/* Hidden, and not taken away, while the type step stands in its place.
           The attribute list, as it closes, looks for the picker that it was
           opened from; without it, the list would give the keyboard to the
-          form's text, behind the popover.
+          form's text.
 
           The fields are spaced by their own margins, as every list of fields
           is, in a block whose margins collapse into each other. */}
-      <div hidden={creating !== undefined}>
+      <div hidden={creating !== undefined} data-block-shelf-rows="">
         <StageAttributePicker
           key={returns}
           block={block}

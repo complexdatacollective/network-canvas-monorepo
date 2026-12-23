@@ -408,8 +408,8 @@ describe('editing the text of a form in the translation table', () => {
 
     await chooseFromInsertMenu(user, editor, /^Form Field/);
 
-    // The settings of the new field open in a popover, with the list open.
-    const settings = await screen.findByRole('dialog', {
+    // The settings of the new field open under it, with the list open.
+    const settings = await screen.findByRole('group', {
       name: 'Field settings',
     });
     const picker = await waitFor(() => {

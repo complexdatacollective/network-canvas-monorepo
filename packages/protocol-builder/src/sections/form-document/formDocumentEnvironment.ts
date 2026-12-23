@@ -67,7 +67,7 @@ export type FieldBlockHandle = Readonly<{
   showControlRefusal: (variableId: string, message: string) => void;
 }>;
 
-/** Which field's settings are open, in the popover at its settings button. */
+/** Which field's settings are open, under the field. */
 type OpenFieldSettings = Readonly<{
   fieldId: string;
   /**
@@ -95,7 +95,8 @@ export type FormAttributeRules = Readonly<{
 /**
  * What a stage editor's form editor adds: whose codebook the form collects
  * into, and what the fields' settings read and write. Each field's question
- * and hint are typed in its block, and its settings open in a popover.
+ * and hint are typed in its block, and its settings open
+ * under it.
  */
 export type FormDocumentStageEnvironment = Readonly<{
   kind: 'stage';
