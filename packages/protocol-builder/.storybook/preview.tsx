@@ -6,6 +6,7 @@ import { configure } from 'storybook/test';
 
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import { ButtonSizeByContainer } from '@codaco/fresco-ui/ContainerButtonSize';
+import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
 
 import './preview.css';
 import {
@@ -94,7 +95,9 @@ export default definePreview({
       <AnimationProvider disableAnimationsForAutomation>
         {/* As in Architect, which draws these editors. */}
         <ButtonSizeByContainer>
-          <Story />
+          <TooltipProvider>
+            <Story />
+          </TooltipProvider>
         </ButtonSizeByContainer>
       </AnimationProvider>
     ),

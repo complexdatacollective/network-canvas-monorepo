@@ -2,6 +2,7 @@ import {
   act,
   cleanup,
   fireEvent,
+  render,
   screen,
   waitFor,
   within,
@@ -13,10 +14,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { inlineValuesFor } from '../../../testing/inlineValues';
 import { withMod } from '../../../testing/modKey';
 import { withSafeTypingIntoRichText } from '../../../testing/withSafeTypingIntoRichText';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '../../../Tooltip';
 import { headingVariants } from '../../../typography/Heading';
 import { paragraphVariants } from '../../../typography/Paragraph';
 import { toolbarMessages } from '../richText/toolbarMessages';
-import { ToolbarButton } from '../RichTextEditor';
+import RichTextEditorField, { ToolbarButton } from '../RichTextEditor';
 import {
   doc,
   type FieldProps,
@@ -223,6 +230,38 @@ describe('the toolbar of a multi-line field', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
       toolbarMessages.nothingToUndo.defaultMessage,
     );
+  });
+
+  it('closes a tooltip elsewhere on the page when one of its own opens', async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger>Outside</TooltipTrigger>
+          <TooltipContent>Tooltip of another control</TooltipContent>
+        </Tooltip>
+        <RichTextEditorField
+          id="content"
+          name="content"
+          aria-label="Content"
+          value={doc(paragraph('Hello'))}
+          onChange={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+    await screen.findByRole('textbox', { name: 'Content' });
+
+    // Opened by focus, which the pointer does not take away.
+    await user.tab();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Tooltip of another control',
+    );
+    await user.hover(toolbar().getByRole('button', { name: 'Undo' }));
+    await waitFor(() => {
+      expect(names(screen.getAllByRole('tooltip'))).toEqual([
+        expect.stringContaining('Undo'),
+      ]);
+    });
   });
 
   it('marks every group name as English, since they are read by a screen reader', async () => {

@@ -24,7 +24,6 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '../Button';
 import { DropdownMenuItem } from '../DropdownMenu';
 import { awaitPassiveEffects } from '../storybook-support/awaitPassiveEffects';
-import { withTooltipProvider } from '../storybook-support/withTooltipProvider';
 import {
   SegmentedToolbar,
   ToolbarButton as ToolbarButtonComponent,
@@ -48,7 +47,6 @@ const meta = {
     ToolbarMenu: ToolbarMenuComponent,
     ToolbarPopover: ToolbarPopoverComponent,
   },
-  decorators: [withTooltipProvider],
   parameters: {
     layout: 'centered',
     docs: {

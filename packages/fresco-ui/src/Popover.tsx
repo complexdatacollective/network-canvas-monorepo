@@ -39,8 +39,19 @@ const popupAnimations = {
     animate: popupPresence.animate,
     transition: popupPresence.transition,
   },
+  tooltip: {},
   none: {},
 } satisfies Record<string, MotionProps>;
+
+/**
+ * How a tooltip fades in. Base UI keeps a closed popup on the page until the
+ * animations running on it end, and marks it `data-instant` when a neighbour
+ * takes its place. It can end a CSS transition at once but not one of
+ * Motion's, which would go on fading in the tooltip that has closed, beside
+ * the one that has opened.
+ */
+const TOOLTIP_TRANSITION =
+  'origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-out data-closed:hidden data-instant:transition-none data-starting-style:scale-96 data-starting-style:opacity-0';
 
 type BaseUISharedPopoverContainerProps = Omit<
   ComponentPropsWithoutRef<typeof motion.div>,
@@ -53,8 +64,8 @@ type BaseUISharedPopoverContainerProps = Omit<
   spacing?: SurfaceVariants['spacing'];
   shadow?: SurfaceVariants['shadow'];
   /**
-   * `enter` animates in but closes at once, for popups that must not linger
-   * while a newer one opens; `none` does not animate.
+   * `enter` animates in and has no closing animation; `tooltip` fades in with
+   * CSS and closes at once, even part of the way in; `none` does not animate.
    */
   animation?: keyof typeof popupAnimations;
   /** See `PopoverContent`'s `followsContent`. */
@@ -115,7 +126,10 @@ export function BaseUISharedPopoverContainer({
       {...(animationsDisabled && { initial: false })}
       // Base UI focuses this layer, so it shares the surface's corners for the
       // focus outline to follow them.
-      className="relative rounded"
+      className={cx(
+        'relative rounded',
+        animation === 'tooltip' && !animationsDisabled && TOOLTIP_TRANSITION,
+      )}
     >
       <Surface
         floating

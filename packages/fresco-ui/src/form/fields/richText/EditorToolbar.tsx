@@ -23,12 +23,7 @@ import {
   iconButtonVariants,
 } from '../../../Button';
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '../../../Tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../../Tooltip';
 import { cx } from '../../../utils/cva';
 import { ariaShortcut, shownShortcut } from './keys';
 import { toolbarMessages } from './toolbarMessages';
@@ -416,9 +411,7 @@ export function EditorToolbar({
 
   return (
     <FieldUnavailableContext.Provider value={unavailable}>
-      {/* The tooltip of the next control shows at once while one is shown. */}
-      <TooltipProvider>
-        {/*
+      {/*
           The element with the toolbar's role is the bar, which is what a host
           that restyles the bar selects.
 
@@ -427,44 +420,43 @@ export function EditorToolbar({
           colour that `Button`'s selected look reads: no control names a
           colour of its own.
         */}
-        <Toolbar.Root
-          ref={setBar}
-          {...(fieldLabelledBy !== undefined && fieldLabelledBy !== ''
-            ? { 'aria-labelledby': `${nameId} ${fieldLabelledBy}` }
-            : {
-                'aria-label':
-                  fieldLabel === undefined || fieldLabel === ''
-                    ? 'Formatting'
-                    : `Formatting: ${fieldLabel}`,
-              })}
-          className={cx(
-            '[--selected-contrast:var(--primary-contrast)] [--selected:var(--primary)]',
-            isBar
-              ? 'bg-surface-1 text-surface-1-contrast publish-colors sticky top-(--rich-text-toolbar-top,0px) z-16 w-full shrink-0 border-b border-current/10 py-2'
-              : 'ms-auto max-w-full shrink-0 p-1',
-            isBar && (short ? 'px-2' : 'px-6'),
-          )}
-        >
-          <span id={nameId} lang="en" hidden>
-            {'Formatting'}
-          </span>
-          {/* Drawn afresh as it changes between the two rows, so that each
+      <Toolbar.Root
+        ref={setBar}
+        {...(fieldLabelledBy !== undefined && fieldLabelledBy !== ''
+          ? { 'aria-labelledby': `${nameId} ${fieldLabelledBy}` }
+          : {
+              'aria-label':
+                fieldLabel === undefined || fieldLabel === ''
+                  ? 'Formatting'
+                  : `Formatting: ${fieldLabel}`,
+            })}
+        className={cx(
+          '[--selected-contrast:var(--primary-contrast)] [--selected:var(--primary)]',
+          isBar
+            ? 'bg-surface-1 text-surface-1-contrast publish-colors sticky top-(--rich-text-toolbar-top,0px) z-16 w-full shrink-0 border-b border-current/10 py-2'
+            : 'ms-auto max-w-full shrink-0 p-1',
+          isBar && (short ? 'px-2' : 'px-6'),
+        )}
+      >
+        <span id={nameId} lang="en" hidden>
+          {'Formatting'}
+        </span>
+        {/* Drawn afresh as it changes between the two rows, so that each
               is measured as itself. In the interface's direction, which the
               arrow keys follow, whatever the direction of the text. */}
-          <div
-            dir={direction}
-            key={short ? 'compact' : 'full'}
-            ref={setRow}
-            className="flex w-full items-center"
-          >
-            <ToolbarGroups groups={start} ruled={isBar && !short} />
-            {isBar && drawnGroupsOf(end).length > 0 && (
-              <span aria-hidden className="min-w-0 flex-1" />
-            )}
-            <ToolbarGroups groups={end} ruled={isBar && !short} />
-          </div>
-        </Toolbar.Root>
-      </TooltipProvider>
+        <div
+          dir={direction}
+          key={short ? 'compact' : 'full'}
+          ref={setRow}
+          className="flex w-full items-center"
+        >
+          <ToolbarGroups groups={start} ruled={isBar && !short} />
+          {isBar && drawnGroupsOf(end).length > 0 && (
+            <span aria-hidden className="min-w-0 flex-1" />
+          )}
+          <ToolbarGroups groups={end} ruled={isBar && !short} />
+        </div>
+      </Toolbar.Root>
     </FieldUnavailableContext.Provider>
   );
 }

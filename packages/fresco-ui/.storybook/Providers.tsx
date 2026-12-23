@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 
 import { AnimationProvider } from '../src/AnimationProvider';
+import { TooltipProvider } from '../src/Tooltip';
 
 /**
  * Base UI's `DirectionProvider` is deliberately absent here: the toolbar's
@@ -14,7 +15,7 @@ import { AnimationProvider } from '../src/AnimationProvider';
 export default function Providers({ children }: { children: ReactNode }) {
   return (
     <AnimationProvider disableAnimationsForAutomation>
-      {children}
+      <TooltipProvider>{children}</TooltipProvider>
     </AnimationProvider>
   );
 }

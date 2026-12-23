@@ -16,6 +16,7 @@ import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import LocaleLoadFailureToast from '@codaco/fresco-ui/LocaleLoadFailureToast';
 import { PortalContainerProvider } from '@codaco/fresco-ui/PortalContainer';
 import { Toaster } from '@codaco/fresco-ui/Toast';
+import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
 
 import BootLoaderHandoff from './components/BootLoaderHandoff';
 import { ArchitectLanguageNaming } from './components/Localization/ArchitectLanguageNaming';
@@ -169,13 +170,15 @@ async function startApp(): Promise<void> {
                   outside DialogProvider so a toast is never unmounted with the
                   dialog that happened to be open. */}
                   <Toast.Provider>
-                    <DialogProvider>
-                      <ArchitectLanguageNaming>
-                        <div className="root h-full">
-                          <AppView />
-                        </div>
-                      </ArchitectLanguageNaming>
-                    </DialogProvider>
+                    <TooltipProvider>
+                      <DialogProvider>
+                        <ArchitectLanguageNaming>
+                          <div className="root h-full">
+                            <AppView />
+                          </div>
+                        </ArchitectLanguageNaming>
+                      </DialogProvider>
+                    </TooltipProvider>
                     <LocaleLoadFailureToast
                       onReload={() => window.location.reload()}
                       onFailure={(error, locale) =>

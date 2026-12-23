@@ -1,13 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { Button } from './Button';
-import { withTooltipProvider } from './storybook-support/withTooltipProvider';
 import { Tooltip, TooltipContent, TooltipTrigger } from './Tooltip';
 
 const meta = {
   title: 'Components/Tooltip',
   component: Tooltip,
-  decorators: [withTooltipProvider],
   parameters: {
     layout: 'centered',
   },
@@ -29,6 +27,20 @@ export const Default: Story = {
       <TooltipTrigger render={<Button>Hover me</Button>} />
       <TooltipContent>This is a tooltip</TooltipContent>
     </Tooltip>
+  ),
+};
+
+/** Moving along the row shows one tooltip at a time, each at once. */
+export const Neighbours: Story = {
+  render: () => (
+    <div className="flex">
+      {['Bold', 'Italic', 'Underline', 'Link'].map((name) => (
+        <Tooltip key={name}>
+          <TooltipTrigger render={<Button variant="text">{name}</Button>} />
+          <TooltipContent>{`Tooltip of ${name}`}</TooltipContent>
+        </Tooltip>
+      ))}
+    </div>
   ),
 };
 

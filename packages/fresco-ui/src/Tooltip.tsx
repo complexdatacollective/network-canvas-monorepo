@@ -12,6 +12,11 @@ import { type PopupSide, usePhysicalSide } from './popupSide';
 import { usePortalContainer } from './PortalContainer';
 import { cx } from './utils/cva';
 
+/**
+ * Goes once at the root of an app. A tooltip that opens closes the one that is
+ * open only where both are under the same provider, so a component that adds
+ * its own lets its tooltips open beside those of the rest of the page.
+ */
 const TooltipProvider = BaseTooltip.Provider;
 
 const Tooltip = BaseTooltip.Root;
@@ -73,11 +78,6 @@ const TooltipContent = React.forwardRef<
             pointerEvents === 'none' && 'pointer-events-none!',
           )}
         >
-          {/* Deliberately no exit animation: Base UI keeps a closing popup
-              mounted until its animations finish, so an exit tween lets stale
-              tooltips pile up when the provider group short-circuits the delay
-              (fast scrubbing across a toolbar). Closing instantly guarantees a
-              newly opened tooltip is the only one visible. */}
           <BaseTooltip.Popup
             ref={ref}
             role="tooltip"
@@ -85,7 +85,7 @@ const TooltipContent = React.forwardRef<
               <BaseUISharedPopoverContainer
                 spacing="sm"
                 shadow="sm"
-                animation="enter"
+                animation="tooltip"
                 className={cx('text-sm', className)}
                 arrow={showArrow && <TooltipArrow className={arrowClassName} />}
               />
