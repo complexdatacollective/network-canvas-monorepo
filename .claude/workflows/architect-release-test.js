@@ -1101,9 +1101,10 @@ type name", saved with "Save entity"); confirm any "Choose the node type" prompt
    node type "person". Press "Create new prompt", set "Prompt text" to "How do
    you know them?", and in the prompt's "Attribute" picker create
    "relationship": the create row opens a "Create a new attribute" dialog
-   where you press "Create new option" twice and fill "Option 1 label"
-   "Family" / "Option 1 value" "family" and "Option 2 label" "Friends" /
-   "Option 2 value" "friends", then press "Create attribute"; then "Add" the
+   where you add two options under "Options": press "Create new option", fill
+   "Label" "Family" and "Value" "family", and press the tick button ("Finish
+   editing option"); then do the same with "Friends" and "friends". Press
+   "Create attribute"; then "Add" the
    prompt. In the "Placing nodes" section choose "Tap to place" under
    "Interaction mode" and switch on "Require every node to be placed".
    Confirm a "Nodes not yet placed" text field appears, already holding

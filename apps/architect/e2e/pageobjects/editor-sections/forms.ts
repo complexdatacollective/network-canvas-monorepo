@@ -386,7 +386,7 @@ export async function deleteField(
 
 /**
  * Closes a field's settings with Escape pressed on their attribute (in an
- * option being edited, Escape finishes the option instead), which gives
+ * option being edited, Escape cancels the change to the option instead), which gives
  * focus back to the settings button, and then leaves the field: from the text, the Down arrow
  * moves the selection below it.
  *

@@ -718,7 +718,7 @@ for (const attributeType of ['Categorical', 'Ordinal']) {
     await type.selectOption(attributeType);
 
     await expect(
-      dialog.getByRole('group', { name: 'Choice values' }),
+      dialog.getByRole('region', { name: 'Options', exact: true }),
     ).toBeInViewport();
     await expect(
       dialog.getByRole('button', { name: 'Create new option' }),
