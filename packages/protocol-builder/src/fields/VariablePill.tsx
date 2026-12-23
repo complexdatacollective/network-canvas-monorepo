@@ -154,6 +154,21 @@ const ACCENT_CLASSES = {
   function: '[--variable-pill-accent:oklch(var(--sea-serpent))]',
 } as const satisfies Record<VariablePillKind, string>;
 
+/**
+ * The border and glow of a dynamic attribute: one gradient that turns slowly
+ * around the pill, drawn by the root as its border and, blurred, by a
+ * pseudo-element as the light around it. The gradient is a custom property of
+ * the root, which alone is animated: the pseudo-element inherits it with the
+ * angle filled in, so that the two always turn together. `isolate` keeps the
+ * glow behind the pill's surface and in front of what the pill sits on. With
+ * reduced motion the gradient stands still.
+ */
+const DYNAMIC_GLOW_CLASS = cx(
+  '[--variable-pill-gradient:conic-gradient(from_var(--text-glow-angle)_in_oklab,oklch(var(--purple-pizazz)),oklch(var(--cerulean-blue)),oklch(var(--sea-serpent)),oklch(var(--neon-coral)),oklch(var(--purple-pizazz)))]',
+  'animate-text-glow relative isolate bg-(image:--variable-pill-gradient) [animation-duration:6s]',
+  "before:pointer-events-none before:absolute before:-z-1 before:rounded-[inherit] before:bg-(image:--variable-pill-gradient) before:content-[''] print:before:hidden",
+);
+
 const NEUTRAL_ACCENT_CLASS = '[--variable-pill-accent:oklch(var(--charcoal))]';
 const MISSING_ACCENT_CLASS = '[--variable-pill-accent:var(--destructive)]';
 
@@ -252,6 +267,7 @@ export const variablePillClassNames = ({
   fill?: boolean;
 }): VariablePillClassNames => {
   const inline = size === 'inline';
+  const glows = kind === 'dynamic' && !missing && !dashed;
   let accent: string = NEUTRAL_ACCENT_CLASS;
   if (missing) accent = MISSING_ACCENT_CLASS;
   else if (kind !== undefined) accent = ACCENT_CLASSES[kind];
@@ -267,6 +283,11 @@ export const variablePillClassNames = ({
         ? 'border-2 border-dashed border-current/30'
         : 'bg-(--variable-pill-accent)',
       !dashed && !inline && 'effect-shadow-sm',
+      glows && DYNAMIC_GLOW_CLASS,
+      glows &&
+        (inline || size === 'sm'
+          ? 'before:-inset-px before:opacity-60 before:blur-[3px]'
+          : 'before:-inset-0.5 before:opacity-70 before:blur-sm'),
       size === 'lg' && 'h-12 p-0.5 text-base',
       size === 'md' && 'h-9 p-0.5 text-base',
       size === 'sm' && 'h-6.5 p-px align-middle text-sm',
