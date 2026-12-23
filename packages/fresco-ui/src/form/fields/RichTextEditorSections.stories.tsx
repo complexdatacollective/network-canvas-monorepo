@@ -19,6 +19,7 @@ import {
 import { inlineValuesFor } from '../../testing/inlineValues';
 import { withMod } from '../../testing/modKey';
 import { cx } from '../../utils/cva';
+import type { RichTextInsertItem } from './richText/insertTools';
 import RichTextEditorField, {
   assetBlockFileProps,
   blockBoxProps,
@@ -295,46 +296,21 @@ const ifElse = (option = 'If … else') => ({
 
 let createdFields = 0;
 
-/** The toolbar's insert tools, as a form editor offers them. */
+/** The Attribute button, which a form editor adds to the toolbar. */
 function StoryInsertTools({
   insert,
-  withField,
-}: Readonly<{ insert: RichTextInsertState; withField: boolean }>) {
+}: Readonly<{ insert: RichTextInsertState }>) {
   const { commands } = insert;
-  const logic = ifElse();
   return (
     <>
       <ToolbarButton
-        look="labelled"
+        look={insert.look}
+        tip={{ name: 'Attribute', typed: '{' }}
         disabled={!insert.canInsertInline}
         onClick={() => commands.insertInlineValue('name')}
       >
         <Braces aria-hidden />
-        Attribute
-      </ToolbarButton>
-      {withField && (
-        <ToolbarButton
-          look="labelled"
-          disabled={!insert.canInsertFieldBlocks}
-          onClick={() => {
-            createdFields += 1;
-            commands.insertFieldBlock({
-              fieldId: `story-field-${createdFields}`,
-              variable: '',
-            });
-          }}
-        >
-          <TextCursorInput aria-hidden />
-          Field
-        </ToolbarButton>
-      )}
-      <ToolbarButton
-        look="labelled"
-        disabled={!insert.canInsertLogicBlocks}
-        onClick={() => commands.insertLogicBlock(logic.meta, logic.branches)}
-      >
-        <Split aria-hidden />
-        Logic block
+        {insert.look === 'labelled' && 'Attribute'}
       </ToolbarButton>
       {/* Opened by typing `{` at the caret: a value replaces it. */}
       <Popover
@@ -366,9 +342,47 @@ function StoryInsertTools({
   );
 }
 
+/**
+ * A form editor's toolbar tools: the Attribute button, and the Field and
+ * Logic block items of the Insert menu.
+ */
 const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
   render: function renderInsertTools(insert: RichTextInsertState) {
-    return <StoryInsertTools insert={insert} withField={withField} />;
+    return <StoryInsertTools insert={insert} />;
+  },
+  items: ({ commands, canInsertFieldBlocks, canInsertLogicBlocks }) => {
+    const items: RichTextInsertItem[] = [];
+    if (withField) {
+      items.push({
+        key: 'field',
+        place: 'ownLine',
+        icon: <TextCursorInput aria-hidden />,
+        label: 'Field',
+        description: 'A question that the participant answers.',
+        shortcut: 'Mod-Shift-f',
+        disabled: !canInsertFieldBlocks,
+        onSelect: () => {
+          createdFields += 1;
+          commands.insertFieldBlock({
+            fieldId: `story-field-${createdFields}`,
+            variable: '',
+          });
+        },
+      });
+    }
+    items.push({
+      key: 'logicBlock',
+      place: 'ownLine',
+      icon: <Split aria-hidden />,
+      label: 'Logic block',
+      description: 'Shows paragraphs and fields when a rule is met.',
+      disabled: !canInsertLogicBlocks,
+      onSelect: () => {
+        const logic = ifElse();
+        commands.insertLogicBlock(logic.meta, logic.branches);
+      },
+    });
+    return items;
   },
 });
 
@@ -634,8 +648,8 @@ export const FieldBlocks: Story = {
 
 /**
  * Content shown only in some cases: a logic block's branches hold any blocks,
- * and a branch that holds nothing says so. The Logic block button puts one in
- * at the caret, selected.
+ * and a branch that holds nothing says so. “Logic block” in the Insert menu
+ * puts one in below the caret’s line, selected.
  */
 export const LogicBlocks: Story = {
   render: () => (
@@ -656,10 +670,15 @@ export const LogicBlocks: Story = {
     await userEvent.click(editor);
     caretIn(editor.querySelector('p') ?? editor, 'end');
 
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole('button', { name: 'Insert' }));
+    const logicItem = await body.findByRole('menuitem', {
+      name: /^Logic block/,
+    });
     await expect(
-      canvas.queryByRole('button', { name: 'Field' }),
+      body.queryByRole('menuitem', { name: /^Field/ }),
     ).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Logic block' }));
+    await userEvent.click(logicItem);
 
     const block = await waitFor(() => {
       const found = editor.querySelector('[data-logic-block-view]');
@@ -722,27 +741,27 @@ export const InlineValues: Story = {
 
 /**
  * The toolbar's buttons sit next to each other, with a thin rule between
- * groups, and the insert tools (Attribute, Field, Logic block) come after
- * the formatting groups and before the buttons for files.
+ * groups. The Attribute button and the Insert menu come after the formatting
+ * controls, and Undo and Redo stand at the end of the row.
  */
 export const ToolbarWithoutSpacers: Story = {
-  // Wide enough for the toolbar to be one line.
+  // Wide enough for the full row of controls.
   render: () => <FormEditor initial={aboutYou} width="w-[72rem]" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('textbox', { name: 'Form' });
     const toolbar = canvas.getByRole('toolbar');
-    const box = (name: string) =>
-      within(toolbar).getByRole('button', { name }).getBoundingClientRect();
+    const button = (name: string) =>
+      within(toolbar).getByRole('button', { name });
+    const box = (name: string) => button(name).getBoundingClientRect();
 
     // Neighbours in a group touch.
     for (const [before, after] of [
-      ['Undo', 'Redo'],
       ['Bold', 'Italic'],
-      ['Bullet list', 'Numbered list'],
-      ['Attribute', 'Field'],
-      ['Field', 'Logic block'],
-      ['Insert image', 'Insert audio'],
+      ['Italic', 'List'],
+      ['List', 'Add link'],
+      ['Attribute', 'Insert'],
+      ['Undo', 'Redo'],
     ] as const) {
       await expect(
         Math.abs(box(after).left - box(before).right),
@@ -750,59 +769,27 @@ export const ToolbarWithoutSpacers: Story = {
       ).toBeLessThan(0.5);
     }
     // Between groups there is a rule, and room for it.
-    const dividers = toolbar.querySelectorAll('[data-toolbar-divider]');
-    await expect(dividers.length).toBeGreaterThan(4);
-    await expect(box('Bold').left - box('Undo').right).toBeGreaterThan(8);
-    // The insert tools come after the formatting and before the files.
-    const button = (name: string) =>
-      within(toolbar).getByRole('button', { name });
+    await expect(box('Attribute').left - box('Add link').right).toBeGreaterThan(
+      8,
+    );
     const follows = (before: string, after: string) =>
       Boolean(
         button(before).compareDocumentPosition(button(after)) &
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
-    await expect(follows('Insert emoji', 'Attribute')).toBe(true);
-    await expect(follows('Logic block', 'Insert image')).toBe(true);
+    await expect(follows('Add link', 'Attribute')).toBe(true);
+    await expect(follows('Insert', 'Undo')).toBe(true);
+    // The row is filled out between the insert tools and the history.
+    await expect(box('Undo').left - box('Insert').right).toBeGreaterThan(8);
   },
 };
 
-/** A control of a toolbar, where it is drawn, and the rule before it. */
-type DrawnControl = Readonly<{
-  name: string | null;
-  left: number;
-  right: number;
-  middle: number;
-  space: number;
-  rule: Readonly<{ left: number; right: number }> | undefined;
-}>;
-
 /**
- * Makes `frame` `width` wide and waits until the toolbar inside it has laid
- * its lines out for that width: the toolbar is told of its new size by a
- * `ResizeObserver` it made when it was drawn, and one made after it is told
- * after it, in the same round.
+ * Where the field is narrower than its toolbar, the toolbar does not wrap.
+ * It draws a shorter row, whose More menu has the other controls, and draws
+ * the full row again where there is room for it.
  */
-const resizeAndWait = (frame: HTMLElement, toolbar: Element, width: number) =>
-  new Promise<void>((resolve) => {
-    frame.style.width = `${width}px`;
-    const resized = new ResizeObserver(() => {
-      resized.disconnect();
-      resolve();
-    });
-    resized.observe(toolbar);
-  });
-
-/**
- * Where the field is narrower than its toolbar, the toolbar wraps, and keeps
- * each group together: a group that does not fit whole at the end of a line
- * begins the next one, so the insert tools (Attribute, Field, Logic block)
- * stay side by side. Only a group wider than the bar wraps a control at a
- * time. Each line starts at the bar's edge with a control, not cut off and
- * not with a rule; a rule is drawn only between two controls of a line; and
- * a line is full, so what starts the next one (a whole group, or the next
- * control of a group wider than the bar) would not have fitted at its end.
- */
-export const ToolbarKeepsGroupsTogether: Story = {
+export const ToolbarStaysOnOneLine: Story = {
   render: () => (
     <div data-testid="frame" className="w-[56rem]">
       <FormEditor initial={aboutYou} width="w-full" />
@@ -813,144 +800,30 @@ export const ToolbarKeepsGroupsTogether: Story = {
     await canvas.findByRole('textbox', { name: 'Form' });
     const frame = canvas.getByTestId('frame');
     const toolbar = canvas.getByRole('toolbar');
-    const clip = toolbar.firstElementChild;
-    if (!(clip instanceof HTMLElement)) throw new Error('No toolbar line');
-
-    const widthOf = (controls: readonly DrawnControl[]) =>
-      controls.reduce((sum, c) => sum + (c.right - c.left), 0);
-    let wrapped = 0;
-    // Widths where a group begins a line although its first control would
-    // have fitted at the end of the line before: a toolbar that wrapped a
-    // control at a time would have split the group there.
-    let movedWhole = 0;
-    // Widths where a group wider than the bar wraps inside itself.
-    let wideGroupWrapped = 0;
-    for (let width = 896; width >= 320; width -= 8) {
-      await resizeAndWait(frame, toolbar, width);
-      const shown: DOMRect = clip.getBoundingClientRect();
-      const padding = Number.parseFloat(getComputedStyle(clip).paddingLeft);
-      const start = shown.left + padding;
-      const end = shown.right - padding;
-      // As wide as the narrowest space with a rule in it.
-      const ruleSpace = Math.min(
-        ...Array.from(
-          toolbar.querySelectorAll('[data-toolbar-divider]'),
-          (divider) => divider.getBoundingClientRect().width,
-        ).filter((space) => space > 0),
+    const onOneLine = async () => {
+      const bar = toolbar.getBoundingClientRect();
+      const boxes = Array.from(toolbar.querySelectorAll('button'), (button) =>
+        button.getBoundingClientRect(),
       );
-      const controls = Array.from(toolbar.querySelectorAll('button')).map(
-        (button): DrawnControl => {
-          const box = button.getBoundingClientRect();
-          const before = button.previousElementSibling;
-          const divider =
-            before instanceof HTMLElement &&
-            before.hasAttribute('data-toolbar-divider')
-              ? before
-              : undefined;
-          const rule = divider?.firstElementChild?.getBoundingClientRect();
-          return {
-            name: button.getAttribute('aria-label') ?? button.textContent,
-            left: box.left,
-            right: box.right,
-            middle: (box.top + box.bottom) / 2,
-            // The space a group's first control needs before it, for its rule.
-            space: divider === undefined ? 0 : ruleSpace,
-            // A rule is seen where it is inside what the bar shows of itself.
-            rule:
-              rule !== undefined &&
-              rule.width > 0 &&
-              rule.right > shown.left &&
-              rule.left < shown.right
-                ? { left: rule.left, right: rule.right }
-                : undefined,
-          };
-        },
-      );
-      const lines: DrawnControl[][] = [];
-      for (const control of controls) {
-        const line = lines.find(
-          ([first]) =>
-            first !== undefined && Math.abs(first.middle - control.middle) < 4,
-        );
-        if (line === undefined) lines.push([control]);
-        else line.push(control);
+      const [first] = boxes;
+      if (first === undefined) throw new Error('No controls');
+      for (const box of boxes) {
+        await expect(Math.abs(box.top - first.top)).toBeLessThan(4);
+        await expect(box.left).toBeGreaterThanOrEqual(bar.left - 0.5);
+        await expect(box.right).toBeLessThanOrEqual(bar.right + 0.5);
       }
-      // The groups, in order: each starts with the control after a rule.
-      const groups: DrawnControl[][] = [];
-      for (const control of controls) {
-        const current = groups.at(-1);
-        if (control.space > 0 || current === undefined) groups.push([control]);
-        else current.push(control);
-      }
-      const barWidth = end - start;
-      const lineIndexOf = (control: DrawnControl) =>
-        lines.findIndex((line) => line.includes(control));
-      const groupOf = (control: DrawnControl) =>
-        groups.find((group) => group.includes(control)) ?? [control];
-      if (lines.length > 1) wrapped += 1;
+    };
+    const more = () => within(toolbar).queryByRole('button', { name: 'More' });
 
-      for (const group of groups) {
-        const across = new Set(group.map(lineIndexOf));
-        const names = group.map((c) => c.name).join(', ');
-        if (widthOf(group) <= barWidth + 0.5) {
-          await expect(
-            across.size,
-            `at ${width}px: ${names} kept together`,
-          ).toBe(1);
-        } else if (across.size > 1) {
-          wideGroupWrapped += 1;
-        }
-      }
-
-      for (const [index, line] of lines.entries()) {
-        const at = `at ${width}px, line ${index + 1}: ${line.map((c) => c.name).join(', ')}`;
-        const first = line[0];
-        const last = line.at(-1);
-        if (first === undefined || last === undefined) continue;
-        await expect(Math.abs(first.left - start), at).toBeLessThan(0.5);
-        await expect(last.right, at).toBeLessThanOrEqual(end + 0.5);
-        for (const { rule, name } of line) {
-          if (rule === undefined) continue;
-          await expect(
-            line.some((c) => c.right <= rule.left + 0.5),
-            `${at}: a control before the rule at ${name}`,
-          ).toBe(true);
-          await expect(
-            line.some((c) => c.left >= rule.right - 0.5),
-            `${at}: a control after the rule at ${name}`,
-          ).toBe(true);
-        }
-        const next = lines[index + 1]?.[0];
-        if (next !== undefined) {
-          const group = groupOf(next);
-          const startsGroup = group[0] === next;
-          const whole = widthOf(group);
-          // What had to fit: the whole group it starts, unless that group is
-          // wider than the bar, when the control alone.
-          const needed =
-            startsGroup && whole <= barWidth + 0.5
-              ? whole
-              : next.right - next.left;
-          await expect(
-            last.right + next.space + needed,
-            `${at}: ${next.name} would have fitted`,
-          ).toBeGreaterThan(end);
-          if (
-            startsGroup &&
-            needed > next.right - next.left &&
-            last.right + next.space + (next.right - next.left) <= end + 0.5
-          ) {
-            movedWhole += 1;
-          }
-        }
-      }
+    for (const width of [896, 640, 480, 352]) {
+      frame.style.width = `${width}px`;
+      await waitFor(onOneLine);
     }
-    // The widths tried include ones where the toolbar wraps, ones where a
-    // group moves to the next line whole, and ones where a group is wider
-    // than the bar.
-    await expect(wrapped).toBeGreaterThan(10);
-    await expect(movedWhole).toBeGreaterThan(0);
-    await expect(wideGroupWrapped).toBeGreaterThan(0);
+    await waitFor(() => expect(more()).toBeInTheDocument());
+
+    frame.style.width = '896px';
+    await waitFor(() => expect(more()).not.toBeInTheDocument());
+    await waitFor(onOneLine);
   },
 };
 
@@ -1459,16 +1332,20 @@ export const CopyBetweenLanguages: Story = {
 /**
  * A stand-in for Architect's field view whose settings stay open while the
  * field is selected, as Architect's do, drawn where the toolbar's emoji
- * popover opens (under the "Insert emoji" button), so the two overlap. (A
+ * popover opens (under the "Insert" button), so the two overlap. (A
  * link cannot go on a selected field, so its button is unavailable then.)
  */
 function FieldWithSettingsView(props: RichTextFieldBlockViewProps) {
   const { selected, element } = props;
   // Looked for while selected: the toolbar is drawn by then.
-  const toolbarButton = selected
-    ? (element()?.ownerDocument.querySelector('[aria-label="Insert emoji"]') ??
-      null)
-    : null;
+  const menuButtons = selected
+    ? (element()?.ownerDocument.querySelectorAll(
+        '[role="toolbar"] [aria-haspopup="menu"]',
+      ) ?? [])
+    : [];
+  const toolbarButton =
+    Array.from(menuButtons).find((button) => button.textContent === 'Insert') ??
+    null;
   return (
     <>
       <StoryFieldView {...props} />
@@ -1515,7 +1392,10 @@ export const LastOpenedPopupOnTop: Story = {
       name: 'Stand-in popup',
     });
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Insert emoji' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Insert' }));
+    await userEvent.click(
+      await page.findByRole('menuitem', { name: /^Emoji/ }),
+    );
     const emoji = await page.findByRole('dialog', { name: 'Insert emoji' });
 
     await waitFor(() => {
@@ -2640,7 +2520,11 @@ export const PutInAndScrolledToTheMiddle: Story = {
   render: renderInScroller,
   play: async ({ canvasElement }) => {
     const { canvas, editor, scroller } = await caretBelowTheBox(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole('button', { name: 'Insert' }));
+    await userEvent.click(
+      await body.findByRole('menuitem', { name: /^Field/ }),
+    );
     const field = await waitFor(() => {
       const found = editor.querySelector('[data-field-id^="story-field-"]');
       if (!(found instanceof HTMLElement)) throw new Error('No new field');
@@ -2659,8 +2543,10 @@ export const RuleScrolledToTheMiddle: Story = {
   render: renderInScroller,
   play: async ({ canvasElement }) => {
     const { canvas, editor, scroller } = await caretBelowTheBox(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole('button', { name: 'Insert' }));
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Thematic break' }),
+      await body.findByRole('menuitem', { name: /^Horizontal line/ }),
     );
     const rule = await within(editor).findByRole('separator');
     await settlesInTheMiddle(scroller, rule);

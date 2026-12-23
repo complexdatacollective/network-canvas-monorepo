@@ -5,6 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Editor } from '@tiptap/core';
 import {
   Fragment,
@@ -33,6 +34,7 @@ import {
   renderSections,
   text,
 } from './sectionEditor';
+import { menuOffers, pressMenuItem } from './toolbarMenus';
 
 /**
  * Josh's ruling of 2 December 2026 (§23): the toolbar offers only what can
@@ -43,7 +45,7 @@ import {
  * For every place the caret can be and every control, this checks that one
  * answer comes from each way of asking or acting:
  *
- * - the toolbar button, or the flag the consumer's insert tools are drawn
+ * - the toolbar button or menu item, or the flag the consumer's insert tools are drawn
  *   with (`RichTextInsertState`);
  * - `editor.can()` of the command the control runs;
  * - running that command (through the toolbar or the consumer's commands);
@@ -569,8 +571,8 @@ const marked = (mark: JSONContent['marks']): JSONContent => ({
 });
 
 type Control = Readonly<{
-  /** The toolbar button's state, or the flag the insert tools are drawn with. */
-  shown: (context: Context) => boolean;
+  /** The control's state, or the flag the insert tools are given. */
+  shown: (context: Context) => boolean | Promise<boolean>;
   /**
    * `editor.can()` of the command the control runs. Absent where the
    * command is not one a test can name (the versions command is the
@@ -582,7 +584,7 @@ type Control = Readonly<{
    * whether it did something, where that is not a change to the text (a
    * popover that opens); otherwise the text is compared.
    */
-  run: (context: Context) => boolean | void;
+  run: (context: Context) => boolean | void | Promise<void>;
   /** The control's keyboard shortcut, and the command it runs. */
   key?: Readonly<{
     key: string;
@@ -764,12 +766,10 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
     },
   },
   bulletList: {
-    shown: () => enabled('Bullet list'),
+    shown: () => menuOffers(userEvent.setup(), 'List', /^Bullet list/),
     can: (editor) =>
       canRun(editor, 'toggleBulletList', (can) => can.toggleBulletList()),
-    run: () => {
-      fireEvent.click(toolbarButton('Bullet list'));
-    },
+    run: () => pressMenuItem(userEvent.setup(), 'List', /^Bullet list/),
     key: {
       key: '8',
       shift: true,
@@ -787,12 +787,10 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
     },
   },
   orderedList: {
-    shown: () => enabled('Numbered list'),
+    shown: () => menuOffers(userEvent.setup(), 'List', /^Numbered list/),
     can: (editor) =>
       canRun(editor, 'toggleOrderedList', (can) => can.toggleOrderedList()),
-    run: () => {
-      fireEvent.click(toolbarButton('Numbered list'));
-    },
+    run: () => pressMenuItem(userEvent.setup(), 'List', /^Numbered list/),
     key: {
       key: '7',
       shift: true,
@@ -810,12 +808,10 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
     },
   },
   rule: {
-    shown: () => enabled('Thematic break'),
+    shown: () => menuOffers(userEvent.setup(), 'Insert', /^Horizontal line/),
     can: (editor) =>
       canRun(editor, 'setHorizontalRule', (can) => can.setHorizontalRule()),
-    run: () => {
-      fireEvent.click(toolbarButton('Thematic break'));
-    },
+    run: () => pressMenuItem(userEvent.setup(), 'Insert', /^Horizontal line/),
     rule: {
       typed: '---',
       can: (editor) =>
@@ -834,16 +830,18 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
     },
   },
   file: {
-    shown: () => {
-      const states = ['Insert image', 'Insert audio', 'Insert video'].map(
-        enabled,
-      );
-      // The three file buttons are one decision.
+    shown: async () => {
+      const user = userEvent.setup();
+      const states: boolean[] = [];
+      for (const item of [/^Image/, /^Audio/, /^Video/]) {
+        states.push(await menuOffers(user, 'Insert', item));
+      }
+      // The three kinds of file are one decision.
       expect(new Set(states).size).toBe(1);
       return states[0] ?? false;
     },
     can: (editor) => editor.can().command(assetBlockInsertion('x')),
-    // What the file buttons run once a file is picked.
+    // What the file items run once a file is picked.
     run: ({ target }) => {
       act(() => {
         target.commands.command(assetBlockInsertion('a2'));
@@ -992,7 +990,8 @@ describe('what each control can do at the caret', () => {
       // The toolbar (or the insert tools' flag), and `editor.can()` of the
       // command the control runs.
       let context = await setUp(position);
-      expect({ shown: control.shown(context) }).toEqual({ shown: expected });
+      const shown = await control.shown(context);
+      expect({ shown }).toEqual({ shown: expected });
       if (control.can !== undefined) {
         expect({ can: control.can(context.target) }).toEqual({
           can: expected,
@@ -1002,7 +1001,7 @@ describe('what each control can do at the caret', () => {
       // Running the control changes the text exactly where it is
       // available, and splits nothing.
       let before = snapshot(context);
-      const did = control.run(context);
+      const did = await control.run(context);
       expect({
         ran: typeof did === 'boolean' ? did : changedSince(context, before),
       }).toEqual({
@@ -1094,7 +1093,7 @@ describe('what each control can do at the caret', () => {
 
 describe('Josh’s ruling: no field goes in from a field’s question or hint', () => {
   it.each(POSITIONS.filter(({ where }) => /question|hint/.test(where)))(
-    '$where, Insert field and Insert logic block are unavailable and do nothing',
+    '$where, no field or logic block can be put in',
     async (position) => {
       const context = await setUp(position);
       const { view, main } = context;

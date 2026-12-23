@@ -20,6 +20,7 @@ import Form from '../../Form';
 import SubmitButton from '../../SubmitButton';
 import type { RichTextInsertState } from '../richText/insertTools';
 import RichTextEditorField, { ToolbarButton } from '../RichTextEditor';
+import { openToolbarMenu } from './toolbarMenus';
 
 const documentWithText = {
   type: 'doc',
@@ -766,8 +767,8 @@ describe('RichTextEditorField', () => {
 
     await screen.findByRole('textbox', { name: 'Biography' });
     // The link control renders at toolbar level; with both formatting
-    // toggles disabled there is no toggle set left to group, and a group of
-    // one control (the link button alone in "Insert") is not mounted either.
+    // toggles disabled there is no set of controls left to group, and a group
+    // of one control (the link button alone) is not mounted either.
     expect(
       screen.getByRole('button', { name: 'Add link' }),
     ).toBeInTheDocument();
@@ -1713,12 +1714,16 @@ describe('a single-line RichTextEditorField', () => {
       screen.queryByRole('button', { name: /^Text style:/ }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Bullet list' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Thematic break' }),
+      screen.queryByRole('button', { name: 'List' }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bold' })).toBeInTheDocument();
+    await openToolbarMenu(userEvent.setup(), 'Insert');
+    expect(
+      screen.getByRole('menuitem', { name: /^Emoji/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: /^Horizontal line/ }),
+    ).not.toBeInTheDocument();
   });
 });
 

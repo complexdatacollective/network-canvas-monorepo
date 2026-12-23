@@ -34,6 +34,7 @@ import {
   text,
   value,
 } from './sectionEditor';
+import { chooseInsertItem } from './toolbarMenus';
 
 const hasEditor = (element: HTMLElement): element is TiptapEditorHTMLElement =>
   'editor' in element && element.editor instanceof Editor;
@@ -487,7 +488,7 @@ describe('the Show fields of inline logic', () => {
     return within(await screen.findByRole('region', { name: 'Settings' }));
   };
 
-  it('are single-line editors with Bold, Italic, Emoji and the consumer’s tools', async () => {
+  it('are single-line editors with Bold, Italic, Insert and the consumer’s tools', async () => {
     const view = renderHost();
     const settings = await open(view);
     const show = settings.getByRole('textbox', { name: 'Show for named' });
@@ -499,46 +500,44 @@ describe('the Show fields of inline logic', () => {
     const toolbar = within(within(field).getByRole('toolbar'));
     expect(toolbar.getByRole('button', { name: 'Bold' })).toBeVisible();
     expect(toolbar.getByRole('button', { name: 'Italic' })).toBeVisible();
-    expect(toolbar.getByRole('button', { name: 'Insert emoji' })).toBeVisible();
+    expect(toolbar.getByRole('button', { name: 'Insert' })).toBeVisible();
     expect(toolbar.getByRole('button', { name: 'Attribute' })).toBeVisible();
     // Nothing a single line cannot hold.
-    expect(toolbar.queryByRole('button', { name: 'Bullet list' })).toBeNull();
+    expect(toolbar.queryByRole('button', { name: 'List' })).toBeNull();
     expect(toolbar.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   // Its name is the interface's words, a translated message, so it says the
   // interface's language over the text's (see
   // `RichTextEditorInterfaceLanguage.test.tsx` for the field's own toolbar).
-  it('name their emoji button in the interface’s language', async () => {
+  it('name their Insert button in the interface’s language', async () => {
     const view = renderHost();
     const settings = await open(view);
     const show = settings.getByRole('textbox', { name: 'Show for named' });
     const field = show.closest('[data-version-field]');
     if (!(field instanceof HTMLElement)) throw new Error('no Show field');
 
-    const button = within(field).getByRole('button', { name: 'Insert emoji' });
+    const button = within(field).getByRole('button', { name: 'Insert' });
     expect(button).toHaveAttribute('lang', 'en');
     expect(button).toHaveAttribute('dir', 'ltr');
   });
 
-  it('open the emoji menu from their toolbar, keep it open, and put the emoji picked into the version', async () => {
+  it('open the emoji menu from their Insert menu, keep it open, and put the emoji picked into the version', async () => {
     const view = renderHost();
     const settings = await open(view);
     const show = settings.getByRole('textbox', { name: 'Show for other' });
     const field = show.closest('[data-version-field]');
     if (!(field instanceof HTMLElement)) throw new Error('no Show field');
-    const button = within(field).getByRole('button', { name: 'Insert emoji' });
 
     await view.user.click(show);
-    await view.user.click(button);
+    await chooseInsertItem(view.user, /^Emoji/, field);
     const search = await screen.findByRole('combobox', { name: 'Search' });
     // The menu keeps the keyboard: opening it does not hand the caret back
     // to the Show field, which would close it at once.
     await waitFor(() => expect(search).toHaveFocus());
-    expect(button).toHaveAttribute('aria-expanded', 'true');
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(search).toBeInTheDocument();
     expect(search).toHaveFocus();
-    expect(button).toHaveAttribute('aria-expanded', 'true');
 
     await view.user.type(search, 'hospital');
     await view.user.click(await screen.findByRole('option', { name: /🏥/ }));

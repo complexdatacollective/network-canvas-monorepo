@@ -17,6 +17,7 @@ import {
   typedEmojiName,
 } from '../richText/emojiMenu';
 import RichTextEditorField from '../RichTextEditor';
+import { chooseInsertItem } from './toolbarMenus';
 
 const EMPTY: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
 
@@ -324,21 +325,22 @@ describe('emoji suggested as a name is typed in a RichTextEditorField', () => {
     render(<Host emojiMenu={false} />);
     const editor = await screen.findByRole('textbox', { name: 'Note' });
 
-    expect(screen.queryByRole('button', { name: 'Insert emoji' })).toBeNull();
+    // Emoji are all this field could add, so it has no Insert button.
+    expect(screen.queryByRole('button', { name: 'Insert' })).toBeNull();
     await user.click(editor);
     await user.keyboard(':rocket');
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 });
 
-describe('the emoji menu in the toolbar', () => {
+describe('the emoji menu of the Insert menu', () => {
   it('inserts the emoji picked from it as text', async () => {
     const user = withSafeTypingIntoRichText(userEvent.setup());
     render(<Host />);
     const editor = await screen.findByRole('textbox', { name: 'Note' });
 
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Insert emoji' }));
+    await chooseInsertItem(user, /^Emoji/);
     const search = await screen.findByRole('combobox', { name: 'Search' });
     await user.type(search, 'hospital');
     await user.click(await screen.findByRole('option', { name: /🏥/ }));

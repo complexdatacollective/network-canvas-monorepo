@@ -121,20 +121,28 @@ describe('interface words in the toolbar of text in another language', () => {
     }
   });
 
-  // The emoji button's name and tooltip are the interface's words (a
-  // translated message), unlike the other icon buttons' English names.
+  // The Insert button, its menu and the items in it are the interface's words.
   it.each([
     { interfaceLocale: 'ar', text: ENGLISH_TEXT, dir: 'rtl' },
     { interfaceLocale: 'en', text: ARABIC_TEXT, dir: 'ltr' },
   ] as const)(
-    'the emoji button says the interface’s language ($interfaceLocale over $text.lang text)',
+    'the Insert menu says the interface’s language ($interfaceLocale over $text.lang text)',
     async ({ interfaceLocale, text, dir }) => {
-      renderIn(interfaceLocale, text);
+      // With no text styles and no lists, Insert is the one button that
+      // opens a menu, whatever it is called in the interface's language.
+      renderIn(interfaceLocale, text, {
+        toolbarOptions: { headings: false, lists: false },
+      });
       await screen.findByRole('textbox', { name: 'Content' });
 
-      const emoji = toolbar().getByRole('button', {
-        name: /^(Insert emoji|إدراج رمز تعبيري)$/,
-      });
+      const insert = toolbar()
+        .getAllByRole('button')
+        .find((button) => button.getAttribute('aria-haspopup') === 'menu');
+      if (insert === undefined) throw new Error('no Insert button');
+      expect(languageOf(insert)).toEqual({ lang: interfaceLocale, dir });
+      await userEvent.click(insert);
+      // Emoji, the one thing this field can add.
+      const emoji = await screen.findByRole('menuitem');
       expect(languageOf(emoji)).toEqual({ lang: interfaceLocale, dir });
     },
   );

@@ -1,4 +1,5 @@
 import { act, cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Editor } from '@tiptap/core';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
@@ -20,6 +21,7 @@ import {
   renderSections,
   text,
 } from './sectionEditor';
+import { menuOffers } from './toolbarMenus';
 
 /**
  * Josh's ruling of 2 December 2026: the toolbar offers only what can be done
@@ -282,6 +284,7 @@ describe('what can be put in or changed at the caret', () => {
       reset();
 
       // The toolbar, and the command each control runs.
+      const user = userEvent.setup();
       const can = editor.can();
       const answers = {
         field: [
@@ -294,9 +297,18 @@ describe('what can be put in or changed at the caret', () => {
           view.insert().canInsertLogicBlocks,
           can.command(logicBlockInsertion(null, [{ key: 'a', meta: null }])),
         ],
-        rule: [enabled('Thematic break'), can.setHorizontalRule()],
-        file: [enabled('Insert image'), can.command(assetBlockInsertion('x'))],
-        bullet: [enabled('Bullet list'), can.toggleBulletList()],
+        rule: [
+          await menuOffers(user, 'Insert', /^Horizontal line/),
+          can.setHorizontalRule(),
+        ],
+        file: [
+          await menuOffers(user, 'Insert', /^Image/),
+          can.command(assetBlockInsertion('x')),
+        ],
+        bullet: [
+          await menuOffers(user, 'List', /^Bullet list/),
+          can.toggleBulletList(),
+        ],
         textStyle: [
           enabled(/^Text style:/),
           can.setParagraph() || can.setHeading({ level: 2 }),
@@ -321,8 +333,8 @@ describe('what can be put in or changed at the caret', () => {
       press(editor, '8', { mod: true, shift: true });
       expect(editor.state.doc.eq(before)).toBe(!expected.bullet);
 
-      // A rule and a file go in only where their buttons are available, and
-      // neither splits a field.
+      // A rule and a file go in only where their menu items are available,
+      // and neither splits a field.
       reset();
       act(() => {
         editor.commands.setHorizontalRule();
@@ -352,7 +364,7 @@ describe('what can be put in or changed at the caret', () => {
     },
   );
 
-  it('puts a field in at the caret: in place of an empty line, before a line whose start it is at, after a selected block, and splitting a line it is inside', async () => {
+  it('puts a field in below the caret’s line, which stays whole: in place of an empty line, and after a selected block', async () => {
     const view = render();
     const editor = await view.editor();
     const insertAt = (caret: Caret) => {
@@ -382,19 +394,14 @@ describe('what can be put in or changed at the caret', () => {
       'field n',
       'field f1',
     ]);
-    expect(insertAt(caretIn('Intro', 0))).toEqual([
-      'field n',
-      'paragraph Intro',
-      'paragraph',
-      'field f1',
-    ]);
-    expect(insertAt(caretIn('Intro', 2))).toEqual([
-      'paragraph In',
-      'field n',
-      'paragraph tro',
-      'paragraph',
-      'field f1',
-    ]);
+    for (const offset of [0, 2]) {
+      expect(insertAt(caretIn('Intro', offset))).toEqual([
+        'paragraph Intro',
+        'field n',
+        'paragraph',
+        'field f1',
+      ]);
+    }
     // Ending the text, it brings a line to type in below it.
     expect(insertAt(selected('fieldBlock'))).toEqual([
       'paragraph Intro',
@@ -405,15 +412,16 @@ describe('what can be put in or changed at the caret', () => {
     ]);
   });
 
-  it('makes a rule from typed `---` only where the Thematic break button is available', async () => {
+  it('makes a rule from typed `---` only where a horizontal line can be added', async () => {
     const view = render();
     const editor = await view.editor();
-    const typeRule = (start: JSONContent, caret: Caret) => {
+    const user = userEvent.setup();
+    const typeRule = async (start: JSONContent, caret: Caret) => {
       act(() => {
         editor.commands.setContent(start);
       });
       caret(editor);
-      const available = enabled('Thematic break');
+      const available = await menuOffers(user, 'Insert', /^Horizontal line/);
       for (const character of '---') {
         act(() => {
           const { from, to } = editor.state.selection;
@@ -458,11 +466,14 @@ describe('what can be put in or changed at the caret', () => {
 
     // An empty paragraph: the line becomes the rule.
     expect(
-      typeRule(doc(paragraph(text('Intro')), paragraph()), emptyLineAt(1)),
+      await typeRule(
+        doc(paragraph(text('Intro')), paragraph()),
+        emptyLineAt(1),
+      ),
     ).toEqual({ available: true, made: true });
     // The first line of a list item must be a paragraph.
     expect(
-      typeRule(
+      await typeRule(
         doc({
           type: 'bulletList',
           content: [{ type: 'listItem', content: [paragraph()] }],
@@ -472,7 +483,7 @@ describe('what can be put in or changed at the caret', () => {
     ).toEqual({ available: false, made: false });
     // A field's empty question.
     expect(
-      typeRule(doc(paragraph(text('Intro')), field('f1', 'age')), (e) => {
+      await typeRule(doc(paragraph(text('Intro')), field('f1', 'age')), (e) => {
         let at = 0;
         e.state.doc.descendants((node, position) => {
           if (node.type.name === 'fieldLabel') at = position + 1;

@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -23,6 +24,7 @@ import {
   text,
   value,
 } from './sectionEditor';
+import { menuOffers } from './toolbarMenus';
 
 /** Puts the caret `offset` characters into the label or hint of a field. */
 const caretIn = (
@@ -397,8 +399,8 @@ describe('a field block', () => {
       const editor = await view.editor();
       act(() => {
         editor.commands.focus();
-        // Inside the line: the field splits it at the caret, and taking the
-        // field back makes the line whole again.
+        // Inside the line: the field goes below the line, and taking the field
+        // back puts the caret where it was.
         editor.commands.setTextSelection(1 + 'In'.length);
       });
       if (insertWith === 'toolbar') {
@@ -468,7 +470,7 @@ describe('a field block', () => {
     }
   });
 
-  it('puts in a field in place of the words selected, as a rule or a file goes in, and brings them back when the field is removed unwritten', async () => {
+  it('puts in a field below the line of the words selected, which stay, and selects them again when the field is removed unwritten', async () => {
     const view = renderSections({
       value: doc(paragraph(text('Intro words')), field('f1', 'age')),
     });
@@ -483,7 +485,7 @@ describe('a field block', () => {
     press(editor, 'f', { mod: true, shift: true });
 
     expect(json(editor).content?.slice(0, 2)).toEqual([
-      paragraph(text('Intro ')),
+      paragraph(text('Intro words')),
       expect.objectContaining({ type: 'fieldBlock' }),
     ]);
 
@@ -732,7 +734,8 @@ describe('a field block', () => {
 
     fireEvent.click(await screen.findByTestId('remove-new-1'));
 
-    // Removed as a field that was worked on: the line it split stays split.
+    // Removed as a field that was worked on: it is not taken back, so the line
+    // that came in below it stays.
     expect(blockAt(editor)).toHaveLength(0);
     expect(json(editor)).not.toEqual(doc(paragraph(text('Intro'))));
   });
@@ -1006,9 +1009,10 @@ describe('a field block', () => {
     });
 
     expect(element).toBeInstanceOf(HTMLElement);
-    // At the caret, which was inside the line: the line is split there.
+    // The caret was inside the line: the field goes below the whole line, with
+    // a line to type in after it.
     expect(json(editor)).toEqual(
-      doc(paragraph(text('In')), field('f9', 'age'), paragraph(text('tro'))),
+      doc(paragraph(text('Intro')), field('f9', 'age'), paragraph()),
     );
     expect(editor.state.selection.$from.parent.type.name).toBe('fieldLabel');
   });
@@ -1040,15 +1044,12 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     });
   const control = (name: string | RegExp) =>
     within(screen.getByRole('toolbar')).getByRole('button', { name });
-  const BLOCK_CONTROLS = [
-    /^Text style:/,
-    'Bullet list',
-    'Numbered list',
-    'Thematic break',
-    'Add link',
-  ];
+  const BLOCK_CONTROLS = [/^Text style:/, 'List', 'Add link'];
+  const offersRule = (user: UserEvent) =>
+    menuOffers(user, 'Insert', /^Horizontal line/);
 
   it('offers only bold and italic in a question or hint, and every control in a paragraph', async () => {
+    const user = userEvent.setup();
     const view = renderForm();
     const editor = await view.editor();
 
@@ -1057,6 +1058,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
       for (const name of BLOCK_CONTROLS) {
         expect(control(name)).toHaveAttribute('aria-disabled', 'true');
       }
+      expect(await offersRule(user)).toBe(false);
       expect(control('Bold')).not.toHaveAttribute('aria-disabled', 'true');
       expect(control('Italic')).not.toHaveAttribute('aria-disabled', 'true');
     }
@@ -1069,6 +1071,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     for (const name of [...BLOCK_CONTROLS, 'Bold', 'Italic']) {
       expect(control(name)).not.toHaveAttribute('aria-disabled', 'true');
     }
+    expect(await offersRule(user)).toBe(true);
   });
 
   it('offers a rule after a selected field, but not text style, a list or a link, and adds no step to the history for them', async () => {
@@ -1080,14 +1083,10 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     });
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);
 
-    for (const name of [/^Text style:/, 'Bullet list', 'Numbered list']) {
+    for (const name of BLOCK_CONTROLS) {
       expect(control(name)).toHaveAttribute('aria-disabled', 'true');
     }
-    expect(control('Add link')).toHaveAttribute('aria-disabled', 'true');
-    expect(control('Thematic break')).not.toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(await offersRule(userEvent.setup())).toBe(true);
 
     const before = editor.state.doc;
     act(() => {
@@ -1129,8 +1128,13 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     act(() => {
       editor.commands.setNodeSelection(0);
     });
-    for (const name of [/^Text style:/, 'Bullet list', 'Numbered list']) {
-      expect(control(name)).not.toHaveAttribute('aria-disabled', 'true');
+    expect(control(/^Text style:/)).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    const user = userEvent.setup();
+    for (const kind of [/^Bullet list/, /^Numbered list/]) {
+      expect(await menuOffers(user, 'List', kind)).toBe(true);
     }
     act(() => {
       editor.commands.toggleBulletList();
@@ -1161,6 +1165,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
         expect(control(name)).not.toHaveAttribute('aria-disabled', 'true');
       }
       expect(view.insert().canInsertVersions).toBe(true);
+      expect(await offersRule(userEvent.setup())).toBe(true);
       cleanup();
     }
   });
@@ -1371,7 +1376,7 @@ describe('a field block with no text', () => {
       view.commands().insertFieldBlock({ fieldId: 'f9', variable: 'age' });
     });
     expect(json(editor)).toEqual(
-      doc(paragraph(text('In')), atom('f9', 'age'), paragraph(text('tro'))),
+      doc(paragraph(text('Intro')), atom('f9', 'age'), paragraph()),
     );
 
     act(() => {
