@@ -15,7 +15,7 @@ On the sociogram the open drawer is on top of the canvas, on the Ordinal Bin
 it slightly overlaps the bins, and on the Categorical Bin the bins move up to
 make room for it. The open drawer shows up to three and a half people, and the
 participant scrolls to see the others. When a stage starts, the drawer comes on
-screen closed and then opens. When the participant leaves the stage, the drawer
+screen closed, pauses, and then opens. When the participant leaves the stage, the drawer
 fades out with it. While the participant is dragging a person out of the drawer,
 they can still put that person back. The drawer changes colour only while a
 person is held over it. When the last person is placed, the drawer closes and

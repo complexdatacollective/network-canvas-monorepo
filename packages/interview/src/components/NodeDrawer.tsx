@@ -89,6 +89,10 @@ const OFF_SCREEN = '15rem';
 // its button can separate themselves in whatever colour it currently has.
 const HOVER_BACKGROUND =
   'hover:[--drawer-bg:color-mix(in_oklab,var(--surface)_85%,var(--surface-contrast)_15%)]';
+// How long the drawer rests, collapsed, between reaching its place and opening,
+// in seconds. The end of the spring that brings it in takes up some of it.
+const REST_BEFORE_OPENING = 0.55;
+
 const REST_BACKGROUND = '[--drawer-bg:var(--surface)]';
 // Only a person held over the drawer lights it up. Lighting it for the whole
 // of every drag that it could take made it flash each time that anyone was
@@ -102,7 +106,7 @@ const OVER_BACKGROUND =
  * button has grown into a row of them, which floats over the stage. With no
  * one waiting, it drops off the bottom of the screen.
  *
- * It always comes on screen collapsed, and opens once it is there. If it is
+ * It always comes on screen collapsed, rests there, and then opens. If it is
  * open when its last person is placed, it collapses before it drops away. When
  * its stage is left, it fades out with the stage.
  */
@@ -235,11 +239,27 @@ export default function NodeDrawer({
   // a person over it opens it only for as long as they are there, without
   // changing what the participant chose.
   const isLeaving = !useIsPresent();
+  const reduceMotion = usePrefersReducedMotion();
   const [hasArrived, setHasArrived] = useState(false);
+  const [hasRested, setHasRested] = useState(false);
   const isShown = hasNodes || acceptsDrag;
   const isOpen =
-    (hasArrived && hasNodes && (!collapsible || isExpanded)) ||
+    (hasRested && hasNodes && (!collapsible || isExpanded)) ||
     (willAccept && isOver);
+  // A person carried over the drawer opens it before it has rested. It must
+  // not close and open again when they are dropped into it.
+  if (isOpen && !hasRested) setHasRested(true);
+
+  useEffect(() => {
+    if (!hasArrived) return undefined;
+    // Timed by Motion, not by a timeout, so that it is skipped wherever
+    // animation is turned off.
+    const rest = animate(0, 1, {
+      duration: reduceMotion ? 0 : REST_BEFORE_OPENING,
+      onComplete: () => setHasRested(true),
+    });
+    return () => rest.stop();
+  }, [hasArrived, reduceMotion]);
 
   // The row is on screen only while the drawer is open, so the selected person
   // is brought into view each time that it opens.
@@ -283,6 +303,7 @@ export default function NodeDrawer({
             onArrived={() => setHasArrived(true)}
             onLeft={() => {
               setHasArrived(false);
+              setHasRested(false);
               setIsPresent(false);
             }}
             dropZoneProps={
@@ -304,6 +325,7 @@ export default function NodeDrawer({
                 className="focusable flex items-center justify-center rounded-full enabled:cursor-pointer"
                 onClick={() => {
                   pendingFocusRef.current = 'close';
+                  setHasRested(true);
                   setIsExpanded(true);
                 }}
               >
@@ -599,7 +621,7 @@ function DrawerSurface({
             : morph
         }
         // It has arrived when it first reaches its place, before the spring has
-        // settled, so that it opens without a pause.
+        // settled.
         onUpdate={({ y }) => {
           if (isShown && parseFloat(String(y)) <= 0) onArrived();
         }}
