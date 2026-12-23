@@ -4,6 +4,7 @@ import {
   type ContentNodes,
   emptiedSelectVersions,
   FALSE_CASE,
+  isBlankMarkdown,
   isBlankText,
   type LocaleTag,
   logicVersions,
@@ -56,7 +57,7 @@ const isSwitch = (node: MessageNode): node is MessageSwitch =>
 const hasOwnWords = (nodes: readonly MessageNode[]) =>
   nodes.some((node) =>
     node.kind === 'text'
-      ? !isBlankText(node.text)
+      ? !isBlankMarkdown(node.text)
       : node.kind === 'argument' || node.kind === 'count',
   );
 

@@ -1,5 +1,6 @@
 import {
   type ContentNodes,
+  isBlankMarkdown,
   type LocaleTag,
   type LocalizedString,
   type LogicInputs,
@@ -169,9 +170,9 @@ export const withSharedDefinitions = (
 
 /**
  * Whether the blocks a document shows leave nothing to see: no field, and no
- * run of markdown with anything in it but white space and link reference
- * definitions, which are not drawn. A form whose every field logic hides
- * shows nothing, and is drawn without the card around it.
+ * run of markdown with anything in it but white space, blank lines and link
+ * reference definitions, which are not drawn. A form whose every field logic
+ * hides shows nothing, and is drawn without the card around it.
  */
 export const showsNothing = (
   blocks: readonly ShownBlock[],
@@ -180,9 +181,10 @@ export const showsNothing = (
   blocks.every((block) => {
     if (block.kind === 'field') return false;
     const text = block.value[locale] ?? '';
-    return (
-      definitionsIn(text)
-        .reduce((rest, definition) => rest.replace(definition, ''), text)
-        .trim() === ''
+    return isBlankMarkdown(
+      definitionsIn(text).reduce(
+        (rest, definition) => rest.replace(definition, ''),
+        text,
+      ),
     );
   });

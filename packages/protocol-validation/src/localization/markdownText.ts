@@ -1,3 +1,4 @@
+import { isBlankText } from './blankText.ts';
 import {
   type MessageNode,
   messageStructure,
@@ -131,6 +132,20 @@ export const escapeMarkdownText = (value: string): string =>
       (_all, before: string, indentation: string) =>
         `${before}&#${indentation.charCodeAt(0)};${indentation.slice(1)}`,
     );
+
+/**
+ * A blank line that is part of the text, as markdown: a paragraph, or a line
+ * of one, that contains only a non-breaking space. Markdown reads any number
+ * of empty lines as the end of one paragraph, so an empty line that should
+ * be seen needs something in it. Written as a reference, it is not removed
+ * as white space, and text that was typed never contains it
+ * (`escapeMarkdownText` escapes its `&`).
+ */
+export const BLANK_LINE_MARKDOWN = '&nbsp;';
+
+/** Whether markdown shows no words: it is blank, or only blank lines. */
+export const isBlankMarkdown = (markdown: string): boolean =>
+  isBlankText(markdown.replaceAll(BLANK_LINE_MARKDOWN, ''));
 
 /**
  * A link's address as markdown that reads back as exactly that address, for
