@@ -90,7 +90,7 @@ export default function PromptCard({
   minimised: forcedMinimised = false,
   onOpenHeightChange,
 }: PromptCardProps) {
-  const { prompt } = usePrompts();
+  const { prompt, prompts } = usePrompts();
   const boundsRef = useRef<HTMLDivElement>(null);
   const [minimised, setMinimised] = useState(false);
   const contentId = useId();
@@ -158,6 +158,10 @@ export default function PromptCard({
   }
 
   const isMinimised = forcedMinimised || (minimisable && minimised);
+
+  // Without pips above it, the prompt's first line is level with the minimise
+  // button, which reaches further into the card than its usual padding.
+  const promptIsBesideButton = minimisable && prompts.length <= 1;
 
   // Hiding or showing the instructions unmounts the button that was pressed,
   // so focus moves to the button that replaces it.
@@ -268,7 +272,10 @@ export default function PromptCard({
                   key="card"
                   id={contentId}
                   ref={observeContents}
-                  className="flex w-max max-w-[min(var(--container-sm),100cqw)] shrink-0 flex-col items-center gap-4 px-6 py-4"
+                  className={cx(
+                    'flex w-max max-w-[min(var(--container-sm),100cqw)] shrink-0 flex-col items-center gap-4 py-4',
+                    promptIsBesideButton ? 'px-10' : 'px-6',
+                  )}
                   {...morphContents('open', reduceMotion)}
                 >
                   <div className="flex w-full items-start gap-2">

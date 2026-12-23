@@ -128,6 +128,11 @@ export const SinglePrompt: Story = {
   args: { prompts: ['Let’s map out your family. Who is in it?'] },
 };
 
+/** A prompt on a single line, which is level with the button, keeps clear of it. */
+export const ShortPrompt: Story = {
+  args: { prompts: ['Let’s map out your family'] },
+};
+
 /** A long prompt has the card's whole width, since the button takes no room from it. */
 export const LongPrompt: Story = {
   args: {
