@@ -814,8 +814,19 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
     run: () => pressMenuItem(userEvent.setup(), 'Insert', /^Horizontal line/),
     rule: {
       typed: '---',
-      can: (editor) =>
-        canRun(editor, 'setHorizontalRule', (can) => can.setHorizontalRule()),
+      // Typed at the start of a line, the rule goes where it was typed, before
+      // the words. The command puts it after the line instead, so it can run
+      // in a list item, whose first block has to be a paragraph, where the
+      // typed rule cannot.
+      can: ({ schema, state: { selection } }) => {
+        const { $from } = selection;
+        const type = schema.nodes.horizontalRule;
+        const index = $from.index(-1);
+        return (
+          type !== undefined &&
+          $from.node(-1).canReplaceWith(index, index, type)
+        );
+      },
       fired: ({ target }, before) =>
         countOf(target, 'horizontalRule') >
         nodesOf(before.target.toJSON() as JSONContent).filter(
@@ -1025,8 +1036,8 @@ describe('what each control can do at the caret', () => {
         expectWhole(context.main, 'key');
       }
 
-      // Its Markdown rule, typed at the start of the line, fires where its
-      // command can run there.
+      // Its Markdown rule, typed at the start of the line, fires where what
+      // it makes can go there.
       if (control.rule !== undefined && position.kind === 'text') {
         context = await setUp(position);
         position.lineStart(context.target);

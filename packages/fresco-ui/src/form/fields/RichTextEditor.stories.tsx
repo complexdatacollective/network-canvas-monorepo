@@ -597,8 +597,8 @@ const wrappingLine: JSONContent = {
 
 /**
  * A single line that is longer than the field wraps, and the row grows to
- * hold it. The row keeps its padding, so the wrapped lines stay clear of the
- * toolbar's border above and the field's edge below.
+ * hold it. The row keeps its padding, so the wrapped lines stay as clear of the
+ * field's edges as a single line is, in a row as tall as the tools at its end.
  */
 export const SingleLineWrapped: Story = {
   render: (args) => (
@@ -627,10 +627,13 @@ export const SingleLineWrapped: Story = {
     // The text wrapped, and the row grew past the toolbar's height to hold it.
     await expect(textBox.height).toBeGreaterThan(lineHeight * 1.5);
     await expect(editable).toBeGreaterThan(toolbar);
-    // Space between the wrapped lines and the row's edges.
-    await expect(textBox.top - editableBox.top).toBeGreaterThanOrEqual(12);
+    // Space between the wrapped lines and the row's edges: what one line has
+    // in a row as tall as the tools.
+    const space = (toolbar - lineHeight) / 2;
+    await expect(space).toBeGreaterThan(8);
+    await expect(textBox.top - editableBox.top).toBeGreaterThanOrEqual(space);
     await expect(editableBox.bottom - textBox.bottom).toBeGreaterThanOrEqual(
-      12,
+      space,
     );
   },
 };
@@ -1263,7 +1266,8 @@ export const Emoji: Story = {
 
     // Typed: suggestions beside the caret, the keyboard still in the text.
     await userEvent.keyboard(':ro');
-    const list = await canvas.findByRole('listbox', {
+    // The list is drawn where popups are, outside the editor.
+    const list = await body.findByRole('listbox', {
       name: 'Emoji suggestions',
     });
     await expect(editor).toHaveFocus();
@@ -1275,7 +1279,7 @@ export const Emoji: Story = {
     );
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(editor).toHaveTextContent('🚀'));
-    await expect(canvas.queryByRole('listbox')).toBeNull();
+    await expect(body.queryByRole('listbox')).toBeNull();
 
     // From the Insert menu: the same emoji, as a menu to search.
     await chooseInsertItem(canvasElement, /^Emoji/);

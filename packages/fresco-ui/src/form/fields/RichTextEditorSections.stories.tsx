@@ -2491,7 +2491,8 @@ const caretBelowTheBox = async (canvasElement: HTMLElement) => {
 
 /**
  * Waits until the box has stopped scrolling with the centre of `element`
- * within 2px of its own.
+ * within 2px of the centre of what the box shows of the text: the part of it
+ * below the toolbar, which stays in view over the text.
  */
 const settlesInTheMiddle = async (scroller: HTMLElement, element: Element) => {
   let lastScroll: number | undefined;
@@ -2499,12 +2500,15 @@ const settlesInTheMiddle = async (scroller: HTMLElement, element: Element) => {
     () => {
       const box = element.getBoundingClientRect();
       const view = scroller.getBoundingClientRect();
+      const bar = within(scroller).getByRole('toolbar').getBoundingClientRect();
       const now = scroller.scrollTop;
       const still = lastScroll === now;
       lastScroll = now;
       expect(still).toBe(true);
+      // The toolbar is at the top of the box, over the text that scrolls.
+      expect(Math.abs(bar.top - view.top)).toBeLessThanOrEqual(1);
       expect(
-        Math.abs(box.top + box.height / 2 - (view.top + view.height / 2)),
+        Math.abs(box.top + box.height / 2 - (bar.bottom + view.bottom) / 2),
       ).toBeLessThanOrEqual(2);
     },
     { timeout: 5000 },
@@ -2512,8 +2516,8 @@ const settlesInTheMiddle = async (scroller: HTMLElement, element: Element) => {
 };
 
 /**
- * What the toolbar puts in is scrolled to the middle of what the page shows:
- * here a field put in near the end of a long form, in a box that scrolls.
+ * What the toolbar puts in is scrolled to the middle of what the page shows
+ * below the toolbar: here a field put in near the end of a long form, in a box that scrolls.
  */
 export const PutInAndScrolledToTheMiddle: Story = {
   parameters: { layout: 'padded' },
