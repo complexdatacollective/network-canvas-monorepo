@@ -165,7 +165,7 @@ const ACCENT_CLASSES = {
  */
 const DYNAMIC_GLOW_CLASS = cx(
   '[--variable-pill-gradient:conic-gradient(from_var(--text-glow-angle)_in_oklab,oklch(var(--purple-pizazz)),oklch(var(--cerulean-blue)),oklch(var(--sea-serpent)),oklch(var(--neon-coral)),oklch(var(--purple-pizazz)))]',
-  'animate-text-glow relative isolate bg-(image:--variable-pill-gradient) [animation-duration:6s]',
+  'animate-text-glow relative isolate bg-(image:--variable-pill-gradient) [animation-duration:10s]',
   "before:pointer-events-none before:absolute before:-z-1 before:rounded-[inherit] before:bg-(image:--variable-pill-gradient) before:content-[''] print:before:hidden",
 );
 
@@ -286,8 +286,8 @@ export const variablePillClassNames = ({
       glows && DYNAMIC_GLOW_CLASS,
       glows &&
         (inline || size === 'sm'
-          ? 'before:-inset-px before:opacity-60 before:blur-[3px]'
-          : 'before:-inset-0.5 before:opacity-70 before:blur-sm'),
+          ? 'before:-inset-px before:opacity-35 before:blur-[3px]'
+          : 'before:-inset-0.5 before:opacity-40 before:blur-sm'),
       size === 'lg' && 'h-12 p-0.5 text-base',
       size === 'md' && 'h-9 p-0.5 text-base',
       size === 'sm' && 'h-6.5 p-px align-middle text-sm',
