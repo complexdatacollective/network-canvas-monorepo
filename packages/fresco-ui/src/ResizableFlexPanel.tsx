@@ -3,7 +3,7 @@
 import { Children, forwardRef, type ReactNode, useId } from 'react';
 import { useMergeRefs } from 'react-best-merge-refs';
 
-import useResizablePanel from './hooks/useResizablePanel';
+import useResizablePanel, { type PanelSteps } from './hooks/useResizablePanel';
 import { cx } from './utils/cva';
 
 type Breakpoint = {
@@ -49,6 +49,12 @@ type ResizableFlexPanelProps = {
    */
   'minSizePx'?: number;
   /**
+   * Room that is always left for the second panel along the main axis, as a
+   * CSS length, whatever `max` allows. The first panel gives up its size when
+   * the container becomes too small for both.
+   */
+  'minRemainingSize'?: string;
+  /**
    * Optional list of snap points. When provided, dragging snaps to the nearest
    * breakpoint and `PageUp`/`PageDown` (plus arrow keys) step between adjacent
    * breakpoints instead of using `keyboardStep`.
@@ -56,6 +62,14 @@ type ResizableFlexPanelProps = {
    * @default []
    */
   'breakpoints'?: Breakpoint[];
+  /**
+   * Sizes to move between that are lengths rather than percentages, such as
+   * room for a whole number of items. Used in place of `breakpoints`,
+   * `defaultBasis` and `min`. The panel moves one step at a time up to `max`,
+   * which is always the last stop, and the step is what is remembered: the
+   * panel changes size with the lengths it is made of.
+   */
+  'steps'?: PanelSteps;
 
   /**
    * Axis along which the panels are arranged and resized.
@@ -138,7 +152,9 @@ const ResizableFlexPanel = forwardRef<HTMLDivElement, ResizableFlexPanelProps>(
       min = 10,
       max = 90,
       minSizePx,
+      minRemainingSize,
       breakpoints = [],
+      steps,
       orientation = 'horizontal',
       keyboardStep = 2,
       overrideBasis,
@@ -150,21 +166,23 @@ const ResizableFlexPanel = forwardRef<HTMLDivElement, ResizableFlexPanelProps>(
     },
     forwardedRef,
   ) => {
-    const { basis, isDragging, containerRef, handleProps } = useResizablePanel({
-      storageKey,
-      defaultBasis,
-      min,
-      max,
-      minSizePx,
-      breakpoints,
-      orientation,
-      keyboardStep,
-      reverse,
-    });
+    const { basis, maxSize, range, isDragging, containerRef, handleProps } =
+      useResizablePanel({
+        storageKey,
+        defaultBasis,
+        min,
+        max,
+        minSizePx,
+        minRemainingSize,
+        breakpoints,
+        steps,
+        orientation,
+        keyboardStep,
+        reverse,
+      });
 
     const mergedRef = useMergeRefs({ containerRef, forwardedRef });
 
-    const activeBasis = overrideBasis ?? basis;
     const isOverridden = overrideBasis !== undefined;
     const isHorizontal = orientation === 'horizontal';
 
@@ -206,7 +224,8 @@ const ResizableFlexPanel = forwardRef<HTMLDivElement, ResizableFlexPanelProps>(
             overrideBasis === 0 && 'overflow-hidden', // prevents content from preventing collapse when overridden to 0
           )}
           style={{
-            flexBasis: `${activeBasis}%`,
+            flexBasis:
+              overrideBasis === undefined ? basis : `${overrideBasis}%`,
             flexGrow: 0,
             // Backstop the drag clamp: even if a persisted/animated basis would
             // render narrower (e.g. after the viewport shrinks), never let the
@@ -215,6 +234,11 @@ const ResizableFlexPanel = forwardRef<HTMLDivElement, ResizableFlexPanelProps>(
               ? isHorizontal
                 ? { minWidth: minSizePx }
                 : { minHeight: minSizePx }
+              : {}),
+            ...(maxSize !== undefined && !isOverridden
+              ? isHorizontal
+                ? { maxWidth: maxSize }
+                : { maxHeight: maxSize }
               : {}),
           }}
         >
@@ -229,9 +253,9 @@ const ResizableFlexPanel = forwardRef<HTMLDivElement, ResizableFlexPanelProps>(
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the handle is dragged between the panels; an <input type="range"> cannot take that pointer drag or be styled as the divider.
           role="slider"
           aria-orientation={orientation}
-          aria-valuenow={Math.round(activeBasis)}
-          aria-valuemin={min}
-          aria-valuemax={max}
+          aria-valuenow={Math.round(overrideBasis ?? range.now)}
+          aria-valuemin={range.min}
+          aria-valuemax={range.max}
           aria-controls={`${firstPanelId} ${secondPanelId}`}
           aria-label={ariaLabel ?? 'Resize panels'}
           lang="en"
