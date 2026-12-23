@@ -28,7 +28,10 @@ import {
   VariablePill,
   variablePillKindOf,
 } from '../../fields/VariablePill.tsx';
-import { useJoinStageStep } from '../../form/StageHistoryProvider.tsx';
+import {
+  useFinishStageStep,
+  useJoinStageStep,
+} from '../../form/StageHistoryProvider.tsx';
 import { useLatest } from '../../state/useLatest.ts';
 import { TranslationFieldSettings } from './FieldAttributePicker.tsx';
 import { FieldSettings } from './FieldSettings.tsx';
@@ -142,6 +145,9 @@ export function FieldTab({
   const dismissing = useRef(false);
 
   const join = useJoinStageStep();
+  useFinishStageStep(
+    settings?.justPutIn === true && attributes.variable === '',
+  );
 
   const dismiss = (takeOut: TakeOut) => {
     if (dismissing.current) return;

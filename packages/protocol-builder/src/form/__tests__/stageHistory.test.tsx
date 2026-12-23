@@ -425,30 +425,33 @@ describe('steps through whole editors', () => {
     return { harness, history };
   };
 
-  it('takes back a change of subject with everything that it reset, and leaves both as they were', async () => {
-    const { harness, history } = await openStage('categorical-bin-1');
-    const before = history.form().liveDraft();
-    await changeSubjectTo(harness.user, 'family member');
-    await waitFor(() =>
-      expect(history.form().liveDraft().subject).not.toEqual(before.subject),
-    );
-    const after = history.form().liveDraft();
-    expect(after.prompts).not.toEqual(before.prompts);
+  it.each(['categorical-bin-1', 'name-generator-roster-1'])(
+    'takes back a change of subject of %s with everything that it reset, and leaves both as they were',
+    async (stageId) => {
+      const { harness, history } = await openStage(stageId);
+      const before = history.form().liveDraft();
+      await changeSubjectTo(harness.user, 'family member');
+      await waitFor(() =>
+        expect(history.form().liveDraft().subject).not.toEqual(before.subject),
+      );
+      const after = history.form().liveDraft();
+      expect(after.prompts).not.toEqual(before.prompts);
 
-    expect(history.undo()).toBe(true);
-    await settle();
-    expect(history.form().liveDraft()).toEqual(before);
-    expect(history.state()).toEqual({
-      canUndo: false,
-      canRedo: true,
-      unsaved: false,
-    });
+      expect(history.undo()).toBe(true);
+      await settle();
+      expect(history.form().liveDraft()).toEqual(before);
+      expect(history.state()).toEqual({
+        canUndo: false,
+        canRedo: true,
+        unsaved: false,
+      });
 
-    expect(history.redo()).toBe(true);
-    await settle();
-    expect(history.form().liveDraft()).toEqual(after);
-    expect(history.undoAll()).toBe(1);
-  });
+      expect(history.redo()).toBe(true);
+      await settle();
+      expect(history.form().liveDraft()).toEqual(after);
+      expect(history.undoAll()).toBe(1);
+    },
+  );
 
   it('undoes and redoes the choice of an image that is not chosen yet', async () => {
     const { harness, history } = await openStage('sociogram-1');

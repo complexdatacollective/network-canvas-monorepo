@@ -506,6 +506,7 @@ function StageEditorFormBody({
    */
   const latestStored = useLatest(storedReading);
   const latestLocalization = useLatest(localization);
+  const latestIdentity = useLatest(identity);
   const latestLanguageName = useLatest(languageName);
   const latestResources = useLatest(stagedResources);
 
@@ -709,8 +710,21 @@ function StageEditorFormBody({
         setDocument(next);
       },
       subscribe: (listener) => working.subscribe(listener),
+      asSaved: (draft) =>
+        stageAsSaved(latestIdentity(), draft, {
+          localization: latestLocalization(),
+          staged: stagedCodebook?.read() ?? NOTHING_STAGED,
+        }),
     });
-  }, [history, readOnly, setDocument, working]);
+  }, [
+    history,
+    latestIdentity,
+    latestLocalization,
+    readOnly,
+    setDocument,
+    stagedCodebook,
+    working,
+  ]);
 
   /**
    * How this form writes structurally, as a list editor commits one row

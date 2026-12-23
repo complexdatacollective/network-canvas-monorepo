@@ -17,6 +17,7 @@ import {
 import { Popover } from '@codaco/fresco-ui/Popover';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 
+import { useFinishStageStep } from '../../form/StageHistoryProvider.tsx';
 import type { ConditionDraft } from '../../localization/conditionText.ts';
 import { inlineLogicMetaOf } from '../../localization/messageDocument.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
@@ -32,6 +33,7 @@ import {
 import type { LogicBlockState } from './logicBlockModel.ts';
 import {
   LogicSettingsControls,
+  logicWithoutRules,
   useVersionDropConfirmation,
   writeConditionsTo,
 } from './LogicSettingsControls.tsx';
@@ -131,6 +133,18 @@ function InlineLogicSettings({
   const confirmDrop = useVersionDropConfirmation('wording', onAsking);
   const attributes = useSyncExternalStore(handle.subscribe, handle.attributes);
   const meta = inlineLogicMetaOf(attributes?.meta);
+  useFinishStageStep(
+    justPutIn &&
+      attributes !== undefined &&
+      meta !== undefined &&
+      logicWithoutRules(
+        inlineLogicStateOf(
+          meta,
+          attributes.versions.map(({ key }) => key),
+        ),
+        environment.conditions.values,
+      ),
+  );
   if (attributes === undefined || meta === undefined) return null;
 
   const labels = inlineLogicLabels({

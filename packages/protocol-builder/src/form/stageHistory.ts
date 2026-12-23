@@ -68,6 +68,12 @@ export type StageHistoryDocument = Readonly<{
   read: () => StageFormDraft;
   write: (document: StageFormDraft) => void;
   subscribe: (listener: () => void) => () => void;
+  /**
+   * A draft as a save would write it (`stageAsSaved`), without what the form
+   * keeps for the text editors' own Undo: the settings of a field that has
+   * left the text, for one.
+   */
+  asSaved: (draft: StageFormDraft) => unknown;
 }>;
 
 const NOTHING_TO_STEP = Object.freeze({ canUndo: false, canRedo: false });
@@ -200,9 +206,12 @@ export class StageHistory implements StageHistoryStore {
 
   /**
    * Counts the changes made until the returned function is called as one step,
-   * taken then if they come to anything.
+   * taken then if they come to anything. `joinsLast` makes them part of the
+   * step before them instead: what finishes something that step put in.
    */
-  hold(): () => void {
+  hold({
+    joinsLast = false,
+  }: Readonly<{ joinsLast?: boolean }> = {}): () => void {
     this.#holds += 1;
     let released = false;
     return () => {
@@ -212,8 +221,15 @@ export class StageHistory implements StageHistoryStore {
       if (this.#holds > 0) return;
       const next = this.#capture();
       if (this.#current === undefined || next === undefined) return;
-      if (sameContent(this.#current, next)) this.#current = next;
-      else this.#take(next, undefined);
+      if (sameContent(this.#current, next)) {
+        this.#current = next;
+      } else if (joinsLast && this.#open !== undefined) {
+        this.#current = next;
+        this.#gesture = undefined;
+        this.#dropEmptyStep(true);
+      } else {
+        this.#take(next, undefined);
+      }
     };
   }
 
@@ -290,7 +306,7 @@ export class StageHistory implements StageHistoryStore {
     const gesture = this.#gesture;
     if (this.#joining > 0 || gesture === undefined) {
       this.#current = next;
-      this.#dropEmptyStep();
+      this.#dropEmptyStep(this.#joining > 0);
       return;
     }
 
@@ -327,13 +343,22 @@ export class StageHistory implements StageHistoryStore {
     this.#publish();
   }
 
-  #dropEmptyStep(): void {
+  /**
+   * `asSaved` also drops a step that leaves behind only what a save would not
+   * write. Asked of the editor's own changes alone, which is where it happens
+   * (a new field taken out as its settings close), because reading the stage
+   * as a save would is too much to do for each character typed.
+   */
+  #dropEmptyStep(asSaved = false): void {
     const before = this.#past.at(-1);
     if (
       this.#open === undefined ||
       before === undefined ||
       this.#current === undefined ||
-      !sameContent(before, this.#current)
+      !(
+        sameContent(before, this.#current) ||
+        (asSaved && this.#savesTheSame(before, this.#current))
+      )
     ) {
       return;
     }
@@ -342,6 +367,16 @@ export class StageHistory implements StageHistoryStore {
     this.#open = undefined;
     this.#droppedIn = this.#press;
     this.#publish();
+  }
+
+  #savesTheSame(a: Moment, b: Moment): boolean {
+    const document = this.#document;
+    return (
+      document !== undefined &&
+      sameChoices(a.choices, b.choices) &&
+      sameOutsideTheStage(a, b) &&
+      isEqualDeep(document.asSaved(draftOf(a)), document.asSaved(draftOf(b)))
+    );
   }
 
   #step(direction: 'undo' | 'redo'): boolean {
@@ -563,6 +598,21 @@ function sameContent(a: Moment, b: Moment): boolean {
     )
   );
 }
+
+/** Whether two moments hold the same codebook changes and shared words. */
+const sameOutsideTheStage = (a: Moment, b: Moment): boolean => {
+  const inA = heldBy(a);
+  const inB = heldBy(b);
+  return [...new Set([...inA.keys(), ...inB.keys()])].every((name) => {
+    const fieldA = inA.get(name);
+    const fieldB = inB.get(name);
+    const field = fieldA ?? fieldB;
+    if (field === undefined || !isOutsideTheStage(field, name)) return true;
+    return fieldA !== undefined && fieldB !== undefined
+      ? sameValue(fieldA.value, fieldB.value)
+      : isUntouched(field);
+  });
+};
 
 /** A choice that only one of two moments has belongs to a section not on screen then. */
 const sameChoices = (a: StageChoices, b: StageChoices): boolean => {

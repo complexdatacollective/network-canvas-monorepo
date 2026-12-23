@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +21,7 @@ import {
   fixtureVariableId,
 } from '../../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../../testing/renderStageEditor.tsx';
+import { createStageHistoryProbe } from '../../../../testing/stageHistoryProbe.tsx';
 import { testId, testVariableId } from '../../../../testing/testId.ts';
 import { writeInto } from '../../../__tests__/writeInto.ts';
 import ExternalDataSourceSection from '../ExternalDataSourceSection.tsx';
@@ -679,6 +680,78 @@ describe("a roster stage's data file", () => {
         variable: fixtureVariableId(PERSON, 'relationship_to_ego'),
       },
     ]);
+  });
+
+  /**
+   * The new file is read some time after it is chosen, whatever else is done
+   * meanwhile, and its columns are mapped then: that is still part of choosing
+   * the file. Undo puts the old file's mapping back with the old file, and
+   * mapping the columns again must not take the place of either.
+   */
+  it('undoes and redoes a change of file together with the mapping made for it', async () => {
+    const history = createStageHistoryProbe();
+    const harness = renderStageEditor({
+      stage: rosterWith({
+        ...ROSTER_DATA,
+        columnMapping: [{ column: 'name', variable: COMPOSER_NAME }],
+      }),
+      assets: {
+        wider_roster_data: {
+          name: 'Wider roster',
+          type: 'network',
+          source: 'wider-roster.json',
+        },
+      },
+      assetBytes: {
+        'wider-roster.json': JSON.stringify({
+          nodes: [
+            { attributes: { name: 'Ama', relationship_to_ego: 'Friend' } },
+          ],
+        }),
+      },
+      sections: <ExternalDataSourceSection />,
+      actions: history.actions,
+      submitLabel: 'Save stage',
+    });
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Change the data file' }),
+    );
+    const before = history.form().liveDraft();
+    expect(history.state().canUndo).toBe(false);
+    heldFile = 'wider_roster_data';
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Wider roster' }),
+    );
+    await waitFor(() =>
+      expect(history.form().liveDraft().dataSource).toBe('wider_roster_data'),
+    );
+    await harness.user.click(document.body);
+    await act(async () => {
+      releaseHeldFile();
+      await Promise.resolve();
+    });
+    await waitFor(() =>
+      expect(history.form().liveDraft().columnMapping).toHaveLength(2),
+    );
+    const after = history.form().liveDraft();
+
+    expect(history.undo()).toBe(true);
+    await waitFor(async () =>
+      expect(await mappingHeadings()).toEqual(['name', 'age']),
+    );
+    expect(history.form().liveDraft()).toEqual(before);
+    expect(history.state()).toEqual({
+      canUndo: false,
+      canRedo: true,
+      unsaved: false,
+    });
+
+    expect(history.redo()).toBe(true);
+    await waitFor(async () =>
+      expect(await mappingHeadings()).toEqual(['name', 'relationship_to_ego']),
+    );
+    expect(history.form().liveDraft()).toEqual(after);
+    expect(history.state()).toMatchObject({ canUndo: true, canRedo: false });
   });
 
   /**

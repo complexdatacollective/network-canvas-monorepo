@@ -17,7 +17,10 @@ import {
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 
-import { useJoinStageStep } from '../../form/StageHistoryProvider.tsx';
+import {
+  useFinishStageStep,
+  useJoinStageStep,
+} from '../../form/StageHistoryProvider.tsx';
 import { useLanguageNaming } from '../../localization/LanguageNaming.tsx';
 import {
   logicBlockMetaOf,
@@ -106,6 +109,11 @@ function LogicBlockView({
 
   // Part of putting the block in, for the stage's Undo, not a deletion.
   const join = useJoinStageStep();
+  useFinishStageStep(
+    open &&
+      justPutIn &&
+      logicWithoutRules(state, environment.conditions.values),
+  );
   const setSettingsOpen = (
     next: boolean,
     { takeOut = takeOutNow }: Readonly<{ takeOut?: TakeOut }> = {},

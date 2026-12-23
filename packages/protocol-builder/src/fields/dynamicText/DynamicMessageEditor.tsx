@@ -1,4 +1,11 @@
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -16,6 +23,7 @@ import RichTextEditorField, {
   LogicBlockIcon,
   LogicIcon,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import {
   dynamicValueNamesIn,
   findSiteMessageProblem,
@@ -25,7 +33,10 @@ import {
   type TextHeadingLevel,
 } from '@codaco/protocol-validation';
 
-import { useJoinStageStep } from '../../form/StageHistoryProvider.tsx';
+import {
+  useJoinStageStep,
+  useStageRestoreCount,
+} from '../../form/StageHistoryProvider.tsx';
 import type { ConditionDraft } from '../../localization/conditionText.ts';
 import {
   type DynamicValueChoice,
@@ -325,9 +336,6 @@ export function DynamicMessageEditor({
   const slot = useCodebookDefinitionSlot();
   // The inline logic whose settings are open, and the value whose popover
   // is open.
-  // What a close takes out of the text is part of what put it there, for the
-  // stage's Undo, not a deletion.
-  const join = useJoinStageStep();
   const [openLogic, setOpenLogic] = useState<RichTextVersionsHandle | null>(
     null,
   );
@@ -336,6 +344,9 @@ export function DynamicMessageEditor({
   const puttingInLogic = useRef(false);
   const [putInLogic, setPutInLogic] = useState<PutInLogic | null>(null);
   const [openValue, setOpenValue] = useState<OpenValue | null>(null);
+  // What a close takes out of the text is part of what put it there, for the
+  // stage's Undo, not a deletion.
+  const join = useJoinStageStep();
 
   // A rule changed from this editor is a step of its own undo history,
   // which only its own field takes in (`useDefinitionsHistory`).
@@ -398,12 +409,15 @@ export function DynamicMessageEditor({
     },
   };
 
+  const restores = useStageRestoreCount(useContext(FormStoreContext));
   const opened = useMessageDocument({
     text: message,
-    // The fields' text is read as the document opens; the message decides it.
+    // The fields' text is read as the document opens; the message decides it,
+    // except when Undo or Redo puts the stage back: the questions of the
+    // fields can then change under a message that stays the same.
     // What inline logic is called follows the interface's language and the
     // language being edited.
-    openKey: `${markdown}:${singleLine}:${holdsAssetBlocks}:${fields?.blocks.text ?? ''}:${intl.locale}:${locale}`,
+    openKey: `${markdown}:${singleLine}:${holdsAssetBlocks}:${fields?.blocks.text ?? ''}:${intl.locale}:${locale}:${restores}`,
     open: (text) =>
       messageToDocument(text, format, {
         inlineLogic: logicLabels,

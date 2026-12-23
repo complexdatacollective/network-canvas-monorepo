@@ -63,6 +63,20 @@ export function useJoinStageStep(): (change: () => void) => void {
 }
 
 /**
+ * Makes what is done while `unfinished` part of the step before it, for
+ * something that has been put in and is taken out again unless it is finished:
+ * a form field with no attribute yet, or logic with no rules. Undo then takes
+ * back the whole of it, rather than stopping where it was unfinished.
+ */
+export function useFinishStageStep(unfinished: boolean): void {
+  const history = useStageHistory();
+  useEffect(
+    () => (unfinished ? history?.hold({ joinsLast: true }) : undefined),
+    [history, unfinished],
+  );
+}
+
+/**
  * State that the stage editor's Undo and Redo put back, for a choice that
  * decides which controls are on screen (see `StageChoice`). `key` names it
  * among the open editor's choices. `initial` is read once, as `useState` reads
@@ -91,15 +105,19 @@ export function useStageChoice(
   return [choice, choose];
 }
 
+const noSubscription = () => () => undefined;
+
 /**
  * How many times Undo or Redo has put the stage back. An effect that answers
  * the researcher changing a value depends on this too, so that it can tell the
  * change from the value being put back, along with what it had led to.
  */
-export function useStageRestoreCount(storeApi: StageFormStoreApi): number {
+export function useStageRestoreCount(
+  storeApi: StageFormStoreApi | undefined,
+): number {
   return useSyncExternalStore(
-    storeApi.subscribe,
-    () => storeApi.getState().formRestoreVersion,
+    storeApi?.subscribe ?? noSubscription,
+    () => storeApi?.getState().formRestoreVersion ?? 0,
     () => 0,
   );
 }
