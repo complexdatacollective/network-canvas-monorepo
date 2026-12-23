@@ -14,12 +14,10 @@ export function MenuScrollArea({
 }: Readonly<{ children: ReactNode }>) {
   return (
     <ScrollArea
-      // A menu or a listbox may contain only items and groups. Unnamed, so
-      // that the menu's name is not said twice.
-      role="group"
-      // The arrow keys move through the items and bring each into view, so
-      // the region is no stop of its own.
-      tabIndex={-1}
+      // A menu or a listbox may contain only items and groups, and what
+      // scrolls is neither: its items are the menu's own. The arrow keys move
+      // through them and bring each into view, so the region is no stop.
+      role="presentation"
       className="-mx-4"
       viewportClassName="overscroll-contain px-4 py-0"
     >
