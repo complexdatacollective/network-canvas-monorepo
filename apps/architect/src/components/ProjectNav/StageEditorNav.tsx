@@ -144,6 +144,12 @@ const FinishedEditingControl = defineToolbarChild(
   },
 );
 
+const cancelButton = (label: string, onCancel: () => void) => (
+  <ToolbarButton key="cancel" icon={<X />} collapsible onClick={onCancel}>
+    {label}
+  </ToolbarButton>
+);
+
 export type StageEditorToolbarProps = Readonly<{
   /** The DOM id of the stage form this toolbar's save control submits. */
   formId: string;
@@ -241,6 +247,7 @@ export const StageEditorToolbar = ({
     // Why the stage cannot be previewed, which the researcher has to be told:
     // the button gives no other sign of it.
     unavailableReason: previewUnavailable,
+    isChecking: previewBlock?.reason === 'checking',
     start: previewStart,
     onPreview,
   });
@@ -250,9 +257,7 @@ export const StageEditorToolbar = ({
       actions: [previewGroup, reviewControl],
       issues: issuesControl,
       navigation: [
-        <ToolbarButton key="cancel" icon={<X />} collapsible onClick={onCancel}>
-          {intl.formatMessage(commonMessages.cancel)}
-        </ToolbarButton>,
+        cancelButton(intl.formatMessage(commonMessages.cancel), onCancel),
         hasUnsavedChanges || isNewStage ? (
           <FinishedEditingControl
             key="finished-editing"
@@ -277,6 +282,46 @@ export const StageEditorToolbar = ({
       reviewControl,
       intl,
     ],
+  );
+
+  useActionToolbar(toolbarProps);
+
+  return null;
+};
+
+const NO_PREVIEW = () => undefined;
+
+/**
+ * The stage editor's toolbars while the editor reads its stage, before
+ * `StageEditorToolbar` can say anything about it: the controls that every
+ * stage has. They keep Preview and the navigation toolbar in place as the
+ * researcher goes from the Stages page to a stage.
+ */
+export const StageEditorOpeningToolbar = ({
+  onCancel,
+}: Readonly<{ onCancel: () => void }>) => {
+  const intl = useAppIntl();
+  const [location] = useLocation();
+  const accessMode = useProtocolAccessMode();
+  const reviewControl = useReviewProtocolToolbarAction(
+    location,
+    accessMode === 'editable' ? 'authoring' : 'locked',
+  );
+  const previewGroup = usePreviewToolbarGroup({
+    isOpening: false,
+    unavailableReason: intl.formatMessage(messages.previewChecking),
+    isChecking: true,
+    start: undefined,
+    onPreview: NO_PREVIEW,
+  });
+  const toolbarProps = useMemo(
+    () => ({
+      actions: [previewGroup, reviewControl],
+      navigation: [
+        cancelButton(intl.formatMessage(commonMessages.cancel), onCancel),
+      ],
+    }),
+    [intl, onCancel, previewGroup, reviewControl],
   );
 
   useActionToolbar(toolbarProps);
