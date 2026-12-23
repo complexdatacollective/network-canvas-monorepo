@@ -360,8 +360,8 @@ describe('TranslationTable', () => {
     {
       row: /^Interview wording Interview navigation › Back button English$/,
       kind: 'plain wording of the interview, which can show values',
-      controls: ['Attribute', 'Insert'],
-      offered: ['Logic'],
+      controls: ['Insert'],
+      offered: ['Attribute', 'Logic'],
     },
     {
       row: /^Stage 1 .*Configure content Spanish$/,
@@ -371,7 +371,6 @@ describe('TranslationTable', () => {
         'Italic',
         'List',
         'Add link',
-        'Attribute',
         'Insert',
         'Undo',
         'Redo',
@@ -381,7 +380,7 @@ describe('TranslationTable', () => {
     {
       row: /node type label English$/,
       kind: 'the starting label, a line with inline logic',
-      controls: ['Bold', 'Italic', 'Attribute', 'Insert'],
+      controls: ['Bold', 'Italic', 'Insert'],
     },
   ])(
     'edits $kind with the controls that it can use, and takes its changes back',
@@ -413,7 +412,7 @@ describe('TranslationTable', () => {
         }
       }
       if (offered !== undefined) {
-        // Nothing but wording chosen by a value can be put in from the menu.
+        // Nothing but values and wording chosen by one can be put in.
         await user.click(
           within(cellToolbar(editor)).getByRole('button', { name: 'Insert' }),
         );
