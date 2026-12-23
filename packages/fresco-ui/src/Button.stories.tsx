@@ -81,6 +81,8 @@ The story controls map these states to their native or ARIA props while allowing
         'text',
         'dashed',
         'link',
+        'soft',
+        'gradient-outline',
       ],
     },
     color: {
@@ -187,6 +189,14 @@ export const Variants: Story = {
         </Button>
         <Button {...args} variant="link">
           Link
+        </Button>
+        {/* `soft`: a status in a pale tint of its color, with dark text. */}
+        <Button {...args} variant="soft" color="warning">
+          Soft
+        </Button>
+        {/* `gradient-outline`: draws attention to a feature worth trying. */}
+        <Button {...args} variant="gradient-outline">
+          Gradient outline
         </Button>
       </div>
     </div>

@@ -62,6 +62,14 @@ const buttonSpecificVariants = cva({
         'border-2 border-dashed border-(--component-text) text-(--component-text)',
       'glass':
         'control-glass border-(--component-text) text-(--component-text)',
+      // A pale tint of the colour under dark text: a state that is worth
+      // noticing, beside the buttons that act.
+      'soft':
+        'elevation-none bg-[color-mix(in_oklab,var(--component-text)_30%,var(--surface))] text-[color-mix(in_oklab,var(--component-text)_35%,var(--color-black))]',
+      // A border that runs through three of the brand's colours, around the
+      // surface colour. Its paint is a compound variant below, so that a
+      // selected or an open control takes the selected treatment instead.
+      'gradient-outline': 'elevation-none border-2',
       'link': cx(
         NATIVE_LINK_ROOT_CLASS_NAME,
         'font-body elevation-none hover:elevation-none! ui-disabled:[&>span]:bg-size-[0%_2px]! h-auto! overflow-visible p-0! tracking-normal hover:translate-none! active:translate-none!',
@@ -143,6 +151,27 @@ const buttonSpecificVariants = cva({
       selected: false,
       className:
         'ui-enabled:hover:bg-(--component-text) ui-enabled:hover:text-(--component-bg)',
+    },
+    {
+      variant: 'soft',
+      selected: false,
+      className:
+        'ui-enabled:hover:bg-[color-mix(in_oklab,var(--component-text)_42%,var(--surface))]',
+    },
+    // Pale amber: a tint of the warning colour itself is a peach.
+    {
+      variant: 'soft',
+      color: 'warning',
+      className: '[--component-text:oklch(var(--mustard))]',
+    },
+    // The fill and the border are both background images, the fill clipped to
+    // the padding box. In forced colors neither is drawn: the browser gives
+    // the button its own border, fill and text colours.
+    {
+      variant: 'gradient-outline',
+      selected: false,
+      className:
+        'ui-enabled:hover:[--gradient-outline-fill:color-mix(in_oklab,oklch(var(--slate-blue))_12%,var(--surface))] border-transparent text-[color-mix(in_oklab,oklch(var(--purple-pizazz--dark)),oklch(var(--cyber-grape))_45%)] [--gradient-outline-fill:var(--surface)] [background:linear-gradient(var(--gradient-outline-fill),var(--gradient-outline-fill))_padding-box,linear-gradient(100deg,oklch(var(--slate-blue)),oklch(var(--purple-pizazz--dark))_55%,oklch(var(--neon-coral)))_border-box] forced-colors:border-[ButtonBorder] forced-colors:[background:ButtonFace]',
     },
     // The default fill is close to the surface, so the border follows the text.
     {
