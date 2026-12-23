@@ -712,7 +712,7 @@ test('opens the translation table on every missing translation from the protocol
   await seed(bilingualProtocol());
   await gotoProtocol(page);
 
-  await page.getByRole('button', { name: /^Issues \(\d+\)$/ }).click();
+  await page.getByRole('button', { name: /^\d+ issues?$/ }).click();
   await page
     .getByRole('link', { name: 'Show missing translations', exact: true })
     .click();

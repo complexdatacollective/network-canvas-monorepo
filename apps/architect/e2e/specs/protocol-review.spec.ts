@@ -239,7 +239,7 @@ test.describe('turning the experiment on and off', () => {
     // Not vacuous: the Stages screen is up (its Export action is there)
     // before the button is declared missing.
     await expect(
-      page.getByRole('toolbar', { name: 'Page actions' }).getByRole('button', {
+      page.getByRole('toolbar', { name: 'Actions' }).getByRole('button', {
         name: 'Export',
       }),
     ).toBeVisible();
@@ -1265,7 +1265,7 @@ test.describe('results', () => {
     await expect(reviewButton(page)).toHaveAccessibleName(countName(3));
 
     await page
-      .getByRole('toolbar', { name: 'History actions' })
+      .getByRole('toolbar', { name: 'Navigation' })
       .getByRole('button', { name: 'Undo' })
       .click();
 

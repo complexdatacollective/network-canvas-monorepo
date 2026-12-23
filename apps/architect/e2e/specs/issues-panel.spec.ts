@@ -55,7 +55,7 @@ test('names the offending field on the first open of the issues panel', async ({
  * E2E rather than a component test for the same mount-ordering reason as
  * above, plus one of its own: Base UI's popover restores focus on close, and
  * where it restores it to is decided by the real focus manager against a real
- * document. Before this it went back to the "Issues (n)" trigger, so a
+ * document. Before this it went back to the Issues trigger, so a
  * keyboard or screen-reader user was returned exactly where they started
  * while the page had scrolled somewhere else entirely.
  */
@@ -173,6 +173,6 @@ test('drops a refusal as soon as the researcher answers it', async ({
   await expect(
     architectPage
       .getByRole('toolbar')
-      .getByRole('button', { name: /^Issues \(\d+\)$/ }),
+      .getByRole('button', { name: /^\d+ issues?$/ }),
   ).toHaveCount(0);
 });

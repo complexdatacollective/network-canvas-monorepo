@@ -12,7 +12,7 @@ import { StageEditor } from '../pageobjects/stage-editor.js';
 import { Timeline } from '../pageobjects/timeline.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
 
-test('separates history controls and returns project subpages to the timeline', async ({
+test('keeps actions apart from navigation, and returns project subpages to the timeline', async ({
   architectPage,
   seed,
 }) => {
@@ -20,58 +20,51 @@ test('separates history controls and returns project subpages to the timeline', 
   await seed(protocol, { name: 'Project Toolbar', assets });
   await gotoProtocol(architectPage);
 
-  const pageActions = architectPage.getByRole('toolbar', {
-    name: 'Page actions',
+  const actions = architectPage.getByRole('toolbar', {
+    name: 'Actions',
+    exact: true,
   });
-  const historyActions = architectPage.getByRole('toolbar', {
-    name: 'History actions',
+  const navigation = architectPage.getByRole('toolbar', {
+    name: 'Navigation',
+    exact: true,
   });
 
-  await expect(historyActions).toHaveCount(0);
+  await expect(
+    navigation.getByRole('button', { name: 'Close protocol' }),
+  ).toBeVisible();
+  await expect(navigation.getByRole('button', { name: 'Undo' })).toHaveCount(0);
   const protocolName = architectPage.getByRole('textbox', {
     name: 'Protocol name',
   });
   await protocolName.fill('Project Toolbar Edited');
   await protocolName.blur();
 
+  // The actions follow one another with nothing between them; only the issues
+  // are apart, behind the one separator.
+  await expect(actions.getByRole('group')).toHaveCount(3);
+  await expect(actions.getByRole('group', { name: 'Issues' })).toBeVisible();
+  await expect(actions.getByRole('separator')).toHaveCount(1);
+  await expect(actions.getByRole('button', { name: 'Export' })).toBeVisible();
+  await expect(navigation.getByRole('button', { name: 'Undo' })).toBeVisible();
   await expect(
-    pageActions.getByRole('button', { name: 'Return to Start Screen' }),
-  ).toBeVisible();
-  // Return is a segment of its own, before the protocol's notes, the preview
-  // and the export.
-  await expect
-    .poll(() =>
-      pageActions
-        .getByRole('group')
-        .evaluateAll((groups) =>
-          groups.map((group) => group.getAttribute('aria-label')),
-        ),
-    )
-    .toEqual([
-      'Navigation actions',
-      'Issues',
-      'Preview actions',
-      'Export actions',
-    ]);
-  await expect(pageActions.getByRole('separator')).toHaveCount(3);
-  await expect(
-    historyActions.getByRole('button', { name: 'Undo' }),
-  ).toBeVisible();
-  await expect(
-    historyActions.getByRole('button', { name: 'Redo' }),
+    navigation.getByRole('button', { name: 'Redo' }),
   ).toHaveAttribute('aria-disabled', 'true');
-  await expect(historyActions.getByRole('separator')).toHaveCount(1);
+  await expect(navigation.getByRole('separator')).toHaveCount(1);
 
-  const historyBox = await historyActions.boundingBox();
-  const pageBox = await pageActions.boundingBox();
-  if (!historyBox || !pageBox) {
-    throw new Error('both project action toolbars must be visible');
+  const actionsBox = await actions.boundingBox();
+  const navigationBox = await navigation.boundingBox();
+  if (!actionsBox || !navigationBox) {
+    throw new Error('both toolbars must be visible');
   }
-  expect(historyBox.x).toBeLessThan(pageBox.x);
+  expect(actionsBox.x + actionsBox.width).toBeLessThan(navigationBox.x);
   const viewport = architectPage.viewportSize();
   if (!viewport) throw new Error('project toolbar test requires a viewport');
-  expect(viewport.width - (pageBox.x + pageBox.width)).toBeLessThan(64);
-  expect(viewport.height - (pageBox.y + pageBox.height)).toBeLessThan(64);
+  expect(viewport.width - (navigationBox.x + navigationBox.width)).toBeLessThan(
+    64,
+  );
+  expect(
+    viewport.height - (navigationBox.y + navigationBox.height),
+  ).toBeLessThan(64);
 
   for (const route of [
     '/protocol/assets',
@@ -80,7 +73,14 @@ test('separates history controls and returns project subpages to the timeline', 
     '/protocol/summary',
   ]) {
     await architectPage.goto(route);
-    await pageActions.getByRole('button', { name: 'Return to Stages' }).click();
+    // Not vacuous: Feedback says that the page's toolbar is there.
+    await expect(
+      actions.getByRole('button', { name: 'Feedback' }),
+    ).toBeVisible();
+    await expect(actions.getByRole('button', { name: 'Export' })).toHaveCount(
+      0,
+    );
+    await navigation.getByRole('button', { name: 'Return to Stages' }).click();
     await expect(architectPage).toHaveURL(/\/protocol$/);
   }
 });
@@ -112,34 +112,33 @@ test('keeps history to saved changes while a stage editor is open', async ({
   const editor = new StageEditor(architectPage);
   await new Timeline(architectPage).openStage('A page to rename');
 
-  const stageActions = architectPage.getByRole('toolbar', {
-    name: 'Stage editor actions',
+  const navigation = architectPage.getByRole('toolbar', {
+    name: 'Navigation',
+    exact: true,
   });
-  const historyActions = architectPage.getByRole('toolbar', {
-    name: 'History actions',
-  });
-  await expect(historyActions).toHaveCount(0);
+  const undo = navigation.getByRole('button', { name: 'Undo' });
+  const redo = navigation.getByRole('button', { name: 'Redo' });
+  await expect(
+    navigation.getByRole('button', { name: 'Cancel' }),
+  ).toBeVisible();
+  await expect(undo).toHaveCount(0);
 
   await editor.setStageName('Shared History Toolbar');
 
   // Typing is not a step: nothing has been saved, so there is nothing to undo
-  // and no history controls anywhere on screen.
-  await expect(historyActions).toHaveCount(0);
-  await expect(stageActions.getByRole('button', { name: 'Undo' })).toHaveCount(
-    0,
-  );
-  await expect(stageActions.getByRole('button', { name: 'Redo' })).toHaveCount(
-    0,
-  );
+  // and the protocol's history is not offered.
+  await expect(
+    navigation.getByRole('button', { name: 'Finished Editing' }),
+  ).toBeVisible();
+  await expect(undo).toHaveCount(0);
+  await expect(redo).toHaveCount(0);
 
   await editor.save();
 
   // …and the save IS one step: the timeline now offers an undo that takes the
   // whole stage back out.
-  await expect(historyActions).toBeVisible();
-  const undo = historyActions.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeVisible();
   await expect(undo).not.toHaveAttribute('aria-disabled', 'true');
-  const redo = historyActions.getByRole('button', { name: 'Redo' });
   await expect(redo).toHaveAttribute('aria-disabled', 'true');
 
   const timeline = new Timeline(architectPage);
@@ -186,7 +185,7 @@ test('downloads the active protocol while returning to the start screen', async 
   await gotoProtocol(architectPage);
 
   const toolbar = new Toolbar(architectPage);
-  await toolbar.returnToStart();
+  await toolbar.closeProtocol();
 
   const [download] = await Promise.all([
     architectPage.waitForEvent('download'),
@@ -350,7 +349,7 @@ test('does not leave a cleared protocol in browser history', async ({
   const toolbar = new Toolbar(architectPage);
   await toolbar.returnToTimeline();
   await expect(architectPage).toHaveURL(/\/protocol$/);
-  await toolbar.returnToStart();
+  await toolbar.closeProtocol();
   await architectPage.getByTestId('dialog-primary').click();
   await expect(architectPage).toHaveURL(/\/$/);
 

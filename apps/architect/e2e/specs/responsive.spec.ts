@@ -666,7 +666,7 @@ for (const viewport of VIEWPORTS) {
     expect(form.left).toBeLessThan(outline.right);
   });
 
-  test(`the page-actions toolbar stays inside a ${viewport.name} viewport`, async ({
+  test(`the actions toolbar stays inside a ${viewport.name} viewport`, async ({
     architectPage,
     seed,
   }) => {
@@ -683,7 +683,8 @@ for (const viewport of VIEWPORTS) {
     // scroll internally, but no part of the pill itself may sit outside the
     // viewport.
     const toolbar = architectPage.getByRole('toolbar', {
-      name: 'Page actions',
+      name: 'Actions',
+      exact: true,
     });
     const trailing = toolbar.getByRole('button', { name: 'Export' });
     await expect(trailing).toBeVisible();
