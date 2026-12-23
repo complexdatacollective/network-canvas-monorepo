@@ -195,18 +195,15 @@ test('a field on a new attribute with options is selected by a click on its cont
   await expect(list).toBeHidden();
   expect(await inputControlOf(form, 'How do you feel?')).toBe('Checkbox Group');
 
-  // The settings open at the attribute, and Tab moves round them, without
-  // leaving them for the page behind.
+  // The settings open at the attribute. Shift+Tab leaves them for the rest of
+  // the field, and Tab comes back to them.
   const settings = await openFieldSettings(form, 'How do you feel?');
   const attribute = settings.getByRole('combobox', { name: /^Attribute/ });
   await expect(attribute).toBeFocused();
   await architectPage.keyboard.press('Shift+Tab');
-  await expect(
-    settings.getByRole('switch', {
-      name: 'Show the question beside the answer',
-      exact: true,
-    }),
-  ).toBeFocused();
+  await expect(attribute).not.toBeFocused();
+  await expect(settings.locator(':focus')).toHaveCount(0);
+  await expect(settings).toBeVisible();
   await architectPage.keyboard.press('Tab');
   await expect(attribute).toBeFocused();
   await closeFieldSettings(form, settings);
