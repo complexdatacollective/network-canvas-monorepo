@@ -97,6 +97,12 @@ describe('showsNothing', () => {
     ).toBe(false);
   });
 
+  it('does not count blank lines', () => {
+    expect(nothingShownIn([hidden, '&nbsp;', '&nbsp;'].join('\n\n'))).toBe(
+      true,
+    );
+  });
+
   it('does not count link reference definitions, which are not drawn', () => {
     expect(
       nothingShownIn([hidden, '[site]: https://example.com'].join('\n\n')),
