@@ -63,8 +63,8 @@ describe('where a block’s tab stands', () => {
 });
 
 describe('where a tab on the top edge of its block stands', () => {
-  it('stands across the edge, no further above it than the space before the block', () => {
-    expect(edgeTabTopOf({ boxTop: 300, editorTop: 0 })).toBe(284);
+  it('stands on the edge, so that it does not cover the first line of the block', () => {
+    expect(edgeTabTopOf({ boxTop: 300, editorTop: 0 })).toBe(264);
   });
 
   it('stays below the toolbar, for a block that is the first line of the text', () => {
