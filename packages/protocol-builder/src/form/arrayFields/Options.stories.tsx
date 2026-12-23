@@ -197,20 +197,27 @@ export const OneLineWithAChoice: Story = {
 
 /**
  * With one more choice, between the two layouts: the label is on a line of
- * its own, above the rest.
+ * its own, above the value and the choice, and the buttons are in a column of
+ * their own beside both lines, with nothing under them.
  */
 export const TwoLinesWithAChoice: Story = {
-  args: { children: <OptionList width="36rem" withChoice /> },
+  args: { children: <OptionList width="40rem" withChoice /> },
   play: async ({ canvasElement }) => {
     const { parts } = await openRow(canvasElement, true);
-    const [label, ...rest] = parts;
-    if (label === undefined) throw new Error('the row has no label');
-    await expectOneLine(rest);
-    for (const part of rest) {
-      await expect(boxOf(part).top).toBeGreaterThanOrEqual(
-        boxOf(label).bottom - 1,
-      );
+    const [label, value, choice, cancel, finish] = parts;
+    if (!label || !value || !choice || !cancel || !finish) {
+      throw new Error('the row has not all of its parts');
     }
+    await expectOneLine([label, cancel, finish]);
+    await expectOneLine([value, choice]);
+    await expect(boxOf(value).top).toBeGreaterThanOrEqual(
+      boxOf(label).bottom - 1,
+    );
+    await expect(boxOf(choice).right).toBeLessThanOrEqual(boxOf(cancel).left);
+    // The label is as wide as the two fields under it.
+    await expect(
+      Math.abs(boxOf(label).right - boxOf(choice).right),
+    ).toBeLessThan(2);
   },
 };
 

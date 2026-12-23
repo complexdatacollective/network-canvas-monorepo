@@ -374,17 +374,19 @@ const editorLayout = {
 
 /**
  * The same with the host's choice, which needs a wider row. In between, the
- * label is on a line of its own, above the value, the choice and the buttons.
+ * label is on a line of its own, above the value and the choice, and the
+ * buttons are in a column of their own beside both lines, where they are when
+ * there is one line. The choice is at least as wide as its longest answer
+ * there.
  */
 const editorWithChoiceLayout = {
-  row: 'flex flex-col @min-[30rem]:flex-row @min-[30rem]:flex-wrap @min-[30rem]:items-start @min-[30rem]:gap-x-4 @min-[46rem]:flex-nowrap @min-[46rem]:gap-x-3',
+  row: 'flex flex-col @min-[35rem]:grid @min-[35rem]:grid-cols-[minmax(9rem,1fr)_minmax(18.5rem,2fr)_auto] @min-[35rem]:items-start @min-[35rem]:gap-x-3 @min-[46rem]:grid-cols-[minmax(17.5rem,4fr)_minmax(9rem,2fr)_minmax(11rem,3fr)_auto]',
   label:
-    'mb-8 min-w-0 @min-[30rem]:basis-full @min-[46rem]:mb-0 @min-[46rem]:min-w-70 @min-[46rem]:flex-4',
-  value:
-    'mb-8 min-w-0 @min-[30rem]:mb-0 @min-[30rem]:flex-2 @min-[46rem]:min-w-36',
-  choice:
-    'mb-8 min-w-0 @min-[30rem]:mb-0 @min-[30rem]:flex-3 @min-[46rem]:min-w-44',
-  buttons: 'flex shrink-0 items-center gap-1 self-end @min-[30rem]:self-start',
+    'mb-8 min-w-0 @min-[35rem]:col-span-2 @min-[46rem]:col-span-1 @min-[46rem]:mb-0',
+  value: 'mb-8 min-w-0 @min-[35rem]:mb-0',
+  choice: 'mb-8 min-w-0 @min-[35rem]:mb-0',
+  buttons:
+    'flex shrink-0 items-center gap-1 self-end @min-[35rem]:-col-start-2 @min-[35rem]:row-start-1 @min-[35rem]:self-start',
 };
 
 /**
