@@ -55,11 +55,8 @@ const redoAnnouncement = (navigatedTo: string | null): string => {
 /**
  * Undo/redo for the protocol timeline.
  *
- * This used to branch on the route because the stage editor's draft history
- * was also driven from Redux. It is now driven from the stage form store, so
- * the stage editor uses `useStageDraftHistory` from inside `StageForm`
- * instead — and `StageEditorPage` renders outside `ProjectLayout`, so this
- * hook's remaining consumers are never on screen in the stage editor.
+ * The open stage editor has a history of its own, over the changes that are
+ * not saved yet (`useStageUndoRedo`): saving them is one step here.
  *
  * An applied operation is announced politely: undo and redo change protocol
  * state without a reload, and can move the researcher to another page to show

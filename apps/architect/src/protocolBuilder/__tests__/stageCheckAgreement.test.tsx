@@ -93,6 +93,7 @@ const mount = (protocol: CurrentProtocol, stageId: string) => {
           problems={context.problems}
           check={context.check}
           elsewhere={context.elsewhere}
+          history={context.history}
           outlineHost={null}
           onCancel={() => undefined}
         />

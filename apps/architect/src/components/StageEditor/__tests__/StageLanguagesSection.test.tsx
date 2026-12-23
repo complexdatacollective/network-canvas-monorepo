@@ -102,6 +102,7 @@ const chrome = ({
   problems,
   check,
   elsewhere,
+  history,
 }: StageEditorActionContext) => (
   <StageEditorChrome
     formId={formId}
@@ -110,6 +111,7 @@ const chrome = ({
     problems={problems}
     check={check}
     elsewhere={elsewhere}
+    history={history}
     outlineHost={null}
     onCancel={() => undefined}
   />

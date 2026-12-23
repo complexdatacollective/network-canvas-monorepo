@@ -114,6 +114,7 @@ const mount = (freeze = false) => {
         problems={context.problems}
         check={checkFor(context.check, frozen)}
         elsewhere={context.elsewhere}
+        history={context.history}
         outlineHost={null}
         onCancel={() => undefined}
       />

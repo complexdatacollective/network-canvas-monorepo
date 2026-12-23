@@ -1,14 +1,16 @@
 import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { type ReactNode, useContext } from 'react';
 import { Provider } from 'react-redux';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, type Mock, vi } from 'vitest';
 
 import FormStoreProvider, {
   FormStoreContext,
 } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type {
+  StageHistoryStore,
   StageProblemsStore,
   StageSection,
   StageSectionsStore,
@@ -48,13 +50,38 @@ const sectionsStore: StageSectionsStore = {
   getServerSnapshot: () => NO_SECTIONS,
 };
 
+/** A history whose Undo and Redo do what a step does to what is offered. */
+const historyStore = (
+  initial = { canUndo: false, canRedo: false },
+): StageHistoryStore & { undo: Mock; redo: Mock } => {
+  let steps = initial;
+  const listeners = new Set<() => void>();
+  const move = (next: typeof steps) => {
+    steps = next;
+    for (const listener of listeners) listener();
+    return true;
+  };
+  return {
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSnapshot: () => steps,
+    getServerSnapshot: () => steps,
+    undo: vi.fn(() => move({ canUndo: false, canRedo: true })),
+    redo: vi.fn(() => move({ canUndo: true, canRedo: false })),
+  };
+};
+
 type FormStoreApi = NonNullable<React.ContextType<typeof FormStoreContext>>;
 
 const renderToolbar = ({
   previewBlock,
   problems = NO_PROBLEMS,
+  history = historyStore(),
 }: {
-  previewBlock: PreviewBlock | undefined;
+  previewBlock?: PreviewBlock;
+  history?: StageHistoryStore;
   problems?: readonly string[];
 }) => {
   const store = configureStore({ reducer: () => ({}) });
@@ -79,6 +106,7 @@ const renderToolbar = ({
       readOnly={false}
       problems={problemsStore(problems)}
       sections={sectionsStore}
+      history={history}
       onCancel={() => undefined}
       onPreview={() => undefined}
       previewBlock={previewBlock}
@@ -180,5 +208,101 @@ describe('the Preview button', () => {
 
     expect(previewButton()).not.toHaveAttribute('aria-disabled');
     expect(previewButton()).toHaveAccessibleDescription('');
+  });
+});
+
+describe('Undo and Redo of the open stage', () => {
+  const undoButton = () => screen.getByRole('button', { name: 'Undo' });
+  const redoButton = () => screen.getByRole('button', { name: 'Redo' });
+
+  it('are not there until something has been changed', () => {
+    renderToolbar({});
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Redo' })).toBeNull();
+  });
+
+  it('come before Cancel, and stay, with focus, as they step', async () => {
+    const user = userEvent.setup();
+    const history = historyStore({ canUndo: true, canRedo: false });
+    renderToolbar({ history });
+
+    expect(
+      undoButton().compareDocumentPosition(
+        screen.getByRole('button', { name: 'Cancel' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(redoButton()).toHaveAttribute('aria-disabled', 'true');
+
+    const undo = undoButton();
+    await user.click(undo);
+
+    expect(history.undo).toHaveBeenCalledOnce();
+    expect(undoButton()).toBe(undo);
+    expect(undo).toHaveFocus();
+    expect(undo).toHaveAttribute('aria-disabled', 'true');
+    expect(redoButton()).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('answer the keys outside a control that text is typed into', async () => {
+    const user = userEvent.setup();
+    const history = historyStore({ canUndo: true, canRedo: false });
+    renderToolbar({ history });
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.keyboard('{Meta>}z{/Meta}');
+    expect(history.undo).toHaveBeenCalledTimes(1);
+    await user.keyboard('{Meta>}{Shift>}Z{/Shift}{/Meta}');
+    expect(history.redo).toHaveBeenCalledTimes(1);
+    await user.keyboard('{Control>}z{/Control}');
+    expect(history.undo).toHaveBeenCalledTimes(2);
+    await user.keyboard('{Control>}y{/Control}');
+    expect(history.redo).toHaveBeenCalledTimes(2);
+  });
+
+  it('answer the keys on the Undo button once it has nothing left to undo', async () => {
+    const user = userEvent.setup();
+    const history = historyStore({ canUndo: true, canRedo: false });
+    renderToolbar({ history });
+
+    await user.click(undoButton());
+    expect(undoButton()).toHaveFocus();
+    expect(undoButton()).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Meta>}{Shift>}Z{/Shift}{/Meta}');
+
+    expect(history.redo).toHaveBeenCalledOnce();
+  });
+
+  it('leave the keys to a text box, and to a dialog over the stage', async () => {
+    const user = userEvent.setup();
+    const history = historyStore({ canUndo: true, canRedo: false });
+    renderToolbar({ history });
+    const box = document.createElement('input');
+    const text = document.createElement('div');
+    text.setAttribute('contenteditable', 'true');
+    text.tabIndex = 0;
+    document.body.append(box, text);
+
+    for (const control of [box, text]) {
+      control.focus();
+      await user.keyboard('{Meta>}z{/Meta}');
+    }
+    expect(history.undo).not.toHaveBeenCalled();
+
+    screen.getByRole('button', { name: 'Cancel' }).focus();
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    document.body.append(dialog);
+    await user.keyboard('{Meta>}z{/Meta}');
+    expect(history.undo).not.toHaveBeenCalled();
+
+    // The same press, once the dialog is closed, though still in the page.
+    dialog.hidden = true;
+    await user.keyboard('{Meta>}z{/Meta}');
+    expect(history.undo).toHaveBeenCalledOnce();
+    dialog.remove();
+    box.remove();
+    text.remove();
   });
 });

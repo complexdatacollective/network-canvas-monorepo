@@ -7,6 +7,7 @@ import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorCon
 import type {
   StageCheck,
   StageElsewhereStore,
+  StageHistoryStore,
   StageProblemsStore,
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
@@ -36,6 +37,8 @@ type StageEditorActionsProps = Readonly<{
   check: StageCheck;
   /** The problems the draft causes outside the open stage. */
   elsewhere: StageElsewhereStore;
+  /** The editor's own undo history. */
+  history: StageHistoryStore;
   onCancel: () => void;
 }>;
 
@@ -59,6 +62,7 @@ export default function StageEditorChrome({
   problems,
   check,
   elsewhere,
+  history,
   outlineHost,
   onCancel,
 }: StageEditorChromeProps) {
@@ -76,6 +80,7 @@ export default function StageEditorChrome({
         sections={sections}
         check={check}
         elsewhere={elsewhere}
+        history={history}
         onCancel={onCancel}
       />
     </>
@@ -161,6 +166,7 @@ function StageEditorActions({
   sections,
   check,
   elsewhere,
+  history,
   onCancel,
 }: StageEditorActionsProps) {
   const checked = useSyncExternalStore(
@@ -193,6 +199,7 @@ function StageEditorActions({
       problems={problems}
       sections={sections}
       elsewhere={elsewhere}
+      history={history}
       onCancel={onCancel}
       onPreview={handlePreview}
       previewBlock={previewBlockOf(checked)}

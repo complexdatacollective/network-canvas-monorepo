@@ -11,10 +11,12 @@ import {
   defineToolbarChild,
   ToolbarButton,
   type ToolbarButtonProps,
+  ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
 import type {
   StageElsewhereStore,
+  StageHistoryStore,
   StageProblemsStore,
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
@@ -23,11 +25,13 @@ import type { PreviewStart } from '~/components/PreviewHost/previewStart';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
 import type { PreviewBlock } from '~/components/StageEditor/previewBlock';
 import { useStageDraft } from '~/components/StageEditor/stageDraftBeacon';
+import { useStageUndoRedo } from '~/components/StageEditor/useStageUndoRedo';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
 import { getProtocolName } from '~/selectors/protocol';
 
 import { useActionToolbar } from './ActionToolbar';
 import Breadcrumb, { type BreadcrumbItem } from './Breadcrumb';
+import { HistoryToolbarControls } from './historyToolbarItems';
 import NavShell from './NavShell';
 import { usePreviewToolbarGroup } from './PreviewToolbarGroup';
 const chromeMessages = defineMessages({
@@ -161,6 +165,8 @@ export type StageEditorToolbarProps = Readonly<{
   sections: StageSectionsStore;
   /** The problems the draft causes elsewhere, which the issues panel lists. */
   elsewhere?: StageElsewhereStore;
+  /** The changes made since the stage was opened, for Undo and Redo. */
+  history: StageHistoryStore;
   onCancel: () => void;
   onPreview: () => void;
   /** Why the stage cannot be previewed now, or undefined while it can. */
@@ -185,6 +191,7 @@ export const StageEditorToolbar = ({
   problems,
   sections,
   elsewhere,
+  history,
   onCancel,
   onPreview,
   previewBlock,
@@ -252,11 +259,28 @@ export const StageEditorToolbar = ({
     onPreview,
   });
 
+  const { canUndo, canRedo, undo, redo } = useStageUndoRedo(history);
+  const showHistoryActions = canUndo || canRedo;
+
   const toolbarProps = useMemo(
     () => ({
       actions: [previewGroup, reviewControl],
       issues: issuesControl,
+      // Undo and Redo as the pages of the protocol have them, under the same
+      // keys, so that they stay where they are when both pages show them.
       navigation: [
+        showHistoryActions ? (
+          <HistoryToolbarControls
+            key="history"
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={undo}
+            onRedo={redo}
+          />
+        ) : null,
+        showHistoryActions ? (
+          <ToolbarSeparator key="history-separator" />
+        ) : null,
         cancelButton(intl.formatMessage(commonMessages.cancel), onCancel),
         hasUnsavedChanges || isNewStage ? (
           <FinishedEditingControl
@@ -271,6 +295,8 @@ export const StageEditorToolbar = ({
     }),
     [
       canCommit,
+      canRedo,
+      canUndo,
       formId,
       hasUnsavedChanges,
       isNewStage,
@@ -279,7 +305,10 @@ export const StageEditorToolbar = ({
       onCancel,
       openIssues,
       previewGroup,
+      redo,
       reviewControl,
+      showHistoryActions,
+      undo,
       intl,
     ],
   );
