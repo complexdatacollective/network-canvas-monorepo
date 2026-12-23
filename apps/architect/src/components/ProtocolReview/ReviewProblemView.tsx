@@ -309,7 +309,6 @@ const AfterFixBox = ({
         </ChangeLabel>
         {editable && (
           <Button
-            size="sm"
             variant="text"
             className="-my-2"
             onClick={() => onChange(editing ? undefined : edit.after)}

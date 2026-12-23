@@ -84,7 +84,7 @@ const TestingMapboxTokenAlert = () => {
           <span className="block">
             {intl.formatMessage(messages.thisProtocolUsesARetiredNetwork)}
           </span>
-          <Button size="sm" onClick={openMapboxTokenHelp}>
+          <Button onClick={openMapboxTokenHelp}>
             {intl.formatMessage(messages.howToGetAMapboxToken)}
           </Button>
         </AlertDescription>
@@ -105,7 +105,7 @@ const TestingMapboxTokenAlert = () => {
         <span className="block">
           {intl.formatMessage(messages.thisProtocolUsesNetworkCanvasSShared)}
         </span>
-        <Button size="sm" onClick={openMapboxTokenHelp}>
+        <Button onClick={openMapboxTokenHelp}>
           {intl.formatMessage(messages.howToGetAMapboxToken)}
         </Button>
       </AlertDescription>

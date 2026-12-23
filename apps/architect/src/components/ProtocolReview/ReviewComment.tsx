@@ -143,7 +143,6 @@ const ReviewComment = ({
               focusButton.current = false;
               button.focus();
             }}
-            size="sm"
             variant="text"
             className="-ms-3"
             icon={<MessageSquare aria-hidden />}
@@ -176,11 +175,10 @@ const ReviewComment = ({
             onChange={(next) => onDraftChange(next ?? '')}
           />
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button size="sm" variant="text" onClick={close}>
+            <Button variant="text" onClick={close}>
               {intl.formatMessage(messages.commentCancel)}
             </Button>
             <GuardedButton
-              size="sm"
               color="primary"
               unavailable={sending || draft.trim() === delivered}
               onClick={() => void send()}

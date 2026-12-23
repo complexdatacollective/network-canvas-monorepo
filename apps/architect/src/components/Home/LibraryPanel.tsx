@@ -655,6 +655,7 @@ const PanelRow = ({
                 <IconButton
                   ref={triggerRef}
                   variant="text"
+                  size="sm"
                   aria-label={`Actions for ${name}`}
                   lang="en"
                   onClick={(event) => event.stopPropagation()}

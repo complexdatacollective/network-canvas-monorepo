@@ -598,11 +598,7 @@ const ReviewPopoverContent = ({
     if (notice === null) return null;
     const dismiss =
       run.status === 'failed' ? (
-        <Button
-          size="sm"
-          variant="text"
-          onClick={() => dispatch(dismissReviewFailure())}
-        >
+        <Button variant="text" onClick={() => dispatch(dismissReviewFailure())}>
           {intl.formatMessage(messages.dismissNotice)}
         </Button>
       ) : null;
@@ -675,7 +671,6 @@ const ReviewPopoverContent = ({
             </Badge>
             {finding.canUndo && (
               <Button
-                size="sm"
                 variant="link"
                 onClick={async () => {
                   const result = await dispatch(undoFix(finding.id));
@@ -698,7 +693,6 @@ const ReviewPopoverContent = ({
             )}
             {finding.canRestore && finding.status === 'dismissed' && (
               <Button
-                size="sm"
                 variant="link"
                 onClick={() =>
                   void dispatch(decideFinding(finding.id, 'undecided'))
@@ -944,7 +938,7 @@ const ReviewPopoverContent = ({
                 )}
               </GuardedButton>
               {offerOwnModel && (
-                <Button variant="link" size="sm" onClick={onUseOwnModel}>
+                <Button variant="link" onClick={onUseOwnModel}>
                   {intl.formatMessage(messages.ownModelInstead)}
                 </Button>
               )}

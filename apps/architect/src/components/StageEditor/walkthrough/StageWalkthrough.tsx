@@ -14,6 +14,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button, IconButton } from '@codaco/fresco-ui/Button';
 import CloseButton from '@codaco/fresco-ui/CloseButton';
+import { ContainerButtonSize } from '@codaco/fresco-ui/ContainerButtonSize';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
 import { springs } from '@codaco/fresco-ui/motion';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
@@ -295,101 +296,97 @@ function WalkthroughCard({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={springs.snap}
             >
-              <header
-                ref={header}
-                onPointerDown={startDrag}
-                className="flex shrink-0 cursor-grab touch-none flex-col px-5 pt-4 select-none active:cursor-grabbing"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-col">
-                    <Eyebrow>
-                      {intl.formatMessage(messages.walkthrough)}
-                    </Eyebrow>
-                    {/* Walkthrough content is English in every interface language. */}
-                    <span
-                      lang="en"
-                      dir="ltr"
-                      className="font-heading text-match-parent truncate text-sm font-bold"
+              {/* It floats over the page as a popover does. */}
+              <ContainerButtonSize size="sm">
+                <header
+                  ref={header}
+                  onPointerDown={startDrag}
+                  className="flex shrink-0 cursor-grab touch-none flex-col px-5 pt-4 select-none active:cursor-grabbing"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-col">
+                      <Eyebrow>
+                        {intl.formatMessage(messages.walkthrough)}
+                      </Eyebrow>
+                      {/* Walkthrough content is English in every interface language. */}
+                      <span
+                        lang="en"
+                        dir="ltr"
+                        className="font-heading text-match-parent truncate text-sm font-bold"
+                      >
+                        {title}
+                      </span>
+                    </div>
+                    <div className="-me-2 flex shrink-0 items-center">
+                      <IconButton
+                        variant="text"
+                        icon={<Minus />}
+                        title={intl.formatMessage(messages.collapse)}
+                        aria-label={intl.formatMessage(messages.collapse)}
+                        onClick={() => setWalkthroughCollapsed(true)}
+                      />
+                      <CloseButton onClick={() => closeWalkthrough()} />
+                    </div>
+                  </div>
+                </header>
+                <ScrollArea
+                  ref={viewport}
+                  viewportClassName="flex flex-col gap-4 px-5 pt-6 pb-4"
+                >
+                  {/* The step's text, read out as it changes. */}
+                  <div ref={content} aria-live="polite" className="relative">
+                    <AnimatePresence
+                      mode="popLayout"
+                      initial={false}
+                      // A new step starts at its top, not where the last one was
+                      // scrolled to.
+                      onExitComplete={() =>
+                        viewport.current?.scrollTo({ top: 0 })
+                      }
                     >
-                      {title}
-                    </span>
+                      <StepBody
+                        key={index}
+                        step={step}
+                        headingId={headingId}
+                        reducedMotion={reducedMotion}
+                        target={target}
+                        showStep={showStep}
+                      />
+                    </AnimatePresence>
                   </div>
-                  <div className="-me-2 flex shrink-0 items-center">
-                    <IconButton
-                      size="sm"
+                </ScrollArea>
+                <footer
+                  ref={footer}
+                  className="grid shrink-0 grid-cols-[auto_1fr_auto] items-center gap-4 px-5 py-3"
+                >
+                  <div>
+                    <Button
                       variant="text"
-                      icon={<Minus />}
-                      title={intl.formatMessage(messages.collapse)}
-                      aria-label={intl.formatMessage(messages.collapse)}
-                      onClick={() => setWalkthroughCollapsed(true)}
-                    />
-                    <CloseButton size="sm" onClick={() => closeWalkthrough()} />
+                      disabled={onBack === undefined}
+                      onClick={() => {
+                        // Back disables itself on the first step, and a disabled
+                        // button drops focus to the page: hand it to Next first.
+                        if (index === 1) nextRef.current?.focus();
+                        onBack?.();
+                      }}
+                    >
+                      {intl.formatMessage(messages.back)}
+                    </Button>
                   </div>
-                </div>
-              </header>
-              <ScrollArea
-                ref={viewport}
-                viewportClassName="flex flex-col gap-4 px-5 pt-6 pb-4"
-              >
-                {/* The step's text, read out as it changes. */}
-                <div ref={content} aria-live="polite" className="relative">
-                  <AnimatePresence
-                    mode="popLayout"
-                    initial={false}
-                    // A new step starts at its top, not where the last one was
-                    // scrolled to.
-                    onExitComplete={() =>
-                      viewport.current?.scrollTo({ top: 0 })
-                    }
-                  >
-                    <StepBody
-                      key={index}
-                      step={step}
-                      headingId={headingId}
-                      reducedMotion={reducedMotion}
-                      target={target}
-                      showStep={showStep}
-                    />
-                  </AnimatePresence>
-                </div>
-              </ScrollArea>
-              <footer
-                ref={footer}
-                className="grid shrink-0 grid-cols-[auto_1fr_auto] items-center gap-4 px-5 py-3"
-              >
-                <div>
-                  <Button
-                    variant="text"
-                    size="sm"
-                    disabled={onBack === undefined}
-                    onClick={() => {
-                      // Back disables itself on the first step, and a disabled
-                      // button drops focus to the page: hand it to Next first.
-                      if (index === 1) nextRef.current?.focus();
-                      onBack?.();
-                    }}
-                  >
-                    {intl.formatMessage(messages.back)}
-                  </Button>
-                </div>
-                <StepSegments index={index} total={total} />
-                <span className="sr-only" lang="en">
-                  {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
-                  {`Step ${index + 1} of ${total}`}
-                </span>
-                <div className="flex justify-end">
-                  <Button
-                    ref={nextRef}
-                    color="primary"
-                    size="sm"
-                    onClick={onNext}
-                  >
-                    {intl.formatMessage(
-                      isLast ? messages.finish : messages.next,
-                    )}
-                  </Button>
-                </div>
-              </footer>
+                  <StepSegments index={index} total={total} />
+                  <span className="sr-only" lang="en">
+                    {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
+                    {`Step ${index + 1} of ${total}`}
+                  </span>
+                  <div className="flex justify-end">
+                    <Button ref={nextRef} color="primary" onClick={onNext}>
+                      {intl.formatMessage(
+                        isLast ? messages.finish : messages.next,
+                      )}
+                    </Button>
+                  </div>
+                </footer>
+              </ContainerButtonSize>
             </MotionSurface>
           </motion.div>
         </>,

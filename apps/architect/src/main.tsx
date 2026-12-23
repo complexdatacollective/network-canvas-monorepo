@@ -11,6 +11,7 @@ import { Provider } from 'react-redux';
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import { applyFreshLoadServiceWorkerUpdate } from '@codaco/fresco-ui/appUpdate/applyFreshLoadServiceWorkerUpdate';
 import { registerPwaBuildLease } from '@codaco/fresco-ui/appUpdate/registerPwaBuildLease';
+import { ButtonSizeByContainer } from '@codaco/fresco-ui/ContainerButtonSize';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import LocaleLoadFailureToast from '@codaco/fresco-ui/LocaleLoadFailureToast';
 import { PortalContainerProvider } from '@codaco/fresco-ui/PortalContainer';
@@ -161,28 +162,30 @@ async function startApp(): Promise<void> {
               {/* PortalContainerProvider outermost so fresco-ui overlays portal into
               its viewport layer; the `root` (isolation: isolate) wrapper keeps the
               app's own stacking contexts from competing with that layer. */}
-              <PortalContainerProvider>
-                {/* Transient, non-blocking notices. Inside PortalContainerProvider
+              <ButtonSizeByContainer>
+                <PortalContainerProvider>
+                  {/* Transient, non-blocking notices. Inside PortalContainerProvider
                   so the viewport lands in the same overlay layer as dialogs, and
                   outside DialogProvider so a toast is never unmounted with the
                   dialog that happened to be open. */}
-                <Toast.Provider>
-                  <DialogProvider>
-                    <ArchitectLanguageNaming>
-                      <div className="root h-full">
-                        <AppView />
-                      </div>
-                    </ArchitectLanguageNaming>
-                  </DialogProvider>
-                  <LocaleLoadFailureToast
-                    onReload={() => window.location.reload()}
-                    onFailure={(error, locale) =>
-                      reportError(error, { operation: 'locale-load', locale })
-                    }
-                  />
-                  <Toaster />
-                </Toast.Provider>
-              </PortalContainerProvider>
+                  <Toast.Provider>
+                    <DialogProvider>
+                      <ArchitectLanguageNaming>
+                        <div className="root h-full">
+                          <AppView />
+                        </div>
+                      </ArchitectLanguageNaming>
+                    </DialogProvider>
+                    <LocaleLoadFailureToast
+                      onReload={() => window.location.reload()}
+                      onFailure={(error, locale) =>
+                        reportError(error, { operation: 'locale-load', locale })
+                      }
+                    />
+                    <Toaster />
+                  </Toast.Provider>
+                </PortalContainerProvider>
+              </ButtonSizeByContainer>
             </QueryClientProvider>
           </Provider>
         </AnimationProvider>

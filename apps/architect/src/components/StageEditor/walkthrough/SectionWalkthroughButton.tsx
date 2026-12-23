@@ -44,7 +44,6 @@ function SectionWalkthroughButton({ section }: Readonly<{ section: Section }>) {
       <TooltipTrigger
         render={
           <IconButton
-            size="sm"
             variant="text"
             icon={<CircleHelp aria-hidden />}
             aria-label={label}

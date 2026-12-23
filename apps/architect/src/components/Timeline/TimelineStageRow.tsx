@@ -318,6 +318,7 @@ const TimelineStageRow = ({
               render={
                 <IconButton
                   icon={<Trash2 />}
+                  size="sm"
                   aria-label={`Delete stage ${position}: ${stageName}`}
                   lang="en"
                   aria-disabled={deleteBlockedReason !== undefined || undefined}

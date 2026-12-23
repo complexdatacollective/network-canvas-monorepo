@@ -150,7 +150,6 @@ const ReviewProblemRating = ({
               <TooltipTrigger
                 render={
                   <IconButton
-                    size="sm"
                     aria-label={intl.formatMessage(control.name)}
                     aria-pressed={finding.rating === rating}
                     icon={control.icon}

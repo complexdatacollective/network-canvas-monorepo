@@ -298,7 +298,6 @@ const AssetCard = ({
                   icon={<Ellipsis />}
                   aria-label={`Actions for ${name}`}
                   variant="text"
-                  size="sm"
                 />
               }
             />

@@ -413,7 +413,6 @@ const EntityType = ({
         <div className="flex justify-end">
           <Button
             color="primary"
-            size="sm"
             disabled={readOnly}
             onClick={() => onAddVariable?.(entity, type)}
           >

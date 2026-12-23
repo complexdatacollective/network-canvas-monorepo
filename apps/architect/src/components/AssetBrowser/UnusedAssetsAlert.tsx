@@ -95,7 +95,7 @@ export const UnusedAssetsIssue = () => {
         <span className="block">
           {intl.formatMessage(messages.issueDescription, { count })}
         </span>
-        <Button asChild size="sm">
+        <Button asChild>
           <Link href="/protocol/assets">
             {intl.formatMessage(messages.openResourceLibrary)}
           </Link>

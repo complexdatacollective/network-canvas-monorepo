@@ -91,16 +91,11 @@ const EgoType = ({
   return (
     <div className="py-5">
       <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          size="sm"
-          disabled={readOnly}
-          onClick={() => onEditEntity?.('ego')}
-        >
+        <Button disabled={readOnly} onClick={() => onEditEntity?.('ego')}>
           {intl.formatMessage(messages.editDynamicAttributes)}
         </Button>
         <Button
           color="primary"
-          size="sm"
           disabled={readOnly}
           onClick={() => onAddVariable?.('ego')}
         >
