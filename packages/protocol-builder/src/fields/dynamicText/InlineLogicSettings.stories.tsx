@@ -193,10 +193,15 @@ const COVERED = { top: 60, bottom: 330 } as const;
 export const KeptClearOfTheHostsBars: Story = {
   render: (args) => (
     <div
-      style={hostBarsStyle({
-        top: `${COVERED.top}px`,
-        bottom: `${COVERED.bottom}px`,
-      })}
+      style={{
+        ...hostBarsStyle({
+          top: `${COVERED.top}px`,
+          bottom: `${COVERED.bottom}px`,
+        }),
+        // The page starts below the bar at its top, as a host's does: the
+        // settings open beside the pill, which must not be under the bar.
+        paddingTop: COVERED.top,
+      }}
     >
       <FieldStoryHost {...args} />
     </div>

@@ -242,10 +242,11 @@ const expectNoInventControl = (where: string): void => {
  *
  * A validation section that is on draws a picker for each comparison rule
  * ("Must have the same value as another attribute" and "Must have a different
- * value than another attribute") while another attribute of the type can be
- * compared, whether the rule is on or not: two in the quick-add form, whose
- * attribute has rules. The network composer's quick-add attribute has none,
- * so its validation section is off.
+ * value than another attribute"), whether the rule is on or not, and disabled
+ * where the type has no other attribute to compare: two in the quick-add form
+ * and two for the name attribute of the pedigree, whose attributes have rules.
+ * The network composer's quick-add attribute has none, so its validation
+ * section is off.
  *
  * A roster has one for each of the two columns of its data file, and one in
  * its only card property, its only sort rule and its only sortable property.
@@ -257,7 +258,7 @@ const PICKERS_REACHED: Readonly<Record<string, number>> = {
   [fixtureStageId('categorical-bin-1')]: 1,
   [fixtureStageId('dyad-census-1')]: 0,
   [fixtureStageId('ego-form-1')]: 0,
-  [fixtureStageId('family-pedigree-1')]: 8,
+  [fixtureStageId('family-pedigree-1')]: 10,
   [fixtureStageId('finish')]: 0,
   [fixtureStageId('geospatial-1')]: 1,
   [fixtureStageId('information-1')]: 0,

@@ -110,7 +110,10 @@ export const TypedCharactersStayCharacters: Story = {
       '**Close** :smi',
     );
     await expect(
-      canvas.queryByRole('listbox', { name: 'Emoji suggestions' }),
+      // The list would be drawn outside the story, where popups are.
+      within(canvasElement.ownerDocument.body).queryByRole('listbox', {
+        name: 'Emoji suggestions',
+      }),
     ).toBeNull();
   },
 };

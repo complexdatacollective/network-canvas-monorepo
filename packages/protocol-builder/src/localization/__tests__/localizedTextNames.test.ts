@@ -753,7 +753,7 @@ describe('nameLocalizedText', () => {
         'hint',
       ]),
     ).toEqual([
-      { key: '[]', label: 'Person attributes' },
+      { key: '[]', label: 'Person configuration' },
       {
         key: '["nodeConfiguration","nameField","hint"]',
         label: 'Name question guidance',
