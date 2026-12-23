@@ -31,6 +31,7 @@ type NodePanelsProps = {
   isNodeDisabled: (node: NcNode) => boolean;
   onOpenChange?: (isOpen: boolean) => void;
   animationKey?: string | number;
+  className?: string;
 };
 
 function NodePanels(props: NodePanelsProps) {
@@ -41,7 +42,7 @@ function NodePanels(props: NodePanelsProps) {
     }[]
   >([]);
 
-  const { isNodeDisabled, onOpenChange, animationKey } = props;
+  const { isNodeDisabled, onOpenChange, animationKey, className } = props;
   const isDragging = useDndStore((state: DndStore) => state.isDragging);
   const dragItem = useDndStore((state: DndStore) => state.dragItem);
 
@@ -172,7 +173,9 @@ function NodePanels(props: NodePanelsProps) {
   }
 
   return (
-    <Panels minimize={!isAnyPanelOpen}>{panels.map(renderNodePanel)}</Panels>
+    <Panels minimize={!isAnyPanelOpen} className={className}>
+      {panels.map(renderNodePanel)}
+    </Panels>
   );
 }
 

@@ -145,6 +145,7 @@ type ChromeStyle = TextScaleStyle & {
   '--interview-top-start': string;
   '--interview-bottom-row': string;
   '--interview-bottom-row-full': string;
+  '--interview-bottom-gap': string;
 };
 
 /**
@@ -345,6 +346,8 @@ function ActiveInterview({
   // - `--interview-bottom-row-full`: the whole bottom row, which grows with an
   //   open drawer or a tall bottom-start control, for content that moves
   //   up out of their way.
+  // - `--interview-bottom-gap`: the space under that row, for a panel beside
+  //   the navigation cluster whose bottom edge lines up with it.
   const [topRowHeight, setTopRowHeight] = useState(0);
   const [sessionControlsWidth, setSessionControlsWidth] = useState(0);
   const [clusterHeight, setClusterHeight] = useState(0);
@@ -358,10 +361,12 @@ function ActiveInterview({
         : `calc(${sessionControlsWidth}px + var(--spacing) * 8)`,
     '--interview-bottom-row': hideNavigation
       ? '0px'
-      : `calc(${clusterHeight}px + var(--spacing) * 8 + env(safe-area-inset-bottom))`,
+      : `calc(${clusterHeight}px + var(--spacing) * 4 + var(--interview-bottom-gap))`,
     '--interview-bottom-row-full': hideNavigation
       ? '0px'
       : `${bottomRowHeight}px`,
+    '--interview-bottom-gap':
+      'calc(var(--spacing) * 4 + env(safe-area-inset-bottom))',
   };
 
   // The interview's language boundary. Everything the Shell renders (stage,

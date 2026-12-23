@@ -423,7 +423,11 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
 
   return (
     <div
-      className="interface portrait:pt-(--interview-top-row)"
+      // Beside the list, the panel ends level with the navigation cluster.
+      className={cx(
+        'interface portrait:pt-(--interview-top-row)',
+        !isPortrait && 'pb-(--interview-bottom-gap)',
+      )}
       ref={interfaceRef}
     >
       <Prompts />
@@ -458,7 +462,7 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
                 items={filteredItems}
                 keyExtractor={keyExtractor}
                 textValueExtractor={itemLabel}
-                // In landscape the panel runs to the bottom of the screen, so its last card scrolls clear of the bottom row.
+                // In landscape the panel is beside the bottom row, so its last card scrolls clear of it.
                 viewportClassName={cx(
                   'px-2',
                   !isPortrait && 'pb-(--interview-bottom-row-full)',

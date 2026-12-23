@@ -299,7 +299,7 @@ export function StageChromeBottomRow({
       ref={rowRef}
       {...props}
       className={cx(
-        'pointer-events-none absolute inset-x-0 bottom-0 z-40 grid items-end gap-4 p-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))]',
+        'pointer-events-none absolute inset-x-0 bottom-0 z-40 grid items-end gap-4 p-4 pb-[var(--interview-bottom-gap,--spacing(4))]',
         // Once crowded, the stage's toolbar and the centre item each take a
         // row above, and the cluster takes what the row leaves, its toolbar
         // scrolling with Next in view rather than running off the screen.

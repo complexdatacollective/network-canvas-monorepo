@@ -347,12 +347,15 @@ const NameGenerator = (props: NameGeneratorProps) => {
             aria-label="Resize panel and node list areas"
             orientation={isSmallScreen ? 'vertical' : 'horizontal'}
           >
-            {/* The bottom start corner is empty, so the panels run to the
-                bottom of the screen. */}
+            {/* Beside the list, the panels end level with the navigation
+                cluster. The list itself runs under it. */}
             <NodePanels
               isNodeDisabled={isPanelNodeDisabled}
               onOpenChange={setIsPanelsOpen}
               animationKey={promptIndex}
+              className={
+                isSmallScreen ? undefined : 'pb-(--interview-bottom-gap)'
+              }
             />
             <NodeList
               items={nodesForPrompt}
