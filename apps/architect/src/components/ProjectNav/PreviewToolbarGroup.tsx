@@ -83,6 +83,7 @@ type PreviewControlProps = {
    * too.
    */
   unavailableReason: string | undefined;
+  isChecking: boolean;
   onPreview: () => void;
   ref?: ToolbarButtonProps['ref'];
 };
@@ -95,6 +96,7 @@ const PreviewControl = defineToolbarChild(function PreviewControl({
   label,
   isOpening,
   unavailableReason,
+  isChecking,
   onPreview,
   ref,
 }: PreviewControlProps) {
@@ -108,6 +110,10 @@ const PreviewControl = defineToolbarChild(function PreviewControl({
       data-walkthrough-control="preview"
       disabled={isOpening || unavailableReason !== undefined}
       tooltip={unavailableReason}
+      // The button is unavailable during the check, and looks it only when the
+      // check takes long enough to notice: it would blink otherwise, each time
+      // that a stage is opened.
+      className={isChecking ? 'delay-500' : undefined}
       icon={isOpening ? <Loader2 className="animate-spin" /> : <Eye />}
       onClick={onPreview}
     >
@@ -187,6 +193,8 @@ type PreviewToolbarGroupOptions = {
   isOpening: boolean;
   /** Why the interview cannot be previewed now, or undefined while it can. */
   unavailableReason: string | undefined;
+  /** Whether that is only that the first check has not finished yet. */
+  isChecking?: boolean;
   /** What the preview would launch, or undefined while that is not known. */
   start: PreviewStart | undefined;
   onPreview: () => void;
@@ -199,6 +207,7 @@ type PreviewToolbarGroupOptions = {
 export function usePreviewToolbarGroup({
   isOpening,
   unavailableReason,
+  isChecking = false,
   start,
   onPreview,
 }: PreviewToolbarGroupOptions) {
@@ -232,6 +241,7 @@ export function usePreviewToolbarGroup({
             isOpening ? messages.openingPreview : messages.preview,
           )}
           unavailableReason={isOpening ? undefined : reason}
+          isChecking={isChecking}
           onPreview={onPreview}
         />
         <ToolbarPopover
@@ -251,6 +261,14 @@ export function usePreviewToolbarGroup({
         </ToolbarPopover>
       </ToolbarGroup>
     ),
-    [intl, isOpening, onPreview, reason, settingsOpen, startsAtLaterStage],
+    [
+      intl,
+      isChecking,
+      isOpening,
+      onPreview,
+      reason,
+      settingsOpen,
+      startsAtLaterStage,
+    ],
   );
 }

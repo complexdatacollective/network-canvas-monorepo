@@ -126,3 +126,71 @@ for (const viewport of [
     await expect(row).toBeVisible();
   });
 }
+
+test('Preview and the navigation toolbar stay in place between the Stages page and a stage', async ({
+  architectPage: page,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  const stage = protocol.stages.find(({ type }) => type === 'Information');
+  if (!stage) throw new Error('fixture has no Information stage');
+  await seed(protocol, { name: 'Toolbar Continuity', assets });
+  await gotoProtocol(page);
+
+  const preview = page.getByRole('button', { name: 'Preview', exact: true });
+  const navigation = page.getByRole('toolbar', {
+    name: 'Navigation',
+    exact: true,
+  });
+  const close = navigation.getByRole('button', { name: 'Close protocol' });
+  const cancel = navigation.getByRole('button', { name: 'Cancel' });
+  await expect(close).toBeVisible();
+  await expect(preview).toBeVisible();
+
+  // On every frame from here on: the lowest that the navigation toolbar has
+  // been, and whether the very elements on screen now are still there. One
+  // that left and came back would be a new element, or would have moved.
+  const watch = async () => {
+    const button = await preview.elementHandle();
+    const toolbar = await navigation.elementHandle();
+    return page.evaluateHandle(
+      ([previewButton, navigationToolbar]) => {
+        if (!previewButton || !navigationToolbar) {
+          throw new Error('the toolbars are not drawn');
+        }
+        const top = () => navigationToolbar.getBoundingClientRect().top;
+        const start = top();
+        const seen = { frames: 0, moved: 0, gone: false };
+        const look = () => {
+          seen.frames += 1;
+          seen.moved = Math.max(seen.moved, Math.abs(top() - start));
+          seen.gone ||=
+            !previewButton.isConnected || !navigationToolbar.isConnected;
+          requestAnimationFrame(look);
+        };
+        look();
+        return seen;
+      },
+      [button, toolbar] as const,
+    );
+  };
+  const expectInPlace = async (watched: Awaited<ReturnType<typeof watch>>) => {
+    const { frames, moved, gone } = await watched.jsonValue();
+    expect(frames).toBeGreaterThan(1);
+    expect(gone).toBe(false);
+    expect(moved).toBeLessThan(1);
+  };
+
+  const opening = await watch();
+  await new Timeline(page).openStage(stage.label);
+  await expect(cancel).toBeVisible();
+  await expect(close).toHaveCount(0);
+  await expect(preview).not.toHaveAttribute('aria-disabled', 'true');
+  await expectInPlace(opening);
+
+  const leaving = await watch();
+  await cancel.click();
+  await expect(close).toBeVisible();
+  await expect(cancel).toHaveCount(0);
+  await expectInPlace(leaving);
+});

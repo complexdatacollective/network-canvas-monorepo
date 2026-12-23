@@ -66,26 +66,37 @@ type ActionToolbarProviderProps = {
  * changes, so SegmentedToolbar can animate the old controls out and the new
  * controls in together. A page that publishes nothing still has the first
  * toolbar, with Feedback in it.
+ *
+ * The controls on screen are those of the last component to start publishing.
+ * When it stops, those of the one before it are back. So a page whose own
+ * controls need something it has yet to read publishes the ones it can offer
+ * meanwhile: were there none, the navigation toolbar would leave the window,
+ * and come back a moment later.
  */
 export const ActionToolbarProvider = ({
   children,
 }: ActionToolbarProviderProps) => {
-  const [registration, setRegistration] = useState<ToolbarRegistration | null>(
-    null,
-  );
+  const [registrations, setRegistrations] = useState<
+    readonly ToolbarRegistration[]
+  >([]);
 
   const register = useCallback(
     (owner: symbol, props: ActionToolbarProps) =>
-      setRegistration((current) =>
-        current?.owner === owner && current.props === props
-          ? current
-          : { owner, props },
-      ),
+      setRegistrations((current) => {
+        const published = current.find((entry) => entry.owner === owner);
+        if (published === undefined) return [...current, { owner, props }];
+        if (published.props === props) return current;
+        return current.map((entry) =>
+          entry === published ? { owner, props } : entry,
+        );
+      }),
     [],
   );
 
   const unregister = useCallback((owner: symbol) => {
-    setRegistration((current) => (current?.owner === owner ? null : current));
+    setRegistrations((current) =>
+      current.filter((entry) => entry.owner !== owner),
+    );
   }, []);
 
   const registry = useMemo(
@@ -96,7 +107,7 @@ export const ActionToolbarProvider = ({
   return (
     <ActionToolbarRegistryContext.Provider value={registry}>
       {children}
-      <ActionToolbar {...registration?.props} />
+      <ActionToolbar {...registrations.at(-1)?.props} />
     </ActionToolbarRegistryContext.Provider>
   );
 };
