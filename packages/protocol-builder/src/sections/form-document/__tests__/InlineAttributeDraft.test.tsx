@@ -102,7 +102,7 @@ function OptionsOfContactType() {
   );
 }
 
-/** The attribute's Minimum selection rule in `codebook`. */
+/** The attribute's Minimum number selected rule in `codebook`. */
 const minSelectedIn = (codebook: Readonly<Codebook>): unknown =>
   Reflect.get(
     Reflect.get(
@@ -245,17 +245,17 @@ describe('an attribute’s options edited in place', () => {
     expect(settings.queryByRole('alert')).toBeNull();
   });
 
-  // A Minimum selection rule of 3 needs all three options: protocol
+  // A Minimum number selected rule of 3 needs all three options: protocol
   // validation refuses the attribute without one of them.
-  it('says why removing an option that the Minimum selection needs is refused, and removes it once the minimum is made smaller', async () => {
+  it('says why removing an option that the Minimum number selected needs is refused, and removes it once the minimum is made smaller', async () => {
     const { harness, settings } = await open();
 
     await switchOnValidation(harness.user, settings);
     await harness.user.click(
-      settings.getByRole('checkbox', { name: 'Minimum selection' }),
+      settings.getByRole('checkbox', { name: 'Minimum number selected' }),
     );
     const minimum = settings.getByRole('spinbutton', {
-      name: 'Minimum selection',
+      name: 'Minimum number selected',
     });
     await harness.user.clear(minimum);
     await harness.user.type(minimum, '3');

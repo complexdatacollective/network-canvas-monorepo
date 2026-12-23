@@ -228,13 +228,13 @@ export const validationRuleMessages = defineMessages({
   },
   minSelected: {
     id: 'protocolValidation.rule.minSelected',
-    defaultMessage: 'Minimum selection',
+    defaultMessage: 'Minimum number selected',
     description:
       'Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged.',
   },
   maxSelected: {
     id: 'protocolValidation.rule.maxSelected',
-    defaultMessage: 'Maximum selection',
+    defaultMessage: 'Maximum number selected',
     description:
       'Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged.',
   },

@@ -415,7 +415,7 @@ describe('the attribute the follow-up bin’s answers are stored in', () => {
       await followUp.findByRole('checkbox', { name: 'Minimum text length' }),
     ).toBeInTheDocument();
     expect(
-      followUp.queryByRole('checkbox', { name: 'Minimum selection' }),
+      followUp.queryByRole('checkbox', { name: 'Minimum number selected' }),
     ).toBeNull();
   });
 

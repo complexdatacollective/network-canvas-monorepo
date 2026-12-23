@@ -139,11 +139,11 @@ export const CategoricalLikeTheMockup: Story = {
       canvas.getByRole('checkbox', { name: 'Required' }),
     ).toBeChecked();
     const maximum = canvas.getByRole('spinbutton', {
-      name: 'Maximum selection',
+      name: 'Maximum number selected',
     });
     await expect(maximum).toBeDisabled();
     await userEvent.click(
-      canvas.getByRole('checkbox', { name: 'Maximum selection' }),
+      canvas.getByRole('checkbox', { name: 'Maximum number selected' }),
     );
     await expect(maximum).toBeEnabled();
   },

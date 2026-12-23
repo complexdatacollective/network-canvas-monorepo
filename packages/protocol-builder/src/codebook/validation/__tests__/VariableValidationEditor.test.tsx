@@ -159,7 +159,7 @@ describe('VariableValidationEditor', () => {
       },
       others: {},
       value: { maxSelected: 5 },
-      rule: 'Minimum selection',
+      rule: 'Minimum number selected',
       written: { maxSelected: 5, minSelected: 3 },
     },
     {

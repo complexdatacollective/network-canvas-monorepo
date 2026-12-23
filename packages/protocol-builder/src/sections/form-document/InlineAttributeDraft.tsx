@@ -60,7 +60,7 @@ type Written = Readonly<{ options: unknown; parameters: unknown }>;
  * than over the values that they replaced.
  *
  * A change that the codebook refuses, such as removing an option that a
- * Minimum selection rule needs, also stays on the screen, with the refusal
+ * Minimum number selected rule needs, also stays on the screen, with the refusal
  * under it. It is written again each time the attribute changes while the
  * refusal is shown, so that the change goes through once the cause is
  * settled (the minimum made smaller in the validation section of the same
