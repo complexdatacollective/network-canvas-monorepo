@@ -4,7 +4,6 @@ import {
   type ReactNode,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -13,7 +12,6 @@ import {
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
-  RICH_TEXT_COVERED_TOP,
   type RichTextAssetBlocks,
   type RichTextOutsideValue,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
@@ -599,22 +597,27 @@ const isEditableCaretAt = (editable: HTMLElement, edge: 'start' | 'end') => {
 
 // The stage editor's rich-text field, fitted to a cell: no frame of its own,
 // its text where the cell shows text, with headings drawn as the cell draws
-// them when it is not being edited. Its toolbar wraps inside the cell's frame,
-// and stays in view below the sticky headings while a long text scrolls under
-// it, which it can only do while the editor's frame does not clip it. Text
-// whose blocks have frames keeps a start gutter wide enough for their drag
-// handles (`BlockFrameLayer` draws each 40px before its block), and an end
-// gutter as wide as the stage editor's for the tab of a field, a logic block
-// or a file (`BlockTab`), with room below for the tab of a short last block,
-// so that a handle and a tab stay inside the cell rather than over the
-// column beside it (`BLOCK_FRAMES_PADDING`).
+// them when it is not being edited. The toolbar of a text of several lines
+// stays in view below the sticky headings while a long text scrolls under it
+// (`RICH_TEXT_COVERED_TOP`); that of a text of one line is at the end of the
+// line, or under it in a narrow cell. Text whose blocks have frames keeps a
+// start gutter wide enough for their drag handles (`BlockFrameLayer` draws
+// each 40px before its block), and an end gutter as wide as the stage
+// editor's for the tab of a field, a logic block or a file (`BlockTab`), with
+// room below for the tab of a short last block, so that a handle and a tab
+// stay inside the cell rather than over the column beside it
+// (`BLOCK_FRAMES_PADDING`).
 const CELL_EDITOR_CLASSES = cx(
-  'min-w-0 overflow-visible rounded-none border-0 bg-transparent text-current',
-  '[&>:first-child]:min-h-0 [&>:first-child]:py-2',
-  '[&:not([data-block-frames-host])>:first-child]:px-3',
-  '[&[data-block-frames-host]>:first-child]:ps-11 [&[data-block-frames-host]>:first-child]:pe-14 [&[data-block-frames-host]>:first-child]:pb-6',
-  '[&_.tiptap.ProseMirror]:min-h-0 [&>:first-child>.tiptap]:py-0',
-  '[&_[role=toolbar]]:sticky [&_[role=toolbar]]:top-(--translation-table-sticky-top) [&_[role=toolbar]]:z-1 [&_[role=toolbar]]:mx-0.5 [&_[role=toolbar]]:mt-0.5 [&_[role=toolbar]]:w-auto [&_[role=toolbar]]:min-w-0 [&_[role=toolbar]]:px-1 [&_[role=toolbar]]:py-1',
+  'min-w-0 rounded-none border-0 bg-transparent text-current',
+  '[--rich-text-covered-top:var(--translation-table-sticky-top,0px)]',
+  '[&>:has(>.tiptap)]:min-h-0 [&>:has(>.tiptap)]:py-2',
+  '[&:not([data-block-frames-host])>:has(>.tiptap)]:px-3',
+  '[&[data-block-frames-host]>:has(>.tiptap)]:ps-11 [&[data-block-frames-host]>:has(>.tiptap)]:pe-14 [&[data-block-frames-host]>:has(>.tiptap)]:pb-6',
+  '[&_.tiptap.ProseMirror]:min-h-0 [&>:has(>.tiptap)>.tiptap]:py-0',
+  '[&>[role=toolbar]:first-child]:mx-0.5 [&>[role=toolbar]:first-child]:mt-0.5 [&>[role=toolbar]:first-child]:w-auto [&>[role=toolbar]:first-child]:min-w-0 [&>[role=toolbar]:first-child]:px-1',
+  // Under the column of names, which stays in view as the table scrolls
+  // sideways.
+  '[&:not([data-block-frames-host])>[role=toolbar]:first-child]:z-1',
 );
 
 const EDITABLE_SELECTOR = '[contenteditable="true"]';
@@ -656,37 +659,6 @@ const useEditedCell = ({
   // The cell holds focus while the editor replaces what had it, so focus is
   // never left nowhere in between.
   const holdFocus = () => cellRef.current?.focus({ preventScroll: true });
-
-  // The editor's toolbar sticks below the table's sticky headings: a block's
-  // tab sticks below both as a long text scrolls (`RICH_TEXT_COVERED_TOP`),
-  // rather than over the toolbar. The toolbar wraps as the cell narrows, so
-  // its height is measured.
-  useLayoutEffect(() => {
-    const cell = cellRef.current;
-    if (!editing || cell === null) return undefined;
-    const cover = () => {
-      const toolbar = cell.querySelector<HTMLElement>('[role="toolbar"]');
-      const below =
-        toolbar === null
-          ? 0
-          : toolbar.offsetHeight +
-            Number.parseFloat(getComputedStyle(toolbar).marginTop || '0');
-      cell.style.setProperty(
-        RICH_TEXT_COVERED_TOP,
-        `calc(var(--translation-table-sticky-top, 0px) + ${below}px)`,
-      );
-    };
-    cover();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    // The cell grows as its editor and toolbar are drawn, and as the
-    // toolbar wraps.
-    const observer = new ResizeObserver(cover);
-    observer.observe(cell);
-    return () => {
-      observer.disconnect();
-      cell.style.removeProperty(RICH_TEXT_COVERED_TOP);
-    };
-  }, [editing]);
 
   useEffect(
     () => () => {
