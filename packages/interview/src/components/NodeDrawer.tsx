@@ -1,9 +1,10 @@
 'use client';
 
-import { ChevronUp } from 'lucide-react';
+import { ChevronUp, X } from 'lucide-react';
 import { animate, AnimatePresence, motion, useMotionValue } from 'motion/react';
 import {
   type CSSProperties,
+  Fragment,
   type ReactNode,
   useCallback,
   useEffect,
@@ -13,7 +14,6 @@ import {
   useState,
 } from 'react';
 
-import CloseButton from '@codaco/fresco-ui/CloseButton';
 import { useDndStore, useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
 import NodeDropAnimation from '@codaco/fresco-ui/NodeDropAnimation';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
@@ -25,6 +25,7 @@ import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 import DrawerNode from '../interfaces/Sociogram/DrawerNode';
 import DrawerSwatches from '../interfaces/Sociogram/DrawerSwatches';
 import { useContentFormat } from '../localization/useContentFormat';
+import CornerButton from './CornerButton';
 import {
   type DragSourceProp,
   type DropTargetProp,
@@ -275,11 +276,10 @@ export default function NodeDrawer({
             closeButton={
               collapsible &&
               hasNodes && (
-                <>
-                  <CloseButton
+                <Fragment key="close">
+                  <CornerButton
+                    icon={<X />}
                     ref={focusOnMount('close')}
-                    variant="default-inverted"
-                    size="sm"
                     aria-labelledby={`${unplacedId} ${closeLabelId}`}
                     aria-expanded
                     onClick={() => {
@@ -291,7 +291,7 @@ export default function NodeDrawer({
                     {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
                     {'Collapse drawer'}
                   </span>
-                </>
+                </Fragment>
               )
             }
           >
@@ -550,15 +550,7 @@ function DrawerSurface({
             </div>
             <AnimatePresence initial={false}>
               {isOpen ? (
-                closeButton && (
-                  <motion.div
-                    key="close"
-                    className="absolute -inset-e-3.5 -top-3.5"
-                    {...morphContents('open', reduceMotion)}
-                  >
-                    {closeButton}
-                  </motion.div>
-                )
+                closeButton
               ) : (
                 <motion.div
                   key="minimised"

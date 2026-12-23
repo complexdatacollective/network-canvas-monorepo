@@ -14,10 +14,10 @@ import {
 
 import { IconButton } from '@codaco/fresco-ui/Button';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
-import Pips from '@codaco/fresco-ui/Pips';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
+import CornerButton from './CornerButton';
 import { morphContents, morphTransition, OPEN_RADIUS } from './morph';
 import Prompts from './Prompts';
 import { usePrompts } from './Prompts/usePrompts';
@@ -68,8 +68,8 @@ type PromptCardProps = {
  * it glides on with the speed they gave it and stops clear of the bottom row
  * of controls. A button that the drag started on is not pressed.
  *
- * The minimise button is in the card's first row, with the pips, so that the
- * prompt below has the card's whole width. Minimising morphs the card into a
+ * The minimise button overlaps the card's corner, as the close button of the
+ * drawer of people does. Minimising morphs the card into a
  * large round button that restores it: one surface shrinks to the button's
  * size while its corners round into a circle, and its text gives way to the
  * button's icon. Its size and corners are animated themselves, not scaled, so
@@ -83,7 +83,7 @@ export default function PromptCard({
   minimised: forcedMinimised = false,
   onOpenHeightChange,
 }: PromptCardProps) {
-  const { prompt, prompts, promptIndex } = usePrompts();
+  const { prompt } = usePrompts();
   const boundsRef = useRef<HTMLDivElement>(null);
   const [minimised, setMinimised] = useState(false);
   const contentId = useId();
@@ -180,7 +180,7 @@ export default function PromptCard({
         className={cx(
           // Its width is limited by its contents alone: a limit here would cut
           // off the spring as the card opens past its size and settles back.
-          'bg-surface/80 pointer-events-auto relative flex shrink-0 items-start justify-center overflow-hidden backdrop-blur-md',
+          'bg-surface/80 pointer-events-auto relative flex shrink-0 items-start justify-center overflow-visible backdrop-blur-md',
           !isMinimised && 'cursor-move',
         )}
         drag
@@ -203,85 +203,68 @@ export default function PromptCard({
           aria-hidden
           className="pointer-events-none invisible absolute size-16"
         />
-        <AnimatePresence initial={false}>
-          {isMinimised ? (
-            <motion.div
-              key="minimised"
-              className="absolute inset-0 flex items-center justify-center"
-              {...morphContents('minimised', reduceMotion)}
-            >
-              <IconButton
-                variant="text"
-                size="lg"
-                className="cursor-grab active:cursor-grabbing"
-                icon={<MessageSquareText />}
-                aria-label="Show instructions"
-                lang="en"
-                aria-expanded={false}
-                aria-controls={contentId}
-                ref={focusOnMount('show')}
-                onClick={() => {
-                  pendingFocusRef.current = 'hide';
-                  setMinimised(false);
-                }}
-                data-testid="prompts-toggle"
-              />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="card"
-              id={contentId}
-              ref={observeContents}
-              className={cx(
-                'flex w-max max-w-[min(var(--container-sm),100cqw)] shrink-0 flex-col items-center gap-4 px-6 pb-4',
-                minimisable ? 'pt-2' : 'pt-4',
-              )}
-              {...morphContents('open', reduceMotion)}
-            >
-              <div className="flex w-full flex-col">
+        {/* Clips the contents while the card changes size, but not the button
+            on its corner. */}
+        <div className="flex size-full min-w-0 items-start justify-center overflow-hidden rounded-[inherit]">
+          <AnimatePresence initial={false}>
+            {isMinimised ? (
+              <motion.div
+                key="minimised"
+                className="absolute inset-0 flex items-center justify-center"
+                {...morphContents('minimised', reduceMotion)}
+              >
+                <IconButton
+                  variant="text"
+                  size="lg"
+                  className="cursor-grab active:cursor-grabbing"
+                  icon={<MessageSquareText />}
+                  aria-label="Show instructions"
+                  lang="en"
+                  aria-expanded={false}
+                  aria-controls={contentId}
+                  ref={focusOnMount('show')}
+                  onClick={() => {
+                    pendingFocusRef.current = 'hide';
+                    setMinimised(false);
+                  }}
+                  data-testid="prompts-toggle"
+                />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="card"
+                id={contentId}
+                ref={observeContents}
+                className="flex w-max max-w-[min(var(--container-sm),100cqw)] shrink-0 flex-col items-center gap-4 px-6 py-4"
+                {...morphContents('open', reduceMotion)}
+              >
                 <div className="flex w-full items-start gap-2">
                   {subject}
                   <div className="min-w-0 flex-1 self-center">
-                    <Prompts small hidePips={minimisable} />
+                    <Prompts small />
                   </div>
                 </div>
-                {minimisable && (
-                  // Drawn above the prompt, but after it in the document, so
-                  // that a screen reader reaches the prompt first. The columns
-                  // beside the pips are equal, which keeps them centred.
-                  <div className="order-first -ms-4 -me-4 grid grid-cols-[1fr_auto_1fr] items-center">
-                    <div className="text-surface-contrast col-start-2">
-                      {prompts.length > 1 && (
-                        <Pips
-                          count={prompts.length}
-                          currentIndex={promptIndex}
-                          small
-                        />
-                      )}
-                    </div>
-                    <IconButton
-                      size="sm"
-                      variant="text"
-                      // Without the fill that marks an open disclosure: the
-                      // card is seen to be open.
-                      className="ui-enabled:hover:bg-(--component-text) ui-enabled:hover:text-(--component-bg) col-start-3 justify-self-end aria-expanded:border-transparent aria-expanded:bg-transparent aria-expanded:text-current"
-                      icon={<Minus />}
-                      aria-label="Hide instructions"
-                      lang="en"
-                      aria-expanded
-                      aria-controls={contentId}
-                      ref={focusOnMount('hide')}
-                      onClick={() => {
-                        pendingFocusRef.current = 'show';
-                        setMinimised(true);
-                      }}
-                      data-testid="prompts-toggle"
-                    />
-                  </div>
-                )}
-              </div>
-              {children}
-            </motion.div>
+                {children}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+        <AnimatePresence initial={false}>
+          {minimisable && !isMinimised && (
+            <CornerButton
+              key="hide"
+              icon={<Minus />}
+              aria-label="Hide instructions"
+              lang="en"
+              aria-expanded
+              aria-controls={contentId}
+              ref={focusOnMount('hide')}
+              onClick={() => {
+                pendingFocusRef.current = 'show';
+                setMinimised(true);
+              }}
+              data-testid="prompts-toggle"
+            />
           )}
         </AnimatePresence>
       </MotionSurface>

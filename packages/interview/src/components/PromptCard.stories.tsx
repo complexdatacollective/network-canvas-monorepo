@@ -103,7 +103,7 @@ const meta: Meta<PromptCardStoryArgs> = {
     docs: {
       description: {
         component:
-          'The prompt on a canvas, in a card that floats over it. The card can be dragged, and glides on when it is let go. The button in its first row, beside the pips, minimises it to a round button, which can be dragged in the same way and restores the card when it is pressed.',
+          'The prompt on a canvas, in a card that floats over it. The card can be dragged, and glides on when it is let go. The button on its corner minimises it to a round button, which can be dragged in the same way and restores the card when it is pressed.',
       },
     },
   },
@@ -123,12 +123,12 @@ type Story = StoryObj<PromptCardStoryArgs>;
 /** Several prompts, with a pip for each. Moving to another prompt restores a minimised card. */
 export const SeveralPrompts: Story = {};
 
-/** With one prompt there are no pips, and the button has the first row to itself. */
+/** With one prompt there are no pips. */
 export const SinglePrompt: Story = {
   args: { prompts: ['Let’s map out your family. Who is in it?'] },
 };
 
-/** A long prompt has the card's whole width, below the first row. */
+/** A long prompt has the card's whole width, since the button takes no room from it. */
 export const LongPrompt: Story = {
   args: {
     prompts: [
