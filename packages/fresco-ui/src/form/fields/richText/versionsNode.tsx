@@ -252,10 +252,10 @@ export type VersionFieldSupport = Readonly<{
   bold: boolean;
   italic: boolean;
   /**
-   * Names the Insert menu's Emoji item and the menu of emoji it opens;
-   * absent when the field offers no emoji.
+   * The words of the Insert menu's Emoji item, and the name of the menu of
+   * emoji that it opens; absent when the field offers no emoji.
    */
-  emoji?: Readonly<{ label: string; menuLabel: string }>;
+  emoji?: Readonly<{ label: string; description: string; menuLabel: string }>;
   /** Shown in an empty Show field unless its consumer says otherwise. */
   placeholder: string;
   containerClassName: string;
@@ -1321,6 +1321,7 @@ export function RichTextVersionField({
               place: 'sentence' as const,
               icon: <Smile />,
               label: support.emoji.label,
+              description: support.emoji.description,
               typed: ':',
               disabled: !insertState.canInsertInline,
               onSelect: openEmojiMenu,

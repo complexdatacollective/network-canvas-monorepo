@@ -611,6 +611,10 @@
     "defaultMessage": "Audio",
     "description": "Item of the rich text editor’s Insert menu, which adds a sound recording."
   },
+  "frescoUi.richTextEditor.audioDescription": {
+    "defaultMessage": "Add a sound recording, such as the instructions read aloud.",
+    "description": "What “Audio” does, under its name in the rich text editor’s Insert menu."
+  },
   "frescoUi.richTextEditor.bold": {
     "defaultMessage": "Bold",
     "description": "Name and tooltip of the rich text editor toolbar button that makes the selected text bold."
@@ -626,6 +630,10 @@
   "frescoUi.richTextEditor.emoji": {
     "defaultMessage": "Emoji",
     "description": "Item of the rich text editor’s Insert menu, which opens a searchable menu of emoji."
+  },
+  "frescoUi.richTextEditor.emojiDescription": {
+    "defaultMessage": "Add an emoji to the text, such as a smiley face in a welcome message.",
+    "description": "What “Emoji” does, under its name in the rich text editor’s Insert menu."
   },
   "frescoUi.richTextEditor.emojiMenu": {
     "defaultMessage": "Insert emoji",
@@ -647,9 +655,17 @@
     "defaultMessage": "Horizontal line",
     "description": "Item of the rich text editor’s Insert menu, which adds a line across the page between two paragraphs."
   },
+  "frescoUi.richTextEditor.horizontalLineDescription": {
+    "defaultMessage": "Draw a line across the page, such as between two topics.",
+    "description": "What “Horizontal line” does, under its name in the rich text editor’s Insert menu."
+  },
   "frescoUi.richTextEditor.image": {
     "defaultMessage": "Image",
     "description": "Item of the rich text editor’s Insert menu."
+  },
+  "frescoUi.richTextEditor.imageDescription": {
+    "defaultMessage": "Show a picture, such as a diagram that helps to explain the instructions.",
+    "description": "What “Image” does, under its name in the rich text editor’s Insert menu."
   },
   "frescoUi.richTextEditor.insert": {
     "defaultMessage": "Insert",
@@ -742,6 +758,10 @@
   "frescoUi.richTextEditor.video": {
     "defaultMessage": "Video",
     "description": "Item of the rich text editor’s Insert menu."
+  },
+  "frescoUi.richTextEditor.videoDescription": {
+    "defaultMessage": "Show a video, such as a demonstration of a task.",
+    "description": "What “Video” does, under its name in the rich text editor’s Insert menu."
   },
   "frescoUi.selectAllHeader.deselectAll": {
     "defaultMessage": "Deselect all",

@@ -1154,6 +1154,7 @@ describe('undo and redo of values and versions', () => {
       place: 'sentence',
       icon: null,
       label: 'Name',
+      description: 'Show a name.',
       disabled: false,
       onSelect: () => commands.insertContent(NAME_TOKEN),
     },

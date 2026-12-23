@@ -337,8 +337,8 @@ const attributeList = (insert: RichTextInsertState) => (
 );
 
 /**
- * What a form editor adds to the Insert menu: Attribute, Field and Logic
- * block.
+ * What a form editor adds to the Insert menu: Attribute, Form Field and
+ * Logic block.
  */
 const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
   list: attributeList,
@@ -355,7 +355,7 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
         place: 'sentence',
         icon: <Braces aria-hidden />,
         label: 'Attribute',
-        description: 'Shows the value of an attribute.',
+        description: 'Show the value of an attribute, such as a person’s name.',
         typed: '{',
         disabled: !canInsertInline,
         onSelect: openList,
@@ -366,8 +366,8 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
         key: 'field',
         place: 'ownLine',
         icon: <TextCursorInput aria-hidden />,
-        label: 'Field',
-        description: 'A question that the participant answers.',
+        label: 'Form Field',
+        description: 'Assign a value to an attribute via a form field.',
         shortcut: 'Mod-Shift-f',
         disabled: !canInsertFieldBlocks,
         onSelect: () => {
@@ -384,7 +384,8 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
       place: 'ownLine',
       icon: <Split aria-hidden />,
       label: 'Logic block',
-      description: 'Shows paragraphs and fields when a rule is met.',
+      description:
+        'Show or hide content, such as a question that only some participants answer.',
       disabled: !canInsertLogicBlocks,
       onSelect: () => {
         const logic = ifElse();
@@ -685,7 +686,7 @@ export const LogicBlocks: Story = {
       name: /^Logic block/,
     });
     await expect(
-      body.queryByRole('menuitem', { name: /^Field/ }),
+      body.queryByRole('menuitem', { name: /^Form Field/ }),
     ).not.toBeInTheDocument();
     await userEvent.click(logicItem);
 
@@ -746,7 +747,7 @@ export const AddedBelowTheField: Story = {
     if (question === null) throw new Error('No question');
     caretIn(question, 'end');
 
-    await chooseInsertItem(canvasElement, /^Field/);
+    await chooseInsertItem(canvasElement, /^Form Field/);
     await waitFor(() =>
       expect(blockTypes(documentIn(canvasElement, 'Form'))).toEqual([
         'fieldBlock',
@@ -2593,7 +2594,7 @@ export const PutInAndScrolledToTheMiddle: Story = {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getByRole('button', { name: 'Insert' }));
     await userEvent.click(
-      await body.findByRole('menuitem', { name: /^Field/ }),
+      await body.findByRole('menuitem', { name: /^Form Field/ }),
     );
     const field = await waitFor(() => {
       const found = editor.querySelector('[data-field-id^="story-field-"]');

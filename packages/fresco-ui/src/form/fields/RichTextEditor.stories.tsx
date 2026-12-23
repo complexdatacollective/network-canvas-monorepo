@@ -1091,7 +1091,7 @@ const valueMenu: RichTextInsertTools = {
       place: 'sentence',
       icon: <Braces aria-hidden />,
       label: 'Value',
-      description: 'Shows an answer that the participant gave.',
+      description: 'Show an answer that the participant gave.',
       typed: '{',
       disabled: !canInsertInline,
       onSelect: openList,
@@ -1728,7 +1728,8 @@ const logicTool: RichTextInsertTools = {
       place: 'sentence',
       icon: <Split aria-hidden />,
       label: 'Logic',
-      description: 'Changes some of the words when a rule is met.',
+      description:
+        'Change the wording in different cases, such as “friend” or “friends”.',
       disabled: !canInsertVersions,
       onSelect: () => {
         commands.insertVersions({
@@ -1750,6 +1751,7 @@ const attributeTool: RichTextInsertTools = {
       place: 'sentence',
       icon: <Braces aria-hidden />,
       label: 'Attribute',
+      description: 'Show the value of an attribute, such as an age.',
       disabled: !canInsertInline,
       onSelect: () => commands.insertInlineValue('age'),
     },
@@ -2873,9 +2875,9 @@ function EditorWithInsertMenu({
 }
 
 /**
- * The toolbar's Insert menu lists everything that can be added to the text:
- * first what goes among the words of the sentence, then what goes on a line
- * of its own below the caret's line.
+ * The toolbar's Insert menu lists everything that can be added to the text, in
+ * alphabetical order. Each item says what it does and gives an example of its
+ * use.
  */
 export const InsertMenu: Story = {
   render: () => <EditorWithInsertMenu />,
@@ -2886,10 +2888,19 @@ export const InsertMenu: Story = {
       await canvas.findByRole('button', { name: 'Insert' }),
     );
     const menu = within(await body.findByRole('menu'));
-    const [first] = menu.getAllByRole('menuitem');
-    await expect(first).toHaveTextContent(/^Value/);
-    for (const name of [/^Logic/, /^Horizontal line/]) {
-      await expect(menu.getByRole('menuitem', { name })).toBeInTheDocument();
+    const items = menu.getAllByRole('menuitem');
+    const names = [
+      /^Audio/,
+      /^Emoji/,
+      /^Horizontal line/,
+      /^Image/,
+      /^Logic/,
+      /^Value/,
+      /^Video/,
+    ];
+    await expect(items).toHaveLength(names.length);
+    for (const [index, name] of names.entries()) {
+      await expect(items[index]).toHaveTextContent(name);
     }
   },
 };
