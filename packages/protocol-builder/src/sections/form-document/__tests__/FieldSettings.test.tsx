@@ -380,12 +380,14 @@ describe('a field whose question is beside its answer', () => {
       return found;
     });
 
-    // Above the answer: the validation hints are drawn with the control.
+    // Above the answer: the validation hints are under the question, outside
+    // the control and the button that covers it.
     expect(besideRow(block)).toBeNull();
-    expect(control?.textContent).toMatch(/at least 4 characters/);
     expect(
-      block.querySelector('[data-protocol-field-validation-hints]'),
-    ).toBeNull();
+      block.querySelector('[data-protocol-field-validation-hints]')
+        ?.textContent,
+    ).toMatch(/at least 4 characters/);
+    expect(control?.textContent ?? '').not.toMatch(/at least 4 characters/);
 
     const settings = await openFieldSettings(harness, editor, NAME_FIELD);
     await harness.user.click(
@@ -401,8 +403,7 @@ describe('a field whose question is beside its answer', () => {
     expect(
       controlColumn?.querySelector('[data-field-control] input'),
     ).toBeTruthy();
-    // Beside the answer: the validation hints are under the question, and
-    // no longer drawn with the control.
+    // Beside the answer: they are still under the question.
     const hints = questionColumn?.querySelector(
       '[data-protocol-field-validation-hints]',
     );

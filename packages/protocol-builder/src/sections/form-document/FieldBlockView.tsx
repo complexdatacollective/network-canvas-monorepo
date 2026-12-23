@@ -112,9 +112,9 @@ function useDrawnField(
 }
 
 /**
- * The validation hints of a field whose question is beside its answer
- * (`inline`), drawn under the question, as the interview draws them. Draws
- * nothing while the field shows none.
+ * The validation hints of a field, drawn under its question, as the interview
+ * draws them, and so outside the button that covers the control
+ * (`FieldControlButton`). Draws nothing while the field shows none.
  */
 function FieldValidationHintsPreview({
   attributes,
@@ -152,9 +152,7 @@ function FieldValidationHintsPreview({
  * elsewhere in the block reaches the block. A field without an attribute
  * draws a skeleton, named by its input control once one is chosen; so does a
  * field whose attribute has no input control stored, until one is chosen. The
- * validation hints are drawn above the control, unless the question is beside
- * the answer (`inline`): they are then under the question
- * (`FieldValidationHintsPreview`).
+ * validation hints are under the question (`FieldValidationHintsPreview`).
  */
 function FieldControlPreview({
   attributes,
@@ -174,7 +172,7 @@ function FieldControlPreview({
   }> | null;
 }>) {
   const environment = useFormDocumentEnvironment();
-  const { variable: variableId, component, inline } = attributes;
+  const { variable: variableId, component } = attributes;
   const definition = useDrawnField(attributes, variable);
   const interfaceLanguage = useInterfaceLanguage();
   return (
@@ -206,7 +204,7 @@ function FieldControlPreview({
               localization={environment.localization}
               locale={environment.locale}
               interfaceText={environment.interfaceText}
-              parts={inline ? 'control' : 'all'}
+              parts="control"
             />
           )}
         </div>
@@ -299,8 +297,9 @@ function useBlockBoxClick(
  * field's settings and the button that deletes the field.
  *
  * The editor draws a ring round the field while the pointer is over it, and
- * another in the selected colour while it is selected, or in the invalid
- * colour while the field has a problem (`data-field-invalid`).
+ * the ring of a form field with focus while the researcher is working in it,
+ * which is in the invalid colour while the field has a problem
+ * (`data-field-invalid`).
  *
  * Indeterminate while it has no attribute, with a skeleton control. A click on the field outside its question and control then opens
  * its settings, in which its attribute is chosen. Its input control can be
@@ -342,7 +341,7 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
     (attributes.variable === '' ||
       (variable !== undefined && controlOf(variable) !== undefined));
 
-  // The ring of the selected field turns to the invalid colour while the
+  // The ring of the focused field turns to the invalid colour while the
   // field has a problem: one of the form's problems that are shown
   // (`problemFields`), or an attribute with no input control stored, which
   // the protocol refuses on a form (whether or not a control can collect
@@ -419,13 +418,11 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
             <div id={labelId} className="min-w-0">
               {content}
             </div>
-            {attributes.inline && (
-              <FieldValidationHintsPreview
-                attributes={attributes}
-                variable={variable}
-                labelId={labelId}
-              />
-            )}
+            <FieldValidationHintsPreview
+              attributes={attributes}
+              variable={variable}
+              labelId={labelId}
+            />
           </div>
           <div className={layout.control}>
             <FieldControlPreview
