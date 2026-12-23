@@ -38,10 +38,10 @@ Most protocols do not need to change the label, because the label of a new node 
 
 The label is also listed first among the node type's dynamic attributes in the **Codebook**, and selecting it there opens the same editor.
 
-The label is one line of text. You can type words and emoji, make words bold or italic, and use the editor's toolbar to insert:
+The label is one line of text. You can type words and emoji, make words bold or italic, and use the buttons at the end of the line to insert:
 
 - **attributes** of the node, **dynamic attributes** of the node type, and **functions**, with the **Attribute** button or by typing `{`;
-- **inline logic**, with the **Logic** button, which shows different wording in different cases.
+- **inline logic**, which shows different wording in different cases, with **Logic** in the **Insert** menu (see [The Insert menu](/en/design-protocols/key-concepts/piped-text#the-insert-menu)).
 
 These work as they do in the text of a stage (see [Piped Text](/en/design-protocols/key-concepts/piped-text)), with one difference: a label can show an encrypted attribute, which the node shows once the participant has entered their passphrase. The node type's other dynamic attributes can show its encrypted attributes in the same way.
 
