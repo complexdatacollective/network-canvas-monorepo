@@ -12,10 +12,12 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import NameGeneratorPromptsSection from '../../sections/name-generator-prompts/NameGeneratorPromptsSection.tsx';
 import PageContentSection from '../../sections/page-content/PageContentSection.tsx';
+import { useOnResearcherChange } from '../../sections/researcherChange.ts';
 import { changeSubjectTo } from '../../sections/subject-picker/__tests__/changeSubject.ts';
 import {
   attributeField,
@@ -75,7 +77,7 @@ const sections = (
       sectionKey="interviewer-guidance"
       title="Interview script"
       capability={{
-        fields: ['interviewScript'],
+        fields: ['interviewScript', 'scriptNotes'],
         confirmClear: {
           title: { id: 'test.title', defaultMessage: 'Remove the script?' },
           description: { id: 'test.description', defaultMessage: 'It goes.' },
@@ -88,16 +90,35 @@ const sections = (
   </>
 );
 
-const openEditor = async ({ readOnly = false } = {}) => {
+/** Tells `changed` each time the researcher sets the switch. */
+function TellsOfTheSwitch({ changed }: Readonly<{ changed: () => void }>) {
+  useOnResearcherChange('shown', changed);
+  return null;
+}
+
+const openEditor = async ({
+  readOnly = false,
+  fields = {},
+  changed,
+}: Readonly<{
+  readOnly?: boolean;
+  fields?: SectionDoc;
+  changed?: () => void;
+}> = {}) => {
   vi.useFakeTimers({ toFake: ['Date'] });
   const history = createStageHistoryProbe();
   const harness = renderStageEditor({
     stage: {
       id: testId('stage-history'),
       type: 'Information',
-      fields: { label: 'Welcome', heading: 'Hello' },
+      fields: { label: 'Welcome', heading: 'Hello', ...fields },
     },
-    sections,
+    sections: (
+      <>
+        {sections}
+        {changed !== undefined && <TellsOfTheSwitch changed={changed} />}
+      </>
+    ),
     actions: history.actions,
     submitLabel: 'Save stage',
     ...(readOnly ? { readOnly } : {}),
@@ -255,6 +276,43 @@ describe('the steps of a stage', () => {
     expect(history.form().liveDraft()).not.toHaveProperty('interviewScript');
   });
 
+  it('gives back a setting that no control shows', async () => {
+    const { harness, history } = await openEditor({
+      fields: { interviewScript: 'Read this', scriptNotes: 'kept' },
+    });
+    const before = history.form().liveDraft();
+    await harness.user.click(
+      screen.getByRole('switch', { name: 'Interview script' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Remove script' }),
+    );
+    await waitFor(() =>
+      expect(history.form().liveDraft()).not.toHaveProperty('scriptNotes'),
+    );
+
+    history.undo();
+    expect(history.form().liveDraft()).toEqual(before);
+    expect(history.state().unsaved).toBe(false);
+  });
+
+  it('is not the researcher changing a value again', async () => {
+    const changed = vi.fn();
+    const { harness, history } = await openEditor({ changed });
+    await harness.user.click(shown());
+    expect(changed).toHaveBeenCalledTimes(1);
+
+    history.undo();
+    await settle();
+    history.redo();
+    await settle();
+    expect(changed).toHaveBeenCalledTimes(1);
+
+    // The next change is one again.
+    await harness.user.click(shown());
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
+
   it('undoes the name of the stage with the rest', async () => {
     const { harness, history } = await openEditor();
     const name = screen.getByRole('textbox', { name: /stage name/i });
@@ -346,7 +404,6 @@ describe('steps through dialogs and the codebook', () => {
     await harness.user.click(
       screen.getByRole('option', { name: 'Create “nominated_early”' }),
     );
-    expect(history.undo()).toBe(false);
     await harness.user.click(
       await within(dialog).findByRole('radio', { name: 'True' }),
     );
@@ -380,6 +437,27 @@ describe('steps through dialogs and the codebook', () => {
     const saved = await harness.submit();
     expect(saved?.stageDocument.prompts).toEqual(after);
     expect(history.state()).toEqual(OPENING);
+  });
+
+  it('steps nothing while a dialog is open', async () => {
+    const history = createStageHistoryProbe();
+    const harness = renderStageEditor({
+      stageId: 'name-generator-1',
+      sections: <NameGeneratorPromptsSection />,
+      actions: history.actions,
+      submitLabel: 'Save stage',
+    });
+    await harness.opened();
+    const name = screen.getByRole('textbox', { name: /stage name/i });
+    await harness.user.type(name, '!');
+    const changed = history.form().liveDraft();
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await screen.findByRole('dialog');
+
+    expect(history.undo()).toBe(false);
+    expect(history.form().liveDraft()).toEqual(changed);
   });
 
   it('makes no step of a dialog that is cancelled', async () => {

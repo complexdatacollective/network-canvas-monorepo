@@ -689,6 +689,7 @@ describe("a roster stage's data file", () => {
    * mapping the columns again must not take the place of either.
    */
   it('undoes and redoes a change of file together with the mapping made for it', async () => {
+    heldFile = 'wider_roster_data';
     const history = createStageHistoryProbe();
     const harness = renderStageEditor({
       stage: rosterWith({
@@ -718,13 +719,14 @@ describe("a roster stage's data file", () => {
     );
     const before = history.form().liveDraft();
     expect(history.state().canUndo).toBe(false);
-    heldFile = 'wider_roster_data';
     await harness.user.click(
       await screen.findByRole('button', { name: 'Wider roster' }),
     );
     await waitFor(() =>
       expect(history.form().liveDraft().dataSource).toBe('wider_roster_data'),
     );
+    // The file has not been read, so nothing new is mapped yet.
+    expect(history.form().liveDraft().columnMapping).toHaveLength(1);
     await harness.user.click(document.body);
     await act(async () => {
       releaseHeldFile();
