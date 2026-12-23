@@ -1,4 +1,5 @@
 import { Braces } from 'lucide-react';
+import { createElement } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import type { useAppIntl } from '@codaco/app-i18n/react';
@@ -79,8 +80,9 @@ export const requiredValuesAt = (
   );
 
 /**
- * The Insert menu's Attribute item, in every text editor, which opens the list of values (`AttributeMenu`). It is marked while the version
- * at the caret lacks a value that it must show (`missing`).
+ * The Insert menu's Attribute item, in every text editor, which opens the list
+ * of values (`AttributeMenu`). It is marked while the version at the caret
+ * lacks a value that it must show (`missing`).
  */
 export const attributeInsertItem = (
   intl: ReturnType<typeof useAppIntl>,
@@ -89,7 +91,7 @@ export const attributeInsertItem = (
 ): RichTextInsertItem => ({
   key: 'attribute',
   place: 'sentence',
-  icon: <Braces />,
+  icon: createElement(Braces),
   label: intl.formatMessage(messages.attribute),
   description: intl.formatMessage(messages.description),
   typed: INSERT_TRIGGER,

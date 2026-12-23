@@ -6,7 +6,7 @@ import type { MissingContextualValue } from '@codaco/protocol-validation';
 import VariablePickerList, {
   type VariablePickerGroup,
 } from '../VariablePickerList.tsx';
-import { requiredValuesAt } from './attributeInsertItem.tsx';
+import { requiredValuesAt } from './attributeInsertItem.ts';
 import {
   ATTRIBUTE_MENU_LABEL,
   AttributeMenuPopover,
