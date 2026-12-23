@@ -1931,6 +1931,9 @@ export const InlineLogic: Story = {
         null,
       ),
     );
+    // The keys go to whatever has the keyboard, which the button that was
+    // pressed keeps until the field takes it back.
+    await waitFor(() => expect(otherShow).toHaveFocus());
     await userEvent.keyboard(withMod('z'));
     await waitFor(() =>
       expect(otherShow.querySelector('[data-inline-value="age"]')).toBe(null),
