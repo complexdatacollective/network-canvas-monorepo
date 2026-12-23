@@ -882,7 +882,7 @@ export const familyPedigreeMessages = defineMessages({
   nominationDescription: {
     id: 'protocolBuilder.pedigree.nominationDescription',
     defaultMessage:
-      'Ask questions about the whole family once it is drawn, such as “Who in your family has had heart disease?”. Participants answer each in turn by selecting everyone it applies to, and the interface sets a boolean attribute on them.',
+      'Optionally add additional prompts that ask the participant to nominate anyone within the drawn pedigree who has a given attribute.',
     description:
       'Description of the nomination prompts section. A prompt is one question a participant is asked. Nominating means selecting the people a question applies to. An attribute is a codebook variable.',
   },
@@ -921,7 +921,7 @@ export const familyPedigreeMessages = defineMessages({
   nominationListHint: {
     id: 'protocolBuilder.pedigree.nominationListHint',
     defaultMessage:
-      'Participants see these in order, after they have drawn their family. Drag prompts to reorder them.',
+      'Create one or more prompts that are each associated with a specific Boolean attribute. Tapping a node on this prompt will set the attribute to true. Drag prompts to reorder them.',
     description:
       'Guidance under the list of nomination prompts. The prompts are questions about the whole family.',
   },
@@ -1069,7 +1069,7 @@ export const familyPedigreeMessages = defineMessages({
   personFormDescription: {
     id: 'protocolBuilder.pedigree.personFormDescription',
     defaultMessage:
-      'Optionally ask more about each family member. These questions come last in the side panel, after the interface’s own questions about the person and how they are related.',
+      'Optionally collect more attributes of each family member. These questions come last in the side panel, after the interface’s own questions about the person and how they are related.',
     description:
       'Description of the additional person fields section. The side panel is where the participant describes each person they add. The interface’s own questions are the person’s name, gender identity (when the stage asks it) and sex assigned at birth, and then how the person is related to others in the family.',
   },
