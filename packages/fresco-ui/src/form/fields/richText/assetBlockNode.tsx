@@ -431,8 +431,8 @@ export function AssetBlockResizeHandle({
         'focusable pointer-events-auto absolute touch-none rounded-full',
         'cursor-nwse-resize rtl:cursor-nesw-resize',
         // Drawn as the block's tab is: the input colour, edged in the
-        // colour of a selected block.
-        'before:bg-input before:border-primary before:absolute before:inset-1 before:rounded-full before:border-2',
+        // colour of a focused block.
+        'before:bg-input before:absolute before:inset-1 before:rounded-full before:border-2 before:border-(--focus-color,currentColor)',
         // A block being dragged shows only where it would go (as its tab
         // does, `BlockTab`).
         '[[data-block-lifted]_&]:hidden',

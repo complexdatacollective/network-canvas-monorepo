@@ -224,7 +224,10 @@ export type BlockFrameStore = Readonly<{
   closeOpenSettings: () => void;
   /** The block that shows its grip and tab, if any. */
   chromed: () => HTMLElement | null;
-  /** The block with the selected frame, if any. */
+  /**
+   * The block that the researcher is working in, which has the focus ring in
+   * place of the editor, if any (see `BlockFrameLayer`).
+   */
   framed: () => HTMLElement | null;
   /** Where the chromed block's tab stands, once the layer has measured it. */
   tabColumn: () => TabColumn | null;
@@ -408,7 +411,7 @@ export const selectBlock = (
 /**
  * Whether the block that a node view draws shows its grip and its tab
  * (`shows`), where its tab stands (`column`, once measured), and whether it
- * has the selected frame (`framed`).
+ * is the block being worked in, which has the focus ring (`framed`).
  */
 export function useBlockChrome(
   editor: Editor,
@@ -454,7 +457,7 @@ export function useBlockShowsChrome(): boolean {
 
 /**
  * Says that the settings of the block whose view this is called in are open:
- * the block keeps its grip, its tab and its selected frame while they are,
+ * the block keeps its grip, its tab and its frame while they are,
  * wherever the keyboard and the pointer go, and `close` closes them at once
  * as the block is picked up to be moved. For settings that open in a popover
  * at the block's settings button; a block's shelf (`BlockShelfRoot`) says so
@@ -753,7 +756,10 @@ function DrawnBlockTab({
           // The editor's own text styles do not reach what the tab says.
           place === 'top-edge' &&
             'font-body h-9 max-w-full min-w-0 px-0.5 text-base whitespace-nowrap',
-          framed ? 'border-primary' : 'border-current/15',
+          framed ? 'border-(--focus-color,currentColor)' : 'border-current/15',
+          // The tab of a field with a problem matches the field's ring.
+          framed &&
+            '[[data-block-own-frame]:has([data-field-invalid])_&]:border-destructive',
         )}
       >
         {children}
@@ -1275,16 +1281,18 @@ const columnOf = (view: EditorView, block: DrawnBlock): TabColumn | null => {
 };
 
 const FRAME_CLASSES =
-  'pointer-events-none absolute z-10 border-2 data-boxed:rounded-[calc(var(--radius-sm)+4px)] not-data-boxed:rounded-sm';
+  'pointer-events-none absolute z-10 border-2 border-(--focus-color,currentColor) data-boxed:rounded-[calc(var(--radius-sm)+4px)] not-data-boxed:rounded-sm';
 
 /**
  * The frame and the drag handle of an editor's blocks, drawn over the
  * editor, which it must be placed in (as its last child, in an element that
- * is `relative`). The selected block has a frame in the primary colour
- * (while focus is in the editor), unless it is a paragraph or a heading;
- * the block under the pointer has none. The handle stands in the gutter at
- * the start of the block under the pointer, or of the selected one. They
- * appear and go at once. Clicking the handle selects its block.
+ * is `relative`). The block being worked in has the focus ring of a form
+ * field, and the editor then has none (`data-focused-part`): the block whose
+ * settings are open, or else the selected block (while focus is in the
+ * editor), unless it is a paragraph or a heading, or else the field that the
+ * caret is in. The block under the pointer has none. The handle stands in the
+ * gutter at the start of the block under the pointer, or of the selected one.
+ * They appear and go at once. Clicking the handle selects its block.
  *
  * Dragging the handle, in any direction, picks the block up: a copy of the
  * block alone follows the pointer, and the document shows at once what
@@ -1369,9 +1377,16 @@ export function BlockFrameLayer({
       return;
     }
     const { view } = editor;
-    // A block being dragged shows where it would go, and nothing else.
+    // A block being dragged shows where it would go, and nothing else. It is
+    // still the block being worked in, so the editor does not take its ring.
     if (blockDragOf(view.state) !== null) {
-      store.publish({ selected: null, framed: null, tabColumn: null });
+      const dragged = selectedBlockOf(view.state);
+      const dom = dragged === null ? null : view.nodeDOM(dragged.pos);
+      store.publish({
+        selected: null,
+        framed: dom instanceof HTMLElement ? dom : null,
+        tabColumn: null,
+      });
       setDrawing(NOTHING);
       return;
     }
@@ -1414,14 +1429,31 @@ export function BlockFrameLayer({
       chromed === undefined || isEmptyBranchLine(view, chromed)
         ? undefined
         : chromed;
+    const openDom = store.openSettings();
+    const open =
+      openDom === null
+        ? undefined
+        : blocks.find((block) => block.dom === openDom);
+    const caretBlock =
+      chosen === null && latestActive.current
+        ? blockAtSelection(view.state)
+        : null;
+    // The caret is in the question or the hint of this field.
+    const written = blocks.find(
+      (block) =>
+        block.pos === caretBlock?.pos &&
+        lineOf(block).hasAttribute(BLOCK_OWN_FRAME_ATTRIBUTE),
+    );
     // A paragraph or a heading is text, which the caret and the selection
     // already mark: only a block of another kind has a frame. A block that
-    // draws its own frame (a field's ring) is not framed again, but its tab
-    // still takes the selected colour.
+    // draws its own frame (a field's ring) is not framed again, but its ring
+    // and its tab show the focus.
     const framed =
-      selected === undefined || selected.node.isTextblock
+      open ??
+      (selected === undefined || selected.node.isTextblock
         ? undefined
-        : selected;
+        : selected) ??
+      written;
     const next: Drawing = {
       selected:
         framed === undefined ||
@@ -1795,7 +1827,7 @@ export function BlockFrameLayer({
         <div
           data-block-frame="selected"
           data-boxed={drawing.selected.boxed || undefined}
-          className={cx(FRAME_CLASSES, 'border-primary')}
+          className={FRAME_CLASSES}
           style={frameStyle(drawing.selected)}
         />
       )}

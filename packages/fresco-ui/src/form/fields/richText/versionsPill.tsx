@@ -42,15 +42,18 @@ export const inlineLogicPillLookClasses = (className?: string) =>
  * The classes of the pill that inline logic is drawn as in an editor (a set
  * of versions whose settings the consumer opens: `RichTextVersionsOptions`,
  * mode `'settings'`): its look, and how it shows that it can be activated
- * and is selected. The ring of a selected pill stays inside the pill's
- * margin (no offset, as wide as the margin), so it never covers the
+ * and has focus. It has the focus ring while it is selected, and while its
+ * settings are open (`useInlineSettingsOpen`). The ring stays inside the
+ * pill's margin (no offset, as wide as the margin), so it never covers the
  * characters on either side.
  */
 export const inlineLogicPillClasses = (className?: string) =>
   inlineLogicPillLookClasses(
     cx(
       'cursor-pointer',
-      'data-selected:outline-info data-selected:outline-2 data-selected:outline-offset-0',
+      'ring-(--focus-color,currentColor)',
+      'in-data-[focused-part=inline]:data-selected:ring-2 in-data-[focused-part=inline]:data-selected:outline-hidden',
+      'data-settings-open:ring-2 data-settings-open:outline-hidden',
       className,
     ),
   );
