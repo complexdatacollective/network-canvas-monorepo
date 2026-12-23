@@ -796,7 +796,7 @@ const selectEnclosingBlock = (editor: Editor): boolean => {
  *   `createInlineValueNode`).
  * - Mod-Shift-F puts in a new field at the caret, where a field can go
  *   there (`fieldBlockInsertion`): not in a label or hint, and so
- *   the key does nothing there, as the toolbar's Field button is disabled.
+ *   the key does nothing there, as Field in the Insert menu is disabled.
  *
  * Text pasted into a label or hint arrives as one line, since a field can
  * hold nothing else there (see `ContentAtCaret`).
@@ -1009,7 +1009,7 @@ export const createFieldBlockNodes = (
           const blocks = source.current();
           if (blocks === undefined || !editor.isEditable) return false;
           // Where no field can go at the caret, the key does nothing, as
-          // the Field button is disabled there.
+          // Field in the Insert menu is disabled there.
           if (
             !editor
               .can()

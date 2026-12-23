@@ -181,7 +181,11 @@ import {
   recordInsertion,
   removalMark,
 } from './richText/insertionTakeBack';
-import { InsertMenu, TypedInsertMenu } from './richText/InsertMenu';
+import {
+  InsertMenu,
+  matchInsertItems,
+  TypedInsertMenu,
+} from './richText/InsertMenu';
 import {
   INSERT_TRIGGER,
   type RichTextCommands,
@@ -376,6 +380,14 @@ export type {
   RichTextInsertTrigger,
 } from './richText/insertTools';
 export { ToolbarButton } from './richText/EditorToolbar';
+/**
+ * On the field while a list is open at the caret: the Insert menu opened by
+ * `/`, or the emoji suggested for a name. The list takes Enter, Tab, Escape
+ * and the up and down arrows from the text, so a host that gives those keys
+ * a use of its own leaves them alone while this is here.
+ */
+export const RICH_TEXT_CARET_LIST = 'data-caret-list';
+
 export type { ToolbarLook } from './richText/EditorToolbar';
 export { INSERT_TRIGGER } from './richText/insertTools';
 export type {
@@ -3764,6 +3776,11 @@ export default function RichTextEditorField({
       ),
     ],
   };
+  const listAtCaret =
+    !isDisabled &&
+    ((typedCommand !== null &&
+      matchInsertItems(insertItems, typedCommand.typed).length > 0) ||
+      (typedEmoji !== null && suggestions.length > 0));
   const toolbar = (
     <EditorToolbar
       layout={singleLine ? 'inline' : 'bar'}
@@ -3784,6 +3801,7 @@ export default function RichTextEditorField({
         className,
       })}
       data-rich-text-field=""
+      {...{ [RICH_TEXT_CARET_LIST]: listAtCaret || undefined }}
       data-block-frames-host={showsBlockFrames || undefined}
       onFocus={(event) => {
         activeOnFocus();

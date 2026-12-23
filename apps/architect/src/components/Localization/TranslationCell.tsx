@@ -12,6 +12,7 @@ import {
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
+  RICH_TEXT_CARET_LIST,
   type RichTextAssetBlocks,
   type RichTextOutsideValue,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
@@ -608,13 +609,14 @@ const isEditableCaretAt = (editable: HTMLElement, edge: 'start' | 'end') => {
 // stay inside the cell rather than over the column beside it
 // (`BLOCK_FRAMES_PADDING`).
 const CELL_EDITOR_CLASSES = cx(
-  'min-w-0 rounded-none border-0 bg-transparent text-current',
+  // The cell draws the focus ring, not the editor in it.
+  'min-w-0 rounded-none border-0 bg-transparent text-current outline-none!',
   '[--rich-text-covered-top:var(--translation-table-sticky-top,0px)]',
   '[&>:has(>.tiptap)]:min-h-0 [&>:has(>.tiptap)]:py-2',
   '[&:not([data-block-frames-host])>:has(>.tiptap)]:px-3',
   '[&[data-block-frames-host]>:has(>.tiptap)]:ps-11 [&[data-block-frames-host]>:has(>.tiptap)]:pe-14 [&[data-block-frames-host]>:has(>.tiptap)]:pb-6',
   '[&_.tiptap.ProseMirror]:min-h-0 [&>:has(>.tiptap)>.tiptap]:py-0',
-  '[&>[role=toolbar]:first-child]:mx-0.5 [&>[role=toolbar]:first-child]:mt-0.5 [&>[role=toolbar]:first-child]:w-auto [&>[role=toolbar]:first-child]:min-w-0 [&>[role=toolbar]:first-child]:px-1',
+  '[&>[role=toolbar]:first-child]:mx-0.5 [&>[role=toolbar]:first-child]:mt-0.5 [&>[role=toolbar]:first-child]:w-auto [&>[role=toolbar]:first-child]:min-w-0 [&>[role=toolbar]:first-child]:self-stretch [&>[role=toolbar]:first-child]:px-1',
   // Under the column of names, which stays in view as the table scrolls
   // sideways.
   '[&:not([data-block-frames-host])>[role=toolbar]:first-child]:z-1',
@@ -728,13 +730,14 @@ const useEditedCell = ({
 
   // Caught before the editor sees them, and only from its text: the toolbar
   // and the link form keep their own keys, and so does a popup that the
-  // editor opened.
+  // editor opened, or a list that it has open at the caret.
   const onKeyDownCapture = (event: KeyboardEvent<HTMLTableCellElement>) => {
     const editable = event.target;
     if (
       !(editable instanceof HTMLElement) ||
       !editable.matches(EDITABLE_SELECTOR) ||
-      !fromCell(editable)
+      !fromCell(editable) ||
+      editable.closest(`[${RICH_TEXT_CARET_LIST}]`) !== null
     ) {
       return;
     }

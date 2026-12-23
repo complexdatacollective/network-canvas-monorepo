@@ -105,7 +105,7 @@ export const createTypedSuggestions = (
  */
 export const INSERT_MENU_TRIGGER = '/';
 
-const TYPED_COMMAND = /(?:^|\s)(\/(?:[\p{L}\p{N}]+ ?)*)$/u;
+const TYPED_COMMAND = /(?:^|\s)(\/(?:[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)* ?)?)$/u;
 
 /**
  * What `before` (the text of the line up to the caret) ends with, slash
