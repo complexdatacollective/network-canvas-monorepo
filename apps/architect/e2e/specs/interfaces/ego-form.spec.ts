@@ -24,6 +24,7 @@ import {
   openInputControlList,
 } from '../../pageobjects/editor-sections/forms.js';
 import { authorOptions } from '../../pageobjects/editor-sections/variables.js';
+import { chooseFromInsertMenu } from '../../pageobjects/rich-text.js';
 import { StageEditor } from '../../pageobjects/stage-editor.js';
 
 test('creates a valid EgoForm stage from scratch', async ({
@@ -122,7 +123,7 @@ test('a refused save names the field whose question is missing, and goes to it',
   });
   // A second field, on an attribute of its own, whose question is left out.
   await focusFormEnd(form);
-  await form.getByRole('button', { name: 'Field', exact: true }).click();
+  await chooseFromInsertMenu(form, /^Field/);
   await architectPage
     .getByRole('combobox', { name: 'Find or create an attribute' })
     .fill('age');

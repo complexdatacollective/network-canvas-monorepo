@@ -21,6 +21,7 @@ import {
 import { switchesIn } from '../helpers/message-switches.js';
 import { readProtocolJson, readStageJson } from '../helpers/read-store.js';
 import { chooseAttribute } from '../pageobjects/editor-sections/variables.js';
+import { chooseFromInsertMenu } from '../pageobjects/rich-text.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
 
 /**
@@ -195,7 +196,7 @@ test.describe('the translation table, for text that differs between languages', 
     ).toHaveCount(0);
     // A click on the mood field selects it, and the new field goes after it.
     await editor.locator('[data-field-question]').last().click();
-    await page.getByRole('button', { name: 'Field', exact: true }).click();
+    await chooseFromInsertMenu(text, /^Field/);
     // Only the form's own fields, by their attributes, in the list that opens
     // with the settings of the new field.
     const settings = page.getByRole('dialog', { name: 'Field settings' });
@@ -442,9 +443,7 @@ test.describe('the translation table, for text that differs between languages', 
     const attributes = new TextAttributes(page);
 
     // A logic block whose rules are written here.
-    await text
-      .getByRole('button', { name: 'Logic block', exact: true })
-      .click();
+    await chooseFromInsertMenu(text, /^Logic block/);
     const block = page.getByRole('group', {
       name: 'Logic block settings',
       exact: true,

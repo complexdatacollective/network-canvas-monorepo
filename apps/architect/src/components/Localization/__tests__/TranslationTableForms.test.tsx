@@ -17,6 +17,7 @@ import { getProtocol } from '~/selectors/protocol';
 
 import { cellValue, translationFieldName } from '../cellNames';
 import {
+  chooseFromInsertMenu,
   historyButton,
   isMarkedUnsaved,
   openCell,
@@ -405,7 +406,7 @@ describe('editing the text of a form in the translation table', () => {
     const { store, user } = renderTable();
     const editor = await openFormText(user, 'Spanish');
 
-    await user.click(screen.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(user, editor, /^Field/);
 
     // The settings of the new field open in a popover, with the list open.
     const settings = await screen.findByRole('dialog', {

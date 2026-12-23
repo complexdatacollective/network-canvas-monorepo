@@ -23,6 +23,8 @@ import {
   historyButton,
   isMarkedUnsaved,
   openCell,
+  pressRedo,
+  pressUndo,
   type RenderedTable,
   renderTranslationTable,
   tableCellOf,
@@ -340,82 +342,107 @@ describe('TranslationTable', () => {
     ).toBeInTheDocument();
   });
 
-  // Every cell is edited in the rich text editor, whose toolbar has Undo and
-  // Redo. Text that cannot be formatted is offered nothing that formats it.
+  // Every cell is edited in the rich text editor. Only the toolbar of a text
+  // of several lines has Undo and Redo: a text of one line is taken back with
+  // the keys. Text that cannot be formatted is offered nothing that formats
+  // it, and a plain one-line string has no toolbar at all.
   it.each([
     {
       row: sentenceName('hint', 'Spanish'),
       kind: 'a plain one-line string',
-      formats: false,
+      controls: [],
     },
     {
       row: /closeness › Option 1 label English$/,
       kind: 'a one-line string that can be bold or italic',
-      formats: true,
+      controls: ['Bold', 'Italic', 'Insert'],
     },
     {
       row: /^Interview wording Interview navigation › Back button English$/,
       kind: 'plain wording of the interview, which can show values',
-      formats: false,
-      values: true,
+      controls: ['Attribute', 'Insert'],
+      offered: ['Logic'],
     },
     {
       row: /^Stage 1 .*Configure content Spanish$/,
       kind: 'formatted text of several lines',
-      formats: true,
+      controls: [
+        'Bold',
+        'Italic',
+        'List',
+        'Add link',
+        'Attribute',
+        'Insert',
+        'Undo',
+        'Redo',
+      ],
+      multiline: true,
     },
     {
       row: /node type label English$/,
       kind: 'the starting label, a line with inline logic',
-      formats: true,
+      controls: ['Bold', 'Italic', 'Attribute', 'Insert'],
     },
   ])(
-    'edits $kind with Undo and Redo in its toolbar',
-    async ({ row, formats, values = false }) => {
+    'edits $kind with the controls that it can use, and takes its changes back',
+    async ({ row, controls, offered, multiline = false }) => {
       const { user } = renderTable();
 
       const editor = await openCell(user, row);
-      const toolbar = cellToolbar(editor);
-      const names = within(toolbar)
-        .getAllByRole('button')
-        .map(
-          (button) => button.getAttribute('aria-label') ?? button.textContent,
-        );
-      expect(names.slice(0, 2)).toEqual(['Undo', 'Redo']);
-      for (const name of ['Undo', 'Redo']) {
+      const toolbar = within(tableCellOf(editor)).queryByRole('toolbar');
+      const names =
+        toolbar === null
+          ? []
+          : within(toolbar)
+              .getAllByRole('button')
+              .map(
+                (button) =>
+                  button.getAttribute('aria-label') ?? button.textContent,
+              );
+      // The text style control is named for the style of the line.
+      expect(names.filter((name) => !name?.startsWith('Text style'))).toEqual(
+        controls,
+      );
+      if (multiline) {
         // Nothing to undo or redo yet.
-        expect(within(toolbar).getByRole('button', { name })).toHaveAttribute(
-          'aria-disabled',
-          'true',
-        );
+        for (const name of ['Undo', 'Redo'] as const) {
+          expect(historyButton(editor, name)).toHaveAttribute(
+            'aria-disabled',
+            'true',
+          );
+        }
       }
-      const formatting = within(toolbar).queryAllByRole('button', {
-        name: /^(Bold|Italic|Add link|Bullet list|Numbered list)$/,
-      });
-      if (formats) expect(formatting.length).toBeGreaterThan(0);
-      else {
-        expect(formatting).toEqual([]);
-        // Besides Undo and Redo, only what puts in a value that the string
-        // can show, or wording chosen by one: nothing else puts anything in,
-        // typed or from the toolbar.
-        expect(names).not.toContain('Insert emoji');
-        expect(names).toEqual(
-          values ? ['Undo', 'Redo', 'Attribute', 'Logic'] : ['Undo', 'Redo'],
+      if (offered !== undefined) {
+        // Nothing but wording chosen by a value can be put in from the menu.
+        await user.click(
+          within(cellToolbar(editor)).getByRole('button', { name: 'Insert' }),
         );
+        const items = await screen.findAllByRole('menuitem');
+        expect(items).toHaveLength(offered.length);
+        for (const [index, name] of offered.entries()) {
+          expect(items[index]).toHaveTextContent(new RegExp(`^${name}`));
+        }
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+        act(() => editor.focus());
+      }
+      if (controls.length === 0 || offered !== undefined) {
+        // Typing suggests no emoji.
         await user.keyboard(' :smil');
         await expect(
           screen.findByRole('listbox', {}, { timeout: 500 }),
         ).rejects.toThrow();
       }
 
-      // Its Undo takes back a change made before the cell was left, once
-      // the cell is opened again.
+      // Undo takes back a change made before the cell was left, once the
+      // cell is opened again.
       await user.keyboard('x');
       expect(isMarkedUnsaved(editor)).toBe(true);
       await openCell(user, sentenceName('hint', 'English'));
       expect(isMarkedUnsaved(closedCell(row))).toBe(true);
       const reopened = await openCell(user, row);
-      await user.click(historyButton(reopened, 'Undo'));
+      if (multiline) await user.click(historyButton(reopened, 'Undo'));
+      else await pressUndo(user, reopened);
       expect(isMarkedUnsaved(reopened)).toBe(false);
     },
   );
@@ -553,26 +580,51 @@ describe('TranslationTable', () => {
     await editorWithFocus(sentenceName('errorMessage', 'French'));
   });
 
-  it('undoes and redoes the changes to a cell with the Undo and Redo buttons of its toolbar', async () => {
+  it('leaves Enter to the list at the caret of a one-line string while one is open', async () => {
+    const { user } = renderTable();
+    const editor = await openCell(user, /closeness › Option 1 label English$/);
+
+    await user.type(editor, ' /emo');
+    const list = await screen.findByRole('listbox', { name: 'Insert' });
+    expect(
+      within(list).getByRole('option', { name: /^Emoji/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{Enter}');
+
+    // Enter picks Emoji, which opens its menu, and the cell is still edited.
+    const emoji = await screen.findByRole('dialog', { name: 'Insert emoji' });
+    await within(emoji).findAllByRole('option');
+    expect(editor).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(editor).toHaveFocus());
+    expect(editor).toHaveTextContent(/^Close \S+$/);
+    expect(editor).not.toHaveTextContent('/emo');
+
+    // With no list open, Enter moves to the next row.
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(editor).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
+  });
+
+  it('undoes and redoes the changes to a one-line cell with the keys', async () => {
     const { store, user } = renderTable();
     const before = getProtocol(store.getState());
 
     const spanish = await openPlainCell(user, 'hint', 'Spanish');
-    expect(historyButton(spanish, 'Undo')).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    // Nothing to undo yet.
+    await pressUndo(user, spanish);
+    expect(spanish).toHaveTextContent(/^Letras$/);
     expect(isMarkedUnsaved(spanish)).toBe(false);
     await user.type(spanish, ' y espacios');
     expect(isMarkedUnsaved(spanish)).toBe(true);
 
-    await user.click(historyButton(spanish, 'Undo'));
+    await pressUndo(user, spanish);
     expect(spanish).toHaveTextContent(/^Letras$/);
     expect(isMarkedUnsaved(spanish)).toBe(false);
-    await user.click(historyButton(spanish, 'Redo'));
+    await pressRedo(user, spanish);
     expect(spanish).toHaveTextContent(/^Letras y espacios$/);
     expect(isMarkedUnsaved(spanish)).toBe(true);
-    await user.click(historyButton(spanish, 'Undo'));
+    await pressUndo(user, spanish);
 
     await save(user);
     expect(getProtocol(store.getState())).toBe(before);
@@ -593,16 +645,15 @@ describe('TranslationTable', () => {
     expect(spanish).toHaveTextContent(/^Letras y espacios$/);
 
     // Back to what the protocol has, in one step, and forward again.
-    await user.click(historyButton(spanish, 'Undo'));
+    await pressUndo(user, spanish);
     expect(spanish).toHaveTextContent(/^Letras$/);
     expect(isMarkedUnsaved(spanish)).toBe(false);
-    expect(historyButton(spanish, 'Undo')).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    await user.click(historyButton(spanish, 'Redo'));
+    // There is nothing left to undo.
+    await pressUndo(user, spanish);
+    expect(spanish).toHaveTextContent(/^Letras$/);
+    await pressRedo(user, spanish);
     expect(spanish).toHaveTextContent(/^Letras y espacios$/);
-    await user.click(historyButton(spanish, 'Undo'));
+    await pressUndo(user, spanish);
 
     // The other cell keeps its change: each cell undoes only its own.
     await save(user);
@@ -1163,14 +1214,17 @@ describe('TranslationTable', () => {
       await user.click(formattedCell('1', 'French'));
       const editor = await formattedEditor('1', 'French');
       await user.type(editor, 'Lisez');
-      await user.tab();
-      expect(editor.closest('td')).toContainElement(
+      // The toolbar comes before the text.
+      await user.tab({ shift: true });
+      expect(cellToolbar(editor)).toContainElement(
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null,
       );
       // Still being edited while focus is in its toolbar.
       expect(editor).toBeInTheDocument();
+      await user.tab();
+      expect(editor).toHaveFocus();
       await user.tab();
 
       // The next cell is formatted text too, so focus opens its editor.
@@ -1194,7 +1248,7 @@ describe('TranslationTable', () => {
         within(stageToolbar).getByRole('button', { name: 'Add link' }),
       ).toBeInTheDocument();
       expect(
-        within(stageToolbar).getByRole('button', { name: 'Bullet list' }),
+        within(stageToolbar).getByRole('button', { name: 'List' }),
       ).toBeInTheDocument();
 
       const name =
@@ -1208,7 +1262,7 @@ describe('TranslationTable', () => {
         within(toolbar).getByRole('button', { name: 'Add link' }),
       ).toBeInTheDocument();
       expect(
-        within(toolbar).getByRole('button', { name: 'Bullet list' }),
+        within(toolbar).getByRole('button', { name: 'List' }),
       ).toBeInTheDocument();
     });
 
@@ -1308,7 +1362,7 @@ describe('TranslationTable', () => {
       expect(editor).toHaveAttribute('aria-multiline', 'false');
       const toolbar = within(promptTd as HTMLElement).getByRole('toolbar');
       expect(
-        within(toolbar).queryByRole('button', { name: 'Bullet list' }),
+        within(toolbar).queryByRole('button', { name: 'List' }),
       ).toBeNull();
       expect(
         within(toolbar).queryByRole('button', { name: 'Add link' }),

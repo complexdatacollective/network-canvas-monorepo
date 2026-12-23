@@ -15,7 +15,10 @@ import {
   readStageJson,
 } from '../../helpers/read-store.js';
 import { AssetBlocks, placeBlockAt } from '../../pageobjects/asset-block.js';
-import { writeHeadingAndText } from '../../pageobjects/rich-text.js';
+import {
+  chooseFromInsertMenu,
+  writeHeadingAndText,
+} from '../../pageobjects/rich-text.js';
 import { StageEditor } from '../../pageobjects/stage-editor.js';
 
 // The page is ONE rich text: a heading is a heading in it, and each image,
@@ -23,7 +26,8 @@ import { StageEditor } from '../../pageobjects/stage-editor.js';
 // address names a protocol resource (`![alt](asset:<id>?size=medium)`). The
 // page's editor is the "Create or edit content" field of the "Configure content" section
 // (`StageEditor.richText()`); the toolbar above it formats the text and
-// inserts media, and has a spec of its own (`rich-text-toolbar.spec.ts`).
+// inserts media from its Insert menu, and has a spec of its own
+// (`rich-text-toolbar.spec.ts`).
 
 test('creates a valid Information stage from scratch', async ({
   architectPage,
@@ -58,7 +62,7 @@ test('creates a valid Information stage from scratch', async ({
   );
 });
 
-test('places an image in the text from the toolbar, with its settings', async ({
+test('places an image in the text from the Insert menu, with its settings', async ({
   architectPage,
   seed,
 }) => {
@@ -74,10 +78,7 @@ test('places an image in the text from the toolbar, with its settings', async ({
   await editor.setStageName('About This Study');
   await writeHeadingAndText(editor.richText(), 'Welcome', 'Look at this.');
 
-  await editor
-    .section('Configure content')
-    .getByRole('button', { name: 'Insert image', exact: true })
-    .click();
+  await chooseFromInsertMenu(editor.section('Configure content'), /^Image/);
   // The browser is titled for the kind the field accepts, and each stored
   // resource is a button named for its own file; choosing one closes it.
   const resourceBrowser = architectPage.getByRole('dialog', {

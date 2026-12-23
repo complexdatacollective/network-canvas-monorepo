@@ -1,10 +1,12 @@
 import { expect, type Locator } from '@playwright/test';
 
+import { chooseFromInsertMenu } from '../rich-text.js';
+
 // A stage's form is a rich text document (`@codaco/protocol-builder`'s
 // `FormDocumentSection`, "Form Configuration"): text, with each field
 // as a block in it.
-// The toolbar's "Field" button puts a field in at the caret and opens its
-// settings, with the list of attributes open; the new field's question is
+// "Field", in the toolbar's Insert menu, puts a field in at the caret and
+// opens its settings, with the list of attributes open; the new field's question is
 // typed into the block once the settings are closed. The field's tab, on the
 // top edge of its box, shows its attribute's pill, a "Field settings" button
 // and a "Delete field" button while the pointer is over the field or the
@@ -72,9 +74,9 @@ async function selectFieldBlock(block: Locator): Promise<void> {
 }
 
 /**
- * Puts the caret where the Field button puts a new field at the end of the
+ * Puts the caret where the Field item puts a new field at the end of the
  * form. When the last block of the document is a field, the end of the
- * document is in that field's question, where the Field button is disabled,
+ * document is in that field's question, where the Field item is disabled,
  * so the field is selected instead: a new field goes in after the selected
  * field.
  */
@@ -84,9 +86,6 @@ async function focusFormEndForField(section: Locator): Promise<void> {
   } else {
     await focusFormEnd(section);
   }
-  await expect(
-    section.getByRole('button', { name: 'Field', exact: true }),
-  ).toBeEnabled();
 }
 
 /**
@@ -119,7 +118,7 @@ const DEFAULT_CONTROL_FOR_TYPE: Readonly<Record<string, string>> = {
 
 /**
  * Adds a field at the end of the form, on an attribute that does not exist
- * yet: the "Field" button, the picker's create row and type step, then the
+ * yet: the Insert menu's "Field", the picker's create row and type step, then the
  * question typed into the new block. When `inputControl` is not the one a
  * new attribute of its type starts with, it is chosen on the field's control
  * (`chooseInputControl`).
@@ -153,7 +152,7 @@ export async function addFormField(
   const before = await fieldBlocks(section).count();
 
   await focusFormEndForField(section);
-  await section.getByRole('button', { name: 'Field', exact: true }).click();
+  await chooseFromInsertMenu(section, /^Field/);
   // The list of attributes opens over the page, outside the settings.
   const settings = fieldSettings(section);
   await page

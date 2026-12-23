@@ -8,6 +8,7 @@ import { readProtocolJson } from '../helpers/read-store.js';
 import { selectOrCreateNodeType } from '../pageobjects/editor-sections/entity-types.js';
 import { configureStageFilter } from '../pageobjects/editor-sections/filter.js';
 import { configureSkipLogic } from '../pageobjects/editor-sections/skip-logic.js';
+import { chooseFromInsertMenu } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
 
@@ -192,7 +193,7 @@ test('rules in a node type’s label compare a function and never ask whether th
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('Friend');
   await page.keyboard.press('Shift+Home');
-  await labelDialog.getByRole('button', { name: 'Logic', exact: true }).click();
+  await chooseFromInsertMenu(labelDialog, /^Logic Changes/);
   const logic = new TextAttributes(page).logicPopover();
   await expect(logic.getByRole('combobox', { name: 'Logic' })).toHaveText(
     'If … else',
@@ -284,7 +285,7 @@ test('rules in a node type’s dynamic attribute never ask whether the node is t
   await create.getByRole('textbox', { name: 'Value' }).click();
   await page.keyboard.type('you');
   await page.keyboard.press('Shift+Home');
-  await create.getByRole('button', { name: 'Logic', exact: true }).click();
+  await chooseFromInsertMenu(create, /^Logic Changes/);
   const logic = new TextAttributes(page).logicPopover();
   await expect(logic.getByRole('combobox', { name: 'Logic' })).toHaveText(
     'If … else',

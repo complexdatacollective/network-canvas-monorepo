@@ -1,5 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ContextType, useContext } from 'react';
 import { Provider } from 'react-redux';
@@ -125,9 +125,46 @@ export const tableCellOf = (inCell: HTMLElement) => {
 export const cellToolbar = (inCell: HTMLElement) =>
   within(tableCellOf(inCell)).getByRole('toolbar');
 
-/** The Undo or Redo button in the toolbar of the open cell `inCell` is in. */
+/**
+ * The Undo or Redo button in the toolbar of the open cell `inCell` is in.
+ * Only the toolbar of a text of several lines has them: a text of one line is
+ * taken back with the keys (`pressUndo`).
+ */
 export const historyButton = (inCell: HTMLElement, name: 'Undo' | 'Redo') =>
   within(cellToolbar(inCell)).getByRole('button', { name });
+
+/** Presses the Undo keys with the keyboard in `editor`. */
+export const pressUndo = async (
+  user: RenderedTable['user'],
+  editor: HTMLElement,
+) => {
+  act(() => editor.focus());
+  await user.keyboard('{Control>}z{/Control}');
+};
+
+/** Presses the Redo keys with the keyboard in `editor`. */
+export const pressRedo = async (
+  user: RenderedTable['user'],
+  editor: HTMLElement,
+) => {
+  act(() => editor.focus());
+  await user.keyboard('{Control>}y{/Control}');
+};
+
+/**
+ * Opens the Insert menu of the open cell `inCell` is in, and chooses the item
+ * that `name` matches.
+ */
+export const chooseFromInsertMenu = async (
+  user: RenderedTable['user'],
+  inCell: HTMLElement,
+  name: RegExp,
+) => {
+  await user.click(
+    within(cellToolbar(inCell)).getByRole('button', { name: 'Insert' }),
+  );
+  await user.click(await screen.findByRole('menuitem', { name }));
+};
 
 /** Whether the cell that `inCell` is in is marked as not saved yet. */
 export const isMarkedUnsaved = (inCell: HTMLElement) =>

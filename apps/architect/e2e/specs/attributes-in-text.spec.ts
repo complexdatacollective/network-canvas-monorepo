@@ -24,7 +24,10 @@ import {
 import { switchesIn } from '../helpers/message-switches.js';
 import { readProtocolJson, readStageJson } from '../helpers/read-store.js';
 import { allowErroneousWriteToLand } from '../helpers/refusal.js';
-import { placeCaretAtEnd } from '../pageobjects/rich-text.js';
+import {
+  placeCaretAtEnd,
+  chooseFromInsertMenu,
+} from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
 
@@ -323,7 +326,7 @@ const EACH_ANSWER = 'Different wording for each answer';
 const MOOD = egoName(EGO_MOOD_ID);
 
 test.describe('inline logic', () => {
-  test('is inserted from the Logic button, words each answer of an attribute, and is edited from its pill', async ({
+  test('is inserted from the Insert menu, words each answer of an attribute, and is edited from its pill', async ({
     architectPage: page,
     seed,
   }) => {
@@ -338,7 +341,7 @@ test.describe('inline logic', () => {
     for (let letter = 0; letter < 'friend'.length; letter += 1) {
       await page.keyboard.press('Shift+ArrowLeft');
     }
-    await attributes.logicButton(PAGE_TEXT).click();
+    await attributes.insertLogic(PAGE_TEXT);
     const logic = attributes.logicPopover();
     await expect(logic).toBeVisible();
     await expect(logic.getByRole('textbox', { name: 'Show: If' })).toHaveText(
@@ -506,7 +509,7 @@ test.describe('a dynamic attribute', () => {
 
     // Its value is one line, here only inline logic on the mood.
     await dialog.getByRole('textbox', { name: 'Value' }).click();
-    await dialog.getByRole('button', { name: 'Logic', exact: true }).click();
+    await chooseFromInsertMenu(dialog, /^Logic Changes/);
     const logic = attributes.logicPopover();
     await expect(logic).toBeVisible();
     await attributes.chooseLogic(logic, EACH_ANSWER);

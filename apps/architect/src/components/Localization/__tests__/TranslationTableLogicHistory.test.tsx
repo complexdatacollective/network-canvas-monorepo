@@ -15,9 +15,10 @@ import { getProtocol } from '~/selectors/protocol';
 import { readCellValue, translationFieldName } from '../cellNames';
 import { dynamicValuesProtocol } from './dynamicValuesProtocol';
 import {
-  historyButton,
   isMarkedUnsaved,
   openCell,
+  pressRedo,
+  pressUndo,
   type RenderedTable,
   renderTranslationTable,
 } from './renderTranslationTable';
@@ -179,12 +180,12 @@ const openPreferredNamePopover = async (
 };
 
 describe('TranslationTable: a change to a rule made from a cell', () => {
-  it('is taken back by Undo in the cell’s toolbar', async () => {
+  it('is taken back by Undo in the cell', async () => {
     const table = renderTranslationTable(protocol);
     const editor = await deleteSamuelRule(table);
     expect(isMarkedUnsaved(editor)).toBe(true);
 
-    await table.user.click(historyButton(editor, 'Undo'));
+    await pressUndo(table.user, editor);
 
     // The cell changes the logic no more: the stage's own rules stand.
     await waitFor(() => expect(samRulesInCell(table.form)).toBeUndefined());
@@ -192,13 +193,13 @@ describe('TranslationTable: a change to a rule made from a cell', () => {
     expect(editor).toHaveTextContent('Is your name still Sam?');
   });
 
-  it('is made again by Redo in the cell’s toolbar', async () => {
+  it('is made again by Redo in the cell', async () => {
     const table = renderTranslationTable(protocol);
     const editor = await deleteSamuelRule(table);
-    await table.user.click(historyButton(editor, 'Undo'));
+    await pressUndo(table.user, editor);
     await waitFor(() => expect(samRulesInCell(table.form)).toBeUndefined());
 
-    await table.user.click(historyButton(editor, 'Redo'));
+    await pressRedo(table.user, editor);
 
     await waitFor(() =>
       expect(samRulesInCell(table.form)).toEqual([testId('rule/Sam')]),
@@ -224,14 +225,14 @@ describe('TranslationTable: a change to a rule made from a cell', () => {
 
     const reopened = await openCell(table.user, CELL);
     expect(samRulesInCell(table.form)).toEqual([testId('rule/Sam')]);
-    await table.user.click(historyButton(reopened, 'Undo'));
+    await pressUndo(table.user, reopened);
 
     await waitFor(() => expect(samRulesInCell(table.form)).toBeUndefined());
     expect(isMarkedUnsaved(reopened)).toBe(false);
-    expect(historyButton(reopened, 'Undo')).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    // There is nothing left to undo.
+    await pressUndo(table.user, reopened);
+    expect(samRulesInCell(table.form)).toBeUndefined();
+    expect(isMarkedUnsaved(reopened)).toBe(false);
   });
 
   it('is taken back by Undo after a popover of another row’s wording has opened and closed', async () => {
@@ -247,7 +248,7 @@ describe('TranslationTable: a change to a rule made from a cell', () => {
 
     await deleteSamuelRuleIn(table, editor);
     expect(isMarkedUnsaved(editor)).toBe(true);
-    await table.user.click(historyButton(editor, 'Undo'));
+    await pressUndo(table.user, editor);
 
     await waitFor(() => expect(samRulesInCell(table.form)).toBeUndefined());
     expect(isMarkedUnsaved(editor)).toBe(false);

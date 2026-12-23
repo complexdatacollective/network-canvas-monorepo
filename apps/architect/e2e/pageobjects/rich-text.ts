@@ -1,5 +1,17 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+/**
+ * Opens the Insert menu of the editor in `scope`, which contains that
+ * editor's toolbar and no other, and chooses the item that `item` matches.
+ */
+export async function chooseFromInsertMenu(
+  scope: Locator,
+  item: RegExp,
+): Promise<void> {
+  await scope.getByRole('button', { name: 'Insert', exact: true }).click();
+  await scope.page().getByRole('menuitem', { name: item }).click();
+}
+
 // Inline emphasis spans, longest-delimiter first so `**bold**` is never read
 // as two adjacent `*italic*` markers. Kept as a split pattern (capturing, so
 // `String.split` returns the delimiters as their own segments) and a matching

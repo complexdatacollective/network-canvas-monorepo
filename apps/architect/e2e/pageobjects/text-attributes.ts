@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { placeCaretAtEnd } from './rich-text.js';
+import { chooseFromInsertMenu, placeCaretAtEnd } from './rich-text.js';
 
 /**
  * The attributes in a text that participants read: the toolbar's
@@ -125,12 +125,9 @@ export class TextAttributes {
     );
   }
 
-  /** The toolbar button that inserts inline logic at the caret. */
-  logicButton(label: string): Locator {
-    return this.field(label).getByRole('button', {
-      name: 'Logic',
-      exact: true,
-    });
+  /** Inserts inline logic at the caret, from the Insert menu. */
+  async insertLogic(label: string): Promise<void> {
+    await chooseFromInsertMenu(this.field(label), /^Logic Changes/);
   }
 
   /** The popover that sets up inline logic. */

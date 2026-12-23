@@ -18,7 +18,8 @@ import { getProtocol } from '~/selectors/protocol';
 import { cellValue, readCellValue, translationFieldName } from '../cellNames';
 import { dynamicValuesProtocol, FIRST_NAME } from './dynamicValuesProtocol';
 import {
-  historyButton,
+  chooseFromInsertMenu,
+  pressUndo,
   isMarkedUnsaved,
   openCell,
   type RenderedTable,
@@ -491,12 +492,15 @@ describe("TranslationTable: a dynamic attribute's wording changed in its popover
       ).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(label).toHaveFocus());
-    // The change is not one of the Label's own, so its Undo has nothing to
+    // The change is not one of the Label's own, so Undo there has nothing to
     // take back.
-    expect(historyButton(label, 'Undo')).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    await pressUndo(user, label);
+    expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
+    expect(
+      isMarkedUnsaved(
+        screen.getByRole('button', { name: /node type label English$/ }),
+      ),
+    ).toBe(false);
     await user.keyboard('{Escape}');
     // The change is the wording's own row's, kept there, unsaved.
     expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
@@ -517,7 +521,7 @@ describe("TranslationTable: a dynamic attribute's wording changed in its popover
     );
   });
 
-  it("is put back by Undo in the toolbar of the wording's own row", async () => {
+  it("is put back by Undo in the wording's own row", async () => {
     const { store, user } = renderTable(protocolWithCustomLabel);
     await changeGreeting(user);
     await user.keyboard('{Escape}');
@@ -525,7 +529,7 @@ describe("TranslationTable: a dynamic attribute's wording changed in its popover
 
     const greeting = await openCell(user, /Greeting English$/);
     expect(greeting).toHaveTextContent(/^Oh Hi/);
-    await user.click(historyButton(greeting, 'Undo'));
+    await pressUndo(user, greeting);
 
     expect(greeting).not.toHaveTextContent('Oh');
     expect(isMarkedUnsaved(greeting)).toBe(false);
@@ -1008,7 +1012,7 @@ describe('TranslationTable: inline logic', () => {
     expect(questionOf(store, 0)).not.toHaveProperty('fr');
   });
 
-  describe('after Undo in the toolbar, once the cell is opened again', () => {
+  describe('after Undo, once the cell is opened again', () => {
     /**
      * Opens the French cell of the question at `field`, types `words` in the
      * logic's version at `version`, and leaves the cell.
@@ -1050,7 +1054,7 @@ describe('TranslationTable: inline logic', () => {
         name: /› Question French$/,
       });
       await waitFor(() => expect(editor).toHaveFocus());
-      await user.click(historyButton(editor, 'Undo'));
+      await pressUndo(user, editor);
       return editor;
     };
 
@@ -1133,7 +1137,7 @@ describe('TranslationTable: inline logic', () => {
       name: /› Question English$/,
     });
     await waitFor(() => expect(editor).toHaveFocus());
-    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    await chooseFromInsertMenu(user, editor, /^Logic(?! block)/);
 
     const field = translationFieldName(
       ['stages', 0, 'form', 'fields', 2, 'prompt'],
