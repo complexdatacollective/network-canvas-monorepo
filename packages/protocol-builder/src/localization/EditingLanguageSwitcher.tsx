@@ -92,7 +92,8 @@ export function EditingLanguageSwitcher({
               size="sm"
               tone="neutral"
               appearance="outline"
-              className="hidden shrink-0 text-current @min-[22rem]:inline-flex"
+              // No tint: with one, its text is too faint on an accent surface.
+              className="hidden shrink-0 bg-transparent text-current @min-[22rem]:inline-flex"
             >
               {intl.formatMessage(languageMessages.defaultLanguage)}
             </Badge>

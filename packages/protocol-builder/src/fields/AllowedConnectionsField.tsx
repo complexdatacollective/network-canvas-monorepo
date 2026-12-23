@@ -196,6 +196,9 @@ function Connection({
       <IconButton
         ref={deleteTriggerRef}
         icon={<Trash2 />}
+        // As tall as the select boxes, and level with them, below their labels.
+        size="md"
+        className="mt-9"
         aria-label="Remove connection"
         color="destructive"
         disabled={locked}

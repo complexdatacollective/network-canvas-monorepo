@@ -25,8 +25,8 @@ import type { VariableOption } from '@codaco/protocol-validation';
  * the options, and options nobody here may edit have nothing to choose for.
  */
 export type OptionRowChoice = Readonly<{
-  /** The field's label on one row. `index` is one-based, passed as text. */
-  label(index: string): string;
+  /** The field's label, on every row. */
+  label: string;
   choices: readonly Readonly<{ value: string; label: string }>[];
   /** What an option the editor opens with starts on. Read once per open. */
   initialValue(option: Readonly<{ value: string | number }>): string;

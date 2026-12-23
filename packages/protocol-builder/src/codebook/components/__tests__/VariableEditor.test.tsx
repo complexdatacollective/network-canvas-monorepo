@@ -443,7 +443,7 @@ describe('VariableEditor', () => {
       ],
     } as const;
     const ROW_CHOICE = {
-      label: (index: string) => `Option ${index} words`,
+      label: 'Words',
       choices: [
         { value: 'feminine', label: 'Feminine' },
         { value: 'masculine', label: 'Masculine' },
@@ -489,9 +489,9 @@ describe('VariableEditor', () => {
       expect(optionRow(1)).toHaveTextContent('Feminine');
       expect(optionRow(2)).toHaveTextContent('Masculine');
       await user.click(screen.getByRole('button', { name: 'Edit option 1' }));
-      expect(
-        screen.getByRole('combobox', { name: 'Option 1 words' }),
-      ).toHaveValue('feminine');
+      expect(screen.getByRole('combobox', { name: 'Words' })).toHaveValue(
+        'feminine',
+      );
     });
 
     it('keeps each choice with its option when the options are put in another order', async () => {
@@ -520,7 +520,7 @@ describe('VariableEditor', () => {
 
       await user.click(screen.getByRole('button', { name: 'Edit option 2' }));
       await user.selectOptions(
-        screen.getByRole('combobox', { name: 'Option 2 words' }),
+        screen.getByRole('combobox', { name: 'Words' }),
         'neutral',
       );
       expect(
@@ -546,7 +546,7 @@ describe('VariableEditor', () => {
       expect(save).toBeDisabled();
       await user.click(screen.getByRole('button', { name: 'Edit option 2' }));
       await user.selectOptions(
-        screen.getByRole('combobox', { name: 'Option 2 words' }),
+        screen.getByRole('combobox', { name: 'Words' }),
         'neutral',
       );
       expect(save).toBeEnabled();
@@ -573,9 +573,9 @@ describe('VariableEditor', () => {
       await user.click(
         screen.getByRole('button', { name: 'Create new option' }),
       );
-      expect(
-        screen.getByRole('combobox', { name: 'Option 2 words' }),
-      ).toHaveValue('neutral');
+      expect(screen.getByRole('combobox', { name: 'Words' })).toHaveValue(
+        'neutral',
+      );
       await user.type(
         screen.getByRole('textbox', { name: 'Label' }),
         'Agender',

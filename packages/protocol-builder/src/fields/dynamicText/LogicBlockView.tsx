@@ -246,6 +246,7 @@ function LogicBlockView({
             className="px-3 pb-2 select-none"
           >
             <Button
+              // Drawn in the text itself, whatever the editor is mounted in.
               size="sm"
               variant="text"
               icon={<Plus aria-hidden />}
@@ -262,6 +263,7 @@ function LogicBlockView({
             className="px-3 pb-2 select-none"
           >
             <Button
+              // Drawn in the text itself, whatever the editor is mounted in.
               size="sm"
               variant="text"
               icon={<Plus aria-hidden />}

@@ -25,7 +25,6 @@ export function RemoveFromWordingButton({
   return (
     <Button
       type="button"
-      size="sm"
       variant="text"
       icon={<X aria-hidden />}
       onClick={onRemove}

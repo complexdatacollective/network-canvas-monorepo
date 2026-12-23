@@ -309,10 +309,20 @@ function MultiSelectRow({
     onUpdate?.({ ...reset, [property.fieldName]: value });
   };
 
+  // Level with the boxes beside them, below their labels. Stacked boxes are on
+  // several lines, so the controls are then in the middle of the row.
+  const controlClasses = cx(MULTI_SELECT_CONTROL_CLASSES, !stacked && 'mt-9');
+
   return (
-    <div className={`group ${MULTI_SELECT_RULE_CLASSES}`}>
+    <div
+      className={cx(
+        'group',
+        MULTI_SELECT_RULE_CLASSES,
+        !stacked && 'items-start',
+      )}
+    >
       {isSortable && (
-        <div className={MULTI_SELECT_CONTROL_CLASSES}>
+        <div className={controlClasses}>
           <ArrayFieldDragHandle
             dragControls={dragControls}
             index={index}
@@ -458,10 +468,12 @@ function MultiSelectRow({
           },
         )}
       </div>
-      <div className={MULTI_SELECT_CONTROL_CLASSES}>
+      <div className={controlClasses}>
         <IconButton
           ref={deleteTriggerRef}
           icon={<Trash2 />}
+          // As tall as the inputs that it is beside.
+          size="md"
           aria-label="Remove item"
           lang="en"
           color="destructive"

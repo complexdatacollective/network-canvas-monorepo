@@ -274,7 +274,6 @@ export function NewAttributeTypeStep({
     <div className="flex min-h-0 flex-col gap-2 p-2" data-type-step="">
       <div className="flex items-start gap-2">
         <IconButton
-          size="sm"
           variant="text"
           aria-label="Back to the attributes"
           icon={<ArrowLeft aria-hidden className="rtl:-scale-x-100" />}

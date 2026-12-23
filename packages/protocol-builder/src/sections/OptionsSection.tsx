@@ -19,10 +19,6 @@ import LockedOptions from './LockedOptions.tsx';
 /**
  * The options of a categorical or an ordinal attribute: the one section in
  * which they are listed and edited, whichever editor it is mounted in.
- *
- * It looks the same everywhere, so it is drawn at a fixed surface level: a
- * prompt mounts it inside a section of its own, and a field's settings mount
- * it directly in a popover.
  */
 function OptionsSectionFrame({ children }: Readonly<{ children: ReactNode }>) {
   const intl = useAppIntl();
@@ -30,7 +26,6 @@ function OptionsSectionFrame({ children }: Readonly<{ children: ReactNode }>) {
     <Section
       title={intl.formatMessage(variableValuesMessages.optionsLabel)}
       description={intl.formatMessage(variableValuesMessages.optionsHint)}
-      depth={1}
     >
       {children}
     </Section>

@@ -975,7 +975,6 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
               description={intl.formatMessage(
                 variableValuesMessages.answersHint,
               )}
-              depth={1}
             >
               <VariableBooleanAnswerFields
                 answers={booleanAnswers}
@@ -986,10 +985,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
             </Section>
           )}
           {optionsShape === 'boolean' && !booleanAnswersEditable && (
-            <Section
-              title={intl.formatMessage(messages.heldAnswersLegend)}
-              depth={1}
-            >
+            <Section title={intl.formatMessage(messages.heldAnswersLegend)}>
               <LockedOptions
                 options={heldBooleanAnswers}
                 caption={intl.formatMessage(

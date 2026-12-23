@@ -84,9 +84,8 @@ function drawnSize(
 /**
  * The stage as the protocol holds it: one type chosen out of the two it has.
  *
- * The buttons that make and change a type are ordinary buttons on the page,
- * so they are drawn at the size every other button on the screen is. They
- * shipped a size down, which read as a different class of control.
+ * The buttons that make and change a type are in a section, so they are small,
+ * as every other button in a section is.
  */
 export const Chosen: Story = {
   play: async ({ canvasElement }) => {
@@ -103,10 +102,8 @@ export const Chosen: Story = {
     await expect(standard.height).not.toBe(small.height);
 
     for (const trigger of triggers) {
-      await expect(trigger.getBoundingClientRect().height).toBe(
-        standard.height,
-      );
-      await expect(getComputedStyle(trigger).fontSize).toBe(standard.fontSize);
+      await expect(trigger.getBoundingClientRect().height).toBe(small.height);
+      await expect(getComputedStyle(trigger).fontSize).toBe(small.fontSize);
     }
   },
 };

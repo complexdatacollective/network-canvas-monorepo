@@ -156,7 +156,7 @@ export const EditingGenderIdentityOptions: Story = {
       dialog.getByRole('button', { name: 'Edit option 1' }),
     );
     await expect(
-      await dialog.findByRole('combobox', { name: 'Option 1 kinship words' }),
+      await dialog.findByRole('combobox', { name: 'Kinship words' }),
     ).toHaveValue('feminine');
   },
 };

@@ -284,6 +284,8 @@ function ThresholdRow({
         variant="text"
         disabled={disabled}
         onClick={onRemove}
+        // As tall as the inputs that it is beside.
+        size="md"
         aria-label={`Remove threshold ${index + 1}`}
         lang="en"
       />
@@ -476,6 +478,8 @@ export default function NodeShapeMappingFields({
                 color="destructive"
                 variant="text"
                 disabled
+                // In line with the buttons of the rows below.
+                size="md"
                 aria-label="Below first threshold cannot be removed"
                 lang="en"
               />

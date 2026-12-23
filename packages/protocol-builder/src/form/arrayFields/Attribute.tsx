@@ -504,7 +504,7 @@ export default function Attribute({
     : undefined;
 
   return (
-    <Surface className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-8">
+    <Surface className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-8">
       {/* Fields carry their own bottom margin, so this column just stacks. */}
       <div>
         <UnconnectedField
@@ -548,6 +548,9 @@ export default function Attribute({
       </div>
       <IconButton
         icon={<Trash2 />}
+        // As tall as the attribute picker, and level with it, below its label.
+        size="md"
+        className="mt-9"
         aria-label="Delete attribute"
         lang="en"
         color="destructive"

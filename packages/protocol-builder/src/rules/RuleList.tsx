@@ -239,7 +239,7 @@ function RuleListItem({
               icon={<Pencil />}
               aria-labelledby={`${editActionId} ${textId}`}
               variant="text"
-              size="sm"
+              className="focus:outline-current"
               disabled={interactionDisabled}
               onClick={onEdit}
             />
@@ -247,9 +247,10 @@ function RuleListItem({
               ref={deleteTriggerRef}
               icon={<Trash2 />}
               aria-labelledby={`${deleteActionId} ${textId}`}
-              variant="text"
+              // Filled, and with a ring in the row's text colour: red does
+              // not stand out from the accent row.
               color="destructive"
-              size="sm"
+              className="focus:outline-current"
               disabled={interactionDisabled}
               onClick={onDelete}
             />
@@ -424,7 +425,7 @@ export type RuleListProps = Readonly<{
   disabled?: boolean;
   readOnly?: boolean;
   /**
-   * `'compact'`: each rule is one line on a neutral surface, with small
+   * `'compact'`: each rule is one line, with small
    * edit and delete buttons, and a handle only where there is more than one
    * rule to order. For the rules of logic, inside its settings.
    */

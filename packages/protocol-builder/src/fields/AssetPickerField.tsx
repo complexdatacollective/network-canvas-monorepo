@@ -384,7 +384,6 @@ export default function AssetPickerField({
                   <Button
                     type="button"
                     color="destructive"
-                    size="sm"
                     disabled={locked}
                     onClick={handleRemove}
                   >
@@ -414,7 +413,6 @@ export default function AssetPickerField({
                   <Button
                     type="button"
                     color="destructive"
-                    size="sm"
                     disabled={locked}
                     onClick={handleRemove}
                   >

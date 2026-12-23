@@ -331,7 +331,8 @@ function SortRuleRow({
   return (
     <div className={`group items-start! ${MULTI_SELECT_RULE_CLASSES}`}>
       {isSortable && (
-        <div className="flex grow-0 items-center gap-2 px-5">
+        // Level with the select box, below its label, as the delete button is.
+        <div className="mt-9 flex grow-0 items-center gap-2 px-5">
           <ArrayFieldDragHandle
             dragControls={dragControls}
             index={index}
@@ -359,10 +360,12 @@ function SortRuleRow({
         </div>
         {key !== undefined && <div className={CELL_CLASSES}>{valueCell()}</div>}
       </div>
-      <div className="flex grow-0 items-center gap-2 px-5">
+      <div className="mt-9 flex grow-0 items-center gap-2 px-5">
         <IconButton
           ref={deleteTriggerRef}
           icon={<Trash2 />}
+          // As tall as the inputs that it is beside.
+          size="md"
           aria-label="Delete sort rule"
           lang="en"
           color="destructive"

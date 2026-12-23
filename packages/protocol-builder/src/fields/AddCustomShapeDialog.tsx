@@ -341,7 +341,6 @@ export default function AddCustomShapeDialog({
               </div>
               <Button
                 type="button"
-                size="sm"
                 icon={<ImageUp aria-hidden="true" />}
                 onClick={chooseAnother}
                 disabled={disabled}

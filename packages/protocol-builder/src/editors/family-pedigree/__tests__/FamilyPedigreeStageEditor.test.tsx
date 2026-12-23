@@ -663,7 +663,7 @@ describe('the attribute slots', () => {
     expect(
       within(
         within(editor).getByRole('combobox', {
-          name: 'Option 1 kinship words',
+          name: 'Kinship words',
         }),
       )
         .getAllByRole('option')
@@ -674,7 +674,7 @@ describe('the attribute slots', () => {
       within(editor).getByRole('button', { name: 'Edit option 6' }),
     );
     await harness.user.selectOptions(
-      within(editor).getByRole('combobox', { name: 'Option 6 kinship words' }),
+      within(editor).getByRole('combobox', { name: 'Kinship words' }),
       'unknown',
     );
     // Not locked: the options can be added to.
@@ -1218,9 +1218,9 @@ describe('the gender identity options, which this stage manages', () => {
     await harness.user.click(
       dialog.getByRole('button', { name: 'Edit option 5' }),
     );
-    expect(
-      dialog.getByRole('combobox', { name: 'Option 5 kinship words' }),
-    ).toHaveValue('unknown');
+    expect(dialog.getByRole('combobox', { name: 'Kinship words' })).toHaveValue(
+      'unknown',
+    );
   });
 
   it('saves the words chosen in the dialog to the stage, and the summary follows', async () => {
@@ -1232,7 +1232,7 @@ describe('the gender identity options, which this stage manages', () => {
       dialog.getByRole('button', { name: 'Edit option 3' }),
     );
     await harness.user.selectOptions(
-      dialog.getByRole('combobox', { name: 'Option 3 kinship words' }),
+      dialog.getByRole('combobox', { name: 'Kinship words' }),
       'feminine',
     );
     await harness.user.click(
@@ -1262,9 +1262,9 @@ describe('the gender identity options, which this stage manages', () => {
     await harness.user.click(
       dialog.getByRole('button', { name: 'Create new option' }),
     );
-    expect(
-      dialog.getByRole('combobox', { name: 'Option 6 kinship words' }),
-    ).toHaveValue('neutral');
+    expect(dialog.getByRole('combobox', { name: 'Kinship words' })).toHaveValue(
+      'neutral',
+    );
     await writeInto(
       harness,
       dialog.getByRole('textbox', { name: 'Label' }),
@@ -1552,7 +1552,7 @@ describe('the gender identity options, which this stage manages', () => {
       dialog.getByRole('button', { name: 'Edit option 1' }),
     );
     await harness.user.selectOptions(
-      dialog.getByRole('combobox', { name: 'Option 1 kinship words' }),
+      dialog.getByRole('combobox', { name: 'Kinship words' }),
       'neutral',
     );
     await harness.user.click(dialog.getByRole('button', { name: 'Cancel' }));
@@ -1910,7 +1910,7 @@ describe('the gender identity words', () => {
       dialog.getByRole('button', { name: 'Edit option 2' }),
     );
     await harness.user.selectOptions(
-      dialog.getByRole('combobox', { name: 'Option 2 kinship words' }),
+      dialog.getByRole('combobox', { name: 'Kinship words' }),
       'masculine',
     );
     await harness.user.click(
@@ -2109,7 +2109,7 @@ describe('the gender identity words', () => {
         dialog.getByRole('button', { name: 'Edit option 2' }),
       );
       await harness.user.selectOptions(
-        dialog.getByRole('combobox', { name: 'Option 2 kinship words' }),
+        dialog.getByRole('combobox', { name: 'Kinship words' }),
         'masculine',
       );
       await harness.user.click(

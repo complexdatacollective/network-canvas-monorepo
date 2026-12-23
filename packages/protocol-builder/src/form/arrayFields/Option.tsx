@@ -155,8 +155,8 @@ const parseOptionValue = (value: string) => {
  * options: it reads and writes the one that belongs to the option it is given.
  */
 export type OptionsRowChoice = Readonly<{
-  /** The field's label on one row. `index` is one-based, passed as text. */
-  label(index: string): string;
+  /** The field's label, on every row. */
+  label: string;
   choices: readonly Readonly<{ value: string; label: string }>[];
   chosenFor(option: Partial<OptionValue>): string;
   choose(option: Partial<OptionValue>, choice: string): void;
@@ -293,8 +293,8 @@ function OptionSummary({
   )?.label;
 
   return (
-    // One line, on the compact list's neutral surface: the handle, the
-    // label and the value, and small icon buttons, as a compact rule has.
+    // One line: the handle, the label and the value, and small icon buttons,
+    // as a compact rule has.
     <div className="flex w-full min-w-0 items-center gap-2">
       {isSortable && (
         <ArrayFieldDragHandle
@@ -314,31 +314,24 @@ function OptionSummary({
             render={<span lang={label.lang} dir={label.dir} />}
           />
         ) : (
-          <span className="text-current/70 italic">
+          <span className="italic">
             {intl.formatMessage(messages.untitled)}
           </span>
         )}
-        <span className="text-current/70"> — </span>
-        <span
-          className={cx(
-            'font-monospace',
-            !hasValue && 'text-current/70 italic',
-          )}
-        >
+        <span> — </span>
+        <span className={cx('font-monospace', !hasValue && 'italic')}>
           {hasValue ? String(item.value) : intl.formatMessage(messages.noValue)}
         </span>
       </div>
       {chosenLabel !== undefined && (
-        <div className="max-w-1/2 min-w-0 truncate text-sm text-current/70">
-          {chosenLabel}
-        </div>
+        <div className="max-w-1/2 min-w-0 truncate text-sm">{chosenLabel}</div>
       )}
       <div className="flex shrink-0 items-center gap-1">
         <IconButton
           ref={editTrigger}
           icon={<Pencil />}
           variant="text"
-          size="sm"
+          className="focus:outline-current"
           aria-label={`Edit option ${index + 1}`}
           lang="en"
           disabled={interactionDisabled}
@@ -349,9 +342,10 @@ function OptionSummary({
           icon={<Trash2 />}
           aria-label={`Remove option ${index + 1}`}
           lang="en"
-          variant="text"
+          // Filled, and with a ring in the row's text colour: red does not
+          // stand out from the accent row.
           color="destructive"
-          size="sm"
+          className="focus:outline-current"
           disabled={interactionDisabled}
           onClick={onDelete}
         />
@@ -503,7 +497,7 @@ function OptionEditor({
         {rowChoice !== undefined && (
           <UnconnectedField
             name={`${rowFieldName}.choice`}
-            label={rowChoice.label(String(index + 1))}
+            label={rowChoice.label}
             component={NativeSelectField}
             options={[...rowChoice.choices]}
             value={rowChoice.chosenFor(item)}
@@ -520,7 +514,7 @@ function OptionEditor({
           aria-label="Cancel editing option"
           lang="en"
           variant="text"
-          size="sm"
+          className="focus:outline-current"
           disabled={interactionDisabled}
           onClick={cancelEditing}
         />
@@ -529,7 +523,8 @@ function OptionEditor({
           aria-label="Finish editing option"
           lang="en"
           color="primary"
-          size="sm"
+          // Green is too faint for a ring on the accent row.
+          className="focus:outline-current"
           disabled={interactionDisabled}
           onClick={finishEditing}
         />

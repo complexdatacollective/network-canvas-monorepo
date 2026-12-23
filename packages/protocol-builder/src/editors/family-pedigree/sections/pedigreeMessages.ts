@@ -369,11 +369,11 @@ export const familyPedigreeMessages = defineMessages({
     description:
       'Guidance over the read-only table showing the kinship words each gender identity option takes. Edit options is the label of the button below it, which opens the dialog where the options and their words are edited together. Neutral words are the ones that do not depend on gender. Everyday kinship words is a choice in the Wording section. A family member is shown by their name when they have one, so the words are only used for people without a name.',
   },
-  genderWordsOptionField: {
-    id: 'protocolBuilder.pedigree.genderWordsOptionField',
-    defaultMessage: 'Option {index} kinship words',
+  genderWordsChoiceLabel: {
+    id: 'protocolBuilder.pedigree.genderWordsChoiceLabel',
+    defaultMessage: 'Kinship words',
     description:
-      'Label of the control, on one option’s row in the gender identity options dialog, choosing which kinship words (mother, father, parent) a person with that gender identity takes. index is the option’s position in the list, counting from one, and is passed as text because the researcher reads it as this row’s name.',
+      'Label of the control, beside an option’s label and value in the gender identity options dialog, choosing which kinship words (mother, father, parent) a person with that gender identity takes.',
   },
   genderWordsSummaryOptionHeader: {
     id: 'protocolBuilder.pedigree.genderWordsSummaryOptionHeader',

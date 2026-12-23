@@ -145,7 +145,6 @@ export default function FunctionRuleField({
         {editable && (
           <Button
             type="button"
-            size="sm"
             variant="text"
             onClick={() => setChoosing(true)}
           >

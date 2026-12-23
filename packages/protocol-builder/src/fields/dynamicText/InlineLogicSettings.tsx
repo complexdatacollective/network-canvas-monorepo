@@ -223,7 +223,6 @@ function InlineLogicSettings({
           {/* Inline logic is not a block, and has no tab: it is deleted
               from its settings. */}
           <Button
-            size="sm"
             color="destructive"
             icon={<Trash2 aria-hidden />}
             onClick={() => void remove()}

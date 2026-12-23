@@ -899,7 +899,6 @@ function EntityOption({
                 }}
                 type="button"
                 color="default"
-                size="sm"
                 icon={<Pencil aria-hidden="true" />}
                 className="mt-3"
                 onKeyDown={editKeyDown}

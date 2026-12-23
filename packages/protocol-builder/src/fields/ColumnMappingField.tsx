@@ -690,7 +690,6 @@ function MissingColumnRow({
           {!locked && (
             <Button
               type="button"
-              size="sm"
               variant="text"
               aria-describedby={headingId}
               data-field-focus-target={invalid ? 'invalid' : undefined}

@@ -445,7 +445,6 @@ function HighlightAttributeField({
       {several && chosen !== undefined && (
         <Button
           type="button"
-          size="sm"
           variant="text"
           icon={<X aria-hidden="true" />}
           className="-mt-4 mb-8 h-auto text-start whitespace-normal"
@@ -532,7 +531,6 @@ function HighlightEntryList({
       <Button
         data-highlight-add
         type="button"
-        size="sm"
         icon={<Plus aria-hidden="true" />}
         onClick={() => onChange?.([...ids, createProtocolObjectId()])}
       >
@@ -588,7 +586,6 @@ function HighlightEntryFields({
       <div className="flex justify-end">
         <Button
           type="button"
-          size="sm"
           variant="text"
           icon={<X aria-hidden="true" />}
           data-highlight-remove

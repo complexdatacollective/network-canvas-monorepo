@@ -287,7 +287,6 @@ export default function PersonSymbolsControl({
               type="button"
               variant="link"
               className="text-current"
-              size="sm"
               onClick={() => void write('genderIdentity')}
             >
               {intl.formatMessage(messages.symbolsUpdateGenderIdentity)}

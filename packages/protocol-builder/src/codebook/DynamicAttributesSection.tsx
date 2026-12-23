@@ -294,7 +294,6 @@ export default function DynamicAttributesSection({
                 <Button
                   type="button"
                   variant="text"
-                  size="sm"
                   disabled={disabled}
                   aria-label="Edit the label"
                   onClick={() => open('edit', LABEL_DEFINITION_KEY)}
@@ -312,7 +311,6 @@ export default function DynamicAttributesSection({
                   <Button
                     type="button"
                     variant="text"
-                    size="sm"
                     disabled={disabled}
                     aria-label={`Edit dynamic attribute ${name}`}
                     onClick={() => open('edit', id)}
@@ -322,7 +320,6 @@ export default function DynamicAttributesSection({
                   <Button
                     type="button"
                     variant="text"
-                    size="sm"
                     color="destructive"
                     disabled={disabled}
                     aria-label={`Delete dynamic attribute ${name}`}
@@ -343,7 +340,6 @@ export default function DynamicAttributesSection({
       )}
       <Button
         type="button"
-        size="sm"
         icon={<Plus aria-hidden />}
         disabled={disabled}
         onClick={() => open('create', createDynamicAttributeId())}

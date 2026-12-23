@@ -439,7 +439,6 @@ function FunctionParameterField({
     <Button
       ref={menuButton}
       type="button"
-      size="sm"
       // Spaced from what follows as a field is (`fieldSpacingVariants`).
       className="not-last:mb-8"
       aria-haspopup="listbox"
@@ -576,7 +575,6 @@ function FunctionParameterField({
         {(shape.kind === 'nested' || chosenName !== undefined) && !readOnly ? (
           <Button
             type="button"
-            size="sm"
             onClick={() => {
               onChange(clearedSlot(rootId, data, slotKey));
               onFieldBlur?.();

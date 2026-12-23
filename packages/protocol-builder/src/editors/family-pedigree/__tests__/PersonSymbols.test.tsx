@@ -320,7 +320,7 @@ describe('the pedigree symbols choice', () => {
       dialog.getByRole('button', { name: 'Edit option 1' }),
     );
     await harness.user.selectOptions(
-      dialog.getByRole('combobox', { name: 'Option 1 kinship words' }),
+      dialog.getByRole('combobox', { name: 'Kinship words' }),
       'neutral',
     );
     await harness.user.click(
