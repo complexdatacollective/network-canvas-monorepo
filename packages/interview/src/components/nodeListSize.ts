@@ -1,5 +1,5 @@
 /** The padding of a `NodeList` and the gap between its nodes. */
-const SPACE = 'var(--spacing) * 4';
+const SPACE = 'var(--spacing-base) * 4';
 
 /**
  * The width of a `NodeList` that has room for exactly `perLine` nodes on each

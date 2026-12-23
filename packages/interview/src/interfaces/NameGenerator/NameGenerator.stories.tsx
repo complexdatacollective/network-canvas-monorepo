@@ -410,9 +410,22 @@ export const TwoPanels: Story = {
  */
 export const PanelResizesByWholePeople: Story = {
   args: { ...TwoPanels.args, panelCount: 1, panel1NodeCount: 24 },
+  // Wide enough for the interview's text, and so its spacing, to be larger
+  // than usual.
+  parameters: {
+    viewport: {
+      options: {
+        desktop: {
+          name: 'Desktop',
+          styles: { width: '1920px', height: '1080px' },
+        },
+      },
+    },
+  },
+  globals: { viewport: { value: 'desktop', isRotated: false } },
   render: (args) => <NameGeneratorStoryWrapper {...args} />,
   play: async ({ canvasElement }) => {
-    if (window.matchMedia('(max-aspect-ratio: 3/4)').matches) return;
+    await expect(window.innerWidth).toBe(1920);
     const canvas = within(canvasElement);
     const panel = await canvas.findByTestId(
       'node-panel',

@@ -70,7 +70,7 @@ type UseResizablePanelOptions = {
 };
 
 /** The size of the handle between the panels, along the main axis. */
-const HANDLE_SIZE = 'var(--spacing) * 4';
+const HANDLE_SIZE = 'var(--spacing-base, 0.25rem) * 4';
 
 /** What the second panel and the handle take from the container. */
 const roomKept = (minRemainingSize: string) =>

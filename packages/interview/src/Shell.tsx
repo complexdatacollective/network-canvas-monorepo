@@ -361,12 +361,12 @@ function ActiveInterview({
         : `calc(${sessionControlsWidth}px + var(--spacing) * 8)`,
     '--interview-bottom-row': hideNavigation
       ? '0px'
-      : `calc(${clusterHeight}px + var(--spacing) * 4 + var(--interview-bottom-gap))`,
+      : `calc(${clusterHeight}px + var(--spacing-base) * 4 + var(--interview-bottom-gap))`,
     '--interview-bottom-row-full': hideNavigation
       ? '0px'
       : `${bottomRowHeight}px`,
     '--interview-bottom-gap':
-      'calc(var(--spacing) * 4 + env(safe-area-inset-bottom))',
+      'calc(var(--spacing-base) * 4 + env(safe-area-inset-bottom))',
   };
 
   // The interview's language boundary. Everything the Shell renders (stage,
