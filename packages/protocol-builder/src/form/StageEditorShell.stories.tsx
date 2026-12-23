@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
-import { expect, within } from 'storybook/test';
+import { useState, useSyncExternalStore } from 'react';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { Button } from '@codaco/fresco-ui/Button';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
@@ -14,6 +15,10 @@ import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
 import { ResourceClientProvider } from '../resources/client.tsx';
 import BuilderSection from '../sections/BuilderSection.tsx';
 import InterviewerGuidanceSection from '../sections/interviewer-guidance/InterviewerGuidanceSection.tsx';
+import type {
+  StageEditorActionContext,
+  StageHistoryStore,
+} from '../stage-editor-contract.ts';
 import { StageEditSession } from '../stageEdit.tsx';
 import { createInMemoryHost } from '../testing/host/createInMemoryHost.ts';
 import HostStageTitle from '../testing/HostStageTitle.tsx';
@@ -55,6 +60,30 @@ const renderSubmitButton = ({
   </div>
 );
 
+function HistoryButtons({ history }: Readonly<{ history: StageHistoryStore }>) {
+  const { canUndo, canRedo } = useSyncExternalStore(
+    history.subscribe,
+    history.getSnapshot,
+  );
+  return (
+    <div className="flex justify-end gap-2">
+      <Button aria-disabled={!canUndo} onClick={() => history.undo()}>
+        Undo
+      </Button>
+      <Button aria-disabled={!canRedo} onClick={() => history.redo()}>
+        Redo
+      </Button>
+    </div>
+  );
+}
+
+const renderWithHistory = (context: StageEditorActionContext) => (
+  <>
+    <HistoryButtons history={context.history} />
+    {renderSubmitButton(context)}
+  </>
+);
+
 /**
  * A host with no Redux, no router and no store of its own: it serves the
  * protocol over the package's own contract, renders the editor, and puts its
@@ -63,9 +92,12 @@ const renderSubmitButton = ({
 function StageEditorHost({
   readOnly,
   fields,
+  history = false,
 }: {
   readOnly: boolean;
   fields: SectionDoc;
+  /** Draws Undo and Redo in the action slot, as a host may. */
+  history?: boolean;
 }) {
   const [host] = useState(() => {
     const built = createInMemoryHost({
@@ -95,7 +127,7 @@ function StageEditorHost({
                   // The header slot: above the form element and inside the
                   // form's provider, which is what a title needs.
                   header={renderHostTitle}
-                  actions={renderSubmitButton}
+                  actions={history ? renderWithHistory : renderSubmitButton}
                 >
                   <BuilderSection
                     sectionKey="page-content"
@@ -230,5 +262,53 @@ export const Spectating: Story = {
     await expect(script.textContent).toBe(
       'Read the welcome text aloud before continuing.',
     );
+  },
+};
+
+/**
+ * Undo and Redo over what is not saved yet: the title typed, the optional
+ * section switched on, and the script written in it are a step each, and a
+ * rich text editor shows the text that a step puts back.
+ */
+export const UndoAndRedo: Story = {
+  args: {
+    readOnly: false,
+    history: true,
+    fields: { label: 'Welcome', title: 'Hello', items: [] },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    // The toolbar of the script's editor has an Undo and a Redo of its own.
+    const button = (name: string) => canvas.getByText(name, { exact: true });
+    const title = canvas.getByRole('textbox', { name: 'Page heading' });
+    const guidance = () =>
+      canvas.getByRole('switch', { name: 'Interviewer guidance' });
+    const script = () =>
+      canvas.queryByRole('textbox', { name: 'Interviewer script text' });
+
+    await userEvent.type(title, ' there');
+    await userEvent.click(guidance());
+    const editor = await canvas.findByRole('textbox', {
+      name: 'Interviewer script text',
+    });
+    await userEvent.click(editor);
+    await userEvent.keyboard('Read this');
+    await waitFor(() => expect(editor).toHaveTextContent('Read this'));
+
+    await userEvent.click(button('Undo'));
+    await waitFor(() => expect(script()).not.toHaveTextContent('Read this'));
+    await userEvent.click(button('Undo'));
+    await waitFor(() => expect(script()).toBeNull());
+    await expect(guidance()).not.toBeChecked();
+    await expect(title).toHaveValue('Hello there');
+    await userEvent.click(button('Undo'));
+    await expect(title).toHaveValue('Hello');
+
+    for (let step = 0; step < 3; step += 1) {
+      await userEvent.click(button('Redo'));
+    }
+    await expect(title).toHaveValue('Hello there');
+    await waitFor(() => expect(script()).toHaveTextContent('Read this'));
   },
 };
