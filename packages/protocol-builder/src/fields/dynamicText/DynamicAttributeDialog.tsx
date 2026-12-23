@@ -105,7 +105,7 @@ const dynamicAttributeMessages = defineMessages({
     defaultMessage:
       'Write the value, or insert attributes and logic from the toolbar…',
     description:
-      'Placeholder in the empty editor of a dynamic attribute’s value. The toolbar above the editor has an Attribute button, and an Insert button whose menu contains Logic.',
+      'Placeholder in the empty editor of a dynamic attribute’s value. The toolbar above the editor has an Insert button, whose menu contains Attribute and Logic.',
   },
   nameRequired: {
     id: 'protocolBuilder.dynamicAttributeDialog.nameRequired',

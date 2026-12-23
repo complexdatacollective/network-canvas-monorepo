@@ -7,6 +7,7 @@ import { withMod } from '@codaco/fresco-ui/testing/modKey';
 
 import { REQUIRED } from '../form/requiredField.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
+import { chooseFromInsertMenu } from '../testing/insertMenuStories.ts';
 import { fixtureStageId } from '../testing/protocolFixture.ts';
 import DynamicTextField from './DynamicTextField.tsx';
 
@@ -32,7 +33,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Text that a participant reads, which can show values that the interview fills in: the participant’s answers, the people a question is about, their labels and dynamic attributes, and today’s date. The Attribute button, or typing `{`, opens the list of what the text can show here, grouped by whose it is; a chosen value shows as a pill among the words. Text of several lines can also contain logic blocks: content that is shown only in some cases. Fields reach this through `LocalizedInputField` and `LocalizedRichTextField` with `dynamicValues` set.',
+          'Text that a participant reads, which can show values that the interview fills in: the participant’s answers, the people a question is about, their labels and dynamic attributes, and today’s date. Attribute in the Insert menu, or typing `{`, opens the list of what the text can show here, grouped by whose it is; a chosen value shows as a pill among the words. Text of several lines can also contain logic blocks: content that is shown only in some cases. Fields reach this through `LocalizedInputField` and `LocalizedRichTextField` with `dynamicValues` set.',
       },
     },
   },
@@ -59,7 +60,7 @@ export const InsertingAValue: Story = {
 
     const editor = await canvas.findByRole('textbox', { name: TITLE_LABEL });
     await userEvent.click(editor);
-    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(canvasElement, /^Attribute/);
     const menu = await body.findByRole('dialog', {
       name: 'Insert an attribute',
     });
@@ -92,7 +93,7 @@ export const UndoingAValue: Story = {
 
     const editor = await canvas.findByRole('textbox', { name: TITLE_LABEL });
     await userEvent.click(editor);
-    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(canvasElement, /^Attribute/);
     await userEvent.click(
       await body.findByRole('option', { name: /^Today’s date/ }),
     );
@@ -124,7 +125,7 @@ export const ASpectator: Story = {
     const editor = await canvas.findByRole('textbox', { name: TITLE_LABEL });
     await expect(editor).toHaveAttribute('contenteditable', 'false');
     await expect(
-      canvas.getByRole('button', { name: 'Attribute' }),
+      canvas.getByRole('button', { name: 'Insert' }),
     ).toHaveAttribute('aria-disabled', 'true');
   },
 };

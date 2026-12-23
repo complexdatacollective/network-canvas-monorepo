@@ -22,7 +22,7 @@ const REFUSAL =
  * What the question has to do, in a Dyad Census's own words, under the box.
  */
 const DYAD_CENSUS_GUIDANCE =
-  'Write a yes-or-no question about the two nodes. To show the labels of the two nodes in the question, choose “First node: label” and “Second node: label” from the Attribute menu in the toolbar.';
+  'Write a yes-or-no question about the two nodes. To show the labels of the two nodes in the question, open the Insert menu and choose Attribute, then “First node: label” or “Second node: label”.';
 
 /**
  * One question, as a Dyad Census's row dialog mounts it.

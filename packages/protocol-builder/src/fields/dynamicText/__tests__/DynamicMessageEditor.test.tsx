@@ -335,7 +335,7 @@ describe('the Attribute menu', () => {
     const { user, held } = renderHost({ message: 'Hello ' });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(user, /^Attribute/);
 
     const menu = await screen.findByRole('dialog', {
       name: 'Insert an attribute',
@@ -363,11 +363,11 @@ describe('the Attribute menu of built-in wording', () => {
       contextual: NOTICE,
     });
     await user.click(await screen.findByRole('textbox'));
-    const button = screen.getByRole('button', { name: 'Attribute' });
+    const button = screen.getByRole('button', { name: 'Insert' });
     expect(button).toHaveAccessibleDescription(
-      'This wording is missing something that it requires',
+      'This wording is missing something that it requires.',
     );
-    await user.click(button);
+    await chooseFromInsertMenu(user, /^Attribute/);
 
     const menu = await screen.findByRole('dialog', {
       name: 'Insert an attribute',
@@ -385,7 +385,7 @@ describe('the Attribute menu of built-in wording', () => {
     await waitFor(() => expect(held.current.message).toContain('{count}'));
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Attribute' }),
+        screen.getByRole('button', { name: 'Insert' }),
       ).not.toHaveAccessibleDescription(),
     );
   });
@@ -397,7 +397,7 @@ describe('the Attribute menu of built-in wording', () => {
     });
     await user.click(await screen.findByRole('textbox'));
     expect(
-      screen.getByRole('button', { name: 'Attribute' }),
+      screen.getByRole('button', { name: 'Insert' }),
     ).not.toHaveAccessibleDescription();
   });
 });
@@ -743,27 +743,25 @@ describe('logic in the Insert menu', () => {
   const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
     await screen.findByRole('textbox');
     await user.click(screen.getByRole('button', { name: 'Insert' }));
-    return screen.findByRole('group', { name: 'In the sentence' });
+    return screen.findByRole('menu');
   };
 
-  it('offers Logic in the sentence, and Logic block on a line of its own', async () => {
+  it('offers Logic and Logic block', async () => {
     const { user } = renderHost({ message: 'Intro', multiLine: true });
-    const sentence = await openMenu(user);
+    const menu = await openMenu(user);
     expect(
-      within(sentence).getByRole('menuitem', { name: LOGIC_ITEM }),
+      within(menu).getByRole('menuitem', { name: LOGIC_ITEM }),
     ).toBeInTheDocument();
     expect(
-      within(
-        screen.getByRole('group', { name: 'On a line of its own' }),
-      ).getByRole('menuitem', { name: LOGIC_BLOCK_ITEM }),
+      within(menu).getByRole('menuitem', { name: LOGIC_BLOCK_ITEM }),
     ).toBeInTheDocument();
   });
 
   it('offers Logic but not Logic block in a one-line string', async () => {
     const { user } = renderHost({ message: 'Hello' });
-    const sentence = await openMenu(user);
+    const menu = await openMenu(user);
     expect(
-      within(sentence).getByRole('menuitem', { name: LOGIC_ITEM }),
+      within(menu).getByRole('menuitem', { name: LOGIC_ITEM }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('menuitem', { name: LOGIC_BLOCK_ITEM }),
@@ -801,7 +799,7 @@ describe('undo', () => {
     const { user, held } = renderHost({ message: 'Hello' });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(user, /^Attribute/);
     await user.click(await screen.findByRole('option', { name: /^mood/ }));
     await waitFor(() => expect(held.current.message).toContain(MOOD));
 

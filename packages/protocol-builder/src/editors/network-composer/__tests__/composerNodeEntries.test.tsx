@@ -8,6 +8,7 @@ import {
   attributeField,
   chooseAttributeById,
 } from '../../../testing/attributePicker.ts';
+import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import {
   fixtureTypeId,
   fixtureVariableId,
@@ -433,22 +434,6 @@ describe('the node types a network composer lets the participant add', () => {
   });
 });
 
-/**
- * The button of the insert tools of the text field `caption`: the nearest one
- * around it, since each text field in the dialog has its own.
- */
-const insertToolOf = (caption: HTMLElement, name: string): HTMLElement => {
-  for (
-    let around = caption.parentElement;
-    around !== null;
-    around = around.parentElement
-  ) {
-    const [button] = within(around).queryAllByRole('button', { name });
-    if (button !== undefined) return button;
-  }
-  throw new Error(`No ${name} button around the text field`);
-};
-
 describe('the wording of a node entry’s form', () => {
   // A node entry's form describes a node of the entry's own type, which is
   // not the type of every node on the stage, so its fields' captions can
@@ -498,7 +483,7 @@ describe('the wording of a node entry’s form', () => {
     ).toEqual([]);
 
     await harness.user.click(caption);
-    await harness.user.click(insertToolOf(caption, 'Attribute'));
+    await chooseFromInsertMenu(harness.user, /^Attribute/, caption);
     const menu = await screen.findByRole('dialog', {
       name: 'Insert an attribute',
     });
@@ -552,7 +537,7 @@ describe('the rules of an “If” in a node entry’s form', () => {
     const caption = await dialog.findByRole('textbox', { name: /question/i });
     await harness.opened();
     await harness.user.click(caption);
-    await harness.user.click(insertToolOf(caption, 'Logic'));
+    await chooseFromInsertMenu(harness.user, /^Logic Changes/, caption);
     const settings = await screen.findByRole('dialog', { name: 'Logic' });
     await harness.user.click(
       within(settings).getByRole('button', { name: 'Add new rule' }),

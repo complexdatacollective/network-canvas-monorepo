@@ -12,6 +12,7 @@ import {
 
 import { CodebookEditorHost } from '../../../codebook/__tests__/codebookEditorHost.tsx';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
+import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import { testId, testVariableId } from '../../../testing/testId.ts';
 import { CodebookTextField } from '../CodebookTextField.tsx';
 import type { TextDefinitions } from '../editorEnvironment.ts';
@@ -136,7 +137,7 @@ const renderField = (
 
 const openAttributeMenu = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole('textbox', { name: 'Value' }));
-  await user.click(screen.getByRole('button', { name: 'Attribute' }));
+  await chooseFromInsertMenu(user, /^Attribute/);
   return screen.findByRole('listbox');
 };
 

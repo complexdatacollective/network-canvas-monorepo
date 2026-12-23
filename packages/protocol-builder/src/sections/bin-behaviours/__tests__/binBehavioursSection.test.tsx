@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { binBehaviours, binWording } from '../binBehaviours.tsx';
 
@@ -95,8 +96,10 @@ describe.each(CASES)(
       await harness.user.click(await gateSwitch());
       await showStageWording(harness.user);
       await harness.user.click(await noticeField());
-      await harness.user.click(
-        screen.getByRole('button', { name: 'Attribute' }),
+      await chooseFromInsertMenu(
+        harness.user,
+        /^Attribute/,
+        await noticeField(),
       );
 
       const menu = await screen.findByRole('dialog', {

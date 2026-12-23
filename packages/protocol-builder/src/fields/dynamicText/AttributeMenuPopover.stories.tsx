@@ -2,50 +2,48 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { useAppIntl } from '@codaco/app-i18n/react';
 import RichTextEditorField, {
   type RichTextInsertState,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 
 import type { RichTextContent } from '../../markdown/markdownAdapter.ts';
+import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
+import { attributeInsertItem } from './attributeInsertItem.tsx';
 import {
   ATTRIBUTE_MENU_LABEL,
-  AttributeMenuButton,
-  useAttributeMenuState,
-} from './AttributeMenuButton.tsx';
+  AttributeMenuPopover,
+} from './AttributeMenuPopover.tsx';
 
-/** The button and its popover, with one thing in the list to insert. */
-function GreetingMenu({ insert }: Readonly<{ insert: RichTextInsertState }>) {
-  const state = useAttributeMenuState(insert);
-  return (
-    <AttributeMenuButton insert={insert} state={state}>
-      <button
-        type="button"
-        className="px-2 py-1"
-        onClick={() => {
-          state.setMenuOpen(false);
-          insert.commands.insertContent({ type: 'text', text: 'hello' });
-        }}
-      >
-        Say hello
-      </button>
-    </AttributeMenuButton>
-  );
-}
-
+/** The popover, with one thing in the list to insert. */
 const greetingMenu = (insert: RichTextInsertState) => (
-  <GreetingMenu insert={insert} />
+  <AttributeMenuPopover insert={insert}>
+    <button
+      type="button"
+      className="px-2 py-1"
+      onClick={() =>
+        insert.commands.insertContent({ type: 'text', text: 'hello' })
+      }
+    >
+      Say hello
+    </button>
+  </AttributeMenuPopover>
 );
 
 function Editor() {
+  const intl = useAppIntl();
   const [value, setValue] = useState<RichTextContent | undefined>(undefined);
   return (
     <div className="w-[560px]">
       <RichTextEditorField
-        id="attribute-menu-button"
-        name="attribute-menu-button"
+        id="attribute-menu-popover"
+        name="attribute-menu-popover"
         aria-label="Prompt"
         singleLine
-        insertTools={{ render: greetingMenu }}
+        insertTools={{
+          items: (insert) => [attributeInsertItem(intl, insert)],
+          list: greetingMenu,
+        }}
         changeMode="input"
         value={value}
         onChange={setValue}
@@ -55,14 +53,14 @@ function Editor() {
 }
 
 const meta = {
-  title: 'Protocol Builder/Fields/Dynamic text/Attribute menu button',
+  title: 'Protocol Builder/Fields/Dynamic text/Attribute menu popover',
   component: Editor,
   parameters: {
     layout: 'centered',
     docs: {
       description: {
         component:
-          'The Attribute button of a text editor’s toolbar and the popover that it opens, with whatever list it is given inside: from the button, or where `{` is typed. The Attribute menu uses it. Closed, it hands the caret back to where it was in the text.',
+          'The popover that the Attribute item of a text editor’s Insert menu opens, with whatever list it is given inside: under the Insert button, or where `{` is typed. The Attribute menu uses it. Closed, it hands the caret back to where it was in the text.',
       },
     },
   },
@@ -72,8 +70,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Opened from the button, and what is chosen goes in at the caret. */
-export const FromTheButton: Story = {
+/** Opened from the Insert menu, and what is chosen goes in at the caret. */
+export const FromTheInsertMenu: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
@@ -81,17 +79,11 @@ export const FromTheButton: Story = {
     await userEvent.click(editor);
     await userEvent.keyboard('Say ');
 
-    const button = canvas.getByRole('button', { name: 'Attribute' });
-    await userEvent.click(button);
+    await chooseFromInsertMenu(canvasElement, /^Attribute/);
     const menu = within(
       await body.findByRole('dialog', { name: ATTRIBUTE_MENU_LABEL }),
     );
-    // The button is the menu's trigger: filled as the other menu buttons of
-    // the toolbar are while their menus are open.
-    await expect(button).toHaveAttribute('aria-expanded', 'true');
-    await expect(button).toHaveAttribute('data-popup-open');
     await userEvent.click(menu.getByRole('button', { name: 'Say hello' }));
-    await waitFor(() => expect(button).not.toHaveAttribute('data-popup-open'));
 
     await waitFor(() => expect(editor).toHaveTextContent(/^Say hello$/));
     await waitFor(() => expect(editor).toHaveFocus());
