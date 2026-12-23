@@ -73,6 +73,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -167,6 +168,7 @@ import {
   useFollowCaret,
 } from './richText/followCaret';
 import { GapCaret } from './richText/gapCaret';
+import { useInlineSelected } from './richText/inlineFocus';
 import {
   createInlineValueNode,
   INLINE_VALUE_NODE,
@@ -494,6 +496,7 @@ export type {
 } from './richText/insertTools';
 export { RichTextVersionField } from './richText/versionsNode';
 export { VERSIONS_NODE };
+export { useInlineSettingsOpen } from './richText/inlineFocus';
 export {
   InlineLogicPillMark,
   inlineLogicPillLookClasses,
@@ -1448,11 +1451,14 @@ function createCustomExtensions({
 }
 
 // The text is a contenteditable element rather than an input, which the
-// shared ring (`interactiveStateVariants`) looks for, so the field's own text
-// is named here. Only its own: the editors of its versions draw a ring of
-// their own, and the toolbar's buttons have theirs.
+// shared ring (`interactiveStateVariants`) looks for. The field has the same
+// ring for as long as the researcher is working in it (`data-working`): in
+// its text, in its toolbar, or in what either has opened over the page. While
+// that is in one of its blocks, or on a value or inline logic that is
+// selected, that has the ring in place of the field (`data-focused-part`), so
+// that only one of them has it at a time.
 const editorContainerOwnVariants = cva({
-  base: 'has-[>div>.tiptap:focus-visible]:focus-styles flex h-auto w-full min-w-0 outline-(--focus-color,currentColor)',
+  base: 'data-working:not-data-focused-part:focus-styles flex h-auto w-full min-w-0 outline-(--focus-color,currentColor)',
   variants: {
     singleLine: {
       // The tools stand at the end of the line, or under it where the field
@@ -2321,6 +2327,18 @@ export default function RichTextEditorField({
     offersFieldBlocks || offersLogicBlocks || holdsAssetBlocks;
   // What the pointer is over, read by the frames and by the blocks' views.
   const [blockFrames] = useState(createBlockFrameStore);
+  // A block's settings can open a dialog, which takes focus out of the field
+  // while the researcher is still working in the block.
+  const blockSettingsOpen = useSyncExternalStore(
+    blockFrames.subscribe,
+    () => blockFrames.openSettings() !== null,
+    () => false,
+  );
+  const blockFocused = useSyncExternalStore(
+    blockFrames.subscribe,
+    () => blockFrames.framed() !== null,
+    () => false,
+  );
   // What a field or logic block's view is told of the field around it.
   const fieldBlocksField = useMemo(
     () => ({
@@ -2856,6 +2874,15 @@ export default function RichTextEditorField({
       setFieldBlocksWriting(editor, isActive);
     }
   }, [editor, offersFieldBlocks, isActive]);
+
+  const working = !isDisabled && (isActive || blockSettingsOpen);
+  const inlineSelected = useInlineSelected(editor);
+  const focusedPart =
+    isActive && !isDisabled && inlineSelected
+      ? 'inline'
+      : !isDisabled && blockFocused
+        ? 'block'
+        : undefined;
 
   const target =
     versionEditor !== null && !versionEditor.isDestroyed
@@ -3866,6 +3893,8 @@ export default function RichTextEditorField({
       data-rich-text-field=""
       {...{ [RICH_TEXT_CARET_LIST]: listAtCaret || undefined }}
       data-block-frames-host={showsBlockFrames || undefined}
+      data-working={working || undefined}
+      data-focused-part={focusedPart}
       onFocus={(event) => {
         activeOnFocus();
         setIsFocused(true);

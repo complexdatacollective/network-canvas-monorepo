@@ -42,6 +42,7 @@ import {
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { distinctReadings } from '@codaco/shared-consts';
 
+import { useFocusWithin } from '../../../hooks/useFocusWithin';
 import {
   isPresentationalText,
   type PresentationalText,
@@ -61,6 +62,7 @@ import type { RichTextEmojiMenuItem } from './EmojiMenuList';
 import { EmojiMenuPopover } from './EmojiMenuPopover';
 import { contentInSchema, readableContent } from './fitToSchema';
 import { type CaretAt, placeOverCaret, useFollowCaret } from './followCaret';
+import { useInlineSelected } from './inlineFocus';
 import {
   placedInlineValue,
   redrawWithInlineValues,
@@ -170,7 +172,10 @@ export type RichTextVersionsActivate = (
  * field (`RichTextVersionField`).
  */
 export type RichTextVersionsOptions = Readonly<{
-  /** Opens the element's settings. */
+  /**
+   * Opens the element's settings, in which `useInlineSettingsOpen` keeps the
+   * focus ring on the element.
+   */
   onActivate: RichTextVersionsActivate;
 }>;
 
@@ -1092,6 +1097,10 @@ export function RichTextVersionField({
   });
   const version = attributes?.versions.find(({ key }) => key === versionKey);
   const [own, setOwn] = useState<Editor | null>(null);
+  // The Show field has the focus ring as the field does (see
+  // `editorContainerOwnVariants`).
+  const { focusWithin, onFocus, onBlur } = useFocusWithin();
+  const inlineSelected = useInlineSelected(own);
   const [openList, setOpenList] = useState<ShowFieldList | null>(null);
   const openedAt = openList?.at ?? null;
   const {
@@ -1380,7 +1389,13 @@ export function RichTextVersionField({
       <div
         className={support.containerClassName}
         data-version-field={versionKey}
+        data-working={(editable && focusWithin) || undefined}
+        data-focused-part={
+          editable && focusWithin && inlineSelected ? 'inline' : undefined
+        }
+        onFocus={onFocus}
         onBlur={(event) => {
+          onBlur(event);
           if (
             event.currentTarget.contains(event.relatedTarget as Node | null)
           ) {

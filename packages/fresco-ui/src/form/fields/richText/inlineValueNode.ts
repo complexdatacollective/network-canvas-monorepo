@@ -105,8 +105,9 @@ export type RichTextInlineValues = Readonly<{
   version: string;
   /**
    * A click on a value, or Enter while it is selected: for a value that opens
-   * settings of its own. `element` is the value as drawn, for anchoring;
-   * `handle` changes its data.
+   * settings of its own. `element` is the value as drawn, for anchoring and
+   * for `useInlineSettingsOpen`, which keeps the focus ring on it; `handle`
+   * changes its data.
    */
   onActivate?: (
     id: string,
@@ -140,7 +141,7 @@ const DATA_ATTRIBUTE = 'data-inline-value-data';
 // consumer draws it as. It stays inside the value's margin (no offset, as
 // wide as the margin), so it never covers the characters on either side.
 const FRAME_CLASSES =
-  'mx-0.5 inline cursor-pointer rounded-full outline-offset-0 data-selected:outline-2 data-selected:outline-primary';
+  'mx-0.5 inline cursor-pointer rounded-full outline-offset-0 outline-(--focus-color,currentColor) in-data-[focused-part=inline]:data-selected:outline-2 data-settings-open:outline-2';
 
 const idOf = (node: ProseMirrorNode): string =>
   typeof node.attrs.id === 'string' ? node.attrs.id : '';
