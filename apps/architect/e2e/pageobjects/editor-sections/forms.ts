@@ -93,7 +93,7 @@ async function selectFieldBlock(block: Locator): Promise<void> {
  * so the field is selected instead: a new field goes in after the selected
  * field.
  */
-async function focusFormEndForField(section: Locator): Promise<void> {
+export async function focusFormEndForField(section: Locator): Promise<void> {
   if (await endsWithField(section)) {
     await selectFieldBlock(fieldBlocks(section).last());
   } else {

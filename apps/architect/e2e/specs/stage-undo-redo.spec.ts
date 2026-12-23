@@ -3,7 +3,16 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
+import {
+  addFormField,
+  fieldBlock,
+  fieldBlocks,
+  fieldSettings,
+  focusFormEndForField,
+  formEditor,
+} from '../pageobjects/editor-sections/forms.js';
 import { addSociogramPrompt } from '../pageobjects/editor-sections/sociogram-prompts.js';
+import { chooseFromInsertMenu } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { Timeline } from '../pageobjects/timeline.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
@@ -166,4 +175,104 @@ test('a stage taken back to how it was opened is left without a question', async
   await page.waitForURL(/\/protocol$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await readProtocolJson(page)).toEqual(before);
+});
+
+test('a form field put in and left with no attribute is no change to undo', async ({
+  architectPage: page,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  await seed(protocol, { name: 'Stage Undo Field', assets });
+  await gotoProtocol(page);
+  await new Timeline(page).openStage('Ego Form');
+
+  const editor = new StageEditor(page);
+  const toolbar = new Toolbar(page);
+  const form = editor.section('Form Configuration');
+  const fields = fieldBlocks(form);
+  await expect(fields.first()).toBeVisible();
+  const before = await fields.count();
+
+  await focusFormEndForField(form);
+  await chooseFromInsertMenu(formEditor(form), /^Form Field/);
+  await expect(
+    page.getByRole('combobox', { name: 'Find or create an attribute' }),
+  ).toBeVisible();
+  await expect(fields).toHaveCount(before + 1);
+  // The list of attributes, and then the settings under it.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(fieldSettings(form)).toHaveCount(0);
+  await expect(fields).toHaveCount(before);
+  await expect(toolbar.button('undo')).toHaveCount(0);
+  await expect(toolbar.button('finished-editing')).toHaveCount(0);
+
+  // Undo pressed while its settings are open takes the field out as well.
+  await focusFormEndForField(form);
+  await chooseFromInsertMenu(formEditor(form), /^Form Field/);
+  await expect(fields).toHaveCount(before + 1);
+  // The list of attributes can cover the toolbar.
+  const list = page.getByRole('combobox', {
+    name: 'Find or create an attribute',
+  });
+  await expect(list).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  await expect(fieldSettings(form)).toBeVisible();
+  await toolbar.undo();
+  await expect(fields).toHaveCount(before);
+  await expect(toolbar.button('finished-editing')).toHaveCount(0);
+
+  // With an attribute, the field and the attribute are one step, and its
+  // question, which the stage keeps outside the text of the form, another.
+  await addFormField(form, {
+    variableName: 'undo_attribute',
+    promptText: 'Asked and taken back',
+  });
+  await expect(fields).toHaveCount(before + 1);
+  await toolbar.undo();
+  await expect(fieldBlock(form, 'Asked and taken back')).toHaveCount(0);
+  await expect(fields).toHaveCount(before + 1);
+  await toolbar.undo();
+  await expect(fields).toHaveCount(before);
+  await expect(toolbar.button('undo')).toHaveAttribute('aria-disabled', 'true');
+  await expect(toolbar.button('finished-editing')).toHaveCount(0);
+
+  await toolbar.redo();
+  await toolbar.redo();
+  await expect(toolbar.button('redo')).toHaveAttribute('aria-disabled', 'true');
+  await expect(fieldBlock(form, 'Asked and taken back')).toHaveCount(1);
+  await editor.save();
+  await expect
+    .poll(async () =>
+      Object.values(
+        (await readProtocolJson(page)).codebook.ego?.variables ?? {},
+      ).map((variable) => variable.name),
+    )
+    .toContain('undo_attribute');
+});
+
+test('logic put into a text and left with no rules is no change to undo', async ({
+  architectPage: page,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  await seed(protocol, { name: 'Stage Undo Logic', assets });
+  await gotoProtocol(page);
+  await new Timeline(page).openStage('Information');
+
+  const editor = new StageEditor(page);
+  const toolbar = new Toolbar(page);
+  const text = editor.richText();
+  const original = await text.innerText();
+  await text.locator('p').first().click();
+  await chooseFromInsertMenu(editor.field('content'), /^Logic Change/);
+  const settings = page.getByRole('dialog', { name: 'Logic', exact: true });
+  await expect(settings).toBeVisible();
+  await expect(text.locator('[data-versions-pill]')).not.toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await expect.poll(() => text.innerText()).toBe(original);
+  await expect(toolbar.button('undo')).toHaveCount(0);
+  await expect(toolbar.button('finished-editing')).toHaveCount(0);
 });
