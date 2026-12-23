@@ -66,6 +66,7 @@ export function EmojiMenuList({
       inline
       open
       autoHighlight="always"
+      keepHighlight
       {...(limit !== undefined && { limit })}
       itemToStringValue={(item: RichTextEmojiMenuItem) =>
         [item.label, item.description].filter(Boolean).join(' ')

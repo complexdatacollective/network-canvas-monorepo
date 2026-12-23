@@ -1016,6 +1016,7 @@ function ValueList({ onPick }: { onPick: (value: OfferedValue) => void }) {
       inline
       open
       autoHighlight="always"
+      keepHighlight
       itemToStringValue={(item: OfferedValue) => item.label}
     >
       <div className="flex w-72 flex-col gap-2">

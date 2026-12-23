@@ -299,6 +299,14 @@ const HIGHLIGHT_FIRST_ON_OPEN = { autoHighlight: 'always' } as unknown as {
   autoHighlight: boolean;
 };
 
+/**
+ * Keeps the last row highlighted while the pointer is between rows, over a
+ * heading, or outside the list. By default Base UI clears the highlight there,
+ * and `autoHighlight` then moves it back to the first row. `Combobox.Root`
+ * hands this on as well, but its types leave it out.
+ */
+const KEEP_HIGHLIGHT_BETWEEN_ROWS = { keepHighlight: true };
+
 const ITEM_CLASSES = cx(
   dropdownItemVariants(),
   'items-start gap-2 py-1.5',
@@ -1150,6 +1158,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         // Drawn in place (a menu), the first row is highlighted as the list
         // opens, so Enter chooses it at once (design §21.2).
         {...(inline ? HIGHLIGHT_FIRST_ON_OPEN : { autoHighlight: true })}
+        {...KEEP_HIGHLIGHT_BETWEEN_ROWS}
         filter={null}
       >
         {inline ? (

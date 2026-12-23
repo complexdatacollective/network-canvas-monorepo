@@ -59,6 +59,14 @@ export const FromTheToolbar: Story = {
       menu.getByRole('option', { name: /Create dynamic attribute/ }),
     ).toBeVisible();
 
+    // The highlight stays on a row while the pointer is over a heading.
+    const initials = menu.getByRole('option', { name: /^Initials/ });
+    await userEvent.hover(initials);
+    await waitFor(() => expect(initials).toHaveAttribute('data-highlighted'));
+    await userEvent.hover(menu.getByText('Participant'));
+    await awaitPassiveEffects();
+    await expect(initials).toHaveAttribute('data-highlighted');
+
     await userEvent.click(menu.getByRole('option', { name: /^ego_name/ }));
     await waitFor(async () => {
       await expect(
