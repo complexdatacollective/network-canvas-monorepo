@@ -121,7 +121,7 @@ catalog:
   # ICU/localisation linting, run under oxlint's jsPlugins (descriptor
   # hygiene, ICU validity, call-site placeholder checking).
   eslint-plugin-formatjs: ^8.1.2
-  es-toolkit: ^1.52.0
+  es-toolkit: ^1.53.1
   fuse.js: ^7.5.0
   # The FormatJS runtime react-intl already pins; the interview formats
   # protocol-authored ICU messages with it directly, in their source locale.

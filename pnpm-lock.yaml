@@ -190,8 +190,8 @@ catalogs:
       specifier: ^6.0.0
       version: 6.0.0
     es-toolkit:
-      specifier: ^1.52.0
-      version: 1.52.0
+      specifier: ^1.53.1
+      version: 1.54.0
     eslint-plugin-formatjs:
       specifier: ^8.1.2
       version: 8.1.2
@@ -468,7 +468,7 @@ importers:
         version: 4.1.6
       es-toolkit:
         specifier: 'catalog:'
-        version: 1.52.0
+        version: 1.54.0
       fuse.js:
         specifier: 'catalog:'
         version: 7.5.0
@@ -1213,7 +1213,7 @@ importers:
         version: 4.1.6
       es-toolkit:
         specifier: 'catalog:'
-        version: 1.52.0
+        version: 1.54.0
       fresco-schema-8:
         specifier: file:./schema-8
         version: file:apps/fresco/schema-8(fa63300b4c5b625cf321eafc80aef2a8)
@@ -2396,7 +2396,7 @@ importers:
         version: 1.0.0-beta.12(typescript@7.1.2)
       es-toolkit:
         specifier: 'catalog:'
-        version: 1.52.0
+        version: 1.54.0
       fuse.js:
         specifier: 'catalog:'
         version: 7.5.0
@@ -2635,7 +2635,7 @@ importers:
         version: 3.0.0
       es-toolkit:
         specifier: 'catalog:'
-        version: 1.52.0
+        version: 1.54.0
       html-to-image:
         specifier: ^1.11.13
         version: 1.11.13
@@ -2840,7 +2840,7 @@ importers:
         version: 0.9.12
       es-toolkit:
         specifier: 'catalog:'
-        version: 1.52.0
+        version: 1.54.0
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
@@ -2889,7 +2889,7 @@ importers:
         version: link:../shared-consts
       es-toolkit:
         specifier: 'catalog:'
-        version: 1.52.0
+        version: 1.54.0
     devDependencies:
       '@codaco/tsconfig':
         specifier: workspace:^
@@ -2935,7 +2935,7 @@ importers:
         version: 4.1.6
       es-toolkit:
         specifier: 'catalog:'
-        version: 1.52.0
+        version: 1.54.0
       intl-messageformat:
         specifier: 'catalog:'
         version: 12.1.4
@@ -3108,7 +3108,7 @@ importers:
         version: 10.6.0
       es-toolkit:
         specifier: 'catalog:'
-        version: 1.52.0
+        version: 1.54.0
       uuid:
         specifier: 'catalog:'
         version: 14.0.3
@@ -11380,6 +11380,9 @@ packages:
   es-toolkit@1.52.0:
     resolution: {integrity: sha512-XTNEJQh1tY1ZJVcf6ayP/2n4ZPyaHlW2FWs7xvw5ddPuhUVjLD3olQVQS7kf58JbAB48iL0uL/jerTrjtV3lDA==}
 
+  es-toolkit@1.54.0:
+    resolution: {integrity: sha512-FJGi3boRWj37yPXkjLxSJnz0NZoDrBZbmWFz1EBu4bi57oeiOubUrucPwm4TEF4z5G4RIfD28utqMrXa/evTNQ==}
+
   es6-error@4.1.1:
     resolution: {integrity: sha512-Um/+FxMr9CISWh0bi5Zv0iOD+4cFh5qLeks1qhAopKVAJw3drgKbKySikp7wGhDL0HPeaja0P5ULZrxLkniUVg==}
 
@@ -18959,7 +18962,7 @@ snapshots:
       clsx: 2.1.1
       comlink: 4.4.2
       cva: 1.0.0-beta.12(typescript@7.1.2)
-      es-toolkit: 1.52.0
+      es-toolkit: 1.54.0
       fuse.js: 7.5.0
       immer: 11.2.9
       lucide-react: 1.61.0(@types/react@19.3.0)(react@19.3.1)
@@ -19005,7 +19008,7 @@ snapshots:
       concaveman: 2.0.0
       csvtojson: 2.0.14
       d3-force: 3.0.0
-      es-toolkit: 1.52.0
+      es-toolkit: 1.54.0
       html-to-image: 1.11.13
       immer: 11.2.9
       lucide-react: 1.61.0(@types/react@19.3.0)(react@19.3.1)
@@ -19065,7 +19068,7 @@ snapshots:
       '@codaco/shared-consts': 6.2.0
       '@xmldom/xmldom': 0.9.12
       effect: 4.1.6
-      es-toolkit: 1.52.0
+      es-toolkit: 1.54.0
       fflate: 0.8.3
       ohash: 2.0.12
       sanitize-filename: 1.6.4
@@ -19083,7 +19086,7 @@ snapshots:
     dependencies:
       '@codaco/protocol-validation': 15.0.0(@codaco/app-i18n@0.3.0(@types/react@19.3.0)(esbuild@0.28.2)(react@19.3.1)(rolldown@1.5.1)(rollup@4.62.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.106.1)(sass@1.106.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.105.2(@swc/core@1.16.13(@swc/helpers@0.5.23))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.31)(uglify-js@3.19.3)))
       '@codaco/shared-consts': 6.2.0
-      es-toolkit: 1.52.0
+      es-toolkit: 1.54.0
     transitivePeerDependencies:
       - '@codaco/app-i18n'
 
@@ -19093,7 +19096,7 @@ snapshots:
       '@codaco/protocol-validation': 15.0.0(@codaco/app-i18n@0.3.0(@types/react@19.3.0)(esbuild@0.28.2)(react@19.3.1)(rolldown@1.5.1)(rollup@4.62.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.106.1)(sass@1.106.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.105.2(@swc/core@1.16.13(@swc/helpers@0.5.23))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.31)(uglify-js@3.19.3)))
       '@codaco/shared-consts': 6.2.0
       '@faker-js/faker': 10.6.0
-      es-toolkit: 1.52.0
+      es-toolkit: 1.54.0
       uuid: 14.0.3
     optionalDependencies:
       '@codaco/app-i18n': 0.3.0(@types/react@19.3.0)(esbuild@0.28.2)(react@19.3.1)(rolldown@1.5.1)(rollup@4.62.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.106.1)(sass@1.106.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.105.2(@swc/core@1.16.13(@swc/helpers@0.5.23))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.31)(uglify-js@3.19.3))
@@ -25617,6 +25620,8 @@ snapshots:
       is-symbol: 1.1.1
 
   es-toolkit@1.52.0: {}
+
+  es-toolkit@1.54.0: {}
 
   es6-error@4.1.1: {}
 
