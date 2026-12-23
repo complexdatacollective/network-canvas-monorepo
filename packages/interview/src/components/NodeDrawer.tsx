@@ -84,7 +84,13 @@ const DROP_ZONE_ID = 'node-drawer';
 
 // Where the drawer waits off screen, below its place in the bottom row: past
 // the bottom edge even from the row above the navigation on a narrow screen.
-const OFF_SCREEN = '15rem';
+// It is 15rem, but in pixels: Motion measures where the surface inside is while
+// it comes in, and can leave out a distance in pixels but not one in rem, which
+// it would take for a change of the surface's place and animate as well.
+const offScreen = () =>
+  15 *
+  (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) ||
+    16);
 // The drawer's background is `--drawer-bg`, which is what changes gradually
 // (`styles.css` registers it as a colour), so that the swatches in its button
 // and the fades at the ends of its row always have the colour that it has.
@@ -505,6 +511,7 @@ function DrawerSurface({
 }: DrawerSurfaceProps) {
   const reduceMotion = usePrefersReducedMotion();
   const morph = morphTransition(reduceMotion);
+  const [offScreenY] = useState(offScreen);
   // A drawer whose stage has gone is already invisible, and must not take up
   // room in the row while the next stage's drawer comes in.
   const isInRow = useIsPresent();
@@ -615,8 +622,8 @@ function DrawerSurface({
     >
       <div aria-hidden className="max-w-full" style={wanted} />
       <motion.div
-        initial={{ y: OFF_SCREEN }}
-        animate={{ y: isShown ? '0rem' : OFF_SCREEN }}
+        initial={{ y: offScreenY }}
+        animate={{ y: isShown ? 0 : offScreenY }}
         transition={
           collapsesFirst
             ? morphTransition(reduceMotion, springs.heavy.visualDuration)

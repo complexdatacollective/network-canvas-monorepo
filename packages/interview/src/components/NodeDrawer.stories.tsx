@@ -15,6 +15,7 @@ import {
 import { testTypeId, testVariableId } from '../__tests__/testIds';
 import { ContractProvider } from '../contract/context';
 import { StandaloneStageChrome } from '../storybook-support/StandaloneStageChrome';
+import WithMotion from '../storybook-support/WithMotion';
 import NodeDrawer from './NodeDrawer';
 
 const NAME = testVariableId('name');
@@ -388,6 +389,83 @@ export const EmptyOpenedByADrag: Story = {
         canvasElement.querySelector('[data-zone-id="node-drawer"]'),
       ).toHaveAttribute('data-drop-target-over', 'true'),
     );
+  },
+};
+
+// Longer than the drawer takes to reach its place.
+const REDRAWN_FRAMES = 40;
+
+/**
+ * The drawer, given its people again in each of its first frames, as a stage
+ * may while it is first shown.
+ */
+function RedrawnDrawer({ types, ...args }: NodeDrawerStoryArgs) {
+  const [frame, setFrame] = useState(0);
+  useEffect(() => {
+    if (frame === REDRAWN_FRAMES) return undefined;
+    const request = requestAnimationFrame(() => setFrame(frame + 1));
+    return () => cancelAnimationFrame(request);
+  }, [frame]);
+  return (
+    <NodeDrawerStory
+      {...args}
+      types={frame % 2 === 0 ? types : types.toReversed()}
+    />
+  );
+}
+
+/**
+ * The drawer comes up from below the screen to its place in one movement, also
+ * when it is drawn again on its way.
+ */
+export const ComesOnScreen: Story = {
+  args: { initiallyExpanded: true },
+  render: function ComesOnScreenStory(args) {
+    const [isShown, setIsShown] = useState(false);
+    return (
+      <WithMotion>
+        <button type="button" onClick={() => setIsShown(true)}>
+          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- a story control, not interview copy */}
+          {'Show the drawer'}
+        </button>
+        {isShown && <RedrawnDrawer {...args} />}
+      </WithMotion>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    within(canvasElement)
+      .getByRole('button', { name: 'Show the drawer' })
+      .click();
+
+    // How far the drawer is below its place, in each frame until it opens.
+    const distances: number[] = [];
+    await waitFor(
+      async () => {
+        await new Promise(requestAnimationFrame);
+        const place = canvasElement.querySelector(
+          '[data-zone-id="node-drawer"]',
+        );
+        // The collapsed drawer is as tall as its contents.
+        const contents = place?.querySelector('button [data-drawer-contents]');
+        if (place && contents) {
+          distances.push(
+            contents.getBoundingClientRect().bottom -
+              place.getBoundingClientRect().bottom,
+          );
+        }
+        expect(
+          within(canvasElement).queryByRole('button', { name: /collapse/i }),
+        ).not.toBeNull();
+      },
+      { interval: 0, timeout: 5000 },
+    );
+
+    const rem = Number.parseFloat(
+      getComputedStyle(document.documentElement).fontSize,
+    );
+    await expect(Math.max(...distances)).toBeGreaterThan(rem);
+    await expect(Math.max(...distances)).toBeLessThanOrEqual(15 * rem + 1);
   },
 };
 
