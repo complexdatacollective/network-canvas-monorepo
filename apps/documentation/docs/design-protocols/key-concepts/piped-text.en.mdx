@@ -69,7 +69,7 @@ The list has a group for each entity that the string refers to, in this order:
 - **Edge**: the edge that a Per Alter Edge Form asks about.
 - **Participant**.
 
-Each of these groups lists the entity's **Attributes**, then its **Dynamic attributes**, and then the **Functions** that apply to it, such as **Node number**. A node's **label** is the first of its dynamic attributes. Each group of dynamic attributes ends with **Create dynamic attribute**, which creates a dynamic attribute on that entity's type and inserts it (see [Creating a dynamic attribute](#creating-a-dynamic-attribute)). After the entities comes the **Interview** group. Its **Attributes** are the interview attributes, and its **Functions** are the functions that are about no entity in particular: **Number of nodes** and **Today’s date**.
+Each of these groups lists the entity's **Attributes**, then its **Dynamic attributes**, and then the **Functions** that apply to it, such as **Node number**. A node's **label** is the first of its dynamic attributes. Each function has a description beneath it that says what it does, and a dynamic attribute has the description that you wrote for it, if it has one. Each group of dynamic attributes ends with **Create dynamic attribute**, which creates a dynamic attribute on that entity's type and inserts it (see [Creating a dynamic attribute](#creating-a-dynamic-attribute)). After the entities comes the **Interview** group. Its **Attributes** are the interview attributes, and its **Functions** are the functions that are about no entity in particular: **Number of nodes** and **Today’s date**.
 
 In the [wording supplied by Network Canvas](/en/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies), the list starts with a **Contextual attributes** group, which lists the string's own [contextual attributes](#contextual-attributes), such as **Node type** and **Minimum number of nodes**.
 
@@ -155,7 +155,9 @@ The list of functions belongs to the [schema version](/en/get-started/protocol-s
 
 A dynamic attribute is a value, defined in the codebook, of a node type, an edge type or the participant, such as a nickname or a short phrase. It is worked out for each node, edge or participant, and worked out again when the answers, edges or network that it reads change. It can be shown wherever an attribute can be shown, in any stage of the protocol.
 
-A dynamic attribute has a name, which its pill shows, and a value: one line of text that can contain words, emoji, bold and italic text, attributes and other dynamic attributes of the same entity, functions, and [inline logic](#inline-logic). Every node type has a dynamic attribute called **label** (see [Node labels](#node-labels)).
+A dynamic attribute has a name, which its pill shows, an optional description, and a value: one line of text that can contain words, emoji, bold and italic text, attributes and other dynamic attributes of the same entity, functions, and [inline logic](#inline-logic). Every node type has a dynamic attribute called **label** (see [Node labels](#node-labels)).
+
+The description explains to anyone who edits the protocol what the dynamic attribute shows. It is shown under the dynamic attribute's pill in the codebook, in the **Attribute** list and on the protocol's **Summary** tab. It is not shown under a pill within a line of text, and participants never see it.
 
 Use a dynamic attribute for a value that stands on its own, such as a name or a short phrase. If the wording of a sentence depends on an answer, add logic to the sentence instead. A word such as "his", "her" or "their" belongs to the grammar of the sentence around it, and other languages may need to change other words of the sentence too.
 
@@ -170,8 +172,9 @@ To create a dynamic attribute while you write a translatable string:
 1. Place the cursor where the value should appear.
 2. Click **Attribute**, or type `{`, and choose **Create dynamic attribute** in the group of the entity that the new dynamic attribute will belong to. The line beneath **Create dynamic attribute** says where the dynamic attribute is added, such as **The new dynamic attribute is added to the Person node type.**
 3. In the **Create a dynamic attribute** dialog, write its **Name**.
-4. Write its **Value**, using the toolbar to insert attributes, functions and logic.
-5. Choose **Create and insert**.
+4. If you want to, write a **Description** that explains what it shows.
+5. Write its **Value**, using the toolbar to insert attributes, functions and logic.
+6. Choose **Create and insert**.
 
 The dynamic attribute is placed in the text as a pill that shows its name. It is listed in the **Attribute** list of every translatable string that refers to an entity of that type, so it can be inserted in other places too.
 
