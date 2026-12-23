@@ -228,7 +228,7 @@ describe('the settings of a field', () => {
     await selectField(harness, editor, AGE_FIELD);
     const button = await settingsButtonOf(editor, AGE_FIELD);
     const settings = () =>
-      screen.getByRole('dialog', { name: 'Field settings' });
+      screen.getByRole('group', { name: 'Field settings' });
     const focusInSettings = () =>
       expect(settings().contains(document.activeElement)).toBe(true);
     expect(editor).toHaveFocus();
@@ -936,12 +936,12 @@ describe('the settings of a field whose control has settings', () => {
       validation: { required: true },
     });
     const settings = await openFieldSettings(harness, editor, MET_ON_FIELD);
-    const dialog = screen.getByRole('dialog', { name: 'Field settings' });
+    const shelf = screen.getByRole('group', { name: 'Field settings' });
 
     await harness.user.click(
       settings.getByRole('checkbox', { name: 'Earliest date' }),
     );
-    fireEvent.change(boundBox(dialog, 'earliestDate'), {
+    fireEvent.change(boundBox(shelf, 'earliestDate'), {
       target: { value: '2020-01-01' },
     });
 
@@ -959,19 +959,19 @@ describe('the settings of a field whose control has settings', () => {
       parameters: { max: '2000-01-01' },
     });
     const settings = await openFieldSettings(harness, editor, MET_ON_FIELD);
-    const dialog = screen.getByRole('dialog', { name: 'Field settings' });
+    const shelf = screen.getByRole('group', { name: 'Field settings' });
 
     await harness.user.click(
       settings.getByRole('checkbox', { name: 'Earliest date' }),
     );
-    fireEvent.change(boundBox(dialog, 'earliestDate'), {
+    fireEvent.change(boundBox(shelf, 'earliestDate'), {
       target: { value: '2020-01-01' },
     });
 
     // Kept on the screen, with the error on the latest date's row.
-    expect(boundBox(dialog, 'earliestDate')).toHaveValue('2020-01-01');
+    expect(boundBox(shelf, 'earliestDate')).toHaveValue('2020-01-01');
     await waitFor(() =>
-      expect(boundBox(dialog, 'latestDate')).toHaveAttribute(
+      expect(boundBox(shelf, 'latestDate')).toHaveAttribute(
         'aria-invalid',
         'true',
       ),

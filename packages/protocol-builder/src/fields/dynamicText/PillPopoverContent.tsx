@@ -52,13 +52,7 @@ type PillPopoverContentProps = Omit<
   | 'keepsFocus'
   | 'followsContent'
   | 'collisionPadding'
-> & {
-  /**
-   * The side of what opened it that the popover stands on, where it is not
-   * below it (`useSideWithRoom`).
-   */
-  side?: 'left' | 'right' | undefined;
-};
+>;
 
 type Clearance = ReturnType<typeof hostClearanceAt>;
 
@@ -70,10 +64,8 @@ const sameClearance = (one: Clearance, other: Clearance) =>
 
 /**
  * The content of a popover opened from a pill in text (a Label, a dynamic
- * attribute, a function, inline logic) or from the settings button of a
- * form's field: below what opened it, or above it where that leaves more of
- * it in sight, as Base UI measures the room on each side; or on the `side`
- * that it is given.
+ * attribute, a function, inline logic): below the pill, or above it where that
+ * leaves more of it in sight, as Base UI measures the room on each side.
  * The room is the window, less the host's bars at its top and bottom (a
  * title, the bar that saves the stage), which it keeps clear of as a block's
  * settings did (`hostClearanceAt`). It is never taller than the room on its
@@ -84,7 +76,6 @@ const sameClearance = (one: Clearance, other: Clearance) =>
  * the keyboard goes back to only once the popover closes.
  */
 export function PillPopoverContent({
-  side,
   className,
   children,
   ...props
@@ -108,7 +99,7 @@ export function PillPopoverContent({
     <>
       <span ref={probeRef} {...COVERED_PROBE_PROPS} />
       <PopoverContent
-        side={side ?? 'bottom'}
+        side="bottom"
         align="start"
         collisionPadding={clearance}
         keepsFocus

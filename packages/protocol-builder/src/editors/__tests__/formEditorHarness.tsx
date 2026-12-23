@@ -424,7 +424,7 @@ export const authorsDateSettingsFromField = async (
     settings.getByRole('checkbox', { name: 'Earliest date' }),
   );
   const earliest = screen
-    .getByRole('dialog', { name: 'Field settings' })
+    .getByRole('group', { name: 'Field settings' })
     .querySelector<HTMLInputElement>(
       'input[name="validation-value-earliestDate"]',
     );

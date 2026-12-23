@@ -18,7 +18,11 @@ import {
   isRecord,
   storedControlOf,
 } from './fieldDefinition.ts';
-import { FieldTab } from './FieldTab.tsx';
+import {
+  FieldSettingsRoot,
+  FieldSettingsShelf,
+  FieldTab,
+} from './FieldTab.tsx';
 import { FieldTextInTable } from './FieldTextInTable.tsx';
 import {
   type FieldBlockHandle,
@@ -44,8 +48,8 @@ const ignoreRefusal = () => undefined;
 
 /**
  * What both views of a field block share: the field's attribute, the block
- * registered with the form's editor, and the field's settings, which open in
- * a popover at its tab (`FieldTab`). `showControlRefusal` shows a refused
+ * registered with the form's editor, and the way to open the field's settings
+ * (`FieldSettingsRoot`). `showControlRefusal` shows a refused
  * write of the field's input control, where the view draws one.
  */
 function useFieldBlock(
@@ -228,11 +232,11 @@ function FieldControlPreview({
  * a control drawn in it. The box's padding belongs to that element and not
  * to the view, so the click is heard on the box itself, and a click on the
  * padding counts as well as a click on the view's own rows. It is heard on
- * the page's elements rather than through React: a click in the field's
- * settings, or in a dialog opened from them, is not inside the box, although
- * React passes it through the block, and selecting the field then would take
- * focus from them to the form behind them. A click in the tab is not a click
- * on the field.
+ * the page's elements rather than through React: a click in a dialog opened
+ * from the field's settings is not inside the box, although React passes it
+ * through the block, and selecting the field then would take focus from the
+ * dialog to the form behind it. A click in the settings or the tab is not a
+ * click on the field.
  *
  * Where the button was pressed and where it was released decide, and not the
  * element that the click is sent to. A browser sends a click whose press and
@@ -266,7 +270,7 @@ function useBlockBoxClick(
           (end) =>
             end instanceof Element &&
             end.closest(
-              '[data-field-text], [data-block-tab], button, a, input',
+              '[data-field-text], [data-block-shelf], [data-block-tab], button, a, input',
             ) === null,
         )
       ) {
@@ -294,15 +298,17 @@ function useBlockBoxClick(
  * controls (`FieldControlButton`). While the field shows its chrome (the
  * pointer is over it, or it is selected), its tab (`FieldTab`) stands on the
  * top edge of the field, with the attribute's pill, the button that opens the
- * field's settings and the button that deletes the field.
+ * field's settings and the button that deletes the field. The settings open
+ * under the field (`FieldSettingsShelf`).
  *
  * The editor draws a ring round the field while the pointer is over it, and
  * the ring of a form field with focus while the researcher is working in it,
  * which is in the invalid colour while the field has a problem
  * (`data-field-invalid`).
  *
- * Indeterminate while it has no attribute, with a skeleton control. A click on the field outside its question and control then opens
- * its settings, in which its attribute is chosen. Its input control can be
+ * Indeterminate while it has no attribute, with a skeleton control. A click on
+ * the field outside its question and control then opens its settings, in
+ * which its attribute is chosen. Its input control can be
  * chosen first, and then decides which attributes it can be given.
  */
 export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
@@ -382,23 +388,24 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
   });
 
   return (
-    <div
-      data-field-required={isRequired(variable) || undefined}
-      data-field-block={fieldId}
-      data-field-invalid={invalid || undefined}
-      {...(answersForFields && {
-        ...stage.fieldsIssue?.seam,
-        onFocus: takeFocus,
-      })}
-    >
-      {answersForFields && (
-        // Read by the list of problems for the field's name; the field's
-        // own question names it on screen.
-        // oxlint-disable-next-line jsx-a11y/label-has-associated-control
-        <label hidden>{issueName}</label>
-      )}
-      {editable && <FieldTab field={props} variable={variable} hasSettings />}
-      {/*
+    <FieldSettingsRoot field={props} hasSettings={editable}>
+      <div
+        data-field-required={isRequired(variable) || undefined}
+        data-field-block={fieldId}
+        data-field-invalid={invalid || undefined}
+        {...(answersForFields && {
+          ...stage.fieldsIssue?.seam,
+          onFocus: takeFocus,
+        })}
+      >
+        {answersForFields && (
+          // Read by the list of problems for the field's name; the field's
+          // own question names it on screen.
+          // oxlint-disable-next-line jsx-a11y/label-has-associated-control
+          <label hidden>{issueName}</label>
+        )}
+        {editable && <FieldTab field={props} variable={variable} hasSettings />}
+        {/*
           Laid out by the rule the interview lays out the field by
           (`protocolFieldLayout`, `fieldLayoutClasses`): the question above
           the control or, when the question is beside the answer (`inline`),
@@ -406,47 +413,49 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
           both, so that the question's text is not drawn again when the
           setting changes.
         */}
-      <div className={layout.container}>
-        <div className={layout.row}>
-          <div
-            className={cx(
-              'min-w-0',
-              layout.label,
-              !attributes.inline && 'mb-2',
-            )}
-          >
-            <div id={labelId} className="min-w-0">
-              {content}
+        <div className={layout.container}>
+          <div className={layout.row}>
+            <div
+              className={cx(
+                'min-w-0',
+                layout.label,
+                !attributes.inline && 'mb-2',
+              )}
+            >
+              <div id={labelId} className="min-w-0">
+                {content}
+              </div>
+              <FieldValidationHintsPreview
+                attributes={attributes}
+                variable={variable}
+                labelId={labelId}
+              />
             </div>
-            <FieldValidationHintsPreview
-              attributes={attributes}
-              variable={variable}
-              labelId={labelId}
-            />
-          </div>
-          <div className={layout.control}>
-            <FieldControlPreview
-              attributes={attributes}
-              variable={variable}
-              labelId={labelId}
-              chooser={
-                choosesControl
-                  ? {
-                      setDraftControl: (component) => update({ component }),
-                      onOpen: selectKeepingFocus,
-                      refusal:
-                        refusal?.of === attributes.variable
-                          ? refusal.message
-                          : undefined,
-                      onRefusal: refuse,
-                    }
-                  : null
-              }
-            />
+            <div className={layout.control}>
+              <FieldControlPreview
+                attributes={attributes}
+                variable={variable}
+                labelId={labelId}
+                chooser={
+                  choosesControl
+                    ? {
+                        setDraftControl: (component) => update({ component }),
+                        onOpen: selectKeepingFocus,
+                        refusal:
+                          refusal?.of === attributes.variable
+                            ? refusal.message
+                            : undefined,
+                        onRefusal: refuse,
+                      }
+                    : null
+                }
+              />
+            </div>
           </div>
         </div>
+        {editable && <FieldSettingsShelf field={props} variable={variable} />}
       </div>
-    </div>
+    </FieldSettingsRoot>
   );
 }
 
@@ -478,24 +487,27 @@ export function TranslationFieldBlockView(props: RichTextFieldBlockViewProps) {
   });
 
   return (
-    <div
-      data-field-required={isRequired(variable) || undefined}
-      data-field-block={fieldId}
-    >
-      {editable && (
-        <FieldTab
-          field={props}
-          variable={variable}
-          hasSettings={indeterminate}
+    <FieldSettingsRoot field={props} hasSettings={editable && indeterminate}>
+      <div
+        data-field-required={isRequired(variable) || undefined}
+        data-field-block={fieldId}
+      >
+        {editable && (
+          <FieldTab
+            field={props}
+            variable={variable}
+            hasSettings={indeterminate}
+          />
+        )}
+        <FieldTextInTable
+          question={entry?.prompt}
+          hint={entry?.hint}
+          locale={environment.locale}
+          localization={environment.localization}
+          site={environment.site}
         />
-      )}
-      <FieldTextInTable
-        question={entry?.prompt}
-        hint={entry?.hint}
-        locale={environment.locale}
-        localization={environment.localization}
-        site={environment.site}
-      />
-    </div>
+        {editable && <FieldSettingsShelf field={props} variable={variable} />}
+      </div>
+    </FieldSettingsRoot>
   );
 }

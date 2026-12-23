@@ -34,11 +34,11 @@ import {
   formEditor,
   noAttributeList,
   noFieldSettings,
+  openedSettings,
   offeredIn,
   reasonIn,
   selectField,
   settingsButtonOf,
-  settingsPopover,
 } from './formDocumentTesting.ts';
 
 // A refusal of the control's write (see `FieldControlPicker.test.tsx`).
@@ -200,7 +200,7 @@ describe('the settings of a new field', () => {
       expect(fieldBlocks(editor)).toHaveLength(3);
       const fieldId = await fieldInSettings();
       const newBlock = blockFor(editor, fieldId);
-      expect(newBlock.contains(await settingsPopover())).toBe(false);
+      expect(newBlock).toContainElement(await openedSettings());
       // The attribute is all that can be set until the field has one.
       expect((await fieldSettings()).queryByRole('switch')).toBeNull();
       expect(await settingsButtonOf(editor, fieldId)).toHaveAttribute(
@@ -243,9 +243,9 @@ describe('the settings of a new field', () => {
     expect(editor).not.toHaveTextContent('/fie');
   });
 
-  // A press in the field goes on working on it, so the field stays although
-  // it is still empty: what is typed next is its question.
-  it('close and keep the new field when its own question is pressed, and the question is typed there', async () => {
+  // A press in the field goes on working on it, so the field and its settings
+  // stay although it is still empty: what is typed next is its question.
+  it('stay open, with the new field, when its own question is pressed, and the question is typed there', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
@@ -262,9 +262,8 @@ describe('the settings of a new field', () => {
     await pressQuestion(harness, question);
     await waitFor(() => expect(editor).toHaveFocus());
 
-    await waitFor(() => noFieldSettings());
+    expect(newBlock).toContainElement(await openedSettings());
     expect(fieldBlocks(editor)).toHaveLength(3);
-    expect(newBlock.isConnected).toBe(true);
     await harness.user.keyboard('QQ');
     await waitFor(() => expect(question).toHaveTextContent('QQ'));
   });
@@ -458,8 +457,8 @@ describe('the settings of a new field', () => {
     },
   );
 
-  // A press on the settings button while they are open closes them, as a
-  // press on any button that opens a popover closes it.
+  // A press on the settings button while they are open closes them, as it
+  // does for the settings of every block.
   // The field stays, still empty: the researcher may mean to write its
   // question first.
   it('keep the new field, still empty, when their button is pressed again', async () => {
@@ -602,8 +601,8 @@ describe('the settings of a new field', () => {
 
     await harness.user.click(await attributeRow('age'));
 
-    // The rest of the settings appear in the popover, which stays open with
-    // the keyboard on the attribute, until it is dismissed.
+    // The rest of the settings appear, and stay open with the keyboard on the
+    // attribute, until they are dismissed.
     const settings = await fieldSettings();
     expect(
       await settings.findByRole('switch', { name: 'Show validation hints' }),
@@ -999,9 +998,9 @@ describe('a new attribute that a name and a type finish', () => {
     expect(highlighted()).toEqual([type(/^Scalar/)]);
   });
 
-  // The settings are a popover that Tab moves round within, as in every
-  // popover that opens from a pill: Escape is the way out.
-  it('is chosen in settings that Tab does not leave', async () => {
+  // The settings are part of the page, so Shift+Tab leaves them for the rest
+  // of the field, which is still being worked on.
+  it('is chosen in settings that stay open as Shift+Tab leaves them, and that Tab comes back to', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await selectField(harness, editor, FIRST_FIELD.id);
@@ -1010,15 +1009,19 @@ describe('a new attribute that a name and a type finish', () => {
     await harness.user.keyboard('{Escape}');
     await waitFor(() => noAttributeList());
 
-    await harness.user.tab();
-    expect(await settingsPopover()).toContainElement(activeElement());
+    const settings = await openedSettings();
+    const attribute = activeElement();
+    expect(settings).toContainElement(attribute);
     await harness.user.tab({ shift: true });
-    expect(await settingsPopover()).toContainElement(activeElement());
+    expect(settings).not.toContainElement(activeElement());
+    expect(settings).toBeInTheDocument();
     expect(fieldBlocks(editor)).toHaveLength(3);
+    await harness.user.tab();
+    expect(attribute).toHaveFocus();
   });
 
   // The input control can be chosen before the attribute, so a press on it
-  // keeps the field.
+  // keeps the field and its settings.
   it('keeps the new field when its input control is pressed with the settings open', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
@@ -1029,7 +1032,7 @@ describe('a new attribute that a name and a type finish', () => {
     await closeAttributeList(harness);
     await chooseControl(harness, editor, fieldId, 'Number Input');
 
-    noFieldSettings();
+    expect(await fieldInSettings()).toBe(fieldId);
     expect(fieldBlocks(editor)).toHaveLength(3);
     expect(controlTriggerOf(editor, fieldId)).toHaveAccessibleName(
       'Input control: Number Input',

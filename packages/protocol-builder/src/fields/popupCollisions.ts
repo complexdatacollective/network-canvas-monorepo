@@ -12,13 +12,3 @@ export const DROPDOWN_COLLISIONS = {
   align: 'shift',
   fallbackAxisSide: 'none',
 } as const;
-
-/**
- * What a popup beside its button does: it stays on the side that it was put
- * on, and is moved up or down to stay in the window.
- */
-export const BESIDE_COLLISIONS = {
-  side: 'none',
-  align: 'shift',
-  fallbackAxisSide: 'none',
-} as const;

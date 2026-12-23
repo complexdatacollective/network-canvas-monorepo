@@ -118,13 +118,14 @@ const attributeList = (body: HTMLElement) =>
     return list;
   });
 
-/** The settings of a field, in the popover at its settings button. */
-const settingsPopover = (body: HTMLElement) =>
-  within(body).findByRole('dialog', { name: 'Field settings' });
+/** The settings that are open, under their field. */
+const openedSettings = (body: HTMLElement) =>
+  within(body).findByRole('group', { name: 'Field settings' });
 
 /** The id of the field whose settings are open. */
 const fieldInSettings = async (body: HTMLElement): Promise<string> =>
-  (await settingsPopover(body)).dataset.fieldSettings ?? '';
+  (await openedSettings(body)).closest<HTMLElement>('[data-field-id]')?.dataset
+    .fieldId ?? '';
 
 /** Puts the caret at the end of a field's question. */
 const caretInQuestion = async (editor: HTMLElement, fieldId: string) => {
@@ -252,7 +253,7 @@ const chooseThenType = async (
   );
   await userEvent.keyboard('{Enter}');
   // The settings stay open, with the keyboard on the attribute chosen.
-  const settings = await settingsPopover(picker.ownerDocument.body);
+  const settings = await openedSettings(picker.ownerDocument.body);
   await waitFor(() =>
     expect(
       within(settings).getByRole('combobox', { name: /^Attribute/ }),
@@ -280,7 +281,9 @@ export const InsertFieldFromToolbar: Story = {
     await chooseThenType(picker, 'name', 'What is their name?');
 
     await waitFor(() =>
-      expect(body.queryByRole('dialog')).not.toBeInTheDocument(),
+      expect(
+        body.queryByRole('group', { name: 'Field settings' }),
+      ).not.toBeInTheDocument(),
     );
     const frame = fieldFrame(editor, added);
     await expect(frame.querySelector('[data-field-label]')).toHaveTextContent(
@@ -367,7 +370,9 @@ export const InsertFieldWithKeyboardThenType: Story = {
     await chooseThenType(picker, 'name', 'What is their name?');
 
     await waitFor(() =>
-      expect(body.queryByRole('dialog')).not.toBeInTheDocument(),
+      expect(
+        body.queryByRole('group', { name: 'Field settings' }),
+      ).not.toBeInTheDocument(),
     );
     await expect(
       fieldFrame(editor, added).querySelector('[data-field-label]'),
@@ -386,7 +391,7 @@ const controlTrigger = (editor: HTMLElement, fieldId: string): HTMLElement => {
 
 /**
  * A selected field shows its settings button and its delete button in its
- * tab, and the settings open in a popover from the settings button (or from
+ * tab, and the settings open under it from the settings button (or from
  * Enter on the selected field), not as the field is selected.
  */
 export const SettingsFromTheFieldsButton: Story = {
@@ -403,16 +408,15 @@ export const SettingsFromTheFieldsButton: Story = {
     const button = await within(frame).findByRole('button', {
       name: 'Field settings',
     });
-    await expect(body.queryByRole('dialog', { name: 'Field settings' })).toBe(
-      null,
-    );
+    await expect(
+      body.queryByRole('group', { name: 'Field settings' }),
+    ).toBeNull();
 
     await userEvent.click(button);
-    const settings = await body.findByRole('dialog', {
+    // In the field itself.
+    const settings = await within(frame).findByRole('group', {
       name: 'Field settings',
     });
-    // Over the page, and not in the field's box.
-    await expect(frame.contains(settings)).toBe(false);
     await expect(button).toHaveAttribute('aria-expanded', 'true');
     // Focus is at the first of them, the field's attribute.
     await waitFor(() =>
@@ -466,7 +470,7 @@ export const ChooseInputControlWithThePointer: Story = {
       within(list).getByRole('option', { name: 'Text Input' }),
     ).toHaveAttribute('aria-selected', 'true');
     await expect(
-      body.queryByRole('dialog', { name: 'Field settings' }),
+      body.queryByRole('group', { name: 'Field settings' }),
     ).not.toBeInTheDocument();
     await waitFor(() =>
       expect(fieldFrame(editor, RELATIONSHIP_FIELD)).toHaveAttribute(
@@ -563,7 +567,7 @@ export const ChooseInputControlBeforeAttribute: Story = {
     await caretInQuestion(editor, AGE_FIELD);
     await userEvent.keyboard('{Escape}');
 
-    // A new field, kept when a press in its question closes its settings.
+    // A new field, kept when its question is pressed, with its settings open.
     await userEvent.keyboard(withMod('{Shift>}f{/Shift}'));
     const first = await attributeList(canvasElement.ownerDocument.body);
     const added = await fieldInSettings(canvasElement.ownerDocument.body);
@@ -573,9 +577,6 @@ export const ChooseInputControlBeforeAttribute: Story = {
     await waitFor(() => expect(first).not.toHaveAttribute('data-open'));
     await userEvent.click(
       fieldFrame(editor, added).querySelector('[data-field-label]') ?? editor,
-    );
-    await waitFor(() =>
-      expect(body.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     await userEvent.keyboard('How many siblings do they have?');
 
@@ -591,14 +592,12 @@ export const ChooseInputControlBeforeAttribute: Story = {
     );
     await waitFor(() => expect(body.queryByRole('listbox')).toBeNull());
 
-    // The attribute list offers only Number attributes now. Escape in the
-    // question selects the field, and Enter opens its settings.
-    await caretInQuestion(editor, added);
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(fieldFrame(editor, added)).toHaveAttribute('data-selected'),
+    // The attribute list, in the settings that are still open, offers only
+    // Number attributes now.
+    const settings = await openedSettings(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(settings).getByRole('combobox', { name: /^Attribute/ }),
     );
-    await userEvent.keyboard('{Enter}');
     const list = await attributeList(canvasElement.ownerDocument.body);
     const text = list.querySelector<HTMLElement>(
       `[role="option"][data-attribute-id="${NAME}"]`,
@@ -770,7 +769,7 @@ export const EditControlSettingsInline: Story = {
       }),
     );
     const settings = await within(canvasElement.ownerDocument.body).findByRole(
-      'dialog',
+      'group',
       { name: 'Field settings' },
     );
     const maximum = within(settings).getByRole('textbox', {
