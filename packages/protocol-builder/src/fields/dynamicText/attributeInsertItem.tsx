@@ -27,7 +27,8 @@ const messages = defineMessages({
   },
   description: {
     id: 'protocolBuilder.attributeMenu.description',
-    defaultMessage: 'Shows the value of an attribute or a function.',
+    defaultMessage:
+      'Show the value of an attribute or a function, such as a person’s name.',
     description:
       'What “Attribute” does, under its name in the Insert menu of a text editor.',
   },
@@ -78,8 +79,7 @@ export const requiredValuesAt = (
   );
 
 /**
- * The Insert menu's Attribute item, the first in every text editor, which
- * opens the list of values (`AttributeMenu`). It is marked while the version
+ * The Insert menu's Attribute item, in every text editor, which opens the list of values (`AttributeMenu`). It is marked while the version
  * at the caret lacks a value that it must show (`missing`).
  */
 export const attributeInsertItem = (

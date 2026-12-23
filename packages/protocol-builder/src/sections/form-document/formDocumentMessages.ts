@@ -89,15 +89,15 @@ export const formDocumentMessages = defineMessages({
   },
   fieldButton: {
     id: 'protocolBuilder.formDocument.fieldButton',
-    defaultMessage: 'Field',
+    defaultMessage: 'Form Field',
     description:
       'Item of the form editor’s Insert menu that adds a field: one question that the participant answers, saved to an attribute.',
   },
   fieldButtonDescription: {
     id: 'protocolBuilder.formDocument.fieldButtonDescription',
-    defaultMessage: 'Asks a question and stores the answer.',
+    defaultMessage: 'Assign a value to an attribute via a form field.',
     description:
-      'What “Field” does, under its name in the form editor’s Insert menu.',
+      'What “Form Field” does, under its name in the form editor’s Insert menu.',
   },
   chooseAttribute: {
     id: 'protocolBuilder.formDocument.chooseAttribute',
