@@ -377,6 +377,17 @@ export const TwoPanels: Story = {
       ratio,
       `Open panels should be within 15% of each other in height, got ${tall!.toFixed(0)}px vs ${short!.toFixed(0)}px`,
     ).toBeGreaterThan(0.85);
+
+    // Beside the list, the lower panel ends level with the navigation cluster.
+    if (window.matchMedia('(max-aspect-ratio: 3/4)').matches) return;
+    const cluster = canvas.getByRole('toolbar', { name: 'Interview controls' });
+    // The surface that is drawn around the toolbar's controls.
+    const surface = cluster.closest('.rounded-full') ?? cluster;
+    await waitFor(() =>
+      expect(
+        Math.max(...panels.map((p) => p.getBoundingClientRect().bottom)),
+      ).toBeCloseTo(surface.getBoundingClientRect().bottom, 0),
+    );
   },
 };
 
