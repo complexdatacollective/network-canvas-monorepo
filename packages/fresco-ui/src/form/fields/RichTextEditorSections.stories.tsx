@@ -2352,7 +2352,8 @@ export const TextPickedUpOnACard: Story = {
 /**
  * Blocks are spaced as the interview spaces the same form: a field 32px
  * above what follows it, a paragraph and a list 1em, a file 16px each side,
- * and nothing after the last block.
+ * and nothing after the last block. Only the space above a field is larger,
+ * at 36px: its tab stands there, clear of the line before it.
  */
 export const SpacedAsTheInterview: Story = {
   render: () => <FormEditor initial={everyBlock} />,
@@ -2385,6 +2386,8 @@ export const SpacedAsTheInterview: Story = {
     await expect(below(block('p:last-child'))).toBe('0px');
     // Space taken by the field's margin is between it and the logic block.
     const field = block('.node-fieldBlock').getBoundingClientRect();
+    const before = block(':has(+ .node-fieldBlock)').getBoundingClientRect();
+    await expect(Math.round(field.top - before.bottom)).toBe(36);
     const logic = block('.node-logicBlock').getBoundingClientRect();
     await expect(Math.round(logic.top - field.bottom)).toBe(32);
   },
