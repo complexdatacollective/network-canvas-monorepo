@@ -2541,7 +2541,6 @@
   "protocolBuilder.variableValidation.invalidPattern": "这不是有效的正则表达式。",
   "protocolBuilder.variableValidation.latestDateUnset": "未设置最晚日期时，参与者不能选择访谈日期之后的日期。",
   "protocolBuilder.variableValidation.missingComparisonTarget": "所选的比较属性已不存在。",
-  "protocolBuilder.variableValidation.noOtherAttributeOfThisType": "没有其他同类属性可供比较。",
   "protocolBuilder.variableValidation.patternErrorHint": "回答与该表达式不匹配时向参与者显示。",
   "protocolBuilder.variableValidation.patternErrorLabel": "错误消息",
   "protocolBuilder.variableValidation.patternHintHint": "告诉参与者需要哪种回答。它会与其他验证提示一起显示。",

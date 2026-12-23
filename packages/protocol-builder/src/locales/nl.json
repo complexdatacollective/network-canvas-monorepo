@@ -2541,7 +2541,6 @@
   "protocolBuilder.variableValidation.invalidPattern": "Dit is geen geldige reguliere expressie.",
   "protocolBuilder.variableValidation.latestDateUnset": "Zonder laatste datum kan de deelnemer geen datum kiezen die na de datum van het interview ligt.",
   "protocolBuilder.variableValidation.missingComparisonTarget": "Het geselecteerde vergelijkingsattribuut bestaat niet meer.",
-  "protocolBuilder.variableValidation.noOtherAttributeOfThisType": "Er is geen ander attribuut van dit type om mee te vergelijken.",
   "protocolBuilder.variableValidation.patternErrorHint": "Wordt aan de deelnemer getoond wanneer het antwoord niet overeenkomt met de expressie.",
   "protocolBuilder.variableValidation.patternErrorLabel": "Foutmelding",
   "protocolBuilder.variableValidation.patternHintHint": "Vertelt de deelnemer wat voor antwoord er wordt verwacht. Wordt samen met de andere validatiehints getoond.",

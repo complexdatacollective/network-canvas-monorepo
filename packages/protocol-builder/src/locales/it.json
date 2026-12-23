@@ -2541,7 +2541,6 @@
   "protocolBuilder.variableValidation.invalidPattern": "Questa non è un’espressione regolare valida.",
   "protocolBuilder.variableValidation.latestDateUnset": "Senza una data massima, la persona partecipante non può scegliere una data successiva alla data dell’intervista.",
   "protocolBuilder.variableValidation.missingComparisonTarget": "L’attributo di confronto selezionato non esiste più.",
-  "protocolBuilder.variableValidation.noOtherAttributeOfThisType": "Non esiste nessun altro attributo di questo tipo con cui fare il confronto.",
   "protocolBuilder.variableValidation.patternErrorHint": "Mostrato alla persona partecipante quando la risposta non corrisponde all’espressione.",
   "protocolBuilder.variableValidation.patternErrorLabel": "Messaggio di errore",
   "protocolBuilder.variableValidation.patternHintHint": "Indica alla persona partecipante che tipo di risposta è prevista. Viene mostrato insieme agli altri suggerimenti di convalida.",

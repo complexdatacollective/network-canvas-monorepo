@@ -10027,10 +10027,6 @@
     "defaultMessage": "The selected comparison attribute no longer exists.",
     "description": "Why a validation rule cannot be saved: it compares this attribute against another one that has since been deleted from the codebook. \"Attribute\" is a codebook variable."
   },
-  "protocolBuilder.variableValidation.noOtherAttributeOfThisType": {
-    "defaultMessage": "No other attribute of this type exists to compare against.",
-    "description": "Shown once in the list of validation rules, in place of the rules that compare this attribute with another one, because the type has no other attribute of the same kind. \"Attribute\" is a codebook variable."
-  },
   "protocolBuilder.variableValidation.patternErrorHint": {
     "defaultMessage": "Shown to the participant when the answer does not match the expression.",
     "description": "Guidance under the error message of the \"Must match a regular expression\" validation rule."

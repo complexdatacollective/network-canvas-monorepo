@@ -221,8 +221,8 @@ export const ComparisonWithAnUnavailableTarget: Story = {
 };
 
 /**
- * No other attribute of the same type: one sentence takes the place of the
- * comparison rows.
+ * No other attribute of the same type: the comparison rules are listed, and
+ * cannot be switched on.
  */
 export const NoCandidate: Story = {
   args: {
@@ -233,16 +233,18 @@ export const NoCandidate: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
+    const sameValue = canvas.getByRole('checkbox', {
+      name: 'Must have the same value as another attribute',
+    });
+    await expect(sameValue).toBeVisible();
+    await expect(sameValue).toHaveAttribute('aria-disabled', 'true');
+    // In place of its picker, a rule must not say that there is nothing to
+    // choose from: the disabled control is enough.
     await expect(
-      canvas.getByText(
-        'No other attribute of this type exists to compare against.',
-      ),
-    ).toBeVisible();
-    await expect(
-      canvas.queryByRole('checkbox', {
-        name: 'Must have the same value as another attribute',
+      canvas.getByRole('combobox', {
+        name: /^Must have the same value as another attribute/,
       }),
-    ).toBeNull();
+    ).toHaveAttribute('aria-disabled', 'true');
     const minimum = canvas.getByRole('spinbutton', {
       name: 'Minimum text length',
     });

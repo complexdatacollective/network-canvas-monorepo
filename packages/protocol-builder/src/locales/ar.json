@@ -2541,7 +2541,6 @@
   "protocolBuilder.variableValidation.invalidPattern": "هذا ليس تعبيرًا نمطيًا صالحًا.",
   "protocolBuilder.variableValidation.latestDateUnset": "عند عدم تحديد أحدث تاريخ، لا يستطيع المشارك اختيار تاريخ بعد تاريخ المقابلة.",
   "protocolBuilder.variableValidation.missingComparisonTarget": "سمة المقارنة المحددة لم تعد موجودة.",
-  "protocolBuilder.variableValidation.noOtherAttributeOfThisType": "لا توجد سمة أخرى من هذا النوع للمقارنة بها.",
   "protocolBuilder.variableValidation.patternErrorHint": "تظهر للمشارك عندما لا تطابق الإجابة التعبير.",
   "protocolBuilder.variableValidation.patternErrorLabel": "رسالة الخطأ",
   "protocolBuilder.variableValidation.patternHintHint": "يخبر المشارك بنوع الإجابة المتوقعة. ويظهر مع تلميحات التحقق الأخرى.",

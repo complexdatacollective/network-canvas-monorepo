@@ -169,8 +169,8 @@ export const ARuleLeftUnanswered: Story = {
 };
 
 /**
- * With nothing of the same kind to point at, the comparison rules are not
- * drawn: one sentence says why in their place.
+ * With nothing of the same kind to point at, the comparison rules are listed
+ * but cannot be switched on.
  */
 export const NothingToCompareAgainst: Story = {
   args: {
@@ -180,16 +180,11 @@ export const NothingToCompareAgainst: Story = {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
-    await expect(
-      await canvas.findByText(
-        'No other attribute of this type exists to compare against.',
-      ),
-    ).toBeVisible();
-    await expect(
-      canvas.queryByRole('checkbox', {
-        name: 'Must have a different value than another attribute',
-      }),
-    ).toBeNull();
+    const differentValue = await canvas.findByRole('checkbox', {
+      name: 'Must have a different value than another attribute',
+    });
+    await expect(differentValue).toBeVisible();
+    await expect(differentValue).toHaveAttribute('aria-disabled', 'true');
   },
 };
 
