@@ -107,20 +107,28 @@ const toolbarControlStyles = (look: ToolbarLook, selected: boolean) =>
  * out from the ARIA state that reaches it (from a menu's trigger or a
  * popover's trigger, which merge their props into the element they render),
  * so whether it is selected is known where its look is decided.
+ *
+ * A control that is off is marked with `aria-disabled` alone, which Base UI
+ * adds, along with ignoring its presses: React tells a button with `disabled`
+ * nothing about the pointer, so its tooltip would not open to say why it is
+ * off. In a field that cannot be edited, it is `disabled` as the field is.
  */
 function ToolbarControl({
   look,
   selected = false,
   className,
   ref,
+  disabled,
   ...props
 }: ComponentProps<'button'> &
   Readonly<{ look: ToolbarLook; selected?: boolean }>) {
+  const fieldUnavailable = useContext(FieldUnavailableContext);
   return (
     <button
       ref={ref}
       type="button"
       {...props}
+      disabled={fieldUnavailable && disabled}
       className={cx(
         toolbarControlStyles(look, selected || hasAriaSelectedState(props)),
         className,

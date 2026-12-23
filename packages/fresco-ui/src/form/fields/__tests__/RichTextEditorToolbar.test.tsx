@@ -15,6 +15,7 @@ import { withMod } from '../../../testing/modKey';
 import { withSafeTypingIntoRichText } from '../../../testing/withSafeTypingIntoRichText';
 import { headingVariants } from '../../../typography/Heading';
 import { paragraphVariants } from '../../../typography/Paragraph';
+import { toolbarMessages } from '../richText/toolbarMessages';
 import { ToolbarButton } from '../RichTextEditor';
 import {
   doc,
@@ -208,6 +209,20 @@ describe('the toolbar of a multi-line field', () => {
       'gap',
       'History',
     ]);
+  });
+
+  it('says why a control is off when the pointer is over it', async () => {
+    const field = renderField(everything);
+    await field.editor();
+    const undo = toolbar().getByRole('button', { name: 'Undo' });
+    // Not `disabled`, with which React reports nothing of the pointer.
+    expect(undo).toHaveAttribute('aria-disabled', 'true');
+    expect(undo).not.toHaveAttribute('disabled');
+
+    await field.user.hover(undo);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      toolbarMessages.nothingToUndo.defaultMessage,
+    );
   });
 
   it('marks every group name as English, since they are read by a screen reader', async () => {
