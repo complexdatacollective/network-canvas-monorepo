@@ -2713,6 +2713,10 @@ const expectChromeOfEveryBlockClear = async (
   };
   for (const block of blocks) {
     block.scrollIntoView({ block: 'center' });
+    // As the page scrolls, the browser says what is under its own pointer,
+    // which rests in the corner of the window. The block is pointed at after
+    // that, or it would be the last to say where the pointer is.
+    await settledAt(block);
     pointAtBlock(block);
     const tab = await waitFor(() => {
       const shown = host.querySelectorAll<HTMLElement>('[data-block-tab]');

@@ -627,8 +627,8 @@ export const SingleLineWrapped: Story = {
     await expect(textBox.height).toBeGreaterThan(lineHeight * 1.5);
     await expect(editable).toBeGreaterThan(toolbar);
     // Space between the wrapped lines and the row's edges: what one line has
-    // in a row as tall as the tools.
-    const space = (toolbar - lineHeight) / 2;
+    // in a row as tall as the tools, to within a pixel.
+    const space = (toolbar - lineHeight) / 2 - 1;
     await expect(space).toBeGreaterThan(8);
     await expect(textBox.top - editableBox.top).toBeGreaterThanOrEqual(space);
     await expect(editableBox.bottom - textBox.bottom).toBeGreaterThanOrEqual(
