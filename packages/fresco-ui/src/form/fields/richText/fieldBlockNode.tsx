@@ -123,7 +123,7 @@ export type RichTextFieldBlockViewProps = Readonly<{
   /**
    * The block is the selection: clicked, or reached with Escape or the arrow
    * keys. The view draws the block's tab (`BlockTab`), which shows itself
-   * when it should, and its settings, in a popover or in a shelf. The block
+   * when it should, and its settings, in a shelf (`BlockShelf`). The block
    * as a whole draws no hover state.
    *
    * An element inside the view that carries `data-field-invalid` turns the

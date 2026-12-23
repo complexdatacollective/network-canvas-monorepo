@@ -7,17 +7,24 @@ import {
   TextCursorInput,
 } from 'lucide-react';
 import { type ComponentProps, useState } from 'react';
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import { Popover, PopoverContent, PopoverTrigger } from '../../Popover';
+import { Button } from '../../Button';
+import { Popover, PopoverContent } from '../../Popover';
 import {
   blockChromeProblems,
   CHROME_BLOCK_SELECTOR,
   pointAtBlock,
   settledAt,
 } from '../../storybook-support/blockChrome';
+import {
+  pressAndHold,
+  restoreAnimationsAfterwards,
+  withAnimations,
+} from '../../storybook-support/withAnimations';
 import { inlineValuesFor } from '../../testing/inlineValues';
 import { withMod } from '../../testing/modKey';
+import Paragraph from '../../typography/Paragraph';
 import { cx } from '../../utils/cva';
 import type { RichTextInsertItem } from './richText/insertTools';
 import RichTextEditorField, {
@@ -36,7 +43,6 @@ import RichTextEditorField, {
   type RichTextLogicBlocks,
   type RichTextLogicBlockViewProps,
   type RichTextLogicBranchLabelProps,
-  useBlockSettingsOpen,
 } from './RichTextEditor';
 
 /**
@@ -70,8 +76,7 @@ const pillClasses =
 /**
  * A stand-in for Architect's field view: the label and hint, and the
  * control; its tab on the top edge of its box, with its attribute and the
- * settings and delete buttons; and its settings in a popover at the settings
- * button.
+ * settings and delete buttons; and its settings in a shelf under the control.
  */
 function StoryFieldView({
   attributes,
@@ -81,21 +86,20 @@ function StoryFieldView({
 }: RichTextFieldBlockViewProps) {
   const indeterminate = attributes.variable === '';
   const [open, setOpen] = useState(false);
-  useBlockSettingsOpen(open, () => setOpen(false));
   return (
-    <div
-      className="flex flex-col gap-4"
-      data-field-required={indeterminate ? undefined : ''}
-      // A field whose attribute is called "broken" has a problem, as a form
-      // editor says of one (its ring turns to the invalid colour).
-      data-field-invalid={attributes.variable === 'broken' || undefined}
+    <BlockShelfRoot
+      open={open}
+      onOpenChange={(next) => {
+        if (next) selectKeepingFocus();
+        setOpen(next);
+      }}
     >
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          if (next) selectKeepingFocus();
-          setOpen(next);
-        }}
+      <div
+        className="flex flex-col gap-4"
+        data-field-required={indeterminate ? undefined : ''}
+        // A field whose attribute is called "broken" has a problem, as a form
+        // editor says of one (its ring turns to the invalid colour).
+        data-field-invalid={attributes.variable === 'broken' || undefined}
       >
         <BlockTab place="top-edge">
           <span
@@ -108,31 +112,33 @@ function StoryFieldView({
           >
             {indeterminate ? 'Choose an attribute' : attributes.variable}
           </span>
-          <PopoverTrigger asChild nativeButton>
-            <BlockSettingsButton name="Field settings" />
-          </PopoverTrigger>
+          <BlockSettingsButton name="Field settings" />
           <BlockDeleteButton name="Delete field" onClick={() => remove()} />
         </BlockTab>
-        <PopoverContent aria-label="Field settings" side="bottom">
-          <label className="flex flex-col gap-1 text-sm">
-            Attribute name
-            <input
-              className="text-own-direction rounded-sm border-2 border-current/20 px-2 py-1"
-              defaultValue={attributes.variable}
-            />
-          </label>
-        </PopoverContent>
-      </Popover>
-      <div className="min-w-0">{content}</div>
-      <div
-        contentEditable={false}
-        aria-hidden
-        className={cx(
-          'h-12 rounded-full border-2 border-current/15',
-          indeterminate && 'border-transparent bg-current/10',
-        )}
-      />
-    </div>
+        <div className="min-w-0">{content}</div>
+        <div
+          contentEditable={false}
+          aria-hidden
+          className={cx(
+            'h-12 rounded-full border-2 border-current/15',
+            indeterminate && 'border-transparent bg-current/10',
+          )}
+        />
+      </div>
+      <BlockShelf
+        name="Field settings"
+        className="rounded-sm"
+        margins={{ top: '0.5rem' }}
+      >
+        <label className="flex flex-col gap-1 text-sm">
+          Attribute name
+          <input
+            className="text-own-direction rounded-sm border-2 border-current/20 px-2 py-1"
+            defaultValue={attributes.variable}
+          />
+        </label>
+      </BlockShelf>
+    </BlockShelfRoot>
   );
 }
 
@@ -1808,11 +1814,67 @@ export const SelectAndMoveABlock: Story = {
   },
 };
 
+function SettingsThatGrow() {
+  const [open, setOpen] = useState(true);
+  const [rules, setRules] = useState(0);
+  return (
+    <BlockShelfRoot open={open} onOpenChange={setOpen}>
+      <BlockShelf name="Field settings" className="rounded-sm">
+        {Array.from({ length: rules }, (_, index) => (
+          <Paragraph key={index}>Validation rule {index + 1}</Paragraph>
+        ))}
+        <Button onClick={() => setRules(4)}>Show four rules</Button>
+        <Button onClick={() => setRules(0)}>Hide the rules</Button>
+      </BlockShelf>
+      <Paragraph>The text below the settings.</Paragraph>
+    </BlockShelfRoot>
+  );
+}
+
 /**
- * A block's settings open only from its settings button, a field's in a
- * popover: a click on the block selects it and opens nothing. From the
+ * The settings of a block grow and shrink smoothly when what is in them
+ * changes height, and what is below them moves with them.
+ */
+export const SettingsFollowTheirContents: Story = {
+  tags: ['!autodocs'],
+  decorators: [withAnimations()],
+  beforeEach: restoreAnimationsAfterwards,
+  render: () => <SettingsThatGrow />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const shelf = await canvas.findByRole('group', { name: 'Field settings' });
+    // Its opening has ended, so its height is that of its contents again.
+    await waitFor(() => expect(shelf.style.height).toBe('auto'));
+    const holdPressOf = (name: string) =>
+      pressAndHold(canvas.getByRole('button', { name }));
+    const height = () => shelf.offsetHeight;
+    const small = height();
+
+    const growing = await holdPressOf('Show four rules');
+    const heights = [0, 40, 80, 120, 160, 240, 320].map((time) => {
+      growing.at(time);
+      return height();
+    });
+    await expect(Math.abs((heights[0] ?? 0) - small)).toBeLessThanOrEqual(1);
+    await expect(heights).toEqual(heights.toSorted((a, b) => a - b));
+    await expect(new Set(heights).size).toBeGreaterThan(4);
+    await growing.finish();
+    const large = height();
+    await expect(large).toBeGreaterThan(small + 40);
+
+    const shrinking = await holdPressOf('Hide the rules');
+    shrinking.at(0);
+    await expect(Math.abs(height() - large)).toBeLessThanOrEqual(1);
+    await shrinking.finish();
+    await expect(height()).toBe(small);
+  },
+};
+
+/**
+ * A block's settings open only from its settings button, in a shelf inside
+ * the block: a click on the block selects it and opens nothing. From the
  * keyboard, Escape in the field's question selects the field, Tab moves to
- * its settings button, Enter opens the popover, and Escape closes it, back
+ * its settings button, Enter opens the shelf, and Escape closes it, back
  * on the button. Enter on the selected block opens it too.
  */
 export const SettingsFromTheButton: Story = {
@@ -1832,7 +1894,7 @@ export const SettingsFromTheButton: Story = {
     await waitFor(() => expect(ringed(field)).toBe(true));
     await expect(frameOf(editor, 'selected')).toBeNull();
     await expect(
-      screen.queryByRole('dialog', { name: 'Field settings' }),
+      canvas.queryByRole('group', { name: 'Field settings' }),
     ).toBeNull();
 
     // Tab: to the settings button, which has the shared focus ring.
@@ -1842,12 +1904,14 @@ export const SettingsFromTheButton: Story = {
     });
     await waitFor(() => expect(button).toHaveFocus());
     await expect(
-      screen.queryByRole('dialog', { name: 'Field settings' }),
+      canvas.queryByRole('group', { name: 'Field settings' }),
     ).toBeNull();
     await userEvent.keyboard('{Enter}');
-    const settings = await screen.findByRole('dialog', {
+    const settings = await canvas.findByRole('group', {
       name: 'Field settings',
     });
+    // Inside the field, in the page's flow, within the field's own ring.
+    await expect(field.contains(settings)).toBe(true);
     await expect(ringed(field)).toBe(true);
     await expect(editorRinged(editor)).toBe(false);
     await userEvent.keyboard('{Escape}');
@@ -1863,7 +1927,7 @@ export const SettingsFromTheButton: Story = {
     await expect(frameOf(editor, 'selected')).toBeNull();
     await canvas.findByRole('button', { name: 'Field settings' });
     press(editor, 'Enter', 13);
-    await screen.findByRole('dialog', { name: 'Field settings' });
+    await canvas.findByRole('group', { name: 'Field settings' });
   },
 };
 
@@ -2784,7 +2848,6 @@ const expectChromeOfEveryBlockClear = async (
     const settings = tab.querySelector<HTMLElement>('[data-block-action]');
     if (settings === null) continue;
     await userEvent.click(settings);
-    // In the block's shelf or, for a field, in a popover over the page.
     const opened = await waitFor(() => {
       const found = document.getElementById(
         settings.getAttribute('aria-controls') ?? '',
