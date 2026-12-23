@@ -8,7 +8,7 @@ import { chooseFromInsertMenu } from '../rich-text.js';
 // "Form Field", in the toolbar's Insert menu, puts a field in at the caret and
 // opens its settings, with the list of attributes open; the new field's question is
 // typed into the block once the settings are closed. The field's tab, on the
-// top edge of its box, shows its attribute's pill, a "Field settings" button
+// field's top edge, shows its attribute's pill, a "Field settings" button
 // and a "Delete field" button while the pointer is over the field or the
 // field is selected (Escape from its question). Pressing Enter on the
 // selected block presses the settings button, which opens its settings in a

@@ -589,15 +589,16 @@ export const tabColumnOf = ({
 
 /**
  * How far a tab on the top edge of a block's box reaches above it, in pixels:
- * the space between the block and the one before it, no line of which is then
- * covered.
+ * its whole height, so that it never covers the first line of its own block.
+ * It can cover the end of the line before the block, which shows again as the
+ * pointer moves over that line.
  */
-const EDGE_TAB_RISE = 16;
+const EDGE_TAB_RISE = 36;
 
 /**
  * Where the tab of a block whose tab stands on the top edge of its box goes:
  * a distance down from what the tab is placed in, as in `tabColumnOf`. The
- * tab stands across the edge, or lower where it would reach above the top of
+ * tab stands on the edge, or lower where it would reach above the top of
  * the editor's text area (`editorTop`).
  */
 export const edgeTabTopOf = ({
@@ -626,8 +627,7 @@ export type BlockTabPlace = 'gutter' | 'top-edge';
  * beside the line, as tall as the block (`tabColumnOf`), at whose top it
  * sticks as the page scrolls, below the bars that the host draws over the
  * page (`RICH_TEXT_COVERED_TOP`). On the block's top edge, it is a row that
- * stands across the edge (`edgeTabTopOf`): the block's border and padding
- * must be deep enough for the part of it inside the box, 20 pixels. It is
+ * stands on the edge, above the block (`edgeTabTopOf`). It is
  * never wider than the block: what its consumer puts before the buttons gives way to them
  * (`min-w-0`). The element that it is drawn in must be `relative` and as
  * wide as the line.
@@ -807,7 +807,7 @@ export const BLOCK_OWN_FRAME_PROPS = {
 export const BLOCK_FRAME_OFFSET = 4;
 
 /** How far outside a field its own ring is drawn, to its outer edge. */
-const OWN_FRAME_OFFSET = 6;
+const OWN_FRAME_OFFSET = 10;
 export const BLOCK_FRAME_WIDTH = 2;
 
 /** How far outside a block its frame is drawn, and its corners. */

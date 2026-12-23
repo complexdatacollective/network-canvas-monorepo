@@ -758,8 +758,8 @@ describe('the settings of a new field', () => {
 
     expect(blockFor(editor, unfinished)).toBeInTheDocument();
 
-    // A click on the padding of its box, which is the box's own and not
-    // part of the rows inside it, opens them too.
+    // A click on the field itself, which is not part of the rows inside it,
+    // opens them too.
     await harness.user.click(blockFor(editor, unfinished));
     await attributeList();
     expect(button).toHaveAttribute('aria-expanded', 'true');

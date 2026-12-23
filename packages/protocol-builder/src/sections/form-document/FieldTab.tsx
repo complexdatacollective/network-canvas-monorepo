@@ -95,8 +95,8 @@ function FieldAttribute({
 }
 
 /**
- * The tab of a field (`BlockTab`), on the top edge of the field's box while
- * the field shows its chrome (the pointer is over it, or it is selected):
+ * The tab of a field (`BlockTab`), on the top edge of the field while the
+ * field shows its chrome (the pointer is over it, or it is selected):
  * the attribute's pill, the button that opens the field's settings, where it
  * has any here (`hasSettings`), and the button that deletes the field. The
  * settings open in a popover at their button, on its left or its right where
