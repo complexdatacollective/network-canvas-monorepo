@@ -7,6 +7,7 @@ import {
   CHROME_BLOCK_SELECTOR,
   pointAtBlock,
   settledAt,
+  tabOfPointedBlock,
 } from '@codaco/fresco-ui/storybook-support/blockChrome';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
@@ -417,22 +418,9 @@ export const BlockChromeNeverCoversContent: Story = {
     };
     for (const block of blocks) {
       block.scrollIntoView({ block: 'center' });
-      // As the page scrolls, the browser says what is under its own pointer.
-      // The block is pointed at after that, or it would be the last to say
-      // where the pointer is.
-      await settledAt(block);
-      pointAtBlock(block);
-      const tab = await waitFor(() => {
-        const shown = host.querySelectorAll<HTMLElement>('[data-block-tab]');
-        expect(shown).toHaveLength(1);
-        const [only] = shown;
-        if (only === undefined || !block.contains(only)) {
-          throw new Error('The tab is another block’s');
-        }
-        return only;
-      });
-      await settledAt(tab);
+      await tabOfPointedBlock(host, block);
       await check(block, 'pointed at');
+      const tab = await tabOfPointedBlock(host, block);
       const settings = tab.querySelector<HTMLElement>('[data-block-action]');
       if (settings === null) continue;
       await userEvent.click(settings);

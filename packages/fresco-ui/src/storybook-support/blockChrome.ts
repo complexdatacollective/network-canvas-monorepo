@@ -1,3 +1,5 @@
+import { waitFor } from 'storybook/test';
+
 /**
  * Measures for the stories that check a rich text editor's block chrome:
  * the tab of the block that shows it (`[data-block-tab]`), its shelf
@@ -93,6 +95,34 @@ export const pointAtBlock = (block: Element) => {
     }),
   );
 };
+
+/**
+ * Points at `block` and resolves with its tab, the only one drawn, once both
+ * are at rest. What was done just before can still move the page (settings
+ * that close, a scroll), and the tab goes as its block moves from under the
+ * pointer: the block is then pointed at again. Call it right before a press
+ * on the tab, too.
+ */
+export const tabOfPointedBlock = (
+  host: Element,
+  block: HTMLElement,
+): Promise<HTMLElement> =>
+  waitFor(
+    async () => {
+      await settledAt(block);
+      pointAtBlock(block);
+      await settledAt(block);
+      const shown = [...host.querySelectorAll<HTMLElement>('[data-block-tab]')];
+      const [tab] = shown;
+      if (tab === undefined || shown.length > 1 || !block.contains(tab)) {
+        throw new Error(
+          `${shown.length} tabs are drawn, and not the block’s alone`,
+        );
+      }
+      return tab;
+    },
+    { timeout: 5000 },
+  );
 
 /**
  * What the chrome drawn for `block` covers that it must not, one line for
