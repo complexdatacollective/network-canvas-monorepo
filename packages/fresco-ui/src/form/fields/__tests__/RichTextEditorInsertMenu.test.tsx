@@ -126,6 +126,11 @@ describe('the Insert menu opened by typing a slash in a field’s question', () 
     const editor = await view.editor();
     act(() => {
       editor.commands.focus(2 + 'How old?'.length);
+    });
+    // Tiptap gives the text focus in the next frame, and only what is typed
+    // in text that has focus opens the menu.
+    await waitFor(() => expect(editor.view.hasFocus()).toBe(true));
+    act(() => {
       editor.commands.insertContent(' /hor');
     });
     const list = await insertList();

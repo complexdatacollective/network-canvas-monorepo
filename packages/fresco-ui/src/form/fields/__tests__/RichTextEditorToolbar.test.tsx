@@ -109,17 +109,19 @@ describe('the toolbar of a multi-line field', () => {
     const field = renderField(everything);
     await field.editor();
 
+    // The Insert button is alone, and says what it is: no group names it.
     expect(
       toolbar()
         .getAllByRole('group')
         .map((group) => group.getAttribute('aria-label')),
-    ).toEqual(['Format', 'Insert', 'History']);
+    ).toEqual(['Format', 'History']);
   });
 
   it('has its controls in the order of its groups', async () => {
     const field = renderField(everything);
     await field.editor();
 
+    // What the consumer adds is in the Insert menu, never beside its button.
     expect(names(toolbar().getAllByRole('button'))).toEqual([
       'Text style: Paragraph',
       'Bold',
@@ -134,8 +136,6 @@ describe('the toolbar of a multi-line field', () => {
     const group = (name: string) =>
       names(within(screen.getByRole('group', { name })).getAllByRole('button'));
     expect(group('Format')).toEqual(['Bold', 'Italic', 'List', 'Add link']);
-    // What the consumer adds is in the menu, never beside it.
-    expect(group('Insert')).toEqual(['Insert']);
     expect(group('History')).toEqual(['Undo', 'Redo']);
   });
 
@@ -479,13 +479,13 @@ describe('the toolbar without media', () => {
     const field = renderField({ ...everything, ...props });
     await field.editor();
 
-    const items = await insertItemNames(field);
-    expect(items).toHaveLength(2);
     // The rest of the menu is still there.
-    expect(screen.getByRole('menuitem', { name: /^Emoji/ })).toBeVisible();
-    expect(
-      screen.getByRole('menuitem', { name: /^Horizontal line/ }),
-    ).toBeVisible();
+    const rest = [/^Attribute/, /^Emoji/, /^Logic block/, /^Horizontal line/];
+    const items = await insertItemNames(field);
+    expect(items).toHaveLength(rest.length);
+    for (const [index, name] of rest.entries()) {
+      expect(items[index]).toMatch(name);
+    }
   });
 
   it('has no Insert button when nothing is left to put in', async () => {

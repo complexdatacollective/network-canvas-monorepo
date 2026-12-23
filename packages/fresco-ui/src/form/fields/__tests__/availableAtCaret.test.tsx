@@ -420,7 +420,7 @@ describe('what can be put in or changed at the caret', () => {
     ]);
   });
 
-  it('makes a rule from typed `---` only where a horizontal line can be added', async () => {
+  it('makes a rule from typed `---` only where one can stand in place of the line', async () => {
     const view = render();
     const editor = await view.editor();
     const user = userEvent.setup();
@@ -489,7 +489,9 @@ describe('what can be put in or changed at the caret', () => {
         emptyLineAt(0),
       ),
     ).toEqual({ available: false, made: false });
-    // A field's empty question.
+    // A field's empty question: Horizontal line in the Insert menu puts a rule
+    // below the field, but typing puts one in place of the line, which a field
+    // cannot hold.
     expect(
       await typeRule(doc(paragraph(text('Intro')), field('f1', 'age')), (e) => {
         let at = 0;
@@ -500,7 +502,7 @@ describe('what can be put in or changed at the caret', () => {
           e.commands.setTextSelection(at);
         });
       }),
-    ).toEqual({ available: false, made: false });
+    ).toEqual({ available: true, made: false });
   });
 
   it('puts a file or an emoji below a selected field, and never in place of it', async () => {
@@ -612,7 +614,7 @@ describe('what can be put in or changed at the caret', () => {
     ]);
   });
 
-  it('names Mod-Shift-F among the keys only where a field can go in at the caret', async () => {
+  it('names Mod-Shift-F among the keys only where it adds a field', async () => {
     const view = render();
     const editor = await view.editor();
     const named = () =>
@@ -626,20 +628,17 @@ describe('what can be put in or changed at the caret', () => {
         )?.textContent ?? '',
       );
 
-    caretIn('Intro', 2)(editor);
-    expect({ named: named(), described: described() }).toEqual({
-      named: true,
-      described: true,
-    });
-    for (const caret of [
-      caretIn('How old?', 3),
-      caretIn('In years', 2),
-      caretIn('One', 1),
-    ]) {
+    // From a field's question or hint, the new field goes below that field.
+    for (const [caret, adds] of [
+      [caretIn('Intro', 2), true],
+      [caretIn('How old?', 3), true],
+      [caretIn('In years', 2), true],
+      [caretIn('One', 1), false],
+    ] as const) {
       caret(editor);
       expect({ named: named(), described: described() }).toEqual({
-        named: false,
-        described: false,
+        named: adds,
+        described: adds,
       });
     }
   });

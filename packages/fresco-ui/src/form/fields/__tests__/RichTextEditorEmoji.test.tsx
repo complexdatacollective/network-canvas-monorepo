@@ -130,10 +130,10 @@ describe('emoji suggested as a name is typed in a RichTextEditorField', () => {
     const list = await suggestionsShown();
 
     expect(editor).toHaveFocus();
-    // Each is the emoji and the name to type for it; no search box, and
-    // nothing grouping them.
+    // Each is the emoji and the name to type for it; no search box, and no
+    // named groups (what scrolls in the list is a group without a name).
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(within(list).queryByRole('group')).toBeNull();
+    expect(within(list).queryByRole('group', { name: /./ })).toBeNull();
     const [first] = within(list).getAllByRole('option');
     expect(first).toHaveTextContent('🚀:rocket:');
     expect(first).toHaveAttribute('aria-selected', 'true');
