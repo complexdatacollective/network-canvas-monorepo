@@ -423,11 +423,8 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
 
   return (
     <div
-      // Beside the list, the panel ends level with the navigation cluster.
-      className={cx(
-        'interface portrait:pt-(--interview-top-row)',
-        !isPortrait && 'pb-(--interview-bottom-gap)',
-      )}
+      // The panel and the list end level with the navigation cluster.
+      className="interface pb-(--interview-bottom-gap) portrait:pt-(--interview-top-row)"
       ref={interfaceRef}
     >
       <Prompts />
@@ -465,7 +462,8 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
                 // In landscape the panel is beside the bottom row, so its last card scrolls clear of it.
                 viewportClassName={cx(
                   'px-2',
-                  !isPortrait && 'pb-(--interview-bottom-row-full)',
+                  !isPortrait &&
+                    'pb-[calc(var(--interview-bottom-row-full)-var(--interview-bottom-gap))]',
                 )}
                 layout={layout}
                 renderItem={renderItem}
@@ -535,7 +533,7 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
         <NodeList
           id="node-list"
           className="flex flex-1 rounded"
-          viewportClassName="pb-(--interview-bottom-row-full)"
+          viewportClassName="pb-[calc(var(--interview-bottom-row-full)-var(--interview-bottom-gap))]"
           dragSource={{ type: ADDED_NODE }}
           dropTarget={{
             accepts: [ROSTER_NODE],

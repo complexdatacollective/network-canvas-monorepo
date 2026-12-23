@@ -3,10 +3,9 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 type PanelsProps = {
   children: React.ReactNode;
   minimize?: boolean;
-  className?: string;
 };
 
-const Panels = ({ children, minimize = false, className }: PanelsProps) => {
+const Panels = ({ children, minimize = false }: PanelsProps) => {
   return (
     <div
       className={cx(
@@ -16,7 +15,6 @@ const Panels = ({ children, minimize = false, className }: PanelsProps) => {
         'duration-(--animation-duration-standard)',
         'ease-(--animation-easing)',
         minimize ? 'pointer-events-none opacity-0' : 'opacity-100',
-        className,
       )}
     >
       {children}

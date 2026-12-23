@@ -346,8 +346,8 @@ function ActiveInterview({
   // - `--interview-bottom-row-full`: the whole bottom row, which grows with an
   //   open drawer or a tall bottom-start control, for content that moves
   //   up out of their way.
-  // - `--interview-bottom-gap`: the space under that row, for a panel beside
-  //   the navigation cluster whose bottom edge lines up with it.
+  // - `--interview-bottom-gap`: the space under that row, for a stage
+  //   whose content ends level with the navigation cluster.
   const [topRowHeight, setTopRowHeight] = useState(0);
   const [sessionControlsWidth, setSessionControlsWidth] = useState(0);
   const [clusterHeight, setClusterHeight] = useState(0);

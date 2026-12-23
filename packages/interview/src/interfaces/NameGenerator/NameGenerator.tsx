@@ -331,7 +331,9 @@ const NameGenerator = (props: NameGeneratorProps) => {
 
   return (
     <>
-      <div className="interface pb-0 portrait:pt-(--interview-top-row)">
+      {/* The panels and the list end level with the navigation cluster, and
+          the last people in the list scroll clear of it. */}
+      <div className="interface pb-(--interview-bottom-gap) portrait:pt-(--interview-top-row)">
         <Prompts />
         {panels ? (
           <ResizableFlexPanel
@@ -347,15 +349,10 @@ const NameGenerator = (props: NameGeneratorProps) => {
             aria-label="Resize panel and node list areas"
             orientation={isSmallScreen ? 'vertical' : 'horizontal'}
           >
-            {/* Beside the list, the panels end level with the navigation
-                cluster. The list itself runs under it. */}
             <NodePanels
               isNodeDisabled={isPanelNodeDisabled}
               onOpenChange={setIsPanelsOpen}
               animationKey={promptIndex}
-              className={
-                isSmallScreen ? undefined : 'pb-(--interview-bottom-gap)'
-              }
             />
             <NodeList
               items={nodesForPrompt}
@@ -365,7 +362,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
               onItemClick={onNodeTapped}
               animationKey={promptIndex}
               className="flex flex-1 rounded"
-              viewportClassName="pb-(--interview-bottom-row-full)"
+              viewportClassName="pb-[calc(var(--interview-bottom-row-full)-var(--interview-bottom-gap))]"
               testId="node-list"
             />
           </ResizableFlexPanel>
@@ -379,7 +376,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
               onItemClick={onNodeTapped}
               animationKey={promptIndex}
               className="flex flex-1 rounded"
-              viewportClassName="pb-(--interview-bottom-row-full)"
+              viewportClassName="pb-[calc(var(--interview-bottom-row-full)-var(--interview-bottom-gap))]"
               testId="node-list"
             />
           </div>
