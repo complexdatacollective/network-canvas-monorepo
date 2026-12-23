@@ -810,7 +810,10 @@ describe('Sociogram prompts', () => {
           renderWithoutPositioning();
         const casey = await nodeNamed('Casey');
 
-        await pointerDrag(casey, screen.getByTestId('node-drawer-nodes'));
+        await pointerDrag(
+          casey,
+          await screen.findByTestId('node-drawer-nodes'),
+        );
         await settle();
 
         expect(drawerAcceptsDrops()).toBe(false);
