@@ -23,7 +23,9 @@ import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
 import { creationIndex } from '@codaco/protocol-validation';
 import { registerStageDialogDraft } from '~/components/DialogForm/nestedDraftRegistry';
-import StageEditorNav from '~/components/ProjectNav/StageEditorNav';
+import StageEditorNav, {
+  StageEditorOpeningToolbar,
+} from '~/components/ProjectNav/StageEditorNav';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
 import { architectStageEditors } from '~/components/StageEditor/architectStageEditors';
 import {
@@ -270,6 +272,8 @@ const StageEditorPage = () => {
     // oxlint-disable-next-line react/memo-dependencies -- every listed value is read; the rule cannot follow a try/finally and reports each dependency of one as unused
   }, [openDialog, reduxStore, setLocation]);
 
+  const cancel = useCallback(() => void handleCancel(), [handleCancel]);
+
   // A browser-level exit (refresh, tab close, window close) is the one way out
   // of a dirty editor that no in-app guard can intercept, and the draft lives
   // only in memory — without this it is silently discarded while every in-app
@@ -315,10 +319,10 @@ const StageEditorPage = () => {
         check={check}
         elsewhere={elsewhere}
         outlineHost={outlineHost}
-        onCancel={() => void handleCancel()}
+        onCancel={cancel}
       />
     ),
-    [handleCancel, outlineHost],
+    [cancel, outlineHost],
   );
 
   const renderHeader = useCallback(
@@ -344,10 +348,9 @@ const StageEditorPage = () => {
 
   return (
     <StageEditorScroller>
-      <StageEditorNav
-        stageName={stageName}
-        onCancel={() => void handleCancel()}
-      />
+      <StageEditorNav stageName={stageName} onCancel={cancel} />
+      {/* Before the editor, whose own controls take these ones' place. */}
+      <StageEditorOpeningToolbar onCancel={cancel} />
       <StageDraftConflictDialog
         stageId={stageId}
         insertAtIndex={insertAtIndex}

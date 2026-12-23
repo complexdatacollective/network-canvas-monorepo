@@ -180,6 +180,38 @@ describe('ActionToolbarProvider', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps its controls in place while the part of a page that takes them over is read', () => {
+    // A page publishes what it can at once, and the part of it that comes
+    // later publishes the rest.
+    const page = (part: 'timeline' | 'opening' | 'open') => (
+      <ActionToolbarProvider>
+        {part === 'timeline' ? (
+          <TimelineToolbarController key="timeline" />
+        ) : (
+          <StageToolbarController key="page" />
+        )}
+        {part === 'open' ? <StageToolbarController key="part" issues /> : null}
+      </ActionToolbarProvider>
+    );
+    const { rerender } = renderToolbars(page('timeline'));
+    const navigation = navigationToolbar();
+
+    rerender(page('opening'));
+    const preview = screen.getByRole('button', { name: 'Preview' });
+    expect(navigationToolbar()).toBe(navigation);
+
+    rerender(page('open'));
+    expect(
+      screen.getByRole('button', { name: '2 issues' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Preview' })).toBe(preview);
+    expect(navigationToolbar()).toBe(navigation);
+
+    rerender(page('opening'));
+    expect(screen.getByRole('button', { name: 'Preview' })).toBe(preview);
+    expect(navigationToolbar()).toBe(navigation);
+  });
+
   it('keeps the last navigation control on screen when the toolbar overflows', () => {
     const { rerender } = renderToolbars(
       <ActionToolbarProvider>

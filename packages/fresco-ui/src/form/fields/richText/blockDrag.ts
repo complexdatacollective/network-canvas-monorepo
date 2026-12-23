@@ -81,8 +81,8 @@ export const copyOfBlock = (element: HTMLElement): HTMLElement => {
   });
   copy.style.removeProperty('display');
   copy.classList.remove('ProseMirror-selectednode');
-  for (const each of [copy, ...copy.querySelectorAll('[data-chromed]')]) {
-    each.removeAttribute('data-chromed');
+  for (const each of [copy, ...copy.querySelectorAll('[data-ring]')]) {
+    each.removeAttribute('data-ring');
   }
   for (const drawnOver of copy.querySelectorAll(
     '[data-block-tab-column], [data-block-tab], [data-block-shelf], [data-asset-block-controls]',

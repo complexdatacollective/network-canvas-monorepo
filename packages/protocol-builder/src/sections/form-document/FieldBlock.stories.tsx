@@ -7,6 +7,7 @@ import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
+  NodeDefinitionSchema,
 } from '@codaco/protocol-validation';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
@@ -102,7 +103,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A field of a form: its question, its hint and its input control, which opens the list of input controls. While the pointer is over the field, or while the field is selected, a tab on its top edge names the field’s attribute and shows the settings and delete buttons, and the field has an outline: platinum under the pointer, and yellow while it is selected. The field’s settings, in which its attribute is chosen, open in a popover at the settings button. A new field is scrolled to the middle of the page, and its settings open by themselves.',
+          'A field of a form: its question, its hint and its input control, which opens the list of input controls. While the pointer is over the field, or while the field is selected, a tab on its top edge names the field’s attribute and shows the settings and delete buttons, and the field has an outline: platinum under the pointer, and the focus outline of a form field while the researcher is working in it. The field’s settings, in which its attribute is chosen, open in a popover at the settings button. A new field is scrolled to the middle of the page, and its settings open by themselves.',
       },
     },
   },
@@ -196,6 +197,15 @@ const expectTabOnTheTopEdge = async (block: HTMLElement) => {
   return tab;
 };
 
+/** Of the editor and its blocks, those that have the focus outline. */
+const outlined = (editor: HTMLElement) => {
+  const field = editor.closest('[data-rich-text-field]');
+  if (field === null) throw new Error('No editor');
+  return [field, ...editor.querySelectorAll('[data-field-id]')].filter(
+    (element) => getComputedStyle(element).outlineStyle === 'solid',
+  );
+};
+
 /** Selects a field as Escape from its question does. */
 const selectField = async (block: HTMLElement) => {
   const question = block.querySelector('[data-field-label]');
@@ -213,7 +223,8 @@ const selectField = async (block: HTMLElement) => {
 /**
  * A field shows its tab, with its attribute and its settings and delete
  * buttons, on its top edge, and has an outline, while the pointer is over it
- * and while it is selected. A selected field gives way to the block under the pointer, until a key is
+ * and while it is selected. The outline is the focus outline of a form field
+ * while the field is selected, and the editor then has none. A selected field gives way to the block under the pointer, until a key is
  * pressed in the text.
  */
 export const ActionsOfAField: Story = {
@@ -246,6 +257,7 @@ export const ActionsOfAField: Story = {
     // Selected, with the pointer over a paragraph: the paragraph's handle,
     // and no tab, until a key is pressed in the text.
     await selectField(block);
+    await expect(outlined(editor)).toEqual([block]);
     const elsewhere = editor.querySelector(':scope > p');
     if (elsewhere === null) throw new Error('No paragraph');
     pointAt(elsewhere);
@@ -284,7 +296,7 @@ export const FieldSettingsOpen: Story = {
     await expect(button).toHaveAttribute('aria-haspopup', 'dialog');
     await expect(block.contains(settings)).toBe(false);
     await expect(block.getBoundingClientRect().height).toBe(height);
-    await expect(getComputedStyle(block).outlineStyle).toBe('solid');
+    await expect(outlined(editor)).toEqual([block]);
 
     const attribute = within(settings).getByRole('combobox', {
       name: /^Attribute/,
@@ -383,8 +395,10 @@ const LONG_NAME = testId('story/field-block/long-name-attribute');
 /** The control that puts the attribute with a long name in the codebook. */
 const ADD_LONG_NAME = 'Add an attribute with a long name as a collaborator';
 
-/** The fixture's person type, with a text attribute that has a long name. */
-const personWithLongName = (): SectionDoc => {
+/** The fixture's person type, with the attributes given as well as its own. */
+const personWithAttributes = (
+  attributes: Readonly<Record<string, SectionDoc>>,
+): SectionDoc => {
   const person =
     fixtureProtocolSections()[
       sectionId({
@@ -400,11 +414,7 @@ const personWithLongName = (): SectionDoc => {
     ...person,
     variables: {
       ...variables,
-      [LONG_NAME]: {
-        name: 'how_often_they_talked_about_important_matters',
-        type: 'text',
-        component: 'Text',
-      },
+      ...attributes,
     },
   };
 };
@@ -433,7 +443,13 @@ const LONG_NAME_STORY = {
       kind: 'codebookNode',
       typeId: fixtureTypeId('node', 'person'),
     }),
-    document: personWithLongName(),
+    document: personWithAttributes({
+      [LONG_NAME]: {
+        name: 'how_often_they_talked_about_important_matters',
+        type: 'text',
+        component: 'Text',
+      },
+    }),
   },
 } as const;
 
@@ -665,5 +681,94 @@ export const QuestionBesideTheAnswer: Story = {
       row.getBoundingClientRect().width / 4,
     );
     await expect(columnsOf(fieldBlock(editor, AGE_FIELD))).toBeUndefined();
+  },
+};
+
+const HINTS_ABOVE_FIELD = testId('story/field-block/hints-above');
+const HINTS_BESIDE_FIELD = testId('story/field-block/hints-beside');
+const NICKNAME = testId('story/field-block/nickname');
+const MEETING_PLACE = testId('story/field-block/meeting-place');
+/** A text attribute with a rule whose hint is shown before the answer. */
+const SHORT_ANSWER = {
+  type: 'text',
+  component: 'Text',
+  validation: { minLength: 4 },
+};
+
+/**
+ * The validation hints of a field are under its question, as they are during
+ * the interview, whether the question is above the answer or beside it. The
+ * button that opens the list of input controls covers only the control, so a
+ * click on the hints selects the field and does not open the list.
+ */
+export const ValidationHints: Story = {
+  args: {
+    stage: {
+      ...LONG_FORM,
+      fields: {
+        ...LONG_FORM.fields,
+        form: {
+          content: {
+            'en-US': [
+              LONG_PARAGRAPH,
+              fieldBlockMarkdown(HINTS_ABOVE_FIELD),
+              fieldBlockMarkdown(HINTS_BESIDE_FIELD),
+            ].join('\n\n'),
+          },
+          fields: [
+            {
+              id: HINTS_ABOVE_FIELD,
+              variable: NICKNAME,
+              prompt: { 'en-US': 'What do you call this person?' },
+              showValidationHints: true,
+            },
+            {
+              id: HINTS_BESIDE_FIELD,
+              variable: MEETING_PLACE,
+              prompt: { 'en-US': 'Where did you meet this person?' },
+              showValidationHints: true,
+              inline: true,
+            },
+          ],
+        },
+      },
+    },
+    nodeTypes: {
+      [fixtureTypeId('node', 'person')]: NodeDefinitionSchema.parse(
+        personWithAttributes({
+          [NICKNAME]: { ...SHORT_ANSWER, name: 'nickname' },
+          [MEETING_PLACE]: { ...SHORT_ANSWER, name: 'meeting_place' },
+        }),
+      ),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await formEditor(canvasElement);
+    for (const fieldId of [HINTS_ABOVE_FIELD, HINTS_BESIDE_FIELD]) {
+      const block = fieldBlock(editor, fieldId);
+      block.scrollIntoView({ block: 'center' });
+      const hints = await within(block).findByText(/at least 4 characters/);
+      const trigger = block.querySelector('[data-field-control-trigger]');
+      const question = block.querySelector('[data-field-label]');
+      if (trigger === null || question === null) {
+        throw new Error('No question or control');
+      }
+      const above = hints.getBoundingClientRect();
+      const pressed = trigger.getBoundingClientRect();
+      await expect(above.top).toBeGreaterThanOrEqual(
+        question.getBoundingClientRect().bottom - 1,
+      );
+      await expect(
+        above.bottom <= pressed.top || above.right <= pressed.left,
+        `${fieldId}: the hints are outside the button`,
+      ).toBe(true);
+
+      await userEvent.click(hints);
+      await waitFor(() => expect(block).toHaveAttribute('data-selected'));
+      await expect(
+        within(canvasElement.ownerDocument.body).queryByRole('listbox'),
+      ).toBeNull();
+    }
   },
 };
