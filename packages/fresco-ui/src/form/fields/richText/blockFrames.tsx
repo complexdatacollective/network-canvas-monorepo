@@ -593,8 +593,8 @@ export const tabColumnOf = ({
 /**
  * How far a tab on the top edge of a block's box reaches above it, in pixels:
  * its whole height, so that it never covers the first line of its own block.
- * The block must have as much space above it, so that the tab does not cover
- * the line before it either (a field's is `mt-9`, in `fieldBlockNode.tsx`).
+ * It can cover the end of the line before the block, which shows again as the
+ * pointer moves over that line.
  */
 const EDGE_TAB_RISE = 36;
 
@@ -630,7 +630,7 @@ export type BlockTabPlace = 'gutter' | 'top-edge';
  * beside the line, as tall as the block (`tabColumnOf`), at whose top it
  * sticks as the page scrolls, below the bars that the host draws over the
  * page (`RICH_TEXT_COVERED_TOP`). On the block's top edge, it is a row that
- * stands on the edge, in the space above the block (`edgeTabTopOf`). It is
+ * stands on the edge, above the block (`edgeTabTopOf`). It is
  * never wider than the block: what its consumer puts before the buttons gives way to them
  * (`min-w-0`). The element that it is drawn in must be `relative` and as
  * wide as the line.

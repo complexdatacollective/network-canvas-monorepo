@@ -1079,13 +1079,11 @@ export const createFieldBlockNodes = (
       // find it the last, as the only thing in that element.
       return withBlockChrome(
         ReactNodeViewRenderer(FieldBlockView, {
-          // The space above it is as tall as its tab, which would otherwise
-          // cover the end of the line before, and is there at rest, so that
-          // nothing moves as the tab appears. The first block of a document
-          // or a branch needs less, as there is padding above it, and the
-          // last has space for the ring. A cell of Architect's translation
-          // table spaces its fields in the same way at rest.
-          className: cx(fieldSpacingVariants(), 'mt-9 first:mt-7 last:mb-2'),
+          // The first and the last block of a document or a branch have no
+          // space beside them for what a field draws outside itself: its tab
+          // above it, and its ring all round. A cell of Architect's
+          // translation table spaces its fields in the same way at rest.
+          className: cx(fieldSpacingVariants(), 'first:mt-7 last:mb-2'),
         }),
       );
     },
