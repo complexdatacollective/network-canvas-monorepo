@@ -210,7 +210,7 @@ export const ComparisonWithAnUnavailableTarget: Story = {
     });
     await expect(picker).not.toHaveAttribute('aria-disabled');
     await userEvent.click(picker);
-    const list = within(document.body).getByRole('listbox');
+    const list = await within(document.body).findByRole('listbox');
     await expect(
       within(list).getByRole('option', { name: /^Ceiling/ }),
     ).toHaveAttribute('aria-disabled', 'true');
