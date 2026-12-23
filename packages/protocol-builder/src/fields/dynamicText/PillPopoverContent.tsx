@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useInlineSettingsOpen } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { surfaceSpacingVariants } from '@codaco/fresco-ui/layout/Surface';
 import { PopoverContent } from '@codaco/fresco-ui/Popover';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
@@ -35,6 +36,12 @@ export function PillPopoverHeading({
   const slot = useContext(HeadingSlot);
   if (slot === undefined) return children;
   return slot === null ? null : createPortal(children, slot);
+}
+
+/** Keeps the focus ring on the pill that the popover opened from. */
+function KeepsPillRing({ pill }: Readonly<{ pill: unknown }>) {
+  useInlineSettingsOpen(pill);
+  return null;
 }
 
 type PillPopoverContentProps = Omit<
@@ -110,6 +117,7 @@ export function PillPopoverContent({
         className={className}
         {...props}
       >
+        <KeepsPillRing pill={props.anchor} />
         <div
           ref={setHeadingSlot}
           data-pill-popover-heading=""
