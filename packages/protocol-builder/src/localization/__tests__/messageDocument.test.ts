@@ -177,11 +177,54 @@ describe('researcher text of several lines', () => {
     ],
     ['empty branches', `{${CONDITION_A}, select, true {} other {}}\n\nAfter`],
     [
+      'blank lines beside a logic block and in a branch',
+      `Before\n\n&nbsp;\n\n{${CONDITION_A}, select, true {One\n\n&nbsp;\n\nTwo} other {}}\n\n&nbsp;\n\n&nbsp;\n\nAfter`,
+    ],
+    [
+      'blank lines between fields',
+      `${fieldBlockMarkdown(FIELD_1)}\n\n&nbsp;\n\n&nbsp;\n\n${fieldBlockMarkdown(FIELD_2)}`,
+    ],
+    [
       'an asset block in a branch',
       `{${CONDITION_A}, select, true {![A map](asset:a1)} other {Words}}`,
     ],
   ])('keeps %s', (_name, message) => {
     expect(roundTrip(message, DOCUMENT).message).toBe(message);
+  });
+
+  it('leaves out blank lines at either end of the text', () => {
+    const line = (text: string): RichTextContent => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text }],
+    });
+    const field = messageToDocument(fieldBlockMarkdown(FIELD_1), DOCUMENT);
+    expect(
+      documentToMessage(
+        {
+          type: 'doc',
+          content: [
+            { type: 'paragraph' },
+            ...(field.content ?? []),
+            { type: 'paragraph' },
+            line('After'),
+            { type: 'paragraph' },
+          ],
+        },
+        DOCUMENT,
+      ).message,
+    ).toBe(`${fieldBlockMarkdown(FIELD_1)}\n\n&nbsp;\n\nAfter`);
+  });
+
+  it('writes text that is only blank lines as no message', () => {
+    expect(
+      documentToMessage(
+        {
+          type: 'doc',
+          content: [{ type: 'paragraph' }, { type: 'paragraph' }],
+        },
+        DOCUMENT,
+      ).message,
+    ).toBeUndefined();
   });
 
   it('reads a logic block as a block with a branch for each version', () => {

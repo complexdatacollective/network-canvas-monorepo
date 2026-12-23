@@ -33,6 +33,8 @@ import {
 import { isRecord } from '@codaco/shared-consts';
 
 import {
+  blankLineMarkdown,
+  markdownToBlocks,
   markdownToRichTextContent,
   type RichTextContent,
   richTextContentToMarkdown,
@@ -969,20 +971,9 @@ const markdownBlocksOf = (
   if (reading.format.assetBlocks === true && misplacesFile(level.text)) {
     throw new MessageDocumentProblem('misplacedFile');
   }
-  const document = restoreMarkers(
-    markdownToRichTextContent(level.text, {
-      links: true,
-      assetBlocks: reading.format.assetBlocks === true,
-    }),
-    level.pieces,
-  );
-  const blocks = document.content ?? [];
-  // An empty run reads as one empty paragraph, which is no block of its own.
-  return blocks.length === 1 &&
-    blocks[0]?.type === 'paragraph' &&
-    (blocks[0].content ?? []).length === 0
-    ? []
-    : blocks;
+  return markdownToBlocks(level.text, {
+    assetBlocks: reading.format.assetBlocks === true,
+  }).map((block) => restoreMarkers(block, level.pieces));
 };
 
 /** The editor's blocks for a document's nodes. */
@@ -1224,15 +1215,34 @@ type Writing = Readonly<{
   fieldTexts: Map<string, FieldText>;
 }>;
 
-/** A document's nodes from the editor's blocks. */
+/**
+ * A document's nodes from the editor's blocks. A blank line between two of
+ * them is written as markdown of its own where a field or a logic block is
+ * on either side of it, and by the markdown writer inside a run of text. One
+ * at either end of the document is left out, as the markdown writer does.
+ */
 const contentOfBlocks = (
   blocks: readonly RichTextContent[],
   writing: Writing,
 ): ContentNode[] => {
   const nodes: ContentNode[] = [];
+  let blankLines: ContentNode[] = [];
+  const addBlankLine = (block: RichTextContent) => {
+    const text = blankLineMarkdown(block);
+    if (text === undefined || nodes.length === 0) return;
+    blankLines.push({ kind: 'markdown', nodes: [{ kind: 'text', text }] });
+  };
+  const addNode = (node: ContentNode) => {
+    nodes.push(...blankLines, node);
+    blankLines = [];
+  };
   let run: RichTextContent[] = [];
   const endRun = () => {
     if (run.length === 0) return;
+    const last = run.findLastIndex(
+      (block) => blankLineMarkdown(block) === undefined,
+    );
+    const after = run.slice(last + 1);
     // In a branch of a number block, the number is written as the value the
     // block is on, which reads the same in every branch.
     const written = messageNodesOf(
@@ -1241,7 +1251,8 @@ const contentOfBlocks = (
       false,
     );
     if (!isBlankStructure(written))
-      nodes.push({ kind: 'markdown', nodes: written });
+      addNode({ kind: 'markdown', nodes: written });
+    after.forEach(addBlankLine);
     run = [];
   };
   for (const block of blocks) {
@@ -1249,13 +1260,17 @@ const contentOfBlocks = (
       endRun();
       const [fieldId, text] = fieldTextOf(block);
       writing.fieldTexts.set(fieldId, text);
-      nodes.push({ kind: 'field', fieldId });
+      addNode({ kind: 'field', fieldId });
       continue;
     }
     if (block.type === LOGIC_BLOCK) {
       endRun();
       const logic = contentLogicOf(block, writing);
-      if (logic !== undefined) nodes.push({ kind: 'logic', logic });
+      if (logic !== undefined) addNode({ kind: 'logic', logic });
+      continue;
+    }
+    if (run.length === 0 && blankLineMarkdown(block) !== undefined) {
+      addBlankLine(block);
       continue;
     }
     run.push(block);

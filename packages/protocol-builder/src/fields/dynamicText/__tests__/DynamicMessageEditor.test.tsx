@@ -832,6 +832,22 @@ describe('a line that the stored text cannot contain', () => {
     expect(editor.querySelectorAll('p')).toHaveLength(2);
     expect(onMessageChange).toHaveBeenCalledTimes(writes);
   });
+
+  it('is saved as a blank line once there is text after it', async () => {
+    const { user, onMessageChange } = renderHost({
+      message: 'Hello',
+      multiLine: true,
+    });
+    const editor = await screen.findByRole('textbox');
+    await user.click(editor);
+    await user.type(editor, ' there');
+    await user.keyboard('{Enter}{Enter}Friend');
+    await waitFor(() =>
+      expect(onMessageChange).toHaveBeenLastCalledWith(
+        'Hello there\n\n&nbsp;\n\nFriend',
+      ),
+    );
+  });
 });
 
 /** The pill of the inline logic in the text. */
