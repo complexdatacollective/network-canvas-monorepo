@@ -269,8 +269,9 @@ const scrollerOf = (element: HTMLElement): HTMLElement => {
 /**
  * Settings that are taller than the room on the screen scroll inside their
  * popover, and stay scrolled where the researcher scrolled them as they
- * change height (an option added at the end of the options). The field stays
- * selected as the settings change it (Show validation hints).
+ * change height (an option added at the end of the options). The popover opens
+ * on the side of its button that has room for it, and stays there. The field
+ * stays selected as the settings change it (Show validation hints).
  */
 export const KeepTheirPlaceAsTheyChange: Story = {
   play: async ({ canvasElement }) => {
@@ -287,9 +288,19 @@ export const KeepTheirPlaceAsTheyChange: Story = {
     await expect(dialog.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       window.innerHeight,
     );
-    scroller.scrollTop = 100;
+    // Beside its button, not over it, wherever one side is wide enough.
+    const button = within(block)
+      .getByRole('button', { name: 'Field settings' })
+      .getBoundingClientRect();
+    const opened = dialog.getBoundingClientRect();
+    const room = Math.max(button.left, window.innerWidth - button.right);
+    await expect(room).toBeGreaterThan(opened.width + 20);
+    await expect(
+      opened.right <= button.left || opened.left >= button.right,
+    ).toBe(true);
+    scroller.scrollTop = 50;
     const scrolledTo = scroller.scrollTop;
-    await expect(scrolledTo).toBe(100);
+    await expect(scrolledTo).toBe(50);
 
     await userEvent.click(create);
     await settings.findByRole('textbox', { name: 'Label' });
@@ -297,6 +308,7 @@ export const KeepTheirPlaceAsTheyChange: Story = {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await expect(scroller.scrollTop).toBeGreaterThanOrEqual(scrolledTo);
+    await expect(dialog.getBoundingClientRect().left).toBe(opened.left);
 
     await userEvent.click(
       settings.getByRole('switch', { name: 'Show validation hints' }),

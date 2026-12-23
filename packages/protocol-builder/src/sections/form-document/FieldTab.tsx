@@ -13,12 +13,16 @@ import { Popover, PopoverTrigger } from '@codaco/fresco-ui/Popover';
 import type { Variable } from '@codaco/protocol-validation';
 
 import { PillPopoverContent } from '../../fields/dynamicText/PillPopoverContent.tsx';
-import { DROPDOWN_COLLISIONS } from '../../fields/popupCollisions.ts';
+import {
+  BESIDE_COLLISIONS,
+  DROPDOWN_COLLISIONS,
+} from '../../fields/popupCollisions.ts';
 import {
   type TakeOut,
   takeOutNow,
   takeOutOnClose,
 } from '../../fields/takeOutOnClose.ts';
+import { useSideWithRoom } from '../../fields/useSideWithRoom.ts';
 import { VARIABLE_PICKER_POPUP_MARKER } from '../../fields/VariablePickerList.tsx';
 import {
   VariablePill,
@@ -35,6 +39,9 @@ import { formDocumentMessages as messages } from './formDocumentMessages.ts';
  * only by a screen reader, so plain English.
  */
 const SETTINGS_NAME = 'Field settings';
+
+/** How wide the settings are, where there is room, as in their class name. */
+const SETTINGS_WIDTH_IN_REM = 36;
 
 /**
  * What a field's tab says of the field: the attribute that it collects, that
@@ -92,7 +99,8 @@ function FieldAttribute({
  * the field shows its chrome (the pointer is over it, or it is selected):
  * the attribute's pill, the button that opens the field's settings, where it
  * has any here (`hasSettings`), and the button that deletes the field. The
- * settings open in a popover at their button: in a stage editor
+ * settings open in a popover at their button, on its left or its right where
+ * there is room for them, and otherwise below or above it: in a stage editor
  * `FieldSettings`, and in the translation table only the choice of the
  * field's attribute (`TranslationFieldSettings`). They open by themselves as
  * a field is put in, from the Field button or with Mod-Shift-F.
@@ -124,6 +132,7 @@ export function FieldTab({
       ? environment.settings
       : undefined;
   const open = settings !== undefined;
+  const side = useSideWithRoom(button, open, SETTINGS_WIDTH_IN_REM);
   const popup = useRef<HTMLDivElement>(null);
   const latest = useLatest({ field, settings, button });
   const pressedInBlock = usePressedInBlock(element);
@@ -198,7 +207,10 @@ export function FieldTab({
       <PillPopoverContent
         ref={popup}
         aria-label={SETTINGS_NAME}
-        collisionAvoidance={DROPDOWN_COLLISIONS}
+        side={side}
+        collisionAvoidance={
+          side === undefined ? DROPDOWN_COLLISIONS : BESIDE_COLLISIONS
+        }
         className="w-[min(36rem,var(--available-width))]"
         data-field-settings={fieldId}
         // The attribute list of a field that has no attribute opens at once,
