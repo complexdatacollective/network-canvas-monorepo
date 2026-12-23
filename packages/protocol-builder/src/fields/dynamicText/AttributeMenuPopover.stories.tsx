@@ -9,7 +9,7 @@ import RichTextEditorField, {
 
 import type { RichTextContent } from '../../markdown/markdownAdapter.ts';
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
-import { attributeInsertItem } from './attributeInsertItem.tsx';
+import { attributeInsertItem } from './attributeInsertItem.ts';
 import {
   ATTRIBUTE_MENU_LABEL,
   AttributeMenuPopover,

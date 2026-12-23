@@ -193,7 +193,7 @@ test('rules in a node type’s label compare a function and never ask whether th
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('Friend');
   await page.keyboard.press('Shift+Home');
-  await chooseFromInsertMenu(labelDialog, /^Logic Changes/);
+  await chooseFromInsertMenu(labelDialog, /^Logic Change/);
   const logic = new TextAttributes(page).logicPopover();
   await expect(logic.getByRole('combobox', { name: 'Logic' })).toHaveText(
     'If … else',
@@ -285,7 +285,7 @@ test('rules in a node type’s dynamic attribute never ask whether the node is t
   await create.getByRole('textbox', { name: 'Value' }).click();
   await page.keyboard.type('you');
   await page.keyboard.press('Shift+Home');
-  await chooseFromInsertMenu(create, /^Logic Changes/);
+  await chooseFromInsertMenu(create, /^Logic Change/);
   const logic = new TextAttributes(page).logicPopover();
   await expect(logic.getByRole('combobox', { name: 'Logic' })).toHaveText(
     'If … else',

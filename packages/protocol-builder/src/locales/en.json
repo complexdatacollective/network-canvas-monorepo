@@ -376,7 +376,7 @@
     "description": "Item in the Insert menu of a text editor. It opens the list of attributes that can be added to the text, such as the name of the node or today’s date."
   },
   "protocolBuilder.attributeMenu.description": {
-    "defaultMessage": "Shows the value of an attribute or a function.",
+    "defaultMessage": "Show the value of an attribute or a function, such as a person’s name.",
     "description": "What “Attribute” does, under its name in the Insert menu of a text editor."
   },
   "protocolBuilder.attributeMenu.searchPlaceholder": {
@@ -2428,15 +2428,15 @@
     "description": "Item of a text editor’s Insert menu that puts in a logic block: content that is shown only in some cases, such as only when the participant is over 18."
   },
   "protocolBuilder.dynamicText.logicBlockDescription": {
-    "defaultMessage": "Shows paragraphs and fields when a rule is met.",
+    "defaultMessage": "Show or hide content, such as a question that only some participants answer.",
     "description": "What “Logic block” does, under its name in the Insert menu of the editor of a form."
   },
   "protocolBuilder.dynamicText.logicBlockTextDescription": {
-    "defaultMessage": "Shows paragraphs when a rule is met.",
+    "defaultMessage": "Show or hide content, such as instructions that only some participants need.",
     "description": "What “Logic block” does, under its name in the Insert menu of a text editor that has no form fields."
   },
   "protocolBuilder.dynamicText.logicDescription": {
-    "defaultMessage": "Changes some of the words when a rule is met.",
+    "defaultMessage": "Change the wording in different cases, such as “friend” or “friends”.",
     "description": "What “Logic” does, under its name in the Insert menu of a text editor."
   },
   "protocolBuilder.dynamicText.logicIf": {
@@ -3028,12 +3028,12 @@
     "description": "Refusal shown under the Dialog title field of a name generator when it has been left empty."
   },
   "protocolBuilder.formDocument.fieldButton": {
-    "defaultMessage": "Field",
+    "defaultMessage": "Form Field",
     "description": "Item of the form editor’s Insert menu that adds a field: one question that the participant answers, saved to an attribute."
   },
   "protocolBuilder.formDocument.fieldButtonDescription": {
-    "defaultMessage": "Asks a question and stores the answer.",
-    "description": "What “Field” does, under its name in the form editor’s Insert menu."
+    "defaultMessage": "Assign a value to an attribute via a form field.",
+    "description": "What “Form Field” does, under its name in the form editor’s Insert menu."
   },
   "protocolBuilder.formDocument.formInLanguage": {
     "defaultMessage": "Form in {language}",

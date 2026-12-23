@@ -45,6 +45,7 @@ import {
   BlockChromeContext,
   selectBlock,
   selectBlockKeepingFocus,
+  useBlockChrome,
   withBlockChrome,
 } from './blockFrames';
 import { INLINE_VALUE_NODE } from './inlineValueNode';
@@ -428,6 +429,7 @@ function FieldBlockView({
   const chrome = useMemo(() => ({ editor, getPos }), [editor, getPos]);
   const attributes = fieldBlockAttributesOf(node.attrs);
   const indeterminate = attributes.variable === '';
+  const { shows } = useBlockChrome(editor, getPos);
   // A block with no text is a leaf: it has no label or hint to be empty.
   const empty =
     node.isLeaf ||
@@ -443,10 +445,11 @@ function FieldBlockView({
       data-field-id={attributes.fieldId}
       data-selected={selected || undefined}
       data-active={active || undefined}
+      data-chromed={shows || undefined}
       data-indeterminate={indeterminate || undefined}
       {...BLOCK_OWN_FRAME_PROPS}
       className={FIELD_BLOCK_CLASSES}
-      // A press on the padding of the box, round what the view draws in it,
+      // A press on the block itself, outside what the view draws in it,
       // selects the field, as a press on the view's own rows does: the
       // browser would put the caret in the nearest text, the question of
       // this field or of the next. ProseMirror leaves presses on a view's
@@ -503,18 +506,17 @@ function FieldBlockView({
   );
 }
 
-// A field is drawn in a grey box, with as much room inside as its tab takes
-// where it stands on the top edge of the box (`BlockTab`). One whose
-// attribute is not chosen yet has a dashed box. The block as a whole has no
-// hover state. The selected block (with focus in the editor) has a ring
-// outside its box in the selected colour, which turns to the invalid colour
+// A field has no box of its own at rest: it is drawn as wide as the text
+// round it. While it shows its tab (the pointer is over it), it has a ring
+// outside it in platinum. The selected block (with focus in the editor) has
+// the same ring in the selected colour, which turns to the invalid colour
 // while an element inside the view says the field has a problem
 // (`data-field-invalid`); the frame layer draws no other frame for it
 // (`data-block-own-frame`). Its spacing is on the element the editor draws
 // round the view (see `addNodeView`).
 const FIELD_BLOCK_CLASSES = cx(
-  'border-outline relative rounded-sm border-2 p-5 outline-offset-4',
-  'data-indeterminate:border-dashed data-indeterminate:border-current/30',
+  'relative rounded-sm outline-offset-8',
+  'data-chromed:outline-platinum data-chromed:outline-2 [[data-block-lifted]_&]:outline-none',
   'data-selected:data-active:outline-selected data-selected:data-active:outline-2',
   'data-selected:data-active:has-[[data-field-invalid]]:outline-destructive',
   // While its settings are open the field has its ring, though focus may be in
@@ -1076,7 +1078,11 @@ export const createFieldBlockNodes = (
       // find it the last, as the only thing in that element.
       return withBlockChrome(
         ReactNodeViewRenderer(FieldBlockView, {
-          className: fieldSpacingVariants(),
+          // The first and the last block of a document or a branch have no
+          // space beside them for what a field draws outside itself: its tab
+          // above it, and its ring all round. A cell of Architect's
+          // translation table spaces its fields in the same way at rest.
+          className: cx(fieldSpacingVariants(), 'first:mt-7 last:mb-2'),
         }),
       );
     },

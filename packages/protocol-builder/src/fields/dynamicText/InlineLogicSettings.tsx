@@ -21,7 +21,7 @@ import type { ConditionDraft } from '../../localization/conditionText.ts';
 import { inlineLogicMetaOf } from '../../localization/messageDocument.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
 import { type TakeOut, takeOutNow, takeOutOnClose } from '../takeOutOnClose.ts';
-import { attributeInsertItem } from './attributeInsertItem.tsx';
+import { attributeInsertItem } from './attributeInsertItem.ts';
 import { AttributeMenu } from './AttributeMenu.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import {

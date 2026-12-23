@@ -530,13 +530,15 @@ export const TallerThanTheRoom: Story = {
     await expect(inner.right).toBeLessThan(outer.right);
     await expect(inner.bottom).toBeLessThan(outer.bottom);
 
-    // The keyboard reaches the last item, and brings it into view.
+    // The keyboard reaches the last item, and brings it into view, to within a
+    // pixel: a browser scrolls by whole pixels, and an item's edge can lie
+    // between two.
     await userEvent.keyboard('{End}');
     const last = within(menu).getByRole('menuitem', { name: '1967' });
     await waitFor(() => expect(last).toHaveFocus());
     await waitFor(() =>
       expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        inner.bottom,
+        inner.bottom + 1,
       ),
     );
   },

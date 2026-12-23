@@ -188,14 +188,14 @@ export type RichTextInsertItem = Readonly<{
   /**
    * Where it goes: among the words of the sentence, or on a line of its own
    * below the caret's (below the whole field, with the caret in a field's
-   * question or hint). The menu lists what goes in the sentence first.
+   * question or hint).
    */
   place: 'sentence' | 'ownLine';
   icon: ReactNode;
   /** Its name, in the interface's words. */
   label: string;
-  /** What it does, as a sentence. */
-  description?: string;
+  /** What it does and an example of its use, as a sentence. */
+  description: string;
   /** The keys that do the same, as a keymap names them (`Mod-Shift-f`). */
   shortcut?: string;
   /** Or what can be typed in the text instead (`---`). */
@@ -227,7 +227,7 @@ export type RichTextInsertItem = Readonly<{
  * the toolbar has no other button that adds something.
  */
 export type RichTextInsertTools = Readonly<{
-  /** Its items of the Insert menu, before the field's own of the same place. */
+  /** Its items of the Insert menu, which lists them among the field's own. */
   items: (insert: RichTextInsertAbility) => readonly RichTextInsertItem[];
   /**
    * Draws the list of values that one of the items opens (`openList`), and

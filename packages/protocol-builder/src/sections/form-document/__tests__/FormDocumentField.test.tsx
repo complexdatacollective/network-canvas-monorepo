@@ -544,7 +544,7 @@ describe('the actions row of a field block', () => {
   });
 });
 
-describe('what the Insert menu’s Field item puts in', () => {
+describe('what the Insert menu’s Form Field item puts in', () => {
   const centred = (spy: MockInstance<Element['scrollIntoView']>) =>
     spy.mock.calls.flatMap((call, index) => {
       const [options] = call;
@@ -570,7 +570,7 @@ describe('what the Insert menu’s Field item puts in', () => {
     await harness.user.keyboard('{Escape}');
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     try {
-      await chooseFromInsertMenu(harness.user, /^Field/, editor);
+      await chooseFromInsertMenu(harness.user, /^Form Field/, editor);
       const picker = await attributeList();
       const fieldId = await fieldInSettings();
       await waitFor(() => expect(centred(scrolled)).toHaveLength(1));

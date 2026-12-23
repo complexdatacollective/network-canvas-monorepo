@@ -295,14 +295,14 @@ function useBlockBoxClick(
  * takes no answer, and a button that covers it opens the list of input
  * controls (`FieldControlButton`). While the field shows its chrome (the
  * pointer is over it, or it is selected), its tab (`FieldTab`) stands on the
- * top edge of its box, with the attribute's pill, the button that opens the
+ * top edge of the field, with the attribute's pill, the button that opens the
  * field's settings and the button that deletes the field.
  *
- * The box draws a ring round the selected field, in the invalid colour while
- * the field has a problem (`data-field-invalid`).
+ * The editor draws a ring round the field while the pointer is over it, and
+ * another in the selected colour while it is selected, or in the invalid
+ * colour while the field has a problem (`data-field-invalid`).
  *
- * Indeterminate while it has no attribute: a dashed box and a skeleton
- * control. A click on the field outside its question and control then opens
+ * Indeterminate while it has no attribute, with a skeleton control. A click on the field outside its question and control then opens
  * its settings, in which its attribute is chosen. Its input control can be
  * chosen first, and then decides which attributes it can be given.
  */

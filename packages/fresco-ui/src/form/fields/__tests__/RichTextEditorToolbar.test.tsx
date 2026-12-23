@@ -68,6 +68,7 @@ const everything: Partial<FieldProps> = {
         place: 'sentence',
         icon: null,
         label: 'Attribute',
+        description: 'Show the value of an attribute.',
         disabled: false,
         onSelect: () => undefined,
       },
@@ -76,6 +77,7 @@ const everything: Partial<FieldProps> = {
         place: 'ownLine',
         icon: null,
         label: 'Logic block',
+        description: 'Show different content in different cases.',
         disabled: false,
         onSelect: () => undefined,
       },
@@ -83,15 +85,18 @@ const everything: Partial<FieldProps> = {
   },
 };
 
-/** The Insert menu's items with `everything`, in order. */
+/**
+ * The Insert menu's items with `everything`, in alphabetical order, each with
+ * the start of its description.
+ */
 const EVERY_ITEM = [
-  /^Attribute/,
-  /^Emoji/,
-  /^Logic block/,
-  /^Horizontal line/,
-  /^Image/,
-  /^Audio/,
-  /^Video/,
+  /^Attribute\s*Show/,
+  /^Audio\s*Add/,
+  /^Emoji\s*Add/,
+  /^Horizontal line\s*Draw/,
+  /^Image\s*Show/,
+  /^Logic block\s*Show/,
+  /^Video\s*Show/,
 ];
 
 describe('the toolbar of a multi-line field', () => {
@@ -139,7 +144,7 @@ describe('the toolbar of a multi-line field', () => {
     expect(group('History')).toEqual(['Undo', 'Redo']);
   });
 
-  it('offers everything that can be added in the Insert menu, in one list', async () => {
+  it('offers everything that can be added in the Insert menu, in one alphabetical list with a description of each item', async () => {
     const field = renderField({
       ...everything,
       pick: vi.fn(() => Promise.resolve(undefined)),
@@ -480,7 +485,7 @@ describe('the toolbar without media', () => {
     await field.editor();
 
     // The rest of the menu is still there.
-    const rest = [/^Attribute/, /^Emoji/, /^Logic block/, /^Horizontal line/];
+    const rest = [/^Attribute/, /^Emoji/, /^Horizontal line/, /^Logic block/];
     const items = await insertItemNames(field);
     expect(items).toHaveLength(rest.length);
     for (const [index, name] of rest.entries()) {

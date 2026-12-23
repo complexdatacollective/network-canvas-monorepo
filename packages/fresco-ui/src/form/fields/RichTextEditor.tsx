@@ -254,16 +254,36 @@ const messages = defineMessages({
     description:
       'Item of the rich text editor’s Insert menu, which opens a searchable menu of emoji.',
   },
+  emojiDescription: {
+    id: 'frescoUi.richTextEditor.emojiDescription',
+    defaultMessage:
+      'Add an emoji to the text, such as a smiley face in a welcome message.',
+    description:
+      'What “Emoji” does, under its name in the rich text editor’s Insert menu.',
+  },
   horizontalLine: {
     id: 'frescoUi.richTextEditor.horizontalLine',
     defaultMessage: 'Horizontal line',
     description:
       'Item of the rich text editor’s Insert menu, which adds a line across the page between two paragraphs.',
   },
+  horizontalLineDescription: {
+    id: 'frescoUi.richTextEditor.horizontalLineDescription',
+    defaultMessage: 'Draw a line across the page, such as between two topics.',
+    description:
+      'What “Horizontal line” does, under its name in the rich text editor’s Insert menu.',
+  },
   image: {
     id: 'frescoUi.richTextEditor.image',
     defaultMessage: 'Image',
     description: 'Item of the rich text editor’s Insert menu.',
+  },
+  imageDescription: {
+    id: 'frescoUi.richTextEditor.imageDescription',
+    defaultMessage:
+      'Show a picture, such as a diagram that helps to explain the instructions.',
+    description:
+      'What “Image” does, under its name in the rich text editor’s Insert menu.',
   },
   audio: {
     id: 'frescoUi.richTextEditor.audio',
@@ -271,10 +291,23 @@ const messages = defineMessages({
     description:
       'Item of the rich text editor’s Insert menu, which adds a sound recording.',
   },
+  audioDescription: {
+    id: 'frescoUi.richTextEditor.audioDescription',
+    defaultMessage:
+      'Add a sound recording, such as the instructions read aloud.',
+    description:
+      'What “Audio” does, under its name in the rich text editor’s Insert menu.',
+  },
   video: {
     id: 'frescoUi.richTextEditor.video',
     defaultMessage: 'Video',
     description: 'Item of the rich text editor’s Insert menu.',
+  },
+  videoDescription: {
+    id: 'frescoUi.richTextEditor.videoDescription',
+    defaultMessage: 'Show a video, such as a demonstration of a task.',
+    description:
+      'What “Video” does, under its name in the rich text editor’s Insert menu.',
   },
   emptyVersion: {
     id: 'frescoUi.richTextEditor.emptyVersion',
@@ -426,9 +459,24 @@ export {
 
 // The Insert menu's items for putting in a file, one for each kind of file.
 const ASSET_BLOCK_ITEMS = [
-  { kind: 'image', message: messages.image, Icon: Image },
-  { kind: 'audio', message: messages.audio, Icon: Volume2 },
-  { kind: 'video', message: messages.video, Icon: Video },
+  {
+    kind: 'image',
+    message: messages.image,
+    description: messages.imageDescription,
+    Icon: Image,
+  },
+  {
+    kind: 'audio',
+    message: messages.audio,
+    description: messages.audioDescription,
+    Icon: Volume2,
+  },
+  {
+    kind: 'video',
+    message: messages.video,
+    description: messages.videoDescription,
+    Icon: Video,
+  },
 ] as const;
 export type {
   RichTextVersion,
@@ -2629,6 +2677,7 @@ export default function RichTextEditorField({
       ...(offersEmoji && {
         emoji: {
           label: intl.formatMessage(messages.emoji),
+          description: intl.formatMessage(messages.emojiDescription),
           menuLabel: intl.formatMessage(messages.emojiMenu),
         },
       }),
@@ -3619,7 +3668,7 @@ export default function RichTextEditorField({
   };
 
   // What the Insert menu offers, in the toolbar and at the caret: the
-  // consumer's items, then the field's own.
+  // consumer's items and the field's own. The menu sorts them by name.
   const insertItems: readonly RichTextInsertItem[] = [
     ...(insertToolsItems?.(insertAbility) ?? []),
     ...(offersEmoji
@@ -3629,6 +3678,7 @@ export default function RichTextEditorField({
             place: 'sentence' as const,
             icon: <Smile />,
             label: intl.formatMessage(messages.emoji),
+            description: intl.formatMessage(messages.emojiDescription),
             typed: ':',
             disabled: isDisabled || !available.text,
             onSelect: openEmojiMenu,
@@ -3642,6 +3692,7 @@ export default function RichTextEditorField({
             place: 'ownLine' as const,
             icon: <Minus />,
             label: intl.formatMessage(messages.horizontalLine),
+            description: intl.formatMessage(messages.horizontalLineDescription),
             typed: '---',
             disabled: isDisabled || !available.rule,
             // The rule itself is scrolled to the middle of the page, not the
@@ -3664,11 +3715,12 @@ export default function RichTextEditorField({
       : []),
     ...(pickAsset === undefined
       ? []
-      : ASSET_BLOCK_ITEMS.map(({ kind, message, Icon }) => ({
+      : ASSET_BLOCK_ITEMS.map(({ kind, message, description, Icon }) => ({
           key: kind,
           place: 'ownLine' as const,
           icon: <Icon />,
           label: intl.formatMessage(message),
+          description: intl.formatMessage(description),
           disabled: isDisabled || !available.assetBlock,
           onSelect: () => void pickAssetBlock(kind),
         }))),

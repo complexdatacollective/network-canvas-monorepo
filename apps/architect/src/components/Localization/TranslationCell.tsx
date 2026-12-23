@@ -1417,8 +1417,10 @@ const CellFieldSummary = ({
   localization: ProtocolLocalization;
 }>) => {
   const { site } = useDynamicSite(path, 'formField');
+  // Spaced as the cell's editor spaces a field, by where the element that the
+  // summary draws round it (`data-field-summary`) stands in the text.
   return (
-    <div className="my-2">
+    <div className="mt-4 mb-8 [[data-field-summary]:first-child>&]:mt-7 [[data-field-summary]:last-child>&]:mb-2">
       <FieldTextInTable
         question={field.prompt}
         hint={field.hint}

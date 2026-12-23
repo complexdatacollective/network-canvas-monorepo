@@ -84,7 +84,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A form, written as one document in each language: its text, and a block for each question among its paragraphs. Each field block shows the question and hint that the researcher types in place, and the control that the participant answers with: clicking the control opens the list of input controls. While the pointer is over a field, or the field is selected, a tab on its top edge names its attribute and shows a settings button and a delete button; the settings button opens the field’s settings in a popover, in which its attribute is chosen and its input control and validation are set. The Field item of the Insert menu (or Mod-Shift-F) adds a field and opens its settings.',
+          'A form, written as one document in each language: its text, and a block for each question among its paragraphs. Each field block shows the question and hint that the researcher types in place, and the control that the participant answers with: clicking the control opens the list of input controls. While the pointer is over a field, or the field is selected, a tab on its top edge names its attribute and shows a settings button and a delete button; the settings button opens the field’s settings in a popover, in which its attribute is chosen and its input control and validation are set. The Form Field item of the Insert menu (or Mod-Shift-F) adds a field and opens its settings.',
       },
     },
   },
@@ -262,7 +262,7 @@ const chooseThenType = async (
   await userEvent.setup({ delay: null }).keyboard(`{Escape}${text}`);
 };
 
-/** The Insert menu’s Field item adds a field and opens its settings at the attribute list. */
+/** The Insert menu’s Form Field item adds a field and opens its settings at the attribute list. */
 export const InsertFieldFromToolbar: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
@@ -273,7 +273,7 @@ export const InsertFieldFromToolbar: Story = {
     // the caret in a question.
     await userEvent.keyboard('{Escape}');
 
-    await chooseFromInsertMenu(canvasElement, /^Field/);
+    await chooseFromInsertMenu(canvasElement, /^Form Field/);
 
     const picker = await attributeList(canvasElement.ownerDocument.body);
     const added = await fieldInSettings(canvasElement.ownerDocument.body);
@@ -301,7 +301,7 @@ export const InsertFieldWithKeyboard: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
-    // The key is named on the editor and on the Insert menu’s Field item,
+    // The key is named on the editor and on the Insert menu’s Form Field item,
     // which does the same, and described in the editor's description.
     await expect(editor).toHaveAttribute(
       'aria-keyshortcuts',
@@ -313,7 +313,7 @@ export const InsertFieldWithKeyboard: Story = {
       within(canvasElement).getByRole('button', { name: 'Insert' }),
     );
     await expect(
-      await body.findByRole('menuitem', { name: /^Field/ }),
+      await body.findByRole('menuitem', { name: /^Form Field/ }),
     ).toHaveAttribute('aria-keyshortcuts', key);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(body.queryByRole('menu')).toBeNull());

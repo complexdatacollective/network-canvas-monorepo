@@ -124,7 +124,7 @@ test('a refused save names the field whose question is missing, and goes to it',
   });
   // A second field, on an attribute of its own, whose question is left out.
   await focusFormEnd(form);
-  await chooseFromInsertMenu(formEditor(form), /^Field/);
+  await chooseFromInsertMenu(formEditor(form), /^Form Field/);
   await architectPage
     .getByRole('combobox', { name: 'Find or create an attribute' })
     .fill('age');

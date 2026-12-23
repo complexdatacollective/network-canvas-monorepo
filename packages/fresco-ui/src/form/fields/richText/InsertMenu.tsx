@@ -47,9 +47,9 @@ export type InsertMenuContents = Readonly<{
 }>;
 
 /**
- * The items in the order that the menu lists them: what goes in the sentence,
- * then what goes on a line of its own. One of the latter that is off, and has
- * no reason of its own, says why it cannot be added where the caret is.
+ * The items in alphabetical order, as the interface's language sorts them. An
+ * item for a line of its own that is off, and has no reason of its own, says
+ * why it cannot be added where the caret is.
  */
 function useListedItems({
   items,
@@ -59,14 +59,13 @@ function useListedItems({
   const notHere = intl.formatMessage(toolbarMessages.insertNotHere, {
     place: caretPlace,
   });
-  return [
-    ...items.filter((item) => item.place === 'sentence'),
-    ...items
-      .filter((item) => item.place === 'ownLine')
-      .map((item) =>
-        item.disabled ? { ...item, reason: item.reason ?? notHere } : item,
-      ),
-  ];
+  return items
+    .map((item) =>
+      item.disabled && item.place === 'ownLine'
+        ? { ...item, reason: item.reason ?? notHere }
+        : item,
+    )
+    .toSorted((a, b) => a.label.localeCompare(b.label, intl.locale));
 }
 
 /** Marks what adds something that the text lacks (`RichTextInsertItem.missing`). */
@@ -96,9 +95,7 @@ function InsertItemContent({ item }: Readonly<{ item: RichTextInsertItem }>) {
           {item.label}
           {item.missing !== undefined && <MissingDot />}
         </span>
-        {detail !== undefined && (
-          <span className="text-xs opacity-80">{detail}</span>
-        )}
+        <span className="text-xs opacity-80">{detail}</span>
       </span>
       <KeyCap shortcut={item.shortcut} typed={item.typed} className="ms-3" />
     </>
@@ -351,7 +348,6 @@ export function TypedInsertMenu({
           aria-label={intl.formatMessage(toolbarMessages.insert)}
           data-insert-suggestions=""
           className={cx(
-            // Tall enough for every item where half the window is.
             'fixed z-3000 flex max-h-[min(36rem,calc(50dvh-2rem))] flex-col',
             MENU_WIDTH,
           )}

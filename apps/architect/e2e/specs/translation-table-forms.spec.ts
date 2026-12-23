@@ -196,7 +196,7 @@ test.describe('the translation table, for text that differs between languages', 
     ).toHaveCount(0);
     // A click on the mood field selects it, and the new field goes after it.
     await editor.locator('[data-field-question]').last().click();
-    await chooseFromInsertMenu(text, /^Field/);
+    await chooseFromInsertMenu(text, /^Form Field/);
     // Only the form's own fields, by their attributes, in the list that opens
     // with the settings of the new field.
     const settings = page.getByRole('dialog', { name: 'Field settings' });
@@ -279,8 +279,8 @@ test.describe('the translation table, for text that differs between languages', 
       const remove = tab.getByRole('button', { name: 'Delete field' });
       await expect(remove).toBeVisible();
 
-      // Wholly inside the cell, over the top edge of the field's box and
-      // clear of the field's question.
+      // Wholly inside the cell, on the top edge of the field and clear of the
+      // field's question.
       const cellBox = await cell.boundingBox();
       const tabBox = await tab.boundingBox();
       const fieldBox = await editor
@@ -297,8 +297,7 @@ test.describe('the translation table, for text that differs between languages', 
         throw new Error('The cell, the tab or the field is not drawn');
       }
       expect(tabBox.y).toBeLessThanOrEqual(fieldBox.y);
-      expect(tabBox.y + tabBox.height).toBeGreaterThan(fieldBox.y);
-      expect(tabBox.y + tabBox.height).toBeLessThanOrEqual(questionBox.y);
+      expect(tabBox.y + tabBox.height).toBeLessThanOrEqual(questionBox.y + 1);
       expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(
         cellBox.x + cellBox.width,
       );

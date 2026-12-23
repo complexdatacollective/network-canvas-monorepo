@@ -45,7 +45,7 @@ import {
 import { useMessageDocument } from '../../localization/useMessageDocument.ts';
 import type { RichTextContent } from '../../markdown/markdownAdapter.ts';
 import { type TakeOut, takeOutNow, takeOutOnClose } from '../takeOutOnClose.ts';
-import { attributeInsertItem } from './attributeInsertItem.tsx';
+import { attributeInsertItem } from './attributeInsertItem.ts';
 import { AttributeMenu } from './AttributeMenu.tsx';
 import {
   type CodebookDefinitionSlot,
@@ -92,19 +92,22 @@ const messages = defineMessages({
   },
   logicBlockDescription: {
     id: 'protocolBuilder.dynamicText.logicBlockDescription',
-    defaultMessage: 'Shows paragraphs and fields when a rule is met.',
+    defaultMessage:
+      'Show or hide content, such as a question that only some participants answer.',
     description:
       'What “Logic block” does, under its name in the Insert menu of the editor of a form.',
   },
   logicBlockTextDescription: {
     id: 'protocolBuilder.dynamicText.logicBlockTextDescription',
-    defaultMessage: 'Shows paragraphs when a rule is met.',
+    defaultMessage:
+      'Show or hide content, such as instructions that only some participants need.',
     description:
       'What “Logic block” does, under its name in the Insert menu of a text editor that has no form fields.',
   },
   logicDescription: {
     id: 'protocolBuilder.dynamicText.logicDescription',
-    defaultMessage: 'Changes some of the words when a rule is met.',
+    defaultMessage:
+      'Change the wording in different cases, such as “friend” or “friends”.',
     description:
       'What “Logic” does, under its name in the Insert menu of a text editor.',
   },

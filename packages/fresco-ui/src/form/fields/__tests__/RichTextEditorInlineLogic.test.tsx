@@ -144,6 +144,7 @@ function Host({
                     place: 'sentence',
                     icon: null,
                     label: 'Attribute',
+                    description: 'Show the value of an attribute.',
                     disabled: false,
                     onSelect: () => commands.insertInlineValue('name'),
                   },

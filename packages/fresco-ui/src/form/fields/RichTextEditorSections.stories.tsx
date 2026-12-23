@@ -337,8 +337,8 @@ const attributeList = (insert: RichTextInsertState) => (
 );
 
 /**
- * What a form editor adds to the Insert menu: Attribute, Field and Logic
- * block.
+ * What a form editor adds to the Insert menu: Attribute, Form Field and
+ * Logic block.
  */
 const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
   list: attributeList,
@@ -355,7 +355,7 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
         place: 'sentence',
         icon: <Braces aria-hidden />,
         label: 'Attribute',
-        description: 'Shows the value of an attribute.',
+        description: 'Show the value of an attribute, such as a person’s name.',
         typed: '{',
         disabled: !canInsertInline,
         onSelect: openList,
@@ -366,8 +366,8 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
         key: 'field',
         place: 'ownLine',
         icon: <TextCursorInput aria-hidden />,
-        label: 'Field',
-        description: 'A question that the participant answers.',
+        label: 'Form Field',
+        description: 'Assign a value to an attribute via a form field.',
         shortcut: 'Mod-Shift-f',
         disabled: !canInsertFieldBlocks,
         onSelect: () => {
@@ -384,7 +384,8 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
       place: 'ownLine',
       icon: <Split aria-hidden />,
       label: 'Logic block',
-      description: 'Shows paragraphs and fields when a rule is met.',
+      description:
+        'Show or hide content, such as a question that only some participants answer.',
       disabled: !canInsertLogicBlocks,
       onSelect: () => {
         const logic = ifElse();
@@ -685,7 +686,7 @@ export const LogicBlocks: Story = {
       name: /^Logic block/,
     });
     await expect(
-      body.queryByRole('menuitem', { name: /^Field/ }),
+      body.queryByRole('menuitem', { name: /^Form Field/ }),
     ).not.toBeInTheDocument();
     await userEvent.click(logicItem);
 
@@ -746,7 +747,7 @@ export const AddedBelowTheField: Story = {
     if (question === null) throw new Error('No question');
     caretIn(question, 'end');
 
-    await chooseInsertItem(canvasElement, /^Field/);
+    await chooseInsertItem(canvasElement, /^Form Field/);
     await waitFor(() =>
       expect(blockTypes(documentIn(canvasElement, 'Form'))).toEqual([
         'fieldBlock',
@@ -1578,9 +1579,18 @@ const settingsButtonOf = (field: Element): HTMLElement => {
   return button;
 };
 
+/** Whether a field draws the ring that it has while the pointer is over it. */
+const hoverRinged = (field: Element) => {
+  const { outlineStyle, outlineColor } = getComputedStyle(field);
+  return (
+    outlineStyle === 'solid' &&
+    outlineColor === resolvedColour(field, 'oklch(var(--platinum))')
+  );
+};
+
 /** Whether a field draws its selected ring (its own frame). */
 const ringed = (field: Element) =>
-  getComputedStyle(field).outlineStyle === 'solid';
+  getComputedStyle(field).outlineStyle === 'solid' && !hoverRinged(field);
 
 /** Whether `element` is drawn, as CSS's `visibility` says. */
 const isVisible = (element: Element) =>
@@ -1616,9 +1626,9 @@ const blocksOf = (editor: HTMLElement) =>
   }) as const;
 
 /**
- * At rest, nothing marks the blocks but a field's own grey box: no frame, no
- * handle and no tab, so a field shows neither its attribute nor its settings
- * and delete buttons.
+ * At rest, nothing marks the blocks: no frame, no handle and no tab, so a
+ * field shows neither its attribute nor its settings and delete buttons, and
+ * it is as wide as the text round it, with no border.
  */
 export const BlockFramesAtRest: Story = {
   render: () => <FormEditor initial={everyBlock} />,
@@ -1632,11 +1642,9 @@ export const BlockFramesAtRest: Story = {
     await expect(host?.querySelector('[data-block-tab]')).toBeNull();
     const field = blocksOf(editor).field;
     await expect(canvas.queryByTestId('field-attribute')).toBeNull();
-    // A field has a grey border of its own, with room inside it.
     const style = getComputedStyle(field);
-    await expect(style.borderTopWidth).toBe('2px');
-    await expect(style.borderTopStyle).toBe('solid');
-    await expect(style.paddingTop).toBe('20px');
+    await expect(style.borderTopWidth).toBe('0px');
+    await expect(style.paddingTop).toBe('0px');
     await expect(style.outlineStyle).toBe('none');
   },
 };
@@ -1644,10 +1652,10 @@ export const BlockFramesAtRest: Story = {
 /**
  * The pointer over any block shows its handle in the gutter before it, 40px
  * before the start of its line (a file's too, which is narrower than its
- * line), and draws no frame round it; a block with settings (a file, a
- * field, a logic block) also shows its tab: a field's on the top edge of its
- * box, and the others' in the gutter past the end of their line. A field's
- * box does not change. Nothing in the document moves.
+ * line), and draws no frame round it but a field's own ring, in platinum; a
+ * block with settings (a file, a field, a logic block) also shows its tab: a
+ * field's on its top edge, above its question, and the others' in the gutter
+ * past the end of their line. Nothing in the document moves.
  */
 export const BlockFramesOnHover: Story = {
   render: () => <FormEditor initial={everyBlock} />,
@@ -1684,9 +1692,10 @@ export const BlockFramesOnHover: Story = {
         await waitFor(() => {
           const drawn = tab?.getBoundingClientRect();
           if (name === 'field') {
-            // Across the top edge of the box, at the end of the line.
+            // On the top edge of the field, clear of its question, at the
+            // end of the line.
             expect(drawn?.top).toBeLessThan(box.top);
-            expect(drawn?.bottom).toBeGreaterThan(box.top);
+            expect(drawn?.bottom).toBeLessThanOrEqual(box.top + 1);
             expect(drawn?.left).toBeGreaterThan(box.left + box.width / 2);
             expect(drawn?.right).toBeLessThanOrEqual(box.right);
             return;
@@ -1701,20 +1710,18 @@ export const BlockFramesOnHover: Story = {
       }
       await expect(blockBoxes(editor), `${name} moved nothing`).toEqual(atRest);
     }
-    // The field's tab shows only while the pointer is over the field; its
-    // border is the same either way.
+    // The field's tab and its platinum ring show only while the pointer is
+    // over the field.
     pointAt(blocks.field);
     const settings = await waitFor(() => settingsButtonOf(blocks.field));
     await waitFor(() => expect(isVisible(settings)).toBe(true));
     await expect(canvas.getByTestId('field-attribute')).toHaveTextContent(
       'first_name',
     );
-    const hoveredBorder = getComputedStyle(blocks.field).borderTopColor;
+    await expect(hoverRinged(blocks.field)).toBe(true);
     pointAt(blocks.paragraph);
     await waitFor(() => expect(settings.isConnected).toBe(false));
-    await expect(getComputedStyle(blocks.field).borderTopColor).toBe(
-      hoveredBorder,
-    );
+    await expect(getComputedStyle(blocks.field).outlineStyle).toBe('none');
   },
 };
 
@@ -2018,12 +2025,12 @@ export const ArrowOffTheLastBlock: Story = {
 };
 
 /**
- * A press on the padding of a field's box, round its question and control,
+ * A press on a field that is not on its question or its control
  * selects the field, whether the caret is in its question or the field is
  * already selected: it does not put the caret in the question nearest the
  * press.
  */
-export const PressThePaddingOfAField: Story = {
+export const PressAFieldBesideItsQuestion: Story = {
   parameters: { layout: 'padded' },
   render: () => <FormEditor initial={everyBlock} />,
   play: async ({ canvasElement }) => {
@@ -2036,7 +2043,7 @@ export const PressThePaddingOfAField: Story = {
     caretIn(label, 'end');
     await expect(ringed(field)).toBe(false);
 
-    // The box itself, not what is drawn in it.
+    // The field itself, not what is drawn in it.
     await userEvent.click(field);
     await waitFor(() => expect(ringed(field)).toBe(true));
     await userEvent.click(field);
@@ -2469,8 +2476,8 @@ const resolvedColour = (inside: Element, value: string) => {
 };
 
 /**
- * A field draws its own ring when it is selected, 4px outside its grey
- * border, in the selected colour; while the field has a problem (an element
+ * A field draws its own ring when it is selected, 8px outside it, so that it
+ * is clear of the question and the control, in the selected colour; while the field has a problem (an element
  * inside its view carries `data-field-invalid`) the ring is in the invalid
  * colour. The frame layer draws no frame round a field.
  */
@@ -2504,15 +2511,11 @@ export const SelectedFieldRing: Story = {
     const first = await select('f1');
     const ring = getComputedStyle(first);
     await expect(ring.outlineWidth).toBe('2px');
-    await expect(ring.outlineOffset).toBe('4px');
+    await expect(ring.outlineOffset).toBe('8px');
     await expect(ring.outlineColor).toBe(
       resolvedColour(first, 'var(--selected)'),
     );
     await expect(frameOf(editor, 'selected')).toBeNull();
-    // The grey border stays as it is.
-    await expect(ring.borderTopColor).toBe(
-      resolvedColour(first, 'var(--outline)'),
-    );
 
     const second = await select('f2');
     await expect(ringed(first)).toBe(false);
@@ -2593,7 +2596,7 @@ export const PutInAndScrolledToTheMiddle: Story = {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getByRole('button', { name: 'Insert' }));
     await userEvent.click(
-      await body.findByRole('menuitem', { name: /^Field/ }),
+      await body.findByRole('menuitem', { name: /^Form Field/ }),
     );
     const field = await waitFor(() => {
       const found = editor.querySelector('[data-field-id^="story-field-"]');

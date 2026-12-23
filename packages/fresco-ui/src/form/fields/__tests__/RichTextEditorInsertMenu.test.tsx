@@ -22,6 +22,7 @@ const item = (label: string): RichTextInsertItem => ({
   place: 'sentence',
   icon: null,
   label,
+  description: '',
   disabled: false,
   onSelect: () => undefined,
 });
