@@ -199,9 +199,20 @@ Logic gives a string alternative versions, of which the participant sees one. Ar
 
 Both choose a version in the same ways, which Architect calls their **Logic** (see [Logic options](#logic-options)), and both use the same [rules](#rules). The participant never sees the logic itself, only the version that applies.
 
+### The Insert menu
+
+Logic is added from the **Insert** menu of the editor. In a field of one line, the button that opens the menu is a plus sign at the end of the line. The menu has two groups:
+
+- **In the sentence** lists what becomes part of the line that you are writing, such as logic and emoji.
+- **On a line of its own** lists what is added as a separate block after the line that contains the cursor, such as a field, a logic block, a horizontal line, an image, audio or video. A field of one line does not have this group.
+
+The menu lists only what the string that you are editing can contain. An item that cannot be added at the cursor is dimmed. For example, a block cannot be added inside the question of a field.
+
+To open the menu without leaving the keyboard, type `/` at the start of a line or after a space. The menu opens at the cursor. Type part of a name to filter the list, such as `/logic`, use the arrow keys to move through it, and press Enter to add the highlighted item. What you typed is then removed from the text. To close the menu and keep what you typed, press Escape.
+
 ### Inline logic
 
-To add inline logic, select the words that should change, or place the cursor in the line, and choose **Logic** in the editor's toolbar. The words, or the whole line, become the first version of the logic, and its settings open:
+To add inline logic, select the words that should change, or place the cursor in the line. Then choose **Insert** in the editor's toolbar, and choose **Logic**. The words, or the whole line, become the first version of the logic, and its settings open:
 
 1. Choose its **Logic** (see [Logic options](#logic-options)).
 2. Set the rules for each case, or choose the attribute whose answer or number decides which version is shown.
@@ -226,7 +237,7 @@ Whole sentences are easier to translate than fragments, because each language ca
 A logic block can be added to any translatable string of several lines that accepts piped text: an Information stage's text, an Anonymisation stage's explanation, a Finish Screen's closing and finished text, and the text of a form. In a form, its versions can also contain fields (see [Showing fields only in some cases](/en/design-protocols/key-concepts/forms#showing-fields-only-in-some-cases)). To add one:
 
 1. Place the cursor where the content should appear.
-2. Choose **Logic block** in the editor's toolbar.
+2. Choose **Insert** in the editor's toolbar, and then choose **Logic block**.
 3. The logic block is added, and its settings open. Choose its **Logic**, then set its rules or choose its attribute.
 4. Write the content of each version in the block.
 

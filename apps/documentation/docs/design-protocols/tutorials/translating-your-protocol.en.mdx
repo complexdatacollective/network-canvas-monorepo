@@ -250,7 +250,9 @@ The table can be navigated with the keyboard:
 | Ctrl+Enter, or ⌘+Enter on a Mac | Moves to the next row.                                                                                                                      |
 | Up arrow                        | Moves to the row above when the cursor is on the first line of a cell.                                                                      |
 | Down arrow                      | Moves to the row below when the cursor is on the last line of a cell.                                                                       |
-| Tab                             | Moves to the buttons in the toolbar of the cell, and then to the next cell. In a list, it indents the item.                                 |
+| Tab                             | Moves to the next cell. In a string of one line, it first moves to the buttons at the end of the line. In a list, it indents the item.      |
+| Shift+Tab                       | Moves to the toolbar above the text, in a string that can have more than one line. In a list, it moves the item out by one level.           |
+| Ctrl+Z, or ⌘+Z on a Mac         | Undoes the last change to the cell. Ctrl+Shift+Z, or ⌘+Shift+Z on a Mac, makes the change again.                                            |
 | Escape                          | Leaves the cell and keeps its changes. In the text of a form or of an Information stage, the first press selects the block that you are in. |
 
 The help button (a question mark) above the table summarizes these keys. **Save** applies every change at once and closes the table, and a single Undo reverses the whole save. **Cancel** closes the table without saving, after asking for confirmation if there are unsaved changes. Pressing Escape outside a cell, or clicking outside the table, does not close it, and Architect also asks before discarding unsaved changes when the browser's Back button is used or the page is reloaded.

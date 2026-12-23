@@ -544,3 +544,26 @@ the stage editors. A capture that shows any of the old names is outstanding:
 The descriptions of `editor-missing-translation.png` still name the **Rich
 Text** field, because the image shows that name. Change them when the image is
 recaptured.
+
+## One-row toolbar with an Insert menu (December 2026)
+
+The toolbar of Architect's rich text editor is now one row. **Field**,
+**Logic**, **Logic block**, the horizontal line, emoji, images, audio and video
+are in an **Insert** menu. Undo and redo are at the end of the row. A field of
+one line has its buttons at the end of the line, and has no toolbar above it.
+
+Outstanding: every Architect capture that shows a rich text editor. These
+include:
+
+- Forms: `key-concepts/forms/form.png` and `field.png`.
+- Piped Text: `insert-menu.png`, `value-in-question.png`, `pair-prompt.png`,
+  `dynamic-attribute.png` and `logic-block.png`.
+- Building a protocol: `form-fields.png`, `input-control.png`,
+  `validation.png`, `ego-form.png`, `ego-form-fields.png`,
+  `fields-inputs-prompts.png`, `dyad-prompt.png` and `catbin-prompt.png`.
+- Interface documentation: `ego-form/architect-ego-form.png`,
+  `per-alter-form/architect-form.png`, `per-edge-form/architect-form.png`,
+  `information/architect-items.png` and both `side-panel.png` captures.
+- Translating your protocol:
+  `architect/localization/editor-missing-translation.png` and
+  `architect/localization/editor-language-menu.png`.

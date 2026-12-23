@@ -137,13 +137,13 @@ The choice changes only the words participants read and is not reflected in the 
 
 Switch on **Additional person fields** to ask more about each family member. The participant is shown these questions for every person they add, and also for themselves.
 
-The questions are written as a form: one rich text document in which each question is a **field**. To add a field, choose **Field** in the toolbar. The settings of the new field open. Choose the attribute to which the answers are saved, press Escape to close the settings, and then type the question in the field. To change the input control of a field, click the input control. To change the attribute, options and validation of a field, hold the pointer over the field or select it, and then choose its settings button. The form must contain at least one field.
+The questions are written as a form: one rich text document in which each question is a **field**. To add a field, choose **Insert** in the toolbar, and then choose **Field**. The settings of the new field open. Choose the attribute to which the answers are saved, press Escape to close the settings, and then type the question in the field. To change the input control of a field, click the input control. To change the attribute, options and validation of a field, hold the pointer over the field or select it, and then choose its settings button. The form must contain at least one field.
 
-Choose **Logic block** in the toolbar to show some questions only in some cases. When the participant saves a person, the answers to any fields that the logic hides are cleared.
+To show some questions only in some cases, choose **Insert** in the toolbar, and then choose **Logic block**. When the participant saves a person, the answers to any fields that the logic hides are cleared.
 
 Read more about [forms](https://documentation.networkcanvas.com/design-protocols/key-concepts/forms).
 
-> Do: Word each question for the person that it asks about, such as "How old are you?" for the participant and "How old is this person?" for a relative. Place the cursor in the question, choose **Logic** in the toolbar, and choose **If … else**. Then add a rule that the attribute that marks the participant is true.
+> Do: Word each question for the person that it asks about, such as "How old are you?" for the participant and "How old is this person?" for a relative. Place the cursor in the question, choose **Insert** in the toolbar, choose **Logic**, and then choose **If … else**. Then add a rule that the attribute that marks the participant is true.
 
 > Avoid: Long forms with many items. Participants answer the additional person fields for every family member, so shorter forms reduce response burden and encourage more complete family trees.
 

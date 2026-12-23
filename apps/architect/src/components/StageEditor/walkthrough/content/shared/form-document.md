@@ -14,7 +14,7 @@
 
 The form is one rich text document. Participants read it from top to bottom, and each question in it is a **field**: a block that shows the question, its hint and its input control as participants will see them.
 
-To add a field, place the cursor where it should go and choose **Field** in the toolbar, or press Ctrl+Shift+F (⌘+Shift+F on a Mac). The settings of the new field open, with a list of attributes. Choose the attribute to which the answers are saved. To create a new attribute, type its name in the search box, choose **Create “…”**, and then choose the type of answer that it records. The other settings of the field are then shown. Press Escape to close them, type the question in the field, and add a hint below it if participants need more guidance.
+To add a field, place the cursor where it should go, choose **Insert** in the toolbar, and then choose **Field**. You can also type `/` to open the same menu at the cursor, or press Ctrl+Shift+F (⌘+Shift+F on a Mac). The settings of the new field open, with a list of attributes. Choose the attribute to which the answers are saved. To create a new attribute, type its name in the search box, choose **Create “…”**, and then choose the type of answer that it records. The other settings of the field are then shown. Press Escape to close them, type the question in the field, and add a hint below it if participants need more guidance.
 
 Every form must contain at least one field.
 
@@ -38,7 +38,7 @@ When the protocol has more than one language, each language has its own form, an
 <!-- section: form-fields -->
 <!-- field: form.content -->
 
-Choose **Logic block** in the toolbar to add content that participants see only in some cases, such as questions only for participants who are students. Choose the logic, and then add text and fields to each of its versions.
+To add content that participants see only in some cases, such as questions only for participants who are students, choose **Insert** in the toolbar, and then choose **Logic block**. Choose the logic, and then add text and fields to each of its versions.
 
 When the participant submits the form, the answers to any fields that the logic hides are cleared.
 
@@ -49,6 +49,6 @@ When the participant submits the form, the answers to any fields that the logic 
 
 Choose **Attribute** in the toolbar to show the value of an attribute in the text or in a question, such as a name that the participant gave earlier.
 
-To change the wording of a sentence or a question in different cases, place the cursor in it and choose **Logic** in the toolbar. Then write each version of the wording. To show different paragraphs or fields in different cases, use a logic block instead.
+To change the wording of a sentence or a question in different cases, place the cursor in it, choose **Insert** in the toolbar, and then choose **Logic**. Then write each version of the wording. To show different paragraphs or fields in different cases, use a logic block instead.
 
 Read more about [piped text](https://documentation.networkcanvas.com/design-protocols/key-concepts/piped-text).
