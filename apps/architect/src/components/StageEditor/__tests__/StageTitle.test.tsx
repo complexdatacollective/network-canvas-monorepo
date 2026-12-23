@@ -48,11 +48,20 @@ describe('the stage title', () => {
       const file = image?.getAttribute('src')?.split('/').pop() ?? '';
       expect(file, stageId).toMatch(new RegExp(`^${type}\\.`));
 
-      // Decorative: the badge beside it names the interface.
+      // Decorative: the panel beside it names the interface.
       expect(image?.getAttribute('alt'), stageId).toBe('');
       expect(screen.queryAllByRole('img')).toEqual([]);
     },
   );
+
+  // Text, not a control: it sits beside two buttons, and cannot be pressed.
+  it('names the type of the stage, as text', () => {
+    openTitle('information-1');
+
+    const label = screen.getByText('Stage type');
+    expect(label.nextElementSibling).toHaveTextContent('Information');
+    expect(label.closest('button, a')).toBeNull();
+  });
 
   /**
    * And the documentation link is this stage's interface too: twenty

@@ -6,4 +6,4 @@ The controls at the bottom of the window are arranged in the same way on every p
 
 - **Export** is offered only on the Stages page.
 - The main action on a page is green, and **Preview** is blue.
-- In a stage editor, **Walkthrough** and **Documentation** are buttons beside the stage's name.
+- In a stage editor, a panel below the stage's name shows the type of the stage, with buttons for the **Walkthrough** and the **Documentation** of that type.

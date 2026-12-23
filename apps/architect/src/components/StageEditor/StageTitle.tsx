@@ -3,8 +3,8 @@ import { useId } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Badge } from '@codaco/fresco-ui/Badge';
 import { Button } from '@codaco/fresco-ui/Button';
+import Surface from '@codaco/fresco-ui/layout/Surface';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import StageNameField from '@codaco/protocol-builder/fields/StageNameField';
@@ -22,6 +22,12 @@ const messages = defineMessages({
     defaultMessage: 'Stage {index, number} of {total, number}',
     description:
       'Where the stage being edited sits in the interview, shown above its name. index is one-based. A stage is one step of an interview.',
+  },
+  stageType: {
+    id: 'architect.stageEditor.stageTitle.stageType',
+    defaultMessage: 'Stage type',
+    description:
+      'Small label below the name of the stage being edited, above the name of its type, such as “Ego Form” or “Sociogram”. A stage is one step of an interview. The Walkthrough and Documentation buttons, which are about this type of stage, follow it.',
   },
   documentation: {
     id: 'architect.stageEditor.stageTitle.documentation',
@@ -93,7 +99,7 @@ export default function StageTitle({
           image, and `border-s-10` matches the badge timeline accent.
         */}
         <div className="before:border-neon-coral relative before:absolute before:inset-s-[50%] before:-top-13 before:h-56 before:border-s-10 before:mask-[linear-gradient(180deg,transparent,rgb(0,0,0)_20%,rgb(0,0,0)_80%,transparent_100%)]">
-          {/* Decorative: the badge below names the interface. */}
+          {/* Decorative: the panel below names the interface. */}
           <StageTypeImage
             type={stageType}
             ratio="4:3"
@@ -129,24 +135,48 @@ export default function StageTitle({
           </Paragraph>
         )}
         <StageNameField proposeName />
-        <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-          <Badge color="neon-coral">{interfaceName}</Badge>
-          <WalkthroughButton />
-          <Button
-            asChild
-            size="sm"
-            color="secondary"
-            icon={<BookOpenText aria-hidden />}
-          >
-            <a
-              href={documentationUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+        {/*
+          What the stage's type is, and the two guides to that type, which is
+          why they share a panel. The type is text: it cannot be pressed, and
+          must not look as the buttons beside it do. A long name takes a
+          second line before it moves the buttons, which go below it only
+          where the picture is above the title too.
+        */}
+        <Surface
+          noContainer
+          spacing="none"
+          shadow="sm"
+          className="mt-3 flex w-fit max-w-full flex-wrap items-center gap-x-6 gap-y-3 py-2.5 ps-5 pe-3 @min-[48rem]:flex-nowrap"
+        >
+          <div className="min-w-0">
+            <Paragraph intent="caption" emphasis="muted" margin="none">
+              {intl.formatMessage(messages.stageType)}
+            </Paragraph>
+            <Paragraph
+              margin="none"
+              className="font-heading leading-tight font-bold text-balance"
             >
-              {intl.formatMessage(messages.documentation)}
-            </a>
-          </Button>
-        </div>
+              {interfaceName}
+            </Paragraph>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
+            <WalkthroughButton />
+            <Button
+              asChild
+              size="sm"
+              color="secondary"
+              icon={<BookOpenText aria-hidden />}
+            >
+              <a
+                href={documentationUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {intl.formatMessage(messages.documentation)}
+              </a>
+            </Button>
+          </div>
+        </Surface>
       </div>
     </div>
   );

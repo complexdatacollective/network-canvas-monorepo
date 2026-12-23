@@ -3851,6 +3851,10 @@
     "defaultMessage": "Stage {index, number} of {total, number}",
     "description": "Where the stage being edited sits in the interview, shown above its name. index is one-based. A stage is one step of an interview."
   },
+  "architect.stageEditor.stageTitle.stageType": {
+    "defaultMessage": "Stage type",
+    "description": "Small label below the name of the stage being edited, above the name of its type, such as “Ego Form” or “Sociogram”. A stage is one step of an interview. The Walkthrough and Documentation buttons, which are about this type of stage, follow it."
+  },
   "architect.stageEditor.walkthrough.avoid": {
     "defaultMessage": "Avoid",
     "description": "Heading over practices to avoid in the stage walkthrough."
