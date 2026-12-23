@@ -234,7 +234,7 @@ export function FunctionParameterMenu({
         side="bottom"
         align="start"
         collisionAvoidance={DROPDOWN_COLLISIONS}
-        spacing="xs"
+        spacing="none"
         aria-label={MENU_LABEL}
         className="flex max-h-[min(32rem,var(--available-height))] w-max max-w-[min(32rem,var(--available-width))] min-w-72 flex-col"
         keepsFocus

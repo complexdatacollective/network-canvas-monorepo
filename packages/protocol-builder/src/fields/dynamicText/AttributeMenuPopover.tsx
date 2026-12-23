@@ -47,7 +47,7 @@ export function AttributeMenuPopover({
         // A dropdown: above or below, never beside, and as tall as the room
         // on that side allows (the list scrolls).
         collisionAvoidance={DROPDOWN_COLLISIONS}
-        spacing="xs"
+        spacing="none"
         aria-label={ATTRIBUTE_MENU_LABEL}
         // As wide and as tall as its content, within the room on screen; the
         // list scrolls within what is left under the search box.
