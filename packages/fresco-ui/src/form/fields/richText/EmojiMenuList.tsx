@@ -88,8 +88,8 @@ export function EmojiMenuList({
         </Autocomplete.Empty>
         <Autocomplete.List
           aria-label={menu.label}
-          className="max-h-72 overflow-hidden has-data-empty:hidden"
-          render={<ScrollArea viewportClassName="flex flex-col px-2" />}
+          className="-mx-4 max-h-72 overflow-hidden has-data-empty:hidden"
+          render={<ScrollArea viewportClassName="flex flex-col px-4" />}
         >
           {(item: RichTextEmojiMenuItem) => (
             <Autocomplete.Item
