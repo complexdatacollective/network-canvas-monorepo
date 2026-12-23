@@ -210,9 +210,11 @@ export {
 } from './localization/assetBlockDisplay.ts';
 export {
   ASCII_PUNCTUATION,
+  BLANK_LINE_MARKDOWN,
   CHARACTER_REFERENCE,
   escapeMarkdownText,
   headingMarkdown,
+  isBlankMarkdown,
   linkDestinationMarkdown,
   linkTitleMarkdown,
   VERSION_LINE_LEAD,
