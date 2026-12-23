@@ -351,6 +351,48 @@ export const HalvesInASidePanel: Story = {
 };
 
 /**
+ * An `inline` switch stays beside its label in a card inside a popover, which
+ * is where Architect draws the narrowest ones, and goes below it only in a
+ * much narrower place.
+ */
+export const SwitchInANarrowCard: Story = {
+  render: () => (
+    <div className="flex flex-col gap-8">
+      {[
+        { name: 'card', width: 396 },
+        { name: 'narrow', width: 240 },
+      ].map(({ name, width }) => (
+        <div key={name} data-testid={name} style={{ width }}>
+          <UnconnectedField
+            name={name}
+            label="Style “false” as negative"
+            inline
+            component={ToggleField}
+            value={false}
+            onChange={action('changed')}
+          />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const isBeside = (name: string) => {
+      const field = canvas.getByTestId(name);
+      const label = field.querySelector('label');
+      if (label === null) throw new Error('Expected the field to have a label');
+      const control = within(field).getByRole('switch');
+      return (
+        control.getBoundingClientRect().top <
+        label.getBoundingClientRect().bottom
+      );
+    };
+    await expect(isBeside('card')).toBe(true);
+    await expect(isBeside('narrow')).toBe(false);
+  },
+};
+
+/**
  * Demonstrates `labelHidden`. When a surrounding heading already names the
  * field, the visible label is redundant — but removing it outright would
  * strip the control's accessible name. `labelHidden` keeps the label in the
