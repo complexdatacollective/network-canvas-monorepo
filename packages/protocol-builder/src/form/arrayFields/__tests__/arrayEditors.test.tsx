@@ -43,6 +43,8 @@ const SORT_PROPERTIES: PropertyField[] = [
   { fieldName: 'direction', control: 'input', label: 'Direction' },
 ];
 
+type ListUser = ReturnType<typeof renderStageEditor>['user'];
+
 type ListOptions = Readonly<{
   /** Put the list behind a capability the researcher can switch off. */
   optional?: boolean;
@@ -340,6 +342,155 @@ describe('Options', () => {
 
     await optionCell(0, 'label').findByText('Required');
     optionCell(0, 'value').getByText('Required');
+  });
+
+  describe('closing an open option', () => {
+    const TWO_OPTIONS = [
+      {
+        id: testId('option/alpha'),
+        label: { 'en-US': 'Alpha' },
+        value: 'alpha',
+      },
+      {
+        id: testId('option/bravo'),
+        label: { 'en-US': 'Bravo' },
+        value: 'bravo',
+      },
+    ];
+
+    const openSecond = async () => {
+      const list = renderOptions({ ...SAVEABLE_STAGE, options: TWO_OPTIONS });
+      await list.user.click(
+        await screen.findByRole('button', { name: 'Edit option 2' }),
+      );
+      return {
+        ...list,
+        value: await screen.findByRole('textbox', { name: 'Value' }),
+      };
+    };
+
+    it('offers no deletion while the option is open', async () => {
+      await openSecond();
+
+      expect(
+        screen.getByRole('button', { name: 'Remove option 1' }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: 'Remove option 2' }),
+      ).toBeNull();
+    });
+
+    it.each([
+      {
+        way: 'Cancel',
+        close: (user: ListUser) =>
+          user.click(
+            screen.getByRole('button', { name: 'Cancel editing option' }),
+          ),
+      },
+      {
+        way: 'Escape',
+        close: (user: ListUser) => user.keyboard('{Escape}'),
+      },
+    ])(
+      'puts the option back as it was with $way, and returns focus to its edit button',
+      async ({ close }) => {
+        const { user, draft, value } = await openSecond();
+        const label = screen.getByRole('textbox', { name: 'Label' });
+        await user.clear(label);
+        await user.type(label, 'Zulu');
+        await user.clear(value);
+        await user.type(value, 'zulu');
+        // Each change reaches the list as it is typed.
+        await waitFor(() =>
+          expect(draft().options).toEqual([
+            TWO_OPTIONS[0],
+            { ...TWO_OPTIONS[1], label: { 'en-US': 'Zulu' }, value: 'zulu' },
+          ]),
+        );
+
+        await close(user);
+
+        await waitFor(() => expect(draft().options).toEqual(TWO_OPTIONS));
+        expect(
+          screen.getByRole('button', { name: 'Edit option 2' }),
+        ).toHaveFocus();
+      },
+    );
+
+    it('keeps what was typed when it is finished, and returns focus to its edit button', async () => {
+      const { user, draft, value } = await openSecond();
+      await user.clear(value);
+      await user.type(value, 'zulu');
+      await user.click(
+        screen.getByRole('button', { name: 'Finish editing option' }),
+      );
+
+      expect(
+        screen.getByRole('button', { name: 'Edit option 2' }),
+      ).toHaveFocus();
+      expect(draft().options).toEqual([
+        TWO_OPTIONS[0],
+        { ...TWO_OPTIONS[1], value: 'zulu' },
+      ]);
+    });
+
+    it('takes a new option away without asking when it is cancelled, and returns focus to the add button', async () => {
+      const { user, draft } = renderOptions({
+        ...SAVEABLE_STAGE,
+        options: TWO_OPTIONS,
+      });
+      const add = await screen.findByRole('button', {
+        name: 'Create new option',
+      });
+      await user.click(add);
+      const label = await screen.findByRole('textbox', { name: 'Label' });
+      await waitFor(() => expect(label).toHaveFocus());
+      await user.type(label, 'Charlie');
+      await user.type(screen.getByRole('textbox', { name: 'Value' }), 'c');
+      await waitFor(() => expect(draft().options).toHaveLength(3));
+
+      await user.click(
+        screen.getByRole('button', { name: 'Cancel editing option' }),
+      );
+
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await waitFor(() => expect(draft().options).toEqual(TWO_OPTIONS));
+      expect(add).toHaveFocus();
+    });
+
+    it('keeps an option that was added and finished, when a later edit of it is cancelled', async () => {
+      const { user, draft } = renderOptions({
+        ...SAVEABLE_STAGE,
+        options: TWO_OPTIONS,
+      });
+      await user.click(
+        await screen.findByRole('button', { name: 'Create new option' }),
+      );
+      await user.type(
+        await screen.findByRole('textbox', { name: 'Label' }),
+        'Charlie',
+      );
+      await user.type(screen.getByRole('textbox', { name: 'Value' }), 'c');
+      await user.click(
+        screen.getByRole('button', { name: 'Finish editing option' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Edit option 3' }));
+      await user.type(
+        await screen.findByRole('textbox', { name: 'Value' }),
+        'x',
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Cancel editing option' }),
+      );
+
+      await waitFor(() =>
+        expect(draft().options).toEqual([
+          ...TWO_OPTIONS,
+          { id: MINTED_OPTION_ID, label: { 'en-US': 'Charlie' }, value: 'c' },
+        ]),
+      );
+    });
   });
 
   it('removes the option it confirmed when the list has not moved', async () => {

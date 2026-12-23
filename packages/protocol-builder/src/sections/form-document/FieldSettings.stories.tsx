@@ -249,6 +249,39 @@ export const CategoricalOptionsInline: Story = {
   },
 };
 
+/**
+ * An option opened in the settings takes focus to its label, and Escape there
+ * puts the option back as it was. The settings stay open: Escape is theirs
+ * only once no option is being edited.
+ */
+export const CancellingAnOption: Story = {
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await formEditor(canvasElement);
+    const dialog = await openSettings(canvasElement, editor, CONTACT_FIELD);
+    const settings = within(dialog);
+
+    await userEvent.click(
+      settings.getByRole('button', { name: 'Edit option 2' }),
+    );
+    const label = await settings.findByRole('textbox', { name: 'Label' });
+    // Through the frame in which a popover that lost the focused element
+    // would take focus for itself.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await waitFor(() => expect(label).toHaveFocus());
+    await userEvent.keyboard(' again');
+    await expect(label).toHaveTextContent('again');
+
+    await userEvent.keyboard('{Escape}');
+    const edit = await settings.findByRole('button', { name: 'Edit option 2' });
+    await expect(edit).toHaveFocus();
+    await expect(edit.closest('li')).not.toHaveTextContent('again');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute('data-open');
+  },
+};
+
 /** What scrolls `element`: its nearest ancestor that scrolls. */
 const scrollerOf = (element: HTMLElement): HTMLElement => {
   for (

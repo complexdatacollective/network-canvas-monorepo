@@ -90,7 +90,6 @@ function OptionsOfContactType() {
           subject={SUBJECT}
           variableId={CONTACT_TYPE}
           rowComponent={component}
-          heading="Options"
         />
       </InlineAttributeDraft>
       {/* As in a field's settings, below the options. */}
@@ -243,6 +242,51 @@ describe('an attribute’s options edited in place', () => {
       ]),
     );
     expect(settings.queryByRole('alert')).toBeNull();
+  });
+
+  it('takes the refusal away when the refused change is cancelled, and leaves the options as they were', async () => {
+    const { harness, settings } = await open();
+    host.refuses = true;
+
+    await harness.user.click(
+      settings.getByRole('button', { name: 'Edit option 2' }),
+    );
+    const value = await settings.findByRole('textbox', { name: 'Value' });
+    await harness.user.clear(value);
+    await harness.user.type(value, 'video');
+    expect(await settings.findByRole('alert')).toHaveTextContent(REFUSAL);
+
+    await harness.user.click(
+      settings.getByRole('button', { name: 'Cancel editing option' }),
+    );
+
+    await waitFor(() => expect(settings.queryByRole('alert')).toBeNull());
+    expect(
+      settings.getByRole('button', { name: 'Edit option 2' }).closest('li'),
+    ).toHaveTextContent('call');
+    expect(optionValues(harness.editorCodebook())).toEqual(AS_STORED);
+  });
+
+  it('writes an accepted change back when it is cancelled', async () => {
+    const { harness, settings } = await open();
+
+    await harness.user.click(
+      settings.getByRole('button', { name: 'Edit option 2' }),
+    );
+    const value = await settings.findByRole('textbox', { name: 'Value' });
+    await harness.user.type(value, 'ed');
+    await waitFor(() =>
+      expect(optionValues(harness.editorCodebook())).toEqual([
+        'in_person',
+        'called',
+        'text',
+      ]),
+    );
+    await harness.user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(optionValues(harness.editorCodebook())).toEqual(AS_STORED),
+    );
   });
 
   // A Minimum number selected rule of 3 needs all three options: protocol

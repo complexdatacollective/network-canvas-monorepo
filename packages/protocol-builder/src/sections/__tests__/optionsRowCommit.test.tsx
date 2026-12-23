@@ -147,7 +147,7 @@ describe('the answers a prompt writes back to its attribute', () => {
     );
     // The list is on screen and seeded from the codebook, which is the whole
     // difficulty: the row is holding it whether or not anybody touched it.
-    await screen.findByRole('region', { name: 'Choice values' });
+    await screen.findByRole('region', { name: 'Options' });
     await writeInto(
       harness,
       await screen.findByRole('textbox', { name: 'Prompt text' }),
@@ -170,7 +170,7 @@ describe('the answers a prompt writes back to its attribute', () => {
     await harness.user.click(
       screen.getByRole('button', { name: 'Edit prompt' }),
     );
-    await screen.findByRole('region', { name: 'Choice values' });
+    await screen.findByRole('region', { name: 'Options' });
 
     collaboratorEdits(harness, withAnExtraPoint);
     await waitFor(() => expect(scale(harness).options).toHaveLength(4));
@@ -216,7 +216,7 @@ describe('the answers a prompt writes back to its attribute', () => {
       screen.getByRole('button', { name: 'Edit prompt' }),
     );
     const values = within(
-      await screen.findByRole('region', { name: 'Choice values' }),
+      await screen.findByRole('region', { name: 'Options' }),
     );
     await harness.user.click(
       values.getByRole('button', { name: 'Edit option 1' }),

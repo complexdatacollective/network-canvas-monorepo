@@ -23,17 +23,19 @@ import {
 import BooleanAnswersField from '../fields/BooleanAnswersField.tsx';
 import { variableNameScope } from '../fields/variableNameRules.ts';
 import type { OptionExportColumns } from '../form/arrayFields/cellRules.ts';
-import type { OptionValue } from '../form/arrayFields/Option.tsx';
-import Options, { optionsValidationFor } from '../form/arrayFields/Options.tsx';
+import { isOptionList } from '../form/arrayFields/Options.tsx';
 import RevealWhenChosen from '../form/RevealWhenChosen.tsx';
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
-import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 import {
   variablesForSubject,
   type CodebookSubject,
 } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import LockedOptions from './LockedOptions.tsx';
+import {
+  LockedOptionsSection,
+  OptionsFieldSection,
+} from './OptionsSection.tsx';
 
 /**
  * Where a row keeps the answers it is authoring until its own save writes them
@@ -55,17 +57,6 @@ export const ATTRIBUTE_OPTIONS_FIELD = '_options';
  */
 export const attributeOptionsFieldFor = (slotName: string): string =>
   `${ATTRIBUTE_OPTIONS_FIELD}_${slotName}`;
-
-/**
- * The attribute's stored list, for seeding whichever control edits it.
- *
- * Both controls hold the protocol's own `options` array; neither cares what
- * the entries look like beyond being records, and a list the protocol holds
- * has already been through the schema. So the only question asked here is
- * whether there is a list at all.
- */
-const isOptionList = (value: unknown): value is OptionValue[] =>
-  Array.isArray(value);
 
 /**
  * Puts the newly bound attribute's own answers into the draft, whenever the
@@ -143,13 +134,6 @@ export type AttributeValueFieldsProps = Readonly<{
    */
   inventedName?: string;
   revealWhenChosenIn?: string;
-  /**
-   * The section's heading, where the surface around it names the answers:
-   * a field's settings in the form editor, which edit them in place, call
-   * them "Options". Defaults to "Choice values" for a list of choices and
-   * "Boolean values" for a Boolean attribute's two answers.
-   */
-  heading?: string;
 }>;
 
 /**
@@ -157,13 +141,14 @@ export type AttributeValueFieldsProps = Readonly<{
  * asked.
  *
  * Architect edited these inline at every surface that binds a categorical, an
- * ordinal or a boolean attribute — the form-field row's "Choice values" and
- * "Boolean values" sections, the bin prompts' "Attribute options", the
- * tie-strength prompt's response options — and wrote them in the row's own
- * save. They belong to the codebook attribute, which is why the change is a
- * codebook change, kept with the stage once the row is saved; but where the researcher
- * types them is beside the question, because the values ARE what the question
- * offers and a dialog over a dialog is a second place to look for them.
+ * ordinal or a boolean attribute — the form-field row, the bin prompts and the
+ * tie-strength prompt — and wrote them in the row's own save. They belong to
+ * the codebook attribute, which is why the change is a codebook change, kept
+ * with the stage once the row is saved; but where the researcher types them is
+ * beside the question, because the values ARE what the question offers and a
+ * dialog over a dialog is a second place to look for them. The options of a
+ * categorical or ordinal attribute are the section that every editor shows
+ * them in (`OptionsSection.tsx`).
  *
  * A list an interface owns is shown rather than offered: the interface that
  * both writes the attribute and branches on its exact values owns that list,
@@ -180,13 +165,11 @@ export default function AttributeValueFields({
   invented,
   inventedName,
   revealWhenChosenIn,
-  heading,
 }: AttributeValueFieldsProps) {
   const intl = useAppIntl();
-  const choiceHeading =
-    heading ?? intl.formatMessage(variableValuesMessages.optionsLegend);
-  const answersHeading =
-    heading ?? intl.formatMessage(variableValuesMessages.answersLegend);
+  const answersHeading = intl.formatMessage(
+    variableValuesMessages.answersLegend,
+  );
   const { readOnly } = useStageEditorForm();
   const protocolContext = useProtocolContext();
 
@@ -262,11 +245,6 @@ export default function AttributeValueFields({
     variableId,
     variables,
   ]);
-  const localization = useProtocolLocalization();
-  const optionsRules = useMemo(
-    () => optionsValidationFor(exportColumns, localization),
-    [exportColumns, localization],
-  );
 
   const locked = useMemo(
     () =>
@@ -297,23 +275,11 @@ export default function AttributeValueFields({
     if (inventedShape === 'choice') {
       return (
         <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="choice">
-          <Section
-            title={choiceHeading}
-            description={intl.formatMessage(variableValuesMessages.optionsHint)}
-          >
-            <Field<typeof Options>
-              name={optionsField}
-              component={Options}
-              label={choiceHeading}
-              labelHidden
-              addButtonLabel={intl.formatMessage(
-                variableValuesMessages.addOption,
-              )}
-              readOnly={readOnly}
-              exportColumns={exportColumns}
-              {...optionsRules}
-            />
-          </Section>
+          <OptionsFieldSection
+            name={optionsField}
+            readOnly={readOnly}
+            exportColumns={exportColumns}
+          />
         </RevealWhenChosen>
       );
     }
@@ -353,27 +319,17 @@ export default function AttributeValueFields({
   if (managedBy !== undefined && shape === 'choice') {
     return (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="locked">
-        <Section
-          title={choiceHeading}
-          description={intl.formatMessage(variableValuesMessages.optionsHint)}
-        >
-          <LockedOptions
-            options={isOptionList(heldOptions) ? heldOptions : []}
-            caption={stageManagedOptionsNote(managedBy, intl)}
-          />
-        </Section>
+        <LockedOptionsSection
+          options={isOptionList(heldOptions) ? heldOptions : []}
+          caption={stageManagedOptionsNote(managedBy, intl)}
+        />
       </RevealWhenChosen>
     );
   }
   if (locked !== undefined) {
     return (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="locked">
-        <Section
-          title={choiceHeading}
-          description={intl.formatMessage(variableValuesMessages.optionsHint)}
-        >
-          <LockedOptions options={locked} />
-        </Section>
+        <LockedOptionsSection options={locked} />
       </RevealWhenChosen>
     );
   }
@@ -383,28 +339,13 @@ export default function AttributeValueFields({
   if (shape === 'choice') {
     return (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="choice">
-        <Section
-          title={choiceHeading}
-          description={intl.formatMessage(variableValuesMessages.optionsHint)}
-        >
-          <Field<typeof Options>
-            key={variableId}
-            name={optionsField}
-            component={Options}
-            // The section above carries the visible heading, so the control's own
-            // name is said only to a screen reader — which still needs one, and
-            // read aloud it would otherwise repeat the heading immediately above.
-            label={choiceHeading}
-            labelHidden
-            addButtonLabel={intl.formatMessage(
-              variableValuesMessages.addOption,
-            )}
-            initialValue={isOptionList(heldOptions) ? heldOptions : undefined}
-            readOnly={readOnly}
-            exportColumns={exportColumns}
-            {...optionsRules}
-          />
-        </Section>
+        <OptionsFieldSection
+          key={variableId}
+          name={optionsField}
+          initialValue={isOptionList(heldOptions) ? heldOptions : undefined}
+          readOnly={readOnly}
+          exportColumns={exportColumns}
+        />
       </RevealWhenChosen>
     );
   }

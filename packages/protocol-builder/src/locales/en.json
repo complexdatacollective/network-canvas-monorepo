@@ -1591,18 +1591,6 @@
     "defaultMessage": "This attribute is set by {owner}, so it cannot be used here. Choose a different attribute.",
     "description": "Refusal shown when a researcher picks an attribute (a codebook variable) that one kind of interview step writes for itself. owner is a whole English phrase from the protocol schema that names a built-in interface and what it records, for example “the Family Pedigree interface, which marks the participant”. It is not translated here, so it stays in English inside the translated sentence."
   },
-  "protocolBuilder.codebookVariable.lockedOptionLabelHeader": {
-    "defaultMessage": "Label",
-    "description": "Column heading over what a participant reads for each allowed answer, in the read-only list of answers an interview step owns."
-  },
-  "protocolBuilder.codebookVariable.lockedOptionValueHeader": {
-    "defaultMessage": "Value",
-    "description": "Column heading over what the export records for each allowed answer, in the read-only list of answers an interview step owns."
-  },
-  "protocolBuilder.codebookVariable.lockedOptionsCaption": {
-    "defaultMessage": "These options are automatically configured by the interface and cannot be modified.",
-    "description": "Caption over the read-only list of allowed answers for an attribute whose answers one kind of interview step owns. An interface is one kind of interview step."
-  },
   "protocolBuilder.codebookVariable.nameHint": {
     "defaultMessage": "This name is used when referring to the attribute and in exported data.",
     "description": "Guidance under the attribute name field. Exported data is the file a researcher analyses after the interviews."
@@ -1615,17 +1603,9 @@
     "defaultMessage": "Option {index} label",
     "description": "Label of the field holding what a participant reads for one allowed answer. index is that answer’s position in the list, counting from one, and is passed as text because the researcher reads it as this row’s name."
   },
-  "protocolBuilder.codebookVariable.optionValueField": {
-    "defaultMessage": "Option {index} value",
-    "description": "Label of the field holding what the export records for one allowed answer. index is that answer’s position in the list, counting from one, and is passed as text because the researcher reads it as this row’s name."
-  },
   "protocolBuilder.codebookVariable.optionsHint": {
     "defaultMessage": "Define the values participants can choose for this categorical or ordinal attribute.",
-    "description": "Guidance under the choice values heading. Categorical and ordinal are two kinds of attribute."
-  },
-  "protocolBuilder.codebookVariable.optionsLegend": {
-    "defaultMessage": "Choice values",
-    "description": "Heading over the list of answers a participant may choose from for this attribute. A required marker follows it."
+    "description": "Guidance under the “Options” heading. Categorical and ordinal are two kinds of attribute."
   },
   "protocolBuilder.codebookVariable.parametersHint": {
     "defaultMessage": "Configure the settings available for this input control.",
@@ -3105,7 +3085,7 @@
   },
   "protocolBuilder.formDocument.optionsLabel": {
     "defaultMessage": "Options",
-    "description": "Heading of the section in the settings of a field where the options that the participant can choose from are edited."
+    "description": "Heading of the section in which the options of a categorical or ordinal attribute, which the participant can choose from, are listed and edited: in the settings of a field, in a prompt, and in the attribute editor of the codebook."
   },
   "protocolBuilder.formDocument.ordinalType": {
     "defaultMessage": "One option from a list in a fixed order.",

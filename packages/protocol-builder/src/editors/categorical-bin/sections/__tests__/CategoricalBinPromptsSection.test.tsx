@@ -441,7 +441,7 @@ describe('the attribute the follow-up bin’s answers are stored in', () => {
     expect(
       group.getByRole('checkbox', { name: 'Required' }),
     ).toBeInTheDocument();
-    expect(group.queryByRole('region', { name: 'Choice values' })).toBeNull();
+    expect(group.queryByRole('region', { name: 'Options' })).toBeNull();
   });
 
   /**
@@ -473,9 +473,7 @@ describe('the attribute the follow-up bin’s answers are stored in', () => {
     );
     await switchOnValidation(harness.user, within(followUpGroup()));
     // The values behind the bins stay editable: those the interview does read.
-    expect(
-      bins.getByRole('region', { name: 'Choice values' }),
-    ).toBeInTheDocument();
+    expect(bins.getByRole('region', { name: 'Options' })).toBeInTheDocument();
     expect(bins.queryByRole('checkbox', { name: 'Required' })).toBeNull();
     // Both attributes are picked in this one dialog, so counting is what says
     // the remaining section belongs to the follow-up rather than to the bins —

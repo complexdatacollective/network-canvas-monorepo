@@ -115,11 +115,11 @@ describe('a slot whose attribute needs more than a name', () => {
       within(editor).getByRole('button', { name: 'Create new option' }),
     );
     await harness.user.type(
-      within(editor).getByRole('textbox', { name: 'Option 1 label' }),
+      within(editor).getByRole('textbox', { name: 'Label' }),
       'Very close',
     );
     await harness.user.type(
-      within(editor).getByRole('textbox', { name: 'Option 1 value' }),
+      within(editor).getByRole('textbox', { name: 'Value' }),
       '1',
     );
     // An ordinal is an ORDER, so one answer is not one: the schema refuses a
@@ -128,11 +128,11 @@ describe('a slot whose attribute needs more than a name', () => {
       within(editor).getByRole('button', { name: 'Create new option' }),
     );
     await harness.user.type(
-      within(editor).getByRole('textbox', { name: 'Option 2 label' }),
+      within(editor).getByRole('textbox', { name: 'Label' }),
       'Not close',
     );
     await harness.user.type(
-      within(editor).getByRole('textbox', { name: 'Option 2 value' }),
+      within(editor).getByRole('textbox', { name: 'Value' }),
       '2',
     );
     await harness.user.click(

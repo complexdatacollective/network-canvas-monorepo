@@ -163,24 +163,24 @@ export const validationSectionMessages = defineMessages({
 /**
  * The answers an attribute offers, named once.
  *
- * Two surfaces put these words over the same list: the codebook's own
- * attribute editor, and the inline section a stage row edits them in
- * (`sections/AttributeValueFields.tsx`, which is where Architect edited them).
- * They are the same list to a researcher, so the wording is declared once.
+ * The options of a categorical or ordinal attribute are listed in one section
+ * (`sections/OptionsSection.tsx`) wherever they are edited. The two answers of
+ * a Boolean attribute are named in the codebook's own attribute editor and in
+ * the section a stage row edits them in (`sections/AttributeValueFields.tsx`).
  */
 export const variableValuesMessages = defineMessages({
-  optionsLegend: {
-    id: 'protocolBuilder.codebookVariable.optionsLegend',
-    defaultMessage: 'Choice values',
+  optionsLabel: {
+    id: 'protocolBuilder.formDocument.optionsLabel',
+    defaultMessage: 'Options',
     description:
-      'Heading over the list of answers a participant may choose from for this attribute. A required marker follows it.',
+      'Heading of the section in which the options of a categorical or ordinal attribute, which the participant can choose from, are listed and edited: in the settings of a field, in a prompt, and in the attribute editor of the codebook.',
   },
   optionsHint: {
     id: 'protocolBuilder.codebookVariable.optionsHint',
     defaultMessage:
       'Define the values participants can choose for this categorical or ordinal attribute.',
     description:
-      'Guidance under the choice values heading. Categorical and ordinal are two kinds of attribute.',
+      'Guidance under the “Options” heading. Categorical and ordinal are two kinds of attribute.',
   },
   answersLegend: {
     id: 'protocolBuilder.codebookVariable.answersLegend',

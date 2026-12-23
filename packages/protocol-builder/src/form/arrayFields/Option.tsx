@@ -1,12 +1,16 @@
+import { isEqual } from 'es-toolkit';
 import { toNumber } from 'es-toolkit/compat';
-import { Check, Pencil, Trash2 } from 'lucide-react';
+import { Check, Pencil, Trash2, X } from 'lucide-react';
 import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentType,
+  type ReactNode,
+  type RefObject,
 } from 'react';
 
 import {
@@ -19,9 +23,11 @@ import { IconButton } from '@codaco/fresco-ui/Button';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import {
   ArrayFieldDragHandle,
+  stripManagedProperties,
   type ArrayFieldItemProps,
 } from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
+import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import OptionLabel from '@codaco/fresco-ui/OptionLabel';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type {
@@ -142,6 +148,20 @@ const parseOptionValue = (value: string) => {
   return isNumberLike(canonical) ? toNumber(canonical) : canonical;
 };
 
+/**
+ * One more choice on every row, made beside the option's label and value.
+ *
+ * The host of the list keeps the choices, because they are not part of the
+ * options: it reads and writes the one that belongs to the option it is given.
+ */
+export type OptionsRowChoice = Readonly<{
+  /** The field's label on one row. `index` is one-based, passed as text. */
+  label(index: string): string;
+  choices: readonly Readonly<{ value: string; label: string }>[];
+  chosenFor(option: Partial<OptionValue>): string;
+  choose(option: Partial<OptionValue>, choice: string): void;
+}>;
+
 export type OptionsContextValue = {
   /** Resolved name of the array field these rows belong to. */
   arrayName: string;
@@ -149,6 +169,10 @@ export type OptionsContextValue = {
   rows: readonly OptionValue[];
   /** Where each value would be exported, when the list knows its attribute. */
   exportColumns: OptionExportColumns | undefined;
+  /** One more choice on every row, which the list's host keeps. */
+  rowChoice: OptionsRowChoice | undefined;
+  /** Whether a save has just been refused because of these options. */
+  saveRefused: boolean;
 };
 
 export const OptionsContext = createContext<OptionsContextValue | null>(null);
@@ -167,40 +191,22 @@ const useOptionsContext = () => {
  * Rows here are always visible and open into an inline editor rather than a
  * dialog: an option is two short fields, and a list of them is read as a whole.
  */
-export default function Option({
-  item,
-  index,
-  committedIndex,
-  itemCount,
-  isSortable,
-  dragControls,
-  onMove,
-  onDelete,
-  onEdit,
-  onCancel,
-  onUpdate,
-  isBeingEdited,
-  disabled,
-  readOnly,
-  deleteTriggerRef,
-}: ArrayFieldItemProps<OptionValue>) {
-  const intl = useAppIntl();
-  const localize = useLocalizedText();
-  const localization = useProtocolLocalization();
-  const { arrayName, rows, exportColumns } = useOptionsContext();
-  const { hasEdited, markEdited } = useEditedCells();
-  const interactionDisabled = disabled || readOnly;
-  const rowFieldName = `${arrayName}[${committedIndex ?? index}]`;
-
-  // Refusing to collapse an incomplete row has to reveal why, before the row
-  // has necessarily been edited.
-  const [forceShowErrors, setForceShowErrors] = useState(false);
+export default function Option(props: ArrayFieldItemProps<OptionValue>) {
+  const { item, isBeingEdited, onEdit } = props;
+  const row = useRef<HTMLDivElement>(null);
+  const editTrigger = useRef<HTMLButtonElement>(null);
+  const returnsFocus = useRef(false);
 
   // immediateAdd (see Options.tsx) commits a new option straight into the
   // array via ArrayField's addItem, which never marks it as "being edited" —
   // that only happens through onEdit/startEditing. Enter edit mode ourselves
   // the first time this row mounts still blank, so a freshly added option
   // opens directly into the inline editor instead of an empty summary line.
+  // `isUnfinished` is true of such a row until it has a label and a value and is
+  // closed: until then, cancelling takes the option away again.
+  const [isUnfinished, setIsUnfinished] = useState(
+    () => isOptionLabelEmpty(item.label) && isOptionValueEmpty(item.value),
+  );
   const hasAutoOpenedRef = useRef(false);
   useEffect(() => {
     if (hasAutoOpenedRef.current || isBeingEdited) return;
@@ -210,6 +216,188 @@ export default function Option({
     hasAutoOpenedRef.current = true;
     onEdit?.();
   }, [isBeingEdited, item.label, item.value, onEdit]);
+
+  // Opening another row closes this one without either button being pressed. A
+  // row that is complete by then is an option like any other.
+  if (isUnfinished && !isBeingEdited && isOptionComplete(item)) {
+    setIsUnfinished(false);
+  }
+
+  // The button that closed the row went with its editor, so focus goes to the
+  // one that opens it again — but only when the row was closed by its own
+  // buttons, not by the opening of another row.
+  useLayoutEffect(() => {
+    if (isBeingEdited || !returnsFocus.current) return;
+    returnsFocus.current = false;
+    editTrigger.current?.focus();
+  }, [isBeingEdited]);
+
+  // The label takes focus a moment after it is drawn, and the button that was
+  // pressed is gone by then. A popover that loses the focused element takes
+  // focus for itself, and the label then leaves it there, so focus waits on
+  // the row, which stays.
+  const handleEdit =
+    onEdit &&
+    (() => {
+      row.current?.focus({ preventScroll: true });
+      onEdit();
+    });
+
+  return (
+    <div ref={row} tabIndex={-1} className="w-full min-w-0 outline-none">
+      {isBeingEdited ? (
+        <OptionEditor
+          {...props}
+          isUnfinished={isUnfinished}
+          onClosing={() => {
+            returnsFocus.current = true;
+          }}
+        />
+      ) : (
+        <OptionSummary
+          {...props}
+          onEdit={handleEdit}
+          editTrigger={editTrigger}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The option on one line: the handle, the label and value, and its buttons. */
+function OptionSummary({
+  item,
+  index,
+  itemCount,
+  isSortable,
+  dragControls,
+  onMove,
+  onDelete,
+  onEdit,
+  disabled,
+  readOnly,
+  deleteTriggerRef,
+  editTrigger,
+}: ArrayFieldItemProps<OptionValue> &
+  Readonly<{ editTrigger: RefObject<HTMLButtonElement | null> }>) {
+  const intl = useAppIntl();
+  const localize = useLocalizedText();
+  const { rowChoice } = useOptionsContext();
+  const interactionDisabled = disabled || readOnly;
+  const hasLabel = !isOptionLabelEmpty(item.label);
+  const hasValue = !isOptionValueEmpty(item.value);
+  const label = localize(item.label);
+  const chosen = rowChoice?.chosenFor(item);
+  const chosenLabel = rowChoice?.choices.find(
+    ({ value }) => value === chosen,
+  )?.label;
+
+  return (
+    // One line, on the compact list's neutral surface: the handle, the
+    // label and the value, and small icon buttons, as a compact rule has.
+    <div className="flex w-full min-w-0 items-center gap-2">
+      {isSortable && (
+        <ArrayFieldDragHandle
+          dragControls={dragControls}
+          index={index}
+          itemCount={itemCount}
+          onMove={onMove}
+          disabled={interactionDisabled}
+          className="shrink-0"
+          label={`Reorder option ${index + 1} of ${itemCount}`}
+        />
+      )}
+      <div className="min-w-0 flex-1 truncate py-1">
+        {hasLabel ? (
+          <OptionLabel
+            label={label.text}
+            render={<span lang={label.lang} dir={label.dir} />}
+          />
+        ) : (
+          <span className="text-current/70 italic">
+            {intl.formatMessage(messages.untitled)}
+          </span>
+        )}
+        <span className="text-current/70"> — </span>
+        <span
+          className={cx(
+            'font-monospace',
+            !hasValue && 'text-current/70 italic',
+          )}
+        >
+          {hasValue ? String(item.value) : intl.formatMessage(messages.noValue)}
+        </span>
+      </div>
+      {chosenLabel !== undefined && (
+        <div className="max-w-1/2 min-w-0 truncate text-sm text-current/70">
+          {chosenLabel}
+        </div>
+      )}
+      <div className="flex shrink-0 items-center gap-1">
+        <IconButton
+          ref={editTrigger}
+          icon={<Pencil />}
+          variant="text"
+          size="sm"
+          aria-label={`Edit option ${index + 1}`}
+          lang="en"
+          disabled={interactionDisabled}
+          onClick={onEdit}
+        />
+        <IconButton
+          ref={deleteTriggerRef}
+          icon={<Trash2 />}
+          aria-label={`Remove option ${index + 1}`}
+          lang="en"
+          variant="text"
+          color="destructive"
+          size="sm"
+          disabled={interactionDisabled}
+          onClick={onDelete}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The option's fields, with the buttons that close the row under them.
+ *
+ * Mounted for as long as the row is open. Each change goes to the list as it
+ * is typed, so what the option was when the row opened is kept here, for
+ * Cancel to put back.
+ */
+function OptionEditor({
+  item,
+  index,
+  committedIndex,
+  onCancel,
+  onChange,
+  onDiscard,
+  onUpdate,
+  disabled,
+  readOnly,
+  isUnfinished,
+  onClosing,
+}: ArrayFieldItemProps<OptionValue> &
+  Readonly<{ isUnfinished: boolean; onClosing: () => void }>) {
+  const intl = useAppIntl();
+  const localization = useProtocolLocalization();
+  const { arrayName, rows, exportColumns, rowChoice, saveRefused } =
+    useOptionsContext();
+  const { hasEdited, markEdited } = useEditedCells();
+  const interactionDisabled = disabled || readOnly;
+  const rowFieldName = `${arrayName}[${committedIndex ?? index}]`;
+  const [asOpened] = useState(() => ({
+    option: stripManagedProperties<OptionValue>(item),
+    choice: rowChoice?.chosenFor(item),
+  }));
+
+  // Refusing to close an incomplete row, or to save the list with it, has to
+  // reveal why, before the row has necessarily been edited. Kept once shown:
+  // correcting one field does not take back what is said about the other.
+  const [forceShowErrors, setForceShowErrors] = useState(false);
+  if (saveRefused && !forceShowErrors) setForceShowErrors(true);
 
   // A cell complains once the researcher has edited it, or once the row has
   // been asked to finish — which is the only way a blank row hears about
@@ -226,116 +414,51 @@ export default function Option({
   const showValueErrors =
     (hasEdited('value') || forceShowErrors) && valueErrors.length > 0;
 
-  const handleFinishEditing = () => {
+  const finishEditing = () => {
     if (!isOptionComplete(item)) {
       setForceShowErrors(true);
       return;
     }
-
+    onClosing();
     onCancel();
   };
 
-  if (!isBeingEdited) {
-    const hasLabel = !isOptionLabelEmpty(item.label);
-    const hasValue = !isOptionValueEmpty(item.value);
-    const label = localize(item.label);
-
-    return (
-      // One line, on the compact list's neutral surface: the handle, the
-      // label and the value, and small icon buttons, as a compact rule has.
-      <div className="flex w-full min-w-0 items-center gap-2">
-        {isSortable && (
-          <ArrayFieldDragHandle
-            dragControls={dragControls}
-            index={index}
-            itemCount={itemCount}
-            onMove={onMove}
-            disabled={interactionDisabled}
-            className="shrink-0"
-            label={`Reorder option ${index + 1} of ${itemCount}`}
-          />
-        )}
-        <div className="min-w-0 flex-1 truncate py-1">
-          {hasLabel ? (
-            <OptionLabel
-              label={label.text}
-              render={<span lang={label.lang} dir={label.dir} />}
-            />
-          ) : (
-            <span className="text-current/70 italic">
-              {intl.formatMessage(messages.untitled)}
-            </span>
-          )}
-          <span className="text-current/70"> — </span>
-          <span
-            className={cx(
-              'font-monospace',
-              !hasValue && 'text-current/70 italic',
-            )}
-          >
-            {hasValue
-              ? String(item.value)
-              : intl.formatMessage(messages.noValue)}
-          </span>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <IconButton
-            icon={<Pencil />}
-            variant="text"
-            size="sm"
-            aria-label={`Edit option ${index + 1}`}
-            lang="en"
-            disabled={interactionDisabled}
-            onClick={onEdit}
-          />
-          <IconButton
-            ref={deleteTriggerRef}
-            icon={<Trash2 />}
-            aria-label={`Remove option ${index + 1}`}
-            lang="en"
-            variant="text"
-            color="destructive"
-            size="sm"
-            disabled={interactionDisabled}
-            onClick={onDelete}
-          />
-        </div>
-      </div>
-    );
-  }
+  const cancelEditing = () => {
+    if (isUnfinished) {
+      onDiscard?.();
+      return;
+    }
+    onClosing();
+    if (asOpened.choice !== undefined) {
+      rowChoice?.choose(asOpened.option, asOpened.choice);
+    }
+    // `onChange` replaces the option whole and closes the row; `onCancel` only
+    // closes it, for a row in which nothing was changed.
+    if (isEqual(stripManagedProperties<OptionValue>(item), asOpened.option)) {
+      onCancel();
+    } else {
+      onChange?.(asOpened.option);
+    }
+  };
 
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only catches Escape bubbling up from the focusable editor controls inside; the row is not itself a control
     <div
       className="w-full py-1"
       onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
+        if (event.key !== 'Escape' || interactionDisabled) return;
+        // A menu that a field opens is drawn elsewhere in the document, but
+        // its keys still reach here. Its Escape closes the menu alone.
+        if (
+          !(event.target instanceof Node) ||
+          !event.currentTarget.contains(event.target)
+        ) {
+          return;
+        }
         event.stopPropagation();
-        handleFinishEditing();
+        cancelEditing();
       }}
     >
-      <div className="mb-2 flex items-center justify-end gap-1">
-        <IconButton
-          icon={<Check />}
-          aria-label="Finish editing option"
-          lang="en"
-          color="primary"
-          size="sm"
-          disabled={interactionDisabled}
-          onClick={handleFinishEditing}
-        />
-        <IconButton
-          ref={deleteTriggerRef}
-          icon={<Trash2 />}
-          aria-label={`Remove option ${index + 1}`}
-          lang="en"
-          variant="text"
-          color="destructive"
-          size="sm"
-          disabled={interactionDisabled}
-          onClick={onDelete}
-        />
-      </div>
       <UnconnectedField
         name={`${rowFieldName}.label`}
         label={intl.formatMessage(messages.labelLabel)}
@@ -349,31 +472,85 @@ export default function Option({
           markEdited('label', label, item.label);
           onUpdate?.({ label });
         }}
+        // The button that opened the row went with its one line.
+        autoFocus
         errors={labelErrors}
         showErrors={showLabelErrors}
         aria-invalid={showLabelErrors}
         disabled={interactionDisabled}
       />
-      <UnconnectedField
-        name={`${rowFieldName}.value`}
-        label={intl.formatMessage(messages.valueLabel)}
-        component={FrescoInputField}
-        placeholder={intl.formatMessage(messages.valuePlaceholder)}
-        value={item.value}
-        onChange={(value: unknown) => {
-          const next = parseOptionValue(
-            typeof value === 'string' || typeof value === 'number'
-              ? String(value)
-              : '',
-          );
-          markEdited('value', next, item.value);
-          onUpdate?.({ value: next } as Partial<OptionValue>);
-        }}
-        errors={valueErrors}
-        showErrors={showValueErrors}
-        aria-invalid={showValueErrors}
-        disabled={interactionDisabled}
-      />
+      <BesideEachOther beside={rowChoice !== undefined}>
+        <UnconnectedField
+          name={`${rowFieldName}.value`}
+          label={intl.formatMessage(messages.valueLabel)}
+          component={FrescoInputField}
+          placeholder={intl.formatMessage(messages.valuePlaceholder)}
+          value={item.value}
+          onChange={(value: unknown) => {
+            const next = parseOptionValue(
+              typeof value === 'string' || typeof value === 'number'
+                ? String(value)
+                : '',
+            );
+            markEdited('value', next, item.value);
+            onUpdate?.({ value: next } as Partial<OptionValue>);
+          }}
+          errors={valueErrors}
+          showErrors={showValueErrors}
+          aria-invalid={showValueErrors}
+          disabled={interactionDisabled}
+        />
+        {rowChoice !== undefined && (
+          <UnconnectedField
+            name={`${rowFieldName}.choice`}
+            label={rowChoice.label(String(index + 1))}
+            component={NativeSelectField}
+            options={[...rowChoice.choices]}
+            value={rowChoice.chosenFor(item)}
+            onChange={(choice) => {
+              if (typeof choice === 'string') rowChoice.choose(item, choice);
+            }}
+            disabled={interactionDisabled}
+          />
+        )}
+      </BesideEachOther>
+      <div className="flex items-center justify-end gap-1">
+        <IconButton
+          icon={<X />}
+          aria-label="Cancel editing option"
+          lang="en"
+          variant="text"
+          size="sm"
+          disabled={interactionDisabled}
+          onClick={cancelEditing}
+        />
+        <IconButton
+          icon={<Check />}
+          aria-label="Finish editing option"
+          lang="en"
+          color="primary"
+          size="sm"
+          disabled={interactionDisabled}
+          onClick={finishEditing}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * An option's value and the host's choice for it, side by side where the row
+ * has the room, and stacked where it does not. Without a host choice the value
+ * field is laid out on its own.
+ */
+function BesideEachOther({
+  beside,
+  children,
+}: Readonly<{ beside: boolean; children: ReactNode }>) {
+  if (!beside) return <>{children}</>;
+  return (
+    <div className="@container">
+      <div className="grid gap-x-4 @min-[32rem]:grid-cols-2">{children}</div>
     </div>
   );
 }

@@ -148,12 +148,16 @@ export const EditingGenderIdentityOptions: Story = {
     await expect(
       dialog.getByRole('textbox', { name: 'Attribute type' }),
     ).toHaveAttribute('readonly');
+    // Each option says its words on its one line, and opens to change them.
     await expect(
-      dialog.getByRole('combobox', { name: 'Option 1 kinship words' }),
+      dialog.getByText('Masculine words (father, brother)'),
+    ).toBeVisible();
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Edit option 1' }),
+    );
+    await expect(
+      await dialog.findByRole('combobox', { name: 'Option 1 kinship words' }),
     ).toHaveValue('feminine');
-    await expect(
-      dialog.getByRole('combobox', { name: 'Option 2 kinship words' }),
-    ).toHaveValue('masculine');
   },
 };
 

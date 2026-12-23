@@ -1168,7 +1168,7 @@ describe('what a network composer lets the participant build', () => {
 
     const dialog = await openRow(harness, 'Edit form field');
     const values = within(
-      await dialog.findByRole('region', { name: 'Choice values' }),
+      await dialog.findByRole('region', { name: 'Options' }),
     );
     await harness.user.click(
       values.getByRole('button', { name: 'Create new option' }),

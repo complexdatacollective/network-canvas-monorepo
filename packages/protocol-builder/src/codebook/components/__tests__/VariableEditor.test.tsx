@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { withSafeTypingIntoRichText } from '@codaco/fresco-ui/testing/withSafeTypingIntoRichText';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
@@ -58,7 +59,8 @@ const ENGLISH = { defaultLocale: 'en', locales: ['en'] };
 function InEnglishProtocol({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <ProtocolLocalizationProvider localization={ENGLISH}>
-      {children}
+      {/* The options list asks before it removes an option. */}
+      <DialogProvider>{children}</DialogProvider>
     </ProtocolLocalizationProvider>
   );
 }
@@ -152,6 +154,15 @@ function submittedVariables(
   return document.variables;
 }
 
+/** One row of the options list, counted from one, while it is closed. */
+function optionRow(position: number): HTMLElement {
+  const row = screen
+    .getByRole('button', { name: `Edit option ${position}` })
+    .closest<HTMLElement>('li');
+  if (row === null) throw new Error(`option ${position} is in no list`);
+  return row;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -216,24 +227,13 @@ describe('VariableEditor', () => {
     const name = screen.getByRole('textbox', { name: /attribute name/i });
     expect(name).toHaveFocus();
     await user.type(name, 'preference');
+    // Adding the second option closes the first, which is complete.
     await user.click(screen.getByRole('button', { name: 'Create new option' }));
+    await user.type(screen.getByRole('textbox', { name: 'Label' }), 'Yes');
+    await user.type(screen.getByRole('textbox', { name: 'Value' }), 'yes');
     await user.click(screen.getByRole('button', { name: 'Create new option' }));
-    await user.type(
-      screen.getByRole('textbox', { name: 'Option 1 label' }),
-      'Yes',
-    );
-    await user.type(
-      screen.getByRole('textbox', { name: 'Option 1 value' }),
-      'yes',
-    );
-    await user.type(
-      screen.getByRole('textbox', { name: 'Option 2 label' }),
-      'No',
-    );
-    await user.type(
-      screen.getByRole('textbox', { name: 'Option 2 value' }),
-      'no',
-    );
+    await user.type(screen.getByRole('textbox', { name: 'Label' }), 'No');
+    await user.type(screen.getByRole('textbox', { name: 'Value' }), 'no');
     await user.click(screen.getByRole('button', { name: 'Create attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
@@ -381,9 +381,7 @@ describe('VariableEditor', () => {
       expect(
         screen.queryByRole('button', { name: 'Create new option' }),
       ).toBeNull();
-      expect(
-        screen.queryByRole('textbox', { name: 'Option 1 label' }),
-      ).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Label' })).toBeNull();
     });
 
     it('names every stage that manages them', () => {
@@ -478,7 +476,8 @@ describe('VariableEditor', () => {
         />,
       );
 
-    it('shows a fixed type read-only, and each row opens on the host’s choice', () => {
+    it('shows a fixed type read-only, and each row says and opens on the host’s choice', async () => {
+      const user = userEvent.setup();
       openWithChoice(submitting(), vi.fn());
 
       const type = screen.getByRole('textbox', { name: 'Attribute type' });
@@ -487,12 +486,54 @@ describe('VariableEditor', () => {
       expect(
         screen.queryByRole('combobox', { name: 'Attribute type' }),
       ).toBeNull();
+      expect(optionRow(1)).toHaveTextContent('Feminine');
+      expect(optionRow(2)).toHaveTextContent('Masculine');
+      await user.click(screen.getByRole('button', { name: 'Edit option 1' }));
       expect(
         screen.getByRole('combobox', { name: 'Option 1 words' }),
       ).toHaveValue('feminine');
-      expect(
+    });
+
+    it('keeps each choice with its option when the options are put in another order', async () => {
+      const user = userEvent.setup();
+      const onComplete = vi.fn();
+      openWithChoice(submitting(), onComplete);
+
+      screen.getByRole('button', { name: 'Reorder option 1 of 2' }).focus();
+      await user.keyboard('{ArrowDown}');
+
+      await waitFor(() => expect(optionRow(1)).toHaveTextContent('Man'));
+      expect(optionRow(1)).toHaveTextContent('Masculine');
+      expect(optionRow(2)).toHaveTextContent('Feminine');
+      await user.click(screen.getByRole('button', { name: 'Save attribute' }));
+      await waitFor(() =>
+        expect(onComplete).toHaveBeenCalledWith(GENDER_ID, 'gender', [
+          { value: 'man', choice: 'masculine' },
+          { value: 'woman', choice: 'feminine' },
+        ]),
+      );
+    });
+
+    it('puts the choice back when editing the option is cancelled', async () => {
+      const user = userEvent.setup();
+      openWithChoice(submitting(), vi.fn());
+
+      await user.click(screen.getByRole('button', { name: 'Edit option 2' }));
+      await user.selectOptions(
         screen.getByRole('combobox', { name: 'Option 2 words' }),
-      ).toHaveValue('masculine');
+        'neutral',
+      );
+      expect(
+        screen.getByRole('button', { name: 'Save attribute' }),
+      ).toBeEnabled();
+      await user.click(
+        screen.getByRole('button', { name: 'Cancel editing option' }),
+      );
+
+      expect(optionRow(2)).toHaveTextContent('Masculine');
+      expect(
+        screen.getByRole('button', { name: 'Save attribute' }),
+      ).toBeDisabled();
     });
 
     it('hands back a changed choice with no codebook write when the options are unchanged', async () => {
@@ -503,6 +544,7 @@ describe('VariableEditor', () => {
 
       const save = screen.getByRole('button', { name: 'Save attribute' });
       expect(save).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: 'Edit option 2' }));
       await user.selectOptions(
         screen.getByRole('combobox', { name: 'Option 2 words' }),
         'neutral',
@@ -525,17 +567,21 @@ describe('VariableEditor', () => {
 
       await user.click(screen.getByRole('button', { name: 'Remove option 1' }));
       await user.click(
+        await screen.findByRole('button', { name: 'Delete option' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await user.click(
         screen.getByRole('button', { name: 'Create new option' }),
       );
       expect(
         screen.getByRole('combobox', { name: 'Option 2 words' }),
       ).toHaveValue('neutral');
       await user.type(
-        screen.getByRole('textbox', { name: 'Option 2 label' }),
+        screen.getByRole('textbox', { name: 'Label' }),
         'Agender',
       );
       await user.type(
-        screen.getByRole('textbox', { name: 'Option 2 value' }),
+        screen.getByRole('textbox', { name: 'Value' }),
         'agender',
       );
       await user.click(screen.getByRole('button', { name: 'Save attribute' }));
@@ -566,10 +612,52 @@ describe('VariableEditor', () => {
     it('offers no choice on options a stage it was not opened from manages', () => {
       openWithChoice(submitting(), vi.fn(), ['Family Pedigree']);
 
-      expect(
-        screen.queryByRole('combobox', { name: 'Option 1 words' }),
-      ).toBeNull();
+      expect(screen.getByRole('cell', { name: 'Woman' })).toBeVisible();
+      expect(screen.queryByText('Feminine')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Edit option/ })).toBeNull();
     });
+  });
+
+  it('refuses a save with an option that is open and incomplete, and says why on the option and the list', async () => {
+    const user = withSafeTypingIntoRichText(userEvent.setup());
+    const onSubmitDocument = submitting();
+    render(
+      <VariableEditor
+        {...createProps({
+          initialDraft: {
+            name: 'preference',
+            type: 'categorical',
+            options: [
+              {
+                id: testId('option/preference/yes'),
+                label: { en: 'Yes' },
+                value: 'yes',
+              },
+            ],
+          },
+          onSubmitDocument,
+        })}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Create new option' }));
+    await user.type(screen.getByRole('textbox', { name: 'Label' }), 'No');
+    expect(
+      screen.queryByTestId('variable-options[1].value-field-error'),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Create attribute' }));
+
+    expect(
+      await screen.findByTestId('variable-options[1].value-field-error'),
+    ).toHaveTextContent('Required');
+    expect(
+      screen.getByRole('list', { name: 'Options' }),
+    ).toHaveAccessibleDescription(
+      'Every option needs both a label and a value.',
+    );
+    // To the field that has to be filled in, not to the top of the list.
+    expect(screen.getByRole('textbox', { name: 'Value' })).toHaveFocus();
+    expect(onSubmitDocument).not.toHaveBeenCalled();
   });
 
   it('disables and guards an unchanged update whose seed omits unowned fields', () => {
@@ -768,7 +856,7 @@ describe('VariableEditor', () => {
 
     expect(
       screen.getByRole('table', {
-        name: /automatically configured by the interface and cannot be modified/i,
+        name: /set by the interface that uses this attribute/i,
       }),
     ).toBeVisible();
     expect(
@@ -857,9 +945,14 @@ describe('VariableEditor', () => {
     expect(alert).toHaveTextContent(TOO_FEW_OPTIONS);
     expect(alert).not.toHaveTextContent(REFUSED.threw);
     expect(alert).not.toHaveTextContent('the variable draft is invalid');
-    const choices = screen.getByRole('group', { name: /Choice values/ });
-    expect(choices).toHaveAccessibleDescription(TOO_FEW_OPTIONS);
-    expect(choices.contains(document.activeElement)).toBe(true);
+    const options = screen.getByRole('region', { name: 'Options' });
+    expect(
+      within(options).getByRole('list', { name: 'Options' }),
+    ).toHaveAccessibleDescription(TOO_FEW_OPTIONS);
+    // An empty list has nothing in it to go to but the way to add to it.
+    expect(
+      within(options).getByRole('button', { name: 'Create new option' }),
+    ).toHaveFocus();
     expect(
       screen.getByRole('textbox', { name: /attribute name/i }),
     ).toHaveValue('choice');

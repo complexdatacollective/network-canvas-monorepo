@@ -824,22 +824,21 @@ describe('a new attribute of a type with options', () => {
     await selectField(harness, editor, FIRST_FIELD.id);
     await createIn(harness, 'favourite_colour', 'Categorical');
     await screen.findByRole('dialog', { name: /favourite_colour/ });
-    for (const [index, [label, value]] of [
+    for (const [label, value] of [
       ['Red', 'red'],
       ['Blue', 'blue'],
-    ].entries()) {
-      const position = index + 1;
+    ]) {
       await harness.user.click(
         screen.getByRole('button', { name: 'Create new option' }),
       );
       await writeInto(
         harness,
-        screen.getByRole('textbox', { name: `Option ${position} label` }),
+        screen.getByRole('textbox', { name: 'Label' }),
         label ?? '',
       );
       await writeInto(
         harness,
-        screen.getByRole('textbox', { name: `Option ${position} value` }),
+        screen.getByRole('textbox', { name: 'Value' }),
         value ?? '',
       );
     }
@@ -1176,22 +1175,21 @@ describe('the attribute list of a field whose input control was chosen first', (
     expect(
       await screen.findByRole('dialog', { name: /favourite_colour/ }),
     ).toBeVisible();
-    for (const [index, [label, value]] of [
+    for (const [label, value] of [
       ['Red', 'red'],
       ['Blue', 'blue'],
-    ].entries()) {
-      const position = index + 1;
+    ]) {
       await harness.user.click(
         screen.getByRole('button', { name: 'Create new option' }),
       );
       await writeInto(
         harness,
-        screen.getByRole('textbox', { name: `Option ${position} label` }),
+        screen.getByRole('textbox', { name: 'Label' }),
         label ?? '',
       );
       await writeInto(
         harness,
-        screen.getByRole('textbox', { name: `Option ${position} value` }),
+        screen.getByRole('textbox', { name: 'Value' }),
         value ?? '',
       );
     }

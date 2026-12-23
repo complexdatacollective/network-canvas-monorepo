@@ -201,7 +201,15 @@ function DraftWriter({
         Reflect.get(variable, 'parameters'),
       ),
     };
-    if (isEqual(draft, lastWritten.current)) return;
+    if (isEqual(draft, lastWritten.current)) {
+      // The change that was refused has been taken back, by Cancel or by
+      // hand, so there is nothing left to refuse or to write again.
+      if (refusedWith.current !== undefined) {
+        refusedWith.current = undefined;
+        onRefusal(undefined);
+      }
+      return;
+    }
     lastWritten.current = draft;
     const writing = {
       component,

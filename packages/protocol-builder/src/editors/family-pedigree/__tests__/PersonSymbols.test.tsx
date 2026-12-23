@@ -316,6 +316,9 @@ describe('the pedigree symbols choice', () => {
         name: 'Edit gender identity options',
       }),
     );
+    await harness.user.click(
+      dialog.getByRole('button', { name: 'Edit option 1' }),
+    );
     await harness.user.selectOptions(
       dialog.getByRole('combobox', { name: 'Option 1 kinship words' }),
       'neutral',

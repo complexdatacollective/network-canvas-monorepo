@@ -129,7 +129,7 @@ describe('the questions an ordinal bin asks', () => {
     // ("Attribute options"), rather than behind a button that opens a dialog
     // over this one.
     expect(
-      await dialog.findByRole('region', { name: 'Choice values' }),
+      await dialog.findByRole('region', { name: 'Options' }),
     ).toBeInTheDocument();
     expect(
       dialog.queryByRole('button', {
@@ -271,7 +271,7 @@ describe('the questions an ordinal bin asks', () => {
       screen.getByRole('button', { name: 'Edit prompt' }),
     );
     const values = within(
-      await screen.findByRole('region', { name: 'Choice values' }),
+      await screen.findByRole('region', { name: 'Options' }),
     );
     // The fixture's attribute has three values, so six is still within what
     // the screen draws and nothing is said yet.

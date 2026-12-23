@@ -14,7 +14,7 @@ import type { VariableOption } from '@codaco/protocol-validation';
  * For a host that keeps something of its own about each option beside the
  * codebook — the kinship words a Family Pedigree gives each gender identity —
  * and wants it chosen on the same row as the option it belongs to. The choices
- * are held here, keyed by the row rather than by its value, so an option whose
+ * are held here, keyed by the option's id rather than by its value, so an option whose
  * value is retyped keeps what was chosen for it, a removed option takes its
  * choice with it, and an added one starts on `addedValue`. None of it is
  * written to the codebook: `onComplete` hands the host one entry per saved

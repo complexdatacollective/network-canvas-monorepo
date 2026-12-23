@@ -111,13 +111,6 @@ export const formDocumentMessages = defineMessages({
     description:
       'Shown over the empty control of a field of a form that has no attribute and no input control yet. Choosing it opens the list of input controls.',
   },
-
-  optionsLabel: {
-    id: 'protocolBuilder.formDocument.optionsLabel',
-    defaultMessage: 'Options',
-    description:
-      'Heading of the section in the settings of a field where the options that the participant can choose from are edited.',
-  },
   validationHintsLabel: {
     id: 'protocolBuilder.formDocument.validationHintsLabel',
     defaultMessage: 'Show validation hints',

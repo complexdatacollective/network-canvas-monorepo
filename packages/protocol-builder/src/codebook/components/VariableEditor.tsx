@@ -1,8 +1,6 @@
-import { Lock, Plus, Trash2 } from 'lucide-react';
 import {
   createElement,
   type FormEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -20,11 +18,12 @@ import {
 } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
-import { IconButton, Button } from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import Surface from '@codaco/fresco-ui/layout/Surface';
+import Section from '@codaco/fresco-ui/Section';
 import {
   EnclosingHeadingLevel,
   headingTagBelow,
@@ -38,22 +37,24 @@ import {
 } from '@codaco/protocol-builder-core/sections/apply';
 import {
   createOptionId,
-  type LocalizedString,
   type VariableType,
   VariableTypes,
 } from '@codaco/protocol-validation';
-import { normalizeCodebookName, toCanonicalText } from '@codaco/shared-consts';
+import { normalizeCodebookName } from '@codaco/shared-consts';
 
-import { LocalizedOptionLabelField } from '../../fields/LocalizedStringField.tsx';
-import { optionLabelIssues } from '../../form/arrayFields/cellRules.ts';
-import { useEditedCells } from '../../form/arrayFields/useEditedCells.ts';
+import type {
+  OptionsRowChoice,
+  OptionValue,
+} from '../../form/arrayFields/Option.tsx';
+import { isOptionList } from '../../form/arrayFields/Options.tsx';
 import { focusFirstInvalidControl } from '../../form/focusFirstInvalidControl.ts';
-import { asLocalizedString } from '../../localization/localizedText.ts';
-import {
-  useLocalizedText,
-  useProtocolLocalization,
-} from '../../localization/ProtocolLocalization.tsx';
+import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 import type { ProtocolBuilderProtocolContext } from '../../protocol-context.ts';
+import LockedOptions from '../../sections/LockedOptions.tsx';
+import {
+  LockedOptionsSection,
+  OptionsDraftSection,
+} from '../../sections/OptionsSection.tsx';
 import {
   validationSectionMessages,
   variableParametersMessages,
@@ -185,12 +186,6 @@ const messages = defineMessages({
     description:
       'Caption over the read-only list of answers a boolean (yes/no) attribute offers, shown when the attribute holds two answers that do not record one “true” and one “false” — both recording the same one, for instance. It says that saving the attribute does not alter them. “true” and “false” are the literal values the protocol stores and stay as they are.',
   },
-  optionValueField: {
-    id: 'protocolBuilder.codebookVariable.optionValueField',
-    defaultMessage: 'Option {index} value',
-    description:
-      'Label of the field holding what the export records for one allowed answer. index is that answer’s position in the list, counting from one, and is passed as text because the researcher reads it as this row’s name.',
-  },
   createSubmit: {
     id: 'protocolBuilder.codebookVariable.createSubmit',
     defaultMessage: 'Create attribute',
@@ -202,25 +197,6 @@ const messages = defineMessages({
     defaultMessage: 'Save attribute',
     description:
       'Button that saves the changes to an existing attribute (a codebook variable).',
-  },
-  lockedOptionsCaption: {
-    id: 'protocolBuilder.codebookVariable.lockedOptionsCaption',
-    defaultMessage:
-      'These options are automatically configured by the interface and cannot be modified.',
-    description:
-      'Caption over the read-only list of allowed answers for an attribute whose answers one kind of interview step owns. An interface is one kind of interview step.',
-  },
-  lockedOptionLabelHeader: {
-    id: 'protocolBuilder.codebookVariable.lockedOptionLabelHeader',
-    defaultMessage: 'Label',
-    description:
-      'Column heading over what a participant reads for each allowed answer, in the read-only list of answers an interview step owns.',
-  },
-  lockedOptionValueHeader: {
-    id: 'protocolBuilder.codebookVariable.lockedOptionValueHeader',
-    defaultMessage: 'Value',
-    description:
-      'Column heading over what the export records for each allowed answer, in the read-only list of answers an interview step owns.',
   },
 });
 
@@ -275,18 +251,6 @@ const TYPE_OWNED_PROPERTIES = [
  * schemas are strict, and each admits only its own keys).
  */
 const PARAMETER_OWNED_PROPERTIES = ['parameters'] as const;
-
-type EditableOption = Readonly<{
-  /**
-   * The option's own id, by which text chooses a version for it. Every row
-   * the editor adds has one; it is absent only from a stored option written
-   * before options had ids, which the codebook's check then names.
-   */
-  id?: string;
-  /** Absent until the option has words in at least one language. */
-  label?: LocalizedString;
-  value: string | number;
-}>;
 
 type VariableEditorCommonProps = Readonly<{
   /**
@@ -464,34 +428,22 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
   const [failure, setFailure] =
     useState<Readonly<{ message: string; held: boolean }>>();
   const [busy, setBusy] = useState(false);
-  const { hasEdited, markEdited } = useEditedCells();
   const failureRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const optionKeySequence = useRef(0);
-  // The rows the editor opens with, and the host's choice on each of them: one
-  // reading, so a key and the choice filed under it cannot come from two.
-  const [openedRows] = useState(() => {
-    const openedOptions = readEditableOptions(seededDraft.options);
-    // Numbered by position: the prefix keeps these apart from the keys
-    // `optionKeySequence` issues to later rows.
-    const keys = openedOptions.map(
-      (_option, index) => `initial-option-${index}`,
-    );
-    const choices: Record<string, string> = {};
-    if (optionRowChoice !== undefined) {
-      openedOptions.forEach((option, index) => {
-        const key = keys[index];
-        if (key !== undefined)
-          choices[key] = optionRowChoice.initialValue(option);
-      });
-    }
-    return { keys, choices };
-  });
-  const [optionKeys, setOptionKeys] = useState(openedRows.keys);
-  const [rowChoices, setRowChoices] = useState<
-    Readonly<Record<string, string>>
-  >(openedRows.choices);
-  const options = readEditableOptions(draft.options);
+  // The host's choice for each option, by the option's id, so that a choice
+  // stays with its option when the options are put in another order.
+  const [openedChoices] = useState<Readonly<Record<string, string>>>(() =>
+    optionRowChoice === undefined
+      ? {}
+      : Object.fromEntries(
+          readOptions(seededDraft.options).map((option) => [
+            choiceKey(option),
+            optionRowChoice.initialValue(option),
+          ]),
+        ),
+  );
+  const [rowChoices, setRowChoices] = useState(openedChoices);
+  const options = readOptions(draft.options);
   const selectedType = variableTypeFrom(draft.type);
   const currentAuthoritativeVariable =
     props.mode === 'update'
@@ -548,20 +500,28 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
   const optionsLocked =
     lockedOptions !== null || draft.readOnly === true || stageManaged;
   const interactionDisabled = readOnly || busy;
-  const rowChoice =
+  const rowChoice: OptionsRowChoice | undefined =
     optionRowChoice !== undefined && hasOptions && !optionsLocked
-      ? optionRowChoice
+      ? {
+          label: optionRowChoice.label,
+          choices: optionRowChoice.choices,
+          chosenFor: (option) =>
+            rowChoices[choiceKey(option)] ?? optionRowChoice.addedValue,
+          choose: (option, choice) =>
+            setRowChoices((current) => ({
+              ...current,
+              [choiceKey(option)]: choice,
+            })),
+        }
       : undefined;
-  const choiceOnRow = (index: number): string =>
-    rowChoices[optionKeys[index] ?? ''] ?? rowChoice?.addedValue ?? '';
   // What the host is handed on save: one entry per option as it will be
   // written, so a removed option is not in it and an added one is.
   const savedRowChoices: readonly OptionRowChoiceValue[] | undefined =
     rowChoice === undefined
       ? undefined
-      : options.map((option, index) => ({
+      : options.map((option) => ({
           value: option.value,
-          choice: choiceOnRow(index),
+          choice: rowChoice.chosenFor(option),
         }));
   // A choice changed with the options left as they were is still a change:
   // the codebook is not written, but the host is handed the choices.
@@ -569,9 +529,9 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
     savedRowChoices !== undefined &&
     canonicalize(savedRowChoices) !==
       canonicalize(
-        readEditableOptions(seededDraft.options).map((option, index) => ({
+        readOptions(seededDraft.options).map((option) => ({
           value: option.value,
-          choice: openedRows.choices[openedRows.keys[index] ?? ''] ?? '',
+          choice: openedChoices[choiceKey(option)] ?? '',
         })),
       );
   const unchangedUpdate =
@@ -599,21 +559,6 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
     enclosingHeadingLevel === null
       ? 'h3'
       : headingTagBelow(enclosingHeadingLevel);
-
-  useEffect(() => {
-    setOptionKeys((current) => {
-      if (current.length === options.length) return current;
-      if (current.length > options.length)
-        return current.slice(0, options.length);
-      return [
-        ...current,
-        ...Array.from(
-          { length: options.length - current.length },
-          () => `synced-option-${optionKeySequence.current++}`,
-        ),
-      ];
-    });
-  }, [options.length]);
 
   // A refused save takes the researcher to the first field it marked, and to
   // the alert only when no field carries the refusal. Issues are cleared by
@@ -654,16 +599,6 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
       replaceDraft({ ...draft, [property]: value });
     },
     [replaceDraft, draft],
-  );
-
-  const replaceOptions = useCallback(
-    (nextOptions: readonly EditableOption[]) => {
-      replaceProperty(
-        'options',
-        nextOptions.map((option) => ({ ...option })),
-      );
-    },
-    [replaceProperty],
   );
 
   const replaceAnswer = (index: number, answer: BooleanAnswer) => {
@@ -851,12 +786,6 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
     }
   };
 
-  // An option cell complains once the researcher has changed it, the way one
-  // in the inline list does — keyed by the row's own managed key rather than by
-  // its position, so deleting a row above does not move an edit onto another
-  // row's cell.
-  const labelCell = (index: number) => `${optionKeys[index] ?? index}-label`;
-
   const nameErrors = messagesAt(issues, 'name');
   const typeErrors = messagesAt(issues, 'type');
   const optionErrors = messagesAt(issues, 'options');
@@ -912,18 +841,8 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
     </>
   );
 
-  return (
-    <Surface
-      // Inside a dialog there is no region to name and no heading to name it
-      // with: the dialog's own title is above this, and `DialogContent` has
-      // already opened a heading level for what follows.
-      {...(inDialog ? {} : { as: 'section' as const })}
-      noContainer
-      spacing="md"
-      shadow={inDialog ? 'none' : 'sm'}
-      className="w-full overflow-visible!"
-      {...(inDialog ? {} : { 'aria-labelledby': `${statusId}-title` })}
-    >
+  const content = (
+    <>
       {!inDialog && (
         <>
           <Heading
@@ -982,7 +901,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
         <form
           ref={formRef}
           id={formId}
-          className="mt-8"
+          className={inDialog ? undefined : 'mt-8'}
           onSubmit={(event) => void handleSubmit(event)}
         >
           <UnconnectedField
@@ -1032,210 +951,45 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
             />
           )}
 
-          {hasOptions && (
-            <fieldset
-              className="mb-8 min-w-0"
-              aria-invalid={optionErrors.length > 0 || undefined}
-              aria-describedby={
-                optionErrors.length > 0
-                  ? `${statusId}-option-errors`
-                  : undefined
-              }
-            >
-              <legend className="font-heading mb-2 font-bold">
-                {intl.formatMessage(variableValuesMessages.optionsLegend)}{' '}
-                <span className="text-destructive-ink">*</span>
-              </legend>
-              <p className="text-muted mb-4 text-sm">
-                {intl.formatMessage(variableValuesMessages.optionsHint)}
-              </p>
-              {optionsLocked ? (
-                <LockedOptions
-                  options={options}
-                  caption={
-                    stageManaged
-                      ? stageManagedOptionsNote(managedByStages, intl)
-                      : intl.formatMessage(messages.lockedOptionsCaption)
-                  }
-                />
-              ) : (
-                <div className="flex flex-col gap-4">
-                  {options.map((option, index) => (
-                    <Surface
-                      key={optionKeys[index] ?? `option-${index}`}
-                      noContainer
-                      spacing="sm"
-                      shadow="xs"
-                      series="accent"
-                      className="w-full overflow-visible!"
-                    >
-                      <div className="flex items-start gap-4">
-                        <div className="min-w-0 flex-1">
-                          <UnconnectedField
-                            name={`option-${index + 1}-label`}
-                            label={intl.formatMessage(
-                              variableValuesMessages.optionLabelField,
-                              // The one-based position is passed as text, not as
-                              // a number: the researcher reads it as this row's
-                              // name, and a grouped thousands separator would
-                              // make it a different name.
-                              { index: String(index + 1) },
-                            )}
-                            component={LocalizedOptionLabelField}
-                            value={option.label}
-                            onChange={(label: LocalizedString | undefined) => {
-                              markEdited(labelCell(index), label, option.label);
-                              const next = [...options];
-                              next[index] =
-                                label === undefined
-                                  ? {
-                                      ...(option.id !== undefined && {
-                                        id: option.id,
-                                      }),
-                                      value: option.value,
-                                    }
-                                  : { ...option, label };
-                              replaceOptions(next);
-                            }}
-                            required
-                            readOnly={interactionDisabled}
-                            errors={optionLabelIssues(
-                              index,
-                              options,
-                              localization,
-                            )}
-                            showErrors={
-                              hasEdited(labelCell(index)) &&
-                              optionLabelIssues(index, options, localization)
-                                .length > 0
-                            }
-                          />
-                          <BesideEachOther beside={rowChoice !== undefined}>
-                            <UnconnectedField
-                              name={`option-${index + 1}-value`}
-                              label={intl.formatMessage(
-                                messages.optionValueField,
-                                {
-                                  index: String(index + 1),
-                                },
-                              )}
-                              component={InputField}
-                              value={String(option.value)}
-                              onChange={(value) => {
-                                const next = [...options];
-                                next[index] = {
-                                  ...option,
-                                  value: parseOptionValue(value ?? ''),
-                                };
-                                replaceOptions(next);
-                              }}
-                              required
-                              readOnly={interactionDisabled}
-                            />
-                            {rowChoice !== undefined && (
-                              <UnconnectedField
-                                name={`option-${index + 1}-choice`}
-                                label={rowChoice.label(String(index + 1))}
-                                component={NativeSelectField}
-                                options={[...rowChoice.choices]}
-                                value={choiceOnRow(index)}
-                                onChange={(next) => {
-                                  if (typeof next !== 'string') return;
-                                  const key = optionKeys[index];
-                                  if (key === undefined) return;
-                                  setRowChoices((current) => ({
-                                    ...current,
-                                    [key]: next,
-                                  }));
-                                }}
-                                required
-                                readOnly={interactionDisabled}
-                              />
-                            )}
-                          </BesideEachOther>
-                        </div>
-                        <IconButton
-                          icon={<Trash2 aria-hidden="true" />}
-                          aria-label={`Remove option ${index + 1}`}
-                          lang="en"
-                          color="destructive"
-                          disabled={interactionDisabled}
-                          onClick={() => {
-                            setOptionKeys((current) =>
-                              current.filter(
-                                (_, keyIndex) => keyIndex !== index,
-                              ),
-                            );
-                            replaceOptions(
-                              options.filter(
-                                (_, optionIndex) => optionIndex !== index,
-                              ),
-                            );
-                          }}
-                        />
-                      </div>
-                    </Surface>
-                  ))}
-                  <Button
-                    type="button"
-                    color="primary"
-                    icon={<Plus aria-hidden="true" />}
-                    disabled={interactionDisabled}
-                    onClick={() => {
-                      setOptionKeys((current) => [
-                        ...current,
-                        `new-option-${optionKeySequence.current++}`,
-                      ]);
-                      replaceOptions([
-                        ...options,
-                        { id: createOptionId(), value: '' },
-                      ]);
-                    }}
-                  >
-                    {intl.formatMessage(variableValuesMessages.addOption)}
-                  </Button>
-                </div>
-              )}
-              {optionErrors.length > 0 && (
-                <ul
-                  id={`${statusId}-option-errors`}
-                  className="text-destructive-ink mt-3 list-disc ps-5"
-                >
-                  {/* An option issue's message is a plain string carrying either
-                      this package's own encoded descriptor or a wording the
-                      schema wrote, and this list is our own markup rather than a
-                      field's error region, so it is decoded here and passed
-                      through untouched when it is not one of ours. */}
-                  {optionErrors.map((message) => (
-                    <li key={message}>
-                      {formatMessageError(message, intl) ?? message}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </fieldset>
-          )}
+          {hasOptions &&
+            (optionsLocked ? (
+              <LockedOptionsSection
+                options={options}
+                {...(stageManaged && {
+                  caption: stageManagedOptionsNote(managedByStages, intl),
+                })}
+              />
+            ) : (
+              <OptionsDraftSection
+                name="variable-options"
+                value={options}
+                onChange={(next) => replaceProperty('options', next)}
+                errors={optionErrors}
+                readOnly={interactionDisabled}
+                rowChoice={rowChoice}
+              />
+            ))}
           {optionsShape === 'boolean' && booleanAnswersEditable && (
-            <fieldset className="mb-8 min-w-0">
-              <legend className="font-heading mb-2 font-bold">
-                {intl.formatMessage(variableValuesMessages.answersLegend)}
-              </legend>
-              <p className="text-muted mb-4 text-sm">
-                {intl.formatMessage(variableValuesMessages.answersHint)}
-              </p>
+            <Section
+              title={intl.formatMessage(variableValuesMessages.answersLegend)}
+              description={intl.formatMessage(
+                variableValuesMessages.answersHint,
+              )}
+              depth={1}
+            >
               <VariableBooleanAnswerFields
                 answers={booleanAnswers}
                 onChange={replaceAnswer}
                 issues={answerIssues}
                 readOnly={interactionDisabled || optionsLocked}
               />
-            </fieldset>
+            </Section>
           )}
           {optionsShape === 'boolean' && !booleanAnswersEditable && (
-            <fieldset className="mb-8 min-w-0">
-              <legend className="font-heading mb-2 font-bold">
-                {intl.formatMessage(messages.heldAnswersLegend)}
-              </legend>
+            <Section
+              title={intl.formatMessage(messages.heldAnswersLegend)}
+              depth={1}
+            >
               <LockedOptions
                 options={heldBooleanAnswers}
                 caption={intl.formatMessage(
@@ -1244,7 +998,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
                     : messages.heldAnswersCaption,
                 )}
               />
-            </fieldset>
+            </Section>
           )}
 
           {parameterShape !== null && (
@@ -1331,6 +1085,24 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
           )}
         </form>
       </EnclosingHeadingLevel>
+    </>
+  );
+
+  // Inside a dialog there is no region to name and no heading to name it with:
+  // the dialog's own title is above this, and `DialogContent` has already
+  // opened a heading level for what follows. Nor is there a card to draw: the
+  // dialog is the surface, and the sections sit on it.
+  if (inDialog) return <div className="w-full">{content}</div>;
+  return (
+    <Surface
+      as="section"
+      noContainer
+      spacing="md"
+      shadow="sm"
+      className="w-full overflow-visible!"
+      aria-labelledby={`${statusId}-title`}
+    >
+      {content}
     </Surface>
   );
 }
@@ -1554,33 +1326,18 @@ function variableFromDocument(
   return isRecord(variable) ? variable : null;
 }
 
-function readEditableOptions(value: unknown): EditableOption[] {
-  if (!Array.isArray(value)) return [];
-  return value.map((option) => {
-    const label = isRecord(option)
-      ? asLocalizedString(option.label)
-      : undefined;
-    return {
-      ...(isRecord(option) &&
-        typeof option.id === 'string' && { id: option.id }),
-      ...(label === undefined ? {} : { label }),
-      value:
-        isRecord(option) &&
-        (typeof option.value === 'string' || typeof option.value === 'number')
-          ? option.value
-          : '',
-    };
-  });
-}
+/** The draft's options: none for a draft that holds no list. */
+const readOptions = (value: unknown): OptionValue[] =>
+  isOptionList(value) ? value : NO_OPTIONS;
 
-function parseOptionValue(value: string): string | number {
-  const normalized = toCanonicalText(value);
-  if (/^-?(?:0|[1-9]\d*)$/.test(normalized)) {
-    const numberValue = Number(normalized);
-    if (Number.isSafeInteger(numberValue)) return numberValue;
-  }
-  return normalized;
-}
+const NO_OPTIONS: OptionValue[] = [];
+
+/**
+ * What the host's choice for an option is kept under: its id, which every
+ * option has except one stored before options had ids.
+ */
+const choiceKey = (option: Partial<OptionValue>): string =>
+  option.id ?? String(option.value);
 
 function variableTypeFrom(value: unknown): VariableType | null {
   for (const option of VARIABLE_TYPE_OPTIONS) {
@@ -1675,77 +1432,6 @@ function contradictionMessages(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-/**
- * An option's value and the host's choice for it, side by side where the row
- * has the room, and stacked where it does not. Without a host choice the value
- * field is laid out exactly as it always was.
- */
-function BesideEachOther({
-  beside,
-  children,
-}: Readonly<{ beside: boolean; children: ReactNode }>) {
-  if (!beside) return <>{children}</>;
-  return (
-    <div className="@container">
-      <div className="grid gap-x-4 @min-[32rem]:grid-cols-2">{children}</div>
-    </div>
-  );
-}
-
-/**
- * A list of answers as they stand, with the reason they cannot be edited here.
- *
- * Two things read it: an option list one kind of interview step owns, and the
- * answers of a boolean this editor's two-answer fieldset cannot show. Both are
- * the same thing to the researcher — what a participant will be offered, and
- * an editor saying it is not theirs to change — so the caption is what differs
- * between them, and it is passed in rather than chosen from a flag.
- */
-function LockedOptions({
-  options,
-  caption,
-}: {
-  options: readonly Readonly<{
-    label?: LocalizedString;
-    value: string | number | boolean;
-  }>[];
-  caption: string;
-}) {
-  const intl = useAppIntl();
-  const localize = useLocalizedText();
-  return (
-    <div className="bg-surface-2 text-surface-2-contrast relative rounded p-4">
-      <Lock aria-hidden="true" className="absolute inset-e-4 top-4 size-4" />
-      <table className="w-full text-sm">
-        <caption className="pe-8 pb-2 text-start">{caption}</caption>
-        <thead>
-          <tr className="text-start">
-            <th className="pb-2 font-bold">
-              {intl.formatMessage(messages.lockedOptionLabelHeader)}
-            </th>
-            <th className="pb-2 font-bold">
-              {intl.formatMessage(messages.lockedOptionValueHeader)}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {options.map((option, index) => {
-            const label = localize(option.label);
-            return (
-              <tr key={`${String(option.value)}-${index}`}>
-                <td className="py-1" lang={label.lang} dir={label.dir}>
-                  {label.text}
-                </td>
-                <td className="font-monospace py-1">{String(option.value)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
 }
 
 /** A date bound as the draft holds it, or `undefined` when there is none. */

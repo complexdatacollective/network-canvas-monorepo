@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
@@ -140,7 +141,7 @@ describe('an editor opened in a dialog', () => {
   /**
    * Inside a dialog the variable editor writes NO heading of its own: the
    * dialog's title already says what the surface is, and a second heading
-   * repeating it is Josh's D2. So the alerts it raises count from the dialog's
+   * repeating it is Josh's D2. So its options section and the alerts it raises count from the dialog's
    * title, read from the enclosing statement rather than written out — a
    * hand-written level is only ever right in one of the places a reusable
    * editor is opened.
@@ -151,24 +152,26 @@ describe('an editor opened in a dialog', () => {
     render(
       <DialogWithAFooterSlot title="Create attribute">
         {(footerSlot) => (
-          <VariableEditor
-            openId="open-1"
-            mode="create"
-            subject={SUBJECT}
-            authoritativeDocument={personDocument()}
-            variableId="new-variable"
-            initialDraft={{
-              name: 'choice',
-              type: 'categorical',
-              options: [{ label: 'Yes', value: 'yes' }],
-            }}
-            protocolContext={EMPTY_CONTEXT}
-            chrome="dialog"
-            footerSlot={footerSlot}
-            onCancel={() => undefined}
-            onSubmitDocument={REFUSED}
-            onComplete={() => undefined}
-          />
+          <DialogProvider>
+            <VariableEditor
+              openId="open-1"
+              mode="create"
+              subject={SUBJECT}
+              authoritativeDocument={personDocument()}
+              variableId="new-variable"
+              initialDraft={{
+                name: 'choice',
+                type: 'categorical',
+                options: [{ label: 'Yes', value: 'yes' }],
+              }}
+              protocolContext={EMPTY_CONTEXT}
+              chrome="dialog"
+              footerSlot={footerSlot}
+              onCancel={() => undefined}
+              onSubmitDocument={REFUSED}
+              onComplete={() => undefined}
+            />
+          </DialogProvider>
         )}
       </DialogWithAFooterSlot>,
     );
@@ -179,6 +182,7 @@ describe('an editor opened in a dialog', () => {
     expect(headingLadder()).toEqual([
       'h2: Create attribute',
       'h3: Attribute not saved',
+      'h3: Options',
     ]);
     await expectHeadingOrder(2);
   });
@@ -192,22 +196,24 @@ describe('an editor opened in a dialog', () => {
     const user = userEvent.setup();
 
     render(
-      <VariableEditor
-        openId="open-1"
-        mode="create"
-        subject={SUBJECT}
-        authoritativeDocument={personDocument()}
-        variableId="new-variable"
-        initialDraft={{
-          name: 'choice',
-          type: 'categorical',
-          options: [{ label: 'Yes', value: 'yes' }],
-        }}
-        protocolContext={EMPTY_CONTEXT}
-        title="Define allowed values"
-        onSubmitDocument={REFUSED}
-        onComplete={() => undefined}
-      />,
+      <DialogProvider>
+        <VariableEditor
+          openId="open-1"
+          mode="create"
+          subject={SUBJECT}
+          authoritativeDocument={personDocument()}
+          variableId="new-variable"
+          initialDraft={{
+            name: 'choice',
+            type: 'categorical',
+            options: [{ label: 'Yes', value: 'yes' }],
+          }}
+          protocolContext={EMPTY_CONTEXT}
+          title="Define allowed values"
+          onSubmitDocument={REFUSED}
+          onComplete={() => undefined}
+        />
+      </DialogProvider>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Create attribute' }));
@@ -216,6 +222,7 @@ describe('an editor opened in a dialog', () => {
     expect(headingLadder()).toEqual([
       'h3: Define allowed values',
       'h4: Attribute not saved',
+      'h4: Options',
     ]);
   });
 

@@ -294,11 +294,6 @@
     "es": "El control de entrada seleccionado hará que este atributo se defina con el tipo <strong>{variableType}</strong>. Una vez establecido, no se puede cambiar, aunque podrás cambiar el control de entrada dentro de este tipo.",
     "from": "74a07e626 architect.sections.form.variableDefinitionFields.theSelectedInputControlWillCause"
   },
-  "protocolBuilder.codebookVariable.optionsLegend": {
-    "en": "Choice values",
-    "es": "Valores de las opciones",
-    "from": "74a07e626 architect.sections.form.variableDefinitionFields.choiceValues"
-  },
   "protocolBuilder.codebookVariable.optionsHint": {
     "en": "Define the values participants can choose for this categorical or ordinal attribute.",
     "es": "Define los valores que pueden elegir quienes participan para este atributo categórico u ordinal.",
@@ -329,11 +324,6 @@
     "en": "Configure the settings available for this input control.",
     "es": "Configura los ajustes disponibles para este control de entrada.",
     "from": "74a07e626 architect.sections.form.variableDefinitionFields.configureTheSettingsAvailableForThis"
-  },
-  "protocolBuilder.codebookVariable.lockedOptionsCaption": {
-    "en": "These options are automatically configured by the interface and cannot be modified.",
-    "es": "La interfaz configura estas opciones automáticamente y no se pueden modificar.",
-    "from": "74a07e626 architect.notice.caption"
   },
   "protocolBuilder.entitySelect.nodeEmptyState": {
     "en": "No node types currently defined",

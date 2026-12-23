@@ -74,7 +74,6 @@ const prompts = (stage: Record<string, unknown>): Record<string, unknown>[] =>
 /** Adds one value to the attribute editor that is open. */
 async function addOption(
   harness: StageEditorHarness,
-  position: number,
   label: string,
   value: number,
 ) {
@@ -82,11 +81,11 @@ async function addOption(
     screen.getByRole('button', { name: 'Create new option' }),
   );
   await harness.user.type(
-    await screen.findByRole('textbox', { name: `Option ${position} label` }),
+    await screen.findByRole('textbox', { name: 'Label' }),
     label,
   );
   await harness.user.type(
-    screen.getByRole('textbox', { name: `Option ${position} value` }),
+    screen.getByRole('textbox', { name: 'Value' }),
     String(value),
   );
 }
@@ -369,7 +368,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
     // Inline under the picker, as Architect had it: the list is part of the
     // prompt being written rather than something behind a button.
     const values = within(
-      await screen.findByRole('region', { name: 'Choice values' }),
+      await screen.findByRole('region', { name: 'Options' }),
     );
     await harness.user.click(
       values.getByRole('button', { name: 'Edit option 1' }),
@@ -424,7 +423,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
       screen.getByRole('button', { name: 'Edit prompt' }),
     );
     const values = within(
-      await screen.findByRole('region', { name: 'Choice values' }),
+      await screen.findByRole('region', { name: 'Options' }),
     );
     // The fixture's scale has three points, so five is still within what the
     // screen draws and nothing is said yet.
@@ -692,8 +691,8 @@ describe('creating a scale from inside a tie-strength prompt', () => {
     expect(
       await screen.findByRole('textbox', { name: 'Attribute name' }),
     ).toHaveValue('trust');
-    await addOption(harness, 1, 'Some', 1);
-    await addOption(harness, 2, 'Lots', 2);
+    await addOption(harness, 'Some', 1);
+    await addOption(harness, 'Lots', 2);
     await harness.user.click(
       screen.getByRole('button', { name: 'Create attribute' }),
     );
@@ -774,8 +773,8 @@ describe('a scale created on a connection type created in the same prompt', () =
     expect(
       await screen.findByRole('textbox', { name: 'Attribute name' }),
     ).toHaveValue('f');
-    for (const [index, option] of options.entries()) {
-      await addOption(harness, index + 1, option.label, option.value);
+    for (const option of options) {
+      await addOption(harness, option.label, option.value);
     }
     await harness.user.click(
       screen.getByRole('button', { name: 'Create attribute' }),
@@ -830,15 +829,15 @@ describe('a scale created on a connection type created in the same prompt', () =
       const editor = await screen.findByRole('dialog', {
         name: 'Create a new attribute',
       });
-      const values = within(editor).getByRole('group', {
-        name: /Choice values/,
-      });
+      const values = within(editor).getByRole('region', { name: 'Options' });
       expect(
         await within(values).findByText(
           'Requires a minimum of two options. If you need fewer options, consider using a boolean attribute.',
         ),
       ).toBeVisible();
-      expect(values).toHaveAttribute('aria-invalid', 'true');
+      expect(
+        within(values).getByRole('list', { name: 'Options' }),
+      ).toHaveAttribute('aria-invalid', 'true');
       expect(
         within(editor).queryByText(
           'This change could not be saved, and nothing was altered. Wait a moment and try again.',

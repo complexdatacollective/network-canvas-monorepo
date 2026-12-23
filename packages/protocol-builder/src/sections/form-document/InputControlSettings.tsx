@@ -1,4 +1,3 @@
-import { useAppIntl } from '@codaco/app-i18n/react';
 import type { Variable } from '@codaco/protocol-validation';
 
 import { optionsShapeFor } from '../../codebook/variableOptions.ts';
@@ -6,7 +5,6 @@ import { parameterShapeFor } from '../../codebook/variableParameters.ts';
 import AttributeParameterFields from '../AttributeParameterFields.tsx';
 import AttributeValueFields from '../AttributeValueFields.tsx';
 import { useFormStageEnvironment } from './formDocumentEnvironment.ts';
-import { formDocumentMessages as messages } from './formDocumentMessages.ts';
 import { InlineAttributeDraft } from './InlineAttributeDraft.tsx';
 
 /**
@@ -28,7 +26,6 @@ export function InputControlSettings({
   /** The input control that the attribute is collected with now. */
   component: string;
 }>) {
-  const intl = useAppIntl();
   const { subject } = useFormStageEnvironment();
   const options = optionsShapeFor(variable.type, component);
   const editsOptions = options === 'choice' || options === 'boolean';
@@ -46,9 +43,6 @@ export function InputControlSettings({
           subject={subject}
           variableId={variableId}
           rowComponent={component}
-          {...(options === 'choice' && {
-            heading: intl.formatMessage(messages.optionsLabel),
-          })}
         />
       )}
       <AttributeParameterFields
