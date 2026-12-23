@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import {
+  expect,
+  fireEvent,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
@@ -394,6 +401,56 @@ export const TwoPanels: Story = {
         Math.max(...panels.map((p) => p.getBoundingClientRect().bottom)),
       ).toBeCloseTo(level, 0);
     });
+  },
+};
+
+/**
+ * Beside the list, a panel shows exactly three people on each line, and each
+ * move of the handle adds or takes away one, up to half of the screen.
+ */
+export const PanelResizesByWholePeople: Story = {
+  args: { ...TwoPanels.args, panelCount: 1, panel1NodeCount: 24 },
+  render: (args) => <NameGeneratorStoryWrapper {...args} />,
+  play: async ({ canvasElement }) => {
+    if (window.matchMedia('(max-aspect-ratio: 3/4)').matches) return;
+    const canvas = within(canvasElement);
+    const panel = await canvas.findByTestId(
+      'node-panel',
+      {},
+      { timeout: 10_000 },
+    );
+    // The handle is offered once the panel has people to show.
+    await within(panel).findAllByRole('option', {}, { timeout: 10_000 });
+    const handle = await canvas.findByRole('slider', {
+      name: 'Resize panel and node list areas',
+    });
+    const perLine = () => {
+      const tops = within(panel)
+        .getAllByRole('option')
+        .map((person) => Math.round(person.getBoundingClientRect().top));
+      return tops.filter((top) => top === tops[0]).length;
+    };
+    const showsPerLine = (count: number) =>
+      waitFor(() => expect(perLine()).toBe(count), { timeout: 5000 });
+
+    // The size is remembered between visits, so start from the default.
+    await fireEvent.doubleClick(handle);
+    await showsPerLine(3);
+    handle.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await showsPerLine(4);
+    await userEvent.keyboard('{ArrowLeft}');
+    await showsPerLine(3);
+    await userEvent.keyboard('{ArrowLeft}');
+    await showsPerLine(2);
+    await userEvent.keyboard('{End}');
+    await waitFor(() => {
+      const { width } = panel.getBoundingClientRect();
+      const area = handle.parentElement?.getBoundingClientRect().width ?? 0;
+      return expect(width / area).toBeCloseTo(0.5, 2);
+    });
+    await fireEvent.doubleClick(handle);
+    await showsPerLine(3);
   },
 };
 

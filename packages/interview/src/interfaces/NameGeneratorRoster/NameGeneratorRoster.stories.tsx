@@ -40,7 +40,7 @@ function buildInterview(args: StoryArgs) {
 
   const stage = si.addStage('NameGeneratorRoster', {
     label: 'Select People',
-    initialNodes: { count: args.initialSelectedCount },
+    initialNodes: { count: args.initialSelectedCount, promptIndex: 0 },
     subject: { entity: 'node', types: [nodeType.id] },
     dataSource: 'externalData',
     behaviours: Object.keys(behaviours).length > 0 ? behaviours : undefined,
@@ -153,6 +153,95 @@ export const WithSelectedNodes: Story = {
   render: (args) => <NameGeneratorRosterStoryWrapper {...args} />,
   args: {
     initialSelectedCount: 4,
+  },
+};
+
+/** Makes the roster as large as it goes, and returns the list next to it. */
+async function growRoster(canvasElement: HTMLElement) {
+  const handle = await within(canvasElement).findByRole(
+    'slider',
+    { name: 'Resize panel and node list areas' },
+    { timeout: 10_000 },
+  );
+  const list = handle.nextElementSibling;
+  if (!(list instanceof HTMLElement)) throw new Error('list not rendered');
+  await within(list).findAllByRole('option', {}, { timeout: 10_000 });
+  handle.focus();
+  await userEvent.keyboard('{End}');
+  return { handle, list };
+}
+
+const forgetPanelSizes = () => {
+  window.localStorage.removeItem(
+    'resizable-panel-name-generator-roster-panels',
+  );
+  window.localStorage.removeItem(
+    'resizable-panel-name-generator-roster-panels-vertical',
+  );
+};
+
+/** However wide the roster is made, two people fit side by side in the list. */
+export const RosterAtItsWidest: Story = {
+  render: (args) => <NameGeneratorRosterStoryWrapper {...args} />,
+  args: {
+    initialSelectedCount: 8,
+  },
+  beforeEach: () => forgetPanelSizes,
+  play: async ({ canvasElement }) => {
+    if (window.matchMedia('(max-aspect-ratio: 3/4)').matches) return;
+    const { list } = await growRoster(canvasElement);
+    await waitFor(
+      () => {
+        const tops = within(list)
+          .getAllByRole('option')
+          .map((person) => Math.round(person.getBoundingClientRect().top));
+        return expect(tops.filter((top) => top === tops[0])).toHaveLength(2);
+      },
+      { timeout: 5000 },
+    );
+  },
+};
+
+/**
+ * On a tall screen the roster is above the list, and however tall it is made,
+ * a whole line of people shows between it and the navigation cluster.
+ */
+export const RosterAtItsTallest: Story = {
+  render: (args) => <NameGeneratorRosterStoryWrapper {...args} />,
+  args: {
+    initialSelectedCount: 8,
+  },
+  parameters: {
+    viewport: {
+      options: {
+        tabletPortrait: {
+          name: 'Tablet, held upright',
+          styles: { width: '768px', height: '1024px' },
+        },
+      },
+    },
+  },
+  globals: { viewport: { value: 'tabletPortrait', isRotated: false } },
+  beforeEach: () => forgetPanelSizes,
+  play: async ({ canvasElement }) => {
+    await expect(window.matchMedia('(max-aspect-ratio: 3/4)').matches).toBe(
+      true,
+    );
+    const { handle, list } = await growRoster(canvasElement);
+    const cluster = within(canvasElement).getByRole('toolbar', {
+      name: 'Interview controls',
+    });
+    await waitFor(
+      async () => {
+        const [person] = within(list).getAllByRole('option');
+        const { top, bottom } = person!.getBoundingClientRect();
+        await expect(top).toBeGreaterThan(
+          handle.getBoundingClientRect().bottom,
+        );
+        await expect(bottom).toBeLessThan(cluster.getBoundingClientRect().top);
+      },
+      { timeout: 5000 },
+    );
   },
 };
 

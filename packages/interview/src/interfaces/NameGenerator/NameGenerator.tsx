@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'react-redux';
 
+import Node from '@codaco/fresco-ui/Node';
 import { ResizableFlexPanel } from '@codaco/fresco-ui/ResizableFlexPanel';
 import type { Form, LocalizedString } from '@codaco/protocol-validation';
 import {
@@ -15,6 +16,7 @@ import {
 
 import NodeBin from '../../components/NodeBin';
 import NodeList from '../../components/NodeList';
+import { nodeListWidth } from '../../components/nodeListSize';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { StageChrome } from '../../components/StageChrome';
@@ -26,6 +28,8 @@ import {
 } from '../../forms/writeSubmissionResult';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import useNodeLimits from '../../hooks/useNodeLimits';
+import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
+import { useScrollbarWidth } from '../../hooks/useScrollbarWidth';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { useStageWording } from '../../localization/useStageWording';
 import { getCodebookVariablesForSubjectType } from '../../selectors/protocol';
@@ -52,6 +56,12 @@ import QuickNodeForm from './components/QuickNodeForm';
 import { PANEL_NODE, PROMPT_LIST_NODE } from './panelAcceptsNode';
 
 type NameGeneratorProps = StageProps<'NameGeneratorQuickAdd' | 'NameGenerator'>;
+
+/** A node as the panels draw it, to measure. */
+const PANEL_NODE_SAMPLE = <Node size="sm" />;
+
+/** The heights that the panels move between above the list. */
+const STACKED_BREAKPOINTS = [{ value: 25 }, { value: 33 }, { value: 50 }];
 
 const NameGenerator = (props: NameGeneratorProps) => {
   const { stage } = props;
@@ -317,23 +327,28 @@ const NameGenerator = (props: NameGeneratorProps) => {
   const onNodeTapped = form ? handleSelectNode : undefined;
 
   const isSmallScreen = useMediaQuery('(max-aspect-ratio: 3/4)');
-  const isWideScreen = useMediaQuery('(min-aspect-ratio: 3/2)');
-
-  function defaultBasis() {
-    if (isSmallScreen) {
-      return 50;
-    }
-    if (isWideScreen) {
-      return 25;
-    }
-    return 33;
-  }
+  const scrollbarWidth = useScrollbarWidth();
+  const { nodeWidth, measurementContainer } = useNodeMeasurement({
+    component: PANEL_NODE_SAMPLE,
+  });
+  // Beside the list, the panels are as wide as a whole number of people, up to
+  // half of the screen.
+  const panelSteps = useMemo(
+    () => ({
+      size: (perLine: number) =>
+        nodeListWidth(perLine, nodeWidth, scrollbarWidth),
+      min: 2,
+      default: 3,
+    }),
+    [nodeWidth, scrollbarWidth],
+  );
 
   return (
     <>
       {/* The panels and the list end level with the navigation cluster, and
           the last people in the list scroll clear of it. */}
       <div className="interface pb-(--interview-bottom-gap) portrait:pt-(--interview-top-row)">
+        {measurementContainer}
         <Prompts />
         {panels ? (
           <ResizableFlexPanel
@@ -342,8 +357,10 @@ const NameGenerator = (props: NameGeneratorProps) => {
                 ? 'name-generator-panels-vertical'
                 : 'name-generator-panels-horizontal'
             }
-            defaultBasis={defaultBasis()}
-            breakpoints={[{ value: 25 }, { value: 33 }, { value: 50 }]}
+            {...(isSmallScreen
+              ? { defaultBasis: 50, breakpoints: STACKED_BREAKPOINTS }
+              : { steps: panelSteps })}
+            max={50}
             overrideBasis={isPanelsOpen ? undefined : 0}
             className="min-h-0 w-full flex-1 basis-full"
             aria-label="Resize panel and node list areas"
