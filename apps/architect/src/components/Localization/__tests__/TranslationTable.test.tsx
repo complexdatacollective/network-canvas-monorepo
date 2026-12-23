@@ -468,7 +468,7 @@ describe('TranslationTable', () => {
     await user.keyboard('x');
     await openCell(user, sentenceName('hint', 'English'));
     const reopened = await openCell(user, row);
-    await user.click(historyButton(reopened, 'Undo'));
+    await pressUndo(user, reopened);
 
     expect(isMarkedUnsaved(reopened)).toBe(false);
     const field = [...form().getState().fields.values()].find(

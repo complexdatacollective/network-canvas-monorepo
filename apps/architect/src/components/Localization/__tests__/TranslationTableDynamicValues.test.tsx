@@ -496,11 +496,9 @@ describe("TranslationTable: a dynamic attribute's wording changed in its popover
     // take back.
     await pressUndo(user, label);
     expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
-    expect(
-      isMarkedUnsaved(
-        screen.getByRole('button', { name: /node type label English$/ }),
-      ),
-    ).toBe(false);
+    // The Label's cell is still being edited, so it has its editor in place of
+    // its button.
+    expect(isMarkedUnsaved(label)).toBe(false);
     await user.keyboard('{Escape}');
     // The change is the wording's own row's, kept there, unsaved.
     expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
