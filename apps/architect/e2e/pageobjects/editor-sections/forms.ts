@@ -26,6 +26,19 @@ export function formContent(section: Locator): Locator {
   return section.getByRole('textbox', { name: 'Form content', exact: true });
 }
 
+/**
+ * The document's editor, which contains its text and its toolbar. A form with
+ * a title has a second editor in its section, the title's, with a toolbar of
+ * its own.
+ */
+export function formEditor(section: Locator): Locator {
+  return section.locator('[data-rich-text-field]').filter({
+    has: section
+      .page()
+      .getByRole('textbox', { name: 'Form content', exact: true }),
+  });
+}
+
 /** The document's field blocks, in order. */
 export function fieldBlocks(section: Locator): Locator {
   return section.locator('[data-field-block-view]');
@@ -152,7 +165,7 @@ export async function addFormField(
   const before = await fieldBlocks(section).count();
 
   await focusFormEndForField(section);
-  await chooseFromInsertMenu(section, /^Field/);
+  await chooseFromInsertMenu(formEditor(section), /^Field/);
   // The list of attributes opens over the page, outside the settings.
   const settings = fieldSettings(section);
   await page

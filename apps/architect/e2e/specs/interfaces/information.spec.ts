@@ -1,3 +1,5 @@
+import type { Locator } from '@playwright/test';
+
 import {
   DRAWN_FILES,
   expect,
@@ -562,13 +564,14 @@ for (const [height, fits] of [
 }
 
 // The bar at the top of the window stands over the page, and publishes how
-// far into the page it reaches (`--architect-nav-bar-reach`). The tab of a
-// tall image whose top is scrolled under that bar sticks 8px below it.
+// far into the page it reaches (`--architect-nav-bar-reach`). The toolbar of
+// the text sticks at the end of that bar, and the tab of a tall image whose
+// top is scrolled under the toolbar sticks 8px below the toolbar.
 for (const [width, height] of [
   [1280, 560],
   [1440, 560],
 ] as const) {
-  test(`keeps a tall image’s tab 8px below the top bar at ${width}×${height}`, async ({
+  test(`keeps the toolbar at the end of the top bar, and a tall image’s tab 8px below the toolbar, at ${width}×${height}`, async ({
     architectPage,
     openInformationPage,
   }) => {
@@ -587,9 +590,6 @@ for (const [width, height] of [
     const block = blocks.block('A photo');
     await blocks.image('A photo').click();
     await expect(block).toHaveAttribute('data-selected', 'true');
-    // The top of the picture 60px under the top of the window.
-    await placeBlockAt(block, -60);
-
     // What the bar publishes is how far it really reaches into the page,
     // from the top of what the page scrolls in.
     const bars = await architectPage.evaluate(() => {
@@ -610,14 +610,30 @@ for (const [width, height] of [
     });
     expect(bars.publishedTopBarReach).toBeCloseTo(bars.topBarReach, 0);
 
+    // The top of the picture just below the bar, which is under the toolbar.
+    await placeBlockAt(block, bars.topBar + 10);
+    const toolbar = architectPage
+      .locator('[data-rich-text-field]')
+      .filter({ has: block })
+      .locator(':scope > [role="toolbar"]');
+    const edgesOf = async (element: Locator) => {
+      const box = await element.boundingBox();
+      if (box === null) throw new Error('Not drawn');
+      return { top: box.y, bottom: box.y + box.height };
+    };
+    await expect
+      .poll(async () => Math.round((await edgesOf(toolbar)).top - bars.topBar))
+      .toBe(0);
+    expect((await edgesOf(block)).top).toBeLessThan(
+      (await edgesOf(toolbar)).bottom,
+    );
+
     const tab = blocks.tab(block);
     await expect(tab).toBeVisible();
     await expect
-      .poll(async () => {
-        const box = await tab.boundingBox();
-        if (box === null) throw new Error('The tab is not drawn');
-        return Math.round(box.y - bars.topBar);
-      })
+      .poll(async () =>
+        Math.round((await edgesOf(tab)).top - (await edgesOf(toolbar)).bottom),
+      )
       .toBe(8);
   });
 }
