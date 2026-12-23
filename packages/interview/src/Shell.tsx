@@ -36,6 +36,7 @@ import RefusedWriteDialog from './components/RefusedWriteDialog';
 import {
   StageChromeBottomRow,
   StageChromeProvider,
+  stageFade,
 } from './components/StageChrome';
 import StageErrorBoundary from './components/StageErrorBoundary';
 import { CurrentStepProvider } from './contexts/CurrentStepContext';
@@ -425,7 +426,7 @@ function ActiveInterview({
                         animate="animate"
                         exit="exit"
                         variants={variants}
-                        transition={{ duration: 0.5 }}
+                        transition={stageFade}
                       >
                         <div
                           className="relative flex size-full flex-col items-center justify-center"

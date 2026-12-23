@@ -1,6 +1,11 @@
 'use client';
 
-import { AnimatePresence, type HTMLMotionProps, motion } from 'motion/react';
+import {
+  AnimatePresence,
+  type HTMLMotionProps,
+  motion,
+  type Transition,
+} from 'motion/react';
 import {
   Children,
   createContext,
@@ -23,6 +28,12 @@ import {
   useDynamicValueScope,
 } from '../dynamicValues/DynamicValueScope';
 import { useContentLocale } from '../localization/ProtocolLocalizationProvider';
+
+/**
+ * How a stage fades in and out. A control outside the stage that leaves with
+ * it fades in the same way.
+ */
+export const stageFade = { duration: 0.5 } as const satisfies Transition;
 
 /**
  * The places outside a stage where it can put controls, so that every stage

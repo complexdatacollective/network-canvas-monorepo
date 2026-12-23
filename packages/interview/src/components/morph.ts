@@ -1,6 +1,6 @@
 import type { MotionProps, Transition } from 'motion/react';
 
-import { exitTween, reduced, springs } from '@codaco/fresco-ui/motion';
+import { reduced, springs } from '@codaco/fresco-ui/motion';
 
 /**
  * How a surface that floats over a stage changes between a small, fully
@@ -17,21 +17,11 @@ import { exitTween, reduced, springs } from '@codaco/fresco-ui/motion';
  */
 export const OPEN_RADIUS = 32;
 
-export const morphTransition = (reduceMotion: boolean | null): Transition =>
-  reduced(springs.heavy, reduceMotion);
-
-/**
- * How a surface that is leaving with its stage closes and then drops off the
- * screen. The two together take less time than the stage takes to fade out,
- * so the surface is never left behind on its own.
- */
-export const leaveTransitions = (reduceMotion: boolean | null) => ({
-  close: reduced(springs.snap, reduceMotion),
-  drop: reduced(
-    { ...exitTween, delay: springs.snap.visualDuration },
-    reduceMotion,
-  ),
-});
+/** `delay` is in seconds, and is left out when the user prefers reduced motion. */
+export const morphTransition = (
+  reduceMotion: boolean | null,
+  delay = 0,
+): Transition => reduced({ ...springs.heavy, delay }, reduceMotion);
 
 // The open contents appear while the surface grows, which uncovers them. The
 // minimised contents wait until it has nearly shrunk to their size.
