@@ -1,7 +1,7 @@
 /*
  * @codaco/interview — Tailwind class-scanner glue.
  *
- * This file's only job is to tell Tailwind v4 where this package's
+ * This file's main job is to tell Tailwind v4 where this package's
  * module files live so the class-scanner emits the utility classes the
  * stage interfaces reference. It does NOT bring in the design-system
  * foundation; consumers @import `@codaco/tailwind-config/fresco.css`
@@ -29,3 +29,16 @@
  */
 
 @source './**/*.{js,ts,tsx}';
+
+/*
+ * The current background of the drawer of people still to place. It is
+ * registered as a colour so that the colour itself can be animated: the drawer,
+ * the fades at the ends of its row and the outlines of its swatches all read
+ * it, and so change together. Without this, only the drawer's own background
+ * would change gradually.
+ */
+@property --drawer-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}

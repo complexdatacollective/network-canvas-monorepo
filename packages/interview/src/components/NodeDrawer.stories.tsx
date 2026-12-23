@@ -102,8 +102,8 @@ const requestShapeAsset = (assetId: string) =>
 const noopFinish = () => Promise.resolve();
 
 /**
- * Where a compatible drag is: not started, started and carried elsewhere, or
- * carried over the drawer, which lights it up.
+ * Where a compatible drag is: not started, started and carried elsewhere (the
+ * drawer lights up as a drop target), or carried over the drawer.
  */
 type DragState = 'none' | 'nearby' | 'over';
 
@@ -327,8 +327,8 @@ export const ClosedHovered: Story = {
 };
 
 /**
- * A compatible drag is under way. The button keeps its ordinary colour until
- * the person is over it.
+ * A compatible drag is under way, so the button lights up as a place to drop.
+ * The swatches' outlines follow the changed background.
  */
 export const ClosedAsDropTarget: Story = {
   args: {

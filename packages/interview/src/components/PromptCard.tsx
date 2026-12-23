@@ -99,7 +99,7 @@ export default function PromptCard({
 
   // The round button's size, measured from an element with its size class,
   // because the interview's sizes scale with its text.
-  const [buttonSize, setButtonSize] = useState(64);
+  const [buttonSize, setButtonSize] = useState(80);
   const measureButtonSize = useCallback((sizer: HTMLElement | null) => {
     if (sizer) setButtonSize(sizer.offsetWidth);
   }, []);
@@ -114,11 +114,16 @@ export default function PromptCard({
   });
 
   // The contents keep their own size while the card changes shape around them,
-  // so this is never a size from part of the way through.
+  // so this is never a size from part of the way through. The card is never
+  // shorter than the button, unless its contents are.
+  const [openHeight, setOpenHeight] = useState(Number.POSITIVE_INFINITY);
   const observeContents = useCallback(
     (contents: HTMLElement | null) => {
-      if (!contents || !onOpenHeightChange) return undefined;
-      const report = () => onOpenHeightChange(contents.offsetHeight);
+      if (!contents) return undefined;
+      const report = () => {
+        setOpenHeight(contents.offsetHeight);
+        onOpenHeightChange?.(contents.offsetHeight);
+      };
       report();
       const observer = new ResizeObserver(report);
       observer.observe(contents);
@@ -202,7 +207,12 @@ export default function PromptCard({
       >
         <MotionSurface
           initial={false}
-          style={{ width, scale, minWidth: buttonSize, minHeight: buttonSize }}
+          style={{
+            width,
+            scale,
+            minWidth: buttonSize,
+            minHeight: Math.min(buttonSize, openHeight),
+          }}
           animate={
             isMinimised
               ? {
@@ -223,7 +233,7 @@ export default function PromptCard({
           <span
             ref={measureButtonSize}
             aria-hidden
-            className="pointer-events-none invisible absolute size-16"
+            className="pointer-events-none invisible absolute size-20"
           />
           {/* Clips the contents while the card changes size, but not the button
             on its corner. */}
@@ -237,7 +247,7 @@ export default function PromptCard({
                 >
                   <IconButton
                     variant="text"
-                    size="lg"
+                    size="xl"
                     // It keeps its shape while the card springs past its size.
                     className="max-w-none shrink-0 cursor-grab active:cursor-grabbing"
                     icon={<MessageSquareText />}
