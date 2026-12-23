@@ -537,7 +537,7 @@ describe('the rules of an “If” in a node entry’s form', () => {
     const caption = await dialog.findByRole('textbox', { name: /question/i });
     await harness.opened();
     await harness.user.click(caption);
-    await chooseFromInsertMenu(harness.user, /^Logic Changes/, caption);
+    await chooseFromInsertMenu(harness.user, /^Logic(?! block)/, caption);
     const settings = await screen.findByRole('dialog', { name: 'Logic' });
     await harness.user.click(
       within(settings).getByRole('button', { name: 'Add new rule' }),
