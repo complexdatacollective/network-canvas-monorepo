@@ -351,6 +351,7 @@ function renderSociogram(
         .session.network.edges.map(({ from, to }) => ({ from, to })),
     storedPosition: (id: string) => nodeAttributes(id)?.[LAYOUT],
     trusted: (id: string) => nodeAttributes(id)?.[TRUSTED],
+    isReadyForNextStage: () => store.getState().ui.FORM_IS_READY,
     canvasAcceptsDrops: () => dropTargetAccepts('UNPOSITIONED_NODE'),
     drawerAcceptsDrops: () => dropTargetAccepts('PLACED_NODE'),
   };
@@ -516,6 +517,25 @@ describe('Sociogram prompts', () => {
         within(canvas).queryByRole('button', { name: 'Casey' }),
       ).toBeNull();
     });
+  });
+
+  it('a layout task is ready for the next stage while everyone is placed', async () => {
+    const { isReadyForNextStage, storedPosition, goToPrompt } =
+      renderSociogram('layout');
+    expect(isReadyForNextStage()).toBe(false);
+
+    await keyboardDrag(await nodeNamed('Blair'), 'Placement area');
+    await waitFor(() => expect(storedPosition('blair')).toBeDefined());
+    await waitFor(() => expect(isReadyForNextStage()).toBe(true));
+
+    // The other tasks do not say when the participant has finished.
+    goToPrompt('connect');
+    await waitFor(() => expect(isReadyForNextStage()).toBe(false));
+    goToPrompt('layout');
+    await waitFor(() => expect(isReadyForNextStage()).toBe(true));
+
+    fireEvent.keyDown(await nodeNamed('Casey'), { key: 'Delete' });
+    await waitFor(() => expect(isReadyForNextStage()).toBe(false));
   });
 
   it('tapping a node does nothing in a layout task', async () => {
