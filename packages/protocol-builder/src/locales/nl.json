@@ -1663,7 +1663,6 @@
   "protocolBuilder.pedigree.genderWordsFeminine": "Vrouwelijke termen (moeder, zus)",
   "protocolBuilder.pedigree.genderWordsMasculine": "Mannelijke termen (vader, broer)",
   "protocolBuilder.pedigree.genderWordsNeutral": "Neutrale termen (ouder, broer of zus)",
-  "protocolBuilder.pedigree.genderWordsOptionField": "Verwantschapstermen van optie {index}",
   "protocolBuilder.pedigree.genderWordsSummaryOptionHeader": "Optie",
   "protocolBuilder.pedigree.genderWordsSummaryWordsHeader": "Verwantschapstermen",
   "protocolBuilder.pedigree.genderWordsUnknown": "Onbekend (neutrale termen; biologische moeder of biologische vader voor een biologische ouder)",

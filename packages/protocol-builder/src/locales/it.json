@@ -1663,7 +1663,6 @@
   "protocolBuilder.pedigree.genderWordsFeminine": "Termini femminili (madre, sorella)",
   "protocolBuilder.pedigree.genderWordsMasculine": "Termini maschili (padre, fratello)",
   "protocolBuilder.pedigree.genderWordsNeutral": "Termini neutri (genitore, fratello o sorella)",
-  "protocolBuilder.pedigree.genderWordsOptionField": "Termini di parentela dell’opzione {index}",
   "protocolBuilder.pedigree.genderWordsSummaryOptionHeader": "Opzione",
   "protocolBuilder.pedigree.genderWordsSummaryWordsHeader": "Termini di parentela",
   "protocolBuilder.pedigree.genderWordsUnknown": "Non noto (termini neutri; madre biologica o padre biologico per un genitore biologico)",

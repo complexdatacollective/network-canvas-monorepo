@@ -1663,7 +1663,6 @@
   "protocolBuilder.pedigree.genderWordsFeminine": "女性稱謂（母親、姊妹）",
   "protocolBuilder.pedigree.genderWordsMasculine": "男性稱謂（父親、兄弟）",
   "protocolBuilder.pedigree.genderWordsNeutral": "中性稱謂（家長、兄弟姊妹）",
-  "protocolBuilder.pedigree.genderWordsOptionField": "選項 {index} 的親屬稱謂",
   "protocolBuilder.pedigree.genderWordsSummaryOptionHeader": "選項",
   "protocolBuilder.pedigree.genderWordsSummaryWordsHeader": "親屬稱謂",
   "protocolBuilder.pedigree.genderWordsUnknown": "不明（中性稱謂；生物學父母則使用生物學母親或生物學父親）",

@@ -6559,6 +6559,10 @@
     "defaultMessage": "Words for each gender identity",
     "description": "Label of the read-only table showing, for each option of the gender identity attribute, the kinship words used for a person who has it, such as mother or father."
   },
+  "protocolBuilder.pedigree.genderWordsChoiceLabel": {
+    "defaultMessage": "Kinship words",
+    "description": "Label of the control, beside an option’s label and value in the gender identity options dialog, choosing which kinship words (mother, father, parent) a person with that gender identity takes."
+  },
   "protocolBuilder.pedigree.genderWordsFeminine": {
     "defaultMessage": "Feminine words (mother, sister)",
     "description": "Choice for the kinship words a gender identity option takes: the words used for women, with examples."
@@ -6570,10 +6574,6 @@
   "protocolBuilder.pedigree.genderWordsNeutral": {
     "defaultMessage": "Neutral words (parent, sibling)",
     "description": "Choice for the kinship words a gender identity option takes: words that do not depend on gender, with examples."
-  },
-  "protocolBuilder.pedigree.genderWordsOptionField": {
-    "defaultMessage": "Option {index} kinship words",
-    "description": "Label of the control, on one option’s row in the gender identity options dialog, choosing which kinship words (mother, father, parent) a person with that gender identity takes. index is the option’s position in the list, counting from one, and is passed as text because the researcher reads it as this row’s name."
   },
   "protocolBuilder.pedigree.genderWordsSummaryOptionHeader": {
     "defaultMessage": "Option",

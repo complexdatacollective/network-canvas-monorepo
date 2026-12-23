@@ -1663,7 +1663,6 @@
   "protocolBuilder.pedigree.genderWordsFeminine": "Weibliche Bezeichnungen (Mutter, Schwester)",
   "protocolBuilder.pedigree.genderWordsMasculine": "Männliche Bezeichnungen (Vater, Bruder)",
   "protocolBuilder.pedigree.genderWordsNeutral": "Neutrale Bezeichnungen (Elternteil, Geschwister)",
-  "protocolBuilder.pedigree.genderWordsOptionField": "Verwandtschaftsbezeichnungen von Option {index}",
   "protocolBuilder.pedigree.genderWordsSummaryOptionHeader": "Option",
   "protocolBuilder.pedigree.genderWordsSummaryWordsHeader": "Verwandtschaftsbezeichnungen",
   "protocolBuilder.pedigree.genderWordsUnknown": "Nicht bekannt (neutrale Bezeichnungen; biologische Mutter oder biologischer Vater für einen biologischen Elternteil)",

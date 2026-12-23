@@ -1663,7 +1663,6 @@
   "protocolBuilder.pedigree.genderWordsFeminine": "Feminine words (mother, sister)",
   "protocolBuilder.pedigree.genderWordsMasculine": "Masculine words (father, brother)",
   "protocolBuilder.pedigree.genderWordsNeutral": "Neutral words (parent, sibling)",
-  "protocolBuilder.pedigree.genderWordsOptionField": "Option {index} kinship words",
   "protocolBuilder.pedigree.genderWordsSummaryOptionHeader": "Option",
   "protocolBuilder.pedigree.genderWordsSummaryWordsHeader": "Kinship words",
   "protocolBuilder.pedigree.genderWordsUnknown": "Not known (neutral words; biological mother or father for a biological parent)",

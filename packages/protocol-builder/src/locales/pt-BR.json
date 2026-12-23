@@ -1663,7 +1663,6 @@
   "protocolBuilder.pedigree.genderWordsFeminine": "Termos femininos (mãe, irmã)",
   "protocolBuilder.pedigree.genderWordsMasculine": "Termos masculinos (pai, irmão)",
   "protocolBuilder.pedigree.genderWordsNeutral": "Termos neutros (genitor, irmão ou irmã)",
-  "protocolBuilder.pedigree.genderWordsOptionField": "Termos de parentesco da opção {index}",
   "protocolBuilder.pedigree.genderWordsSummaryOptionHeader": "Opção",
   "protocolBuilder.pedigree.genderWordsSummaryWordsHeader": "Termos de parentesco",
   "protocolBuilder.pedigree.genderWordsUnknown": "Não se sabe (termos neutros; mãe biológica ou pai biológico para um genitor biológico)",

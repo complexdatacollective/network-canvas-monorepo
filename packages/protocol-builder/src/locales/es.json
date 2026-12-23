@@ -1663,7 +1663,6 @@
   "protocolBuilder.pedigree.genderWordsFeminine": "Palabras femeninas (madre, hermana)",
   "protocolBuilder.pedigree.genderWordsMasculine": "Palabras masculinas (padre, hermano)",
   "protocolBuilder.pedigree.genderWordsNeutral": "Palabras neutras (progenitor, hermano o hermana)",
-  "protocolBuilder.pedigree.genderWordsOptionField": "Palabras de parentesco de la opción {index}",
   "protocolBuilder.pedigree.genderWordsSummaryOptionHeader": "Opción",
   "protocolBuilder.pedigree.genderWordsSummaryWordsHeader": "Palabras de parentesco",
   "protocolBuilder.pedigree.genderWordsUnknown": "No se sabe (palabras neutras; madre biológica o padre biológico para un progenitor biológico)",

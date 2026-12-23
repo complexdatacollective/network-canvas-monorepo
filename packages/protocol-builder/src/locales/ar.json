@@ -1663,7 +1663,6 @@
   "protocolBuilder.pedigree.genderWordsFeminine": "ألفاظ مؤنثة (أم، أخت)",
   "protocolBuilder.pedigree.genderWordsMasculine": "ألفاظ مذكّرة (أب، أخ)",
   "protocolBuilder.pedigree.genderWordsNeutral": "ألفاظ محايدة (أحد الوالدين، أخ أو أخت)",
-  "protocolBuilder.pedigree.genderWordsOptionField": "ألفاظ قرابة الخيار {index}",
   "protocolBuilder.pedigree.genderWordsSummaryOptionHeader": "الخيار",
   "protocolBuilder.pedigree.genderWordsSummaryWordsHeader": "ألفاظ القرابة",
   "protocolBuilder.pedigree.genderWordsUnknown": "غير معروف (ألفاظ محايدة؛ «أم بيولوجية» أو «أب بيولوجي» لأحد الوالدين البيولوجيين)",
