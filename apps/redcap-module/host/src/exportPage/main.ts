@@ -35,6 +35,10 @@ import {
 } from '../redcap/networkFile';
 import { buildPlan } from '../redcap/perTypeInstruments';
 import { type RebuiltNetwork, rowsToNetwork } from '../redcap/rowsToNetwork';
+import {
+  withoutTodaysDate,
+  withoutWithheldAttributes,
+} from './withheldAttributes';
 
 type Ctx = {
   pid: number;
@@ -214,7 +218,10 @@ type ExportVersion = {
   hash: string;
   plan: ReturnType<typeof buildPlan>;
   input: ProtocolExportInput;
-  /** Variables left out because REDCap withholds their fields from this user. */
+  /**
+   * The attributes left out because REDCap withholds their fields from this
+   * user, and the dynamic attributes that read them.
+   */
   withheld: string[];
   /** The protocol is in the current schema, so the interview's hash is the same as this one. */
   hashesMatch: boolean;
@@ -228,32 +235,16 @@ async function exportVersion(
   const plan = buildPlan(protocol, { hostInstrument: ctx.host, names });
   // Variables whose fields REDCap withholds from this user leave the codebook,
   // so their columns are left out, as REDCap's own export leaves them out.
-  const removed = new Set(ctx.removedFields);
-  const withheld: string[] = [];
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a validated protocol's codebook is the exporter's codebook; the two types are declared separately
-  const codebook = structuredClone(
+  const { codebook, withheld } = withoutWithheldAttributes(
     protocol.codebook,
-  ) as unknown as ProtocolExportInput['codebook'];
-  for (const e of plan.entities) {
-    const defs =
-      e.entity === 'ego'
-        ? codebook.ego?.variables
-        : (
-            codebook[e.entity] as
-              | Record<string, { variables?: Record<string, unknown> }>
-              | undefined
-          )?.[e.typeId!]?.variables;
-    for (const v of e.variables) {
-      const fields =
-        v.redcapType === 'checkbox'
-          ? [v.field]
-          : [v.field, v.fieldY].filter(Boolean);
-      if (fields.some((f) => removed.has(f!)) && defs) {
-        delete (defs as Record<string, unknown>)[v.variableId];
-        withheld.push(`${e.typeName}.${v.variableName}`);
-      }
-    }
-  }
+    plan.entities,
+    {
+      removedFields: ctx.removedFields,
+      withheldInstruments: ctx.forms
+        .filter(({ right }) => right === '0')
+        .map(({ form }) => form),
+    },
+  );
   const hash = hashProtocol(protocol);
   const source: unknown = JSON.parse(payload.protocol);
   const schemaVersion =
@@ -425,6 +416,15 @@ async function run(
       'the protocol is in an earlier schema version, so the version of the protocol that each interview used cannot be identified: the interviews are exported with the current version',
     );
 
+  // The date of an interview is what Today's date is in its export.
+  if (datesWithheld) {
+    for (const [hash, input] of Object.entries(protocols)) {
+      const without = withoutTodaysDate(input.codebook);
+      protocols[hash] = { ...input, codebook: without.codebook };
+      for (const name of without.withheld) withheld.add(name);
+    }
+  }
+
   const exported = await runPipelineWithData({
     data: { sessions, protocols },
     options: {
@@ -517,7 +517,7 @@ function main() {
         },
         `As in REDCap's own Data Exports, ${ctx.removedFields.length} fields are left out for you: `,
         h('code', {}, ctx.removedFields.join(', ')),
-        '. The variables in these fields are left out of the files. Node and edge IDs that are left out are replaced by IDs made from the instance numbers.',
+        '. The attributes in these fields are left out of the files, and so are the dynamic attributes that read them. Node and edge IDs that are left out are replaced by IDs made from the instance numbers.',
         ctx.hashRecordId ? ' Record IDs are replaced by hashed values.' : '',
       ),
     );
@@ -732,7 +732,7 @@ function main() {
           ),
         ),
         res.withheld.length
-          ? h('p', {}, `Variables left out: ${res.withheld.join(', ')}.`)
+          ? h('p', {}, `Attributes left out: ${res.withheld.join(', ')}.`)
           : '',
         res.warnings.length || res.failed.length
           ? h(

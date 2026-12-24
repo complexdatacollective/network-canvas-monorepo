@@ -1,0 +1,306 @@
+/*
+ * The export page leaves out the attributes that REDCap withholds from the
+ * user, and the dynamic attributes that would be worked out without them
+ * (host/src/exportPage/withheldAttributes.ts).
+ *
+ *   node --test host/scripts/withheld-attributes.test.ts
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import type { ProtocolExportInput } from '@codaco/network-exporters/input';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
+
+import {
+  withoutTodaysDate,
+  withoutWithheldAttributes,
+} from '../src/exportPage/withheldAttributes.ts';
+import { buildPlan } from '../src/redcap/perTypeInstruments.ts';
+
+type Codebook = ProtocolExportInput['codebook'];
+
+/** An id that a test can name. */
+const id = (index: number) =>
+  `7f3c1a52-0d4e-4b8a-9c21-${String(index).padStart(12, '0')}`;
+
+const PERSON = id(1);
+const PLACE = id(2);
+const KNOWS = id(3);
+
+const NAME = id(11);
+const PHONE = id(12);
+const BORN = id(13);
+const EGO_AGE = id(14);
+
+const HAS_PHONE = id(21);
+const SHOWN_NAME = id(22);
+const FOUND = id(23);
+const FOUND_AGAIN = id(24);
+const REACHABLE = id(25);
+const PERSON_AGE = id(26);
+const POSITION = id(27);
+const KNOWS_SOMEONE = id(28);
+const ADULT = id(29);
+const PEOPLE = id(30);
+const PLACES = id(31);
+const DAY = id(32);
+
+const has = (attribute: string) => ({
+  about: 'node',
+  rules: [
+    {
+      type: 'node',
+      id: id(900),
+      options: { type: PERSON, attribute, operator: 'EXISTS' },
+    },
+  ],
+});
+const nodeAttribute = (variableId: string) => ({
+  value: dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId }),
+});
+const result = (functionId: string) => ({
+  value: dynamicValueNameFor({ kind: 'function', id: functionId }),
+});
+
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stored codebook, whose attribute references have no brand
+const codebook = {
+  node: {
+    [PERSON]: {
+      name: 'Person',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+      label: { en: 'Person' },
+      variables: {
+        [NAME]: { name: 'name', type: 'text' },
+        [PHONE]: { name: 'phone', type: 'text' },
+        [BORN]: { name: 'born', type: 'datetime' },
+      },
+      dynamicAttributes: {
+        // Only tests whether the answer exists.
+        [HAS_PHONE]: {
+          name: 'has_phone',
+          type: 'boolean',
+          conditionId: id(41),
+        },
+        [SHOWN_NAME]: {
+          name: 'shown_name',
+          type: 'text',
+          value: nodeAttribute(NAME),
+        },
+        // Find attribute looks for "phone", then for "name".
+        [FOUND]: { name: 'found', type: 'text', value: result(id(51)) },
+        // Reads the phone number through another dynamic attribute.
+        [FOUND_AGAIN]: {
+          name: 'found_again',
+          type: 'text',
+          value: {
+            value: dynamicValueNameFor({
+              kind: 'dynamicAttribute',
+              role: 'node',
+              id: FOUND,
+            }),
+          },
+        },
+        // Reads it through a rule about another dynamic attribute.
+        [REACHABLE]: {
+          name: 'reachable',
+          type: 'boolean',
+          conditionId: id(42),
+        },
+        [PERSON_AGE]: { name: 'age', type: 'number', value: result(id(52)) },
+        [POSITION]: { name: 'position', type: 'number', value: result(id(53)) },
+        [KNOWS_SOMEONE]: {
+          name: 'knows_someone',
+          type: 'boolean',
+          conditionId: id(43),
+        },
+      },
+      conditions: {
+        [id(41)]: has(PHONE),
+        [id(42)]: has(HAS_PHONE),
+        [id(43)]: {
+          about: 'node',
+          rules: [
+            {
+              type: 'edge',
+              id: id(901),
+              options: { type: KNOWS, operator: 'EXISTS' },
+            },
+          ],
+        },
+      },
+      functions: {
+        [id(51)]: {
+          function: 'findAttribute',
+          about: 'node',
+          search: { text: 'phone' },
+        },
+        [id(52)]: { function: 'yearsSince', date: nodeAttribute(BORN) },
+        [id(53)]: { function: 'nodeNumber', about: 'node' },
+      },
+    },
+    [PLACE]: {
+      name: 'Place',
+      color: 'node-color-seq-2',
+      shape: { default: 'circle' },
+      label: { en: 'Place' },
+    },
+  },
+  edge: { [KNOWS]: { name: 'Knows', color: 'edge-color-seq-1' } },
+  ego: {
+    variables: { [EGO_AGE]: { name: 'age', type: 'number' } },
+    dynamicAttributes: {
+      [ADULT]: { name: 'adult', type: 'boolean', conditionId: id(44) },
+    },
+    conditions: {
+      [id(44)]: {
+        rules: [
+          {
+            type: 'ego',
+            id: id(902),
+            options: {
+              attribute: EGO_AGE,
+              operator: 'GREATER_THAN',
+              value: 17,
+            },
+          },
+        ],
+      },
+    },
+  },
+  interview: {
+    dynamicAttributes: {
+      [PEOPLE]: { name: 'people', type: 'number', value: result(id(54)) },
+      [PLACES]: { name: 'places', type: 'number', value: result(id(55)) },
+      [DAY]: { name: 'day', type: 'datetime', value: result(id(56)) },
+    },
+    functions: {
+      [id(54)]: { function: 'numberOfNodes', nodeType: PERSON },
+      [id(55)]: { function: 'numberOfNodes', nodeType: PLACE },
+      [id(56)]: { function: 'today' },
+    },
+  },
+} as unknown as Codebook;
+
+const plan = buildPlan(
+  { name: 'Study', codebook, stages: [] },
+  {
+    hostInstrument: 'interview',
+  },
+);
+
+const entityOf = (typeId: string | undefined) => {
+  const entity = plan.entities.find((each) => each.typeId === typeId);
+  if (entity === undefined) throw new Error(`No plan for ${typeId}`);
+  return entity;
+};
+const fieldOf = (typeId: string | undefined, variableId: string) => {
+  const variable = entityOf(typeId).variables.find(
+    (each) => each.variableId === variableId,
+  );
+  if (variable === undefined) throw new Error(`No field for ${variableId}`);
+  return variable.field;
+};
+
+const namesIn = (from: Codebook) => ({
+  person: [
+    ...Object.values(from.node?.[PERSON]?.variables ?? {}),
+    ...Object.values(from.node?.[PERSON]?.dynamicAttributes ?? {}),
+  ].map(({ name }) => name),
+  ego: [
+    ...Object.values(from.ego?.variables ?? {}),
+    ...Object.values(from.ego?.dynamicAttributes ?? {}),
+  ].map(({ name }) => name),
+  interview: Object.values(from.interview?.dynamicAttributes ?? {}).map(
+    ({ name }) => name,
+  ),
+});
+
+const everything = {
+  person: [
+    'name',
+    'phone',
+    'born',
+    'has_phone',
+    'shown_name',
+    'found',
+    'found_again',
+    'reachable',
+    'age',
+    'position',
+    'knows_someone',
+  ],
+  ego: ['age', 'adult'],
+  interview: ['people', 'places', 'day'],
+};
+
+test('a user with full export rights is given everything', () => {
+  const kept = withoutWithheldAttributes(codebook, plan.entities, {
+    removedFields: [],
+    withheldInstruments: [],
+  });
+  assert.deepEqual(kept.withheld, []);
+  assert.deepEqual(namesIn(kept.codebook), everything);
+});
+
+test('a withheld attribute is left out with each dynamic attribute that reads it', () => {
+  const before = structuredClone(codebook);
+  const { codebook: kept, withheld } = withoutWithheldAttributes(
+    codebook,
+    plan.entities,
+    { removedFields: [fieldOf(PERSON, PHONE)], withheldInstruments: [] },
+  );
+  assert.deepEqual(namesIn(kept), {
+    ...everything,
+    person: ['name', 'born', 'shown_name', 'age', 'position', 'knows_someone'],
+  });
+  assert.deepEqual(withheld, [
+    'Person.phone',
+    'Person.has_phone',
+    'Person.found',
+    'Person.found_again',
+    'Person.reachable',
+  ]);
+  // The protocol's own codebook is not changed.
+  assert.deepEqual(codebook, before);
+});
+
+test("the participant's attributes are not taken for those of a node type", () => {
+  const { codebook: kept, withheld } = withoutWithheldAttributes(
+    codebook,
+    plan.entities,
+    { removedFields: [fieldOf(undefined, EGO_AGE)], withheldInstruments: [] },
+  );
+  assert.deepEqual(namesIn(kept), { ...everything, ego: [] });
+  assert.deepEqual(withheld, ['Ego.age', 'Ego.adult']);
+});
+
+test('dynamic attributes that count nodes or ask about edges are left out when the nodes are withheld', () => {
+  const places = withoutWithheldAttributes(codebook, plan.entities, {
+    removedFields: [],
+    withheldInstruments: [entityOf(PLACE).instrument],
+  });
+  assert.deepEqual(places.withheld, [
+    'Person.knows_someone',
+    'Interview.places',
+  ]);
+  const people = withoutWithheldAttributes(codebook, plan.entities, {
+    removedFields: [],
+    withheldInstruments: [entityOf(PERSON).instrument],
+  });
+  assert.deepEqual(people.withheld, [
+    'Person.position',
+    'Person.knows_someone',
+    'Interview.people',
+  ]);
+});
+
+test("dynamic attributes that read today's date are left out when dates are withheld", () => {
+  const { codebook: kept, withheld } = withoutTodaysDate(codebook);
+  assert.deepEqual(withheld, ['Person.age', 'Interview.day']);
+  assert.deepEqual(namesIn(kept), {
+    ...everything,
+    person: everything.person.filter((name) => name !== 'age'),
+    interview: ['people', 'places'],
+  });
+});
