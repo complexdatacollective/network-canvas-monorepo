@@ -268,27 +268,30 @@ export const withLogicEntities = <S extends LogicSources>(
  * text may show any dynamic attribute of any entity type that is on screen or
  * of the interview, so the walk starts from all of them. The label of each
  * node on screen is given where the stage's own text shows it, so that is not
- * followed.
+ * followed. Text outside a stage (`stage` undefined) shows only the
+ * interview's dynamic attributes.
  */
 export const stageNetworkReads = (
-  stage: Stage,
+  stage: Stage | undefined,
   codebook: ValuesCodebook | undefined,
 ): Readonly<{ edges: boolean; nodes: boolean }> => {
   const place = {
     kind: 'stage',
-    conditions: stage.conditions,
-    functions: stage.functions,
+    conditions: stage?.conditions,
+    functions: stage?.functions,
   } as const;
   const starts: TextReadStart[] = [
-    ...Object.keys(stage.conditions ?? {}).map((conditionId) => ({
+    ...Object.keys(stage?.conditions ?? {}).map((conditionId) => ({
       name: dynamicValueNameFor({ kind: 'condition', conditionId }),
       place,
     })),
-    ...Object.keys(stage.functions ?? {}).map((id) => ({
+    ...Object.keys(stage?.functions ?? {}).map((id) => ({
       name: dynamicValueNameFor({ kind: 'function', id }),
       place,
     })),
-    ...codebookDynamicAttributeStarts(codebook),
+    ...codebookDynamicAttributeStarts(
+      stage === undefined ? { interview: codebook?.interview } : codebook,
+    ),
   ];
   const { edges, nodeOrder, countedTypes } = networkReadThrough(
     textReads(starts, codebook),

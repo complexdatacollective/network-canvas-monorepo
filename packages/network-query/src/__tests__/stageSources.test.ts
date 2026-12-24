@@ -90,6 +90,29 @@ describe('stageNetworkReads', () => {
     });
   });
 
+  it('reads only what the interview’s dynamic attributes read outside a stage', () => {
+    const counting: ValuesOwner = {
+      functions: {
+        [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+      },
+      dynamicAttributes: {
+        [REGARDING]: {
+          name: 'Network size',
+          type: 'number',
+          value: {
+            value: dynamicValueNameFor({ kind: 'function', id: COUNT }),
+          },
+        },
+      },
+    };
+    expect(stageNetworkReads(undefined, personWith(counting)).nodes).toBe(
+      false,
+    );
+    expect(stageNetworkReads(undefined, { interview: counting }).nodes).toBe(
+      true,
+    );
+  });
+
   it('reads the edges that a condition of a dynamic attribute asks about', () => {
     const codebook = personWith({
       dynamicAttributes: {
