@@ -28,7 +28,11 @@ export async function sweepFiles(
     WHERE "createdAt" < ${DATABASE_NOW} - interval '30 days'`;
   await client.$executeRaw`
     DELETE FROM "StagedResource"
-    WHERE "createdAt" < ${DATABASE_NOW} - interval '24 hours'`;
+    WHERE id IN (
+      SELECT id FROM "StagedResource"
+      WHERE "createdAt" < ${DATABASE_NOW} - interval '24 hours'
+      FOR UPDATE SKIP LOCKED
+    )`;
 
   if (isStorageShared()) return 0;
 

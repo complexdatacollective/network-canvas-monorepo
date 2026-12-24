@@ -7,6 +7,7 @@ import { createProtocolObjectId } from '@codaco/protocol-validation';
 import { prisma, type TransactionClient } from '~/lib/db';
 import type { StagedResource as StagedRow } from '~/lib/db/generated/client';
 import type { Person } from '~/lib/protocol-draft/types';
+import { withLineageLock } from '~/lib/protocol/lineageLock';
 import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
@@ -143,14 +144,18 @@ export async function discardStaged(
   edit: Edit,
   resourceId?: string,
 ): Promise<number> {
-  const discarded = await prisma.stagedResource.findMany({
-    where: { ...ofEdit(edit), id: resourceId },
-    select: { id: true, key: true },
+  // A write that uses the resources has the lineage lock too.
+  const discarded = await withLineageLock(edit.lineageId, async (tx) => {
+    const rows = await tx.stagedResource.findMany({
+      where: { ...ofEdit(edit), id: resourceId },
+      select: { id: true, key: true },
+    });
+    await tx.stagedResource.deleteMany({
+      where: { id: { in: rows.map(({ id }) => id) } },
+    });
+    return rows;
   });
   if (discarded.length === 0) return 0;
-  await prisma.stagedResource.deleteMany({
-    where: { id: { in: discarded.map(({ id }) => id) } },
-  });
   await expireUploads(discarded.flatMap(({ key }) => key ?? []));
   return discarded.length;
 }
@@ -159,12 +164,19 @@ type Chosen =
   | { status: 'ok'; resources: StagedResource[] }
   | { status: 'missing'; resourceId: string };
 
-/** The resources that a write names, in that order. */
+/**
+ * The resources that a write names, in that order. Nothing can delete them
+ * until the transaction of the write ends.
+ */
 export async function readChosen(
   tx: TransactionClient,
   edit: Edit,
   resourceIds: readonly string[],
 ): Promise<Chosen> {
+  await tx.$queryRaw`
+    SELECT id FROM "StagedResource"
+    WHERE id = ANY(${[...resourceIds]}::text[])
+    FOR UPDATE`;
   const staged = new Map(
     (await listStaged(edit, tx)).map((resource) => [resource.id, resource]),
   );

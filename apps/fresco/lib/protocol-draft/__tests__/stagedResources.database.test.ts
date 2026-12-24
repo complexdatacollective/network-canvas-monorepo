@@ -20,7 +20,7 @@ import {
   stageUpload,
 } from '../stagedResources';
 import type { Editor } from '../types';
-import { ada, clearDrafts, createDraft } from './draftFixture';
+import { ada, clearDrafts, createDraft, wait } from './draftFixture';
 
 const files = new Map<string, Uint8Array>();
 
@@ -92,6 +92,11 @@ const commit = (resourceIds: string[], requestId = 'commit-1', edit = EDIT) =>
     promote: { editId: edit.editId, resourceIds },
     plan: (draft, entries) =>
       planCommitResources(planContextOf(draft), entries),
+  });
+
+const makeStagedOld = () =>
+  prisma.stagedResource.updateMany({
+    data: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
   });
 
 beforeEach(async () => {
@@ -279,6 +284,58 @@ describe('a write that uses staged resources', () => {
     expect(await prisma.asset.count()).toBe(0);
   });
 
+  it.each([
+    ['discard', () => discardStaged(EDIT)],
+    ['sweep', () => sweepFiles(prisma, () => Promise.resolve())],
+  ])('loses nothing to a %s that runs meanwhile', async (_name, remove) => {
+    await upload('file-1');
+    const picture = await stagedId(stagePicture('file-1'));
+    const key = await stageKey({
+      ...EDIT,
+      requestId: 'key',
+      name: 'Mapbox',
+      value: KEY_VALUE,
+    });
+    await makeStagedOld();
+
+    const [written, removed] = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT key FROM "UnreferencedFile" FOR UPDATE`;
+      const writing = commit([picture, key.id]);
+      await vi.waitFor(async () => {
+        const [blocked] = await prisma.$queryRaw<{ count: bigint }[]>`
+          SELECT count(*) FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        expect(blocked?.count).toBe(1n);
+      });
+      const removing = remove();
+      await Promise.race([removing, wait(500)]);
+      return [() => writing, () => removing] as const;
+    });
+
+    expect(await written()).toMatchObject({ status: 'applied' });
+    expect(await removed()).toBe(0);
+    expect((await readDraft(LINEAGE))?.assets).toHaveLength(2);
+    expect(await prisma.asset.count({ where: { value: KEY_VALUE } })).toBe(1);
+  });
+
+  it('and a discard at the same moment do not both succeed', async () => {
+    const key = await stageKey({
+      ...EDIT,
+      requestId: 'key',
+      name: 'Mapbox',
+      value: KEY_VALUE,
+    });
+    const outcomes = await Promise.all([discardStaged(EDIT), commit([key.id])]);
+
+    const draft = await readDraft(LINEAGE);
+    expect(
+      Object.keys(draft?.sections[ASSETS_SECTION]?.document ?? {}),
+    ).toEqual(draft?.assets.map(({ assetId }) => assetId));
+    expect(outcomes[1].status).toBe(
+      outcomes[0] === 1 ? 'promotionFailed' : 'applied',
+    );
+  });
+
   it('keeps the resources staged when the plan is refused', async () => {
     await upload('file-1');
     const picture = await stagedId(stagePicture('file-1'));
@@ -305,9 +362,7 @@ it('deletes what stayed staged for a day', async () => {
     name: 'Old',
     value: KEY_VALUE,
   });
-  await prisma.stagedResource.updateMany({
-    data: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
-  });
+  await makeStagedOld();
   await stageKey({
     ...EDIT,
     requestId: 'new',
