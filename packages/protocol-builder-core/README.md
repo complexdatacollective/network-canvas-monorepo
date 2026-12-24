@@ -52,6 +52,14 @@ Every module in this package can be imported by a plain Node process, without
 React or a DOM. A test in `@codaco/protocol-builder` checks this
 (`serverModules.test.ts`).
 
+`./review/*` contains the parts of the automated protocol review that do not
+depend on a host: the shapes of a request and of its findings
+(`./review/contract`), the prompt (`./review/prompt/*`), the reader of a
+model's answer (`./review/findings`), the engine that applies a suggested fix
+to a protocol (`./review/protocolFix`), and the client for a researcher's own
+model (`./review/ownModelClient`). The protocol review service in
+`workers/protocol-review` uses the same prompt and reader.
+
 `./derived/*` contains what the pages of an editor show about a protocol: where
 each attribute, entity type and resource is used, the problems that the author
 should look at, and the translations that are missing. Each function takes a

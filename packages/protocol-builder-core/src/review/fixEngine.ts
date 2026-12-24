@@ -1,14 +1,5 @@
 import { isEqual } from 'es-toolkit';
 
-import type {
-  PlacementSnapshot,
-  PlaceState,
-  StoredOperation,
-  TargetSnapshot,
-  ValueSnapshot,
-  WrittenSnapshot,
-} from '@codaco/protocol-builder-core/review/record';
-
 import {
   findArrayMember,
   formatPath,
@@ -21,7 +12,15 @@ import {
   readPath,
   UNRESOLVED,
   updatePath,
-} from './fixPath';
+} from './fixPath.ts';
+import type {
+  PlacementSnapshot,
+  PlaceState,
+  StoredOperation,
+  TargetSnapshot,
+  ValueSnapshot,
+  WrittenSnapshot,
+} from './record.ts';
 
 /**
  * Applies a review's fix — a list of `FixOperation`s — to a protocol, without

@@ -55,7 +55,7 @@ const ownClient = vi.hoisted(() => ({
   requestOwnModelReview: vi.fn(),
   testOwnModel: vi.fn(),
 }));
-vi.mock('~/protocolReview/ownModelClient', () => ownClient);
+vi.mock('@codaco/protocol-builder-core/review/ownModelClient', () => ownClient);
 
 const NO_DETAILS = makeProtocol({ experiments: { protocolReview: {} } });
 

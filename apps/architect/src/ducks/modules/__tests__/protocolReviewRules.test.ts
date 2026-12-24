@@ -2,11 +2,11 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { testOptionId } from '@codaco/protocol-builder/testing/testId';
 import type {
   Finding,
   ReviewResult,
-} from '@codaco/protocol-review-worker/contract';
+} from '@codaco/protocol-builder-core/review/contract';
+import { testOptionId } from '@codaco/protocol-builder/testing/testId';
 import {
   createProtocolObjectId,
   type CurrentProtocol,

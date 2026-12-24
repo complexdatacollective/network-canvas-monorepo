@@ -1,8 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 
+import type { ProviderAvailability } from '@codaco/protocol-builder-core/review/contract';
+
 import { createAnthropicModel } from './anthropic-model.ts';
 import { LIMITER_INSTANCE_NAME } from './constants.ts';
-import type { ProviderAvailability } from './contract.ts';
 import {
   type AdmitRequest,
   type AdmitResult,

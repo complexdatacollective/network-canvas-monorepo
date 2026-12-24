@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createEventStreamParser } from '../eventStream';
+import { createEventStreamParser } from '../eventStream.ts';
 
 describe('createEventStreamParser', () => {
   it('reassembles events split anywhere, across lines, CRLF and comments', () => {

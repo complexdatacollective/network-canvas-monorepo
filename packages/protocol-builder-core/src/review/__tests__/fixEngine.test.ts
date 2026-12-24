@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import type { StoredOperation } from '@codaco/protocol-builder-core/review/record';
-
 import {
   applyOperations,
   fixFits,
@@ -10,9 +8,10 @@ import {
   planFix,
   writtenHolds,
   writtenStands,
-} from '../fixEngine';
-import { formatPath, parsePath, readPath } from '../fixPath';
-import { op } from './fixtures';
+} from '../fixEngine.ts';
+import { formatPath, parsePath, readPath } from '../fixPath.ts';
+import type { StoredOperation } from '../record.ts';
+import { op } from './fixtures.ts';
 
 const doc = () => ({
   'stages': [

@@ -113,12 +113,13 @@ or with another gated lane because `changeset version` hard-errors on ignored
 and non-ignored packages in one file. If one feature affects multiple lanes,
 run `pnpm changeset` once per lane.
 
-One such case is easy to miss: Architect bundles the protocol review Worker's
-prompt and answer reader (`workers/protocol-review/src/prompt/**` and
-`src/findings.ts`) for reviews written by a researcher's own model. A change
-there needs a Worker changeset and a second, separate changeset for
-`@codaco/architect`, or own-model reviews change without an Architect release
-note.
+One such case is easy to miss: the protocol review Worker and Architect both
+bundle the prompt and the answer reader
+(`packages/protocol-builder-core/src/review/prompt/**` and
+`review/findings.ts`), Architect for reviews written by a researcher's own
+model. A change there needs a Worker changeset and a second, separate changeset
+for `@codaco/protocol-builder-core` and `@codaco/architect`, or the deployed
+service keeps the old prompt.
 
 | Lane                                                          | Bump type          | Ships via                                              |
 | ------------------------------------------------------------- | ------------------ | ------------------------------------------------------ |

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   Finding,
   ReviewResult,
-} from '@codaco/protocol-review-worker/contract';
+} from '@codaco/protocol-builder-core/review/contract';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setProtocolLockState } from '~/ducks/modules/app';
 import {
@@ -88,19 +88,24 @@ vi.mock('~/protocolReview/reviewStore', async (importOriginal) => {
   };
 });
 
-vi.mock('~/protocolReview/protocolFix', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('~/protocolReview/protocolFix')>();
-  return {
-    ...actual,
-    editProtocol: async (
-      ...args: Parameters<typeof actual.editProtocol>
-    ): ReturnType<typeof actual.editProtocol> => {
-      await passGate(gates.edits);
-      return actual.editProtocol(...args);
-    },
-  };
-});
+vi.mock(
+  '@codaco/protocol-builder-core/review/protocolFix',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@codaco/protocol-builder-core/review/protocolFix')
+      >();
+    return {
+      ...actual,
+      editProtocol: async (
+        ...args: Parameters<typeof actual.editProtocol>
+      ): ReturnType<typeof actual.editProtocol> => {
+        await passGate(gates.edits);
+        return actual.editProtocol(...args);
+      },
+    };
+  },
+);
 
 /**
  * Every action dispatched to the store under test, in order, to see what a

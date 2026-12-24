@@ -2,19 +2,19 @@ import {
   withoutSuppliedWording,
   withSuppliedWording,
 } from '@codaco/interview/supplied-wording';
-import type {
-  StoredOperation,
-  TargetSnapshot,
-  WrittenSnapshot,
-} from '@codaco/protocol-builder-core/review/record';
-import type { FixOperation } from '@codaco/protocol-review-worker/contract';
 import {
   type CurrentProtocol,
   validateProtocol,
 } from '@codaco/protocol-validation';
 
-import { applyOperations, markMoves, planFix } from './fixEngine';
-import { formatPath, isJsonObject, parsePath, readPath } from './fixPath';
+import type { FixOperation } from './contract.ts';
+import { applyOperations, markMoves, planFix } from './fixEngine.ts';
+import { formatPath, isJsonObject, parsePath, readPath } from './fixPath.ts';
+import type {
+  StoredOperation,
+  TargetSnapshot,
+  WrittenSnapshot,
+} from './record.ts';
 
 /**
  * A fix's edits as they meet a real protocol: written in the protocol's own
@@ -399,7 +399,7 @@ const writesOtherLanguage = (
 ): boolean => {
   const { locales, defaultLocale } = protocol.localization;
   let current: unknown = protocol;
-  const removed = new Map<string, unknown>();
+  const removed = new Map<string>();
   for (const operation of operations) {
     const segments = parsePath(operation.path);
     const last = segments?.at(-1);
@@ -472,7 +472,7 @@ const normalizeEach = (
   const { locales, defaultLocale } = protocol.localization;
   let current: unknown = protocol;
   const normalized: StoredOperation[] = [];
-  const removed = new Map<string, unknown>();
+  const removed = new Map<string>();
   let applying = true;
   for (const operation of operations) {
     let next: StoredOperation = operation;

@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  REVIEW_PROVIDERS,
+  type ReviewProvider,
+} from '@codaco/protocol-builder-core/review/contract';
+import { REVIEW_OUTPUT_SCHEMA } from '@codaco/protocol-builder-core/review/findings';
+import { REVIEW_SYSTEM_PROMPT } from '@codaco/protocol-builder-core/review/prompt/build';
+
 import { MAX_OUTPUT_TOKENS, PROVIDER_MODELS } from '../constants.ts';
 import {
   PROVIDERS_PATH,
   ProviderStatusSchema,
   REVIEW_PROVIDER_NAMES,
-  REVIEW_PROVIDERS,
   ReviewErrorSchema,
-  type ReviewProvider,
 } from '../contract.ts';
-import { REVIEW_OUTPUT_SCHEMA } from '../findings.ts';
 import { admit, availability, settle, utcDay } from '../limiter.ts';
 import {
   costMicros,
@@ -17,7 +21,6 @@ import {
   MONTHLY_CEILING_MICROS,
   reservationMicros,
 } from '../pricing.ts';
-import { REVIEW_SYSTEM_PROMPT } from '../prompt/build.ts';
 import { handleRequest } from '../review.ts';
 import {
   answerWith,

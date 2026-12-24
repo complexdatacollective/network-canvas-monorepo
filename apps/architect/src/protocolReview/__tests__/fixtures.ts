@@ -1,13 +1,13 @@
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
+import type {
+  Finding,
+  FixOperation,
+} from '@codaco/protocol-builder-core/review/contract';
 import {
   testOptionId,
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
-import type {
-  Finding,
-  FixOperation,
-} from '@codaco/protocol-review-worker/contract';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,

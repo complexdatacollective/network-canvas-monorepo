@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { FixOperation } from '@codaco/protocol-review-worker/contract';
-
-import { applyOperations, planFix, writtenHolds } from '../fixEngine';
-import { isJsonObject } from '../fixPath';
-import { op } from './fixtures';
+import type { FixOperation } from '../contract.ts';
+import { applyOperations, planFix, writtenHolds } from '../fixEngine.ts';
+import { isJsonObject } from '../fixPath.ts';
+import { op } from './fixtures.ts';
 
 /**
  * Rule B over the family of operation sequences a fix can contain, not the

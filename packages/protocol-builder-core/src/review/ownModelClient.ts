@@ -1,12 +1,11 @@
+import type { Finding } from './contract.ts';
+import { readEventStream } from './eventStream.ts';
 import {
   chatCompletionsUrl,
   type OwnModelErrorCode,
   type OwnModelSettings,
-} from '@codaco/protocol-builder-core/review/ownModel';
-import type { Finding } from '@codaco/protocol-review-worker/contract';
-import type { ReviewMaterial } from '@codaco/protocol-review-worker/prompt';
-
-import { readEventStream } from './eventStream';
+} from './ownModel.ts';
+import type { ReviewMaterial } from './prompt/build.ts';
 
 /**
  * Asks the researcher's own model for a review, from the browser, through
@@ -327,8 +326,8 @@ export const requestOwnModelReview = async ({
   let modules;
   try {
     modules = await Promise.all([
-      import('@codaco/protocol-review-worker/prompt'),
-      import('@codaco/protocol-review-worker/findings'),
+      import('./prompt/build.ts'),
+      import('./findings.ts'),
     ]);
   } catch {
     return signal.aborted ? { kind: 'aborted' } : failed('unreachable');

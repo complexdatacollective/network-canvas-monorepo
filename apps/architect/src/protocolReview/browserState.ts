@@ -1,15 +1,15 @@
 import {
+  REVIEW_PROVIDERS,
+  type ReviewProvider,
+  type ReviewQuota,
+  ReviewQuotaSchema,
+} from '@codaco/protocol-builder-core/review/contract';
+import {
   completeOwnModelSettings,
   OWN_MODEL,
   type OwnModelSettings,
   type ReviewWriter,
 } from '@codaco/protocol-builder-core/review/ownModel';
-import {
-  REVIEW_PROVIDERS,
-  type ReviewProvider,
-  type ReviewQuota,
-  ReviewQuotaSchema,
-} from '@codaco/protocol-review-worker/contract';
 import {
   PROTOCOL_REVIEW_INSTALLATION_ID_KEY,
   PROTOCOL_REVIEW_OWN_MODEL_KEY,

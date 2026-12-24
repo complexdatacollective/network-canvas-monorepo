@@ -1,15 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { OwnModelSettings } from '@codaco/protocol-builder-core/review/ownModel';
-import { REVIEW_OUTPUT_SCHEMA } from '@codaco/protocol-review-worker/findings';
-import { REVIEW_SYSTEM_PROMPT } from '@codaco/protocol-review-worker/prompt';
-
+import { REVIEW_OUTPUT_SCHEMA } from '../findings.ts';
+import type { OwnModelSettings } from '../ownModel.ts';
 import {
   extractAnswerJson,
   requestOwnModelReview,
   testOwnModel,
-} from '../ownModelClient';
-import { chatChunk, makeFinding, op, STUDY_CONTEXT } from './fixtures';
+} from '../ownModelClient.ts';
+import { REVIEW_SYSTEM_PROMPT } from '../prompt/build.ts';
+import { chatChunk, makeFinding, op, STUDY_CONTEXT } from './fixtures.ts';
 
 const SETTINGS: OwnModelSettings = {
   address: 'http://localhost:11434/v1',
@@ -448,12 +447,12 @@ describe('testing the connection', () => {
 describe('a review whose instructions cannot load', () => {
   it('fails as unreachable, without throwing, when its instructions cannot load', async () => {
     vi.resetModules();
-    vi.doMock('@codaco/protocol-review-worker/prompt', () => {
+    vi.doMock('../prompt/build.ts', () => {
       throw new TypeError('Failed to fetch dynamically imported module');
     });
     try {
       const { requestOwnModelReview: request } =
-        await import('../ownModelClient');
+        await import('../ownModelClient.ts');
       const { fetchImpl } = endpoint();
       expect(
         await request({
@@ -465,7 +464,7 @@ describe('a review whose instructions cannot load', () => {
       ).toEqual({ kind: 'error', code: 'unreachable' });
       expect(fetchImpl).not.toHaveBeenCalled();
     } finally {
-      vi.doUnmock('@codaco/protocol-review-worker/prompt');
+      vi.doUnmock('../prompt/build.ts');
       vi.resetModules();
     }
   });

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { REVIEW_OUTPUT_SCHEMA } from '@codaco/protocol-builder-core/review/findings';
+
 import { MAX_OUTPUT_TOKENS } from '../constants.ts';
-import { REVIEW_OUTPUT_SCHEMA } from '../findings.ts';
 import { ModelCallError, type ModelRunOutput } from '../model.ts';
 import { createOpenAIModel } from '../openai-model.ts';
 

@@ -18,8 +18,8 @@ import {
   type OwnModelErrorCode,
   type OwnModelSettings,
 } from '@codaco/protocol-builder-core/review/ownModel';
+import { testOwnModel } from '@codaco/protocol-builder-core/review/ownModelClient';
 import { useAppSelector } from '~/ducks/hooks';
-import { testOwnModel } from '~/protocolReview/ownModelClient';
 
 import { formatOwnModelFailure } from './ownModelText';
 import { textOf, useFocusFirstErrorOnRefusal } from './wizardFields';

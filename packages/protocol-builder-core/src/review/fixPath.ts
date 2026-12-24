@@ -2,7 +2,7 @@
  * The review service's paths: RFC 6901 JSON Pointers in which a segment that
  * addresses a member of an array is that member's `id` in a list of protocol
  * objects, and its index only in a list whose members carry no ids (see
- * `FixOperation` in `@codaco/protocol-review-worker/contract`).
+ * `FixOperation` in `contract.ts`).
  *
  * Pure: nothing here changes the value it is handed.
  */

@@ -3,12 +3,12 @@ import 'fake-indexeddb/auto';
 import { configureStore } from '@reduxjs/toolkit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FEEDBACK_COMMENT_MAX_LENGTH } from '@codaco/protocol-builder-core/review/reviewFeedback';
 import {
   type Finding,
-  REVIEW_PATH,
   type ReviewResult,
-} from '@codaco/protocol-review-worker/contract';
+} from '@codaco/protocol-builder-core/review/contract';
+import { FEEDBACK_COMMENT_MAX_LENGTH } from '@codaco/protocol-builder-core/review/reviewFeedback';
+import { REVIEW_PATH } from '@codaco/protocol-review-worker/contract';
 import { posthog, sendFeedbackEvent } from '~/analytics';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';

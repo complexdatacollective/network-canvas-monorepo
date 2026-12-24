@@ -1,18 +1,19 @@
 import {
-  PROTOCOL_REVIEW_SERVICE_URL,
   type ProviderAvailability,
+  type ReviewErrorCode,
+  type ReviewRequest,
+  type ReviewResult,
+} from '@codaco/protocol-builder-core/review/contract';
+import { readEventStream } from '@codaco/protocol-builder-core/review/eventStream';
+import {
+  PROTOCOL_REVIEW_SERVICE_URL,
   PROVIDERS_PATH,
   ProviderStatusSchema,
   REVIEW_PATH,
-  type ReviewErrorCode,
   ReviewErrorSchema,
   type ReviewEvent,
   ReviewEventSchema,
-  type ReviewRequest,
-  type ReviewResult,
 } from '@codaco/protocol-review-worker/contract';
-
-import { readEventStream } from './eventStream';
 
 /**
  * Talks to the protocol review service. A review is one `POST`, answered with

@@ -3,10 +3,10 @@ import { PROTOCOL_REFERENCE } from './protocol-reference.ts';
 import { REVIEW_BRIEF } from './rubric.ts';
 
 /**
- * The review's prompt. The Worker sends it to the providers it calls, and
- * Architect imports it from `@codaco/protocol-review-worker/prompt` to send
- * the same review to a model endpoint of the researcher's own. Kept free of
- * Worker-only and browser-only APIs so both sides can load it.
+ * The review's prompt. The protocol review service sends it to its
+ * providers, and `ownModelClient.ts` sends the same prompt to the researcher's
+ * own model. Kept free of Worker-only and browser-only APIs so that both can
+ * load it.
  *
  * The system prompt is the same for every review, so the provider caches it
  * and later reviews read it at a tenth of the price. Everything that varies

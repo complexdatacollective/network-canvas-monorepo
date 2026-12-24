@@ -1,4 +1,3 @@
-import { MAX_FINDINGS } from './constants.ts';
 import {
   FINDING_CATEGORIES,
   FINDING_SEVERITIES,
@@ -8,11 +7,14 @@ import {
 } from './contract.ts';
 
 /**
- * Reads a model's answer. The Worker uses it on the providers' answers, and
- * Architect imports it from `@codaco/protocol-review-worker/findings` to read
- * the answer of a model endpoint of the researcher's own by the same rules.
- * Kept free of Worker-only and browser-only APIs so both sides can load it.
+ * Reads a model's answer. The protocol review service uses it on its
+ * providers' answers, and `ownModelClient.ts` uses it on the answer of the
+ * researcher's own model, so that both are read by the same rules. Kept free
+ * of Worker-only and browser-only APIs so that both can load it.
  */
+
+/** The most findings that one review returns. */
+export const MAX_FINDINGS = 12;
 
 /**
  * The shape the model must answer in, as a JSON schema for structured output.

@@ -1,24 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { testOptionId } from '@codaco/protocol-builder/testing/testId';
-
-import { describeFixTextEdits } from '../describeFix';
-import { applyOperations, fixFits, writtenHolds } from '../fixEngine';
-import { readPath } from '../fixPath';
-import { editProtocol, protocolReplacement, recordFix } from '../protocolFix';
+import { testOptionId } from '../../__tests__/testId.ts';
+import { applyOperations, fixFits, writtenHolds } from '../fixEngine.ts';
+import { readPath } from '../fixPath.ts';
 import {
-  makeProtocol,
-  op,
-  NAMES_STAGE_ID,
-  NAMES_PROMPT_ID,
-  FREQ,
-  PERSON,
-} from './fixtures';
+  editProtocol,
+  protocolReplacement,
+  recordFix,
+} from '../protocolFix.ts';
+import { makeProtocol, op, FREQ, PERSON } from './fixtures.ts';
 
 /**
- * The engine's rules, each checked at every place that has to keep it. The
- * slice-level halves of the same rules are in
- * `ducks/modules/__tests__/protocolReviewRules.test.ts`.
+ * The engine's rules, each checked at every place that has to keep it.
+ * Architect checks the halves of the same rules that its Redux slice keeps, in
+ * `ducks/modules/__tests__/protocolReviewRules.test.ts`, and the half about the
+ * preview of a fix, in `protocolReview/__tests__/describeFix.test.ts`.
  */
 
 /** JSON nested deeper than a recursive walk of it can go. */
@@ -73,23 +69,6 @@ describe('A: a model-written fix never throws past the engine', () => {
     expect(record).not.toThrow();
     expect(record().targets).toBeNull();
   });
-
-  it('describeFixTextEdits answers for any value', () => {
-    expect(() =>
-      describeFixTextEdits(makeProtocol(), [
-        {
-          op: 'set',
-          path: `/stages/${NAMES_STAGE_ID}/prompts/${NAMES_PROMPT_ID}/text`,
-          value: DEEP,
-        },
-        {
-          op: 'set',
-          path: `/stages/${NAMES_STAGE_ID}/label`,
-          value: '{oops',
-        },
-      ]),
-    ).not.toThrow();
-  });
 });
 
 describe('C: an id-aware path reaches the member with that id, or nothing', () => {
@@ -137,110 +116,6 @@ describe('C: an id-aware path reaches the member with that id, or nothing', () =
       found: true,
       value: 'y',
     });
-  });
-});
-
-describe('F: the preview shows every text change a fix makes', () => {
-  it('expands a replaced localized object into the translations it changes', () => {
-    const protocol = makeProtocol();
-    const { operations } = recordFix(protocol, [
-      op('set', `/stages/${NAMES_STAGE_ID}/prompts/${NAMES_PROMPT_ID}/text`, {
-        en: 'New wording',
-      }),
-    ]);
-    expect(describeFixTextEdits(protocol, operations)).toEqual([
-      {
-        path: `/stages/${NAMES_STAGE_ID}/prompts/${NAMES_PROMPT_ID}/text/en`,
-        now: 'Name people',
-        after: 'New wording',
-        locale: 'en',
-        otherTranslations: ['fr'],
-        markdown: true,
-        singleLine: true,
-        textPath: ['stages', 1, 'prompts', 0, 'text'],
-        kind: 'text',
-        editable: true,
-      },
-    ]);
-  });
-
-  it('gives an edit only for the default language when a fix names other translations', () => {
-    const protocol = makeProtocol();
-    const { operations } = recordFix(protocol, [
-      op('set', `/stages/${NAMES_STAGE_ID}/prompts/${NAMES_PROMPT_ID}/text`, {
-        en: 'New wording',
-        fr: 'Nouveau texte',
-      }),
-    ]);
-    expect(describeFixTextEdits(protocol, operations)).toEqual([
-      {
-        path: `/stages/${NAMES_STAGE_ID}/prompts/${NAMES_PROMPT_ID}/text/en`,
-        now: 'Name people',
-        after: 'New wording',
-        locale: 'en',
-        otherTranslations: ['fr'],
-        markdown: true,
-        singleLine: true,
-        textPath: ['stages', 1, 'prompts', 0, 'text'],
-        kind: 'text',
-        editable: true,
-      },
-    ]);
-  });
-
-  it('shows a new localized text, which has nothing now', () => {
-    const protocol = makeProtocol();
-    const { operations } = recordFix(protocol, [
-      op('set', `/stages/${NAMES_STAGE_ID}/minNodesNotice`, {
-        en: 'Name at least two people',
-      }),
-    ]);
-    expect(describeFixTextEdits(protocol, operations)).toEqual([
-      {
-        path: `/stages/${NAMES_STAGE_ID}/minNodesNotice/en`,
-        now: null,
-        after: 'Name at least two people',
-        locale: 'en',
-        otherTranslations: [],
-        markdown: false,
-        singleLine: true,
-        textPath: ['stages', 1, 'minNodesNotice'],
-        kind: 'text',
-        editable: true,
-      },
-    ]);
-    const label = recordFix(protocol, [
-      op(
-        'set',
-        `/codebook/node/${PERSON}/variables/${FREQ}/options/${testOptionId(FREQ, 1)}/label`,
-        {
-          en: 'Very often',
-        },
-      ),
-    ]);
-    expect(describeFixTextEdits(protocol, label.operations)).toEqual([
-      {
-        path: `/codebook/node/${PERSON}/variables/${FREQ}/options/${testOptionId(FREQ, 1)}/label/en`,
-        now: 'Often',
-        after: 'Very often',
-        locale: 'en',
-        otherTranslations: ['fr'],
-        markdown: true,
-        singleLine: true,
-        textPath: [
-          'codebook',
-          'node',
-          PERSON,
-          'variables',
-          FREQ,
-          'options',
-          0,
-          'label',
-        ],
-        kind: 'text',
-        editable: true,
-      },
-    ]);
   });
 });
 
