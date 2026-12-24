@@ -103,15 +103,9 @@ export function withoutWithheldAttributes(
 
   const reads = (read: DefinitionRead): boolean => {
     switch (read.kind) {
-      case 'attribute': {
-        const { subject, id } = read;
-        return attributes.some(
-          ({ entity, typeId, variableId }) =>
-            variableId === id &&
-            entity === subject.entity &&
-            (subject.entity === 'ego' || typeId === subject.type),
-        );
-      }
+      // No two attributes of a codebook have the same id.
+      case 'attribute':
+        return attributes.some(({ variableId }) => variableId === read.id);
       case 'nodeCount':
       case 'nodeNumber':
         return types.has(read.type);
