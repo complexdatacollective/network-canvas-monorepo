@@ -1949,6 +1949,14 @@ export const InlineLogic: Story = {
       name: 'Logic settings',
     });
     await expect(canvas.queryByRole('textbox', { name: 'If' })).toBeNull();
+    // Escape is theirs only once they have the keyboard.
+    await waitFor(() =>
+      expect(
+        canvas
+          .getByRole('group', { name: 'Logic settings' })
+          .contains(document.activeElement),
+      ).toBe(true),
+    );
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(editor).toHaveFocus());
 

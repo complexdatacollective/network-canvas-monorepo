@@ -20,7 +20,7 @@ import { doc, paragraph, text, value } from './sectionEditor';
 const hasEditor = (element: HTMLElement): element is TiptapEditorHTMLElement =>
   'editor' in element && element.editor instanceof Editor;
 
-export const editorOf = (element: HTMLElement): Editor => {
+const editorOf = (element: HTMLElement): Editor => {
   if (!hasEditor(element) || element.editor === undefined) {
     throw new Error('not a rich text editor');
   }

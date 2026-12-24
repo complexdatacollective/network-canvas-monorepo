@@ -332,11 +332,12 @@ export const useBlockShelfOpener = (): Readonly<{
   return shelf === null ? null : { opened: shelf.setOpener };
 };
 
-// What a researcher can operate in a block's settings. Elements that take
+// What a researcher can operate in a block's settings, text that is written
+// in a rich text field included. Elements that take
 // focus only to scroll, or a hidden input that stands behind a switch or a
 // checkbox, are not controls.
 const CONTROL =
-  ':is(input:not([type="hidden"]), select, textarea, button, a[href]):not([disabled], [aria-hidden="true"])';
+  ':is(input:not([type="hidden"]), select, textarea, button, a[href], [contenteditable="true"]):not([disabled], [aria-hidden="true"])';
 
 /**
  * The first control that a researcher can operate in `container`: where
