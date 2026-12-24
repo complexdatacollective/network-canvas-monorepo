@@ -28,7 +28,7 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
         deleteAssets: () => Effect.die('not used'),
-        readAsset: ({ key }) =>
+        readAsset: (key) =>
           Effect.tryPromise({
             try: () => readFromStorage(key),
             catch: (cause) =>
@@ -282,5 +282,28 @@ describe('ensureAssetHashes', () => {
     readFromStorage.mockClear();
     await ensureAssetHashes(hashed.slice(0, 3));
     expect(readFromStorage).not.toHaveBeenCalled();
+  });
+
+  it('has one file in memory at a time', async () => {
+    const stored = [];
+    for (const id of ['a', 'b', 'c', 'd', 'e']) {
+      stored.push(await storeAsset(id));
+    }
+    let reading = 0;
+    let most = 0;
+    readFromStorage.mockImplementation(async (key) => {
+      reading += 1;
+      most = Math.max(most, reading);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      reading -= 1;
+      return utf8.encode(key);
+    });
+
+    const hashed = await ensureAssetHashes(stored);
+
+    expect(hashed.map(({ sha256 }) => sha256)).toEqual(
+      stored.map(({ key }) => sha256Of(key)),
+    );
+    expect(most).toBe(1);
   });
 });

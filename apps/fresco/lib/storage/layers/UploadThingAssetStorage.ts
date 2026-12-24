@@ -19,7 +19,7 @@ export const UploadThingAssetStorage = Layer.succeed(AssetStorage, {
       }),
     ),
 
-  readAsset: ({ key }) =>
+  readAsset: (key) =>
     Effect.tryPromise({
       try: async (signal) => {
         const utapi = await getUTApi();

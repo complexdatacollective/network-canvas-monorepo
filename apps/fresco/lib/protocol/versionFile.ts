@@ -12,11 +12,11 @@ type VersionFile =
   | { status: 'missing' }
   | { status: 'unreadable'; reason: string };
 
-const readStoredFile = async (file: { key: string; url: string }) => {
+const readStoredFile = async (key: string) => {
   const storageLayer = await getStorageLayer();
   const bytes = await Effect.gen(function* () {
     const assetStorage = yield* AssetStorage;
-    return yield* assetStorage.readAsset(file);
+    return yield* assetStorage.readAsset(key);
   }).pipe(Effect.provide(storageLayer), Effect.runPromise);
   return new Uint8Array(bytes);
 };
@@ -29,17 +29,14 @@ const readStoredFile = async (file: { key: string; url: string }) => {
 export async function readVersionFile(versionId: string): Promise<VersionFile> {
   const version = await prisma.protocol.findUnique({
     where: { id: versionId },
-    select: { originalFileKey: true, originalFileUrl: true },
+    select: { originalFileKey: true },
   });
   if (!version) return { status: 'missing' };
 
   if (version.originalFileKey) {
     return {
       status: 'ok',
-      bytes: await readStoredFile({
-        key: version.originalFileKey,
-        url: version.originalFileUrl ?? '',
-      }),
+      bytes: await readStoredFile(version.originalFileKey),
     };
   }
 
@@ -69,7 +66,7 @@ export async function readVersionFile(versionId: string): Promise<VersionFile> {
     fileCount += 1;
     const extension = /\.[A-Za-z0-9]+$/.exec(entry.source)?.[0] ?? '';
     const source = `${String(fileCount)}${extension}`;
-    zip.file(`assets/${source}`, await readStoredFile(asset));
+    zip.file(`assets/${source}`, await readStoredFile(asset.key));
     manifest.push([assetId, { ...entry, source }]);
   }
 

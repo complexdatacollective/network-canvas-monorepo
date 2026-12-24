@@ -24,12 +24,11 @@ vi.mock('~/lib/uploadthing/server-helpers', () => ({
   getUTApi: () => Promise.resolve({ generateSignedURL }),
 }));
 
-const file = { key: 'a.png', url: '/api/assets/a.png' };
 const bytes = new Uint8Array([1, 2, 3]);
 
 const read = (layer: Layer.Layer<AssetStorage>) =>
   Effect.gen(function* () {
-    return yield* (yield* AssetStorage).readAsset(file);
+    return yield* (yield* AssetStorage).readAsset('a.png');
   }).pipe(Effect.provide(layer), Effect.runPromise);
 
 const remove = (keys: string[]) =>

@@ -7,11 +7,10 @@ import { type Asset } from '~/lib/db/generated/client';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
-const HASHES_AT_ONCE = 4;
-
 /**
  * Fills in the content hash of each file that has none yet. An API key has no
- * file, and a file that cannot be read keeps `sha256: null`.
+ * file, and a file that cannot be read keeps `sha256: null`. The files are read
+ * one at a time, because each is wholly in memory while it is hashed.
  */
 export async function ensureAssetHashes(assets: Asset[]): Promise<Asset[]> {
   const unhashed = assets.filter(
@@ -22,23 +21,20 @@ export async function ensureAssetHashes(assets: Asset[]): Promise<Asset[]> {
   const storageLayer = await getStorageLayer();
   const computed = await Effect.gen(function* () {
     const assetStorage = yield* AssetStorage;
-    return yield* Effect.forEach(
-      unhashed,
-      ({ key, url }) =>
-        assetStorage.readAsset({ key, url }).pipe(
-          Effect.map((contents) => ({
-            key,
-            sha256: createHash('sha256').update(contents).digest('hex'),
-          })),
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              // eslint-disable-next-line no-console
-              console.error('Could not read a resource file:', error);
-              return null;
-            }),
-          ),
+    return yield* Effect.forEach(unhashed, ({ key }) =>
+      assetStorage.readAsset(key).pipe(
+        Effect.map((contents) => ({
+          key,
+          sha256: createHash('sha256').update(contents).digest('hex'),
+        })),
+        Effect.catch((error) =>
+          Effect.sync(() => {
+            // eslint-disable-next-line no-console
+            console.error('Could not read a resource file:', error);
+            return null;
+          }),
         ),
-      { concurrency: HASHES_AT_ONCE },
+      ),
     );
   }).pipe(Effect.provide(storageLayer), Effect.runPromise);
 

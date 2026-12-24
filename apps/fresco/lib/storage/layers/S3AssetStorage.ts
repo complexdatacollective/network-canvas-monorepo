@@ -65,7 +65,7 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
       return results;
     }),
 
-  readAsset: ({ key }) =>
+  readAsset: (key) =>
     Effect.tryPromise({
       try: async (abortSignal) => {
         const [client, bucket] = await Promise.all([

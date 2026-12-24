@@ -449,7 +449,7 @@ Each task ends with its own tests. Database tests need a real Postgres, because 
 
 ### Task 3. Storage reads and files without references
 
-- Change `lib/storage/services/AssetStorage.ts` and both layers: `readAsset(file: { key: string; url: string }): Effect<Uint8Array, AssetStorageError>` (S3 `GetObjectCommand`; UploadThing a signed URL).
+- Change `lib/storage/services/AssetStorage.ts` and both layers: `readAsset(key: string): Effect<Uint8Array, AssetStorageError>` (S3 `GetObjectCommand`; UploadThing a signed URL).
 - Create `lib/storage/unreferencedFiles.ts`: `recordUpload(keys: string[]): Promise<void>`, `claimUploads(tx, keys): Promise<{ status: 'ok' } | { status: 'expired'; keys: string[] }>`, `releaseFiles(tx, keys): Promise<void>`, `sweepUnreferencedFiles(): Promise<number>`.
 - Change `app/api/storage/presign/route.ts` and `onUploadComplete` in `app/api/uploadthing/core.ts` to record uploads. `app/api/assets/[key]/route.ts` also serves a recorded upload to a signed-in user.
 - `cleanupUploadedFiles` becomes `releaseFiles` plus the sweep; delete `selectUnreferencedKeys.ts`.

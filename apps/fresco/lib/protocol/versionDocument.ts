@@ -33,12 +33,12 @@ const OriginalProtocolSchema = z.object({
   assetManifest: z._default(StoredManifestSchema, {}),
 });
 
-async function readOriginalProtocol(file: { key: string; url: string }) {
+async function readOriginalProtocol(key: string) {
   try {
     const storageLayer = await getStorageLayer();
     const archive = await Effect.gen(function* () {
       const assetStorage = yield* AssetStorage;
-      return yield* assetStorage.readAsset(file);
+      return yield* assetStorage.readAsset(key);
     }).pipe(Effect.provide(storageLayer), Effect.runPromise);
     const reader = createNetcanvasReader(await loadNetcanvasArchive(archive));
     return OriginalProtocolSchema.parse(await reader.readProtocol());
@@ -98,10 +98,7 @@ export async function readVersionDocument(
     }
     manifest = stored.data;
   } else if (row.originalFileKey) {
-    const original = await readOriginalProtocol({
-      key: row.originalFileKey,
-      url: row.originalFileUrl ?? '',
-    });
+    const original = await readOriginalProtocol(row.originalFileKey);
     if (original) {
       manifest = original.assetManifest;
       name = original.name ?? name;
