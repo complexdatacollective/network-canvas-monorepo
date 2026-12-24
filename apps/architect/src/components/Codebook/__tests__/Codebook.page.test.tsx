@@ -226,7 +226,7 @@ describe('the table', () => {
 
     expect(spare.getByText('not used')).toBeInTheDocument();
     expect(spare.queryByRole('button', { name: /used/ })).toBeNull();
-    const deleteType = spare.getByRole('button', { name: 'Delete type' });
+    const deleteType = spare.getByRole('button', { name: 'Delete type spare' });
     expect(deleteType).toBeEnabled();
     expect(deleteType).not.toHaveAttribute('aria-disabled');
   });
@@ -251,7 +251,7 @@ describe('the table', () => {
     const { user } = renderCodebook();
     const deleteButton = (section: string) =>
       within(sectionNamed(section)).getByRole('button', {
-        name: 'Delete type',
+        name: `Delete type ${section}`,
       });
 
     // Used in stages and in the allowed connections of an edge type.
@@ -276,7 +276,7 @@ describe('the table', () => {
 
     // From the keyboard: the button before it, and then on.
     within(sectionNamed('person'))
-      .getByRole('button', { name: 'Add attribute' })
+      .getByRole('button', { name: 'Edit type person' })
       .focus();
     await user.tab();
     expect(person).toHaveFocus();

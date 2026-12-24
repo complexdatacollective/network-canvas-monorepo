@@ -221,7 +221,7 @@ describe('the codebook’s editors', () => {
     const { user } = renderCodebook();
 
     await user.click(
-      screen.getByRole('button', { name: 'Edit dynamic attributes' }),
+      screen.getByRole('button', { name: 'Edit dynamic attributes of Ego' }),
     );
     const dialog = await screen.findByRole('dialog', {
       name: 'Edit the participant',

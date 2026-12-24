@@ -25,8 +25,8 @@ describe('Codebook while another tab owns the protocol', () => {
     const controls = [
       screen.getByRole('button', { name: 'Create node type' }),
       screen.getByRole('button', { name: 'Create edge type' }),
-      screen.getByRole('button', { name: 'Edit dynamic attributes' }),
-      ...screen.getAllByRole('button', { name: 'Edit type' }),
+      screen.getByRole('button', { name: 'Edit dynamic attributes of Ego' }),
+      ...screen.getAllByRole('button', { name: /^Edit type / }),
       ...screen.getAllByRole('button', { name: 'Add attribute' }),
       ...screen.getAllByRole('button', { name: /^Edit the label of / }),
     ];
@@ -102,10 +102,10 @@ it('offers every control while the protocol can be edited', () => {
   for (const name of [
     'Create node type',
     'Create edge type',
-    'Edit dynamic attributes',
-    'Edit type',
+    'Edit dynamic attributes of Ego',
+    'Edit type person',
     'Add attribute',
-    'Delete type',
+    'Delete type Unused',
   ]) {
     const buttons = screen.getAllByRole('button', { name });
     expect(buttons.length, name).toBeGreaterThan(0);

@@ -52,27 +52,45 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
   const reviewAction = useReviewProtocolToolbarAction(location, mode);
 
   return (
-    <div
-      ref={ref}
-      onScroll={handleScroll}
-      className={cx(
-        'relative h-full overflow-y-auto pb-32 print:h-auto print:overflow-visible print:pb-0',
-        className,
-      )}
-    >
-      <ProjectNav />
-      <StorageUnavailableBanner />
-      {children}
-      <ProjectActions
-        mode={mode}
-        additionalActions={
-          location === '/protocol/summary' ? (
-            <PrintProtocolAction key="print" />
-          ) : (
-            reviewAction
-          )
-        }
-      />
+    <div className="relative h-full print:h-auto">
+      {/* Over what scrolls and not in it, so that a page can clip what has
+          scrolled up to the bar without clipping the bar (the Codebook page
+          does). Both keep the room of a scrollbar, so that they line up. */}
+      <div
+        className="pointer-events-none absolute inset-0 z-20 scrollbar-gutter-stable overflow-hidden print:hidden"
+        onWheel={(event) => {
+          // The page scrolls under the bar too.
+          if (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL) {
+            ref.current?.scrollBy({ top: event.deltaY });
+          }
+        }}
+      >
+        <ProjectNav />
+      </div>
+      <div
+        ref={ref}
+        onScroll={handleScroll}
+        className={cx(
+          'relative h-full scrollbar-gutter-stable overflow-y-auto pb-32 print:h-auto print:overflow-visible print:pb-0',
+          className,
+        )}
+      >
+        {/* The room that the bar takes at the top of the page. An element, because
+          padding would also move what sticks below the bar. */}
+        <div aria-hidden className="h-(--architect-nav-height) print:hidden" />
+        <StorageUnavailableBanner />
+        {children}
+        <ProjectActions
+          mode={mode}
+          additionalActions={
+            location === '/protocol/summary' ? (
+              <PrintProtocolAction key="print" />
+            ) : (
+              reviewAction
+            )
+          }
+        />
+      </div>
     </div>
   );
 };

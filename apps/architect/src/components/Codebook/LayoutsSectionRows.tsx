@@ -239,6 +239,7 @@ const LayoutRow = ({
             ) : (
               !readOnly && (
                 <Button
+                  variant="text"
                   color="destructive"
                   icon={<Trash2 aria-hidden />}
                   onClick={onDelete}

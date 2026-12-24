@@ -1,4 +1,4 @@
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import type { Ref } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -17,13 +17,13 @@ import {
   type TypeSection,
 } from './codebookSections';
 import { edgeTypeConnectionsInWords } from './edgeTypeConnections';
-import SectionDeleteButton from './SectionDeleteButton';
 import {
   rowControlId,
   sectionControlId,
   sectionElementId,
 } from './sectionElements';
 import SectionHeader from './SectionHeader';
+import SectionIconButton from './SectionIconButton';
 import { UsageLinks } from './UsageLinks';
 import { UsagePopover } from './UsagePopover';
 import type { CodebookColumn } from './useCodebookColumns';
@@ -246,16 +246,7 @@ const TypeSectionRows = ({
         actions={
           <>
             <Button
-              size="sm"
-              icon={<Pencil aria-hidden />}
-              disabled={readOnly}
-              onClick={() => onEditType()}
-            >
-              {intl.formatMessage(
-                isEgo ? messages.editDynamicAttributes : messages.editType,
-              )}
-            </Button>
-            <Button
+              variant="text"
               size="sm"
               icon={<Plus aria-hidden />}
               disabled={readOnly}
@@ -263,10 +254,26 @@ const TypeSectionRows = ({
             >
               {intl.formatMessage(messages.addAttribute)}
             </Button>
+            <SectionIconButton
+              name={
+                isEgo
+                  ? `Edit dynamic attributes of ${section.name}`
+                  : `Edit type ${section.name}`
+              }
+              tooltip={intl.formatMessage(
+                isEgo ? messages.editDynamicAttributes : messages.editType,
+              )}
+              icon={<Pencil aria-hidden />}
+              disabled={readOnly}
+              onClick={() => onEditType()}
+            />
             {!isEgo && (
-              <SectionDeleteButton
-                label={intl.formatMessage(deletionMessages.deleteType)}
-                blockedReason={
+              <SectionIconButton
+                name={`Delete type ${section.name}`}
+                tooltip={intl.formatMessage(deletionMessages.deleteType)}
+                color="destructive"
+                icon={<Trash2 aria-hidden />}
+                unavailableReason={
                   section.inUse
                     ? intl.formatMessage(
                         stageCount === usage.length
@@ -276,7 +283,7 @@ const TypeSectionRows = ({
                     : undefined
                 }
                 disabled={readOnly}
-                onDelete={onDeleteType}
+                onClick={onDeleteType}
               />
             )}
           </>

@@ -383,6 +383,7 @@ export const AttributeRow = ({
                   {!readOnly && (
                     <Button
                       type="button"
+                      variant="text"
                       color="destructive"
                       icon={<Trash2 aria-hidden />}
                       onClick={onDelete}

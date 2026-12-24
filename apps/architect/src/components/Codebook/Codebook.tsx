@@ -59,6 +59,7 @@ import { type CodebookColumn, useCodebookColumns } from './useCodebookColumns';
 import { useCodebookDeletion } from './useCodebookDeletion';
 import { useCodebookEditors } from './useCodebookEditors';
 import { useCurrentSection } from './useCurrentSection';
+import { useCutAboveHeadings } from './useCutAboveHeadings';
 
 const messages = defineMessages({
   nothingMatches: {
@@ -268,6 +269,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
   const headingRef = useRef<HTMLTableCellElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const columns = useCodebookColumns(tableRef);
+  useCutAboveHeadings(tableRef, headingRef);
   const { reading, current, choose } = useCurrentSection(
     listed.map(({ key }) => key),
     headingRef,
@@ -536,10 +538,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                     key={column}
                     ref={index === 0 ? headingRef : undefined}
                     scope="col"
-                    // The box above each heading is the page's background,
-                    // so that rows which have scrolled past the headings are
-                    // not seen around the navigation bar.
-                    className="bg-surface-accent text-surface-accent-contrast font-heading before:bg-background sticky top-(--architect-nav-height) z-3 w-auto px-4 text-lg font-bold whitespace-normal before:absolute before:inset-x-0 before:bottom-full before:h-(--architect-nav-height)"
+                    className="bg-surface text-surface-contrast font-heading sticky top-(--architect-nav-height) z-3 w-auto px-4 text-lg font-bold whitespace-normal after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-current/20"
                   >
                     {intl.formatMessage(COLUMN_HEADINGS[column])}
                   </TableHead>
