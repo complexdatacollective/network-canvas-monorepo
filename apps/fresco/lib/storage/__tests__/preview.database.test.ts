@@ -13,6 +13,7 @@ import {
 import {
   cleanupUploadedFiles,
   deleteProtocols,
+  getDeletionSummary,
   insertProtocol,
 } from '~/actions/protocols';
 import { resetAppSettings } from '~/actions/reset';
@@ -129,7 +130,12 @@ const paths: Record<string, { run: () => Promise<void>; deletes: string[] }> = {
           originalFileKey: 'original',
         },
       });
-      expect(await deleteProtocols([id])).toMatchObject({ error: null });
+      expect(
+        await deleteProtocols({
+          lineageIds: [id],
+          expected: await getDeletionSummary([id]),
+        }),
+      ).toEqual({ status: 'deleted' });
       for (const task of afterResponse) await task();
     },
     deletes: ['original'],

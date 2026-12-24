@@ -9,7 +9,13 @@ import { requireApiAuth } from '~/lib/auth/guards';
 import { safeUpdateTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
-import { displayNameOf, groupByLineage } from '~/lib/protocol/lineage';
+import { deleteLineages } from '~/lib/protocol/deleteLineages';
+import {
+  type DeletionSummary,
+  type ExpectedDeletion,
+  isAsExpected,
+  readDeletionSummary,
+} from '~/lib/protocol/deletionSummary';
 import { lockLineages, lockProtocolHash } from '~/lib/protocol/lineageLock';
 import { parseProtocolInsert } from '~/lib/protocol/parseProtocolInsert';
 import { StoredManifestSchema } from '~/lib/protocol/storedManifest';
@@ -19,7 +25,6 @@ import { hasFile } from '~/lib/storage/storedFile';
 import {
   claimUploads,
   expireUploads,
-  releaseFiles,
   sweepAfterResponse,
   sweepUnreferencedFiles,
 } from '~/lib/storage/unreferencedFiles';
@@ -89,75 +94,47 @@ export async function getNewAssetIds(assetIds: string[]) {
   );
 }
 
+/** What `deleteProtocols` would delete, for the dialog that asks about it. */
+export async function getDeletionSummary(
+  lineageIds: string[],
+): Promise<DeletionSummary[]> {
+  const { user } = await requireApiAuth();
+  return readDeletionSummary(lineageIds, user.userId);
+}
+
 /**
  * Deletes every version and the draft of the protocols, and the resources that
- * no other version and no other draft uses. Their files are released in the same transaction
- * and deleted by a sweep, so a file that storage cannot delete now is tried
- * again later.
+ * no other version and no other draft uses. Their files are released in the
+ * same transaction and deleted by a sweep, so a file that storage cannot delete
+ * now is tried again later.
+ *
+ * `expected` is what the person was shown. When an interview has started or a
+ * draft has changed since, nothing is deleted.
  */
-export async function deleteProtocols(lineageIds: string[]) {
-  const session = await requireApiAuth();
+export async function deleteProtocols({
+  lineageIds,
+  expected,
+}: {
+  lineageIds: string[];
+  expected: readonly ExpectedDeletion[];
+}): Promise<
+  | { status: 'deleted' }
+  | { status: 'changed' }
+  | { status: 'failed'; error: string }
+> {
+  const { user } = await requireApiAuth();
 
   try {
-    const { protocolsToBeDeleted, deletedProtocols } =
-      await prisma.$transaction(
-        async (tx) => {
-          await lockLineages(tx, lineageIds);
-          const selected = await tx.protocol.findMany({
-            // The id of a later version selects nothing: one version is never
-            // deleted without the others.
-            where: {
-              OR: [
-                { lineageId: { in: lineageIds } },
-                { lineageId: null, id: { in: lineageIds } },
-              ],
-            },
-            select: {
-              id: true,
-              lineageId: true,
-              versionNumber: true,
-              liveSince: true,
-              importedAt: true,
-              name: true,
-              ownName: true,
-              originalFileKey: true,
-            },
-          });
-          await tx.protocolDraft.deleteMany({
-            where: { lineageId: { in: lineageIds } },
-          });
-          const deleted = await tx.protocol.deleteMany({
-            where: { id: { in: selected.map(({ id }) => id) } },
-          });
-
-          const unused = { protocols: { none: {} }, drafts: { none: {} } };
-          const candidates = await tx.asset.findMany({
-            where: unused,
-            select: { key: true },
-          });
-          // Waits for an import that is taking one of them into use, which the
-          // second query then sees.
-          await tx.$queryRaw`
-            SELECT key FROM "Asset"
-            WHERE key = ANY(${candidates.map(({ key }) => key)}::text[])
-            ORDER BY key
-            FOR UPDATE`;
-          const assets = await tx.asset.findMany({
-            where: { ...unused, key: { in: candidates.map(({ key }) => key) } },
-            select: { key: true, type: true },
-          });
-          await tx.asset.deleteMany({
-            where: { key: { in: assets.map(({ key }) => key) } },
-          });
-
-          await releaseFiles(tx, [
-            ...assets.filter(hasFile).map(({ key }) => key),
-            ...selected.flatMap(({ originalFileKey }) => originalFileKey ?? []),
-          ]);
-          return { protocolsToBeDeleted: selected, deletedProtocols: deleted };
-        },
-        { maxWait: 10_000, timeout: 20_000 },
-      );
+    const names = await prisma.$transaction(
+      async (tx) => {
+        await lockLineages(tx, lineageIds);
+        return (await isAsExpected(tx, lineageIds, user.userId, expected))
+          ? deleteLineages(tx, lineageIds)
+          : null;
+      },
+      { maxWait: 10_000, timeout: 20_000 },
+    );
+    if (names === null) return { status: 'changed' };
 
     sweepAfterResponse();
 
@@ -166,17 +143,14 @@ export async function deleteProtocols(lineageIds: string[]) {
     // reaches analytics as well as the feed — an uninstalled protocol is what
     // invalidates any recruitment URL already given to participants.
     await addEvents(
-      groupByLineage(protocolsToBeDeleted).map(({ live }) => {
-        const protocol = displayNameOf(live);
-        return {
-          type: 'Protocol Uninstalled',
-          message: `User ${session.user.username} uninstalled protocol "${protocol}"`,
-          localization: {
-            kind: 'protocolUninstalled',
-            values: { username: session.user.username, protocol },
-          },
-        };
-      }),
+      names.map((protocol) => ({
+        type: 'Protocol Uninstalled',
+        message: `User ${user.username} uninstalled protocol "${protocol}"`,
+        localization: {
+          kind: 'protocolUninstalled',
+          values: { username: user.username, protocol },
+        },
+      })),
     );
 
     safeUpdateTag('summaryStatistics');
@@ -184,13 +158,13 @@ export async function deleteProtocols(lineageIds: string[]) {
     safeUpdateTag('getInterviews');
     safeUpdateTag('getParticipants');
 
-    return { error: null, deletedProtocols: deletedProtocols };
+    return { status: 'deleted' };
   } catch (error) {
     // eslint-disable-next-line no-console
     console.log('delete protocols error: ', error);
     return {
+      status: 'failed',
       error: createMessageError(messages.copyFailedToDeleteProtocols),
-      deletedProtocols: null,
     };
   }
 }

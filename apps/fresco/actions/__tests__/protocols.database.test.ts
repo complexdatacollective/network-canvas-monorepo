@@ -11,11 +11,13 @@ import {
 import {
   cleanupUploadedFiles,
   deleteProtocols,
+  getDeletionSummary,
   insertProtocol,
 } from '~/actions/protocols';
 import { addEvents } from '~/lib/activityFeed';
-import { prisma } from '~/lib/db';
+import { prisma, type TransactionClient } from '~/lib/db';
 import { type Prisma } from '~/lib/db/generated/client';
+import { acquireLease } from '~/lib/protocol-draft/lease';
 import { lockProtocolHash, withLineageLock } from '~/lib/protocol/lineageLock';
 import {
   recordUpload,
@@ -103,6 +105,7 @@ beforeEach(async () => {
   await prisma.asset.deleteMany();
   await prisma.unreferencedFile.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.participant.deleteMany();
 });
 
 describe('importing a protocol', () => {
@@ -474,6 +477,24 @@ describe('deleting protocols', () => {
         ...version,
       },
     });
+  const storeInterview = (
+    protocolId: string,
+    data: Pick<Prisma.InterviewCreateInput, 'exportTime' | 'finishTime'> = {},
+    client: TransactionClient = prisma,
+  ) =>
+    client.interview.create({
+      data: {
+        network: {},
+        protocol: { connect: { id: protocolId } },
+        participant: { create: { identifier: crypto.randomUUID() } },
+        ...data,
+      },
+    });
+  const deleteAsShown = async (lineageIds: string[]) =>
+    deleteProtocols({
+      lineageIds,
+      expected: await getDeletionSummary(lineageIds),
+    });
   const releasedKeys = async () =>
     (await prisma.unreferencedFile.findMany({ orderBy: { key: 'asc' } })).map(
       ({ key }) => key,
@@ -495,10 +516,7 @@ describe('deleting protocols', () => {
       data: { lineageId: 'l', assets: { connect: { key: 'drafted' } } },
     });
 
-    expect(await deleteProtocols([id])).toEqual({
-      error: null,
-      deletedProtocols: { count: 1 },
-    });
+    expect(await deleteAsShown([id])).toEqual({ status: 'deleted' });
 
     expect(await prisma.protocol.findMany()).toMatchObject([{ hash: 'kept' }]);
     const assets = await prisma.asset.findMany({ orderBy: { key: 'asc' } });
@@ -525,7 +543,7 @@ describe('deleting protocols', () => {
       originalFileKey: 'other.netcanvas',
     });
 
-    expect(await deleteProtocols([root.id])).toMatchObject({ error: null });
+    expect(await deleteAsShown([root.id])).toEqual({ status: 'deleted' });
 
     expect(await prisma.protocol.findMany()).toMatchObject([{ id: other.id }]);
     expect(await releasedKeys()).toEqual([
@@ -579,7 +597,7 @@ describe('deleting protocols', () => {
       });
     }
 
-    expect(await deleteProtocols([id])).toMatchObject({ error: null });
+    expect(await deleteAsShown([id])).toEqual({ status: 'deleted' });
 
     const kept = [{ lineageId: 'other' }];
     expect(await prisma.protocolDraft.findMany()).toMatchObject(kept);
@@ -591,12 +609,13 @@ describe('deleting protocols', () => {
     expect(await releasedKeys()).toEqual(['deleted.netcanvas', 'own-draft']);
   });
 
-  it('waits for a version that is being published, and deletes it too', async () => {
+  it('deletes nothing when a version is published at the same time', async () => {
     const root = await storeProtocol('first', []);
+    const expected = await getDeletionSummary([root.id]);
     let deletion: ReturnType<typeof deleteProtocols> | undefined;
 
     await withLineageLock(root.id, async (tx) => {
-      deletion = deleteProtocols([root.id]);
+      deletion = deleteProtocols({ lineageIds: [root.id], expected });
       // Long enough for a deletion that does not wait to finish.
       await new Promise((resolve) => setTimeout(resolve, 300));
       await tx.protocol.create({
@@ -613,10 +632,10 @@ describe('deleting protocols', () => {
       });
     });
 
-    expect(await deletion).toEqual({
-      error: null,
-      deletedProtocols: { count: 2 },
-    });
+    expect(await deletion).toEqual({ status: 'changed' });
+    expect(await prisma.protocol.count()).toBe(2);
+
+    expect(await deleteAsShown([root.id])).toEqual({ status: 'deleted' });
     expect(await prisma.protocol.count()).toBe(0);
   });
 
@@ -627,7 +646,8 @@ describe('deleting protocols', () => {
       versionNumber: 2,
     });
 
-    await deleteProtocols([second.id]);
+    expect(await getDeletionSummary([second.id])).toEqual([]);
+    expect(await deleteAsShown([second.id])).toEqual({ status: 'changed' });
 
     expect(await prisma.protocol.count()).toBe(2);
   });
@@ -643,9 +663,9 @@ describe('deleting protocols', () => {
     // database refuses the deletion.
     await storeProtocol('stray', [], { lineageId: second.id });
 
-    expect(await deleteProtocols([root.id])).toMatchObject({
+    expect(await deleteAsShown([root.id])).toEqual({
+      status: 'failed',
       error: expect.any(String),
-      deletedProtocols: null,
     });
 
     expect(await prisma.protocol.count()).toBe(3);
@@ -657,6 +677,7 @@ describe('deleting protocols', () => {
   it('keeps a file that an import takes into use at the same time', async () => {
     await storeAsset('own');
     const { id } = await storeProtocol('deleted', ['own']);
+    const expected = await getDeletionSummary([id]);
     let deletion: ReturnType<typeof deleteProtocols> | undefined;
 
     await prisma.$transaction(async (tx) => {
@@ -671,16 +692,177 @@ describe('deleting protocols', () => {
           assets: { connect: { key: 'own' } },
         },
       });
-      deletion = deleteProtocols([id]);
+      deletion = deleteProtocols({ lineageIds: [id], expected });
       // Long enough for a deletion that does not wait to finish.
       await new Promise((resolve) => setTimeout(resolve, 300));
     });
 
-    expect(await deletion).toMatchObject({ error: null });
+    expect(await deletion).toEqual({ status: 'deleted' });
     expect(
       await prisma.protocol.findFirstOrThrow({ include: { assets: true } }),
     ).toMatchObject({ hash: 'imported', assets: [{ key: 'own' }] });
     expect(await releasedKeys()).toEqual(['deleted.netcanvas']);
+  });
+
+  describe('as the dialog shows them', () => {
+    const past = new Date('2026-01-01');
+
+    it('counts the interviews of each version, and says who is editing', async () => {
+      const root = await storeProtocol('first', [], { ownName: 'First' });
+      const second = await storeProtocol('second', [], {
+        ownName: 'Second',
+        lineageId: root.id,
+        versionNumber: 2,
+        liveSince: new Date(Date.now() + 1000),
+      });
+      const other = await storeProtocol('other', []);
+      await storeInterview(root.id, { finishTime: past, exportTime: past });
+      await storeInterview(second.id, { finishTime: past });
+      await storeInterview(second.id);
+      await storeInterview(other.id);
+      await prisma.user.create({ data: { id: 'ben', username: 'ben' } });
+      await prisma.protocolDraft.create({
+        data: {
+          lineageId: root.id,
+          sections: {},
+          sequence: 3,
+          cleanSequence: 2,
+        },
+      });
+      await acquireLease(
+        root.id,
+        { userId: 'ben', username: 'ben', tabId: 'tab' },
+        { takeOver: false },
+      );
+
+      expect(await getDeletionSummary([root.id])).toEqual([
+        {
+          lineageId: root.id,
+          name: 'Second',
+          versions: [
+            {
+              id: second.id,
+              versionNumber: 2,
+              interviews: 2,
+              notExported: 2,
+              inProgress: 1,
+            },
+            {
+              id: root.id,
+              versionNumber: 1,
+              interviews: 1,
+              notExported: 0,
+              inProgress: 0,
+            },
+          ],
+          editor: { username: 'ben', isYou: false },
+          hasUnpublishedChanges: true,
+          draftSequence: '3',
+        },
+      ]);
+    });
+
+    it('has no unpublished changes when the draft equals its version', async () => {
+      const { id } = await storeProtocol('first', []);
+      await prisma.protocolDraft.create({
+        data: { lineageId: id, sections: {}, sequence: 3, cleanSequence: 3 },
+      });
+      expect(await getDeletionSummary([id])).toMatchObject([
+        { hasUnpublishedChanges: false, editor: null },
+      ]);
+    });
+
+    it('includes a protocol that was never published, and records its deletion', async () => {
+      await storeAsset('drafted');
+      await prisma.protocolDraft.create({
+        data: {
+          lineageId: 'unpublished',
+          name: 'New study',
+          sections: {},
+          assets: { connect: { key: 'drafted' } },
+        },
+      });
+      expect(await getDeletionSummary(['unpublished'])).toEqual([
+        {
+          lineageId: 'unpublished',
+          name: 'New study',
+          versions: [],
+          editor: null,
+          hasUnpublishedChanges: true,
+          draftSequence: '0',
+        },
+      ]);
+
+      expect(await deleteAsShown(['unpublished'])).toEqual({
+        status: 'deleted',
+      });
+
+      expect(await prisma.protocolDraft.count()).toBe(0);
+      expect(await releasedKeys()).toEqual(['drafted']);
+      expect(vi.mocked(addEvents).mock.calls).toMatchObject([
+        [
+          [
+            {
+              localization: {
+                kind: 'protocolUninstalled',
+                values: { username: 'ada', protocol: 'New study' },
+              },
+            },
+          ],
+        ],
+      ]);
+    });
+
+    it('deletes nothing when something changed since', async () => {
+      const { id } = await storeProtocol('first', []);
+      const other = await storeProtocol('other', []);
+      await prisma.protocolDraft.create({
+        data: { lineageId: id, sections: {} },
+      });
+      const lineageIds = [id, other.id];
+      const changes = [
+        () => storeInterview(other.id),
+        () =>
+          prisma.protocolDraft.update({
+            where: { lineageId: id },
+            data: { sequence: { increment: 1 } },
+          }),
+        () => prisma.protocolDraft.delete({ where: { lineageId: id } }),
+      ];
+      for (const change of changes) {
+        const expected = await getDeletionSummary(lineageIds);
+        await change();
+        expect(await deleteProtocols({ lineageIds, expected })).toEqual({
+          status: 'changed',
+        });
+      }
+      const [first] = await getDeletionSummary(lineageIds);
+      expect(
+        await deleteProtocols({ lineageIds, expected: first ? [first] : [] }),
+      ).toEqual({ status: 'changed' });
+
+      expect(await prisma.protocol.count()).toBe(2);
+      expect(await prisma.interview.count()).toBe(1);
+      expect(await releasedKeys()).toEqual([]);
+      expect(addEvents).not.toHaveBeenCalled();
+      expect(sweepAfterResponse).not.toHaveBeenCalled();
+    });
+
+    it('deletes nothing when an interview is starting at the same time', async () => {
+      const { id } = await storeProtocol('first', []);
+      const expected = await getDeletionSummary([id]);
+      let deletion: ReturnType<typeof deleteProtocols> | undefined;
+
+      await prisma.$transaction(async (tx) => {
+        await storeInterview(id, {}, tx);
+        deletion = deleteProtocols({ lineageIds: [id], expected });
+        // Long enough for a deletion that does not wait to finish.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+
+      expect(await deletion).toEqual({ status: 'changed' });
+      expect(await prisma.interview.count()).toBe(1);
+    });
   });
 });
 

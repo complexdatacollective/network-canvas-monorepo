@@ -2,7 +2,7 @@
 
 import { Trash2 } from 'lucide-react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -10,7 +10,8 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
-import { deleteProtocols } from '~/actions/protocols';
+import { deleteProtocols, getDeletionSummary } from '~/actions/protocols';
+import type { DeletionSummary } from '~/lib/protocol/deletionSummary';
 
 import type { ProtocolWithInterviews } from '../../_components/ProtocolsTable/ProtocolsTableClient';
 
@@ -53,7 +54,55 @@ const messages = defineMessages({
     defaultMessage: 'Permanently Delete',
     description: 'Confirmation button for permanent deletion.',
   },
+  notDeleted: {
+    id: 'fresco.deleteProtocols.notDeleted',
+    defaultMessage: 'Nothing was deleted',
+    description:
+      'Heading of an alert in the protocol deletion dialog, shown when the deletion that the researcher confirmed did not take place.',
+  },
+  changed: {
+    id: 'fresco.deleteProtocols.changed',
+    defaultMessage:
+      'An interview was started or a protocol was changed after you opened this dialog. The information in this dialog is now up to date. Check it before you try again.',
+    description:
+      'Explains why the confirmed deletion of protocols did not take place. Shown below the heading "Nothing was deleted".',
+  },
+  failed: {
+    id: 'fresco.deleteProtocols.failed',
+    defaultMessage: 'An error occurred',
+    description:
+      'Heading of an alert in the protocol deletion dialog, shown when an error occurred during the deletion that the researcher confirmed.',
+  },
+  failedDescription: {
+    id: 'fresco.deleteProtocols.failedDescription',
+    defaultMessage:
+      'The protocols may not have been deleted. Close this dialog and check the list of protocols.',
+    description:
+      'Explains what to do after an error during the deletion of protocols, when it is not known whether they were deleted. Shown below the heading "An error occurred".',
+  },
+  notLoaded: {
+    id: 'fresco.deleteProtocols.notLoaded',
+    defaultMessage: 'The protocols cannot be deleted now',
+    description:
+      'Heading of an alert in the protocol deletion dialog, shown when Fresco could not find out what the deletion would delete.',
+  },
+  notLoadedDescription: {
+    id: 'fresco.deleteProtocols.notLoadedDescription',
+    defaultMessage:
+      'An error occurred while Fresco was checking which interviews would be deleted. Close this dialog and try again.',
+    description:
+      'Explains why the button that deletes the protocols is not available. Shown below the heading "The protocols cannot be deleted now".',
+  },
 });
+
+const problems = {
+  changed: { title: messages.notDeleted, description: messages.changed },
+  failed: { title: messages.failed, description: messages.failedDescription },
+  notLoaded: {
+    title: messages.notLoaded,
+    description: messages.notLoadedDescription,
+  },
+};
 
 const renderStrongChunks = (chunks: ReactNode[]) => <strong>{chunks}</strong>;
 
@@ -71,24 +120,61 @@ export const DeleteProtocolsDialog = ({
   const intl = useAppIntl();
 
   const [isDeleting, setIsDeleting] = useState(false);
+  const [summary, setSummary] = useState<DeletionSummary[] | null>(null);
+  const [problem, setProblem] = useState<keyof typeof problems | null>(null);
 
+  // The list is a new array whenever the page is refreshed.
+  const idsToDelete = protocolsToDelete.map(({ id }) => id).join();
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let closed = false;
+    const load = async () => {
+      try {
+        const loaded = await getDeletionSummary(idsToDelete.split(','));
+        if (!closed) setSummary(loaded);
+      } catch {
+        if (!closed) setProblem('notLoaded');
+      }
+    };
+    void load();
+    return () => {
+      closed = true;
+      setSummary(null);
+      setProblem(null);
+    };
+  }, [open, idsToDelete]);
+
+  const versions = summary?.flatMap((protocol) => protocol.versions) ?? [];
   const protocolsInfo = {
-    hasInterviews: protocolsToDelete.some(
-      (protocol) => protocol.interviews.length > 0,
-    ),
-    hasUnexportedInterviews: protocolsToDelete.some((protocol) =>
-      protocol.interviews.some((interview) => !interview.exportTime),
+    hasInterviews: versions.some(({ interviews }) => interviews > 0),
+    hasUnexportedInterviews: versions.some(
+      ({ notExported }) => notExported > 0,
     ),
   };
 
+  const deleteAsShown = async (shown: DeletionSummary[]) => {
+    const lineageIds = shown.map(({ lineageId }) => lineageId);
+    const { status } = await deleteProtocols({ lineageIds, expected: shown });
+    if (status === 'deleted') {
+      setOpen(false);
+      return;
+    }
+    if (status === 'changed') setSummary(await getDeletionSummary(lineageIds));
+    setProblem(status);
+  };
+
   const handleConfirm = async () => {
+    if (!summary) return;
     setIsDeleting(true);
+    setProblem(null);
     try {
-      await deleteProtocols(protocolsToDelete.map(({ id }) => id));
+      await deleteAsShown(summary);
+    } catch {
+      setProblem('failed');
     } finally {
       setIsDeleting(false);
     }
-    setOpen(false);
   };
 
   const handleCancelDialog = () => {
@@ -112,7 +198,7 @@ export const DeleteProtocolsDialog = ({
             {intl.formatMessage(commonMessages.cancel)}
           </Button>
           <Button
-            disabled={isDeleting}
+            disabled={isDeleting || !summary?.length}
             onClick={() => void handleConfirm()}
             icon={<Trash2 />}
             color="destructive"
@@ -124,6 +210,14 @@ export const DeleteProtocolsDialog = ({
         </>
       }
     >
+      {problem && (
+        <Alert variant="destructive">
+          <AlertTitle>{intl.formatMessage(problems[problem].title)}</AlertTitle>
+          <AlertDescription>
+            {intl.formatMessage(problems[problem].description)}
+          </AlertDescription>
+        </Alert>
+      )}
       {protocolsInfo.hasInterviews &&
         !protocolsInfo.hasUnexportedInterviews && (
           <Alert variant="info">
