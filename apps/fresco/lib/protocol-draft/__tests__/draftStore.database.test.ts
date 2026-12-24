@@ -556,6 +556,20 @@ describe('the assets of a draft', () => {
     expect(await connectedAssets()).toEqual(['picture']);
   });
 
+  it('stay connected when the person removes one that an earlier editor added', async () => {
+    await commitAsset(editor, 'picture');
+    await expireLease(LINEAGE);
+    const benEditor = await take(ben);
+
+    await removeAsset(benEditor, 'picture');
+    expect((await documentsNow())[ASSETS_SECTION]).toEqual({});
+    expect(await connectedAssets()).toEqual(['picture']);
+
+    await undo(benEditor);
+    expect((await documentsNow())[ASSETS_SECTION]).toHaveProperty('picture');
+    expect(await connectedAssets()).toEqual(['picture']);
+  });
+
   it('are disconnected by the write that makes them unreachable', async () => {
     await commitAsset(editor, 'picture');
     await undo(editor);

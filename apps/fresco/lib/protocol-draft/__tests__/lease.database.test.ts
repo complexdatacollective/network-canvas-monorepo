@@ -308,6 +308,25 @@ describe('a request for the lease', () => {
     });
   });
 
+  it('gives the lease to another tab of the same person with the undo history', async () => {
+    const { editor } = await take(ada);
+    await setSequence(3n);
+    await requestLease(LINEAGE, adaElsewhere);
+
+    expect(await answerLeaseRequest(LINEAGE, editor, 'handOver')).toMatchObject(
+      {
+        status: 'answered',
+        lease: { holder: { isYou: true, sameTab: false }, request: null },
+      },
+    );
+    expect(await check(editor)).toBe(false);
+    expect(await take(adaElsewhere)).toEqual({
+      status: 'acquired',
+      editor: { ...adaElsewhere, fence: editor.fence + 1n },
+      undoFrom: 0n,
+    });
+  });
+
   it('survives a reload of the page of the editor', async () => {
     await take(ada);
     await requestLease(LINEAGE, ben);
