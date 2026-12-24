@@ -69,3 +69,18 @@ export const importProtocolSchema = z.object({
 });
 
 export type ImportProtocolRequest = z.input<typeof importProtocolSchema>;
+
+export const blankProtocolSchema = z.object({
+  name: z.string().trim().min(1),
+  locales: z.array(z.string()).min(1),
+  defaultLocale: z.string(),
+});
+
+export type BlankProtocolRequest = z.input<typeof blankProtocolSchema>;
+
+export const fromTemplateSchema = z.object({
+  templateId: z.string(),
+  name: z.string().trim().min(1),
+});
+
+export type FromTemplateRequest = z.input<typeof fromTemplateSchema>;

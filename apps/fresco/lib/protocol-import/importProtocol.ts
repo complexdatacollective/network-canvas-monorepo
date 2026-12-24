@@ -178,6 +178,21 @@ type Imported = Readonly<{
   missing: Missing;
 }>;
 
+/**
+ * Stores a new protocol without a version. Gives `false`, and changes nothing,
+ * when one of its resources is not there any more.
+ */
+export const storeAsDraft = (
+  lineageId: string,
+  document: CurrentProtocol,
+  resources: ResolvedResources,
+): Promise<boolean> =>
+  withLineageLock(lineageId, async (tx) => {
+    if (!(await takeResources(tx, resources))) return false;
+    await createDraft(tx, lineageId, document, null);
+    return true;
+  });
+
 /** `null` when another import of the same content finished first. */
 async function importSeparate(
   { resources, missing }: Imported,
@@ -192,11 +207,9 @@ async function importSeparate(
     document.schemaVersion !== LEGACY_SCHEMA_VERSION &&
     (missing.files.length > 0 || missing.issues.length > 0)
   ) {
-    return withLineageLock(lineageId, async (tx) => {
-      if (!(await takeResources(tx, resources))) return { status: 'filesGone' };
-      await createDraft(tx, lineageId, document, null);
-      return { status: 'draftCreated', lineageId, name, missing };
-    });
+    return (await storeAsDraft(lineageId, document, resources))
+      ? { status: 'draftCreated', lineageId, name, missing }
+      : { status: 'filesGone' };
   }
   if (!originalFile) return { status: 'invalid' };
 
@@ -308,6 +321,18 @@ const isResourceIdTaken = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
   error.code === 'P2002';
 
+/** Tries again when another import stored something first. */
+export async function retryImport<T>(run: () => Promise<T | null>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const outcome = await run();
+      if (outcome !== null) return outcome;
+    } catch (error) {
+      if (attempt === MAX_ATTEMPTS || !isResourceIdTaken(error)) throw error;
+    }
+  }
+}
+
 /**
  * Imports a protocol as a new one, or as the draft of the next version of a
  * stored one, which is then published like any other draft. It believes
@@ -334,7 +359,7 @@ export async function importProtocol(
       ? { key: target.originalFileKey, url: fileUrl(target.originalFileKey) }
       : undefined;
 
-  for (let attempt = 1; ; attempt += 1) {
+  return retryImport(async () => {
     const resources = await resolveResources(read.document, contents);
     if (
       resources.missing.length > 0 &&
@@ -346,14 +371,8 @@ export async function importProtocol(
       resources,
       missing: { files: resources.missing, issues: read.issues },
     };
-    try {
-      const outcome =
-        target.kind === 'separate'
-          ? await importSeparate(imported, originalFile, importer)
-          : await importNextVersion(imported, target, importer);
-      if (outcome) return outcome;
-    } catch (error) {
-      if (attempt === MAX_ATTEMPTS || !isResourceIdTaken(error)) throw error;
-    }
-  }
+    return target.kind === 'separate'
+      ? importSeparate(imported, originalFile, importer)
+      : importNextVersion(imported, target, importer);
+  });
 }

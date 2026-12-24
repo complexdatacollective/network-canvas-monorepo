@@ -13,7 +13,11 @@ import {
   CurrentProtocolSchema,
   hashProtocol,
 } from '@codaco/protocol-validation';
-import { importProtocol, inspectImport } from '~/actions/importProtocol';
+import {
+  importNextVersion,
+  importProtocol,
+  inspectImport,
+} from '~/actions/importProtocol';
 import { addEvent } from '~/lib/activityFeed';
 import { safeUpdateTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
@@ -22,7 +26,7 @@ import {
   readDraft,
   undoState,
 } from '~/lib/protocol-draft/draftStore';
-import { acquireLease } from '~/lib/protocol-draft/lease';
+import { acquireLease, releaseLease } from '~/lib/protocol-draft/lease';
 import { createProtocol, openDraft } from '~/lib/protocol-draft/openDraft';
 import { reviewDraft } from '~/lib/protocol-draft/publish';
 import { lockProtocolHash } from '~/lib/protocol/lineageLock';
@@ -56,6 +60,7 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
     Promise.resolve(
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
+        writeAsset: () => Effect.die('not used'),
         deleteAssets: () => Effect.die('not used'),
         confirmAsset: (key) =>
           files.has(key)
@@ -209,6 +214,14 @@ describe('a visitor who is not signed in', () => {
       'Unauthorized',
     );
     await expect(separate(protocol)).rejects.toThrow('Unauthorized');
+    await expect(
+      importNextVersion({
+        protocol,
+        files: [],
+        lineageId: 'study',
+        requestId: 'request',
+      }),
+    ).rejects.toThrow('Unauthorized');
 
     expect(await prisma.protocol.count()).toBe(0);
     expect(addEvent).not.toHaveBeenCalled();
@@ -1109,5 +1122,105 @@ describe('importing the next version', () => {
       assets: [{ sha256: sha256('frown') }],
     });
     expect(JSON.stringify(draft?.sections)).toContain('"nl"');
+  });
+
+  // The list of protocols does this, where the protocol is not open.
+  describe('without opening the protocol', () => {
+    const request = (lineageId: string) => ({
+      lineageId,
+      requestId: `request-${(requests += 1)}`,
+      protocol: next,
+      files: [{ source: 'missing' as const, assetId: 'photo' }],
+    });
+
+    it('makes the draft and leaves it free for others to edit', async () => {
+      const lineageId = lineageOf(await separate(protocol));
+
+      expect(await importNextVersion(request(lineageId))).toMatchObject({
+        status: 'draftReplaced',
+        lineageId,
+        savedCopy: null,
+        missing: { files: [{ assetId: 'photo' }] },
+      });
+      await prisma.user.create({ data: { id: 'ben', username: 'ben' } });
+
+      expect(await readDraft(lineageId)).toMatchObject({
+        name: 'Next friends',
+      });
+      expect(
+        await acquireLease(
+          lineageId,
+          { userId: 'ben', username: 'ben', tabId: 'other' },
+          { takeOver: false },
+        ),
+      ).toMatchObject({ status: 'acquired' });
+    });
+
+    it('sets a changed draft aside', async () => {
+      const { lineageId, editor } = await start();
+      await rename(lineageId, editor, 'My changes');
+      await releaseLease(lineageId, editor);
+
+      expect(await importNextVersion(request(lineageId))).toMatchObject({
+        status: 'draftReplaced',
+        savedCopy: { name: 'My changes (saved copy)' },
+      });
+      expect(addEvent).toHaveBeenCalledOnce();
+    });
+
+    it('takes the draft from nobody', async () => {
+      const { lineageId } = await start();
+      const before = await readDraft(lineageId);
+
+      expect(await importNextVersion(request(lineageId))).toEqual({
+        status: 'held',
+        username: 'ada',
+        isYou: true,
+      });
+      expect(await readDraft(lineageId)).toEqual(before);
+    });
+
+    it('asks for the language of a schema 8 file before it does anything', async () => {
+      const lineageId = lineageOf(await separate(protocol));
+      const legacy = {
+        ...request(lineageId),
+        protocol: legacyProtocol,
+        files: [],
+      };
+
+      expect(await importNextVersion(legacy)).toMatchObject({
+        status: 'needsMigration',
+      });
+      expect(await readDraft(lineageId)).toBeNull();
+
+      expect(
+        await importNextVersion({ ...legacy, authoringLocale: 'nl' }),
+      ).toMatchObject({ status: 'draftReplaced' });
+    });
+
+    it('can follow a schema 8 version', async () => {
+      const lineageId = lineageOf(await separate(legacyProtocol));
+      expect(await importNextVersion(request(lineageId))).toMatchObject({
+        status: 'draftReplaced',
+      });
+    });
+
+    it('leaves no upgraded draft when a file has expired', async () => {
+      const lineageId = lineageOf(await separate(legacyProtocol));
+      expect(
+        await importNextVersion({
+          ...request(lineageId),
+          files: [
+            {
+              source: 'uploaded',
+              assetId: 'photo',
+              key: 'not-issued',
+              size: 1,
+            },
+          ],
+        }),
+      ).toEqual({ status: 'filesGone' });
+      expect(await readDraft(lineageId)).toBeNull();
+    });
   });
 });

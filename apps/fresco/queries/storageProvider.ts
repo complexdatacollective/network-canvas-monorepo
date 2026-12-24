@@ -12,6 +12,14 @@ export async function getStorageProvider(): Promise<StorageProvider> {
   return 'uploadthing';
 }
 
+/** Whether a protocol with files can be stored. */
+export async function isStorageReady(): Promise<boolean> {
+  return (
+    (await getStorageProvider()) === 's3' ||
+    Boolean(env.UPLOADTHING_TOKEN ?? (await getAppSetting('uploadThingToken')))
+  );
+}
+
 export async function hasProtocols(): Promise<boolean> {
   // Counts protocols, not assets: a protocol with no manifest assets still
   // stores its original .netcanvas file (Protocol.originalFileKey) in the

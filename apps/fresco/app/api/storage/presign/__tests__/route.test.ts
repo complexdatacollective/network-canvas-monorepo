@@ -22,6 +22,7 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
               fileKey: `key-${name}`,
             })),
           ),
+        writeAsset: () => Effect.die('not used'),
         confirmAsset: () => Effect.die('not used'),
         readAsset: () => Effect.die('not used'),
         deleteAssets: () => Effect.die('not used'),

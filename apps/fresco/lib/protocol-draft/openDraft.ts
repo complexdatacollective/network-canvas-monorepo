@@ -343,3 +343,34 @@ export function copyDraft({
     return { status: 'copied', lineageId: await storeCopy(tx, draft, name) };
   });
 }
+
+/**
+ * Like `copyDraft`, for the live version of a protocol without a draft. The
+ * protocol itself does not get a draft. A schema 8 version gives `unreadable`,
+ * because a copy would upgrade it.
+ */
+export async function copyLiveVersion({
+  lineageId,
+  name,
+}: {
+  lineageId: string;
+  name: string;
+}): Promise<
+  { status: 'copied'; lineageId: string } | { status: 'unreadable' }
+> {
+  const { versionId, document } = await readLiveDocument(lineageId);
+  if (!document) return { status: 'unreadable' };
+  // Locked, so that a deletion does not remove the resources meanwhile.
+  return withLineageLock(lineageId, async (tx) => {
+    const live = await resolveLiveVersion(lineageId, tx);
+    if (live?.id !== versionId) return { status: 'unreadable' };
+    const copyId = createId();
+    await createDraft(
+      tx,
+      copyId,
+      { ...document, name: stripXmlIllegalCharacters(name) },
+      null,
+    );
+    return { status: 'copied', lineageId: copyId };
+  });
+}

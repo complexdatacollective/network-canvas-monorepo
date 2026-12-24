@@ -68,6 +68,27 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
       return results;
     }),
 
+  writeAsset: ({ name, contents }) =>
+    Effect.tryPromise({
+      try: async (abortSignal) => {
+        const [client, bucket] = await Promise.all([
+          getS3ServerClient(),
+          getS3Bucket(),
+        ]);
+        const key = generateS3Key(name);
+        await client.send(
+          new PutObjectCommand({ Bucket: bucket, Key: key, Body: contents }),
+          { abortSignal },
+        );
+        return key;
+      },
+      catch: (error) =>
+        new AssetStorageError({
+          cause: error,
+          userMessage: 'Failed to store a file.',
+        }),
+    }),
+
   readAsset: (key) =>
     Effect.tryPromise({
       try: async (abortSignal) => {

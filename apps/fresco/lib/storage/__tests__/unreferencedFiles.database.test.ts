@@ -21,6 +21,7 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
     Promise.resolve(
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
+        writeAsset: () => Effect.die('not used'),
         confirmAsset: () => Effect.die('not used'),
         readAsset: () => Effect.die('not used'),
         deleteAssets: (keys) =>

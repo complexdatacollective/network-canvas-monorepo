@@ -29,6 +29,23 @@ export const UploadThingAssetStorage = Layer.succeed(AssetStorage, {
       }),
     ),
 
+  writeAsset: ({ name, contents }) =>
+    Effect.tryPromise({
+      try: async () => {
+        const utapi = await getUTApi();
+        const { data, error } = await utapi.uploadFiles(
+          new File([contents], name),
+        );
+        if (!data) throw new Error(`UploadThing answered ${error.code}`);
+        return data.key;
+      },
+      catch: (error) =>
+        new AssetStorageError({
+          cause: error,
+          userMessage: 'Failed to store a file.',
+        }),
+    }),
+
   readAsset: (key) =>
     Effect.tryPromise({
       try: async (signal) => {
