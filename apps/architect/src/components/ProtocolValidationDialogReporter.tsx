@@ -6,6 +6,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import ProtocolValidationFailedDetails, {
+  protocolValidationFailedContentClass,
   protocolValidationFailedTitle,
 } from '~/components/ProtocolValidationFailedDetails';
 import { returnToStartScreenMessage } from '~/components/returnToStartScreenMessage';
@@ -99,6 +100,7 @@ const ProtocolValidationDialogReporter = () => {
       dismissible={false}
       accent="destructive"
       title={intl.formatMessage(protocolValidationFailedTitle)}
+      contentClassName={protocolValidationFailedContentClass}
       footer={
         <>
           <Button onClick={returnToStart}>

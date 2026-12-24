@@ -37,6 +37,7 @@ import {
 
 import { legacyProtocolMessages } from './legacyProtocolMessages';
 import ProtocolValidationFailedDetails, {
+  protocolValidationFailedContentClass,
   protocolValidationFailedTitle,
 } from './ProtocolValidationFailedDetails';
 
@@ -381,6 +382,7 @@ export const showProtocolOpenResultDialog = async ({
       intent: 'destructive',
       finalFocus,
       title: <AppMessage message={protocolValidationFailedTitle} />,
+      contentClassName: protocolValidationFailedContentClass,
       children: (
         <ProtocolValidationFailedDetails
           failure={result.failure}

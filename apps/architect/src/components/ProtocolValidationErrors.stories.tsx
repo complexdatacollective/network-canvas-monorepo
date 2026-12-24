@@ -232,12 +232,12 @@ type Story = StoryObj<typeof meta>;
 const shows =
   (...sentences: readonly RegExp[]): Story['play'] =>
   async () => {
-    await waitFor(() => {
+    await waitFor(async () => {
       const dialog = within(
         screen.getByRole('dialog', { name: 'Protocol Validation Failed' }),
       );
       for (const sentence of sentences) {
-        void expect(dialog.getAllByText(sentence)[0]).toBeVisible();
+        await expect(dialog.getAllByText(sentence)[0]).toBeVisible();
       }
     });
   };
@@ -250,7 +250,20 @@ export const WhileEditingOneError: Story = {
 /** One missing node type causes a problem in every place that uses it. */
 export const WhileEditingManyErrors: Story = {
   args: { problem: 'a node type missing' },
-  play: shows(/^Stage 7/, /^Quick add$/),
+  play: async (context) => {
+    await shows(/^Stage 7/, /^Quick add$/)?.(context);
+    const dialog = screen.getByRole('dialog');
+    const problems = within(dialog).getByRole('region', {
+      name: 'Problems found in the protocol',
+    });
+    await expect(problems.scrollHeight).toBeGreaterThan(problems.clientHeight);
+    // The button stays in view while the list scrolls.
+    await expect(
+      within(problems).queryByRole('button', {
+        name: 'Copy technical details',
+      }),
+    ).toBeNull();
+  },
 };
 
 /** Problems in the settings themselves, for which Architect has the words. */
