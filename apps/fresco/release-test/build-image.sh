@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the pending-release Fresco image the way a release would: stage the
-# mirrored single-package tree with scripts/release/mirror-app.mjs (dry run), bundle the
+# mirrored tree with scripts/release/mirror-app.mjs (--stage-only), bundle the
 # pending workspace packages into it (bundle-pending-packages.mjs), generate the
 # lockfile, and build the staged tree's own Dockerfile.
 #
@@ -42,9 +42,10 @@ if [ -n "${VENDOR_CHANGED_SINCE:-}" ]; then
     --stage-only
 else
   echo "[release-test] staging mirror tree -> $STAGE_DIR"
-  MIRROR_DRY_RUN=true MIRROR_STAGE_DIR="$STAGE_DIR" node scripts/release/mirror-app.mjs \
+  MIRROR_STAGE_DIR="$STAGE_DIR" node scripts/release/mirror-app.mjs \
     --app apps/fresco --repo complexdatacollective/Fresco --branch main \
-    --version "$VERSION"
+    --version "$VERSION" \
+    --stage-only
 
   echo "[release-test] bundling pending workspace packages"
   node apps/fresco/release-test/scripts/bundle-pending-packages.mjs "$STAGE_DIR"
@@ -58,6 +59,8 @@ fi
 # changed since the release — must resolve to its tarball and never from the
 # registry (registry references appear as '@codaco/<name>@<semver>'); the
 # rest are expected to resolve from the registry, exactly as the image will.
+# The app and the private packages vendored as source must also share one copy
+# of every package that both use.
 # An assignment of its own, not a substitution inside echo's argument: `set -e`
 # does not see a failure inside a command substitution used as an argument, so
 # the echo form reported success over a stale registry resolution and went on

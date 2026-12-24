@@ -577,6 +577,7 @@
         "pnpm-lock.yaml",
         "apps/fresco/release-test/**",
         "apps/fresco/CLAUDE.md",
+        "apps/fresco/Dockerfile",
         "apps/*/public/_headers",
         "apps/*/public/_redirects",
         "apps/*/legacy-*.json",

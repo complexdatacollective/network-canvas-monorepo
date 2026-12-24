@@ -172,6 +172,42 @@ deployment whose previews share its production database therefore never
 migrates it from a preview. A pull request into a branch that has no preview
 database gets none, and its preview is skipped by `netlify-should-build.sh`.
 
+## Private packages in the image
+
+The Fresco repository contains only Fresco, so every `@codaco/*` package that
+the image installs must come from npm or travel with the mirrored source. A
+private workspace package that Fresco uses at runtime is never published to
+npm. `scripts/release/mirror-app.mjs` therefore copies its source to
+`vendor/<directory name>` and lists that directory in the mirror's
+`pnpm-workspace.yaml` (`scripts/release/vendor-source-members.mjs`).
+
+- To add a private package to Fresco, add it to `dependencies` as
+  `workspace:^`. The mirror finds the private packages from Fresco's
+  `dependencies` and `optionalDependencies`, and from the same fields of each
+  private package that it copies. A private package in `devDependencies` is
+  left out of the mirror, except for the shared Vitest config.
+- The copy does not contain tests, stories, `src/testing`, scripts or
+  `devDependencies`, and exports that point to a file that was not copied are
+  removed. Runtime code must not import any of them.
+- A published package cannot depend on a private one. The mirror refuses it.
+- Fresco and the copied packages must resolve every package that they share to
+  the same version with the same peer dependencies. Otherwise the image would
+  contain two copies of React or `@codaco/fresco-ui`, which do not share
+  context. `assertMembersShareInstances` in
+  `scripts/release/vendor-workspace-packages.mjs` checks the mirror's lockfile
+  before anything is pushed.
+
+The Dockerfile copies `vendor/` before the install, and the `tsconfig.json`
+excludes it, so that only the files that Fresco imports are type-checked.
+
+The `fresco-mirror-build` job in `.github/workflows/ci-and-release.yml` does all
+of this for every pull request that can change the image. It gives the packages
+the versions of the next release, builds the image with
+`release-test/build-image.sh`, starts it with an empty database, checks that it
+contains every page in `app/`, and requests each of them
+(`release-test/scripts/check-image-pages.mjs`). It has no access to a credential
+and publishes nothing. `quality` requires it.
+
 ## Hotfix releases (when main is ahead)
 
 The normal lane always mirrors `main`, so it can only ship a patch together
@@ -190,7 +226,8 @@ package that depends on one,
 packed into `vendor/` as tarballs, with pnpm overrides that
 resolve every range onto them (`scripts/release/mirror-app.mjs --vendor-changed-since`,
 built on `scripts/release/vendor-workspace-packages.mjs`, the same mechanism the
-release test uses). Nothing is published to npm. The packages the hotfix did
+release test uses). A private package that Fresco runs is copied as source from
+the branch, as in every release. Nothing is published to npm. The packages the hotfix did
 not touch install at the exact registry versions the released image used: the
 lane seeds the mirror's lockfile and its generated workspace policy from the
 ones the Fresco repository holds at that release before resolving (bringing

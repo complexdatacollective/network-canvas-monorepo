@@ -254,6 +254,15 @@ unrelated merges to `main` therefore keep their E2E verdicts without
 re-running, while any change that ships in the lane re-runs as before (see
 `scripts/ci/release-e2e-policy.mjs`).
 
+`quality` also requires `fresco-mirror-build`, which builds and starts the image
+of the next Fresco release. The `detect` job selects it from the cumulative diff
+(`fresco_mirror`): Fresco, a package that it depends on, `scripts/release/`,
+`.changeset/`, the root manifest, the workspace file, the lockfile or the
+workflow. The gate accepts a skipped job only when that output is `false`. The
+job runs code from the pull request, so it must reach no credential;
+`scripts/release/release-credential-canary.test.mjs` checks that. See "Private
+packages in the image" in `apps/fresco/CLAUDE.md`.
+
 Merge groups run only a lightweight `quality` acknowledgement. The main
 ruleset requires every pull request to pass its full `quality` check before it
 can enter the queue, so merge-group commits deliberately do not repeat lint,

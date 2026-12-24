@@ -32,6 +32,7 @@
     "node_modules",
     "storybook-static",
     "lib/db/generated",
-    "schema-8"
+    "schema-8",
+    "vendor"
   ]
 }
