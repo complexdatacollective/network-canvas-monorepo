@@ -62,9 +62,9 @@ function withoutDynamicAttributesReading(
  * attributes that read one of them, directly or through others.
  *
  * A user with no access to the instrument of a node or edge type is sent none
- * of its nodes or edges, so the dynamic attributes that count or number them,
- * or that ask about edges, are left out too. `entities` is the plan of the
- * protocol's instruments.
+ * of its nodes or edges, so the dynamic attributes that count or number those
+ * nodes, or that ask about edges which are not sent, are left out too.
+ * `entities` is the plan of the protocol's instruments.
  */
 export function withoutWithheldAttributes(
   codebook: ExportedCodebook,
@@ -92,14 +92,18 @@ export function withoutWithheldAttributes(
         variableName,
       })),
   );
-  const types = new Set(
-    entities
-      .filter(
-        ({ entity, instrument }) =>
-          entity !== 'ego' && withheldInstruments.includes(instrument),
-      )
-      .map(({ typeId }) => typeId),
-  );
+  const withheldTypes = (entity: 'node' | 'edge') =>
+    new Set(
+      entities
+        .filter(
+          (each) =>
+            each.entity === entity &&
+            withheldInstruments.includes(each.instrument),
+        )
+        .map(({ typeId }) => typeId),
+    );
+  const nodeTypes = withheldTypes('node');
+  const edgeTypes = withheldTypes('edge');
 
   const reads = (read: DefinitionRead): boolean => {
     switch (read.kind) {
@@ -108,11 +112,18 @@ export function withoutWithheldAttributes(
         return attributes.some(({ variableId }) => variableId === read.id);
       case 'nodeCount':
       case 'nodeNumber':
-        return types.has(read.type);
-      // An edge is left out where the node at either end of it is, so any
-      // type that is withheld can change which edges a node has.
+        return nodeTypes.has(read.type);
+      // An edge of any type is left out where the node at either end of it is,
+      // so a node type that is withheld can change which edges a node has. An
+      // edge type that is withheld changes only the reads of its own edges and
+      // those of edges of every type.
       case 'edges':
-        return types.size > 0;
+        return (
+          nodeTypes.size > 0 ||
+          (read.type === undefined
+            ? edgeTypes.size > 0
+            : edgeTypes.has(read.type))
+        );
       case 'definition':
       case 'today':
         return false;

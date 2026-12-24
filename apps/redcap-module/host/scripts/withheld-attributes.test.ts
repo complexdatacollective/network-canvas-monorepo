@@ -26,6 +26,7 @@ const id = (index: number) =>
 const PERSON = id(1);
 const PLACE = id(2);
 const KNOWS = id(3);
+const LIVES_WITH = id(4);
 
 const NAME = id(11);
 const PHONE = id(12);
@@ -146,7 +147,10 @@ const codebook = {
       label: { en: 'Place' },
     },
   },
-  edge: { [KNOWS]: { name: 'Knows', color: 'edge-color-seq-1' } },
+  edge: {
+    [KNOWS]: { name: 'Knows', color: 'edge-color-seq-1' },
+    [LIVES_WITH]: { name: 'Lives with', color: 'edge-color-seq-2' },
+  },
   ego: {
     variables: { [EGO_AGE]: { name: 'age', type: 'number' } },
     dynamicAttributes: {
@@ -293,6 +297,23 @@ test('dynamic attributes that count nodes or ask about edges are left out when t
     'Person.knows_someone',
     'Interview.people',
   ]);
+});
+
+test('a withheld edge type leaves out only the dynamic attributes that ask about its edges', () => {
+  const withheldWith = (from: Codebook, edgeType: string) =>
+    withoutWithheldAttributes(from, plan.entities, {
+      removedFields: [],
+      withheldInstruments: [entityOf(edgeType).instrument],
+    }).withheld;
+  assert.deepEqual(withheldWith(codebook, KNOWS), ['Person.knows_someone']);
+  assert.deepEqual(withheldWith(codebook, LIVES_WITH), []);
+
+  // A rule about edges of any type.
+  const anyEdge = structuredClone(codebook);
+  const rule = anyEdge.node?.[PERSON]?.conditions?.[id(43)]?.rules[0];
+  if (rule?.type !== 'edge') throw new Error('No rule about edges');
+  rule.options = { operator: 'EXISTS' };
+  assert.deepEqual(withheldWith(anyEdge, LIVES_WITH), ['Person.knows_someone']);
 });
 
 test("dynamic attributes that read today's date are left out when dates are withheld", () => {
