@@ -237,8 +237,6 @@ const useStageLeaveCheck = () => {
   };
 };
 
-const renderHeader = () => <StageHeader />;
-
 function StageWorkspace({
   stage,
   isRemoved = false,
@@ -286,6 +284,13 @@ function StageWorkspace({
   );
   const cancel = useCallback(() => void close(), [close]);
 
+  const renderHeader = () => (
+    <>
+      <StageHeader />
+      {isRemoved && <RemovedStage />}
+    </>
+  );
+
   const renderActions = ({
     sections,
     problems,
@@ -306,7 +311,6 @@ function StageWorkspace({
       {outlineHost !== null &&
         createPortal(<StageOutline sections={sections} />, outlineHost)}
       <StageWalkthrough coveredTop="var(--protocol-covered-top)" />
-      {isRemoved && <RemovedStage />}
       <StageProblems problems={problems} elsewhere={elsewhere} />
     </>
   );

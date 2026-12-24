@@ -1,7 +1,7 @@
 'use client';
 
 import { Download } from 'lucide-react';
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -57,10 +57,15 @@ const messages = defineMessages({
 export default function RemovedStage() {
   const intl = useAppIntl();
   const titleId = useId();
+  const notice = useRef<HTMLDivElement>(null);
   const { reportError } = useEditorHost();
   const draft = useStageDraftStore();
   // A new value each time that the form changes, for the text to be copied.
   useFormStore((state) => state);
+  // The person can be anywhere in a long form when the stage is removed.
+  useEffect(() => {
+    notice.current?.scrollIntoView({ block: 'center' });
+  }, []);
   if (draft === undefined) return null;
 
   const { stage, codebook, interfaceText } = draft.getSnapshot();
@@ -70,10 +75,10 @@ export default function RemovedStage() {
 
   return (
     <Alert
+      ref={notice}
       variant="warning"
       role="alert"
       aria-labelledby={titleId}
-      className="mb-6"
     >
       <AlertTitle id={titleId}>{intl.formatMessage(messages.title)}</AlertTitle>
       <AlertDescription>

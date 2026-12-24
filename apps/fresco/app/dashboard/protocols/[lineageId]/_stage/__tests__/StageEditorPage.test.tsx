@@ -597,6 +597,7 @@ describe('a stage that another person removes', () => {
       name: 'Another person removed this stage',
     });
     expect(await nameField()).toHaveValue('Welcome back');
+    expect(screen.queryByText(/is editing this stage/)).not.toBeInTheDocument();
     fireEvent.click(
       within(notice).getByRole('button', { name: 'Copy the stage' }),
     );

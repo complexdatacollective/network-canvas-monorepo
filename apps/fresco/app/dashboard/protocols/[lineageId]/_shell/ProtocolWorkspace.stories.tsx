@@ -1,6 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { useState } from 'react';
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { useEffect, useState } from 'react';
+import {
+  expect,
+  fn,
+  mocked,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from 'storybook/test';
 
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import {
@@ -14,11 +22,12 @@ import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClien
 import type {
   Issue,
   LeaseView,
+  SaveState,
   SourceId,
 } from '~/lib/protocol-editing/viewModels';
 
 import TopBar from '../../../_components/navigation/TopBar';
-import StageEditorPage from '../_stage/StageEditorPage';
+import StageEditorPage, { type StageAddress } from '../_stage/StageEditorPage';
 import { ana, studySummary } from './__tests__/summaries';
 import ProtocolMain from './ProtocolMain';
 import ProtocolWorkspace from './ProtocolWorkspace';
@@ -28,9 +37,12 @@ type ExampleProps = Readonly<{
   name: string;
   protocol: CurrentProtocol;
   lease?: LeaseView;
+  saves?: SaveState;
   issues: readonly Issue[];
   /** The stage that is open, or null for the page with all stages. */
-  stageId: string | null;
+  address: StageAddress | null;
+  /** Is given the client, so that a story can change what the server reports. */
+  onClient: (client: ReturnType<typeof createFakeClient>) => void;
 }>;
 
 const Example = ({
@@ -38,10 +50,13 @@ const Example = ({
   name,
   protocol,
   lease,
+  saves,
   issues,
-  stageId,
+  address,
+  onClient,
 }: ExampleProps) => {
-  const [client] = useState(() => createFakeClient({ protocol, lease }));
+  const [client] = useState(() => createFakeClient({ protocol, lease, saves }));
+  useEffect(() => onClient(client), [client, onClient]);
   return (
     <LeaveGuardProvider>
       <div
@@ -57,12 +72,12 @@ const Example = ({
           onPublish={() => undefined}
           onEditFromVersion={() => undefined}
         >
-          {stageId === null ? (
+          {address === null ? (
             <ProtocolMain>
               <Heading level="h1">Stages</Heading>
             </ProtocolMain>
           ) : (
-            <StageEditorPage address={{ stageId }} />
+            <StageEditorPage address={address} />
           )}
         </ProtocolWorkspace>
       </div>
@@ -135,7 +150,8 @@ const meta = {
     name: studySummary.name,
     protocol,
     issues,
-    stageId: null,
+    address: null,
+    onClient: fn(),
   },
   parameters: {
     layout: 'fullscreen',
@@ -176,6 +192,13 @@ const nameField = (canvasElement: HTMLElement) =>
     { name: 'Stage name' },
     { timeout: 15_000 },
   );
+
+/** The sections that are marked in the outline of a stage, and how. */
+const marked = (outline: HTMLElement) =>
+  within(outline)
+    .getAllByRole('button')
+    .filter((entry) => entry.hasAttribute('aria-current'))
+    .map((entry) => [entry, entry.getAttribute('aria-current')]);
 
 export const Draft: Story = {
   play: async ({ canvasElement }) => {
@@ -234,7 +257,7 @@ export const LongNames: Story = {
 };
 
 export const StageOpen: Story = {
-  args: { stageId: sociogram },
+  args: { address: { stageId: sociogram } },
   parameters: at(`draft/stages/${encodeURIComponent(sociogram)}`),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -251,6 +274,11 @@ export const StageOpen: Story = {
     await expect(outline.getBoundingClientRect().top).toBeLessThan(500);
 
     // A section is brought clear of the bar and of the toolbars.
+    await waitFor(() =>
+      expect(marked(outline)).toEqual([
+        [within(outline).getAllByRole('button')[0], 'location'],
+      ]),
+    );
     const last = within(outline).getAllByRole('button').at(-1);
     if (last === undefined) throw new Error('The stage has no sections');
     await userEvent.click(last);
@@ -267,11 +295,12 @@ export const StageOpen: Story = {
         .getBoundingClientRect();
       return expect(focused?.top).toBeGreaterThanOrEqual(bar.bottom);
     });
+    await waitFor(() => expect(marked(outline)).toEqual([[last, 'location']]));
   },
 };
 
 export const StageOpenForAFollower: Story = {
-  args: { stageId: sociogram, lease: following },
+  args: { address: { stageId: sociogram }, lease: following },
   parameters: at(`draft/stages/${encodeURIComponent(sociogram)}`),
   play: async ({ canvasElement }) => {
     await nameField(canvasElement);
@@ -285,7 +314,7 @@ export const StageOpenForAFollower: Story = {
 
 /** The list of stages scrolls to the open one, and the foot stays in view. */
 export const SixtyStages: Story = {
-  args: { protocol: sixtyStages(), stageId: lastStage },
+  args: { protocol: sixtyStages(), address: { stageId: lastStage } },
   parameters: at(`draft/stages/${encodeURIComponent(lastStage)}`),
   globals: { viewport: { value: 'short' } },
   play: async ({ canvasElement }) => {
@@ -338,7 +367,7 @@ export const Phone: Story = {
 };
 
 export const StageOpenOnAPhone: Story = {
-  args: { stageId: sociogram, name: longName },
+  args: { address: { stageId: sociogram }, name: longName },
   parameters: at(`draft/stages/${encodeURIComponent(sociogram)}`),
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
@@ -357,6 +386,166 @@ export const StageOpenOnAPhone: Story = {
       expect(finish.getBoundingClientRect().right).toBeLessThanOrEqual(
         window.innerWidth,
       ),
+    );
+  },
+};
+
+export const NewStage: Story = {
+  args: { address: { type: '', at: 2 } },
+  parameters: at('draft/stages/new'),
+  play: async () => {
+    const chooser = await screen.findByRole(
+      'dialog',
+      { name: 'Select an Interface Type' },
+      { timeout: 15_000 },
+    );
+    await expect(
+      await within(chooser).findByRole('button', { name: /^Sociogram/ }),
+    ).toBeVisible();
+  },
+};
+
+export const NewStageOnAPhone: Story = {
+  ...NewStage,
+  globals: { viewport: { value: 'phone' } },
+};
+
+const openWalkthrough = async (canvasElement: HTMLElement) => {
+  await nameField(canvasElement);
+  const canvas = within(canvasElement);
+  await userEvent.click(
+    await canvas.findByRole('button', { name: 'Walkthrough' }),
+  );
+  const guide = await screen.findByRole('region', {
+    name: 'What a sociogram is',
+  });
+  const outline = canvas.getByRole('navigation', { name: 'Stage sections' });
+  for (
+    let step = 0;
+    step < 10 && marked(outline)[0]?.[1] !== 'step';
+    step += 1
+  ) {
+    await userEvent.click(within(guide).getByRole('button', { name: 'Next' }));
+  }
+  await expect(marked(outline).map(([, how]) => how)).toEqual(['step']);
+  return guide;
+};
+
+/** The guide is beside the form, and marks the section that it is about. */
+export const WalkthroughOpen: Story = {
+  args: { address: { stageId: sociogram } },
+  parameters: at(`draft/stages/${encodeURIComponent(sociogram)}`),
+  play: async ({ canvasElement }) => {
+    const guide = await openWalkthrough(canvasElement);
+    const bar = within(canvasElement).getByRole('navigation', {
+      name: 'Fresco',
+    });
+    await waitFor(async () => {
+      const box = guide.getBoundingClientRect();
+      await expect(box.height).toBeGreaterThan(200);
+      await expect(box.top).toBeGreaterThanOrEqual(
+        bar.getBoundingClientRect().bottom,
+      );
+      await expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+      await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    });
+  },
+};
+
+export const WalkthroughOnAPhone: Story = {
+  args: { address: { stageId: sociogram } },
+  parameters: at(`draft/stages/${encodeURIComponent(sociogram)}`),
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const guide = await openWalkthrough(canvasElement);
+    const { scrollWidth, clientWidth } = document.documentElement;
+    await expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+    await waitFor(async () => {
+      const box = guide.getBoundingClientRect();
+      await expect(box.height).toBeGreaterThan(200);
+      await expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+    });
+  },
+};
+
+/** Another person took over and removed the stage that this person changed. */
+export const RemovedStage: Story = {
+  args: { address: { stageId: sociogram }, onClient: fn() },
+  parameters: at(`draft/stages/${encodeURIComponent(sociogram)}`),
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = await nameField(canvasElement);
+    await userEvent.type(name, ' of the village');
+    const kept = await canvas.findByDisplayValue(/ of the village$/);
+    canvas
+      .getByRole('heading', { name: 'Interviewer guidance' })
+      .scrollIntoView();
+    const client: ReturnType<typeof createFakeClient> | undefined = mocked(
+      args.onClient,
+    ).mock.lastCall?.[0];
+    if (client === undefined) throw new Error('There is no client');
+    client.setLease(following);
+    const current = client.host('draft').protocol.getSnapshot().protocol;
+    client.setDraft({
+      ...current,
+      stages: current.stages.filter(({ id }) => id !== sociogram),
+    });
+    const notice = await canvas.findByRole('alert', {
+      name: 'Another person removed this stage',
+    });
+    await waitFor(async () => {
+      const { top, bottom } = notice.getBoundingClientRect();
+      await expect(top).toBeGreaterThan(0);
+      await expect(bottom).toBeLessThanOrEqual(window.innerHeight);
+    });
+    await expect(kept).toBeVisible();
+    await expect(
+      within(notice).getByRole('button', { name: 'Download the stage' }),
+    ).toBeEnabled();
+  },
+};
+
+export const RemovedStageOnAPhone: Story = {
+  ...RemovedStage,
+  args: { ...RemovedStage.args, onClient: fn() },
+  globals: { viewport: { value: 'phone' } },
+};
+
+/** The state of the draft is visible although the menu is closed. */
+export const NotSavedOnAPhone: Story = {
+  args: { name: longName, saves: { failed: true, retry: () => undefined } },
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const alert = await within(canvasElement).findByRole(
+      'alert',
+      {},
+      { timeout: 10_000 },
+    );
+    await expect(alert).toBeVisible();
+    await expect(alert).toHaveTextContent('Not saved');
+    await expect(
+      within(canvasElement).getByRole('button', { name: 'Try again' }),
+    ).toBeVisible();
+    const { scrollWidth, clientWidth } = document.documentElement;
+    await expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+  },
+};
+
+export const FollowerOnAPhone: Story = {
+  args: { lease: following },
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole(
+      'button',
+      { name: /^Open the menu/ },
+      { timeout: 10_000 },
+    );
+    // The menu itself is not displayed.
+    await waitFor(() =>
+      expect(
+        canvas.getAllByRole('status').map(({ textContent }) => textContent),
+      ).toContainEqual(expect.stringMatching(/Ana Ruiz Ortega.? is editing/)),
     );
   },
 };

@@ -1,5 +1,6 @@
+import { MotionGlobalConfig } from 'motion/react';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { frescoLocales } from '~/i18n/locales';
@@ -45,6 +46,15 @@ const serverMarkupFor = (preference: boolean | null) => {
 };
 
 describe('dashboard top bar server markup', () => {
+  // While the tests skip animations, the logo does not read the preference.
+  const { skipAnimations } = MotionGlobalConfig;
+  beforeAll(() => {
+    MotionGlobalConfig.skipAnimations = false;
+  });
+  afterAll(() => {
+    MotionGlobalConfig.skipAnimations = skipAnimations;
+  });
+
   it('does not depend on the reduced-motion preference', () => {
     const server = serverMarkupFor(null);
 

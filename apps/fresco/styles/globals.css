@@ -21,6 +21,14 @@
   :root {
     /* The dashboard's top bar, with the space above and below it. */
     --top-bar-height: --spacing(16);
+    /* What the bars cover of a page of a protocol. It is declared here because
+       the walkthrough of a stage is drawn outside the page. */
+    --protocol-covered-top: calc(var(--top-bar-height) + 4rem);
+    --protocol-covered-bottom: 5rem;
+
+    @variant tablet-landscape {
+      --protocol-covered-top: var(--top-bar-height);
+    }
   }
 }
 

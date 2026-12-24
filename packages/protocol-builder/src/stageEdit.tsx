@@ -199,6 +199,8 @@ function useFormId(requested: string | undefined): string {
   return requested ?? `protocol-builder-${generated}`;
 }
 
+const STAGE_IS_GONE: ReadOnlyReason = { kind: 'unavailable' };
+
 /**
  * A stage the protocol already holds.
  *
@@ -223,7 +225,7 @@ function EditingStage({
   const staged = useStagedResources();
   const resourceClient = useResourceClient();
   const localization = useProtocolLocalization();
-  const { submit, holder, reason: readOnlyReason } = section;
+  const { submit } = section;
 
   // Another person can remove a stage that is open. The form can then contain
   // work that is nowhere else, so a stage that was once open stays on screen,
@@ -242,6 +244,8 @@ function EditingStage({
     lastOpen !== undefined &&
     (section.document === undefined || section.access === 'unavailable');
   const access = isLost ? 'readOnly' : section.access;
+  const holder = isLost ? undefined : section.holder;
+  const readOnlyReason = isLost ? STAGE_IS_GONE : section.reason;
   const opened = useMemo(
     () => (shown === undefined ? undefined : stageDraftFromDocument(shown)),
     [shown],
