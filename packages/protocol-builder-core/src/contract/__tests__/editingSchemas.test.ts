@@ -117,6 +117,7 @@ const refusals: readonly OperationRefusal[] = [
   { kind: 'resourceNotFound', resourceId: 'a' },
   { kind: 'resourceTypeMismatch', expected: 'image', found: 'audio' },
   { kind: 'invalidDetails', field: 'name' },
+  { kind: 'invalidStageLabel' },
   { kind: 'stale' },
 ];
 

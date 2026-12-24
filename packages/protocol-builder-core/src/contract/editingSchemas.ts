@@ -186,6 +186,7 @@ export const OperationRefusalSchema = Schema.Union([
     kind: Schema.Literal('invalidDetails'),
     field: Schema.Literals(['name', 'description']),
   }),
+  Schema.Struct({ kind: Schema.Literal('invalidStageLabel') }),
   Schema.Struct({ kind: Schema.Literal('stale') }),
 ]);
 
@@ -204,7 +205,11 @@ export const ApplyInputSchema = Schema.Struct({
   operation: Schema.Union([ProtocolOperationSchema, CommitResourcesSchema]),
 });
 
-/** `changedSections` is empty when the operation changed nothing. */
+/**
+ * `revision` names the state of the protocol after the operation, and its
+ * `sequence` is a base for `replaceProtocol`. `changedSections` is empty when
+ * the operation changed nothing.
+ */
 export const ApplyResultSchema = Schema.Struct({
   revision: RevisionSchema,
   changedSections: Schema.Array(SectionIdSchema),

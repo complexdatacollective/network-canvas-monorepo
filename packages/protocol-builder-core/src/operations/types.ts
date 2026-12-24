@@ -63,6 +63,7 @@ export type OperationRefusal =
   | Readonly<{ kind: 'resourceNotFound'; resourceId: string }>
   | Readonly<{ kind: 'resourceTypeMismatch'; expected: string; found: string }>
   | Readonly<{ kind: 'invalidDetails'; field: 'name' | 'description' }>
+  | Readonly<{ kind: 'invalidStageLabel' }>
   | Readonly<{ kind: 'stale' }>;
 
 export type OperationResult =

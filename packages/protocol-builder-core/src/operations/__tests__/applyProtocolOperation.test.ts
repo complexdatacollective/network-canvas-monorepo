@@ -6,6 +6,7 @@ import {
   CurrentProtocolSchema,
   collectAssetReferences,
   collectProtocolObjectIds,
+  STAGE_LABEL_MAX_LENGTH,
 } from '@codaco/protocol-validation';
 
 import { developmentProtocol } from '../../__tests__/developmentProtocol.ts';
@@ -407,6 +408,23 @@ describe('duplicateStage', () => {
       changed(duplicate(information.id)),
     );
   });
+
+  it.each(['', '   ', 'Two\nlines', 'x'.repeat(STAGE_LABEL_MAX_LENGTH + 1)])(
+    'refuses a name that a stage cannot have: %j',
+    (label) => {
+      expect(
+        apply({
+          type: 'duplicateStage',
+          stageId: information.id,
+          newStageId: COPY_ID,
+          label,
+        }),
+      ).toEqual({
+        status: 'refused',
+        refusal: { kind: 'invalidStageLabel' },
+      });
+    },
+  );
 
   it('changes nothing when the copy is already there', () => {
     const next = changed(duplicate(information.id));

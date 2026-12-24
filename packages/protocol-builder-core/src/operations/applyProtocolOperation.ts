@@ -7,6 +7,7 @@ import {
   freshenProtocolFragmentIds,
   isBlankText,
   ProtocolObjectIdSchema,
+  stageSchema,
 } from '@codaco/protocol-validation';
 import { hasXmlIllegalCharacters } from '@codaco/shared-consts';
 
@@ -126,14 +127,16 @@ const duplicateStage = (
     undefined,
     () => idInCopy(String(created++)),
   );
-  return {
-    ...protocol,
-    stages: stages.toSpliced(index + 1, 0, {
-      ...fragment,
-      id: ProtocolObjectIdSchema.parse(newStageId),
-      label,
-    }),
+  const copy = {
+    ...fragment,
+    id: ProtocolObjectIdSchema.parse(newStageId),
+    label,
   };
+  // Only the name is checked: a stage that is not finished can be copied.
+  const { error } = stageSchema.safeParse(copy);
+  return error?.issues.some(({ path }) => path[0] === 'label')
+    ? refuse({ kind: 'invalidStageLabel' })
+    : { ...protocol, stages: stages.toSpliced(index + 1, 0, copy) };
 };
 
 const removeResource = (
