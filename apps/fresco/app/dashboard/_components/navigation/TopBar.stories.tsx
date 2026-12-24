@@ -186,6 +186,7 @@ export const Phone: Story = {
 };
 
 export const SkipLinks: Story = {
+  parameters: at('/dashboard/protocols/example/draft/stages'),
   decorators: [
     (Story) => (
       <>

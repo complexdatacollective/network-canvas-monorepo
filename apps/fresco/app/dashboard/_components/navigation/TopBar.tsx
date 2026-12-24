@@ -57,6 +57,9 @@ const currentClass =
   'bg-primary-contrast text-primary [--focus-color:var(--primary-contrast)]';
 const otherClass = 'hover:bg-primary-contrast/15';
 
+/** Every page of one protocol has the menu of the protocol. */
+const protocolPage = /^\/dashboard\/protocols\/[^/]+\/./u;
+
 type EndItemProps = Readonly<{
   /** What the item is called, for when there is no room to show it. */
   tip: string;
@@ -104,13 +107,11 @@ export default function TopBar() {
       <SkipLink targetId="main-content">
         {intl.formatMessage(messages.skipToContent)}
       </SkipLink>
-      {/* The router keeps pages that were left, hidden by an inline `display: none`. */}
-      <SkipLink
-        targetId="protocol-menu"
-        className="hidden [body:has(#protocol-menu:not([style*='display:_none']_*,[style*='display:_none']))_&]:block"
-      >
-        {intl.formatMessage(messages.skipToProtocolMenu)}
-      </SkipLink>
+      {protocolPage.test(pathname) && (
+        <SkipLink targetId="protocol-menu">
+          {intl.formatMessage(messages.skipToProtocolMenu)}
+        </SkipLink>
+      )}
       <nav
         aria-label={intl.formatMessage(messages.brand)}
         className="bg-primary text-primary-contrast flex h-12 items-center gap-4 rounded-full ps-4 pe-2 shadow-md"

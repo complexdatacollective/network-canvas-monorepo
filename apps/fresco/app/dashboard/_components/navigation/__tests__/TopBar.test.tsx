@@ -139,6 +139,17 @@ describe('TopBar', () => {
     expect(screen.getByRole('main')).toHaveFocus();
   });
 
+  it.each([
+    ['/dashboard/protocols/example/draft/stages', 1],
+    ['/dashboard/protocols', 0],
+    ['/dashboard', 0],
+  ])('has a link to the menu of a protocol at %s: %i', (page, count) => {
+    renderAt(page);
+    expect(
+      screen.queryAllByRole('link', { name: 'Skip to the protocol menu' }),
+    ).toHaveLength(count);
+  });
+
   it('skips to the content of the page that is shown, not of one that was left', () => {
     render(
       <>
