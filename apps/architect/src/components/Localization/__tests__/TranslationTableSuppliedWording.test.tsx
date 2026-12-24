@@ -2,7 +2,11 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { createProtocolObjectId } from '@codaco/protocol-validation';
+import { testId } from '@codaco/protocol-builder/testing/testId';
+import {
+  createProtocolObjectId,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { getProtocol } from '~/selectors/protocol';
@@ -88,6 +92,30 @@ describe('a text Network Canvas words, in the translation table', () => {
     expect(heldInterfaceText(store)).toEqual({
       navigation: { back: { en: 'Previous' } },
     });
+  });
+
+  it('names a dynamic attribute of the interview that the wording shows', () => {
+    const SIZE = testId('dynamic attribute/size');
+    const shown = dynamicValueNameFor({
+      kind: 'interviewDynamicAttribute',
+      id: SIZE,
+    });
+    renderTranslationTable({
+      ...study({ navigation: { back: { en: `Back {${shown}}` } } }),
+      codebook: {
+        interview: {
+          dynamicAttributes: {
+            [SIZE]: {
+              name: 'Network size',
+              type: 'number',
+              value: { number: 3 },
+            },
+          },
+        },
+      },
+    });
+
+    expect(backCell().closest('td')).toHaveTextContent(/^Back Network size/);
   });
 
   it("goes back to Network Canvas's wording when its cell is left empty, and stores nothing for it", async () => {

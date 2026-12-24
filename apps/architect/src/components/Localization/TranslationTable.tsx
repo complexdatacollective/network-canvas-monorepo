@@ -322,9 +322,7 @@ const describeGroups = (
     const details = describePlace(intl, protocol, group.place);
     const { heading } = details;
     const rows =
-      group.place.kind === 'codebook' ||
-      group.place.kind === 'ego' ||
-      group.place.kind === 'interview'
+      group.place.kind === 'codebook' || group.place.kind === 'ego'
         ? group.rows.toSorted((a, b) => codebookRowRank(a) - codebookRowRank(b))
         : group.rows;
     return {

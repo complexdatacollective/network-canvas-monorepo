@@ -40,7 +40,8 @@ export type CommitStagePayload = {
    * The codebook sections the stage's editor changed, each written whole (a
    * type, or the section of the participant or the interview, that the
    * codebook lacks is created, and the interview's is removed when it is left
-   * empty), in the same action so the stage and the codebook it relies on are one undo step.
+   * empty), in the same action so the stage and the codebook it relies on are
+   * one undo step.
    */
   codebook?: readonly CommittedCodebookSection[];
 };

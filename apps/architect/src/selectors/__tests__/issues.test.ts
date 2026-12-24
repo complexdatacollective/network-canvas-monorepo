@@ -152,11 +152,20 @@ describe('issues selectors', () => {
                 },
               },
             },
+            interview: {
+              dynamicAttributes: {
+                [testVariableId('interview dynamic attribute')]: {
+                  name: 'Study',
+                  type: 'number',
+                  value: { number: 3 },
+                },
+              },
+            },
           },
         }),
       );
 
-      expect(result.names).toEqual(['Unused variable', 'Spare']);
+      expect(result.names).toEqual(['Unused variable', 'Spare', 'Study']);
     });
   });
 

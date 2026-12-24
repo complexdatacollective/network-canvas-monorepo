@@ -57,7 +57,7 @@ type EntityProps = {
 
 /**
  * The Label of a node type, read as its editor shows it: each language's text,
- * with its inline logic as labelled versions and its values as pills.
+ * with the cases of its conditional text labelled and its values as pills.
  */
 const NodeLabel = ({
   type,

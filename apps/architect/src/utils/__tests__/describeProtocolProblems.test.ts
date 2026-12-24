@@ -185,6 +185,22 @@ describe('describeProtocolProblems', () => {
       message: 'This is a problem.',
     }));
 
+    // A message that names one by its id says its name.
+    expect(
+      describeProtocolProblems(
+        withInterview,
+        [
+          {
+            code: 'custom',
+            path: ['stages', 0, 'skipLogic'],
+            message: `A rule compares the dynamic attribute "${SIZE}".`,
+          },
+        ],
+        intl,
+        languageName,
+      )[0]?.problems.map(({ sentence }) => sentence),
+    ).toEqual(['A rule compares the dynamic attribute "Network size".']);
+
     expect(
       describeProtocolProblems(withInterview, problems, intl, languageName).map(
         ({ name, problems: described }) => ({

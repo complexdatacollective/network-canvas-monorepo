@@ -624,6 +624,9 @@ describe('TranslationTable', () => {
     await waitFor(() => expect(editor).toHaveFocus());
     expect(editor).toHaveTextContent(/^Close \S+$/);
     expect(editor).not.toHaveTextContent('/emo');
+    // Putting the emoji in focuses the editor again in the next frame, which
+    // would take the focus back from the row that Enter moves to.
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
 
     // With no list open, Enter moves to the next row.
     await user.keyboard('{Enter}');

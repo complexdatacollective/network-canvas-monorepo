@@ -399,6 +399,7 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
   const SHY = testVariableId('shy');
   const EGO_NICKNAME = testVariableId('ego nickname');
   const EGO_NAMED = testVariableId('ego named');
+  const EGO_LEFT = testVariableId('ego left');
   const IS_NAMED = testId('dynamic attribute/is named');
   const HAS_NICKNAME = testId('condition/has nickname');
   const INITIAL = testId('dynamic attribute/initial');
@@ -423,6 +424,13 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
             variables: {
               [EGO_NICKNAME]: { name: 'ego_nickname', type: 'text' },
               [EGO_NAMED]: { name: 'ego_named', type: 'text' },
+              [EGO_LEFT]: { name: 'ego_left', type: 'text' },
+            },
+            functions: {
+              [testId('function/unused')]: {
+                function: 'initials',
+                from: { value: egoAttribute(EGO_LEFT) },
+              },
             },
             dynamicAttributes: {
               [GREETING]: {
@@ -553,6 +561,12 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
   it('names the participant’s dynamic attribute', () => {
     expect(usageOf({ entity: 'ego' }, EGO_NICKNAME)).toEqual([
       'Used in the participant’s dynamic attribute “greeting”',
+    ]);
+  });
+
+  it('says that the attribute is used elsewhere, for a function that nothing uses', () => {
+    expect(usageOf({ entity: 'ego' }, EGO_LEFT)).toEqual([
+      'Used elsewhere in this protocol',
     ]);
   });
 

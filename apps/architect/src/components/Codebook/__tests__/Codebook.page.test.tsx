@@ -8,7 +8,10 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { testId } from '@codaco/protocol-builder/testing/testId';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  type CurrentProtocol,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
 import { getCodebook } from '~/selectors/protocol';
 import { interviewCategoricalAttribute } from '~/templates/__tests__/categoricalDynamicAttribute';
 import {
@@ -141,6 +144,33 @@ describe('dynamic attributes', () => {
     expect(entry(/^person/)).toHaveTextContent('24');
   });
 
+  it('say that the value is not complete while a part of it is missing', () => {
+    renderCodebook({
+      prepare: ({ codebook }) => {
+        codebook.interview = {
+          dynamicAttributes: {
+            [AGE_GROUP]: {
+              name: 'Age group',
+              type: 'number',
+              value: {
+                value: dynamicValueNameFor({
+                  kind: 'function',
+                  id: testId('function/gone'),
+                }),
+              },
+            },
+          },
+        };
+      },
+    });
+
+    expect(
+      within(rowOf('Edit dynamic attribute Age group')).getByText(
+        'The value is not complete',
+      ),
+    ).toHaveAttribute('lang', 'en');
+  });
+
   it('are found by the search', async () => {
     const { user } = renderCodebook({ prepare: withDynamicAttributes });
 
@@ -195,10 +225,44 @@ describe('the interview', () => {
 
     await user.type(search(), 'child');
 
-    expect(rowOf('Edit dynamic attribute Age group')).toHaveTextContent(
-      'Child',
-    );
+    // The row says which option, because its name does not.
+    expect(
+      screen.getByRole('button', { name: 'Edit dynamic attribute Age group' }),
+    ).toHaveAccessibleDescription('Option: Child');
     expect(querySection('Layouts')).not.toBeInTheDocument();
+  });
+
+  it('is named by what its dynamic attributes count', async () => {
+    const { user } = renderCodebook({ prepare: withInterviewAttribute });
+
+    await user.click(
+      within(sectionNamed('person')).getByRole('button', { name: /^used in/ }),
+    );
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Used in' }),
+    ).toHaveTextContent(
+      'Used in the interview’s dynamic attribute “Age group”',
+    );
+  });
+
+  it('says that the built-in wording shows a dynamic attribute', () => {
+    renderCodebook({
+      prepare: (protocol) => {
+        withInterviewAttribute(protocol);
+        const shown = dynamicValueNameFor({
+          kind: 'interviewDynamicAttribute',
+          id: AGE_GROUP,
+        });
+        protocol.interfaceText = {
+          navigation: { back: { en: `Back {${shown}}` } },
+        };
+      },
+    });
+
+    expect(rowOf('Edit dynamic attribute Age group')).toHaveTextContent(
+      'Used in the interview wording',
+    );
   });
 });
 
@@ -527,6 +591,21 @@ describe('the search and the unused filter', () => {
     expect(
       screen.queryByRole('button', { name: 'Edit attribute contactFreq' }),
     ).not.toBeInTheDocument();
+    // Every node shows its label, so it is never unused.
+    expect(
+      screen.queryByRole('button', { name: 'Edit the label of person' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keep the label of a type that matches while one of its attributes is open', async () => {
+    const { user } = renderCodebook();
+    await user.type(search(), 'person');
+    await user.click(
+      screen.getByRole('button', { name: 'Edit attribute contactFreq' }),
+    );
+
+    expect(nameField()).toBeInTheDocument();
+    expect(rowOf('Edit the label of person')).toBeInTheDocument();
   });
 
   it('are as they were when the page is opened again', async () => {

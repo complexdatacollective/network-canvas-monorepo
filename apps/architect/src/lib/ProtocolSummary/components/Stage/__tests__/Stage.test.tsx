@@ -213,6 +213,60 @@ describe('Protocol Summary stage', () => {
   });
 });
 
+describe('Protocol Summary rules that compare the result of a function', () => {
+  it.each(['skipLogic', 'filter'] as const)(
+    'names the function in %s',
+    (setting) => {
+      const COUNT = testId('function/count');
+      const filter = {
+        rules: [
+          {
+            type: 'function' as const,
+            id: testId('rule/count'),
+            options: {
+              function: COUNT,
+              operator: 'GREATER_THAN' as const,
+              value: 2,
+            },
+          },
+        ],
+      };
+      const withPeople: CurrentProtocol = {
+        ...protocol,
+        codebook: { node: { [PERSON]: nodeTypeFixture({ name: 'Person' }) } },
+      };
+      render(
+        <SummaryContext.Provider
+          value={{
+            protocol: withPeople,
+            protocolName: withPeople.name,
+            index: [],
+          }}
+        >
+          <Stage
+            id="stage"
+            label="A stage"
+            stageNumber={1}
+            type="Sociogram"
+            configuration={{
+              functions: {
+                [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+              },
+              ...(setting === 'skipLogic'
+                ? { skipLogic: { action: 'SKIP', filter } }
+                : { filter }),
+            }}
+          />
+        </SummaryContext.Provider>,
+      );
+
+      expect(
+        screen.getByText(/Number of nodes/).closest('tr'),
+      ).toHaveTextContent(/Number of nodes.*Person.*greater than.*2/i);
+    },
+  );
+});
+
 describe('Protocol Summary edge labels participants see', () => {
   const withEdgeType = {
     ...protocol,

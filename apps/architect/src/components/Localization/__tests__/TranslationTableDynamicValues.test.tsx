@@ -655,7 +655,8 @@ const groupOf = (id: string, name: string) =>
  * attribute whose option has wording; a Place node type that has the
  * starting Label; and a Knows edge type, the participant and the interview,
  * each with a dynamic attribute. The dynamic attributes are Categorical, with
- * two options each. A Number one of the interview has no text to translate. Each codebook entry is written with its attributes before its Label.
+ * two options each. A Number one of the interview has no text to translate.
+ * Each codebook entry is written with its attributes before its Label.
  */
 const protocolWithDynamicAttributes = (() => {
   const base = dynamicValuesProtocol({ en: WELCOME });

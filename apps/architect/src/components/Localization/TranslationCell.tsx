@@ -1222,17 +1222,17 @@ const conditionSubjectOf = (stage: Stage): ConditionSubject => {
  * attributes, and the conditions and uses of functions that its stage
  * declares, as the table holds them. A node type's Label shows what is known
  * of its own node instead, and the conditions and functions that the type
- * declares. A cell writes the
- * conditions as the stage editor does: its logic blocks can test new rules
- * (see `useDefinitionsInTable`). `locale` is the language of the cell whose
- * editor writes them, which keeps the change as one of its own, unsaved
- * until the table is saved, and a step of the editor's undo history (see
- * `useCellLogicHistory`); without it they are only read.
+ * declares. A cell writes the conditions as the stage editor does: its
+ * conditional sections can test new rules (see `useDefinitionsInTable`).
+ * `locale` is the language of the cell whose editor writes them, which keeps
+ * the change as one of its own, unsaved until the table is saved, and a step
+ * of the editor's undo history (see `useCellLogicHistory`); without it they
+ * are only read.
  *
  * Built-in wording can also show its contextual attributes (`contextual`),
  * some of which it must show. Interface text belongs to no stage: it shows
- * only those, the interview attributes and the interview's dynamic attributes, and
- * has no owner.
+ * only those, the interview attributes and the interview's dynamic attributes,
+ * and has no owner.
  */
 const useDynamicSite = (
   path: TranslationRow['path'],
@@ -1330,8 +1330,7 @@ const useDynamicSite = (
 
 /**
  * The owner of the text of a cell, for its editor (`EditorOwnerContext`): the
- * stage, or the node type whose Label the text is, with the
- * conditions and uses of functions as the table holds them, and how the
+ * stage, or the node type whose Label the text is, with the conditions and uses of functions as the table holds them, and how the
  * cell writes them (see `useDefinitionsInTable`), each write a step of the
  * cell's undo history (`history`, see `useCellLogicHistory`). Where they are
  * only read (the editor in a pill's popover), it has no `writeDefinitions`,

@@ -956,7 +956,7 @@ describe('resolveFixPlace', () => {
     ).toMatchObject({ kind: 'stages' });
   });
 
-  it('sends a fix to one type, or to the ego, to that part of the codebook', () => {
+  it('sends a fix to one type, to the ego or to the interview to that part of the codebook', () => {
     expect(
       placeOf(op('set', `/codebook/node/${PERSON}/name`, 'Friend')),
     ).toMatchObject({ kind: 'codebook', entity: 'node', typeId: PERSON });
@@ -967,6 +967,11 @@ describe('resolveFixPlace', () => {
         }),
       ),
     ).toMatchObject({ kind: 'codebook', entity: 'ego', typeId: null });
+    expect(
+      placeOf(
+        op('set', `/codebook/interview/dynamicAttributes/size/name`, 'Size'),
+      ),
+    ).toMatchObject({ kind: 'codebook', entity: 'interview', typeId: null });
   });
 
   it('leaves advice with no edits where the problem is', () => {
