@@ -1,7 +1,8 @@
 import { Map as MapIcon, UserRound } from 'lucide-react';
 
-import type { CodebookSection } from './codebookSections';
-import { StoredEntityIcon } from './StoredEntityIcon';
+import NodeShapeSvgs from '../codebook/NodeShapeSvgs.tsx';
+import EntityIcon from '../display/EntityIcon.tsx';
+import type { CodebookSection } from './codebookSections.ts';
 
 /** What a section is drawn as in the list of sections and in its header. */
 export const SectionIcon = ({
@@ -19,13 +20,22 @@ export const SectionIcon = ({
       // The smallest icon is drawn larger than a line of text. `flex`, because a
       // line of text around the icon would be taller than it, and put it low.
       <span className="flex shrink-0 scale-70">
-        <StoredEntityIcon
-          entity={section.subject.entity}
-          color={section.color}
-          shape={section.shape}
-          customShapes={section.customShapes}
-          size="tiny"
-        />
+        <NodeShapeSvgs
+          assets={Object.values(section.customShapes ?? {}).map(
+            ({ asset }) => asset,
+          )}
+        >
+          {(shapeSvgs) => (
+            <EntityIcon
+              entity={section.subject.entity}
+              color={section.color}
+              shape={section.shape}
+              customShapes={section.customShapes}
+              shapeSvgs={shapeSvgs}
+              size="tiny"
+            />
+          )}
+        </NodeShapeSvgs>
       </span>
     )}
   </span>

@@ -6,9 +6,9 @@ import { TableCell, TableRow } from '@codaco/fresco-ui/Table';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
-import type { CodebookSection } from './codebookSections';
-import { sectionControlId, sectionElementId } from './sectionElements';
-import { SectionIcon } from './SectionIcon';
+import type { CodebookSection } from './codebookSections.ts';
+import { sectionControlId, sectionElementId } from './sectionElements.ts';
+import { SectionIcon } from './SectionIcon.tsx';
 
 type SectionHeaderProps = Readonly<{
   section: CodebookSection;
@@ -80,7 +80,7 @@ const SectionHeader = ({
           pinned &&
             // Not in a window too short to leave room for rows under it, or so
             // narrow that the name line takes several lines.
-            '[@media(min-height:38rem)_and_(min-width:40rem)]:sticky [@media(min-height:38rem)_and_(min-width:40rem)]:top-[calc(var(--architect-nav-height)+var(--codebook-headings-height)-1px)] [@media(min-height:38rem)_and_(min-width:40rem)]:z-2 [@media(min-height:38rem)_and_(min-width:40rem)]:[&_*]:scroll-mt-0!',
+            '[@media(min-height:38rem)_and_(min-width:40rem)]:sticky [@media(min-height:38rem)_and_(min-width:40rem)]:top-[calc(var(--protocol-builder-covered-top,0px)+var(--codebook-headings-height)-1px)] [@media(min-height:38rem)_and_(min-width:40rem)]:z-2 [@media(min-height:38rem)_and_(min-width:40rem)]:[&_*]:scroll-mt-0!',
         )}
       >
         <Surface

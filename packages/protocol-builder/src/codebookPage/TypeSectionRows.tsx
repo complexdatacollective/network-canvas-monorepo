@@ -6,123 +6,123 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import { TableBody, TableCell, TableRow } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import type { CodebookVariableInlineEditorHandle } from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
-import { edgeTypeConnectionsInWords } from '@codaco/protocol-builder/display/edgeTypeConnections';
-import { useAppSelector } from '~/ducks/hooks';
-import { getCodebook } from '~/selectors/protocol';
 
-import { AttributeRow, DynamicAttributeRow } from './AttributeRows';
+import type { CodebookVariableInlineEditorHandle } from '../codebook/components/CodebookVariableInlineEditor.tsx';
+import { edgeTypeConnectionsInWords } from '../display/edgeTypeConnections.tsx';
+import { useEditorProtocol } from '../host/EditorHostProvider.tsx';
+import { useReadOnlyReasonId } from '../host/ReadOnlyReason.tsx';
+import { AttributeRow, DynamicAttributeRow } from './AttributeRows.tsx';
 import {
   type AttributeRow as AttributeRowData,
   stagesAmong,
   type TypeSection,
-} from './codebookSections';
+} from './codebookSections.ts';
 import {
   rowControlId,
   sectionControlId,
   sectionElementId,
-} from './sectionElements';
-import SectionHeader from './SectionHeader';
-import SectionIconButton from './SectionIconButton';
-import { UsageLinks } from './UsageLinks';
-import { UsagePopover } from './UsagePopover';
-import type { CodebookColumn } from './useCodebookColumns';
-import { deletionMessages } from './useCodebookDeletion';
+} from './sectionElements.ts';
+import SectionHeader from './SectionHeader.tsx';
+import SectionIconButton from './SectionIconButton.tsx';
+import { UsageLinks } from './UsageLinks.tsx';
+import { UsagePopover } from './UsagePopover.tsx';
+import type { CodebookColumn } from './useCodebookColumns.ts';
+import { deletionMessages } from './useCodebookDeletion.tsx';
 
 const messages = defineMessages({
   participant: {
-    id: 'architect.codebook.section.participant',
+    id: 'protocolBuilder.codebook.section.participant',
     defaultMessage: 'Participant',
     description:
-      'Says what the section “Ego” on the Codebook page of Architect is about: the participant, who is the person being interviewed. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
+      'Says what the section “Ego” on the Codebook page is about: the participant, who is the person being interviewed. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
   },
   nodeType: {
-    id: 'architect.codebook.section.nodeType',
+    id: 'protocolBuilder.codebook.section.nodeType',
     defaultMessage: 'Node type',
     description:
-      'Says that a section on the Codebook page of Architect is about a node type. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
+      'Says that a section on the Codebook page is about a node type. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
   },
   edgeType: {
-    id: 'architect.codebook.section.edgeType',
+    id: 'protocolBuilder.codebook.section.edgeType',
     defaultMessage: 'Edge type',
     description:
-      'Says that a section on the Codebook page of Architect is about an edge type. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
+      'Says that a section on the Codebook page is about an edge type. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
   },
   attributes: {
-    id: 'architect.codebook.section.attributes',
+    id: 'protocolBuilder.codebook.section.attributes',
     defaultMessage: '{count, plural, one {# attribute} other {# attributes}}',
     description:
-      'How many attributes the participant, a node type or an edge type has, on the Codebook page of Architect. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
+      'How many attributes the participant, a node type or an edge type has, on the Codebook page. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
   },
   attributesWithDynamic: {
-    id: 'architect.codebook.section.attributesWithDynamic',
+    id: 'protocolBuilder.codebook.section.attributesWithDynamic',
     defaultMessage:
       '{count, plural, one {# attribute} other {# attributes}} ({dynamic, number} dynamic)',
     description:
-      'How many attributes the participant, a node type or an edge type has, on the Codebook page of Architect. count is the number of all attributes; dynamic is how many of them are dynamic attributes, which the codebook makes from other attributes. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
+      'How many attributes the participant, a node type or an edge type has, on the Codebook page. count is the number of all attributes; dynamic is how many of them are dynamic attributes, which the codebook makes from other attributes. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
   },
   usedInStages: {
-    id: 'architect.codebook.section.usedInStages',
+    id: 'protocolBuilder.codebook.section.usedInStages',
     defaultMessage:
       '{count, plural, one {used in # stage} other {used in # stages}}',
     description:
-      'How many stages use the participant’s attributes, a node type, an edge type or a layout, on the Codebook page of Architect. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
+      'How many stages use the participant’s attributes, a node type, an edge type or a layout, on the Codebook page. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
   },
   usedInCodebook: {
-    id: 'architect.codebook.section.usedInCodebook',
+    id: 'protocolBuilder.codebook.section.usedInCodebook',
     defaultMessage: 'used in the codebook only',
     description:
-      'Says that no stage uses a node type or an edge type but that another part of the codebook does, such as the allowed connections of an edge type, on the Codebook page of Architect. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
+      'Says that no stage uses a node type or an edge type but that another part of the codebook does, such as the allowed connections of an edge type, on the Codebook page. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
   },
   notUsed: {
-    id: 'architect.codebook.section.notUsed',
+    id: 'protocolBuilder.codebook.section.notUsed',
     defaultMessage: 'not used',
     description:
-      'Says that nothing in the protocol uses a node type, an edge type, a layout or the participant’s attributes, on the Codebook page of Architect. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
+      'Says that nothing in the protocol uses a node type, an edge type, a layout or the participant’s attributes, on the Codebook page. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
   },
   editType: {
-    id: 'architect.codebook.section.editType',
+    id: 'protocolBuilder.codebook.section.editType',
     defaultMessage: 'Edit type',
     description:
-      'Button on a node type or an edge type on the Codebook page of Architect that opens the window for changing the type: its name, color, shape and dynamic attributes. Edit is a verb. Read by the researcher who designs the protocol.',
+      'Button on a node type or an edge type on the Codebook page that opens the window for changing the type: its name, color, shape and dynamic attributes. Edit is a verb. Read by the researcher who designs the protocol.',
   },
   editDynamicAttributes: {
-    id: 'architect.codebook.egoType.editDynamicAttributes',
+    id: 'protocolBuilder.codebook.egoType.editDynamicAttributes',
     defaultMessage: 'Edit dynamic attributes',
     description:
       'Button in the Ego attributes section of the Codebook page that opens a window for creating, editing and deleting the participant’s dynamic attributes: values, such as a nickname, that the codebook defines for the participant and that can be shown in the text of any stage.',
   },
   addAttribute: {
-    id: 'architect.codebook.entityType.addAttribute',
+    id: 'protocolBuilder.codebook.entityType.addAttribute',
     defaultMessage: 'Add attribute',
     description:
       'Button on a node type or edge type section of the Codebook page that opens a window for adding a new variable (attribute) recorded for that type.',
   },
   noAttributes: {
-    id: 'architect.codebook.variables.noAttributes',
+    id: 'protocolBuilder.codebook.variables.noAttributes',
     defaultMessage: 'No attributes.',
     description:
       'Message shown in place of the rows of the codebook variables table when the node type, edge type or ego has no variables (attributes).',
   },
   noMatchingAttributes: {
-    id: 'architect.codebook.section.noMatchingAttributes',
+    id: 'protocolBuilder.codebook.section.noMatchingAttributes',
     defaultMessage: 'No attributes match the filters.',
     description:
-      'Message shown in place of the attributes of a type on the Codebook page of Architect, when the type itself matches the search or “Show unused only” and none of its attributes do. Read by the researcher who designs the protocol.',
+      'Message shown in place of the attributes of a type on the Codebook page, when the type itself matches the search or “Show unused only” and none of its attributes do. Read by the researcher who designs the protocol.',
   },
   removeFromStages: {
-    id: 'architect.codebook.section.removeFromStages',
+    id: 'protocolBuilder.codebook.section.removeFromStages',
     defaultMessage:
       'To delete this type, first remove it from the stages that use it.',
     description:
-      'Tooltip of the unavailable delete button of a node type or an edge type on the Codebook page of Architect, while only stages use it. Read by the researcher who designs the protocol.',
+      'Tooltip of the unavailable delete button of a node type or an edge type on the Codebook page, while only stages use it. Read by the researcher who designs the protocol.',
   },
   removeFromPlaces: {
-    id: 'architect.codebook.section.removeFromPlaces',
+    id: 'protocolBuilder.codebook.section.removeFromPlaces',
     defaultMessage:
       'To delete this type, first remove it from everything that uses it.',
     description:
-      'Tooltip of the unavailable delete button of a node type on the Codebook page of Architect, while something uses it that is not a stage, such as the allowed connections of an edge type. Read by the researcher who designs the protocol.',
+      'Tooltip of the unavailable delete button of a node type on the Codebook page, while something uses it that is not a stage, such as the allowed connections of an edge type. Read by the researcher who designs the protocol.',
   },
 });
 
@@ -179,13 +179,14 @@ const TypeSectionRows = ({
   onDeleteType,
 }: TypeSectionRowsProps) => {
   const intl = useAppIntl();
-  const codebook = useAppSelector(getCodebook);
+  const readOnlyReasonId = useReadOnlyReasonId();
+  const codebook = useEditorProtocol((protocol) => protocol.codebook);
   const { subject, attributes, dynamicAttributes, usage } = section;
   const isEgo = subject.entity === 'ego';
   const count = attributes.length + dynamicAttributes.length;
   const stageCount = stagesAmong(usage).length;
   const connections =
-    subject.entity === 'edge' && codebook
+    subject.entity === 'edge'
       ? edgeTypeConnectionsInWords(codebook, subject.type, intl)
       : undefined;
 
@@ -250,6 +251,7 @@ const TypeSectionRows = ({
               size="sm"
               icon={<Plus aria-hidden />}
               disabled={readOnly}
+              aria-describedby={readOnlyReasonId}
               onClick={onAddAttribute}
             >
               {intl.formatMessage(messages.addAttribute)}

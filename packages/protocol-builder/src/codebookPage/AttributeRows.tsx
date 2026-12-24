@@ -15,89 +15,90 @@ import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHea
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+
 import CodebookVariableInlineEditor, {
   type CodebookVariableInlineEditorHandle,
-} from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
-import type { EntityRef } from '@codaco/protocol-builder/display/codebookLinks';
-import type { UsageMeta } from '@codaco/protocol-builder/display/codebookUsage';
+} from '../codebook/components/CodebookVariableInlineEditor.tsx';
+import type { EntityRef } from '../display/codebookLinks.ts';
+import type { UsageMeta } from '../display/codebookUsage.ts';
 import {
   VariablePill,
   type VariablePillProps,
-} from '@codaco/protocol-builder/fields/VariablePill';
-import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
-
+} from '../fields/VariablePill.tsx';
+import { useReadOnlyReasonId } from '../host/ReadOnlyReason.tsx';
 import {
   type AttributeRow as AttributeRowData,
   type DynamicAttributeRow as DynamicAttributeRowData,
   stagesAmong,
-} from './codebookSections';
-import { UsageLinks } from './UsageLinks';
-import type { CodebookColumn } from './useCodebookColumns';
-import { deletionMessages } from './useCodebookDeletion';
+} from './codebookSections.ts';
+import { UsageLinks } from './UsageLinks.tsx';
+import type { CodebookColumn } from './useCodebookColumns.ts';
+import { deletionMessages } from './useCodebookDeletion.tsx';
+import { useOpenEditorReadOnly } from './useOpenEditorReadOnly.ts';
 
 const messages = defineMessages({
   noValidation: {
-    id: 'architect.codebook.attributeRow.noValidation',
+    id: 'protocolBuilder.codebook.attributeRow.noValidation',
     defaultMessage: 'None',
     description:
-      'Shown under the heading “Validation” on the Codebook page of Architect for an attribute that has no validation rules. Read by the researcher who designs the protocol.',
+      'Shown under the heading “Validation” on the Codebook page for an attribute that has no validation rules. Read by the researcher who designs the protocol.',
   },
   notUsed: {
-    id: 'architect.codebook.attributeRow.notUsed',
+    id: 'protocolBuilder.codebook.attributeRow.notUsed',
     defaultMessage: 'Not used',
     description:
-      'Warning badge under the heading “Used in” on the Codebook page of Architect for an attribute that nothing in the protocol uses. Read by the researcher who designs the protocol.',
+      'Warning badge under the heading “Used in” on the Codebook page for an attribute that nothing in the protocol uses. Read by the researcher who designs the protocol.',
   },
   usedInStages: {
-    id: 'architect.codebook.attributeRow.usedInStages',
+    id: 'protocolBuilder.codebook.attributeRow.usedInStages',
     defaultMessage: '{count, plural, one {# stage} other {# stages}}',
     description:
-      'Shown under the heading “Used in” on the Codebook page of Architect for an attribute that several stages use. count is the number of stages. Read by the researcher who designs the protocol.',
+      'Shown under the heading “Used in” on the Codebook page for an attribute that several stages use. count is the number of stages. Read by the researcher who designs the protocol.',
   },
   usedInPlaces: {
-    id: 'architect.codebook.attributeRow.usedInPlaces',
+    id: 'protocolBuilder.codebook.attributeRow.usedInPlaces',
     defaultMessage: '{count, plural, one {# place} other {# places}}',
     description:
-      'Shown under the heading “Used in” on the Codebook page of Architect for an attribute that is used in several places, some of which are not stages, such as the label of a node type. count is the number of places. Read by the researcher who designs the protocol.',
+      'Shown under the heading “Used in” on the Codebook page for an attribute that is used in several places, some of which are not stages, such as the label of a node type. count is the number of places. Read by the researcher who designs the protocol.',
   },
   matchedOptions: {
-    id: 'architect.codebook.attributeRow.matchedOptions',
+    id: 'protocolBuilder.codebook.attributeRow.matchedOptions',
     defaultMessage:
       '{count, plural, one {Option: {options}} other {Options: {options}}}',
     description:
-      'Shown under an attribute on the Codebook page of Architect when a search found the attribute by its options and not by its name. options is a list of the labels of the options that were found; count is how many there are. Read by the researcher who designs the protocol.',
+      'Shown under an attribute on the Codebook page when a search found the attribute by its options and not by its name. options is a list of the labels of the options that were found; count is how many there are. Read by the researcher who designs the protocol.',
   },
   typeFixed: {
-    id: 'architect.codebook.attributeRow.typeFixed',
+    id: 'protocolBuilder.codebook.attributeRow.typeFixed',
     defaultMessage: 'The type can’t be changed while the attribute is in use.',
     description:
-      'Shown under the type of an attribute on the Codebook page of Architect, where it can be read but not changed, because a stage or another part of the codebook uses the attribute. Read by the researcher who designs the protocol.',
+      'Shown under the type of an attribute on the Codebook page, where it can be read but not changed, because a stage or another part of the codebook uses the attribute. Read by the researcher who designs the protocol.',
   },
   validation: {
-    id: 'architect.codebook.attributeRow.validation',
+    id: 'protocolBuilder.codebook.attributeRow.validation',
     defaultMessage: 'Validation',
     description:
-      'Heading over the list of validation rules of an attribute, in its opened row on the Codebook page of Architect. Read by the researcher who designs the protocol.',
+      'Heading over the list of validation rules of an attribute, in its opened row on the Codebook page. Read by the researcher who designs the protocol.',
   },
   usedIn: {
-    id: 'architect.codebook.attributeRow.usedIn',
+    id: 'protocolBuilder.codebook.attributeRow.usedIn',
     defaultMessage: 'Used in',
     description:
-      'Heading over the list of stages and other places that use an attribute, in its opened row on the Codebook page of Architect. Read by the researcher who designs the protocol.',
+      'Heading over the list of stages and other places that use an attribute, in its opened row on the Codebook page. Read by the researcher who designs the protocol.',
   },
   removeFromStages: {
-    id: 'architect.codebook.attributeRow.removeFromStages',
+    id: 'protocolBuilder.codebook.attributeRow.removeFromStages',
     defaultMessage:
       'To delete this attribute, first remove it from the stages listed under “Used in”.',
     description:
-      'Shown in place of the delete button of an attribute on the Codebook page of Architect while stages use it. “Used in” is the heading of the list above it. Read by the researcher who designs the protocol.',
+      'Shown in place of the delete button of an attribute on the Codebook page while stages use it. “Used in” is the heading of the list above it. Read by the researcher who designs the protocol.',
   },
   removeFromPlaces: {
-    id: 'architect.codebook.attributeRow.removeFromPlaces',
+    id: 'protocolBuilder.codebook.attributeRow.removeFromPlaces',
     defaultMessage:
       'To delete this attribute, first remove it from the places listed under “Used in”.',
     description:
-      'Shown in place of the delete button of an attribute on the Codebook page of Architect while something uses it that is not a stage, such as the label of a node type or the validation of another attribute. “Used in” is the heading of the list above it. Read by the researcher who designs the protocol.',
+      'Shown in place of the delete button of an attribute on the Codebook page while something uses it that is not a stage, such as the label of a node type or the validation of another attribute. “Used in” is the heading of the list above it. Read by the researcher who designs the protocol.',
   },
 });
 
@@ -151,6 +152,7 @@ export const RowFrame = ({
   highlighted,
 }: RowFrameProps) => {
   const descriptionId = useId();
+  const readOnlyReasonId = useReadOnlyReasonId();
   return (
     <TableRow
       onClick={
@@ -188,9 +190,11 @@ export const RowFrame = ({
                 type="button"
                 aria-label={controlLabel}
                 aria-describedby={
-                  pill.description === undefined && match === undefined
-                    ? undefined
-                    : descriptionId
+                  cx(
+                    (pill.description !== undefined || match !== undefined) &&
+                      descriptionId,
+                    disabled && readOnlyReasonId,
+                  ) || undefined
                 }
                 aria-expanded={expanded}
                 aria-controls={expanded === true ? controls : undefined}
@@ -299,9 +303,7 @@ export const AttributeRow = ({
 }: AttributeRowProps) => {
   const intl = useAppIntl();
   const detailsId = useId();
-  // Not `readOnly`: an editor that was open when another tab took the protocol
-  // keeps what was typed, and refuses to save it.
-  const editorReadOnly = useProtocolReadOnly();
+  const editorReadOnly = useOpenEditorReadOnly();
   const { name, type, matchedOptions, validation, inUse, usage } = attribute;
   const inStagesOnly = stagesAmong(usage).length === usage.length;
   return (

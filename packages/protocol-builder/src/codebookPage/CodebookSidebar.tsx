@@ -19,76 +19,77 @@ import {
 } from '@codaco/fresco-ui/Tooltip';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import SectionOutlineItem from '~/components/SectionOutlineItem';
 
+import { useReadOnlyReasonId } from '../host/ReadOnlyReason.tsx';
+import SectionOutlineItem from '../stagePage/SectionOutlineItem.tsx';
 import {
   type CodebookFilter,
   type CodebookSection,
   sectionRows,
   unusedRowCount,
-} from './codebookSections';
-import { SectionIcon } from './SectionIcon';
+} from './codebookSections.ts';
+import { SectionIcon } from './SectionIcon.tsx';
 
 const messages = defineMessages({
   search: {
-    id: 'architect.codebook.sidebar.search',
+    id: 'protocolBuilder.codebook.sidebar.search',
     defaultMessage: 'Search the codebook',
     description:
-      'Placeholder and name of the search field at the top of the list of sections on the Codebook page of Architect. The field finds node types, edge types, layouts, attributes and the options of attributes. Read by the researcher who designs the protocol.',
+      'Placeholder and name of the search field at the top of the list of sections on the Codebook page. The field finds node types, edge types, layouts, attributes and the options of attributes. Read by the researcher who designs the protocol.',
   },
   showUnusedOnly: {
-    id: 'architect.codebook.codebook.showUnusedOnly',
+    id: 'protocolBuilder.codebook.codebook.showUnusedOnly',
     defaultMessage: 'Show unused only',
     description:
-      'Label of the checkbox at the top of the Codebook page of Architect, read by the researcher. When it is ticked, the page lists only the node types, edge types, variables and layouts that are not in use.',
+      'Label of the checkbox at the top of the Codebook page, read by the researcher. When it is ticked, the page lists only the node types, edge types, variables and layouts that are not in use.',
   },
   participant: {
-    id: 'architect.codebook.sidebar.participant',
+    id: 'protocolBuilder.codebook.sidebar.participant',
     defaultMessage: 'Participant',
     description:
-      'Heading of the first group in the list of sections on the Codebook page of Architect: the participant (the person being interviewed), whose own attributes the codebook lists. Read by the researcher who designs the protocol.',
+      'Heading of the first group in the list of sections on the Codebook page: the participant (the person being interviewed), whose own attributes the codebook lists. Read by the researcher who designs the protocol.',
   },
   nodeTypes: {
-    id: 'architect.codebook.sidebar.nodeTypes',
+    id: 'protocolBuilder.codebook.sidebar.nodeTypes',
     defaultMessage: 'Node types',
     description:
-      'Heading of the group of node types in the list of sections on the Codebook page of Architect. A node type is a kind of person or thing that participants name, such as Person. Read by the researcher who designs the protocol.',
+      'Heading of the group of node types in the list of sections on the Codebook page. A node type is a kind of person or thing that participants name, such as Person. Read by the researcher who designs the protocol.',
   },
   edgeTypes: {
-    id: 'architect.codebook.sidebar.edgeTypes',
+    id: 'protocolBuilder.codebook.sidebar.edgeTypes',
     defaultMessage: 'Edge types',
     description:
-      'Heading of the group of edge types in the list of sections on the Codebook page of Architect. An edge type is a kind of relationship between two nodes, such as Friend. Read by the researcher who designs the protocol.',
+      'Heading of the group of edge types in the list of sections on the Codebook page. An edge type is a kind of relationship between two nodes, such as Friend. Read by the researcher who designs the protocol.',
   },
   createNodeType: {
-    id: 'architect.codebook.codebook.createNodeType',
+    id: 'protocolBuilder.codebook.codebook.createNodeType',
     defaultMessage: 'Create node type',
     description:
       'Button beside the Node Types heading on the Codebook page that opens a dialog for creating a new node type. Create is a verb.',
   },
   createEdgeType: {
-    id: 'architect.codebook.codebook.createEdgeType',
+    id: 'protocolBuilder.codebook.codebook.createEdgeType',
     defaultMessage: 'Create edge type',
     description:
       'Button beside the Edge Types heading on the Codebook page that opens a dialog for creating a new edge type. Create is a verb.',
   },
   noNodeTypesYet: {
-    id: 'architect.codebook.codebook.noNodeTypesYet',
+    id: 'protocolBuilder.codebook.codebook.noNodeTypesYet',
     defaultMessage: 'No node types yet.',
     description:
       'Message under the Node Types heading on the Codebook page when the protocol has no node types.',
   },
   noEdgeTypesYet: {
-    id: 'architect.codebook.codebook.noEdgeTypesYet',
+    id: 'protocolBuilder.codebook.codebook.noEdgeTypesYet',
     defaultMessage: 'No edge types yet.',
     description:
       'Message under the Edge Types heading on the Codebook page when the protocol has no edge types.',
   },
   unused: {
-    id: 'architect.codebook.sidebar.unused',
+    id: 'protocolBuilder.codebook.sidebar.unused',
     defaultMessage: '{count, number} unused',
     description:
-      'Badge on a node type, an edge type or the participant in the list of sections on the Codebook page of Architect: how many of its attributes, or how many layouts, nothing in the protocol uses. count is that number, which is at least one. Read by the researcher who designs the protocol.',
+      'Badge on a node type, an edge type or the participant in the list of sections on the Codebook page: how many of its attributes, or how many layouts, nothing in the protocol uses. count is that number, which is at least one. Read by the researcher who designs the protocol.',
   },
 });
 
@@ -156,17 +157,17 @@ const CodebookSidebar = ({
   const searching = filter.search.trim() !== '' || filter.unusedOnly;
 
   return (
-    <div className="min-w-0 @min-[60rem]:sticky @min-[60rem]:top-(--architect-nav-height)">
+    <div className="min-w-0 @min-[60rem]:sticky @min-[60rem]:top-(--protocol-builder-covered-top,0px)">
       {/* `noContainer`: the breakpoints here are asked of the page's column,
-          not of this card. The card ends above the Feedback button, whose
-          toolbar is measured, so that its last entries can be reached, and no
+          not of this card. The card ends above the Feedback button, which
+          covers the bottom of the page, so that its last entries can be reached, and no
           lower than the page ends, 8rem above the bottom of the window: the
           end of the page would otherwise push the search under the bar. */}
       <Surface
         noContainer
         spacing="xs"
         shadow="sm"
-        className="flex flex-col @min-[60rem]:max-h-[calc(var(--architect-route-height,100dvh)-var(--architect-nav-height)-max(8rem,var(--architect-action-toolbar-reach,0px)+0.75rem))]"
+        className="flex flex-col @min-[60rem]:max-h-[calc(var(--protocol-builder-page-height)-var(--protocol-builder-covered-top,0px)-max(8rem,var(--protocol-builder-covered-bottom,0px)+0.75rem))]"
       >
         <search className="flex flex-wrap items-center gap-x-6 gap-y-3 @min-[60rem]:flex-col @min-[60rem]:items-stretch">
           <div className="min-w-60 flex-1">
@@ -297,23 +298,27 @@ const CreateTypeButton = ({
   label,
   disabled,
   onClick,
-}: Readonly<{ label: string; disabled: boolean; onClick: () => void }>) => (
-  <Tooltip>
-    <TooltipTrigger
-      render={
-        <IconButton
-          variant="text"
-          size="sm"
-          aria-label={label}
-          icon={<Plus aria-hidden />}
-          disabled={disabled}
-          onClick={onClick}
-        />
-      }
-    />
-    <TooltipContent side="inline-end">{label}</TooltipContent>
-  </Tooltip>
-);
+}: Readonly<{ label: string; disabled: boolean; onClick: () => void }>) => {
+  const readOnlyReasonId = useReadOnlyReasonId();
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <IconButton
+            variant="text"
+            size="sm"
+            aria-label={label}
+            icon={<Plus aria-hidden />}
+            disabled={disabled}
+            aria-describedby={readOnlyReasonId}
+            onClick={onClick}
+          />
+        }
+      />
+      <TooltipContent side="inline-end">{label}</TooltipContent>
+    </Tooltip>
+  );
+};
 
 const SidebarEntry = ({
   section,

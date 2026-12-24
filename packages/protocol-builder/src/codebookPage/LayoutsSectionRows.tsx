@@ -10,81 +10,87 @@ import { Button } from '@codaco/fresco-ui/Button';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { TableBody, TableCell, TableRow } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import type { LayoutWithUsage } from '@codaco/protocol-builder/display/codebookUsage';
 
-import { describeUsage, Nothing, RowDetails, RowFrame } from './AttributeRows';
+import type { LayoutWithUsage } from '../display/codebookUsage.ts';
+import { useReadOnlyReasonId } from '../host/ReadOnlyReason.tsx';
+import {
+  describeUsage,
+  Nothing,
+  RowDetails,
+  RowFrame,
+} from './AttributeRows.tsx';
 import {
   type LayoutsSection,
   stagesAmong,
   typeSectionKey,
-} from './codebookSections';
-import { DetailList, DetailRow } from './DetailList';
+} from './codebookSections.ts';
+import { DetailList, DetailRow } from './DetailList.tsx';
 import {
   rowControlId,
   sectionControlId,
   sectionElementId,
-} from './sectionElements';
-import SectionHeader from './SectionHeader';
-import type { SectionRowsProps } from './TypeSectionRows';
-import { UsageLinks } from './UsageLinks';
-import type { CodebookColumn } from './useCodebookColumns';
-import { deletionMessages } from './useCodebookDeletion';
+} from './sectionElements.ts';
+import SectionHeader from './SectionHeader.tsx';
+import type { SectionRowsProps } from './TypeSectionRows.tsx';
+import { UsageLinks } from './UsageLinks.tsx';
+import type { CodebookColumn } from './useCodebookColumns.ts';
+import { deletionMessages } from './useCodebookDeletion.tsx';
 
 const messages = defineMessages({
   count: {
-    id: 'architect.codebook.layouts.count',
+    id: 'protocolBuilder.codebook.layouts.count',
     defaultMessage: '{count, plural, one {# layout} other {# layouts}}',
     description:
-      'How many layouts the protocol has, after the name of the section “Layouts” on the Codebook page of Architect. A layout is a named set of node positions. Read by the researcher who designs the protocol.',
+      'How many layouts the protocol has, after the name of the section “Layouts” on the Codebook page. A layout is a named set of node positions. Read by the researcher who designs the protocol.',
   },
   add: {
-    id: 'architect.codebook.layouts.add',
+    id: 'protocolBuilder.codebook.layouts.add',
     defaultMessage: 'Add layout',
     description:
-      'Button in the heading of the section “Layouts” on the Codebook page of Architect that opens a window for adding a layout. A layout is a named set of node positions. Add is a verb. Read by the researcher who designs the protocol.',
+      'Button in the heading of the section “Layouts” on the Codebook page that opens a window for adding a layout. A layout is a named set of node positions. Add is a verb. Read by the researcher who designs the protocol.',
   },
   none: {
-    id: 'architect.codebook.layouts.none',
+    id: 'protocolBuilder.codebook.layouts.none',
     defaultMessage: 'No layouts yet.',
     description:
-      'Shown in place of the rows of the section “Layouts” on the Codebook page of Architect when the protocol has no layouts. A layout is a named set of node positions. Read by the researcher who designs the protocol.',
+      'Shown in place of the rows of the section “Layouts” on the Codebook page when the protocol has no layouts. A layout is a named set of node positions. Read by the researcher who designs the protocol.',
   },
   appliedTo: {
-    id: 'architect.codebook.section.appliedTo',
+    id: 'protocolBuilder.codebook.section.appliedTo',
     defaultMessage: 'Applied to {types}',
     description:
-      'Says which node types have positions in a layout, under the name of the layout on the Codebook page of Architect. types is a list of the names of node types, such as “Person and Place”. Read by the researcher who designs the protocol.',
+      'Says which node types have positions in a layout, under the name of the layout on the Codebook page. types is a list of the names of node types, such as “Person and Place”. Read by the researcher who designs the protocol.',
   },
   setBy: {
-    id: 'architect.codebook.layouts.setBy',
+    id: 'protocolBuilder.codebook.layouts.setBy',
     defaultMessage: 'Created on',
     description:
-      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout, so the layout is created there. Read by the researcher who designs the protocol.',
+      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout, so the layout is created there. Read by the researcher who designs the protocol.',
   },
   readBy: {
-    id: 'architect.codebook.layouts.readBy',
+    id: 'protocolBuilder.codebook.layouts.readBy',
     defaultMessage: 'Shown on',
     description:
-      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. The layout is shown on these stages (a Narrative, for example): they show the node positions stored in the layout but do not change them. Read by the researcher who designs the protocol.',
+      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page. The layout is shown on these stages (a Narrative, for example): they show the node positions stored in the layout but do not change them. Read by the researcher who designs the protocol.',
   },
   nodeTypes: {
-    id: 'architect.codebook.layouts.nodeTypes',
+    id: 'protocolBuilder.codebook.layouts.nodeTypes',
     defaultMessage: 'Applied to',
     description:
-      'Label beside the list of node types, with no colon, on the entry for a layout on the Codebook page of Architect. The layout is applied to nodes of these types: a stage gives them positions in the layout. Read by the researcher who designs the protocol.',
+      'Label beside the list of node types, with no colon, on the entry for a layout on the Codebook page. The layout is applied to nodes of these types: a stage gives them positions in the layout. Read by the researcher who designs the protocol.',
   },
   namedByRules: {
-    id: 'architect.codebook.layouts.namedByRules',
+    id: 'protocolBuilder.codebook.layouts.namedByRules',
     defaultMessage: 'Stages with rules that name it',
     description:
-      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. A rule on these stages (a filter, skip logic or a condition) checks whether a node has a position in the layout. Read by the researcher who designs the protocol.',
+      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page. A rule on these stages (a filter, skip logic or a condition) checks whether a node has a position in the layout. Read by the researcher who designs the protocol.',
   },
   inUse: {
-    id: 'architect.codebook.layouts.inUse',
+    id: 'protocolBuilder.codebook.layouts.inUse',
     defaultMessage:
       'To delete this layout, first remove it from the stages that use it.',
     description:
-      'Shown in place of the delete button of a layout on the Codebook page of Architect, when a stage uses the layout or a rule on a stage names it. Those stages are the ones that create or show the layout, and the ones with rules that name it. Read by the researcher who designs the protocol.',
+      'Shown in place of the delete button of a layout on the Codebook page, when a stage uses the layout or a rule on a stage names it. Those stages are the ones that create or show the layout, and the ones with rules that name it. Read by the researcher who designs the protocol.',
   },
 });
 
@@ -114,6 +120,7 @@ const LayoutsSectionRows = ({
   onGoToSection,
 }: LayoutsSectionRowsProps) => {
   const intl = useAppIntl();
+  const readOnlyReasonId = useReadOnlyReasonId();
   return (
     <TableBody
       id={sectionElementId(section.key)}
@@ -135,6 +142,7 @@ const LayoutsSectionRows = ({
             size="sm"
             icon={<Plus aria-hidden />}
             disabled={readOnly}
+            aria-describedby={readOnlyReasonId}
             onClick={onAddLayout}
           >
             {intl.formatMessage(messages.add)}

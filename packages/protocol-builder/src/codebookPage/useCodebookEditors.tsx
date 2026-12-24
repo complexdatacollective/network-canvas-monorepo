@@ -2,24 +2,22 @@ import { type ReactNode, useCallback } from 'react';
 import { v4 as uuid } from 'uuid';
 
 import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
-import CodebookEntityEditorDialog, {
-  type CodebookEntityEditorSession,
-} from '@codaco/protocol-builder/codebook/components/CodebookEntityEditorDialog';
-import CreateCodebookVariableDialog, {
-  type CreateCodebookVariableSession,
-} from '@codaco/protocol-builder/codebook/components/CreateCodebookVariableDialog';
-import CreateLayoutDialog, {
-  type CreateLayoutSession,
-} from '@codaco/protocol-builder/codebook/components/CreateLayoutDialog';
-import type {
-  Entity,
-  EntityRef,
-} from '@codaco/protocol-builder/display/codebookLinks';
 import {
   createEntityTypeId,
   createVariableId,
 } from '@codaco/protocol-validation';
-import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
+
+import CodebookEntityEditorDialog, {
+  type CodebookEntityEditorSession,
+} from '../codebook/components/CodebookEntityEditorDialog.tsx';
+import CreateCodebookVariableDialog, {
+  type CreateCodebookVariableSession,
+} from '../codebook/components/CreateCodebookVariableDialog.tsx';
+import CreateLayoutDialog, {
+  type CreateLayoutSession,
+} from '../codebook/components/CreateLayoutDialog.tsx';
+import type { Entity, EntityRef } from '../display/codebookLinks.ts';
+import { useOpenEditorReadOnly } from './useOpenEditorReadOnly.ts';
 
 type EntitySession = CodebookEntityEditorSession &
   Readonly<{ fromLink: boolean }>;
@@ -67,7 +65,7 @@ export function useCodebookEditors({
   onLinkClosed,
   focusAfterClose,
 }: CodebookEditorsOptions): CodebookEditors {
-  const readOnly = useProtocolReadOnly();
+  const readOnly = useOpenEditorReadOnly();
   const entityEditor = useDialogSession<EntitySession>();
   const variableEditor = useDialogSession<CreateCodebookVariableSession>();
   const layoutEditor = useDialogSession<CreateLayoutSession>();

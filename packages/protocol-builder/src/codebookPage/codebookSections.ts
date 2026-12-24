@@ -1,30 +1,15 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { optionLabelText } from '@codaco/fresco-ui/OptionLabel';
+import { dynamicAttributeUsesOf } from '@codaco/protocol-builder-core/derived/dynamicAttributes';
 import {
   edgeIndexOf,
   nodeIndexOf,
 } from '@codaco/protocol-builder-core/derived/indexes';
+import { memoizeByProtocol } from '@codaco/protocol-builder-core/derived/memoizeByProtocol';
 import {
-  dynamicAttributeEntries,
-  nodeLabelNameMessages,
-} from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
-import {
-  getValidationLabel,
-  isValidationWithListValue,
-  isValidationWithNumberValue,
-  isValidationWithPatternValue,
-} from '@codaco/protocol-builder/codebook/variableValidation';
-import type { EntityRef } from '@codaco/protocol-builder/display/codebookLinks';
-import {
-  describeDefinition,
-  egoName,
-  entityPropertiesOf,
-  entityWithUsageOf,
-  layoutsWithUsageOf,
-  type LayoutWithUsage,
-  type UsageMeta,
-} from '@codaco/protocol-builder/display/codebookUsage';
-import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
+  type IsUsedMap,
+  variableUsageOf,
+} from '@codaco/protocol-builder-core/derived/usage';
 import {
   type ColorReference,
   type CurrentProtocol,
@@ -33,41 +18,59 @@ import {
   type NodeShapeReference,
   type Variable,
 } from '@codaco/protocol-validation';
-import type { RootState } from '~/ducks/store';
-import { getDynamicAttributeUses } from '~/selectors/codebook/dynamicAttributes';
-import { getIsUsed } from '~/selectors/codebook/isUsed';
-import { getProtocol } from '~/selectors/protocol';
+
+import {
+  dynamicAttributeEntries,
+  nodeLabelNameMessages,
+} from '../codebook/components/DynamicAttributeList.tsx';
+import {
+  getValidationLabel,
+  isValidationWithListValue,
+  isValidationWithNumberValue,
+  isValidationWithPatternValue,
+} from '../codebook/variableValidation.ts';
+import type { EntityRef } from '../display/codebookLinks.ts';
+import {
+  describeDefinition,
+  egoName,
+  entityPropertiesOf,
+  entityWithUsageOf,
+  layoutsWithUsageOf,
+  type LayoutWithUsage,
+  type UsageMeta,
+} from '../display/codebookUsage.ts';
+import { declaredTranslationText } from '../localization/localizedText.ts';
 
 const messages = defineMessages({
   ruleWithNumber: {
-    id: 'architect.codebook.validation.ruleWithNumber',
+    id: 'protocolBuilder.codebook.validation.ruleWithNumber',
     defaultMessage: '{rule}: {value, number}',
     description:
-      'One validation rule of an attribute on the Codebook page of Architect, with the number that it takes. rule is the name of the rule, for example “Minimum value”; value is the number.',
+      'One validation rule of an attribute on the Codebook page, with the number that it takes. rule is the name of the rule, for example “Minimum value”; value is the number.',
   },
   ruleWithAttribute: {
-    id: 'architect.codebook.validation.ruleWithAttribute',
+    id: 'protocolBuilder.codebook.validation.ruleWithAttribute',
     defaultMessage: '{rule}: {attribute}',
     description:
-      'One validation rule of an attribute on the Codebook page of Architect that compares it with another attribute. rule is the name of the rule, for example “Greater than attribute”; attribute is the name of the other attribute.',
+      'One validation rule of an attribute on the Codebook page that compares it with another attribute. rule is the name of the rule, for example “Greater than attribute”; attribute is the name of the other attribute.',
   },
   ruleWithPattern: {
-    id: 'architect.codebook.validation.ruleWithPattern',
+    id: 'protocolBuilder.codebook.validation.ruleWithPattern',
     defaultMessage: '{rule}: {pattern}',
     description:
-      'One validation rule of an attribute on the Codebook page of Architect that an answer must match. rule is the name of the rule; pattern is the regular expression, which is not translated.',
+      'One validation rule of an attribute on the Codebook page that an answer must match. rule is the name of the rule; pattern is the regular expression, which is not translated.',
   },
   layouts: {
-    id: 'architect.codebook.layouts.heading',
+    id: 'protocolBuilder.codebook.layouts.heading',
     defaultMessage: 'Layouts',
     description:
-      'Name of the section of the Codebook page of Architect that lists all of the layouts of the protocol, in the table and in the list of sections beside it. A layout is a named set of node positions that participants create on a Sociogram or a Network Composer. Read by the researcher who designs the protocol.',
+      'Name of the section of the Codebook page that lists all of the layouts of the protocol, in the table and in the list of sections beside it. A layout is a named set of node positions that participants create on a Sociogram or a Network Composer. Read by the researcher who designs the protocol.',
   },
   labelUse: {
-    id: 'architect.codebook.usage.shownOnNodes',
+    id: 'protocolBuilder.codebook.usage.shownOnNodes',
     defaultMessage: 'Shown on every node of this type',
     description:
-      'Says where the label of a node type is used, in the “Used in” column of the Codebook page of Architect. The label is the dynamic attribute that labels each node of the type during the interview.',
+      'Says where the label of a node type is used, in the “Used in” column of the Codebook page. The label is the dynamic attribute that labels each node of the type during the interview.',
   },
 });
 
@@ -182,12 +185,12 @@ const validationRules = (
   );
 
 const dynamicAttributeRows = (
-  state: RootState,
+  protocol: CurrentProtocol,
   subject: EntityRef,
   definition: unknown,
   intl: IntlShape,
 ): DynamicAttributeRow[] => {
-  const uses = getDynamicAttributeUses(state);
+  const uses = dynamicAttributeUsesOf(protocol);
   const entries = dynamicAttributeEntries(definition, intl.locale);
 
   return [
@@ -268,18 +271,13 @@ const placesAmong = (usages: readonly UsageMeta[]): UsageMeta[] => [
 ];
 
 const typeSection = (
-  state: RootState,
   protocol: CurrentProtocol,
+  isUsed: IsUsedMap,
   subject: EntityRef,
   use: Readonly<{ inUse: boolean; usage: readonly UsageMeta[] }> | undefined,
   intl: IntlShape,
 ): TypeSection => {
-  const properties = entityPropertiesOf(
-    protocol,
-    subject,
-    intl,
-    getIsUsed(state),
-  );
+  const properties = entityPropertiesOf(protocol, subject, intl, isUsed);
   const definition = properties?.definition;
   const variables = properties?.variables ?? {};
   const attributes = Object.values(variables)
@@ -294,7 +292,7 @@ const typeSection = (
     }))
     .toSorted((a, b) => a.name.localeCompare(b.name, intl.locale));
   const dynamicAttributes = dynamicAttributeRows(
-    state,
+    protocol,
     subject,
     definition,
     intl,
@@ -322,21 +320,21 @@ const typeSection = (
 };
 
 const buildCodebookSections = (
-  state: RootState,
   protocol: CurrentProtocol,
   intl: IntlShape,
 ): CodebookSection[] => {
+  const isUsed = variableUsageOf(protocol);
   const nodeIndex = nodeIndexOf(protocol);
   const edgeIndex = edgeIndexOf(protocol);
   const layouts = layoutsWithUsageOf(protocol, intl).toSorted((a, b) =>
     a.name.localeCompare(b.name, intl.locale),
   );
   return [
-    typeSection(state, protocol, { entity: 'ego' }, undefined, intl),
+    typeSection(protocol, isUsed, { entity: 'ego' }, undefined, intl),
     ...Object.keys(protocol.codebook.node ?? {}).map((type) =>
       typeSection(
-        state,
         protocol,
+        isUsed,
         { entity: 'node', type },
         entityWithUsageOf(protocol, nodeIndex, type, intl),
         intl,
@@ -344,8 +342,8 @@ const buildCodebookSections = (
     ),
     ...Object.keys(protocol.codebook.edge ?? {}).map((type) =>
       typeSection(
-        state,
         protocol,
+        isUsed,
         { entity: 'edge', type },
         entityWithUsageOf(protocol, edgeIndex, type, intl),
         intl,
@@ -360,32 +358,15 @@ const buildCodebookSections = (
   ];
 };
 
-const NO_SECTIONS: readonly CodebookSection[] = [];
-
 /**
- * Creates a selector for the Codebook page's sections, in the order that the
- * page lists them: the participant, the node types, the edge types and the
+ * Creates a function that gives the Codebook page's sections, in the order that
+ * the page lists them: the participant, the node types, the edge types and the
  * layouts. Worked out once for each state of the protocol.
  */
-export const makeGetCodebookSections = (intl: IntlShape) => {
-  let last:
-    | Readonly<{
-        protocol: CurrentProtocol;
-        sections: readonly CodebookSection[];
-      }>
-    | undefined;
-  return (state: RootState): readonly CodebookSection[] => {
-    const protocol = getProtocol(state);
-    if (!protocol) return NO_SECTIONS;
-    if (last?.protocol !== protocol) {
-      last = {
-        protocol,
-        sections: buildCodebookSections(state, protocol, intl),
-      };
-    }
-    return last.sections;
-  };
-};
+export const makeCodebookSectionsOf = (intl: IntlShape) =>
+  memoizeByProtocol((protocol): readonly CodebookSection[] =>
+    buildCodebookSections(protocol, intl),
+  );
 
 /** What the search box and "Show unused only" ask for. */
 export type CodebookFilter = Readonly<{ search: string; unusedOnly: boolean }>;

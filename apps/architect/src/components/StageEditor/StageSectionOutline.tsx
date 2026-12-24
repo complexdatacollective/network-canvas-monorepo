@@ -11,8 +11,8 @@ import type {
   StageSectionsStore,
   StageSectionStatus,
 } from '@codaco/protocol-builder/stage-editor-contract';
+import SectionOutlineItem from '@codaco/protocol-builder/stagePage/SectionOutlineItem';
 
-import SectionOutlineItem from '../SectionOutlineItem';
 import { useWalkthroughState } from './walkthrough/walkthroughStore';
 
 /**

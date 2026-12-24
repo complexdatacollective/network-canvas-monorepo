@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
-import { renderCodebook, sectionNamed } from './renderCodebook';
+import { renderCodebook, sectionNamed } from './renderCodebook.tsx';
 
 const withUnusedType = (protocol: CurrentProtocol) => {
   const [person] = Object.values(protocol.codebook.node ?? {});
@@ -18,7 +18,10 @@ const withUnusedType = (protocol: CurrentProtocol) => {
   };
 };
 
-describe('Codebook while another tab owns the protocol', () => {
+const REASON =
+  'Ada is editing this protocol, so you can read it but not change it.';
+
+describe('Codebook while another person edits the protocol', () => {
   it('disables every control that creates or edits', () => {
     renderCodebook({ readOnly: true, prepare: withUnusedType });
 
@@ -33,6 +36,9 @@ describe('Codebook while another tab owns the protocol', () => {
     expect(controls.length).toBeGreaterThan(10);
     for (const control of controls) {
       expect(control).toBeDisabled();
+      expect(control).toHaveAccessibleDescription(
+        expect.stringContaining(REASON),
+      );
       fireEvent.click(control);
     }
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -54,6 +60,7 @@ describe('Codebook while another tab owns the protocol', () => {
     ).toHaveAttribute('readonly');
     for (const button of screen.getAllByRole('button', { name: /^Delete/ })) {
       expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription(REASON);
     }
     expect(
       screen.queryByRole('button', { name: 'Delete attribute' }),
@@ -110,6 +117,9 @@ it('offers every control while the protocol can be edited', () => {
   ]) {
     const buttons = screen.getAllByRole('button', { name });
     expect(buttons.length, name).toBeGreaterThan(0);
-    for (const button of buttons) expect(button).toBeEnabled();
+    for (const button of buttons) {
+      expect(button).toBeEnabled();
+      expect(button).not.toHaveAccessibleDescription(/read it but not change/);
+    }
   }
 });

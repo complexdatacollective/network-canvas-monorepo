@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react';
 
-import { sectionElementId } from './sectionElements';
+import { sectionElementId } from './sectionElements.ts';
 
 /**
  * The section whose content is under the column headings: the last one that

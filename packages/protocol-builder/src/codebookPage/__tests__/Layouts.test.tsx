@@ -1,35 +1,30 @@
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { testId } from '@codaco/protocol-builder/testing/testId';
 import {
   asEntityAttributeReference,
   validateProtocol,
 } from '@codaco/protocol-validation';
-import { routeFocusTargetProps } from '~/components/RouteFocus';
-import { timelineActions } from '~/ducks/middleware/timeline';
-import { deleteLayoutAsync } from '~/ducks/modules/protocol/codebook';
-import { getProtocol } from '~/selectors/protocol';
 
-// The delete confirmation is part of what these tests check.
-vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
-
+import { testId } from '../../testing/testId.ts';
 import {
+  developmentProtocol,
   protocolShowingUnplacedLayout,
   SHOWN_ONLY_LAYOUT,
-} from '~/templates/__tests__/layoutReadFixtures';
-import { templateTypeId } from '~/templates/__tests__/templateCodebookIds';
-import { developmentProtocol } from '~/templates/development-protocol';
-
-import { querySection, renderCodebook, sectionNamed } from './renderCodebook';
+  typeId,
+} from './developmentProtocol.ts';
+import {
+  querySection,
+  renderCodebook,
+  sectionNamed,
+} from './renderCodebook.tsx';
 
 // The fixture's first Sociogram places people in closenessLayout, and its
 // Network Composer places people and venues there; its first Narrative shows
@@ -37,7 +32,7 @@ import { querySection, renderCodebook, sectionNamed } from './renderCodebook';
 // second Sociogram places venues in Layout. The people-and-venues Sociogram
 // places both types in people_and_venues, which the second Narrative shows.
 // Nothing uses manualLayout or Layout_Manual.
-const FIXTURE = protocolShowingUnplacedLayout().protocol;
+const FIXTURE = protocolShowingUnplacedLayout();
 
 const layoutId = (name: string) => {
   const entry = Object.entries(FIXTURE.codebook.layouts ?? {}).find(
@@ -55,7 +50,7 @@ const stageId = (label: string) => {
   return stage.id;
 };
 
-const PERSON = templateTypeId(developmentProtocol, 'node', 'person');
+const PERSON = typeId('node', 'person');
 
 /** The names listed after `term` in an entry. */
 const listed = (entry: HTMLElement, term: string) => {
@@ -107,7 +102,7 @@ const sidebar = () =>
 
 describe('the layouts on the Codebook page', () => {
   it('lists each layout with setting stages, reading stages and node types', () => {
-    renderCodebook({ protocol: FIXTURE });
+    const { host } = renderCodebook({ protocol: FIXTURE });
 
     const closeness = openRow('closenessLayout');
     expect(listed(closeness, 'Created on')).toEqual([
@@ -118,7 +113,10 @@ describe('the layouts on the Codebook page', () => {
     expect(listed(closeness, 'Applied to')).toEqual(['person', 'venue']);
     expect(
       within(closeness).getByRole('link', { name: 'Narrative' }),
-    ).toHaveAttribute('href', `/protocol/stage/${stageId('Narrative')}`);
+    ).toHaveAttribute(
+      'href',
+      host.links.href({ page: 'stage', stageId: stageId('Narrative') }),
+    );
     expect(
       within(closeness).getByRole('link', { name: 'person' }),
     ).toHaveAttribute('href', `#codebook-node-${PERSON}`);
@@ -139,7 +137,7 @@ describe('the layouts on the Codebook page', () => {
   });
 
   it('offers delete only for an unused layout', async () => {
-    const { store } = renderCodebook({ protocol: FIXTURE });
+    const { codebook } = renderCodebook({ protocol: FIXTURE });
 
     for (const name of [
       'closenessLayout',
@@ -165,17 +163,12 @@ describe('the layouts on the Codebook page', () => {
     fireEvent.click(screen.getByTestId('dialog-primary'));
 
     await waitFor(() => {
-      expect(
-        getProtocol(store.getState())?.codebook.layouts,
-      ).not.toHaveProperty(layoutId('manualLayout'));
+      expect(codebook().layouts).not.toHaveProperty(layoutId('manualLayout'));
     });
-    expect(getProtocol(store.getState())?.codebook.layouts).toHaveProperty(
-      layoutId('closenessLayout'),
-    );
+    expect(codebook().layouts).toHaveProperty(layoutId('closenessLayout'));
   });
 
   it('moves focus to the section once a layout is deleted, and to the page after the last one', async () => {
-    render(<h1 {...routeFocusTargetProps}>Codebook</h1>);
     renderCodebook({ protocol: FIXTURE });
     const remove = async (name: string) => {
       fireEvent.click(
@@ -283,19 +276,6 @@ describe('the layouts on the Codebook page', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('refuses to delete a layout that a stage uses, whatever the page shows', async () => {
-    const { store } = renderCodebook({ protocol: FIXTURE });
-
-    await expect(
-      store
-        .dispatch(deleteLayoutAsync({ layoutId: SHOWN_ONLY_LAYOUT.id }))
-        .unwrap(),
-    ).rejects.toThrow(/in use and cannot be deleted/);
-    expect(getProtocol(store.getState())?.codebook.layouts).toHaveProperty(
-      SHOWN_ONLY_LAYOUT.id,
-    );
-  });
-
   it('leaves the names of layouts to their own rows', () => {
     renderCodebook({ protocol: FIXTURE });
 
@@ -363,8 +343,8 @@ describe('the layouts on the Codebook page', () => {
     };
 
     it('has the rules that a stage has for the name of a layout', async () => {
-      const { store } = renderCodebook({ protocol: FIXTURE });
-      const before = getProtocol(store.getState())?.codebook.layouts;
+      const { codebook } = renderCodebook({ protocol: FIXTURE });
+      const before = codebook().layouts;
 
       const { dialog, save } = await add('');
       expect(
@@ -378,11 +358,11 @@ describe('the layouts on the Codebook page', () => {
       expect(
         dialog.getByText(/“person” already has an attribute called that/),
       ).toBeInTheDocument();
-      expect(getProtocol(store.getState())?.codebook.layouts).toBe(before);
+      expect(codebook().layouts).toBe(before);
     });
 
     it('moves to its row, past a search, and Undo and Redo take it away and bring it back', async () => {
-      const { store } = renderCodebook({ protocol: FIXTURE });
+      const { codebook, host } = renderCodebook({ protocol: FIXTURE });
       search('closeness');
 
       await add('seating');
@@ -393,20 +373,22 @@ describe('the layouts on the Codebook page', () => {
       await waitFor(() => expect(added).toHaveFocus());
       expect(row('seating')).toHaveTextContent('Not used');
 
-      const stored = () => getProtocol(store.getState())?.codebook.layouts;
+      const stored = () => codebook().layouts;
       const [id] =
         Object.entries(stored() ?? {}).find(
           ([, { name }]) => name === 'seating',
         ) ?? [];
       if (id === undefined) throw new Error('The layout was not stored.');
       // Nothing uses it, which the schema allows.
-      const result = await validateProtocol(getProtocol(store.getState()));
+      const result = await validateProtocol(
+        host.protocol.getSnapshot().protocol,
+      );
       expect(result.success).toBe(true);
 
-      act(() => void store.dispatch(timelineActions.undo()));
+      await act(() => host.history.undo());
       expect(stored()).not.toHaveProperty(id);
       expect(queryRow('seating')).not.toBeInTheDocument();
-      act(() => void store.dispatch(timelineActions.redo()));
+      await act(() => host.history.redo());
       expect(stored()).toHaveProperty(id, { name: 'seating' });
     });
 
@@ -416,12 +398,12 @@ describe('the layouts on the Codebook page', () => {
         ({ type }) => type === 'Information',
       );
       protocol.codebook = {};
-      const { store } = renderCodebook({ protocol });
+      const { codebook } = renderCodebook({ protocol });
 
       await add('seating');
 
       await waitFor(() => expect(row('seating')).toBeInTheDocument());
-      expect(getProtocol(store.getState())?.codebook.node).toBeUndefined();
+      expect(codebook().node).toBeUndefined();
     });
   });
 });

@@ -5,25 +5,23 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { getCodebook } from '~/selectors/protocol';
+
+import { createCodebookView } from '../codebookView.ts';
 import {
-  templateTypeId,
-  templateVariableId,
-} from '~/templates/__tests__/templateCodebookIds';
-import { developmentProtocol } from '~/templates/development-protocol';
+  developmentProtocol,
+  personAttributeId,
+  typeId,
+} from './developmentProtocol.ts';
+import {
+  querySection,
+  renderCodebook,
+  sectionNamed,
+} from './renderCodebook.tsx';
 
-import { querySection, renderCodebook, sectionNamed } from './renderCodebook';
-
-const PERSON = templateTypeId(developmentProtocol, 'node', 'person');
-const personAttribute = (name: string) =>
-  templateVariableId(
-    developmentProtocol,
-    { entity: 'node', typeName: 'person' },
-    name,
-  );
+const PERSON = typeId('node', 'person');
 const SPARE_TYPE = '5f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
 const SHORT_NAME = '6f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
 const GREETING = '7f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
@@ -57,16 +55,12 @@ const search = () =>
 const nameField = () => screen.getByRole('textbox', { name: 'Attribute name' });
 const queryNameField = () =>
   screen.queryByRole('textbox', { name: 'Attribute name' });
-const confirm = () => globalThis.__architectDialogMocks.confirm;
+const question = (name: string) => screen.findByRole('dialog', { name });
 
-const variableNamed = (
-  store: ReturnType<typeof renderCodebook>['store'],
+const attributeOf = (
+  { codebook }: Pick<ReturnType<typeof renderCodebook>, 'codebook'>,
   id: string,
-) => getCodebook(store.getState())?.node?.[PERSON]?.variables?.[id];
-
-beforeEach(() => {
-  confirm().mockClear();
-});
+) => codebook().node?.[PERSON]?.variables?.[id];
 
 describe('dynamic attributes', () => {
   it('are rows of the type or the participant that they belong to', () => {
@@ -169,6 +163,23 @@ describe('the table', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(trigger).toHaveFocus();
+  });
+
+  it('asks the host for the stage that a use names', async () => {
+    const { host, user } = renderCodebook();
+    await user.click(
+      within(sectionNamed('person')).getByRole('button', {
+        name: 'used in 18 stages',
+      }),
+    );
+    const uses = await question('Used in');
+
+    await user.click(within(uses).getByRole('link', { name: 'Narrative' }));
+
+    const narrative = developmentProtocol.stages.find(
+      ({ label }) => label === 'Narrative',
+    );
+    expect(host.places).toEqual([{ page: 'stage', stageId: narrative?.id }]);
   });
 
   it('opens the list of uses while the pointer is over the words, without taking focus', async () => {
@@ -344,7 +355,7 @@ describe('the list of sections', () => {
     });
     // Clear of the navigation bar and of the column headings under it.
     expect(clearance).toMatch(
-      /--architect-nav-height.*--codebook-headings-height/,
+      /--protocol-builder-covered-top.*--codebook-headings-height/,
     );
     expect(marked()).toBe(entry(/^venue/));
   });
@@ -443,14 +454,15 @@ describe('the search and the unused filter', () => {
   });
 
   it('are as they were when the page is opened again', async () => {
-    const { user, unmount } = renderCodebook();
+    const view = createCodebookView();
+    const { user, unmount } = renderCodebook({ view });
     await user.type(search(), 'advice_friend');
     await user.click(
       screen.getByRole('checkbox', { name: 'Show unused only' }),
     );
     unmount();
 
-    renderCodebook({ keepView: true });
+    renderCodebook({ view });
 
     expect(search()).toHaveValue('advice_friend');
     expect(
@@ -461,9 +473,9 @@ describe('the search and the unused filter', () => {
 
 describe('editing an attribute in its row', () => {
   it('shows the options that an interface sets, and leaves them alone', async () => {
-    const { user, store } = renderCodebook();
+    const { user, codebook } = renderCodebook();
     const options = () =>
-      Object.values(getCodebook(store.getState())?.edge ?? {})
+      Object.values(codebook().edge ?? {})
         .flatMap(({ variables }) => Object.values(variables ?? {}))
         .find(({ name }) => /^(relationshipKind|kinship)$/.test(name));
     const before = options();
@@ -513,9 +525,9 @@ describe('editing an attribute in its row', () => {
       name: 'Edit attribute favourites',
     });
     await waitFor(() => expect(row).toHaveAttribute('aria-expanded', 'false'));
-    expect(
-      variableNamed(page.store, personAttribute('contactFreq'))?.name,
-    ).toBe('favourites');
+    expect(attributeOf(page, personAttributeId('contactFreq'))?.name).toBe(
+      'favourites',
+    );
     expect(row).toHaveFocus();
   });
 
@@ -540,9 +552,9 @@ describe('editing an attribute in its row', () => {
     await page.user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(nameField()).toBeInvalid());
-    expect(
-      variableNamed(page.store, personAttribute('contactFreq'))?.name,
-    ).toBe('contactFreq');
+    expect(attributeOf(page, personAttributeId('contactFreq'))?.name).toBe(
+      'contactFreq',
+    );
   });
 
   it('opens one row at a time, and asks nothing when there is nothing to lose', async () => {
@@ -555,7 +567,7 @@ describe('editing an attribute in its row', () => {
     );
 
     expect(nameField()).toHaveValue('contactType');
-    expect(confirm()).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -570,22 +582,29 @@ describe('editing an attribute in its row', () => {
     );
     await rename(page, 'favourites');
 
-    // Keeps editing.
-    confirm().mockResolvedValueOnce(false);
     await page.user.click(screen.getByRole('button', { name: control }));
-    expect(confirm()).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Discard your changes?' }),
+    await page.user.click(
+      within(await question('Discard your changes?')).getByRole('button', {
+        name: 'Keep editing',
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(nameField()).toHaveValue('favourites');
 
-    // Discards the changes.
     await page.user.click(screen.getByRole('button', { name: control }));
+    await page.user.click(
+      within(await question('Discard your changes?')).getByRole('button', {
+        name: 'Discard changes',
+      }),
+    );
     await waitFor(() =>
       expect(queryNameField()?.getAttribute('value')).not.toBe('favourites'),
     );
-    expect(
-      variableNamed(page.store, personAttribute('contactFreq'))?.name,
-    ).toBe('contactFreq');
+    expect(attributeOf(page, personAttributeId('contactFreq'))?.name).toBe(
+      'contactFreq',
+    );
   });
 
   it('keeps unsaved changes on the page whatever is searched for', async () => {
@@ -643,18 +662,17 @@ describe('editing an attribute in its row', () => {
   });
 
   it('closes the row of an attribute that is deleted', async () => {
-    const { store, user } = renderCodebook();
-    // As the dialog does once its question is answered with a yes.
-    confirm().mockImplementationOnce(
-      async ({ onConfirm }: { onConfirm: () => Promise<void> }) => {
-        await onConfirm();
-        return true;
-      },
-    );
+    const page = renderCodebook();
+    const { user } = page;
     await user.click(
       screen.getByRole('button', { name: 'Edit attribute advice_friend' }),
     );
     await user.click(screen.getByRole('button', { name: 'Delete attribute' }));
+    await user.click(
+      within(await question('Delete attribute')).getByRole('button', {
+        name: 'Delete attribute',
+      }),
+    );
 
     await waitFor(() =>
       expect(
@@ -663,24 +681,25 @@ describe('editing an attribute in its row', () => {
     );
     expect(queryNameField()).not.toBeInTheDocument();
     expect(
-      variableNamed(store, personAttribute('advice_friend')),
+      attributeOf(page, personAttributeId('advice_friend')),
     ).toBeUndefined();
   });
 });
 
 describe('links to the page', () => {
   it('open the attribute that they name, past the filters that would hide it', async () => {
-    const first = renderCodebook();
+    const view = createCodebookView();
+    const first = renderCodebook({ view });
     await first.user.type(search(), 'zzz');
     first.unmount();
     const onLinkClosed = vi.fn();
 
     renderCodebook({
-      keepView: true,
+      view,
       link: {
         entity: 'node',
         type: PERSON,
-        attribute: personAttribute('contactFreq'),
+        attribute: personAttributeId('contactFreq'),
       },
       onLinkClosed,
     });
@@ -696,20 +715,18 @@ describe('links to the page', () => {
       screen.getByRole('button', { name: 'Edit attribute contactFreq' }),
     );
     await page.user.type(nameField(), '_edited');
-    confirm().mockResolvedValueOnce(false);
-
     page.rerender({
       link: {
         entity: 'node',
         type: PERSON,
-        attribute: personAttribute('contactType'),
+        attribute: personAttributeId('contactType'),
       },
     });
 
-    await waitFor(() =>
-      expect(confirm()).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Discard your changes?' }),
-      ),
+    await page.user.click(
+      within(await question('Discard your changes?')).getByRole('button', {
+        name: 'Keep editing',
+      }),
     );
     expect(nameField()).toHaveValue('contactFreq_edited');
   });

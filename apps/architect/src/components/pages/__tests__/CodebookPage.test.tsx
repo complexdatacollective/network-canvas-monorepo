@@ -1,4 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { configureStore } from '@reduxjs/toolkit';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
+import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The questions, and where focus goes after them, are part of these tests.
@@ -6,21 +10,26 @@ vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
 
 import { Toast } from '@base-ui/react/toast';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { testId } from '@codaco/protocol-builder/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import ProjectActions from '~/components/ProjectNav/ProjectActions';
-import { routeFocusTargetProps } from '~/components/RouteFocus';
-import { setProtocolLockState } from '~/ducks/modules/app';
+import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
+import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
 import { createVariableAsync } from '~/ducks/modules/protocol/codebook';
+import { rootReducer } from '~/ducks/modules/root';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import { getCodebook } from '~/selectors/protocol';
 import {
   templateTypeId,
   templateVariableId,
 } from '~/templates/__tests__/templateCodebookIds';
 import { developmentProtocol } from '~/templates/development-protocol';
+import { codebookView } from '~/utils/codebookView';
 
-import { querySection, renderCodebook } from './renderCodebook';
+import CodebookPage from '../CodebookPage';
 
 /**
  * The page with the toolbar that Undo and Redo are in, over the protocol's own
@@ -38,21 +47,33 @@ const CONTACT_FREQ = templateVariableId(
 );
 
 const renderPage = (prepare?: (protocol: CurrentProtocol) => void) => {
-  const page = renderCodebook({
-    ...(prepare === undefined ? {} : { prepare }),
-    before: (
-      <>
-        <h1 {...routeFocusTargetProps}>Codebook</h1>
-        <Toast.Provider>
-          <ActionToolbarProvider>
-            <ProjectActions />
-          </ActionToolbarProvider>
-        </Toast.Provider>
-      </>
-    ),
+  const protocol = structuredClone(developmentProtocol);
+  prepare?.(protocol);
+  const store = configureStore({
+    reducer: rootReducer,
+    middleware: (getDefault) =>
+      getDefault({ serializableCheck: false, immutableCheck: false }),
   });
-  page.store.dispatch(setProtocolLockState('owned'));
-  return page;
+  store.dispatch(setActiveProtocol(protocol));
+  store.dispatch(setActiveProtocolId('protocol-1'));
+  store.dispatch(setProtocolLockState('owned'));
+  render(
+    <StrictMode>
+      <Provider store={store}>
+        <DialogProvider>
+          <ArchitectEditorHostProvider>
+            <Toast.Provider>
+              <ActionToolbarProvider>
+                <ProjectActions />
+              </ActionToolbarProvider>
+            </Toast.Provider>
+            <CodebookPage />
+          </ArchitectEditorHostProvider>
+        </DialogProvider>
+      </Provider>
+    </StrictMode>,
+  );
+  return { store, user: userEvent.setup() };
 };
 type Page = ReturnType<typeof renderPage>;
 
@@ -90,8 +111,45 @@ const createAttribute = async ({ store }: Page, name: string) => {
   return variable;
 };
 
-beforeEach(() => window.history.replaceState({}, '', '/protocol/codebook'));
+const querySection = (name: string) =>
+  screen.queryByRole('heading', { level: 2, name });
+
+beforeEach(() => {
+  window.history.replaceState({}, '', '/protocol/codebook');
+  codebookView.clear();
+});
 afterEach(() => window.history.replaceState({}, '', '/'));
+
+describe('the page over the open protocol', () => {
+  it('links to a stage at its own address', async () => {
+    const { user } = renderPage();
+    await user.click(
+      within(
+        screen
+          .getByRole('heading', { level: 2, name: 'person' })
+          .closest('tbody') ?? document.body,
+      ).getByRole('button', { name: 'used in 18 stages' }),
+    );
+    const narrative = developmentProtocol.stages.find(
+      ({ label }) => label === 'Narrative',
+    );
+    expect(
+      within(await question('Used in')).getByRole('link', {
+        name: 'Narrative',
+      }),
+    ).toHaveAttribute('href', `/protocol/stage/${narrative?.id}`);
+  });
+
+  it('counts an open row among the editors that a guard asks about', async () => {
+    const { user } = renderPage();
+    expect(hasOpenNestedEditor()).toBe(false);
+    await user.click(row('contactFreq'));
+    expect(hasOpenNestedEditor()).toBe(true);
+
+    await user.click(button('Cancel'));
+    await waitFor(() => expect(hasOpenNestedEditor()).toBe(false));
+  });
+});
 
 describe('undo and redo on the Codebook page', () => {
   it('ask before they discard the changes of an open row', async () => {

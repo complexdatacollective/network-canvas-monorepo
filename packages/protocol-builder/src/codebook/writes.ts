@@ -151,7 +151,9 @@ type CodebookWriteTag = Extract<
   | 'AcquireLock'
   | 'Submit'
   | 'Create'
+  | 'Delete'
   | 'RefactorDeleteVariable'
+  | 'RefactorDeleteEntityType'
   | 'RefactorSetEdgeTypeDirection'
 >;
 
@@ -167,7 +169,7 @@ type CodebookWriteTag = Extract<
  * procedure changes nothing for the others. `undefined` is a failure no
  * contract declares: the call never reached a host that would answer it.
  */
-const writeRefusal = (
+export const writeRefusal = (
   refusal: Refusal<CodebookWriteTag> | undefined,
 ): CodebookRefusal => {
   if (refusal === undefined) return { kind: 'unreachable' };

@@ -7,6 +7,8 @@ import {
   TooltipTrigger,
 } from '@codaco/fresco-ui/Tooltip';
 
+import { useReadOnlyReasonId } from '../host/ReadOnlyReason.tsx';
+
 type SectionIconButtonProps = Readonly<{
   /** What the button does and to what, for a screen reader, in English. */
   name: string;
@@ -32,6 +34,7 @@ const SectionIconButton = ({
   ...props
 }: SectionIconButtonProps) => {
   const reasonId = useId();
+  const readOnlyReasonId = useReadOnlyReasonId();
   const unavailable = unavailableReason !== undefined;
   return (
     <>
@@ -45,7 +48,9 @@ const SectionIconButton = ({
               aria-label={name}
               lang="en"
               aria-disabled={unavailable || undefined}
-              aria-describedby={unavailable ? reasonId : undefined}
+              aria-describedby={
+                readOnlyReasonId ?? (unavailable ? reasonId : undefined)
+              }
               onClick={() => {
                 if (!unavailable) onClick();
               }}

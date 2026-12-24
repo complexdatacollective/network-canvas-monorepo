@@ -1,23 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
-import { getCodebook } from '~/selectors/protocol';
-import { templateTypeId } from '~/templates/__tests__/templateCodebookIds';
-import { developmentProtocol } from '~/templates/development-protocol';
+import { typeId } from './developmentProtocol.ts';
+import { renderCodebook, sectionNamed } from './renderCodebook.tsx';
 
-import { renderCodebook, sectionNamed } from './renderCodebook';
-
-const PERSON = templateTypeId(developmentProtocol, 'node', 'person');
+const PERSON = typeId('node', 'person');
 const DYNAMIC_ATTRIBUTE = '6f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
 
 const typeNames = (
-  store: ReturnType<typeof renderCodebook>['store'],
+  { codebook }: ReturnType<typeof renderCodebook>,
   entity: 'node' | 'edge',
-) =>
-  Object.values(getCodebook(store.getState())?.[entity] ?? {}).map(
-    (type) => type.name,
-  );
+) => Object.values(codebook()[entity] ?? {}).map((type) => type.name);
 
 describe('the codebook’s editors', () => {
   it.each([
@@ -26,7 +19,8 @@ describe('the codebook’s editors', () => {
   ] as const)(
     'creates a %s type in the shared editor',
     async (entity, trigger, title, nameLabel) => {
-      const { store, user } = renderCodebook();
+      const page = renderCodebook();
+      const { user } = page;
 
       await user.click(screen.getByRole('button', { name: trigger }));
       const dialog = await screen.findByRole('dialog', { name: title });
@@ -39,7 +33,7 @@ describe('the codebook’s editors', () => {
       );
 
       await waitFor(() =>
-        expect(typeNames(store, entity)).toContain('Workplace'),
+        expect(typeNames(page, entity)).toContain('Workplace'),
       );
       await waitFor(() =>
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
@@ -53,33 +47,30 @@ describe('the codebook’s editors', () => {
     },
   );
 
-  it('asks before discarding a changed type, and counts as an open editor meanwhile', async () => {
-    const { store, user } = renderCodebook();
-    const before = typeNames(store, 'node');
+  it('asks before discarding a changed type', async () => {
+    const page = renderCodebook();
+    const { user } = page;
+    const before = typeNames(page, 'node');
 
     await user.click(screen.getByRole('button', { name: 'Create node type' }));
     const dialog = await screen.findByRole('dialog', {
       name: 'Create new node type',
     });
-    expect(hasOpenNestedEditor()).toBe(true);
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Node type name' }),
       'Abandoned',
     );
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
-    // Architect's test setup answers every confirm with a yes.
-    expect(globalThis.__architectDialogMocks.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: 'Discard your changes?',
-        confirmLabel: 'Discard changes',
-      }),
+    await user.click(
+      within(
+        await screen.findByRole('dialog', { name: 'Discard your changes?' }),
+      ).getByRole('button', { name: 'Discard changes' }),
     );
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
-    expect(typeNames(store, 'node')).toEqual(before);
-    await waitFor(() => expect(hasOpenNestedEditor()).toBe(false));
+    expect(typeNames(page, 'node')).toEqual(before);
   });
 
   it('opens the linked type for editing and reports when it closes', async () => {
@@ -101,12 +92,13 @@ describe('the codebook’s editors', () => {
   });
 
   it('saves a change to a node type that was stored without an icon', async () => {
-    const { store, user } = renderCodebook({
+    const page = renderCodebook({
       link: { entity: 'node', type: PERSON },
       prepare: (protocol) => {
         delete protocol.codebook.node?.[PERSON]?.icon;
       },
     });
+    const { user } = page;
 
     const dialog = await screen.findByRole('dialog', {
       name: 'Edit this node type',
@@ -120,7 +112,7 @@ describe('the codebook’s editors', () => {
       within(dialog).getByRole('button', { name: 'Save entity' }),
     );
 
-    await waitFor(() => expect(typeNames(store, 'node')).toContain('Renamed'));
+    await waitFor(() => expect(typeNames(page, 'node')).toContain('Renamed'));
   });
 
   it('opens nothing for a link to a type that does not exist', () => {
@@ -130,7 +122,8 @@ describe('the codebook’s editors', () => {
   });
 
   it('creates an attribute for the ego in the shared attribute editor', async () => {
-    const { store, user } = renderCodebook();
+    const page = renderCodebook();
+    const { user } = page;
 
     const [addEgoAttribute] = screen.getAllByRole('button', {
       name: 'Add attribute',
@@ -154,7 +147,7 @@ describe('the codebook’s editors', () => {
 
     await waitFor(() =>
       expect(
-        Object.values(getCodebook(store.getState())?.ego?.variables ?? {}).map(
+        Object.values(page.codebook().ego?.variables ?? {}).map(
           (variable) => variable.name,
         ),
       ).toContain('shoe_size'),
@@ -281,13 +274,9 @@ describe('the codebook’s editors', () => {
   );
 
   it('the section of an edge type shows Directed and its rules in words', () => {
-    const PROFESSIONAL = templateTypeId(
-      developmentProtocol,
-      'edge',
-      'professional',
-    );
-    const FRIEND = templateTypeId(developmentProtocol, 'edge', 'friend');
-    const VENUE = templateTypeId(developmentProtocol, 'node', 'venue');
+    const PROFESSIONAL = typeId('edge', 'professional');
+    const FRIEND = typeId('edge', 'friend');
+    const VENUE = typeId('node', 'venue');
     renderCodebook({
       prepare: (protocol) => {
         const professional = protocol.codebook.edge?.[PROFESSIONAL];

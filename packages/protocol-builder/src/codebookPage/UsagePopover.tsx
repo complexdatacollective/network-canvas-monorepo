@@ -12,10 +12,10 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 
 const messages = defineMessages({
   usedIn: {
-    id: 'architect.codebook.entityType.usedIn',
+    id: 'protocolBuilder.codebook.entityType.usedIn',
     defaultMessage: 'Used in',
     description:
-      'Heading of the small window on the Codebook page of Architect that lists the stages and other places that use the participant’s attributes, a node type or an edge type. It opens from the words “used in 3 stages” in the heading of that section. Read by the researcher who designs the protocol.',
+      'Heading of the small window on the Codebook page that lists the stages and other places that use the participant’s attributes, a node type or an edge type. It opens from the words “used in 3 stages” in the heading of that section. Read by the researcher who designs the protocol.',
   },
 });
 

@@ -1,12 +1,13 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
-import { useSelector, useStore } from 'react-redux';
 
 import {
   defineMessages,
@@ -23,75 +24,75 @@ import {
 } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import type { CodebookVariableInlineEditorHandle } from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
-import type { CodebookLink } from '@codaco/protocol-builder/display/codebookLinks';
-import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
-import {
-  onNestedDraftsDiscarded,
-  registerNestedDraft,
-} from '~/components/DialogForm/nestedDraftRegistry';
-import { useAppSelector } from '~/ducks/hooks';
-import { getActiveProtocolId, getProtocolOwnedHere } from '~/ducks/modules/app';
-import type { RootState } from '~/ducks/store';
-import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
-import { useArchitectClient } from '~/protocolBuilder/useArchitectClient';
-import { useOtherTabName } from '~/protocolBuilder/useOtherTabName';
-import scrollTo from '~/utils/scrollTo';
 
+import type { CodebookVariableInlineEditorHandle } from '../codebook/components/CodebookVariableInlineEditor.tsx';
+import type { CodebookLink } from '../display/codebookLinks.ts';
+import { scrollBelowBars } from '../display/scrollBelowBars.ts';
+import {
+  useEditorHost,
+  useEditorProtocol,
+  useEditorReadOnly,
+} from '../host/EditorHostProvider.tsx';
+import { ReadOnlyReason } from '../host/ReadOnlyReason.tsx';
+import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
+import { useNestedDraftRegistry } from '../stagePage/nestedDrafts.ts';
 import {
   type CodebookSection,
   filterCodebookSections,
   LAYOUTS_KEY,
-  makeGetCodebookSections,
+  makeCodebookSectionsOf,
   sectionRows,
   typeSectionKey,
   unusedRowCount,
-} from './codebookSections';
-import CodebookSidebar from './CodebookSidebar';
+} from './codebookSections.ts';
+import CodebookSidebar from './CodebookSidebar.tsx';
 import {
   type CodebookView,
-  getCodebookView,
-  setCodebookView,
-} from './codebookView';
-import LayoutsSectionRows from './LayoutsSectionRows';
-import { rowControlId, sectionControlId } from './sectionElements';
-import TypeSectionRows, { type OpenAttribute } from './TypeSectionRows';
-import { type CodebookColumn, useCodebookColumns } from './useCodebookColumns';
-import { useCodebookDeletion } from './useCodebookDeletion';
-import { useCodebookEditors } from './useCodebookEditors';
-import { useCurrentSection } from './useCurrentSection';
-import { useCutAboveHeadings } from './useCutAboveHeadings';
+  CodebookViewContext,
+  createCodebookView,
+} from './codebookView.ts';
+import LayoutsSectionRows from './LayoutsSectionRows.tsx';
+import { rowControlId, sectionControlId } from './sectionElements.ts';
+import TypeSectionRows, { type OpenAttribute } from './TypeSectionRows.tsx';
+import {
+  type CodebookColumn,
+  useCodebookColumns,
+} from './useCodebookColumns.ts';
+import { type UndoScope, useCodebookDeletion } from './useCodebookDeletion.tsx';
+import { useCodebookEditors } from './useCodebookEditors.tsx';
+import { useCurrentSection } from './useCurrentSection.ts';
+import { useCutAboveHeadings } from './useCutAboveHeadings.ts';
 
 const messages = defineMessages({
   nothingMatches: {
-    id: 'architect.codebook.codebook.nothingMatches',
+    id: 'protocolBuilder.codebook.codebook.nothingMatches',
     defaultMessage: 'Nothing matches your search.',
     description:
-      'Shown on the Codebook page of Architect in place of the list of types and attributes when nothing matches the search and the “Show unused only” filter. Read by the researcher who designs the protocol.',
+      'Shown on the Codebook page in place of the list of types and attributes when nothing matches the search and the “Show unused only” filter. Read by the researcher who designs the protocol.',
   },
   nothingUnused: {
-    id: 'architect.codebook.codebook.nothingUnused',
+    id: 'protocolBuilder.codebook.codebook.nothingUnused',
     defaultMessage: 'Everything in the codebook is used.',
     description:
-      'Shown on the Codebook page of Architect in place of the list of types and attributes when “Show unused only” is ticked, the search field is empty and nothing is unused. Read by the researcher who designs the protocol.',
+      'Shown on the Codebook page in place of the list of types and attributes when “Show unused only” is ticked, the search field is empty and nothing is unused. Read by the researcher who designs the protocol.',
   },
   attribute: {
-    id: 'architect.codebook.table.attribute',
+    id: 'protocolBuilder.codebook.table.attribute',
     defaultMessage: 'Attribute',
     description:
-      'Heading of the column of attribute names in the table on the Codebook page of Architect. Read by the researcher who designs the protocol.',
+      'Heading of the column of attribute names in the table on the Codebook page. Read by the researcher who designs the protocol.',
   },
   validation: {
-    id: 'architect.codebook.table.validation',
+    id: 'protocolBuilder.codebook.table.validation',
     defaultMessage: 'Validation',
     description:
-      'Heading of the column of validation rules, such as Required, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol.',
+      'Heading of the column of validation rules, such as Required, in the table on the Codebook page. Read by the researcher who designs the protocol.',
   },
   usedIn: {
-    id: 'architect.codebook.table.usedIn',
+    id: 'protocolBuilder.codebook.table.usedIn',
     defaultMessage: 'Used in',
     description:
-      'Heading of the column that says how many stages use each attribute, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol.',
+      'Heading of the column that says how many stages use each attribute, in the table on the Codebook page. Read by the researcher who designs the protocol.',
   },
 });
 
@@ -167,11 +168,12 @@ const hasRow = (
       sectionRows(section).some((row) => row.id === id),
   );
 
-type CodebookProps = {
+export type CodebookProps = {
   /** What the page's URL asked to open. */
   link?: CodebookLink;
   /** Told when the page has done with `link`, so that the URL can drop it. */
   onLinkClosed?: () => void;
+  undoScope: UndoScope;
 };
 
 /**
@@ -180,20 +182,24 @@ type CodebookProps = {
  * its sections beside it.
  */
 const Codebook = (props: CodebookProps) => {
-  const store = useStore<RootState>();
-  const client = useArchitectClient(store, useOtherTabName());
-  const protocolId = useAppSelector(getActiveProtocolId);
-  if (protocolId === null) return null;
+  const { adapter, protocol } = useEditorHost();
+  const protocolId = useSyncExternalStore(
+    protocol.subscribe,
+    () => protocol.getSnapshot().protocolId,
+    () => protocol.getSnapshot().protocolId,
+  );
+  const { register } = useNestedDraftRegistry();
   return (
-    // An open editor counts as one of Architect's own nested editors, so the
-    // tab lock, the read-only demotion, a refresh and every way off the page
-    // ask about its unsaved work.
+    // An open editor counts as one of the page's nested editors, so every way
+    // off the page asks about its unsaved work.
     <ProtocolBuilder
-      adapter={client.adapter}
+      adapter={adapter}
       protocolId={protocolId}
-      dialogDraftRegistrar={registerNestedDraft}
+      dialogDraftRegistrar={register}
     >
-      <CodebookContent {...props} />
+      <ReadOnlyReason>
+        <CodebookContent {...props} />
+      </ReadOnlyReason>
     </ProtocolBuilder>
   );
 };
@@ -217,26 +223,26 @@ type Destination = Readonly<{
   highlight: boolean;
 }>;
 
-const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
+const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
   const intl = useAppIntl();
-  const store = useStore<RootState>();
-  // While a row with an editor in it is open when another tab takes the
-  // protocol, the page is not read-only, so that the editor keeps what was
-  // typed (`useProtocolAccessMode`). An editor in a dialog makes the rest of the
-  // page inert; this one does not, so the rest is made read-only here.
-  const protocolReadOnly = useProtocolReadOnly();
-  const ownedHere = useAppSelector(getProtocolOwnedHere);
-  const readOnly = protocolReadOnly || !ownedHere;
-  const getSections = useMemo(() => makeGetCodebookSections(intl), [intl]);
-  const sections = useSelector(getSections);
+  const { protocol } = useEditorHost();
+  const readOnly = useEditorReadOnly();
+  const sectionsOf = useMemo(() => makeCodebookSectionsOf(intl), [intl]);
+  const sections = useEditorProtocol(sectionsOf);
+  const readSections = useCallback(
+    () => sectionsOf(protocol.getSnapshot().protocol),
+    [protocol, sectionsOf],
+  );
 
-  const [view, setView] = useState(getCodebookView);
+  const [ownView] = useState(createCodebookView);
+  const storedView = useContext(CodebookViewContext) ?? ownView;
+  const [view, setView] = useState(storedView.get);
   const updateView = useCallback((next: Partial<CodebookView>) => {
     setView((current) => ({ ...current, ...next }));
   }, []);
   useEffect(() => {
-    setCodebookView(view);
-  }, [view]);
+    storedView.set(view);
+  }, [storedView, view]);
   const { search, unusedOnly, collapsed } = view;
   const filtering = search.trim() !== '' || unusedOnly;
 
@@ -255,7 +261,8 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
   if (openAttribute !== null && !hasRow(sections, openAttribute)) {
     closeAttribute();
   }
-  useEffect(() => onNestedDraftsDiscarded(closeAttribute), [closeAttribute]);
+  const { onDiscardAll } = useNestedDraftRegistry();
+  useEffect(() => onDiscardAll(closeAttribute), [closeAttribute, onDiscardAll]);
   // The attribute that was saved last, until the filters change.
   const [saved, setSaved] = useState<OpenAttribute | null>(null);
 
@@ -297,10 +304,10 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
       }: Readonly<{ attributeId?: string; highlight?: boolean }> = {},
     ) => {
       setView((latest) => {
-        // Read from the store: what was just created is not in the sections
+        // Read from the host: what was just created is not in the sections
         // that this render was given.
         const visible = filterCodebookSections(
-          getSections(store.getState()),
+          readSections(),
           latest,
           intl.locale,
         );
@@ -325,7 +332,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
         highlight,
       });
     },
-    [getSections, intl.locale, store],
+    [intl.locale, readSections],
   );
 
   useLayoutEffect(() => {
@@ -341,7 +348,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
       // A row is also kept clear of the name line of its section, which can
       // take several lines.
       const nameLine = control.closest('tbody')?.rows[0]?.offsetHeight ?? 0;
-      scrollTo(
+      scrollBelowBars(
         target,
         isSection
           ? HEADINGS_HEIGHT
@@ -404,7 +411,10 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     });
   };
 
-  const { deleteAttribute, deleteType, deleteLayout } = useCodebookDeletion();
+  const { deleteAttribute, deleteType, deleteLayout } = useCodebookDeletion(
+    undoScope,
+    sectionsOf,
+  );
   const { editEntity, addVariable, addLayout, dialogs } = useCodebookEditors({
     onCreated: (created) =>
       goTo(typeSectionKey(created), {
@@ -435,7 +445,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     if (link === undefined) return;
     const { attribute } = link;
     const sectionKey = typeSectionKey(link);
-    const all = getSections(store.getState());
+    const all = readSections();
     // A link to a type that is no longer in the codebook leads nowhere.
     if (!all.some(({ key }) => key === sectionKey)) return;
     if (attribute !== undefined && hasRow(all, { sectionKey, id: attribute })) {
@@ -459,12 +469,11 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     editEntity,
     editorRef,
     followedLink,
-    getSections,
     goTo,
     link,
     linkKey,
     onLinkClosed,
-    store,
+    readSections,
   ]);
 
   const unusedCount = useMemo(
@@ -521,8 +530,8 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                 // the column headings and a section's name line. A margin of
                 // the rows and not a padding of what scrolls, because the
                 // sidebar scrolls with the page too and is always in view.
-                '[&_tbody_*]:scroll-mt-[calc(var(--architect-nav-height)+var(--codebook-headings-height)+var(--codebook-name-line-height,4.5rem)+0.5rem)]',
-                '[&_tbody_*]:scroll-mb-[calc(var(--architect-action-toolbar-reach,6rem)+0.5rem)]',
+                '[&_tbody_*]:scroll-mt-[calc(var(--protocol-builder-covered-top,0px)+var(--codebook-headings-height)+var(--codebook-name-line-height,4.5rem)+0.5rem)]',
+                '[&_tbody_*]:scroll-mb-[calc(var(--protocol-builder-covered-bottom,0px)+0.5rem)]',
               ),
               shadow: 'sm',
             }}
@@ -547,7 +556,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                     key={column}
                     ref={index === 0 ? headingRef : undefined}
                     scope="col"
-                    className="bg-surface text-surface-contrast font-heading sticky top-(--architect-nav-height) z-3 w-auto px-4 text-sm font-bold whitespace-normal after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-current/20"
+                    className="bg-surface text-surface-contrast font-heading sticky top-(--protocol-builder-covered-top,0px) z-3 w-auto px-4 text-sm font-bold whitespace-normal after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-current/20"
                   >
                     {intl.formatMessage(COLUMN_HEADINGS[column])}
                   </TableHead>
