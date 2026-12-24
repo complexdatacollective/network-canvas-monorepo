@@ -1,12 +1,12 @@
 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import ResponsiveContainer from '@codaco/fresco-ui/layout/ResponsiveContainer';
+import GuardedLink from '~/components/navigation/GuardedLink';
 import { type getSummaryStatistics } from '~/queries/summaryStatistics';
 
 import { InterviewIcon, ProtocolIcon } from './Icons';
@@ -53,7 +53,7 @@ export default function SummaryStatistics({
       className="tablet-landscape:grid-cols-3 desktop:gap-6 grid grid-cols-1 gap-4"
       maxWidth="6xl"
     >
-      <Link
+      <GuardedLink
         className="focusable @container rounded"
         href="/dashboard/protocols"
         data-testid="stat-card-protocols"
@@ -73,8 +73,8 @@ export default function SummaryStatistics({
             icon={<ProtocolIcon />}
           />
         </Suspense>
-      </Link>
-      <Link
+      </GuardedLink>
+      <GuardedLink
         className="focusable @container rounded"
         href="/dashboard/participants"
         data-testid="stat-card-participants"
@@ -110,8 +110,8 @@ export default function SummaryStatistics({
             }
           />
         </Suspense>
-      </Link>
-      <Link
+      </GuardedLink>
+      <GuardedLink
         className="focusable @container rounded"
         href="/dashboard/interviews"
         data-testid="stat-card-interviews"
@@ -131,7 +131,7 @@ export default function SummaryStatistics({
             icon={<InterviewIcon />}
           />
         </Suspense>
-      </Link>
+      </GuardedLink>
     </ResponsiveContainer>
   );
 }

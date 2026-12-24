@@ -1,0 +1,201 @@
+import { type Route } from 'next';
+import { type useRouter } from 'next/navigation';
+
+export type LeaveCheck = {
+  /** Read at the moment of leaving, so it must answer for that moment. */
+  hasUnsaved: () => boolean;
+  /** Resolves with whether the person agrees to leave. */
+  ask: () => Promise<boolean>;
+  /** Drops the unsaved work once every check has agreed. */
+  discard?: () => void;
+};
+
+type Router = Pick<ReturnType<typeof useRouter>, 'push' | 'replace'>;
+type NavigateOptions = Parameters<Router['push']>[1];
+
+export type LeaveGuard = ReturnType<typeof createLeaveGuard>;
+
+const MARKER = '__frescoLeaveGuard';
+
+/** How long to wait for a step in the history that may not exist. */
+const TRAVERSAL_TIMEOUT = 1000;
+
+/** What a person does to change work. Each one withdraws an earlier permission. */
+const EDIT_EVENTS = ['input', 'change', 'click', 'drop'];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const readState = () => {
+  const state: unknown = window.history.state;
+  return isRecord(state) ? state : {};
+};
+
+const pushCopy = () => {
+  const { [MARKER]: _marker, ...state } = readState();
+  window.history.pushState(state, '', window.location.href);
+};
+
+const isDeparture = (to: string) => {
+  const { origin, pathname, search } = new URL(to, window.location.href);
+  return (
+    origin !== window.location.origin ||
+    pathname !== window.location.pathname ||
+    search !== window.location.search
+  );
+};
+
+/**
+ * Next has no way to refuse Back, so while a page has unsaved work the guard
+ * keeps a copy of its history entry on top of the entry itself. Back then moves
+ * from the copy to the original, which has the same address and so the same
+ * page, and the guard can ask before it goes any further. The original carries
+ * a marker in its state, because the address cannot tell the two apart. Next
+ * writes only to the current entry, so the marker survives under the copy.
+ */
+export function createLeaveGuard() {
+  const checks = new Set<() => LeaveCheck>();
+  const permitted = new Set<() => LeaveCheck>();
+  let copy: { marker: number; pathname: string } | null = null;
+  let asking = false;
+  let router: Router | null = null;
+  let onArrival: (() => void) | null = null;
+
+  const isUnsaved = (check: () => LeaveCheck) =>
+    !permitted.has(check) && check().hasUnsaved();
+  const hasUnsaved = () => [...checks].some(isUnsaved);
+  const isOnCopy = () => copy?.pathname === window.location.pathname;
+
+  const watch = () => {
+    if (onArrival || isOnCopy() || !hasUnsaved()) return;
+    copy = { marker: Math.random(), pathname: window.location.pathname };
+    window.history.replaceState(
+      { ...readState(), [MARKER]: copy.marker },
+      '',
+      window.location.href,
+    );
+    pushCopy();
+  };
+
+  // In a later task, when React has shown the result of the event.
+  const watchSoon = () => {
+    window.setTimeout(watch, 0);
+  };
+
+  /** Resolves with false when there was no entry to go to. */
+  const travel = (delta: number) =>
+    new Promise<boolean>((resolve) => {
+      const finish = (moved: boolean) => {
+        window.clearTimeout(timer);
+        onArrival = null;
+        resolve(moved);
+      };
+      const timer = window.setTimeout(() => finish(false), TRAVERSAL_TIMEOUT);
+      onArrival = () => finish(true);
+      window.history.go(delta);
+    });
+
+  const requestPermission = async () => {
+    if (asking) return false;
+    asking = true;
+    try {
+      const agreed: (() => LeaveCheck)[] = [];
+      // The newest first: a dialog is asked about before the page under it.
+      for (const check of [...checks].toReversed()) {
+        if (!checks.has(check) || !isUnsaved(check)) continue;
+        if (!(await check().ask())) return false;
+        agreed.push(check);
+      }
+      for (const check of agreed) {
+        check().discard?.();
+        if (checks.has(check)) permitted.add(check);
+      }
+      return true;
+    } finally {
+      asking = false;
+    }
+  };
+
+  const leaveByBack = async () => {
+    if ((await requestPermission()) && (await travel(-2))) copy = null;
+  };
+
+  const onPopState = (event: PopStateEvent) => {
+    if (onArrival) {
+      onArrival();
+      return;
+    }
+    const state: unknown = event.state;
+    if (!copy || !isRecord(state) || state[MARKER] !== copy.marker) return;
+    // Before the answer, so that another press of Back cannot get past.
+    pushCopy();
+    void leaveByBack();
+  };
+
+  const onBeforeUnload = (event: BeforeUnloadEvent) => {
+    if (hasUnsaved()) event.preventDefault();
+  };
+
+  const onEdit = () => {
+    permitted.clear();
+    watchSoon();
+  };
+
+  const navigate = async (
+    kind: 'push' | 'replace',
+    to: Route,
+    options?: NavigateOptions,
+  ) => {
+    if (!isDeparture(to)) {
+      router?.[kind](to, options);
+      return true;
+    }
+    if (!(await requestPermission())) return false;
+    if (!isOnCopy()) {
+      router?.[kind](to, options);
+      return true;
+    }
+    // The copy's place is taken by the new page. To replace the page itself,
+    // the copy has to go first.
+    if (kind === 'replace') await travel(-1);
+    copy = null;
+    router?.replace(to, options);
+    return true;
+  };
+
+  return {
+    navigate,
+    setRouter: (latest: Router) => {
+      router = latest;
+    },
+    requestPermission,
+    watchSoon,
+    /** Whether a link has to go through `navigate` instead of by itself. */
+    intercepts: () => isOnCopy() || hasUnsaved(),
+    register: (check: () => LeaveCheck) => {
+      checks.add(check);
+      return () => {
+        checks.delete(check);
+        permitted.delete(check);
+      };
+    },
+    /** A copy that belongs to a page that was left says nothing about this one. */
+    forgetCopyOfOtherPage: (pathname: string) => {
+      if (copy?.pathname !== pathname) copy = null;
+    },
+    listen: () => {
+      for (const type of EDIT_EVENTS)
+        document.addEventListener(type, onEdit, { capture: true });
+      document.addEventListener('keyup', watchSoon, { capture: true });
+      window.addEventListener('popstate', onPopState);
+      window.addEventListener('beforeunload', onBeforeUnload);
+      return () => {
+        for (const type of EDIT_EVENTS)
+          document.removeEventListener(type, onEdit, { capture: true });
+        document.removeEventListener('keyup', watchSoon, { capture: true });
+        window.removeEventListener('popstate', onPopState);
+        window.removeEventListener('beforeunload', onBeforeUnload);
+      };
+    },
+  };
+}

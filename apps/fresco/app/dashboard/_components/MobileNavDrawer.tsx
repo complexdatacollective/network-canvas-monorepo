@@ -4,7 +4,6 @@ import { useDirection } from '@base-ui/react/direction-provider';
 import { Menu, Settings, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { Route } from 'next';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
@@ -14,7 +13,8 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import Modal from '@codaco/fresco-ui/Modal';
 import ModalPopup from '@codaco/fresco-ui/Modal/ModalPopup';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import { logout } from '~/actions/auth';
+import GuardedLink from '~/components/navigation/GuardedLink';
+import { useSignOut } from '~/components/navigation/useSignOut';
 import SubmitButton from '~/components/SubmitButton';
 import FrescoLocaleSwitcher from '~/i18n/FrescoLocaleSwitcher';
 
@@ -107,7 +107,7 @@ const MobileNavLink = ({
   const intl = useAppIntl();
 
   return (
-    <Link
+    <GuardedLink
       href={item.href}
       onClick={onClick}
       className={cx(
@@ -119,12 +119,13 @@ const MobileNavLink = ({
     >
       {item.icon}
       {intl.formatMessage(item.label)}
-    </Link>
+    </GuardedLink>
   );
 };
 
 export function MobileNavDrawer() {
   const intl = useAppIntl();
+  const signOut = useSignOut();
 
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -218,7 +219,7 @@ export function MobileNavDrawer() {
             </motion.ul>
 
             <div className="border-surface-1-contrast/10 border-t p-4">
-              <form action={() => void logout()}>
+              <form action={() => void signOut()}>
                 <SubmitButton
                   color="secondary"
                   type="submit"

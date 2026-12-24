@@ -1,11 +1,8 @@
 'use client';
 
-import type { UrlObject } from 'url';
-
 import { Settings } from 'lucide-react';
 import { motion, type Variants } from 'motion/react';
 import type { Route } from 'next';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -15,6 +12,7 @@ import { springs, stagger } from '@codaco/fresco-ui/motion';
 import Spinner from '@codaco/fresco-ui/Spinner';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import GuardedLink from '~/components/navigation/GuardedLink';
 import FrescoLocaleSwitcher from '~/i18n/FrescoLocaleSwitcher';
 
 import { MobileNavDrawer } from './MobileNavDrawer';
@@ -91,7 +89,7 @@ const NavButton = ({
   isActive = false,
 }: {
   label: string | React.ReactNode;
-  href: UrlObject | Route;
+  href: Route;
   isActive?: boolean;
 }) => {
   return (
@@ -100,7 +98,7 @@ const NavButton = ({
       variants={itemVariants}
       className="relative flex flex-col justify-start"
     >
-      <Link
+      <GuardedLink
         href={href}
         className={cx(navItemClassName, !isActive && 'hover:text-sea-green')}
       >
@@ -111,7 +109,7 @@ const NavButton = ({
           />
         )}
         <span className="relative">{label}</span>
-      </Link>
+      </GuardedLink>
     </motion.li>
   );
 };
@@ -145,7 +143,10 @@ export function NavigationBar() {
         animate="visible"
         noContainer
       >
-        <Link href="/" className="focusable flex items-center gap-2 rounded-sm">
+        <GuardedLink
+          href="/"
+          className="focusable flex items-center gap-2 rounded-sm"
+        >
           <Spinner size="sm" animationMode="hover" playOnMount />
           <Heading
             level="h4"
@@ -154,7 +155,7 @@ export function NavigationBar() {
           >
             {intl.formatMessage(messages.brand)}
           </Heading>
-        </Link>
+        </GuardedLink>
         <ul className="tablet-landscape:flex tablet-portrait:gap-10 hidden items-center gap-4">
           <NavButton
             href="/dashboard"

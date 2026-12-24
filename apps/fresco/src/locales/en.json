@@ -2051,6 +2051,22 @@
     "defaultMessage": "Warning",
     "description": "Heading for a warning about related interview data."
   },
+  "fresco.discardStageDialog.description": {
+    "defaultMessage": "The changes that you made in this stage have not been saved to the protocol. If you leave now, those changes will be discarded, and the last saved version of the stage will remain.",
+    "description": "Body of the dialog shown when a researcher leaves the stage editor while the stage has changes that were not saved."
+  },
+  "fresco.discardStageDialog.discard": {
+    "defaultMessage": "Discard changes and leave",
+    "description": "Button in the dialog about unsaved stage changes that discards the changes and leaves the stage editor."
+  },
+  "fresco.discardStageDialog.keepEditing": {
+    "defaultMessage": "Keep editing",
+    "description": "Button that closes the dialog about unsaved stage changes and returns the researcher to the stage editor, with the changes kept."
+  },
+  "fresco.discardStageDialog.title": {
+    "defaultMessage": "Discard unsaved stage changes?",
+    "description": "Title of the dialog shown when a researcher leaves the stage editor while the stage has changes that were not saved."
+  },
   "fresco.error.copyDebugInformation": {
     "defaultMessage": "Copy Debug Information",
     "description": "Button on the error page that copies technical details of the error (message, path, browser, stack trace) to the clipboard so they can be sent to support."

@@ -1,6 +1,5 @@
 'use client';
 import { type Route } from 'next';
-import { useRouter } from 'next/navigation';
 import { use, useState } from 'react';
 import { SuperJSON } from 'superjson';
 
@@ -8,6 +7,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
+import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import type { Participant } from '~/lib/db/generated/client';
 import {
   type GetParticipantsForSelectQuery,
@@ -67,7 +67,7 @@ export default function RecruitmentTestSection({
     useState<GetProtocolsQuery[number]>();
   const [selectedParticipant, setSelectedParticipant] = useState<Participant>();
 
-  const router = useRouter();
+  const router = useGuardedRouter();
 
   // Turning anonymous recruitment on drops any participant already chosen.
   // Adjusting during render rather than in an effect avoids the extra pass
@@ -138,7 +138,7 @@ export default function RecruitmentTestSection({
       <div className="tablet-landscape:flex-row mt-4 flex flex-col gap-2">
         <Button
           disabled={buttonDisabled}
-          onClick={() => router.push(getInterviewURL())}
+          onClick={() => void router.push(getInterviewURL())}
         >
           {intl.formatMessage(messages.startInterviewWithGET)}
         </Button>
