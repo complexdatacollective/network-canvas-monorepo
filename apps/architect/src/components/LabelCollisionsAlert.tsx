@@ -10,8 +10,8 @@ import type {
   CurrentProtocol,
   LabelCollision,
 } from '@codaco/protocol-validation';
-import { codebookHref } from '~/components/Codebook/codebookHref';
 import { useAppSelector } from '~/ducks/hooks';
+import { placeToPath } from '~/protocolBuilder/editorPlaces';
 import { getLabelCollisions } from '~/selectors/issues';
 import { getProtocol } from '~/selectors/protocol';
 
@@ -72,11 +72,11 @@ const fixHref = (protocol: CurrentProtocol, collision: LabelCollision) => {
     return translationTableHref({ kind: 'all' }, locale);
   }
   if (collision.kind === 'disease') {
-    return `/protocol/stage/${collision.stageId}`;
+    return placeToPath({ page: 'stage', stageId: collision.stageId });
   }
-  return codebookHref({
-    ...collision.subject,
-    attribute: collision.variableId,
+  return placeToPath({
+    page: 'codebook',
+    link: { ...collision.subject, attribute: collision.variableId },
   });
 };
 

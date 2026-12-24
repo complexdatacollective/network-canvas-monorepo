@@ -169,6 +169,24 @@ describe('createMemoryEditorHost', () => {
     const manifest = stored(host).assetManifest ?? {};
     expect(manifest[outcome.resourceId]).toMatchObject({ type: 'network' });
     expect(JSON.stringify(stored(host).stages)).not.toContain(ROSTER);
+
+    await host.history.undo();
+    expect(stored(host)).toEqual(protocol);
+  });
+
+  it('imports a new version of a file that nothing uses', async () => {
+    const host = createMemoryEditorHost({ protocol });
+    const unused = await host.resources.importFile({
+      file: new File(['pixels'], 'photo.png', { type: 'image/png' }),
+    });
+    if (unused.status !== 'imported') throw new Error('Not imported');
+    expect(
+      await host.resources.replaceFile({
+        resourceId: unused.resourceId,
+        file: new File(['more pixels'], 'better.png', { type: 'image/png' }),
+        mode: 'newVersion',
+      }),
+    ).toMatchObject({ status: 'imported' });
   });
 
   it('refuses a new version of another type', async () => {

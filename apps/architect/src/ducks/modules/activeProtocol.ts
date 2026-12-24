@@ -134,6 +134,11 @@ const activeProtocolSlice = createSlice({
       >,
     ) =>
       applyOperation(state, { type: 'setLocalizedStrings', ...action.payload }),
+    /** What `applyProtocolOperation` answered for the protocol as it stands. */
+    protocolOperationApplied: (
+      _state,
+      action: PayloadAction<CurrentProtocol>,
+    ) => action.payload,
     enableProtocolReview: (state) =>
       applyOperation(state, { type: 'enableProtocolReview' }),
     disableProtocolReview: (state) =>
@@ -265,6 +270,7 @@ export const {
   enableProtocolReview,
   disableProtocolReview,
   setProtocolReviewStudyContext,
+  protocolOperationApplied,
 } = activeProtocolSlice.actions;
 
 export const actionCreators = {

@@ -57,6 +57,7 @@ import type {
   TranslationRow,
 } from '@codaco/protocol-builder-core/derived/translationRows';
 import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
+import type { MissingFilter } from '@codaco/protocol-builder/host/editorHost';
 import {
   localeDirection,
   translationText,
@@ -83,7 +84,6 @@ import { describePlace, type PlaceDetails, textSteps } from './textPlaces';
 import TranslationCell, { fallbackFor } from './TranslationCell';
 import { clearSaveFindings } from './translationDrafts';
 import {
-  type MissingFilter,
   readFocusedLanguage,
   readMissingFilter,
   writeMissingFilter,

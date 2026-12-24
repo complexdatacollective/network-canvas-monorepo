@@ -210,11 +210,6 @@ export class InMemoryResourceStore {
     return source;
   }
 
-  /** Commits the bytes of a manifest entry that has a `source` already. */
-  restoreContent(source: string, bytes: Blob): void {
-    this.#content.set(source, bytes);
-  }
-
   /** A staged entry, if this edit is the one that staged it. */
   #owned(scope: EditScope, resourceId: string): StagedEntry | undefined {
     const entry = this.#staged.get(resourceId);

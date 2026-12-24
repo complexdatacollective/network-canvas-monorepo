@@ -156,7 +156,8 @@ export function createMemoryEditorHost({
   let future: Step[] = [];
   /** The protocol that is being written, when it is known whole. */
   let writing: CurrentProtocol | null = null;
-  let moving = false;
+  /** Whether a write is part of a step that the history has already. */
+  let inKnownStep = false;
 
   const currentProtocol = () => snapshot.readable.getSnapshot().protocol;
 
@@ -173,7 +174,7 @@ export function createMemoryEditorHost({
 
   store.subscribe(() => {
     const protocol = writing ?? assembled();
-    if (!moving) {
+    if (!inKnownStep) {
       past = [
         ...past,
         { protocol: currentProtocol(), place: place.readable.getSnapshot() },
@@ -234,11 +235,11 @@ export function createMemoryEditorHost({
     const taken = from.at(-1);
     if (reasonForReadOnly !== null || taken === undefined) return NOT_APPLIED;
     move(taken);
-    moving = true;
+    inKnownStep = true;
     try {
       write(taken.protocol);
     } finally {
-      moving = false;
+      inKnownStep = false;
     }
     const movedTo =
       taken.place === null || isEqual(taken.place, place.readable.getSnapshot())
@@ -416,12 +417,16 @@ export function createMemoryEditorHost({
         }
         const outcome = await storeFile(file, { id: uuid(), expected });
         if (outcome.status === 'failed') return outcome;
-        const replaced = await edit({
+        inKnownStep = true;
+        const replacing = edit({
           type: 'replaceResource',
           resourceId,
           replacementId: outcome.resourceId,
         });
-        return replaced.status === 'saved'
+        inKnownStep = false;
+        const replaced = await replacing;
+        // `unchanged`: nothing used the resource.
+        return replaced.status === 'saved' || replaced.status === 'unchanged'
           ? outcome
           : importFailure(file, 'NOT_REPLACED', 'The file was not replaced.');
       },

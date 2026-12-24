@@ -6,7 +6,7 @@ import type {
 import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
 import { nameLocalizedText } from '@codaco/protocol-builder/localization/localizedTextNames';
 import type { CurrentProtocol, LocaleTag } from '@codaco/protocol-validation';
-import { codebookHref } from '~/components/Codebook/codebookHref';
+import { placeToPath } from '~/protocolBuilder/editorPlaces';
 
 const messages = defineMessages({
   stagePosition: {
@@ -153,7 +153,10 @@ export const describePlace = (
             isNode ? messages.nodeTypeDetail : messages.edgeTypeDetail,
           ),
         },
-        href: codebookHref({ entity: place.entity, type: place.entityType }),
+        href: placeToPath({
+          page: 'codebook',
+          link: { entity: place.entity, type: place.entityType },
+        }),
         variableNames: (id) => definition?.variables?.[id]?.name,
       };
     }
@@ -168,7 +171,7 @@ export const describePlace = (
           name: { text: participant, lang: null },
           detail: null,
         },
-        href: codebookHref({ entity: 'ego' }),
+        href: placeToPath({ page: 'codebook', link: { entity: 'ego' } }),
         variableNames: (id) => codebook.ego?.variables?.[id]?.name,
       };
     }

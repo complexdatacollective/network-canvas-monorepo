@@ -1,22 +1,13 @@
+import type { MissingFilter } from '@codaco/protocol-builder/host/editorHost';
 import type { LocaleTag } from '@codaco/protocol-validation';
 
 export const LANGUAGES_PATH = '/protocol/localization';
 const TABLE_PARAM = 'table';
 const TABLE_OPEN = 'open';
-const MISSING_PARAM = 'missing';
-const LANGUAGE_PARAM = 'language';
-const ANY_LANGUAGE = 'any';
+export const MISSING_PARAM = 'missing';
+export const LANGUAGE_PARAM = 'language';
+export const ANY_LANGUAGE = 'any';
 const OPENED_FROM_LANGUAGES_KEY = 'translationTableOpenedFromLanguages';
-
-/**
- * Which texts the translation table shows: every text, those missing a
- * translation into any language it shows, or those missing one into a
- * single language.
- */
-export type MissingFilter =
-  | Readonly<{ kind: 'all' }>
-  | Readonly<{ kind: 'any' }>
-  | Readonly<{ kind: 'language'; locale: LocaleTag }>;
 
 const filterValue = (filter: MissingFilter) => {
   if (filter.kind === 'all') return null;
