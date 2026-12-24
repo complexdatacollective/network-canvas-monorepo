@@ -165,7 +165,7 @@ export const describePlace = (
           name: { text: participant, lang: null },
           detail: null,
         },
-        href: codebookHref(),
+        href: codebookHref({ entity: 'ego' }),
         variableNames: (id) => codebook.ego?.variables?.[id]?.name,
       };
     }

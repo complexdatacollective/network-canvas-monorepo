@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
+import { clearCodebookView } from '~/components/Codebook/codebookView';
 import { confirmDiscardNestedDraft } from '~/components/DialogForm/confirmDiscardNestedDraft';
 import {
   discardNestedDrafts,
@@ -61,6 +62,15 @@ const redoAnnouncement = (navigatedTo: string | null): string => {
 };
 
 /**
+ * The Codebook page keeps its search and its closed sections while the
+ * researcher is elsewhere, and either could hide what they are moved there to
+ * see.
+ */
+const showWholeCodebook = (navigatedTo: string | null) => {
+  if (navigatedTo === '/protocol/codebook') clearCodebookView();
+};
+
+/**
  * Undo/redo for the protocol timeline.
  *
  * The open stage editor has a history of its own, over the changes that are
@@ -107,6 +117,7 @@ export const useProtocolUndoRedo = (): ProtocolUndoRedo => {
     perform(() => {
       const outcome = dispatch(undoWithNavigation());
       if (!outcome.applied) return;
+      showWholeCodebook(outcome.navigatedTo);
       announce(undoAnnouncement(outcome.navigatedTo));
     });
   }, [announce, dispatch, perform]);
@@ -115,6 +126,7 @@ export const useProtocolUndoRedo = (): ProtocolUndoRedo => {
     perform(() => {
       const outcome = dispatch(redoWithNavigation());
       if (!outcome.applied) return;
+      showWholeCodebook(outcome.navigatedTo);
       announce(redoAnnouncement(outcome.navigatedTo));
     });
   }, [announce, dispatch, perform]);

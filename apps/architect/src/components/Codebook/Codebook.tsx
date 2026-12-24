@@ -108,12 +108,8 @@ const COLUMN_WIDTHS: Record<CodebookColumn, string> = {
 /** How long what was just created or linked to stays highlighted. */
 const HIGHLIGHT_MS = 2500;
 
-/**
- * The height of the column headings, which the card sets, and of them with a
- * section's name line under them, above a row.
- */
+/** The height of the column headings, which the card sets. */
 const HEADINGS_HEIGHT = 'var(--codebook-headings-height)';
-const HEADERS_HEIGHT = 'calc(var(--codebook-headings-height) + 4.5rem)';
 
 /**
  * The sections with some attributes in them, whether or not the filters would
@@ -328,7 +324,15 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     // A section's own box, because its header stays in view as it scrolls.
     const target = control.closest<HTMLElement>(isSection ? 'tbody' : 'tr');
     if (target) {
-      scrollTo(target, isSection ? HEADINGS_HEIGHT : HEADERS_HEIGHT);
+      // A row is also kept clear of the name line of its section, which can
+      // take several lines.
+      const nameLine = control.closest('tbody')?.rows[0]?.offsetHeight ?? 0;
+      scrollTo(
+        target,
+        isSection
+          ? HEADINGS_HEIGHT
+          : `calc(${HEADINGS_HEIGHT} + ${nameLine}px + 0.5rem)`,
+      );
     }
     control.focus({ preventScroll: true });
     choose(destination.sectionKey);
@@ -506,8 +510,16 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
             // The page scrolls, not the table, so that the headings and the
             // header of the section being read can stay in view.
             surfaceProps={{
-              className:
+              className: cx(
                 'overflow-clip border-0 [--codebook-headings-height:3.75rem]',
+                // What takes focus is scrolled clear of all that stands over
+                // the rows: the bars of the app at the top and the bottom,
+                // the column headings and a section's name line. A margin of
+                // the rows and not a padding of what scrolls, because the
+                // sidebar scrolls with the page too and is always in view.
+                '[&_tbody_*]:scroll-mt-[calc(var(--architect-nav-height)+var(--codebook-headings-height)+var(--codebook-name-line-height,4.5rem)+0.5rem)]',
+                '[&_tbody_*]:scroll-mb-[calc(var(--architect-action-toolbar-reach,6rem)+0.5rem)]',
+              ),
               shadow: 'sm',
             }}
             scrollerClassName="overflow-visible"

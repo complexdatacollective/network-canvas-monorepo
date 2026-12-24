@@ -436,7 +436,7 @@ export const resolveFindingLocation = (
       entity,
       typeId: null,
       typeName: null,
-      href: codebookHref(),
+      href: codebookHref({ entity }),
     };
   }
   if (entity === 'node' || entity === 'edge') {

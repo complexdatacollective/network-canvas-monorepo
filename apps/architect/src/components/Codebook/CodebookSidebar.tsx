@@ -19,7 +19,7 @@ import {
 } from '@codaco/fresco-ui/Tooltip';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { cx } from '@codaco/fresco-ui/utils/cva';
+import SectionOutlineItem from '~/components/SectionOutlineItem';
 
 import {
   type CodebookFilter,
@@ -169,13 +169,15 @@ const CodebookSidebar = ({
   return (
     <div className="min-w-0 @min-[60rem]:sticky @min-[60rem]:top-(--architect-nav-height)">
       {/* `noContainer`: the breakpoints here are asked of the page's column,
-          not of this card. The card ends above the Feedback button, which
-          would cover its last entries. */}
+          not of this card. The card ends above the Feedback button, whose
+          toolbar is measured, so that its last entries can be reached, and no
+          lower than the page ends, 8rem above the bottom of the window: the
+          end of the page would otherwise push the search under the bar. */}
       <Surface
         noContainer
-        spacing="none"
+        spacing="xs"
         shadow="sm"
-        className="flex flex-col p-4 @min-[60rem]:max-h-[calc(var(--architect-route-height,100dvh)-var(--architect-nav-height)-6rem)]"
+        className="flex flex-col @min-[60rem]:max-h-[calc(var(--architect-route-height,100dvh)-var(--architect-nav-height)-max(8rem,var(--architect-action-toolbar-reach,0px)+0.75rem))]"
       >
         <search className="flex flex-wrap items-center gap-x-6 gap-y-3 @min-[60rem]:flex-col @min-[60rem]:items-stretch">
           <div className="min-w-60 flex-1">
@@ -217,7 +219,8 @@ const CodebookSidebar = ({
 
         <nav
           aria-label="Codebook sections"
-          className="mt-4 flex gap-6 overflow-x-auto @min-[60rem]:min-h-0 @min-[60rem]:flex-col @min-[60rem]:gap-5 @min-[60rem]:overflow-x-hidden @min-[60rem]:overflow-y-auto"
+          // Room for the focus outline of an entry, which would be cut off.
+          className="-mx-1 mt-3 -mb-1 flex gap-6 overflow-x-auto p-1 @min-[60rem]:min-h-0 @min-[60rem]:flex-col @min-[60rem]:gap-5 @min-[60rem]:overflow-x-hidden @min-[60rem]:overflow-y-auto"
         >
           {GROUPS.map((group) => {
             const entries = sections.filter(
@@ -327,15 +330,9 @@ const SidebarEntry = ({
   const intl = useAppIntl();
   const unused = section.kind === 'type' ? unusedAttributeCount(section) : 0;
   return (
-    <button
-      type="button"
+    <SectionOutlineItem
       onClick={() => onSelect(section.key)}
-      aria-current={current ? 'location' : undefined}
-      className={cx(
-        // `relative` keeps the hidden words inside the row that scrolls.
-        'focusable relative flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-start text-sm hover:bg-current/5 focus-visible:-outline-offset-3',
-        current && 'bg-surface-2 hover:bg-surface-2 font-bold',
-      )}
+      current={current ? 'location' : undefined}
     >
       <SectionIcon section={section} />
       <span
@@ -360,7 +357,7 @@ const SidebarEntry = ({
           </span>
         </span>
       )}
-    </button>
+    </SectionOutlineItem>
   );
 };
 

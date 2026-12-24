@@ -1034,7 +1034,7 @@ describe('resolveFindingLocation', () => {
     ).toMatchObject({
       kind: 'codebook',
       entity: 'ego',
-      href: '/protocol/codebook',
+      href: '/protocol/codebook?entity=ego',
     });
     expect(resolveFindingLocation(protocol, makeFinding('f', []))).toEqual({
       kind: 'protocol',

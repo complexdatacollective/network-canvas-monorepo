@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useLayoutEffect, useRef } from 'react';
 
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import { TableCell, TableRow } from '@codaco/fresco-ui/Table';
@@ -53,6 +53,23 @@ const SectionHeader = ({
 }: SectionHeaderProps) => {
   const controlId = sectionControlId(section.key);
   const hasDetails = Boolean(children);
+
+  // How tall the name line is, for the rows that are scrolled clear of it.
+  const nameLine = useRef<HTMLTableCellElement>(null);
+  useLayoutEffect(() => {
+    const cell = nameLine.current;
+    const table = cell?.closest('table');
+    if (!pinned || !cell || !table) return undefined;
+    const observer = new ResizeObserver(() => {
+      table.style.setProperty(
+        '--codebook-name-line-height',
+        `${cell.offsetHeight}px`,
+      );
+    });
+    observer.observe(cell);
+    return () => observer.disconnect();
+  }, [pinned]);
+
   const name = (
     <>
       <SectionIcon section={section} onColor />
@@ -65,12 +82,13 @@ const SectionHeader = ({
     <>
       <TableRow className="h-auto border-t border-b-0 transition-none">
         <TableCell
+          ref={nameLine}
           colSpan={columnCount}
           className={cx(
             'w-auto p-0 whitespace-normal',
             pinned &&
               // Not in a window too short to leave room for rows under it.
-              '[@media(min-height:38rem)]:sticky [@media(min-height:38rem)]:top-[calc(var(--architect-nav-height)+var(--codebook-headings-height)-1px)] [@media(min-height:38rem)]:z-2',
+              '[@media(min-height:38rem)]:sticky [@media(min-height:38rem)]:top-[calc(var(--architect-nav-height)+var(--codebook-headings-height)-1px)] [@media(min-height:38rem)]:z-2 [@media(min-height:38rem)]:[&_*]:scroll-mt-0!',
           )}
         >
           <Surface

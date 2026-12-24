@@ -12,6 +12,7 @@ import type {
   StageSectionStatus,
 } from '@codaco/protocol-builder/stage-editor-contract';
 
+import SectionOutlineItem from '../SectionOutlineItem';
 import { useWalkthroughState } from './walkthrough/walkthroughStore';
 
 /**
@@ -172,19 +173,9 @@ function StageSectionOutlineItem({
   const spokenProblems = problems ? ` ${problems}` : null;
 
   return (
-    <button
-      type="button"
+    <SectionOutlineItem
       onClick={() => focusStageSection(section.id)}
-      // `relative`: the visually hidden status below is absolutely positioned,
-      // so without a positioned ancestor of its own it is laid out against
-      // whatever the page happens to have positioned — reaching, in a host
-      // whose editor sits in a scrolling panel, past the right of the page and
-      // giving it a horizontal scrollbar.
-      aria-current={current ? 'step' : undefined}
-      className={cx(
-        'focusable relative flex w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-2 text-start text-sm hover:bg-current/5',
-        current && 'bg-warning/15 hover:bg-warning/20',
-      )}
+      current={current ? 'step' : undefined}
     >
       <StatusIcon
         aria-hidden
@@ -204,6 +195,6 @@ function StageSectionOutlineItem({
         <span lang="en">{spokenStatus}</span>
         {spokenProblems}
       </span>
-    </button>
+    </SectionOutlineItem>
   );
 }

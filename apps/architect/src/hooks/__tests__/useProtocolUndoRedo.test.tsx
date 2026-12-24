@@ -4,6 +4,11 @@ import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  clearCodebookView,
+  getCodebookView,
+  setCodebookView,
+} from '~/components/Codebook/codebookView';
 import type { TimelineOperationOutcome } from '~/ducks/modules/activeProtocol';
 
 import { useProtocolUndoRedo } from '../useProtocolUndoRedo';
@@ -62,6 +67,31 @@ describe('useProtocolUndoRedo', () => {
 
     expect(result.current.canUndo).toBe(true);
     expect(result.current.canRedo).toBe(false);
+  });
+
+  it('clears a search of the codebook when it moves there, where it could hide the result', () => {
+    const { result } = renderProtocolUndoRedo();
+    const searched = {
+      search: 'age',
+      unusedOnly: true,
+      collapsed: new Set(['node-person']),
+    };
+    setCodebookView(searched);
+
+    result.current.undo();
+    expect(getCodebookView()).toBe(searched);
+
+    const moved = { applied: true, navigatedTo: '/protocol/codebook' } as const;
+    undoOutcome.mockReturnValue(moved);
+    result.current.undo();
+    expect(getCodebookView()).toMatchObject({ search: '', unusedOnly: false });
+    expect(getCodebookView().collapsed.size).toBe(0);
+
+    setCodebookView(searched);
+    redoOutcome.mockReturnValue(moved);
+    result.current.redo();
+    expect(getCodebookView().search).toBe('');
+    clearCodebookView();
   });
 
   it('dispatches the navigation-aware protocol timeline ops', () => {
