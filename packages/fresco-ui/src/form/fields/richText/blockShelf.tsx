@@ -480,14 +480,17 @@ function ShelfBody({
   // which closes first by itself. A control whose list is open over the page
   // counts as that list: the keyboard can still be on the control while its
   // list opens. Heard through React, after what is inside the shelf, so that
-  // a row being edited there can cancel its edit and keep the key.
+  // a row being edited there can cancel its edit and keep the key. A rich
+  // text editor in the shelf prevents the default of every Escape, and stops
+  // the ones that it has a use for (a list at its caret) from coming here.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const drawn = event.currentTarget;
     if (
       event.key !== 'Escape' ||
-      event.defaultPrevented ||
       event.nativeEvent.isComposing ||
       !(event.target instanceof Element) ||
+      (event.defaultPrevented &&
+        !event.target.matches('[contenteditable="true"]')) ||
       !drawn.contains(event.target) ||
       opensListOutside(event.target, drawn)
     ) {
