@@ -30,7 +30,6 @@ import {
   type FunctionUse,
   FunctionUseSchema,
   functionInputs,
-  labelRef,
   parseDynamicValueName,
   valueReadsFunction,
 } from '@codaco/protocol-validation';
@@ -352,15 +351,17 @@ const storedUseOf = (draft: FunctionUseDraft): FunctionUse | undefined => {
   return parsed.success ? parsed.data : undefined;
 };
 
+/** The id of the use that a parameter's value reads, if it reads one. */
+const nestedIdOf = (
+  value: FunctionParameterDraft | undefined,
+): string | undefined =>
+  value !== undefined && typeof value !== 'string' && 'value' in value
+    ? functionIdOf(value.value)
+    : undefined;
+
 /** The uses that a draft reads through its parameters, by id. */
 const nestedIdsOf = (draft: FunctionUseDraft): string[] =>
-  draftsIn(draft).flatMap((value) => {
-    const id =
-      typeof value !== 'string' && 'value' in value
-        ? functionIdOf(value.value)
-        : undefined;
-    return id === undefined ? [] : [id];
-  });
+  draftsIn(draft).flatMap((value) => nestedIdOf(value) ?? []);
 
 /**
  * The ids of the uses of `data` that the use `rootId` reaches through its
@@ -382,6 +383,28 @@ const reachedUses = (
   }
   return reached;
 };
+
+/**
+ * Whether the use `useId` of `data` is nested, at any depth, in a parameter
+ * that determines which answer a function reads (`control`), such as the text
+ * that Find attribute looks for. Nothing that it reads may be encrypted.
+ */
+export const isWithinControl = (
+  data: FunctionPillData,
+  useId: string,
+): boolean =>
+  Object.values(data.uses).some((use) =>
+    definitionOf(use.function).parameters.some(
+      (parameter) =>
+        parameter.effect === 'control' &&
+        parameterValuesOf(use, parameter).some((value) => {
+          const nested = nestedIdOf(value);
+          return (
+            nested !== undefined && reachedUses(nested, data).includes(useId)
+          );
+        }),
+    ),
+  );
 
 /** The data with only the uses that its pill reaches. */
 const withoutUnreached = (
@@ -485,10 +508,8 @@ const definitionNamed = (
         kind: 'dynamicAttribute',
         id: parsed.id,
       };
+    // No parameter can read a Label.
     case 'label':
-      return owner.entity === 'node' && parsed.role === 'node'
-        ? labelRef(owner.type)
-        : undefined;
     case 'attribute':
     case 'condition':
     case 'contextual':
@@ -502,9 +523,8 @@ const definitionNamed = (
 /**
  * Whether a value reads the pill `rootId`, so that none of the pill's
  * parameters can read it: the function itself, a function that reads it, or,
- * for a codebook owner, a dynamic attribute or a Label that does. A stage's
- * functions are never read by a definition of the codebook, which declares its
- * own.
+ * for a codebook owner, a dynamic attribute that does. A stage's functions are
+ * never read by a definition of the codebook, which declares its own.
  */
 export const readsPill =
   (

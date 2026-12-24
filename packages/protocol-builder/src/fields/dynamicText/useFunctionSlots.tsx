@@ -29,6 +29,7 @@ import {
   type FunctionPillData,
   functionIdOf,
   functionPillDataOf,
+  isWithinControl,
   pastedPill,
   type PillDrawing,
   pillLeaving,
@@ -268,6 +269,7 @@ export function useFunctionSlots({
             source={source}
             {...(menu.typed !== '' && { initialQuery: menu.typed })}
             {...(refuses !== undefined && { refuses })}
+            withinControl={isWithinControl(menuPill.data, menuSlot.useId)}
             onChoose={(choice) => {
               const chosen = chosenInSlot(
                 menuPill.rootId,

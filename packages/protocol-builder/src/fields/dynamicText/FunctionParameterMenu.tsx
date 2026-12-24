@@ -97,7 +97,10 @@ const NODE_TYPE_ROW = 'nodeType:';
  * The groups of a parameter's menu: how it is typed (where it can be typed
  * in more than one way, or it has a value now), then the node types (for
  * Number of nodes), then the values and functions of its type, in the
- * Attribute menu's groups (`entityGroups` with `accepts`).
+ * Attribute menu's groups (`entityGroups` with `accepts`). An encrypted value
+ * cannot be chosen for a parameter that determines which answer a function
+ * reads, nor for one of a function nested in such a parameter
+ * (`withinControl`).
  */
 export const parameterMenuGroups = (
   intl: IntlShape,
@@ -106,6 +109,7 @@ export const parameterMenuGroups = (
   value: FunctionParameterDraft | undefined,
   role: DynamicValueRole | undefined,
   refuses?: (name: string) => boolean,
+  withinControl = false,
 ): VariablePickerGroup[] => {
   if (parameter.literals.includes('nodeType')) {
     const types = Object.entries(source.codebook?.node ?? {});
@@ -146,7 +150,7 @@ export const parameterMenuGroups = (
             type: parameter.values,
             ...(parameter.effect === 'subject' &&
               role !== undefined && { role }),
-            refusesEncrypted: parameter.effect === 'control',
+            refusesEncrypted: withinControl || parameter.effect === 'control',
             ...(refuses !== undefined && { refuses }),
           },
         });
@@ -201,6 +205,7 @@ export function FunctionParameterMenu({
   source,
   initialQuery,
   refuses,
+  withinControl = false,
   onChoose,
   onDismiss,
 }: Readonly<{
@@ -215,6 +220,8 @@ export function FunctionParameterMenu({
   initialQuery?: string;
   /** A value that is not listed: one that reads the pill being edited. */
   refuses?: (name: string) => boolean;
+  /** Whether the function is nested in a control parameter (`isWithinControl`). */
+  withinControl?: boolean;
   onChoose: (choice: SlotChoice) => void;
   onDismiss: () => void;
 }>) {
@@ -226,6 +233,7 @@ export function FunctionParameterMenu({
     value,
     role,
     refuses,
+    withinControl,
   );
   return (
     <Popover

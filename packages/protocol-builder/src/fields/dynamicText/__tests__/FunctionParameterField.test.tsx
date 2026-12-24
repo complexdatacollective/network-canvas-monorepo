@@ -124,6 +124,19 @@ const source: FunctionParameterSource = (() => {
   };
 })();
 
+/** The same, where the answer to Name is encrypted. */
+const ENCRYPTED_NAME_SOURCE: FunctionParameterSource = {
+  ...source,
+  codebook: {
+    node: {
+      [PERSON]: nodeTypeFixture({
+        name: 'Person',
+        variables: { [NAME]: { name: 'Name', type: 'text', encrypted: true } },
+      }),
+    },
+  },
+};
+
 const LABEL_OWNER: TextOwner = {
   kind: 'codebook',
   entity: 'node',
@@ -169,11 +182,13 @@ function Parameters({
   onChange,
   onFieldBlur,
   locales = ['en'],
+  from = source,
 }: Readonly<{
   kind: FunctionKind;
   onChange?: (data: FunctionPillData) => void;
   onFieldBlur?: () => void;
   locales?: readonly ['en', ...string[]];
+  from?: FunctionParameterSource;
 }>) {
   const [pill] = useState(() => newPill(kind, 'node', [PERSON]));
   const [data, setData] = useState(pill.data);
@@ -191,7 +206,7 @@ function Parameters({
             onChange?.(next);
           }}
           {...(onFieldBlur !== undefined && { onFieldBlur })}
-          source={source}
+          source={from}
         />
       </ProtocolLocalizationProvider>
     </AppI18nProvider>
@@ -357,6 +372,39 @@ describe('the parameters of a function', () => {
     expect(
       within(menu).getByRole('option', { name: /^Today’s date/ }),
     ).toBeInTheDocument();
+  });
+
+  it('refuse an encrypted attribute for the text to look for, also through a function nested in it', async () => {
+    const user = userEvent.setup();
+    const chooseFrom = async (button: string) => {
+      await user.click(screen.getByRole('button', { name: button }));
+      return within(
+        await screen.findByRole('listbox', { name: 'Choose a value' }),
+      );
+    };
+    // Initials on its own can show the first letters of an encrypted answer.
+    const { unmount } = render(
+      <Parameters kind="initials" from={ENCRYPTED_NAME_SOURCE} />,
+    );
+    const initials = await chooseFrom('Choose a value');
+    expect(initials.getByRole('option', { name: /^Name/ })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    unmount();
+
+    render(<Parameters kind="findAttribute" from={ENCRYPTED_NAME_SOURCE} />);
+    const search = await chooseFrom('Use a value');
+    expect(search.getByRole('option', { name: /^Name/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await user.click(search.getByRole('option', { name: /^Initials/ }));
+    const nested = await chooseFrom('Choose a value');
+    expect(nested.getByRole('option', { name: /^Name/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('refuse to divide by 0', async () => {

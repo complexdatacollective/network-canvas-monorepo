@@ -42,6 +42,7 @@ import {
   clearedSlot,
   type FunctionPillData,
   type FunctionUseDraft,
+  isWithinControl,
   parameterProblemOf,
   parameterProblemText,
   parameterValueOf,
@@ -494,6 +495,7 @@ function FunctionParameterField({
         role={subjectRoleOf(use, data)}
         source={source}
         {...(refuses !== undefined && { refuses })}
+        withinControl={isWithinControl(data, ofUse)}
         onChoose={(choice) => {
           setMenuAnchor(null);
           choose(choice);
