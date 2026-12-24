@@ -27,6 +27,7 @@ import type {
 
 import { codebookRefusalMessage } from './codebook/compoundFailureCopy.ts';
 import { blockedHolders } from './codebook/writes.ts';
+import { readOnlyRefusal } from './form/readOnlyRefusal.ts';
 import { newStageFields } from './interfaces/templates.ts';
 import { useProtocolLocalization } from './localization/ProtocolLocalization.tsx';
 import {
@@ -676,11 +677,21 @@ const messages = defineMessages({
   },
 });
 
+const NOT_READY_MESSAGE = createMessageError(messages.notReady);
+
 /**
- * Read by the shell too: a stage whose acquire has not been answered refuses a
- * save in the same words, and the sentence has one declaration.
+ * What to say of a change to a stage that this editor may not write: that it is
+ * still opening, or why it is read-only.
  */
-export const NOT_READY_MESSAGE = createMessageError(messages.notReady);
+export const writeRefusalOf = ({
+  access,
+  holder,
+  readOnlyReason,
+}: Pick<StageEdit, 'access' | 'holder' | 'readOnlyReason'>): string =>
+  access === 'pending' || access === 'unavailable'
+    ? NOT_READY_MESSAGE
+    : readOnlyRefusal(readOnlyReason, holder);
+
 const LOCK_LOST_MESSAGE = createMessageError(messages.lockLost);
 const INVALID_SHAPE_MESSAGE = createMessageError(messages.invalidShape);
 const ADD_INVALID_SHAPE_MESSAGE = createMessageError(messages.addInvalidShape);

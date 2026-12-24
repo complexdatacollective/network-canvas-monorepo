@@ -18,7 +18,6 @@ import {
   createVariableId,
 } from '@codaco/protocol-validation';
 
-import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import { attempt, type Refusal } from '../state/attempt.ts';
 import { readCreatedSection } from '../state/channel.ts';
 import type { CodebookRefusal } from '../state/codebookRefusal.ts';
@@ -319,7 +318,7 @@ function stageCodebookChange(
   if (refusal === 'readOnly') {
     return {
       status: 'refused',
-      message: READ_ONLY_MESSAGE,
+      message: store.writeRefusal,
       refusal: { kind: 'held' },
     };
   }

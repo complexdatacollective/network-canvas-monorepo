@@ -20,7 +20,7 @@ import {
 export const markdownTree = (markdown: string): Root => fromMarkdown(markdown);
 
 /** An address in markdown: what it reads as, and where it is written. */
-export type WrittenAddress = Readonly<{
+type WrittenAddress = Readonly<{
   url: string;
   start: number;
   end: number;

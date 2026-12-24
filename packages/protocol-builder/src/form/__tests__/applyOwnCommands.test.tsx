@@ -152,7 +152,7 @@ describe('the form’s own structural writes', () => {
     // editor being broken.
     expect(
       await screen.findByText(
-        'This stage is read-only, so your change was not made. Somebody else is editing it.',
+        'This stage is read-only, so your change was not made. Robin is editing it.',
       ),
     ).toBeInTheDocument();
   });

@@ -14,7 +14,6 @@ import {
   type StageSubject,
 } from '@codaco/protocol-validation';
 
-import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import { REQUIRED } from '../form/requiredField.ts';
 import {
   type StageFormStoreApi,
@@ -166,13 +165,14 @@ export function forgetStageNameOwnership(storeApi: StageFormStoreApi): void {
 export type StageNameWriter = (next: string, as: 'proposed' | 'chosen') => void;
 
 export function useStageNameWriter(): StageNameWriter {
-  const { storeApi, readOnly, reportRefusedWrite } = useStageEditorForm();
+  const { storeApi, readOnly, writeRefusal, reportRefusedWrite } =
+    useStageEditorForm();
   const namingLocale = useStageNameLocale();
 
   return useCallback(
     (next, as) => {
       if (readOnly) {
-        reportRefusedWrite(READ_ONLY_MESSAGE);
+        reportRefusedWrite(writeRefusal);
         return;
       }
       if (as === 'proposed') {
@@ -183,7 +183,7 @@ export function useStageNameWriter(): StageNameWriter {
       }
       storeApi.getState().setFieldValue(LABEL, next);
     },
-    [namingLocale, readOnly, reportRefusedWrite, storeApi],
+    [namingLocale, readOnly, reportRefusedWrite, storeApi, writeRefusal],
   );
 }
 

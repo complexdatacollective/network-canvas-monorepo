@@ -303,6 +303,34 @@
     "defaultMessage": "Video",
     "description": "Label of the control, in the settings of a video placed in the text of a page, that shows which video file it is and lets another be chosen in its place."
   },
+  "protocolBuilder.assetMetadata.apikey": {
+    "defaultMessage": "API key",
+    "description": "Researcher-facing resource metadata label; resource names and stable file/type identifiers are kept unchanged."
+  },
+  "protocolBuilder.assetMetadata.audio": {
+    "defaultMessage": "Audio",
+    "description": "Researcher-facing resource metadata label; resource names and stable file/type identifiers are kept unchanged."
+  },
+  "protocolBuilder.assetMetadata.geojson": {
+    "defaultMessage": "GeoJSON",
+    "description": "Researcher-facing resource metadata label; resource names and stable file/type identifiers are kept unchanged."
+  },
+  "protocolBuilder.assetMetadata.image": {
+    "defaultMessage": "Image",
+    "description": "Researcher-facing resource metadata label; resource names and stable file/type identifiers are kept unchanged."
+  },
+  "protocolBuilder.assetMetadata.interviewNetwork": {
+    "defaultMessage": "Interview network",
+    "description": "Researcher-facing resource metadata label; resource names and stable file/type identifiers are kept unchanged."
+  },
+  "protocolBuilder.assetMetadata.network": {
+    "defaultMessage": "Network",
+    "description": "Researcher-facing resource metadata label; resource names and stable file/type identifiers are kept unchanged."
+  },
+  "protocolBuilder.assetMetadata.video": {
+    "defaultMessage": "Video",
+    "description": "Researcher-facing resource metadata label; resource names and stable file/type identifiers are kept unchanged."
+  },
   "protocolBuilder.assignAttributes.addButton": {
     "defaultMessage": "Add new attribute to assign",
     "description": "Visible text and accessible name of the button that adds another row to the list of attributes a prompt stamps onto every node it creates. Named in full rather than “Add new”, because a prompt editor mounts several lists side by side and a researcher navigating by buttons reads only these words."
@@ -1118,6 +1146,70 @@
   "protocolBuilder.coarseDateBound.monthPart": {
     "defaultMessage": "Month",
     "description": "Names the month half of a bounding date that is written as a year and a month. Also the empty state of that dropdown."
+  },
+  "protocolBuilder.codebook.edgeType.allowedConnections": {
+    "defaultMessage": "Allowed connections",
+    "description": "Label before the list of pairs of node types that edges of an edge type may connect, on the Codebook page and in the printable codebook. Read by the researcher."
+  },
+  "protocolBuilder.codebook.edgeType.anyConnection": {
+    "defaultMessage": "Any two node types",
+    "description": "Shown under \"Allowed connections\" for an edge type that has no allowed connections listed, so edges of that type may connect nodes of any types. Read by the researcher."
+  },
+  "protocolBuilder.codebook.edgeType.directedRule": {
+    "defaultMessage": "{source} to {target}",
+    "description": "One allowed connection of a directed edge type, on the Codebook page and in the printable codebook. The page shows the two node type names joined by an arrow; screen readers read this sentence instead. source and target are node type names typed by the researcher, for example \"Person to Organisation\": edges of this type go from a node of the first type to a node of the second. Read by the researcher."
+  },
+  "protocolBuilder.codebook.edgeType.directedType": {
+    "defaultMessage": "Directed",
+    "description": "Shown for an edge type whose edges go from one node to another, on the Codebook page and in the printable codebook, after an arrow. Read by the researcher."
+  },
+  "protocolBuilder.codebook.edgeType.direction": {
+    "defaultMessage": "Direction",
+    "description": "Label before \"Directed\" or \"Undirected\" for an edge type on the Codebook page and in the printable codebook. Read by the researcher."
+  },
+  "protocolBuilder.codebook.edgeType.undirectedRule": {
+    "defaultMessage": "between {first} and {second}",
+    "description": "One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook. The page shows the two node type names joined by a plain line; screen readers read this sentence instead. first and second are node type names typed by the researcher, for example \"between Person and Organisation\". Read by the researcher."
+  },
+  "protocolBuilder.codebook.edgeType.undirectedType": {
+    "defaultMessage": "Undirected",
+    "description": "Shown for an edge type whose edges have no direction, on the Codebook page and in the printable codebook, after a plain line. Read by the researcher."
+  },
+  "protocolBuilder.codebook.entity.ego": {
+    "defaultMessage": "Ego",
+    "description": "The interviewee entity heading in the researcher codebook, not a persisted entity identifier."
+  },
+  "protocolBuilder.codebook.usage.dynamicAttribute": {
+    "defaultMessage": "Used in the dynamic attribute “{name}” of “{type}”",
+    "description": "Entry in the Used In cell of a codebook attribute: a dynamic attribute of a node type or edge type shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a nickname, that the codebook defines for a type. name is the dynamic attribute's name; type is the name of the node type or edge type."
+  },
+  "protocolBuilder.codebook.usage.egoDynamicAttribute": {
+    "defaultMessage": "Used in the participant’s dynamic attribute “{name}”",
+    "description": "Entry in the Used In cell of a codebook attribute: a dynamic attribute of the participant (the person being interviewed) shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a greeting, that the codebook defines for the participant. name is the dynamic attribute's name."
+  },
+  "protocolBuilder.codebook.usage.elsewhere": {
+    "defaultMessage": "Used elsewhere in this protocol",
+    "description": "Entry in the Used In cell of the codebook when the item is referenced from a place that has no more specific description."
+  },
+  "protocolBuilder.codebook.usage.endpointRule": {
+    "defaultMessage": "Used in the allowed connections of “{name}”",
+    "description": "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name. Read by the researcher."
+  },
+  "protocolBuilder.codebook.usage.label": {
+    "defaultMessage": "Used in the label of “{type}”",
+    "description": "Entry in the Used In cell of a codebook attribute: the label of a node type shows the attribute, or uses it to choose between versions of its wording. The label is the dynamic attribute that labels each node of the type. type is the node type's name."
+  },
+  "protocolBuilder.codebook.usage.shape": {
+    "defaultMessage": "Used in shape settings for “{name}”",
+    "description": "Entry in the Used In cell of a codebook node type or variable: it is used in the shape settings of a node type. name is that node type's name."
+  },
+  "protocolBuilder.codebook.usage.unknown": {
+    "defaultMessage": "unknown",
+    "description": "Placeholder name shown in the Used In cell of the codebook when the variable or type that references this item cannot be found."
+  },
+  "protocolBuilder.codebook.usage.validation": {
+    "defaultMessage": "Used as validation for “{name}”",
+    "description": "Entry in the Used In cell of a codebook variable: this variable is used by a validation rule of another variable. name is that other variable's name."
   },
   "protocolBuilder.codebookDefinitionPopover.remove": {
     "defaultMessage": "Remove from this wording",
@@ -2146,6 +2238,14 @@
   "protocolBuilder.contextualValues.whoIsParticipant": {
     "defaultMessage": "Who is the participant",
     "description": "Name of a contextual attribute with several cases: which of the family members in a piece of wording is the participant. Wording can be different in each case."
+  },
+  "protocolBuilder.copyButton.copied": {
+    "defaultMessage": "Copied!",
+    "description": "Label of a button that copies technical details, for the two seconds after they have been copied to the clipboard."
+  },
+  "protocolBuilder.copyButton.couldNotCopy": {
+    "defaultMessage": "Could not copy",
+    "description": "Label of a button that copies technical details, for the two seconds after the browser refused to copy them to the clipboard."
   },
   "protocolBuilder.createLayoutDialog.nameHint": {
     "defaultMessage": "The columns for node positions in exported data are named after the layout.",
@@ -9223,6 +9323,10 @@
     "defaultMessage": "Custom shape {position, number}",
     "description": "Name used for a custom node shape the researcher has not named yet, in the node-shape picker. position counts the custom shapes from 1. A custom shape is an SVG image the researcher added to draw nodes of this type."
   },
+  "protocolBuilder.shell.editingUnavailable": {
+    "defaultMessage": "This protocol cannot be edited at the moment, so you can read this stage but not change it.",
+    "description": "Shown at the top of a stage editor when the application cannot let the researcher edit the protocol for now, and no person is the cause. A stage is one step of an interview."
+  },
   "protocolBuilder.shell.elsewhereLead": {
     "defaultMessage": "{count, plural, one {Your changes to this stage would cause the following problem in another part of the protocol, so the stage was not saved.} other {Your changes to this stage would cause the following problems in other parts of the protocol, so the stage was not saved.}}",
     "description": "Shown above a stage editor’s fields when the save was not attempted because the unsaved changes to the stage would cause problems outside it. It comes just before those problems, which are listed one per item, each after the name of the part of the protocol that it is in. count is how many there are. A stage is one step of an interview."
@@ -9247,9 +9351,57 @@
     "defaultMessage": "This stage is not finished, so it was not saved.",
     "description": "Shown above a stage editor’s fields when the stage does not yet satisfy the protocol’s own rules for this interface, so the save was not attempted, and every fault is already stated beside the control that holds it. A stage is one step of an interview."
   },
+  "protocolBuilder.shell.leaseLost": {
+    "defaultMessage": "You are no longer editing this protocol, so you can read this stage but not change it.",
+    "description": "Shown at the top of a stage editor when the researcher was editing the protocol but another person or another tab has since been allowed to edit it. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.leaseLostTo": {
+    "defaultMessage": "{holder} is now editing this protocol, so you can read this stage but not change it.",
+    "description": "Shown at the top of a stage editor when the researcher was editing the protocol but another person has since taken over. holder is that person’s display name. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.olderSchema": {
+    "defaultMessage": "This protocol uses version {schemaVersion, number} of the protocol format, which is too old to edit here, so you can read this stage but not change it.",
+    "description": "Shown at the top of a stage editor when the protocol was made for an earlier version of the Network Canvas protocol format. schemaVersion is the number of that format version. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.ownOtherTab": {
+    "defaultMessage": "Another tab is editing this stage, so you can read it but not change it.",
+    "description": "Shown at the top of a stage editor when the same researcher is already editing in another tab of the browser. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.publishedVersion": {
+    "defaultMessage": "This is published version {versionNumber, number} of the protocol, so you can read this stage but not change it.",
+    "description": "Shown at the top of a stage editor when it shows a version of the protocol that was already published for interviews. versionNumber is the number of that version. A stage is one step of an interview."
+  },
   "protocolBuilder.shell.readOnlyRefusal": {
     "defaultMessage": "This stage is read-only, so your change was not made. Somebody else is editing it.",
     "description": "Shown above a stage editor’s fields when the researcher cannot edit this stage — somebody else has it — and something they did would have written to it. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.readOnlyRefusalHeldBy": {
+    "defaultMessage": "This stage is read-only, so your change was not made. {holder} is editing it.",
+    "description": "Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because a named collaborator is editing it. holder is that person’s display name, which the host supplies. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.readOnlyRefusalLeaseLost": {
+    "defaultMessage": "This stage is read-only, so your change was not made. You are no longer editing this protocol.",
+    "description": "Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because another person or another tab has since been allowed to edit the protocol. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.readOnlyRefusalLeaseLostTo": {
+    "defaultMessage": "This stage is read-only, so your change was not made. {holder} is now editing this protocol.",
+    "description": "Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because another person has since taken over the editing of the protocol. holder is that person’s display name. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.readOnlyRefusalOlderSchema": {
+    "defaultMessage": "This stage is read-only, so your change was not made. This protocol uses version {schemaVersion, number} of the protocol format, which is too old to edit here.",
+    "description": "Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because the protocol was made for an earlier version of the Network Canvas protocol format. schemaVersion is the number of that format version. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.readOnlyRefusalOwnOtherTab": {
+    "defaultMessage": "This stage is read-only, so your change was not made. Another tab is editing it.",
+    "description": "Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because the same researcher is already editing in another tab of the browser. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.readOnlyRefusalPublishedVersion": {
+    "defaultMessage": "This stage is read-only, so your change was not made. It belongs to published version {versionNumber, number} of the protocol.",
+    "description": "Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because it is part of a version of the protocol that was already published for interviews. “It” is the stage. versionNumber is the number of that version. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.readOnlyRefusalUnavailable": {
+    "defaultMessage": "This stage is read-only, so your change was not made. This protocol cannot be edited at the moment.",
+    "description": "Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because the application cannot let them edit the protocol for now, and no person is the cause. A stage is one step of an interview."
   },
   "protocolBuilder.shell.saveStage": {
     "defaultMessage": "Save stage",

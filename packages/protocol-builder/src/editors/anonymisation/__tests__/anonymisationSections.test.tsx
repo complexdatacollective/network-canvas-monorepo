@@ -7,6 +7,7 @@ import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { DEFAULT_PASSPHRASE_MIN_LENGTH } from '@codaco/shared-consts';
 
+import { readOnlyRefusal } from '../../../form/readOnlyRefusal.ts';
 import {
   StageEditorFormContext,
   useStageEditorForm,
@@ -69,6 +70,11 @@ const RELATIONSHIP_TO_EGO = fixtureVariableId(
  * this section has to get right is the question it asks when the researcher
  * answers, and the context it reads that from is what moves here.
  */
+const PUBLISHED = readOnlyRefusal(
+  { kind: 'publishedVersion', versionNumber: 3 },
+  undefined,
+);
+
 function UntilTheEditorIsReadOnly({
   onStop,
   children,
@@ -82,7 +88,11 @@ function UntilTheEditorIsReadOnly({
   useEffect(() => {
     onStop(() => setReadOnly(true));
   }, [onStop]);
-  const value = useMemo(() => ({ ...context, readOnly }), [context, readOnly]);
+  const value = useMemo(
+    () =>
+      readOnly ? { ...context, readOnly, writeRefusal: PUBLISHED } : context,
+    [context, readOnly],
+  );
   return (
     <StageEditorFormContext value={value}>{children}</StageEditorFormContext>
   );
@@ -1448,7 +1458,7 @@ describe('the attributes a passphrase protects', () => {
       // they would be left to guess at.
       expect(
         screen.getByText(
-          'This stage is read-only, so your change was not made. Somebody else is editing it.',
+          'This stage is read-only, so your change was not made. It belongs to published version 3 of the protocol.',
         ),
       ).toBeInTheDocument();
     });

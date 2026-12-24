@@ -30,7 +30,6 @@ import {
 import { documentWithUpdatedVariable } from '../../../codebook/editing.ts';
 import { useCodebookSectionWrite } from '../../../codebook/writes.ts';
 import { VariablePill } from '../../../fields/VariablePill.tsx';
-import { READ_ONLY_MESSAGE } from '../../../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { quotedNameListValue } from '../../../naming/quotedNameList.ts';
 import type { CodebookSubject } from '../../../protocol-context.ts';
@@ -319,7 +318,7 @@ function NodeTypeAttributes({
  */
 export default function EncryptedAttributesSection() {
   const intl = useAppIntl();
-  const { readOnly } = useStageEditorForm();
+  const { readOnly, writeRefusal: refusal } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const writeCodebookSection = useCodebookSectionWrite();
   /**
@@ -349,6 +348,7 @@ export default function EncryptedAttributesSection() {
    * question of its own slot (`useCreateAttributeForSlot`'s `liveTarget`).
    */
   const writable = useLatest(!readOnly);
+  const writeRefusal = useLatest(refusal);
 
   const nodeTypes = useMemo<readonly NodeTypeView[]>(() => {
     const definitions = protocolContext.codebook.node ?? {};
@@ -562,7 +562,7 @@ export default function EncryptedAttributesSection() {
       // declines a change puts a sentence above it, and a switch that simply
       // sprang back would be the one refusal the researcher is left to guess
       // at — over a type they had just been asked to confirm.
-      setFailure({ message: READ_ONLY_MESSAGE, held: true });
+      setFailure({ message: writeRefusal(), held: true });
       return false;
     }
     return clearType(view);

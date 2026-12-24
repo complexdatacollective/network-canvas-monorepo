@@ -74,7 +74,7 @@ import {
   type StageFormDraft,
   type StageIdentity,
 } from '../stageDocument.ts';
-import { NOT_READY_MESSAGE, useStageEdit } from '../stageEdit.tsx';
+import { useStageEdit, writeRefusalOf } from '../stageEdit.tsx';
 import {
   useProtocolContext,
   useStoredProtocolReading,
@@ -99,7 +99,6 @@ import {
   findProtocolObjectRow,
   focusProtocolObjectRow,
 } from './protocolObjectRow.ts';
-import { READ_ONLY_MESSAGE } from './readOnlyRefusal.ts';
 import { rewriteFormStore } from './rewriteFormStore.ts';
 import {
   pendingSharedWording,
@@ -353,8 +352,7 @@ function StageEditorFormBody({
   // (which the shell above answers by drawing something else) cannot be the
   // access a host's slot is called with.
   const slotAccess = access === 'unavailable' ? 'pending' : access;
-  const writeRefusal =
-    access === 'readOnly' ? READ_ONLY_MESSAGE : NOT_READY_MESSAGE;
+  const writeRefusal = writeRefusalOf({ access, holder, readOnlyReason });
   const intl = useAppIntl();
   const { localization } = useEditingLanguage();
   const { name: languageName } = useLanguageNaming();
@@ -1053,6 +1051,7 @@ function StageEditorFormBody({
             identity,
             creation,
             readOnly,
+            writeRefusal,
             outline,
             recheck,
           },
@@ -1071,6 +1070,7 @@ function StageEditorFormBody({
       reportRefusedWrite,
       saved,
       storeApi,
+      writeRefusal,
     ],
   );
 

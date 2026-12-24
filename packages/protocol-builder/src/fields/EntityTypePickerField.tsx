@@ -50,7 +50,6 @@ import {
   usePendingNodeShapes,
 } from '../codebook/useNodeShapeSvgs.ts';
 import { withoutLabelPlate } from '../codebook/withoutLabelPlate.ts';
-import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import {
   codebookLabel,
@@ -445,16 +444,17 @@ const DELETED_TARGET_TITLES = defineMessages({
  * render away from the closure that resumes, so it is read live.
  */
 function useRefuseUneditableChange(): (controlUneditable?: boolean) => boolean {
-  const { readOnly, reportRefusedWrite } = useStageEditorForm();
+  const { readOnly, writeRefusal, reportRefusedWrite } = useStageEditorForm();
   const liveReadOnly = useLatest(readOnly);
+  const liveRefusal = useLatest(writeRefusal);
 
   return useCallback(
     (controlUneditable = false) => {
       if (!liveReadOnly() && !controlUneditable) return false;
-      reportRefusedWrite(READ_ONLY_MESSAGE);
+      reportRefusedWrite(liveRefusal());
       return true;
     },
-    [liveReadOnly, reportRefusedWrite],
+    [liveReadOnly, liveRefusal, reportRefusedWrite],
   );
 }
 
