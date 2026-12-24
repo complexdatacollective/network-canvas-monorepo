@@ -155,7 +155,10 @@ type StageCardProps = Readonly<{
   handlers: ItemHandlers;
 }>;
 
-/** A stage on the map. A click opens it, and dragging moves it. */
+/**
+ * A stage on the map. A click opens it, and dragging moves it. A finger moves
+ * the map instead, and moves the stage through its menu.
+ */
 function StageCard({
   node,
   stage,
@@ -178,6 +181,7 @@ function StageCard({
     id,
     sourceMoves: true,
     scrollAware: false,
+    touch: false,
     disabled: isReadOnly,
     onDragMove: (event) => handlers.drag(id, event),
     onDragEnd: ({ cancelled }) => handlers.endDrag(id, cancelled),

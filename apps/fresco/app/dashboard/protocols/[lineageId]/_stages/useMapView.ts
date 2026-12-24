@@ -63,6 +63,7 @@ export const useMapView = ({
   drawing,
   memory,
   startsAt,
+  isMenuOpen,
 }: Readonly<{
   viewportRef: RefObject<HTMLElement | null>;
   contentRef: RefObject<HTMLDivElement | null>;
@@ -72,6 +73,8 @@ export const useMapView = ({
   memory: MapViewMemory;
   /** The item around which the map opens when it has no view to go back to. */
   startsAt: string | undefined;
+  /** The map stays where it is under the finger that opened its menu. */
+  isMenuOpen: boolean;
 }>) => {
   const limits = {
     min: size === null ? 0.3 : Math.min(0.3, wholeScale(drawing, size)),
@@ -94,7 +97,9 @@ export const useMapView = ({
         right: x + width,
         bottom: y + height,
       })),
-    startsPan: (target) => !isOnGrab(target),
+    // A finger that lands on a card moves the map, as it does anywhere else.
+    startsPan: (target, pointerType) =>
+      !isMenuOpen && (pointerType === 'touch' || !isOnGrab(target)),
     onUserMove: () => {
       follows.current = null;
     },

@@ -90,6 +90,16 @@ export function MovePlaces({
             )}
             style={{ width, height: 10, left: -width / 2, top: -5 }}
           />
+          {by === 'keys' && !refused && (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={text.describePlace(option, stageId)}
+              onClick={() => onChoose(option)}
+              className="pointer-events-auto absolute cursor-pointer"
+              style={{ width, height: 36, left: -width / 2, top: -18 }}
+            />
+          )}
           {by === 'keys' && (
             <span
               className="absolute"

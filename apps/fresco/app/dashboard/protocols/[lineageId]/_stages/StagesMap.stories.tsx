@@ -324,3 +324,93 @@ export const Phone: Story = {
     await expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
   },
 };
+
+// The id stays that of the mouse, the only pointer that the browser lets the map
+// capture without a real finger.
+const finger = { ...pointer, pointerType: 'touch' };
+/** What a browser sends for one finger that moves up or down the screen. */
+const swipe = async (element: Element, distance: number) => {
+  const { clientX, clientY } = middleOf(element);
+  const steps = 10;
+  const placeAt = (step: number) => ({
+    clientX,
+    clientY: clientY + (distance * step) / steps,
+  });
+  const touches = (step: number) => [
+    new Touch({ identifier: 1, target: element, ...placeAt(step) }),
+  ];
+  await fireEvent.pointerDown(element, { ...finger, ...placeAt(0) });
+  await fireEvent.touchStart(element, { touches: touches(0) });
+  for (let step = 1; step <= steps; step += 1) {
+    await fireEvent.pointerMove(element, { ...finger, ...placeAt(step) });
+    await fireEvent.touchMove(element, { touches: touches(step) });
+  }
+  await fireEvent.pointerUp(element, {
+    ...finger,
+    buttons: 0,
+    ...placeAt(steps),
+  });
+  await fireEvent.touchEnd(element, { touches: [] });
+};
+
+/** A finger moves the map wherever it lands, and moves a stage by the menu. */
+export const TouchScreen: Story = {
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const map = await openMap(canvasElement);
+    const undo = within(canvasElement).getByRole('button', { name: 'Undo' });
+    const before = order(map);
+    const card = cardOf(map, CONSENT);
+
+    for (const distance of [-200, 200]) {
+      const { top } = card.getBoundingClientRect();
+      await swipe(card.querySelector('img') ?? card, distance);
+      await waitFor(() =>
+        expect(
+          (card.getBoundingClientRect().top - top) / distance,
+        ).toBeGreaterThan(0.8),
+      );
+      await expect(order(map)).toEqual(before);
+      await expect(undo).toHaveAttribute('aria-disabled', 'true');
+    }
+
+    // A still press opens the menu, and the map stays where it is under it.
+    const pressed = middleOf(card);
+    const touch = new Touch({ identifier: 1, target: card, ...pressed });
+    await fireEvent.pointerDown(card, { ...finger, ...pressed });
+    await fireEvent.touchStart(card, { touches: [touch] });
+    const move = await screen.findByRole('menuitem', { name: 'Move…' });
+    const slid = { ...pressed, clientY: pressed.clientY - 60 };
+    await fireEvent.pointerMove(card, {
+      ...finger,
+      ...pressed,
+      clientY: pressed.clientY - 20,
+    });
+    await fireEvent.pointerMove(card, { ...finger, ...slid });
+    await fireEvent.pointerUp(card, { ...finger, buttons: 0, ...slid });
+    await fireEvent.touchEnd(card, { touches: [] });
+    // The map is drawn at its new place in the next frame.
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    await expect(middleOf(card)).toEqual(pressed);
+    await userEvent.click(move);
+    // The place that is chosen first can be tapped too.
+    const chosen = await waitFor(() => {
+      const mark = map.querySelector('[data-map-place]');
+      if (mark === null) throw new Error('No place is chosen');
+      return mark;
+    });
+    const place = middleOf(chosen);
+    await userEvent.click(
+      document.elementFromPoint(place.clientX, place.clientY) ?? chosen,
+    );
+    await waitFor(() => {
+      const cards = itemsOf(map);
+      return expect(cards.indexOf(cardOf(map, CONSENT))).toBe(
+        cards.indexOf(cardOf(map, LANGUAGE)) - 1,
+      );
+    });
+    await expect(undo).not.toHaveAttribute('aria-disabled', 'true');
+  },
+};

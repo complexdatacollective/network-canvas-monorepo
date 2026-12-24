@@ -187,6 +187,7 @@ export default function StagesMap({
     drawing,
     memory: mapView,
     startsAt,
+    isMenuOpen,
   });
 
   const spots = useMemo(

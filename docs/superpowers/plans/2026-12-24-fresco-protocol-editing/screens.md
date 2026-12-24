@@ -263,7 +263,7 @@ export function focusNeighbourInDirection(items, fromId, event): boolean;
 | ------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | Show a protocol of 40 stages whole         | `limits.min` is the smaller of 0.3 and the scale that shows the whole                     |
 | Open at a readable size at the first stage | `setView` after layout and `document.fonts.ready`; names are at least 12 px               |
-| A press on a card must not pan             | `startsPan: (t) => !(t instanceof Element && t.closest('[data-map-grab]'))`               |
+| A mouse or pen on a card must not pan      | `startsPan: (t, pointerType) => pointerType === 'touch' \|\| !isOnGrab(t)`                |
 | Pan at the edges while dragging            | `panBy` in an animation frame loop, stopped in cleanup                                    |
 | Names stay readable when zoomed out        | the map writes `--map-scale` and `data-far` (below 0.65) from the `scale` motion value    |
 | Return to the same place after a stage     | view kept in memory per lineage and source, in `ProtocolWorkspace`; not stored            |
@@ -311,7 +311,8 @@ A stage with skip logic becomes `{ kind: 'decision', id: 'skip:<stageId>', guard
 | Input                                            | Result                                                                                                                                     |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Click, Enter                                     | opens the stage (Edit, or View when read only)                                                                                             |
-| Drag a card                                      | drop places on lines; edges pan; Escape cancels                                                                                            |
+| Drag a card with a mouse or pen                  | drop places on lines; edges pan; Escape cancels                                                                                            |
+| Swipe with a finger, also on a card              | moves the map; Move… in the menu moves a stage                                                                                             |
 | Click or Enter on the plus button of a line      | "Select an interface type" for that place                                                                                                  |
 | Right click, long press, Shift+F10, More actions | menu: Edit stage / View stage, Preview from this stage, Duplicate, Move…, Skip this stage when…, Insert before, Insert after, Delete stage |
 | Same on a skip decision                          | Edit skip logic, Remove skip logic                                                                                                         |
