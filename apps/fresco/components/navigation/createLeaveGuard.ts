@@ -64,7 +64,10 @@ const isDeparture = (to: string) => {
  * the page, so the guard writes it again before the entry is left.
  *
  * A link to a place on the same page adds an entry above the copy. The copy
- * still guards the page from there, but it is not the current entry.
+ * still guards the page from there, but it is not the current entry. After a
+ * move in the history to an entry that is neither the copy nor the original,
+ * the copy can be above or below. The guard then forgets it, and makes another
+ * copy there if the page has unsaved work.
  */
 export function createLeaveGuard() {
   const checks = new Set<() => LeaveCheck>();
@@ -79,14 +82,11 @@ export function createLeaveGuard() {
   const hasUnsaved = () => [...checks].some(isUnsaved);
   const isOnCopy = () => copy?.href === window.location.href;
 
-  const rememberCopy = (marker: number) => {
-    const { href, pathname } = window.location;
-    copy = { marker, href, pathname };
-  };
-
+  /** Forgets the copy when the current entry is not one. */
   const recogniseCopy = () => {
     const marker = readState()[COPY_MARKER];
-    if (typeof marker === 'number') rememberCopy(marker);
+    const { href, pathname } = window.location;
+    copy = typeof marker === 'number' ? { marker, href, pathname } : null;
   };
 
   const markCopy = () => {
@@ -114,7 +114,7 @@ export function createLeaveGuard() {
       window.location.href,
     );
     pushCopy(marker);
-    rememberCopy(marker);
+    recogniseCopy();
   };
 
   // In a later task, when React has shown the result of the event.
@@ -160,7 +160,6 @@ export function createLeaveGuard() {
     const page = window.location.href;
     const isDiscarding = hasUnsaved();
     if (!(await requestPermission()) || !(await travel(-2))) return;
-    copy = null;
     // The entry before can be another place on the same page, where the person
     // who agreed to leave would still be on the page.
     if (!isDiscarding) return;
@@ -169,15 +168,22 @@ export function createLeaveGuard() {
 
   const onPopState = (event: PopStateEvent) => {
     if (onArrival) {
+      recogniseCopy();
       onArrival();
       return;
     }
-    recogniseCopy();
     const state: unknown = event.state;
-    if (!copy || !isRecord(state) || state[MARKER] !== copy.marker) return;
-    // Before the answer, so that another press of Back cannot get past.
-    pushCopy(copy.marker);
-    void leaveByBack();
+    // A new entry for a place on the page, which the browser added by itself.
+    if (!isRecord(state)) return;
+    if (copy && state[MARKER] === copy.marker) {
+      // Before the answer, so that another press of Back cannot get past.
+      pushCopy(copy.marker);
+      void leaveByBack();
+      return;
+    }
+    const left = copy;
+    recogniseCopy();
+    if (left?.pathname === window.location.pathname) watch();
   };
 
   const onBeforeUnload = (event: BeforeUnloadEvent) => {

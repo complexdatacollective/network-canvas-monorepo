@@ -182,17 +182,19 @@ async function type(value: string) {
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
 }
 
-/** Goes back as the browser's button does, and lets every reaction finish. */
-async function back() {
+/** Moves as the browser's own controls do, and lets every reaction finish. */
+async function jump(delta: number) {
   await act(async () => {
     const arrived = new Promise((resolve) =>
       window.addEventListener('popstate', resolve, { once: true }),
     );
-    window.history.back();
+    window.history.go(delta);
     await arrived;
     await new Promise((resolve) => setTimeout(resolve, 50));
   });
 }
+
+const back = () => jump(-1);
 
 async function settle() {
   await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
@@ -373,6 +375,82 @@ describe('a page with unsaved work', () => {
     await back();
     expect(address()).toBe('/stages');
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a reload', async (unmount: () => void) => reload(unmount)],
+    [
+      'a return from another page',
+      async () => {
+        press('Save');
+        await settle();
+        pressLink('Settings');
+        await settle();
+        await back();
+      },
+    ],
+  ])(
+    'has the history of an unguarded page after a link to a place on it, %s and more work',
+    async (_name, interrupt) => {
+      const { unmount } = render(<App />);
+      await type('Name');
+      pressLink('Field');
+      await settle();
+      await interrupt(unmount);
+      expect(address()).toBe('/stage#field');
+      await type('Other name');
+      press('Save');
+      await settle();
+      await back();
+      expect(address()).toBe('/stage');
+      await back();
+      expect(address()).toBe('/stages');
+      expect(ask).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['before the jump', false],
+    ['after the jump', true],
+  ])(
+    'asks for Back after a jump to an older entry of it, with work from %s',
+    async (_name, isEditedAfter) => {
+      render(<App />);
+      pressLink('Field');
+      await settle();
+      await type('Name');
+      if (isEditedAfter) {
+        press('Save');
+        await settle();
+      }
+      await jump(-2);
+      expect(address()).toBe('/stage');
+      if (isEditedAfter) await type('Other name');
+
+      await back();
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(address()).toBe('/stage');
+
+      ask.mockResolvedValue(true);
+      await back();
+      await waitFor(() => expect(address()).toBe('/stages'));
+      expect(ask).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('is left by "discard" after Back and Forward on it', async () => {
+    ask.mockResolvedValue(true);
+    render(<App />);
+    await type('Name');
+    pressLink('Field');
+    await settle();
+    await back();
+    await jump(1);
+    expect(address()).toBe('/stage#field');
+    expect(ask).not.toHaveBeenCalled();
+    await back();
+    await waitFor(() => expect(address()).toBe('/stages'));
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 
   it('is left by "discard" after a link to a place on it and a reload', async () => {
