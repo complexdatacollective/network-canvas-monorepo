@@ -1,9 +1,10 @@
 import { createSelector } from '@reduxjs/toolkit';
 
+import type { TranslationRow } from '@codaco/protocol-builder-core/derived/translationRows';
+import { withTranslation } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   translationText,
   withMessage,
-  withTranslation,
 } from '@codaco/protocol-builder/localization/localizedText';
 import { textFieldPropsFor } from '@codaco/protocol-builder/localization/textShape';
 import {
@@ -16,7 +17,6 @@ import type { RootState } from '~/ducks/store';
 import {
   getLocalizationCoverage,
   getTranslationGroups,
-  type TranslationRow,
 } from '~/selectors/issues';
 
 import { pathKey, type TextPath } from './cellNames';

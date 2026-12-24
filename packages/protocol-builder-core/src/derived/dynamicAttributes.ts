@@ -4,11 +4,11 @@ import {
   dynamicAttributeValueNames,
   dynamicValueReferencesIn,
   LABEL_DEFINITION_KEY,
+  type LocalizedString,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
-import type { DynamicAttributeDraft } from '../localization/useCodebookDynamicAttributes.ts';
-import type { CodebookSubject } from '../protocol-context.ts';
+import { memoizeByProtocol } from './memoizeByProtocol.ts';
 
 type EntityDefinition = Readonly<Record<string, unknown>>;
 
@@ -22,7 +22,9 @@ export const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
 export const dynamicAttributeOf = (
   entityDefinition: EntityDefinition,
   id: string,
-): DynamicAttributeDraft | undefined => {
+):
+  | Readonly<{ name: string; description?: string; text: LocalizedString }>
+  | undefined => {
   // A node type's Label is stored as its `label`, and has no name of its
   // own to edit.
   if (id === LABEL_DEFINITION_KEY) {
@@ -92,7 +94,7 @@ const valueNamesIn = (value: unknown): string[] => {
  */
 export const placesShowing = (
   draft: EntityDefinition,
-  self: CodebookSubject['entity'],
+  self: 'node' | 'edge' | 'ego',
   stages: readonly Readonly<{ id: string; label: string }>[],
   id: string,
 ): Readonly<{
@@ -115,3 +117,50 @@ export const placesShowing = (
     ),
   };
 };
+
+type DynamicAttributeUse = Readonly<{
+  id: string;
+  name: string;
+  places: ReturnType<typeof placesShowing>;
+  /** Whether anything shows it. */
+  inUse: boolean;
+}>;
+
+/**
+ * Every dynamic attribute of the codebook except the node types' Labels, by
+ * id, with the places that show it. The same places refuse its deletion in
+ * the editor of its type.
+ */
+export const dynamicAttributeUsesOf = memoizeByProtocol(
+  (protocol): ReadonlyMap<string, DynamicAttributeUse> => {
+    const { codebook, stages } = protocol;
+    const owners = [
+      ...(codebook.ego ? [['ego', codebook.ego] as const] : []),
+      ...Object.values(codebook.node ?? {}).map(
+        (definition) => ['node', definition] as const,
+      ),
+      ...Object.values(codebook.edge ?? {}).map(
+        (definition) => ['edge', definition] as const,
+      ),
+    ];
+    return new Map(
+      owners.flatMap(([entity, definition]) =>
+        dynamicAttributesOf(definition).map(({ id, name }) => {
+          const places = placesShowing(definition, entity, stages, id);
+          return [
+            id,
+            {
+              id,
+              name,
+              places,
+              inUse:
+                places.label ||
+                places.stages.length > 0 ||
+                places.dynamicAttributes.length > 0,
+            },
+          ] as const;
+        }),
+      ),
+    );
+  },
+);

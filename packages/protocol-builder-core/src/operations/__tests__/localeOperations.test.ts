@@ -8,12 +8,6 @@ import {
   familyPedigreeWordingIn,
 } from '@codaco/interview/supplied-wording';
 import {
-  testId,
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
-import {
   collectLocalizedStrings,
   createDefaultFinishSessionStage,
   type CurrentProtocol,
@@ -37,6 +31,12 @@ import {
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import {
+  testId,
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '../../__tests__/testId.ts';
+import {
   addLocales,
   changeLocale,
   getLocaleRemovalImpact,
@@ -50,7 +50,7 @@ import {
   setTranslations,
   localeRemoval,
   withoutLocale,
-} from '../localeOperations';
+} from '../localeOperations.ts';
 
 const WELCOME_STAGE_ID = ProtocolObjectIdSchema.parse(
   'da94e169-2dcf-49da-869f-39ba817f1b46',

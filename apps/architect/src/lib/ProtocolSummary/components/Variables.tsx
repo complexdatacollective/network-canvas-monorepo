@@ -4,6 +4,7 @@ import React, { useContext, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { getAllVariablesByUUID } from '@codaco/protocol-builder-core/derived/usage';
 import {
   VariablePill,
   variablePillKindOf,
@@ -16,7 +17,6 @@ import {
 import { VARIABLE_TYPES } from '~/config/variables';
 import { formatConfig } from '~/i18n/formatConfig';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
-import { getAllVariablesByUUID } from '~/selectors/codebook';
 
 import DualLink from './DualLink';
 import { SummaryValue } from './helpers';

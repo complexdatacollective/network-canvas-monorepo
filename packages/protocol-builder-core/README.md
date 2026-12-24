@@ -22,3 +22,18 @@ checks (`./sections/references`), protocol assembly
 edge type (`./sections/edge-type-direction`). That plan contains the edits that the
 change makes to the stages that use the edge type, or the reason why the change
 is refused.
+
+A change to a whole protocol, such as adding a language or moving a stage, is a
+`ProtocolOperation` (`./operations/types`), which is plain data. Every host makes
+the change with `applyProtocolOperation` (`./operations/applyProtocolOperation`),
+which returns the changed protocol or the reason why the change is refused, and
+never changes the protocol that it is given. A host that changes a protocol in
+any other way passes the result through `normalizeAfterChange`
+(`./operations/normalizeAfterChange`) before storing it.
+
+`./derived/*` contains what the pages of an editor show about a protocol: where
+each attribute, entity type and resource is used, the problems that the author
+should look at, and the translations that are missing. Each function takes a
+protocol and gives the same result for the same object, so that a caller can
+compare two results by identity. These modules return codes and paths, never
+sentences: the wording belongs to `@codaco/protocol-builder` and the hosts.

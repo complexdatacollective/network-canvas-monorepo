@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { getAllVariablesByUUID } from '@codaco/protocol-builder-core/derived/usage';
 import {
   testId,
   testTypeId,
@@ -14,7 +15,6 @@ import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { getMockState } from '~/__tests__/helpers';
 import type { RootState } from '~/ducks/modules/root';
 
-import { getAllVariablesByUUID } from '../../../selectors/codebook';
 import { getEntityProperties, getUsageAsStageMeta } from '../helpers';
 
 /** A reference hit, as the protocol-validation collectors emit them. */

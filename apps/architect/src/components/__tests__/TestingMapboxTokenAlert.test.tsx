@@ -4,11 +4,9 @@ import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { RETIRED_MAPBOX_TOKEN_IDS } from '@codaco/protocol-builder-core/resources/mapboxTokens';
+import { TESTING_MAPBOX_TOKEN } from '@codaco/shared-consts';
 import { buildMapboxToken } from '~/templates/__tests__/buildMapboxToken';
-import {
-  RETIRED_MAPBOX_TOKEN_IDS,
-  TESTING_MAPBOX_TOKEN,
-} from '~/templates/testingMapboxToken';
 
 import TestingMapboxTokenAlert from '../TestingMapboxTokenAlert';
 

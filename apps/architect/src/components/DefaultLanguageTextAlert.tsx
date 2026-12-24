@@ -4,18 +4,18 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
+import { isBuiltInWordingSummary } from '@codaco/protocol-builder-core/download/defaultLanguageText';
+import {
+  type DownloadRefusal,
+  isFallbackLanguageMissing,
+  isLabelCollisionsSummary,
+} from '@codaco/protocol-builder-core/download/downloadRefusal';
 import type { FinishStageTextProblem } from '@codaco/protocol-validation';
 import { useAppSelector } from '~/ducks/hooks';
 import {
   getDefaultLanguageTextProblem,
   getFallbackLanguageMissing,
 } from '~/selectors/issues';
-import { isBuiltInWordingSummary } from '~/utils/defaultLanguageText';
-import {
-  type DownloadRefusal,
-  isFallbackLanguageMissing,
-  isLabelCollisionsSummary,
-} from '~/utils/downloadRefusal';
 
 import {
   LANGUAGES_PATH,

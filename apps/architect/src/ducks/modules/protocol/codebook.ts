@@ -63,6 +63,7 @@ const errorMessages = defineMessages({
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { get, omit, size } from 'es-toolkit/compat';
 
+import { buildSearch } from '@codaco/protocol-builder-core/derived/indexes';
 import {
   createEntityTypeId,
   createVariableId,
@@ -87,7 +88,6 @@ import {
   getEdgeIndex,
   getEntityTypeUsageHitsById,
   getNodeIndex,
-  utils,
 } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 import prune from '~/utils/prune';
@@ -335,7 +335,7 @@ const getEntityTypeIsUsed = (
   if (entity === 'ego') return false;
   const typeIndex =
     entity === 'node' ? getNodeIndex(state) : getEdgeIndex(state);
-  return utils.buildSearch([typeIndex]).has(type);
+  return buildSearch([typeIndex]).has(type);
 };
 
 /**

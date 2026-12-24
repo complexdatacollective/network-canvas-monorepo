@@ -18,14 +18,17 @@
  *
  * ORDER. Names are assigned in manifest key order. That is insertion order for
  * every manifest this app builds, the document order `JSON.parse` preserves for
- * one read from a protocol file, and the very order `withAssets` lays the cards
+ * one read from a protocol file, and the very order a resource library lays the cards
  * out in — so the numbering always matches the library's reading order, and
  * importing another file only ever appends, which is what makes it impossible
  * for a new import to renumber a card already on screen. Both properties are
- * pinned by tests in `__tests__/assetNames.test.ts`.
+ * pinned by tests in `__tests__/assets.test.ts`.
  */
 
+import type { Asset } from '@codaco/protocol-validation';
 import { toCanonicalText } from '@codaco/shared-consts';
+
+import { memoizeByProtocol } from './memoizeByProtocol.ts';
 
 /**
  * Splits a filename into the part a counter is inserted after, and its
@@ -55,7 +58,7 @@ const splitExtension = (name: string): [stem: string, extension: string] => {
  * That is wrong here: `People.csv` and `people.csv` are two names a researcher
  * CAN tell apart on the card, so folding them would renumber one for no reason
  * the researcher can see. Do not "upgrade" this to `normalizeForComparison`;
- * `__tests__/assetNames.test.ts` pins the case-sensitivity on purpose.
+ * `__tests__/assets.test.ts` pins the case-sensitivity on purpose.
  */
 const collisionKey = (name: string): string => toCanonicalText(name);
 
@@ -130,4 +133,49 @@ export const deriveAssetDisplayNames = (
   }
 
   return Object.fromEntries(displayNames);
+};
+
+/**
+ * The asset manifest with every `name` replaced by one that is unique within
+ * the protocol (see `deriveAssetDisplayNames`).
+ *
+ * NEVER PERSIST THIS. It is manifest-shaped so a display surface can swap it in
+ * for the stored manifest without restructuring, but its names are derived for
+ * reading, not for saving: writing them back would put a name the researcher
+ * never chose into their protocol file.
+ *
+ * Entries whose stored name is already unique pass through by reference, so a
+ * manifest with no collisions — every protocol we ship — is untouched and every
+ * consumer keeps the memoisation it had.
+ */
+export const withDisplayNames = (
+  assetManifest: Readonly<Record<string, Asset>>,
+): Record<string, Asset> => {
+  const displayNames = deriveAssetDisplayNames(assetManifest);
+  return Object.fromEntries(
+    Object.entries(assetManifest).map(([id, asset]) => [
+      id,
+      displayNames[id] === asset.name
+        ? asset
+        : { ...asset, name: displayNames[id] ?? asset.name },
+    ]),
+  );
+};
+
+/** The protocol's asset manifest `withDisplayNames`, for display only. */
+export const displayAssetManifestOf = memoizeByProtocol(
+  ({ assetManifest = {} }) => withDisplayNames(assetManifest),
+);
+
+/** Where a protocol file contains the file of a resource, if it has one. */
+export const getAssetPath = (
+  assetManifest: Readonly<Record<string, Asset>>,
+  assetId: string,
+): string | null => {
+  const asset = Object.hasOwn(assetManifest, assetId)
+    ? assetManifest[assetId]
+    : undefined;
+  return asset !== undefined && 'source' in asset
+    ? `assets/${asset.source}`
+    : null;
 };

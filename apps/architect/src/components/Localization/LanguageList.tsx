@@ -24,16 +24,14 @@ import {
   TooltipTrigger,
 } from '@codaco/fresco-ui/Tooltip';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import type { LocaleCoverage } from '@codaco/protocol-builder-core/derived/translationRows';
 import {
   type LocaleTag,
   needsFallbackLanguage,
   sortByLanguageName,
   SUPPLIED_LANGUAGES,
 } from '@codaco/protocol-validation';
-import {
-  getLocalizationCoverage,
-  type LocaleCoverage,
-} from '~/selectors/issues';
+import { getLocalizationCoverage } from '~/selectors/issues';
 import { getProtocol } from '~/selectors/protocol';
 
 import { describeLanguage } from './languageChoices';

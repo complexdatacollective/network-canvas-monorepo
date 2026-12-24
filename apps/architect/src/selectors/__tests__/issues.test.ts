@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { RETIRED_MAPBOX_TOKEN_IDS } from '@codaco/protocol-builder-core/resources/mapboxTokens';
 import {
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
+import { TESTING_MAPBOX_TOKEN } from '@codaco/shared-consts';
 import type { RootState } from '~/ducks/modules/root';
 import { buildMapboxToken } from '~/templates/__tests__/buildMapboxToken';
 import {
@@ -15,10 +17,6 @@ import {
 } from '~/templates/__tests__/layoutReadFixtures';
 import { templateTypeId } from '~/templates/__tests__/templateCodebookIds';
 import { developmentProtocol } from '~/templates/development-protocol';
-import {
-  RETIRED_MAPBOX_TOKEN_IDS,
-  TESTING_MAPBOX_TOKEN,
-} from '~/templates/testingMapboxToken';
 
 import {
   getHasUnusedAssets,

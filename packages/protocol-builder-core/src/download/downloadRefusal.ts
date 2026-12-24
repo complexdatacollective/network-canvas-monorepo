@@ -8,7 +8,7 @@ import {
 import {
   type DefaultLanguageTextProblem,
   findDefaultLanguageTextProblem,
-} from './defaultLanguageText';
+} from './defaultLanguageText.ts';
 
 /**
  * Labels a participant chooses between that read the same, in some language
@@ -59,7 +59,7 @@ export const isLabelCollisionsSummary = (
  * default language (`findDefaultLanguageTextProblem`), then a fallback
  * language it needs and has not been given, then labels that read the same. A change of the protocol's languages can leave two labels reading
  * the same through fallback; it is made, the researcher is shown each pair,
- * and the protocol cannot leave Architect until they differ.
+ * and the protocol cannot be downloaded or published until they differ.
  */
 export const findDownloadRefusal = (
   protocol: CurrentProtocol,

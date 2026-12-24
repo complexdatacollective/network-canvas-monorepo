@@ -18,7 +18,6 @@
     "./codebook/components/CreateLayoutDialog": "./src/codebook/components/CreateLayoutDialog.tsx",
     "./codebook/components/CodebookSurface": "./src/codebook/components/CodebookSurface.tsx",
     "./codebook/components/DynamicAttributeList": "./src/codebook/components/DynamicAttributeList.tsx",
-    "./codebook/dynamicAttributeUses": "./src/codebook/dynamicAttributeUses.ts",
     "./codebook/variableValidation": "./src/codebook/variableValidation.ts",
     "./editors/defineStageEditor": "./src/editors/defineStageEditor.tsx",
     "./editors/family-pedigree/participantWordingSettings": "./src/editors/family-pedigree/sections/participantWordingSettings.ts",

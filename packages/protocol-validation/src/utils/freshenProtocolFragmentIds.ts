@@ -91,11 +91,15 @@ const renamedFunctionName = (
  * within it, and are named only by its own text: they keep their keys, and
  * so does its text. Every node type created with the starting Label has the
  * same ones (`withDefaultNodeLabel`).
+ *
+ * `createId` gives each new id, in the same order for the same fragment, so a
+ * caller that must be able to repeat a copy can supply ids that repeat too.
  */
 export const freshenProtocolFragmentIds = <T>(
   fragment: T,
   destinationIds: Iterable<string>,
   schema: z.ZodType = Array.isArray(fragment) ? stagesSchema : stageSchema,
+  createId: () => ProtocolObjectId = createProtocolObjectId,
 ): FreshenedProtocolFragment<T> => {
   const taken = new Set<string>(destinationIds);
   const idMap = new Map<string, ProtocolObjectId>();
@@ -126,8 +130,8 @@ export const freshenProtocolFragmentIds = <T>(
       taken.add(id);
       continue;
     }
-    // A random UUID never repeats one already taken in practice.
-    const fresh = createProtocolObjectId();
+    // A new id never repeats one already taken in practice.
+    const fresh = createId();
     taken.add(fresh);
     setObjectIdAt(copy, path.slice(0, -1), fresh);
     if (id !== undefined && firstOccurrence) idMap.set(id, fresh);
@@ -176,7 +180,7 @@ export const freshenProtocolFragmentIds = <T>(
         taken.add(key);
         continue;
       }
-      const fresh = createProtocolObjectId();
+      const fresh = createId();
       taken.add(fresh);
       renames.set(key, fresh);
       if (!idMap.has(key)) idMap.set(key, fresh);

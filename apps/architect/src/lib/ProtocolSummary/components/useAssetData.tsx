@@ -1,7 +1,8 @@
 import { get } from 'es-toolkit/compat';
 import { useContext, useEffect, useMemo, useState } from 'react';
 
-import { getAssetPath, makeGetNetworkAssetVariables } from '~/selectors/assets';
+import { getAssetPath } from '@codaco/protocol-builder-core/derived/assets';
+import { makeGetNetworkAssetVariables } from '~/selectors/assets';
 import { getAssetBlobUrl, revokeBlobUrl } from '~/utils/assetUtils';
 import { reportError } from '~/utils/reportError';
 

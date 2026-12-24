@@ -6,6 +6,7 @@ import { Badge } from '@codaco/fresco-ui/Badge';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 
 import type { EdgeRulesCodebook } from '../../../codebook/edgeTypeDraft.ts';
 import { EntitySubjectPickerField } from '../../../fields/EntityTypePickerField.tsx';
@@ -24,10 +25,7 @@ import {
   type RowValues,
 } from '../../../form/rowDialog.tsx';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
-import {
-  asLocalizedString,
-  localizedFromText,
-} from '../../../localization/localizedText.ts';
+import { localizedFromText } from '../../../localization/localizedText.ts';
 import { useProtocolLocalization } from '../../../localization/ProtocolLocalization.tsx';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { canvasMessages } from '../../../sections/canvas/canvasMessages.ts';

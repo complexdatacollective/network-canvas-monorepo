@@ -25,6 +25,7 @@ import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   escapeMarkdownText,
   type Stage,
@@ -96,10 +97,7 @@ import {
   type RowValues,
 } from '../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
-import {
-  asLocalizedString,
-  localizedFromText,
-} from '../../localization/localizedText.ts';
+import { localizedFromText } from '../../localization/localizedText.ts';
 import {
   useLocalizedText,
   useProtocolLocalization,

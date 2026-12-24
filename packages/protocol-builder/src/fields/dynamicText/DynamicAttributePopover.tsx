@@ -6,12 +6,12 @@ import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Popover } from '@codaco/fresco-ui/Popover';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { dynamicAttributeOf } from '@codaco/protocol-builder-core/derived/dynamicAttributes';
 import {
   type Codebook,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
-import { dynamicAttributeOf } from '../../codebook/dynamicAttributeUses.ts';
 import { useCodebookDynamicAttributes } from '../../localization/useCodebookDynamicAttributes.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';

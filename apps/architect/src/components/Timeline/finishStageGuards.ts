@@ -3,11 +3,11 @@ import {
   defineMessages,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
+import { isLastFinishStage } from '@codaco/protocol-builder-core/stages/stageGuards';
 import {
   findTimelineStructureProblems,
   type Stage,
 } from '@codaco/protocol-validation';
-import { isLastFinishStage } from '~/ducks/modules/protocol/stages';
 
 const messages = defineMessages({
   finishStageCannotBeDeleted: {

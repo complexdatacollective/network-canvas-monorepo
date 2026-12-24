@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { useField } from '@codaco/fresco-ui/form/hooks/useField';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   type FinishMode,
   FinishModeSchema,
@@ -20,7 +21,6 @@ import {
   useStageEditorForm,
 } from '../form/stageEditorContext.ts';
 import { useStageValue } from '../form/stageFormHooks.ts';
-import { asLocalizedString } from '../localization/localizedText.ts';
 import {
   draftComposerNodeTypes,
   draftSubjectNodeTypes,

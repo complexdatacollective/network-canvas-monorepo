@@ -6,6 +6,8 @@ import {
 const defaultIntl = createAppIntl({ locale: 'en' });
 import { createSelector } from '@reduxjs/toolkit';
 
+import { buildSearch } from '@codaco/protocol-builder-core/derived/indexes';
+import { getAllVariablesByUUID } from '@codaco/protocol-builder-core/derived/usage';
 import {
   type Codebook,
   codebookDefinitionsOf,
@@ -22,13 +24,12 @@ import {
   type Variables,
 } from '@codaco/protocol-validation';
 import type { RootState } from '~/ducks/store';
-import { getAllVariablesByUUID, getType } from '~/selectors/codebook';
+import { getType } from '~/selectors/codebook';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
 import { getLayoutEntries } from '~/selectors/codebook/layouts';
 import {
   getEntityTypeUsageHitsById,
   getVariableUsageHits,
-  utils,
 } from '~/selectors/indexes';
 import { getCodebook, getProtocol } from '~/selectors/protocol';
 const extraMessages = defineMessages({
@@ -442,14 +443,14 @@ export const sortByLabel = (
  * Delete control. Where it is referenced comes from the structured hits, so
  * the two cannot be derived from the same string by different rules.
  *
- * @param {unknown} index A joined type index (`getNodeIndex`/`getEdgeIndex`)
+ * @param index A joined type index (`getNodeIndex`/`getEdgeIndex`)
  * @param {Record<string, unknown>} mergeProps Props to merge with the result
  * @returns {function} Function that can be used in map operations
  */
 export const makeGetEntityWithUsage = <
   MergeProps extends Record<string, unknown>,
 >(
-  index: Record<string, unknown>,
+  index: Readonly<Record<string, string>>,
   mergeProps: MergeProps,
   intl: IntlShape = defaultIntl,
 ) =>
@@ -461,7 +462,7 @@ export const makeGetEntityWithUsage = <
       getEntityTypeUsageHitsById,
     ],
     (stageMetaByIndex, variableMetaByIndex, codebook, hitsByTypeId) => {
-      const search = utils.buildSearch([index]);
+      const search = buildSearch([index]);
 
       return (_: unknown, id: string) => {
         const inUse = search.has(id);

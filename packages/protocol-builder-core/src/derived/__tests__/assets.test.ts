@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deriveAssetDisplayNames, suffixAssetName } from '../assetNames';
+import { deriveAssetDisplayNames, suffixAssetName } from '../assets.ts';
 
 const manifest = (...names: [id: string, name: string][]) =>
   Object.fromEntries(names.map(([id, name]) => [id, { name }]));

@@ -5,6 +5,17 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { suppliedWordingIn } from '@codaco/interview/supplied-wording';
+import { getAllVariablesByUUID } from '@codaco/protocol-builder-core/derived/usage';
+import {
+  getLocaleRemovalImpact,
+  localeRemoval,
+  type LocaleRemovalImpact,
+  type LocalizedStringRewrite,
+  type RemovedFormField,
+  movedLocale,
+  unchangedText,
+  withoutLocale,
+} from '@codaco/protocol-builder-core/operations/localeOperations';
 import {
   collectLocalizedStrings,
   type LanguageChange,
@@ -21,17 +32,6 @@ import {
   setProtocolDefaultLocale,
   setProtocolFallbackLocale,
 } from '~/ducks/modules/activeProtocol';
-import {
-  getLocaleRemovalImpact,
-  localeRemoval,
-  type LocaleRemovalImpact,
-  type LocalizedStringRewrite,
-  type RemovedFormField,
-  movedLocale,
-  unchangedText,
-  withoutLocale,
-} from '~/ducks/modules/protocol/localeOperations';
-import { getAllVariablesByUUID } from '~/selectors/codebook';
 import { getProtocol } from '~/selectors/protocol';
 
 import { getLanguageChoices } from './languageChoices';

@@ -1,15 +1,9 @@
-// The sandbox Mapbox token now lives in `@codaco/shared-consts` (see
-// `packages/shared-consts/src/mapbox.ts` for what it is and the rules around
-// it) so Sketch can embed it too. Re-exported here so Architect's imports, its
-// tests and the e2e specs keep reading it from one place.
-export { TESTING_MAPBOX_TOKEN } from '@codaco/shared-consts';
-
 /**
  * The stable id of a Mapbox access token, or null when `value` is not shaped
  * like one. Tokens are `<prefix>.<base64url JSON>.<signature>`, and the JSON
  * is `{"u": "<account>", "a": "<token id>"}`; the id is what the Mapbox
  * console lists for the token, and a rotated token gets a new one. Comparing
- * ids lets Architect recognise a revoked token without that token ever being
+ * ids lets a host recognise a revoked token without that token ever being
  * written down in this repository.
  *
  * Accepts the base64url alphabet Mapbox emits and the standard one, padded or
@@ -52,7 +46,7 @@ export const getMapboxTokenId = (value: string): string | null => {
 // requests against it. Listed by id rather than by value so the revoked token
 // itself appears nowhere in the repository: GitHub push protection blocks
 // Mapbox-shaped literals, and `scripts/buildtime/check-mapbox-tokens.mjs` allows only
-// TESTING_MAPBOX_TOKEN. Kept only so Architect can warn about protocols
+// TESTING_MAPBOX_TOKEN. Kept only so a host can warn about protocols
 // that still carry one — `getUsesRetiredMapboxToken` drives the revoked-token
 // banner — because Mapbox answers those tokens with 401 and every Geospatial
 // map in such a protocol is broken until the researcher replaces it. A

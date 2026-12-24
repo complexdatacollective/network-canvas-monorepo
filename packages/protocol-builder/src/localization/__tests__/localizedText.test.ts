@@ -6,7 +6,6 @@ import {
   resolveDeclaredTranslation,
   resolveTranslation,
   translationText,
-  withTranslation,
 } from '../localizedText.ts';
 
 const ENGLISH_AND_FRENCH: ProtocolLocalization = {
@@ -19,41 +18,6 @@ describe('translationText', () => {
     expect(translationText({ en: 'Yes', fr: 'Oui' }, 'fr')).toBe('Oui');
     expect(translationText({ en: 'Yes' }, 'fr')).toBe('');
     expect(translationText(undefined, 'en')).toBe('');
-  });
-});
-
-describe('withTranslation', () => {
-  it('stores the text for the language, keeping the others', () => {
-    expect(withTranslation({ en: 'Yes' }, 'fr', 'Oui')).toEqual({
-      en: 'Yes',
-      fr: 'Oui',
-    });
-  });
-
-  it('removes the translation when the text is cleared', () => {
-    expect(withTranslation({ en: 'Yes', fr: 'Oui' }, 'fr', '')).toEqual({
-      en: 'Yes',
-    });
-  });
-
-  it('removes the translation when only whitespace is left', () => {
-    // Kept, the language would read as translated and a participant reading
-    // it would see blank text instead of the fallback.
-    expect(withTranslation({ en: 'Yes', fr: 'Oui' }, 'fr', '  \t ')).toEqual({
-      en: 'Yes',
-    });
-  });
-
-  // The schema refuses a translation of characters that show nothing, so
-  // keeping one would leave the protocol invalid.
-  it('removes the translation when only invisible characters are left', () => {
-    expect(withTranslation({ en: 'Yes', fr: 'Oui' }, 'fr', '​ ')).toEqual({
-      en: 'Yes',
-    });
-  });
-
-  it('leaves a string with no translation at all absent', () => {
-    expect(withTranslation({ en: 'Yes' }, 'en', ' ')).toBeUndefined();
   });
 });
 

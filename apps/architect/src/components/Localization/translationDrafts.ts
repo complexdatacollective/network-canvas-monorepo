@@ -18,6 +18,8 @@ import type {
   FieldValidationFunction,
   FieldValue,
 } from '@codaco/fresco-ui/form/store/types';
+import type { TranslationRow } from '@codaco/protocol-builder-core/derived/translationRows';
+import type { TextDefinitionKey } from '@codaco/protocol-builder-core/operations/localeOperations';
 import {
   type CurrentProtocol,
   expectedLocalesOf,
@@ -30,9 +32,8 @@ import {
 } from '@codaco/protocol-validation';
 import { valueAtPath } from '@codaco/shared-consts';
 import { useAppSelector, useAppStore } from '~/ducks/hooks';
-import type { TextDefinitionKey } from '~/ducks/modules/protocol/localeOperations';
 import type { RootState } from '~/ducks/store';
-import { getTranslationGroups, type TranslationRow } from '~/selectors/issues';
+import { getTranslationGroups } from '~/selectors/issues';
 import { getProtocol } from '~/selectors/protocol';
 
 import {

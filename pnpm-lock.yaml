@@ -3072,10 +3072,19 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.1.6
+      es-toolkit:
+        specifier: 'catalog:'
+        version: 1.52.0
+      immer:
+        specifier: ^11.2.9
+        version: 11.2.9
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@codaco/protocols':
+        specifier: workspace:^
+        version: link:../protocols
       '@codaco/tsconfig':
         specifier: workspace:^
         version: link:../../tooling/typescript

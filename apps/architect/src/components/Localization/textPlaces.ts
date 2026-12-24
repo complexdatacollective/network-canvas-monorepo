@@ -1,9 +1,12 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import type {
+  TranslationPlace,
+  TranslationRow,
+} from '@codaco/protocol-builder-core/derived/translationRows';
 import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
 import { nameLocalizedText } from '@codaco/protocol-builder/localization/localizedTextNames';
 import type { CurrentProtocol, LocaleTag } from '@codaco/protocol-validation';
 import { codebookHref } from '~/components/Codebook/codebookLinks';
-import type { TranslationPlace, TranslationRow } from '~/selectors/issues';
 
 const messages = defineMessages({
   stagePosition: {

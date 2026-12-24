@@ -23,6 +23,7 @@ import {
   RenderMarkdown,
 } from '@codaco/fresco-ui/RenderMarkdown';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
+import type { TranslationRow } from '@codaco/protocol-builder-core/derived/translationRows';
 import {
   AssetBlockLine,
   createAssetBlockImages,
@@ -77,7 +78,6 @@ import {
 import { isRecord } from '@codaco/shared-consts';
 import { LineInParagraph } from '~/components/LineInParagraph';
 import { useAppSelector } from '~/ducks/hooks';
-import type { TranslationRow } from '~/selectors/issues';
 import { getDisplayAssetManifest, getProtocol } from '~/selectors/protocol';
 import { cx } from '~/utils/cva';
 

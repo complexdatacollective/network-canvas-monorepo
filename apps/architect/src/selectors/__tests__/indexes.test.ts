@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { buildSearch } from '@codaco/protocol-builder-core/derived/indexes';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { getMockState } from '~/__tests__/helpers';
 import type { RootState } from '~/ducks/modules/root';
@@ -15,7 +16,6 @@ import {
   getNodeIndex,
   getVariableIndex,
   getVariableUsageHits,
-  utils,
 } from '../indexes';
 
 const testState = getMockState() as unknown as RootState;
@@ -142,7 +142,7 @@ const buildStateWithValidationRef = (
 };
 
 describe('indexes selectors', () => {
-  describe('utils.buildSearch()', () => {
+  describe('buildSearch()', () => {
     it('correctly builds the Set', () => {
       const index1: Record<string, string> = {
         foo: '1',
@@ -160,7 +160,7 @@ describe('indexes selectors', () => {
 
       const excludeList = ['3'];
 
-      const search = utils.buildSearch([index1, index2], [excludeList]);
+      const search = buildSearch([index1, index2], [excludeList]);
 
       expect(search).toEqual(new Set(['1', '2', '4', '5', '6']));
     });

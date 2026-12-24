@@ -26,6 +26,7 @@ import {
   toSectionIssues,
   type SectionIssue,
 } from '@codaco/protocol-builder-core/sections/validation';
+import { isLastFinishStage } from '@codaco/protocol-builder-core/stages/stageGuards';
 import { STAGE_ORDER_SECTION } from '@codaco/protocol-builder/host/protocolSections';
 import {
   createEntityTypeId,
@@ -54,10 +55,7 @@ import {
   commitStage,
   type CommittedCodebookSection,
 } from '~/ducks/modules/protocol/commitStage';
-import {
-  isLastFinishStage,
-  actionCreators as stageActionCreators,
-} from '~/ducks/modules/protocol/stages';
+import { actionCreators as stageActionCreators } from '~/ducks/modules/protocol/stages';
 import { getAssetManifest, getProtocol } from '~/selectors/protocol';
 
 import type { ArchitectStore } from './architectStore.ts';

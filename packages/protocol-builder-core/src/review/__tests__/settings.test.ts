@@ -10,7 +10,7 @@ import {
   completeStudyContext,
   parseProtocolReviewSettings,
   serializeProtocolReviewSettings,
-} from '../settings';
+} from '../settings.ts';
 
 const EMPTY = {
   researchQuestions: [],

@@ -52,6 +52,10 @@ import {
 } from '@codaco/fresco-ui/Popover';
 import ProgressBar from '@codaco/fresco-ui/ProgressBar';
 import { Table } from '@codaco/fresco-ui/Table';
+import type {
+  TranslationGroup,
+  TranslationRow,
+} from '@codaco/protocol-builder-core/derived/translationRows';
 import {
   localeDirection,
   translationText,
@@ -67,8 +71,6 @@ import { useRefusedNestedCommit } from '~/hooks/useRefusedNestedCommit';
 import {
   getLocalizationCoverage,
   getTranslationGroups,
-  type TranslationGroup,
-  type TranslationRow,
 } from '~/selectors/issues';
 import { getProtocol } from '~/selectors/protocol';
 import { cx } from '~/utils/cva';

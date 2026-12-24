@@ -10,10 +10,10 @@ import {
 } from '@codaco/shared-consts';
 
 /**
- * What Architect keeps inside `experiments.protocolReview`.
+ * What a host keeps inside `experiments.protocolReview`.
  *
  * The protocol schema does not define this object (see protocol-validation's
- * `ExperimentsSchema`): its contents belong to this app and may change between
+ * `ExperimentsSchema`): its contents belong to the review and may change between
  * versions without a schema change. Everything here therefore reads stored
  * data defensively — a field of an unexpected shape is replaced by its empty
  * default, and nothing throws.

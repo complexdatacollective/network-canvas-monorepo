@@ -1,6 +1,6 @@
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { TESTING_MAPBOX_TOKEN } from '@codaco/shared-consts';
 
-import { TESTING_MAPBOX_TOKEN } from '../../../src/templates/testingMapboxToken.js';
 import { expect, gotoProtocol, test } from '../../fixtures/architect-test.js';
 import { emptyProtocol } from '../../fixtures/seed.js';
 import { stageSnapshotJson } from '../../helpers/normalize-stage.js';

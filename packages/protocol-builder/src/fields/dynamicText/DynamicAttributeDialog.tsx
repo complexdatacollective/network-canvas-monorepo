@@ -21,6 +21,7 @@ import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { dynamicAttributeOf } from '@codaco/protocol-builder-core/derived/dynamicAttributes';
 import {
   type Codebook,
   dynamicValueNameFor,
@@ -34,7 +35,6 @@ import {
 } from '@codaco/shared-consts';
 
 import { nodeLabelNameMessages } from '../../codebook/components/DynamicAttributeList.tsx';
-import { dynamicAttributeOf } from '../../codebook/dynamicAttributeUses.ts';
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
 import { codebookDefinitionProblems } from '../../localization/dynamicAttributeProblems.ts';
 import {

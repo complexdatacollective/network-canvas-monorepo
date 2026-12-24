@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  getMapboxTokenId,
-  RETIRED_MAPBOX_TOKEN_IDS,
-  TESTING_MAPBOX_TOKEN,
-} from '../testingMapboxToken';
-import { buildMapboxToken } from './buildMapboxToken';
+import { TESTING_MAPBOX_TOKEN } from '@codaco/shared-consts';
+
+import { getMapboxTokenId, RETIRED_MAPBOX_TOKEN_IDS } from '../mapboxTokens.ts';
+import { buildMapboxToken } from './buildMapboxToken.ts';
 
 describe('getMapboxTokenId()', () => {
   it('reads the id out of a token shaped the way Mapbox shapes them', () => {

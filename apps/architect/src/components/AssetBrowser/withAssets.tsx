@@ -2,10 +2,11 @@ import { filter, map } from 'es-toolkit/compat';
 import { compose, withHandlers, withState } from 'react-recompose';
 import { connect } from 'react-redux';
 
+import { buildSearch } from '@codaco/protocol-builder-core/derived/indexes';
 import type { Asset as ProtocolAsset } from '@codaco/protocol-validation';
 import type { Asset } from '~/ducks/modules/protocol/assetManifest';
 import type { RootState } from '~/ducks/modules/root';
-import { getAssetIndex, utils as indexUtils } from '~/selectors/indexes';
+import { getAssetIndex } from '~/selectors/indexes';
 import { getDisplayAssetManifest } from '~/selectors/protocol';
 
 type AssetWithUsage = Asset & { isUsed: boolean };
@@ -55,7 +56,7 @@ const mapStateToProps = (
   const filteredAssets = filterAssets(assetType, allAssets);
   // Get asset usage index
   const assetIndex = getAssetIndex(state);
-  const assetSearch = indexUtils.buildSearch([assetIndex]);
+  const assetSearch = buildSearch([assetIndex]);
 
   // Check for asset usage
   const assets: AssetWithUsage[] = filteredAssets.map((asset) => {

@@ -13,7 +13,7 @@ import {
 } from '@codaco/protocol-validation';
 
 import { minimumOptionsMessage } from '../../codebook/editing.ts';
-import { type ProtocolLocalization } from '../../localization/localizedText.ts';
+import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import { rowId, rowTemplate } from '../rowDialog.tsx';
 import {
   invalidOptionValue,

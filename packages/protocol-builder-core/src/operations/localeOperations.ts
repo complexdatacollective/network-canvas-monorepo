@@ -1,5 +1,5 @@
-import { createNextState } from '@reduxjs/toolkit';
 import { isEqual } from 'es-toolkit';
+import { produce } from 'immer';
 
 import {
   stageWithoutSuppliedText,
@@ -9,11 +9,11 @@ import {
   withoutSuppliedWording,
   withSuppliedWording,
 } from '@codaco/interview/supplied-wording';
-import { withTranslation } from '@codaco/protocol-builder/localization/localizedText';
 import {
   canonicalizeLocale,
   collectLocalizedStrings,
   type CurrentProtocol,
+  CurrentProtocolSchema,
   fieldIdsInDocument,
   findInterfaceOwnedOptionBindings,
   isBlankMessage,
@@ -39,6 +39,10 @@ import {
   withoutUnusedTextDefinitions,
 } from '@codaco/protocol-validation';
 import { isRecord, valueAtPath } from '@codaco/shared-consts';
+
+import { withTranslation } from './localizedStrings.ts';
+import { setAtPath } from './setAtPath.ts';
+import type { LocalizedStringUpdate } from './types.ts';
 
 export type LocaleOperationFailure =
   /** Not a well-formed BCP 47 language tag, or the undetermined language. */
@@ -111,37 +115,12 @@ export const rewriteLocalizedStrings = <T extends object>(
   document: T,
   rewrite: LocalizedStringRewrite,
 ): T =>
-  createNextState(document, (draft) => {
+  produce(document, (draft) => {
     for (const hit of collectLocalizedStrings(document)) {
       const next = rewrite(hit.value);
       if (next !== hit.value) setAtPath(draft, hit.path, next);
     }
   });
-
-const setAtPath = (
-  root: unknown,
-  path: readonly (string | number)[],
-  value: LocalizedString,
-) => {
-  const key = path.at(-1);
-  let parent: unknown = root;
-  for (const segment of path.slice(0, -1)) {
-    parent =
-      typeof parent === 'object' && parent !== null
-        ? Reflect.get(parent, segment)
-        : undefined;
-  }
-  if (
-    key === undefined ||
-    typeof parent !== 'object' ||
-    parent === null ||
-    !Reflect.set(parent, key, value)
-  ) {
-    throw new Error(
-      `Localized string at ${path.join('.')} is not in the protocol it was collected from.`,
-    );
-  }
-};
 
 const resolveNewLocale = (
   protocol: CurrentProtocol,
@@ -214,7 +193,7 @@ const withLanguageChange = (
   rewritten: CurrentProtocol,
   change: LanguageChange,
 ): CurrentProtocol => {
-  const changed = createNextState(rewritten, (draft) => {
+  const changed = produce(rewritten, (draft) => {
     draft.localization = withFallbackLanguage(
       {
         defaultLocale: change.after.defaultLocale,
@@ -627,11 +606,12 @@ export const setDefaultLocale = (
  */
 export const setFallbackLocale = (
   protocol: CurrentProtocol,
-  locale: LocaleTag,
+  locale: LocaleTag | null,
 ): LocaleOperationResult => {
   if (
-    !needsFallbackLanguage(protocol.localization) ||
-    !isFallbackLanguageChoice(locale)
+    locale !== null &&
+    (!needsFallbackLanguage(protocol.localization) ||
+      !isFallbackLanguageChoice(locale))
   ) {
     return fail('not-fallback-choice');
   }
@@ -639,7 +619,10 @@ export const setFallbackLocale = (
     ok: true,
     protocol: {
       ...protocol,
-      localization: withFallbackLanguage(protocol.localization, locale),
+      localization: withFallbackLanguage(
+        protocol.localization,
+        locale ?? undefined,
+      ),
     },
   };
 };
@@ -700,7 +683,7 @@ export const setTranslation = (
     ok: true,
     protocol: storedAfterEdit(
       protocol,
-      createNextState(shown, (draft) => {
+      produce(shown, (draft) => {
         // Never empty: blank text was refused above.
         setAtPath(
           draft,
@@ -730,6 +713,17 @@ const localizedStringRefusal = (
   return undefined;
 };
 
+/** Whether the schema refuses `protocol` for the lack of one of `removed`. */
+const isRequired = (
+  protocol: CurrentProtocol,
+  removed: readonly LocalizedStringUpdate[],
+): boolean => {
+  const issues = CurrentProtocolSchema.safeParse(protocol).error?.issues ?? [];
+  return removed.some(({ path }) =>
+    issues.some((issue) => isEqual(issue.path.slice(0, path.length), path)),
+  );
+};
+
 /**
  * Replaces every translation of several participant-facing texts at once:
  * every one is set, or, when one cannot be, none is. Each `value` holds
@@ -738,13 +732,14 @@ const localizedStringRefusal = (
  * wording it shows written out (see `setTranslation`). Every translation must
  * say something, as the schema requires: a language with nothing to show is
  * left out of `value`, never stored blank.
+ *
+ * An update with no `value` removes the text. One that Network Canvas words
+ * is then shown as Network Canvas words it; any other must be one that the
+ * schema lets a protocol be without.
  */
 export const setLocalizedStrings = (
   protocol: CurrentProtocol,
-  updates: readonly Readonly<{
-    path: readonly (string | number)[];
-    value: LocalizedString;
-  }>[],
+  updates: readonly LocalizedStringUpdate[],
 ): LocaleOperationResult => {
   // Setting a text never adds or removes one, so the texts are found once.
   const shown = withSuppliedWording(protocol);
@@ -754,23 +749,25 @@ export const setLocalizedStrings = (
       hit,
     ]),
   );
-  const writes: { path: (string | number)[]; value: LocalizedString }[] = [];
+  const writes: LocalizedStringUpdate[] = [];
   for (const { path, value } of updates) {
-    const refusal = localizedStringRefusal(protocol, value);
+    const refusal =
+      value === undefined ? undefined : localizedStringRefusal(protocol, value);
     if (refusal !== undefined) return fail(refusal);
     const hit = texts.get(JSON.stringify(path));
     if (!hit) return fail('not-localized-string');
     writes.push({ path: hit.path, value });
   }
-  return {
-    ok: true,
-    protocol: storedAfterEdit(
-      protocol,
-      createNextState(shown, (draft) => {
-        for (const { path, value } of writes) setAtPath(draft, path, value);
-      }),
-    ),
-  };
+  const stored = storedAfterEdit(
+    protocol,
+    produce(shown, (draft) => {
+      for (const { path, value } of writes) setAtPath(draft, path, value);
+    }),
+  );
+  const removed = writes.filter(({ value }) => value === undefined);
+  return removed.length > 0 && isRequired(stored, removed)
+    ? fail('would-empty')
+    : { ok: true, protocol: stored };
 };
 
 /**
@@ -802,7 +799,7 @@ const withOwnerDefinitions = (
   ) {
     return undefined;
   }
-  return createNextState(protocol, (draft) => {
+  return produce(protocol, (draft) => {
     for (const { owner, key, value } of definitions) {
       const held = valueAtPath(draft, owner);
       if (!isRecord(held)) continue;
@@ -828,7 +825,7 @@ const withoutUnusedDefinitions = (
     return kept === held ? [] : [{ owner, kept }];
   });
   if (pruned.length === 0) return protocol;
-  return createNextState(protocol, (draft) => {
+  return produce(protocol, (draft) => {
     for (const { owner, kept } of pruned) {
       const parent = valueAtPath(draft, owner.slice(0, -1));
       const key = owner.at(-1);
