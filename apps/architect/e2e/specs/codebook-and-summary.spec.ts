@@ -694,7 +694,7 @@ test('edits an attribute in its row, beside the dynamic attributes of its type',
 
   // Its Label is a dynamic attribute, listed with the others.
   const label = person.getByRole('row', { name: /Edit the label of person/ });
-  await expect(label).toContainText('Dynamic');
+  await expect(label).toContainText('(dynamic attribute)');
   await label.getByRole('button').click();
   const dialog = page.getByRole('dialog', {
     name: 'Edit this dynamic attribute',

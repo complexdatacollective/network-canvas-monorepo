@@ -323,13 +323,9 @@
     "defaultMessage": "Opening preview…",
     "description": "Label of the Preview button in the toolbar while the preview window is being opened. Replaces the label Preview for a moment."
   },
-  "architect.codebook.attributeRow.dynamic": {
-    "defaultMessage": "Dynamic",
-    "description": "Badge under the heading “Type” on the Codebook page of Architect for a dynamic attribute: a value, such as a nickname, that the codebook makes from other attributes and that is recalculated as they change. Read by the researcher who designs the protocol."
-  },
-  "architect.codebook.attributeRow.madeFrom": {
-    "defaultMessage": "Made from {attributes}",
-    "description": "Shown beside a dynamic attribute on the Codebook page of Architect: the attributes that its value is made from. attributes is a list of attribute names, such as “first_name and nickname”. Read by the researcher who designs the protocol."
+  "architect.codebook.attributeRow.matchedOptions": {
+    "defaultMessage": "{count, plural, one {Option: {options}} other {Options: {options}}}",
+    "description": "Shown under an attribute on the Codebook page of Architect when a search found the attribute by its options and not by its name. options is a list of the labels of the options that were found; count is how many there are. Read by the researcher who designs the protocol."
   },
   "architect.codebook.attributeRow.noValidation": {
     "defaultMessage": "None",
@@ -606,14 +602,6 @@
   "architect.codebook.table.attribute": {
     "defaultMessage": "Attribute",
     "description": "Heading of the column of attribute names in the table on the Codebook page of Architect. Read by the researcher who designs the protocol."
-  },
-  "architect.codebook.table.options": {
-    "defaultMessage": "Options",
-    "description": "Heading of the column that lists the options that a participant chooses from, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol."
-  },
-  "architect.codebook.table.type": {
-    "defaultMessage": "Type",
-    "description": "Heading of the column of attribute types, such as Text or Number, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol."
   },
   "architect.codebook.table.usedIn": {
     "defaultMessage": "Used in",

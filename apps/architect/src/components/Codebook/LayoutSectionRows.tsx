@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import {
@@ -18,7 +19,6 @@ import { DetailList, DetailRow } from './DetailList';
 import { sectionControlId, sectionElementId } from './sectionElements';
 import SectionHeader from './SectionHeader';
 import {
-  DetailsRow,
   SectionLink,
   type SectionRowsProps,
   useDescribeUse,
@@ -78,7 +78,7 @@ const messages = defineMessages({
   },
 });
 
-type LayoutSectionRowsProps = SectionRowsProps &
+type LayoutSectionRowsProps = Omit<SectionRowsProps, 'expanded' | 'onToggle'> &
   Readonly<{ section: LayoutSection; onDelete: () => void }>;
 
 /**
@@ -88,9 +88,6 @@ type LayoutSectionRowsProps = SectionRowsProps &
 const LayoutSectionRows = ({
   section,
   columns,
-  expanded,
-  onToggle,
-  current,
   pinned,
   highlighted,
   readOnly,
@@ -114,9 +111,6 @@ const LayoutSectionRows = ({
       <SectionHeader
         section={section}
         columnCount={columns.length}
-        expanded={expanded}
-        onToggle={onToggle}
-        current={current}
         pinned={pinned}
         highlighted={highlighted === sectionControlId(section.key)}
         summary={[
@@ -134,73 +128,64 @@ const LayoutSectionRows = ({
           describeUse(stageCount, section.inUse),
         ]}
       >
-        {!section.inUse && !readOnly && (
-          <Button
-            size="sm"
-            variant="text"
-            color="destructive"
-            onClick={onDelete}
-          >
-            {intl.formatMessage(deletionMessages.deleteLayout)}
-          </Button>
-        )}
-      </SectionHeader>
-      {expanded && (
-        <DetailsRow columnCount={columns.length}>
-          {section.inUse ? (
-            <>
-              <DetailList>
-                <UseRow label={messages.setBy} listed={layout.setBy.length > 0}>
-                  <UsageLinks usage={layout.setBy} inline />
-                </UseRow>
-                <UseRow
-                  label={messages.readBy}
-                  listed={layout.readBy.length > 0}
-                >
-                  <UsageLinks usage={layout.readBy} inline />
-                </UseRow>
-                <UseRow
-                  label={messages.nodeTypes}
-                  listed={layout.nodeTypes.length > 0}
-                >
-                  <ul className="flex flex-wrap gap-x-4 gap-y-1">
-                    {layout.nodeTypes.map(({ id, name }) => (
-                      <li key={id} className="max-w-full wrap-anywhere">
-                        <SectionLink
-                          sectionKey={typeSectionKey({
-                            entity: 'node',
-                            type: id,
-                          })}
-                          onGoToSection={onGoToSection}
-                        >
-                          {name}
-                        </SectionLink>
-                      </li>
-                    ))}
-                  </ul>
-                </UseRow>
-                <UseRow
-                  label={messages.namedByRules}
-                  listed={layout.namedByRules.length > 0}
-                >
-                  <UsageLinks usage={layout.namedByRules} inline />
-                </UseRow>
-              </DetailList>
-              <Paragraph
-                emphasis="muted"
-                margin="none"
-                className="mt-3 text-sm"
+        {section.inUse ? (
+          <>
+            <DetailList className="w-full">
+              <UseRow label={messages.setBy} listed={layout.setBy.length > 0}>
+                <UsageLinks usage={layout.setBy} inline />
+              </UseRow>
+              <UseRow label={messages.readBy} listed={layout.readBy.length > 0}>
+                <UsageLinks usage={layout.readBy} inline />
+              </UseRow>
+              <UseRow
+                label={messages.nodeTypes}
+                listed={layout.nodeTypes.length > 0}
               >
-                {intl.formatMessage(messages.inUse)}
-              </Paragraph>
-            </>
-          ) : (
-            <Paragraph emphasis="muted" margin="none">
+                <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                  {layout.nodeTypes.map(({ id, name }) => (
+                    <li key={id} className="max-w-full wrap-anywhere">
+                      <SectionLink
+                        sectionKey={typeSectionKey({
+                          entity: 'node',
+                          type: id,
+                        })}
+                        onGoToSection={onGoToSection}
+                      >
+                        {name}
+                      </SectionLink>
+                    </li>
+                  ))}
+                </ul>
+              </UseRow>
+              <UseRow
+                label={messages.namedByRules}
+                listed={layout.namedByRules.length > 0}
+              >
+                <UsageLinks usage={layout.namedByRules} inline />
+              </UseRow>
+            </DetailList>
+            <Paragraph emphasis="muted" margin="none" className="text-sm">
+              {intl.formatMessage(messages.inUse)}
+            </Paragraph>
+          </>
+        ) : (
+          <>
+            <Paragraph emphasis="muted" margin="none" className="text-sm">
               {intl.formatMessage(messages.unused)}
             </Paragraph>
-          )}
-        </DetailsRow>
-      )}
+            {!readOnly && (
+              <Button
+                size="sm"
+                color="destructive"
+                icon={<Trash2 aria-hidden />}
+                onClick={onDelete}
+              >
+                {intl.formatMessage(deletionMessages.deleteLayout)}
+              </Button>
+            )}
+          </>
+        )}
+      </SectionHeader>
     </TableBody>
   );
 };

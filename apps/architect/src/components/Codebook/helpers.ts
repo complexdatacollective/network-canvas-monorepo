@@ -27,7 +27,6 @@ import { getIsUsed } from '~/selectors/codebook/isUsed';
 import { getLayoutEntries } from '~/selectors/codebook/layouts';
 import {
   getEntityTypeUsageHitsById,
-  getEntityAttributeHits,
   getVariableUsageHits,
   utils,
 } from '~/selectors/indexes';
@@ -220,39 +219,6 @@ const definitionKeysAt = (
     ? definitionsReading(entityDefinition, part, partId)
     : [];
 };
-
-/**
- * The names of the attributes that each Label and dynamic attribute reads: in
- * its text, or through a condition or the use of a function in it. Keyed by
- * the entity type (`ego`, or `<entity>-<type id>`) and the definition's key,
- * separated by a null character.
- */
-export const getDefinitionAttributes = createSelector(
-  [getCodebook, getEntityAttributeHits],
-  (codebook, hits): ReadonlyMap<string, ReadonlySet<string>> => {
-    const read = new Map<string, Set<string>>();
-    if (!codebook) return read;
-    const variables = getAllVariablesByUUID(codebook);
-    for (const { path, variableId } of hits) {
-      if (path[0] !== 'codebook') continue;
-      const entity = path[1];
-      if (entity !== 'ego' && entity !== 'node' && entity !== 'edge') continue;
-      const typeId = entity === 'ego' ? undefined : String(path[2]);
-      const [part, partId] = path.slice(entity === 'ego' ? 2 : 3);
-      const definition =
-        entity === 'ego'
-          ? codebook.ego
-          : entryOf(codebook[entity], typeId ?? '');
-      const owner = typeId === undefined ? entity : `${entity}-${typeId}`;
-      for (const key of definitionKeysAt(definition, part, partId)) {
-        const names = read.get(`${owner}\u0000${key}`) ?? new Set();
-        names.add(variables[variableId]?.name ?? variableId);
-        read.set(`${owner}\u0000${key}`, names);
-      }
-    }
-    return read;
-  },
-);
 
 /** The wording for a use in a Label or dynamic attribute of an entity type. */
 export const describeDefinition = (

@@ -1,4 +1,5 @@
-import type { ReactNode, Ref } from 'react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import type { Ref } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -159,7 +160,6 @@ export type SectionRowsProps = Readonly<{
   columns: readonly CodebookColumn[];
   expanded: boolean;
   onToggle: () => void;
-  current: boolean;
   pinned: boolean;
   /** The id of the control that was just moved to, for a moment. */
   highlighted: string | undefined;
@@ -190,7 +190,6 @@ const TypeSectionRows = ({
   columns,
   expanded,
   onToggle,
-  current,
   pinned,
   highlighted,
   readOnly,
@@ -254,41 +253,81 @@ const TypeSectionRows = ({
       <SectionHeader
         section={section}
         columnCount={columns.length}
-        expanded={expanded}
-        onToggle={onToggle}
-        current={current}
+        toggle={{ expanded, onToggle }}
         pinned={pinned}
         highlighted={highlighted === sectionControlId(section.key)}
         summary={summary}
+        actions={
+          <>
+            <Button
+              size="sm"
+              icon={<Pencil aria-hidden />}
+              disabled={readOnly}
+              onClick={() => onEditType()}
+            >
+              {intl.formatMessage(
+                isEgo ? messages.editDynamicAttributes : messages.editType,
+              )}
+            </Button>
+            <Button
+              size="sm"
+              icon={<Plus aria-hidden />}
+              disabled={readOnly}
+              onClick={onAddAttribute}
+            >
+              {intl.formatMessage(messages.addAttribute)}
+            </Button>
+          </>
+        }
       >
-        {deletable && (
-          <Button
-            size="sm"
-            variant="text"
-            color="destructive"
-            onClick={onDeleteType}
-          >
-            {intl.formatMessage(deletionMessages.deleteType)}
-          </Button>
+        {(showsUse || layouts.length > 0 || deletable) && (
+          <>
+            {(showsUse || layouts.length > 0) && (
+              <DetailList className="w-full">
+                {showsUse && (
+                  <DetailRow label={intl.formatMessage(messages.usedIn)}>
+                    <UsageLinks usage={usage} inline />
+                  </DetailRow>
+                )}
+                {layouts.length > 0 && (
+                  <DetailRow label={intl.formatMessage(messages.layouts)}>
+                    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                      {layouts.map(({ id, name }) => (
+                        <li key={id} className="max-w-full wrap-anywhere">
+                          <SectionLink
+                            sectionKey={layoutSectionKey(id)}
+                            onGoToSection={onGoToSection}
+                          >
+                            {name}
+                          </SectionLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </DetailRow>
+                )}
+              </DetailList>
+            )}
+            {showsUse && (
+              <Paragraph emphasis="muted" margin="none" className="text-sm">
+                {intl.formatMessage(
+                  stageCount === usage.length
+                    ? messages.removeFromStages
+                    : messages.removeFromPlaces,
+                )}
+              </Paragraph>
+            )}
+            {deletable && (
+              <Button
+                size="sm"
+                color="destructive"
+                icon={<Trash2 aria-hidden />}
+                onClick={onDeleteType}
+              >
+                {intl.formatMessage(deletionMessages.deleteType)}
+              </Button>
+            )}
+          </>
         )}
-        <Button
-          size="sm"
-          variant="text"
-          disabled={readOnly}
-          onClick={() => onEditType()}
-        >
-          {intl.formatMessage(
-            isEgo ? messages.editDynamicAttributes : messages.editType,
-          )}
-        </Button>
-        <Button
-          size="sm"
-          variant="text"
-          disabled={readOnly}
-          onClick={onAddAttribute}
-        >
-          {intl.formatMessage(messages.addAttribute)}
-        </Button>
       </SectionHeader>
       {expanded && (
         <>
@@ -324,76 +363,26 @@ const TypeSectionRows = ({
             />
           ))}
           {count === 0 && (
-            <DetailsRow columnCount={columns.length}>
-              <Paragraph emphasis="muted" margin="none">
-                {intl.formatMessage(
-                  filtered
-                    ? messages.noMatchingAttributes
-                    : messages.noAttributes,
-                )}
-              </Paragraph>
-            </DetailsRow>
-          )}
-          {(showsUse || layouts.length > 0) && (
-            <DetailsRow columnCount={columns.length}>
-              <DetailList>
-                {showsUse && (
-                  <DetailRow label={intl.formatMessage(messages.usedIn)}>
-                    <UsageLinks usage={usage} inline />
-                  </DetailRow>
-                )}
-                {layouts.length > 0 && (
-                  <DetailRow label={intl.formatMessage(messages.layouts)}>
-                    <ul className="flex flex-wrap gap-x-4 gap-y-1">
-                      {layouts.map(({ id, name }) => (
-                        <li key={id} className="max-w-full wrap-anywhere">
-                          <SectionLink
-                            sectionKey={layoutSectionKey(id)}
-                            onGoToSection={onGoToSection}
-                          >
-                            {name}
-                          </SectionLink>
-                        </li>
-                      ))}
-                    </ul>
-                  </DetailRow>
-                )}
-              </DetailList>
-              {showsUse && (
-                <Paragraph
-                  emphasis="muted"
-                  margin="none"
-                  className="mt-3 text-sm"
-                >
+            <TableRow className="h-auto transition-none hover:bg-transparent!">
+              <TableCell
+                colSpan={columns.length}
+                className="w-auto px-4 py-4 text-sm whitespace-normal"
+              >
+                <Paragraph emphasis="muted" margin="none">
                   {intl.formatMessage(
-                    stageCount === usage.length
-                      ? messages.removeFromStages
-                      : messages.removeFromPlaces,
+                    filtered
+                      ? messages.noMatchingAttributes
+                      : messages.noAttributes,
                   )}
                 </Paragraph>
-              )}
-            </DetailsRow>
+              </TableCell>
+            </TableRow>
           )}
         </>
       )}
     </TableBody>
   );
 };
-
-/** A row that says something about the section rather than an attribute. */
-export const DetailsRow = ({
-  columnCount,
-  children,
-}: Readonly<{ columnCount: number; children: ReactNode }>) => (
-  <TableRow className="h-auto transition-none hover:bg-transparent!">
-    <TableCell
-      colSpan={columnCount}
-      className="w-auto px-3 py-4 text-sm whitespace-normal"
-    >
-      {children}
-    </TableCell>
-  </TableRow>
-);
 
 /** A link to another section of the page. */
 export const SectionLink = ({

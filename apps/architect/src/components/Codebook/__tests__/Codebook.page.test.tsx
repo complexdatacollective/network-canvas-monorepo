@@ -78,7 +78,10 @@ describe('dynamic attributes', () => {
     ] as const) {
       const row = rowOf(name);
       expect(sectionNamed(section)).toContainElement(row);
-      expect(within(row).getByText('Dynamic')).toBeInTheDocument();
+      expect(within(row).getByText('(dynamic attribute)')).toHaveAttribute(
+        'lang',
+        'en',
+      );
     }
     expect(rowOf('Edit the label of person')).toHaveTextContent(
       'Shown on every node of this type',
@@ -118,18 +121,15 @@ describe('the table', () => {
     const cells = within(attributeRow('contactFreq'))
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
-    expect(cells).toEqual([
-      'Ordinal',
-      'Last 24 hours, Last week, Last six months, Last two years, Over two years ago',
-      'None',
-      '2 stages',
-    ]);
+    expect(cells).toEqual(['None', '2 stages']);
     expect(attributeRow('discussType')).toHaveTextContent(
       /Required, Minimum number.*: 1/,
     );
     expect(
-      within(attributeRow('advice_friend')).getByText('Boolean'),
-    ).toBeInTheDocument();
+      within(attributeRow('advice_friend')).getByText(
+        '(attribute type: Boolean)',
+      ),
+    ).toHaveAttribute('lang', 'en');
     expect(
       within(attributeRow('advice_friend')).getByText('Not used'),
     ).toBeInTheDocument();
@@ -265,7 +265,8 @@ describe('the search and the unused filter', () => {
 
     // An option of discussType.
     await user.type(search(), 'weather');
-    expect(attributeRow('discussType')).toBeInTheDocument();
+    // The row says so, because its name does not.
+    expect(attributeRow('discussType')).toHaveTextContent(/Option: .*weather/i);
     expect(
       screen.queryByRole('button', { name: 'Edit attribute contactFreq' }),
     ).not.toBeInTheDocument();
@@ -363,7 +364,7 @@ describe('editing an attribute in its row', () => {
 
   it('opens from anywhere in the row, and from the keyboard', async () => {
     const { user } = renderCodebook();
-    await user.click(within(attributeRow('contactFreq')).getByText('Ordinal'));
+    await user.click(within(attributeRow('contactFreq')).getByText('2 stages'));
     expect(nameField()).toHaveValue('contactFreq');
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));

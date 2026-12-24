@@ -1,37 +1,20 @@
 import { type RefObject, useLayoutEffect, useState } from 'react';
 
-export type CodebookColumn =
-  | 'attribute'
-  | 'type'
-  | 'options'
-  | 'validation'
-  | 'usedIn';
+export type CodebookColumn = 'attribute' | 'validation' | 'usedIn';
 
-const ALL: readonly CodebookColumn[] = [
-  'attribute',
-  'type',
-  'options',
-  'validation',
-  'usedIn',
-];
-const MEDIUM: readonly CodebookColumn[] = ['attribute', 'type', 'usedIn'];
+const ALL: readonly CodebookColumn[] = ['attribute', 'validation', 'usedIn'];
 const NARROW: readonly CodebookColumn[] = ['attribute', 'usedIn'];
+
+/** The narrowest table, in rem, with room for every column. */
+const ALL_FROM = 40;
 
 const remInPixels = () =>
   Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
-const columnsFor = (width: number): readonly CodebookColumn[] => {
-  // Nothing is laid out yet.
-  if (width === 0) return ALL;
-  const rem = width / remInPixels();
-  if (rem >= 50) return ALL;
-  return rem >= 32 ? MEDIUM : NARROW;
-};
-
 /**
- * The columns that the table has room for. A column that does not fit is left
- * out of the table rather than hidden, so that every row has as many cells as
- * there are headings; an opened row always shows everything.
+ * The columns that the table has room for. The validation rules are left out
+ * of a narrow table rather than hidden in it, so that every row has as many
+ * cells as there are headings; an opened row always shows them.
  */
 export const useCodebookColumns = (
   ref: RefObject<HTMLElement | null>,
@@ -40,8 +23,13 @@ export const useCodebookColumns = (
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return undefined;
-    const measure = () =>
-      setColumns(columnsFor(element.getBoundingClientRect().width));
+    const measure = () => {
+      const { width } = element.getBoundingClientRect();
+      // Nothing is laid out yet where there is no width.
+      setColumns(
+        width === 0 || width / remInPixels() >= ALL_FROM ? ALL : NARROW,
+      );
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);

@@ -12,11 +12,8 @@ import {
 } from '@codaco/protocol-builder/codebook/variableValidation';
 import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import {
-  codebookDefinitionsOf,
   type ColorReference,
   type CurrentProtocol,
-  definitionKeysIn,
-  dynamicAttributeValueNames,
   getLayoutsOfNodeType,
   LABEL_DEFINITION_KEY,
   type NodeDefinition,
@@ -32,7 +29,6 @@ import type { EntityRef } from './codebookLinks';
 import {
   describeDefinition,
   egoName,
-  getDefinitionAttributes,
   getEntityProperties,
   type LayoutWithUsage,
   makeGetEntityWithUsage,
@@ -73,6 +69,8 @@ export type AttributeRow = Readonly<{
   type: Variable['type'];
   /** What a participant can choose from, as plain strings. */
   options: readonly string[];
+  /** The options that a search found, where it found nothing else in the row. */
+  matchedOptions?: readonly string[];
   /** Each validation rule, in words. */
   validation: readonly string[];
   inUse: boolean;
@@ -85,8 +83,6 @@ export type DynamicAttributeRow = Readonly<{
   isLabel: boolean;
   name: string;
   description?: string;
-  /** The names of the attributes that its value is made from. */
-  madeFrom: readonly string[];
   inUse: boolean;
   usage: readonly UsageMeta[];
 }>;
@@ -186,26 +182,7 @@ const dynamicAttributeRows = (
   intl: IntlShape,
 ): DynamicAttributeRow[] => {
   const uses = getDynamicAttributeUses(state);
-  const definitions = codebookDefinitionsOf(definition);
   const entries = dynamicAttributeEntries(definition, intl.locale);
-  const names = new Map(entries.map(({ id, name }) => [id, name]));
-  const attributesOf = getDefinitionAttributes(state);
-
-  const madeFrom = (key: string): string[] => {
-    const shown = definitionKeysIn(
-      dynamicAttributeValueNames(definitions[key]),
-      {
-        self: subject.entity,
-        functions: isRecord(definition) ? definition.functions : undefined,
-      },
-    ).flatMap((shownKey) => names.get(shownKey) ?? []);
-    return [
-      ...new Set([
-        ...(attributesOf.get(`${typeSectionKey(subject)}\u0000${key}`) ?? []),
-        ...shown,
-      ]),
-    ].toSorted((a, b) => a.localeCompare(b, intl.locale));
-  };
 
   return [
     ...(subject.entity === 'node'
@@ -217,7 +194,6 @@ const dynamicAttributeRows = (
             description: intl.formatMessage(
               nodeLabelNameMessages.labelDescription,
             ),
-            madeFrom: madeFrom(LABEL_DEFINITION_KEY),
             inUse: true,
             usage: [{ label: intl.formatMessage(messages.labelUse) }],
           },
@@ -232,7 +208,6 @@ const dynamicAttributeRows = (
         isLabel: false,
         name,
         ...(description === undefined ? {} : { description }),
-        madeFrom: madeFrom(id),
         inUse: use?.inUse ?? true,
         usage: [
           ...(places?.stages.map(({ id: stageId, label }) => ({
@@ -426,11 +401,14 @@ export const filterCodebookSections = (
     if (section.kind === 'layout') return listedItself ? [section] : [];
 
     const listed = (row: AttributeRow | DynamicAttributeRow) =>
-      !(unusedOnly && row.inUse) &&
-      (nameMatches ||
-        matches(row.name) ||
-        ('options' in row && row.options.some(matches)));
-    const attributes = section.attributes.filter(listed);
+      !(unusedOnly && row.inUse) && (nameMatches || matches(row.name));
+    const attributes = section.attributes.flatMap((row): AttributeRow[] => {
+      if (listed(row)) return [row];
+      const matchedOptions = row.options.filter(matches);
+      return matchedOptions.length === 0 || (unusedOnly && row.inUse)
+        ? []
+        : [{ ...row, matchedOptions }];
+    });
     const dynamicAttributes = section.dynamicAttributes.filter(listed);
     return listedItself || attributes.length + dynamicAttributes.length > 0
       ? [{ ...section, attributes, dynamicAttributes }]

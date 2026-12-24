@@ -15,6 +15,8 @@ import {
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   Table,
+  TableBody,
+  TableCell,
   TableHead,
   TableHeader,
   TableRow,
@@ -72,18 +74,6 @@ const messages = defineMessages({
     description:
       'Heading of the column of attribute names in the table on the Codebook page of Architect. Read by the researcher who designs the protocol.',
   },
-  type: {
-    id: 'architect.codebook.table.type',
-    defaultMessage: 'Type',
-    description:
-      'Heading of the column of attribute types, such as Text or Number, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol.',
-  },
-  options: {
-    id: 'architect.codebook.table.options',
-    defaultMessage: 'Options',
-    description:
-      'Heading of the column that lists the options that a participant chooses from, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol.',
-  },
   validation: {
     id: 'architect.codebook.table.validation',
     defaultMessage: 'Validation',
@@ -100,26 +90,15 @@ const messages = defineMessages({
 
 const COLUMN_HEADINGS: Record<CodebookColumn, MessageDescriptor> = {
   attribute: messages.attribute,
-  type: messages.type,
-  options: messages.options,
   validation: messages.validation,
   usedIn: messages.usedIn,
 };
 
+/** The attribute has what the others leave. */
 const COLUMN_WIDTHS: Record<CodebookColumn, string> = {
-  attribute: 'w-[36%]',
-  type: 'w-[12%]',
-  options: '',
-  validation: 'w-[13%]',
-  usedIn: 'w-[18%]',
-};
-
-/** The columns that share a narrower table. */
-const NARROW_COLUMN_WIDTHS: Record<CodebookColumn, string> = {
-  ...COLUMN_WIDTHS,
   attribute: '',
-  type: 'w-[22%]',
-  usedIn: 'w-[34%]',
+  validation: 'w-[28%]',
+  usedIn: 'w-[28%]',
 };
 
 /** How long what was just created or linked to stays highlighted. */
@@ -145,12 +124,16 @@ const withOpenAttribute = (
     if (section.key !== open.sectionKey || section.kind !== 'type') {
       return match ? [match] : [];
     }
-    const kept = new Set(
-      match?.kind === 'type' ? match.attributes.map(({ id }) => id) : [],
+    const kept = new Map(
+      match?.kind === 'type'
+        ? match.attributes.map((attribute) => [attribute.id, attribute])
+        : [],
     );
-    const attributes = section.attributes.filter(
-      ({ id }) => kept.has(id) || id === open.id,
-    );
+    const attributes = section.attributes.flatMap((attribute) => {
+      const shown = kept.get(attribute.id);
+      if (shown) return [shown];
+      return attribute.id === open.id ? [attribute] : [];
+    });
     return [
       {
         ...section,
@@ -492,21 +475,14 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
             // The page scrolls, not the table, so that the headings and the
             // header of the section being read can stay in view.
             surfaceProps={{
-              className: 'overflow-clip border-0 px-2 pb-4',
+              className: 'overflow-clip border-0',
               shadow: 'sm',
             }}
             scrollerClassName="overflow-visible"
           >
             <colgroup>
               {columns.map((column) => (
-                <col
-                  key={column}
-                  className={
-                    columns.includes('options')
-                      ? COLUMN_WIDTHS[column]
-                      : NARROW_COLUMN_WIDTHS[column]
-                  }
-                />
+                <col key={column} className={COLUMN_WIDTHS[column]} />
               ))}
             </colgroup>
             <TableHeader>
@@ -516,14 +492,12 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                     key={column}
                     ref={index === 0 ? headingRef : undefined}
                     scope="col"
-                    // The box above each heading continues the card up behind
-                    // the navigation bar, so that rows which have scrolled
-                    // past the headings are not seen around the bar.
-                    className="bg-surface before:bg-surface sticky top-(--architect-nav-height) z-3 w-auto px-3 text-sm whitespace-normal before:absolute before:inset-x-0 before:bottom-full before:h-(--architect-nav-height)"
+                    // The box above each heading is the page's background,
+                    // so that rows which have scrolled past the headings are
+                    // not seen around the navigation bar.
+                    className="bg-surface-accent text-surface-accent-contrast font-heading before:bg-background sticky top-(--architect-nav-height) z-3 w-auto px-4 text-base font-bold whitespace-normal before:absolute before:inset-x-0 before:bottom-full before:h-(--architect-nav-height)"
                   >
-                    <span className="text-current/70">
-                      {intl.formatMessage(COLUMN_HEADINGS[column])}
-                    </span>
+                    {intl.formatMessage(COLUMN_HEADINGS[column])}
                   </TableHead>
                 ))}
               </TableRow>
@@ -531,9 +505,6 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
             {listed.map((section) => {
               const shared = {
                 columns,
-                expanded: !collapsed.has(section.key),
-                onToggle: () => toggleSection(section.key),
-                current: section.key === current,
                 pinned: section.key === reading,
                 highlighted,
                 readOnly,
@@ -554,6 +525,8 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                 <TypeSectionRows
                   key={section.key}
                   {...shared}
+                  expanded={!collapsed.has(section.key)}
+                  onToggle={() => toggleSection(section.key)}
                   section={section}
                   filtered={filtering}
                   openAttributeId={
@@ -598,16 +571,25 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                 />
               );
             })}
+            {listed.length === 0 && (
+              <TableBody>
+                <TableRow>
+                  <TableCell
+                    colSpan={columns.length}
+                    className="w-auto px-4 py-6 text-center whitespace-normal"
+                  >
+                    <Paragraph emphasis="muted" margin="none">
+                      {intl.formatMessage(
+                        search.trim() === ''
+                          ? messages.nothingUnused
+                          : messages.nothingMatches,
+                      )}
+                    </Paragraph>
+                  </TableCell>
+                </TableRow>
+              </TableBody>
+            )}
           </Table>
-          {listed.length === 0 && (
-            <Paragraph emphasis="muted" className="mt-6 text-center">
-              {intl.formatMessage(
-                search.trim() === ''
-                  ? messages.nothingUnused
-                  : messages.nothingMatches,
-              )}
-            </Paragraph>
-          )}
           {dialogs}
         </div>
       </div>

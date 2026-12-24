@@ -2,7 +2,7 @@
 '@codaco/architect': minor
 ---
 
-The Codebook page has a new layout. The participant, the node types, the edge types and the layouts are sections of one table, which shows the type, the options, the validation rules and the uses of every attribute. A list of the sections beside the table moves to a section when you click it, and creates node types and edge types. The search now finds the options of attributes as well as names, and both the search and **Show unused only** are kept when you open a stage and come back.
+The Codebook page has a new layout. The participant, the node types, the edge types and the layouts are sections of one table, which shows the validation rules and the uses of every attribute. The color and the icon beside the name of an attribute show its type. The attributes of each section are in alphabetical order, and the table can no longer be sorted by another column. The heading of each node type and edge type lists the stages that use it. A list of the sections beside the table moves to a section when you click it, and creates node types and edge types. The search now finds the options of attributes as well as names, and shows the option that it found, and both the search and **Show unused only** are kept when you open a stage and come back.
 
 You now edit an attribute in its own row. Clicking a row opens its name, type, options and other settings, together with its validation rules and links to the stages that use it. Architect asks "Discard your changes?" before it closes a row that has unsaved changes. The type of an attribute can be changed only while nothing uses the attribute.
 

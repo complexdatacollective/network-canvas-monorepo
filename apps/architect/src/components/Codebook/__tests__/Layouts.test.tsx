@@ -275,9 +275,9 @@ describe('the layouts on the Codebook page', () => {
     expect(followed).toBe(false);
     await waitFor(() =>
       expect(
-        within(sectionNamed('closenessLayout')).getByRole('button', {
-          name: 'closenessLayout',
-        }),
+        within(
+          screen.getByRole('heading', { level: 2, name: 'closenessLayout' }),
+        ).getByText('closenessLayout').parentElement,
       ).toHaveFocus(),
     );
   });

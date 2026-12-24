@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react';
 import { type MouseEvent, type ReactNode, type Ref, useId } from 'react';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
@@ -16,8 +17,6 @@ import {
   VariablePill,
   type VariablePillProps,
 } from '@codaco/protocol-builder/fields/VariablePill';
-import { VARIABLE_TYPES } from '~/config/variables';
-import { formatConfig } from '~/i18n/formatConfig';
 
 import type { EntityRef } from './codebookLinks';
 import {
@@ -55,17 +54,12 @@ const messages = defineMessages({
     description:
       'Shown under the heading “Used in” on the Codebook page of Architect for an attribute that is used in several places, some of which are not stages, such as the label of a node type. count is the number of places. Read by the researcher who designs the protocol.',
   },
-  dynamic: {
-    id: 'architect.codebook.attributeRow.dynamic',
-    defaultMessage: 'Dynamic',
+  matchedOptions: {
+    id: 'architect.codebook.attributeRow.matchedOptions',
+    defaultMessage:
+      '{count, plural, one {Option: {options}} other {Options: {options}}}',
     description:
-      'Badge under the heading “Type” on the Codebook page of Architect for a dynamic attribute: a value, such as a nickname, that the codebook makes from other attributes and that is recalculated as they change. Read by the researcher who designs the protocol.',
-  },
-  madeFrom: {
-    id: 'architect.codebook.attributeRow.madeFrom',
-    defaultMessage: 'Made from {attributes}',
-    description:
-      'Shown beside a dynamic attribute on the Codebook page of Architect: the attributes that its value is made from. attributes is a list of attribute names, such as “first_name and nickname”. Read by the researcher who designs the protocol.',
+      'Shown under an attribute on the Codebook page of Architect when a search found the attribute by its options and not by its name. options is a list of the labels of the options that were found; count is how many there are. Read by the researcher who designs the protocol.',
   },
   typeFixed: {
     id: 'architect.codebook.attributeRow.typeFixed',
@@ -121,6 +115,8 @@ type RowFrameProps = Readonly<{
   /** The name of the button in the row, for a screen reader, in English. */
   controlLabel: string;
   pill: VariablePillProps;
+  /** Why a search lists the row, where its name does not say. */
+  match?: string | undefined;
   columns: readonly CodebookColumn[];
   cells: Readonly<Record<Exclude<CodebookColumn, 'attribute'>, ReactNode>>;
   onOpen: () => void;
@@ -139,6 +135,7 @@ const RowFrame = ({
   controlId,
   controlLabel,
   pill,
+  match,
   columns,
   cells,
   onOpen,
@@ -166,14 +163,16 @@ const RowFrame = ({
     >
       <TableHead
         scope="row"
-        className="w-auto px-3 py-1.5 font-normal whitespace-normal"
+        className="w-auto px-4 py-1.5 font-normal whitespace-normal"
       >
         <button
           id={controlId}
           type="button"
           aria-label={controlLabel}
           aria-describedby={
-            pill.description === undefined ? undefined : descriptionId
+            pill.description === undefined && match === undefined
+              ? undefined
+              : descriptionId
           }
           aria-expanded={expanded}
           aria-controls={expanded === true ? controls : undefined}
@@ -184,10 +183,19 @@ const RowFrame = ({
           <VariablePill
             {...pill}
             size="md"
+            wrap
             describeKind
             descriptionId={descriptionId}
           />
         </button>
+        {match !== undefined && (
+          <p
+            id={descriptionId}
+            className="mt-1 ps-1 text-xs wrap-anywhere text-current/70"
+          >
+            {match}
+          </p>
+        )}
       </TableHead>
       {columns.flatMap((column) =>
         column === 'attribute'
@@ -195,7 +203,7 @@ const RowFrame = ({
           : [
               <TableCell
                 key={column}
-                className="w-auto px-3 py-1.5 text-sm whitespace-normal"
+                className="w-auto px-4 py-1.5 text-sm whitespace-normal"
               >
                 {cells[column]}
               </TableCell>,
@@ -264,7 +272,7 @@ export const AttributeRow = ({
 }: AttributeRowProps) => {
   const intl = useAppIntl();
   const detailsId = useId();
-  const { name, type, options, validation, inUse, usage } = attribute;
+  const { name, type, matchedOptions, validation, inUse, usage } = attribute;
   const inStagesOnly = stagesAmong(usage).length === usage.length;
   return (
     <>
@@ -272,21 +280,23 @@ export const AttributeRow = ({
         controlId={controlId}
         controlLabel={`${readOnly ? 'View' : 'Edit'} attribute ${name}`}
         pill={{ name, kind: type }}
+        match={
+          matchedOptions === undefined
+            ? undefined
+            : intl.formatMessage(messages.matchedOptions, {
+                count: matchedOptions.length,
+                options: intl.formatList(matchedOptions, {
+                  type: 'unit',
+                  style: 'short',
+                }),
+              })
+        }
         columns={columns}
         onOpen={onToggle}
         expanded={expanded}
         controls={detailsId}
         highlighted={highlighted}
         cells={{
-          type: formatConfig(VARIABLE_TYPES[type], intl)?.label ?? type,
-          options:
-            options.length === 0 ? (
-              <Nothing words="No options" />
-            ) : (
-              <span className="block truncate">
-                {intl.formatList(options, { type: 'unit', style: 'short' })}
-              </span>
-            ),
           validation:
             validation.length === 0 ? (
               intl.formatMessage(messages.noValidation)
@@ -303,7 +313,7 @@ export const AttributeRow = ({
           <TableCell
             id={detailsId}
             colSpan={columns.length}
-            className="w-auto px-3 pt-0 pb-3 whitespace-normal"
+            className="w-auto px-4 pt-0 pb-4 whitespace-normal"
           >
             <EnclosingHeadingLevel level="h2">
               {/* The page's own surface rather than one nested in the row: the
@@ -356,6 +366,7 @@ export const AttributeRow = ({
                           <Button
                             type="button"
                             color="destructive"
+                            icon={<Trash2 aria-hidden />}
                             onClick={onDelete}
                           >
                             {intl.formatMessage(
@@ -411,7 +422,7 @@ export const DynamicAttributeRow = ({
   readOnly,
 }: DynamicAttributeRowProps) => {
   const intl = useAppIntl();
-  const { name, isLabel, description, madeFrom, inUse, usage } = attribute;
+  const { name, isLabel, description, inUse, usage } = attribute;
   return (
     <RowFrame
       controlId={controlId}
@@ -431,19 +442,6 @@ export const DynamicAttributeRow = ({
       disabled={readOnly}
       highlighted={false}
       cells={{
-        type: (
-          <Badge tone="accent">{intl.formatMessage(messages.dynamic)}</Badge>
-        ),
-        options:
-          madeFrom.length === 0 ? (
-            <Nothing words="Not made from other attributes" />
-          ) : (
-            <span className="line-clamp-2 wrap-anywhere">
-              {intl.formatMessage(messages.madeFrom, {
-                attributes: intl.formatList(madeFrom, { type: 'conjunction' }),
-              })}
-            </span>
-          ),
         validation: <Nothing words="No validation" />,
         usedIn: inUse ? <UsageLinks usage={usage} /> : describeUsage([], intl),
       }}
