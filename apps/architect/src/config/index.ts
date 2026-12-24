@@ -57,12 +57,3 @@ export const PROTOCOL_NAME_MAX_LENGTH = 100;
 // dialog and the editor's own name control — so the two surfaces cannot drift
 // into quoting different limits, and there is one whole string to localise.
 export const PROTOCOL_NAME_TOO_LONG_MESSAGE = messages.protocolNameTooLong;
-
-// Maps for supported asset types within the app. Used by asset chooser.
-export const SUPPORTED_EXTENSION_TYPE_MAP = {
-  network: ['.csv', '.json'],
-  image: ['.jpg', '.jpeg', '.gif', '.png', '.svg'],
-  audio: ['.mp3', '.aiff', '.m4a'],
-  video: ['.mov', '.mp4'],
-  geojson: ['.geojson'],
-};

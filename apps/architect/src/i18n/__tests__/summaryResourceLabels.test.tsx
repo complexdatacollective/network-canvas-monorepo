@@ -8,8 +8,8 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
+import Table from '@codaco/protocol-builder/resourcesPage/Table';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import Table from '~/components/Assets/Table';
 import Asset from '~/lib/ProtocolSummary/components/Asset';
 import AssetBadge from '~/lib/ProtocolSummary/components/AssetBadge';
 import AssetManifest from '~/lib/ProtocolSummary/components/AssetManifest';
@@ -31,7 +31,7 @@ const networkAttributes = vi.hoisted(() => [
   'Authored_ß2',
   'Authored_Ω3',
 ]);
-vi.mock('~/utils/protocols/assetTools', () => ({
+vi.mock('~/utils/protocols/storedAssets', () => ({
   getNetworkVariables: vi.fn(async () => networkAttributes),
 }));
 

@@ -34,8 +34,8 @@ import { developmentProtocol } from '~/templates/development-protocol';
 
 // The summary resolves the columns of each network resource from its stored
 // file, and there are no stored files here.
-vi.mock('~/utils/protocols/assetTools', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/utils/protocols/assetTools')>()),
+vi.mock('~/utils/protocols/storedAssets', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/utils/protocols/storedAssets')>()),
   getNetworkVariables: vi.fn(async () => []),
 }));
 

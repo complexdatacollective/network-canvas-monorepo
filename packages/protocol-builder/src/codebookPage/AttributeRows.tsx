@@ -120,7 +120,7 @@ export const Nothing = ({ words }: Readonly<{ words: string }>) => (
 type RowFrameProps = Readonly<{
   controlId: string;
   /** The name of the button in the row, for a screen reader, in English. */
-  controlLabel: string;
+  ariaLabel: string;
   pill: VariablePillProps;
   /** Why a search lists the row, where its name does not say. */
   match?: string | undefined;
@@ -140,7 +140,7 @@ type RowFrameProps = Readonly<{
  */
 export const RowFrame = ({
   controlId,
-  controlLabel,
+  ariaLabel,
   pill,
   match,
   columns,
@@ -188,7 +188,7 @@ export const RowFrame = ({
               <button
                 id={controlId}
                 type="button"
-                aria-label={controlLabel}
+                aria-label={ariaLabel}
                 aria-describedby={
                   cx(
                     (pill.description !== undefined || match !== undefined) &&
@@ -310,7 +310,7 @@ export const AttributeRow = ({
     <>
       <RowFrame
         controlId={controlId}
-        controlLabel={`${readOnly ? 'View' : 'Edit'} attribute ${name}`}
+        ariaLabel={`${readOnly ? 'View' : 'Edit'} attribute ${name}`}
         pill={{ name, kind: type }}
         match={
           matchedOptions === undefined
@@ -466,7 +466,7 @@ export const DynamicAttributeRow = ({
   return (
     <RowFrame
       controlId={controlId}
-      controlLabel={
+      ariaLabel={
         isLabel
           ? `Edit the label of ${typeName}`
           : `Edit dynamic attribute ${name}`

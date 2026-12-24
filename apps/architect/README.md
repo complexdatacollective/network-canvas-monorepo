@@ -128,7 +128,6 @@ E2E gates. Functional failures do not start regeneration.
 ```
 src/
 ├── components/       # React components
-│   ├── AssetBrowser/ # Asset management UI
 │   ├── Codebook/     # Variable and entity type editors
 │   ├── Form/         # Form fields and input components
 │   ├── StageEditor/  # Interview stage configuration

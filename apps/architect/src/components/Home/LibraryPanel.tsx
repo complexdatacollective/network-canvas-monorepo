@@ -56,8 +56,8 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
 import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
+import Table from '@codaco/protocol-builder/resourcesPage/Table';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import Table from '~/components/Assets/Table';
 import {
   DownloadRefusalMessage,
   DownloadRefusalTitle,

@@ -1,7 +1,7 @@
 import { get } from 'es-toolkit/compat';
 
 import type { Asset } from '@codaco/protocol-validation';
-import { getNetworkVariables } from '~/utils/protocols/assetTools';
+import { getNetworkVariables } from '~/utils/protocols/storedAssets';
 
 export const makeGetNetworkAssetVariables =
   (assetManifest: Record<string, Asset>) =>

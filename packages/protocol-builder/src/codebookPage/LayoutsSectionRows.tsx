@@ -211,7 +211,7 @@ const LayoutRow = ({
     <>
       <RowFrame
         controlId={controlId}
-        controlLabel={`View layout ${layout.name}`}
+        ariaLabel={`View layout ${layout.name}`}
         pill={{
           name: layout.name,
           kind: 'layout',

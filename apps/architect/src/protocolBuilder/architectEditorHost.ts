@@ -65,6 +65,7 @@ import {
   writeReviewRecord,
 } from '~/protocolReview/reviewStore';
 import { getCanRedo, getCanUndo, getProtocol } from '~/selectors/protocol';
+import { getBundledAssetUrl } from '~/templates/bundled-asset-url';
 import {
   getAssetById,
   getAssetStoreVersion,
@@ -436,7 +437,16 @@ export function createArchitectEditorHost({
     remove: (resourceId) => edit({ type: 'removeResource', resourceId }),
     openUrl: async (resourceId) => {
       const blob = await readBlob(resourceId, openProtocolId());
-      if (blob === null) return null;
+      if (blob === null) {
+        // The media of the sample protocols comes with Architect.
+        const asset =
+          protocol.getSnapshot().protocol.assetManifest?.[resourceId];
+        const url =
+          asset === undefined || asset.type === 'apikey'
+            ? null
+            : await getBundledAssetUrl(asset.source);
+        return url === null ? null : { url, release: () => {} };
+      }
       const url = URL.createObjectURL(blob);
       return { url, release: () => URL.revokeObjectURL(url) };
     },

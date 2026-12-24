@@ -333,7 +333,7 @@ const Timeline = () => {
         // `stages/deleteStage` is inside the protocol timeline
         // (`ducks/modules/root.ts`), so Undo restores the stage — the old
         // "cannot be undone!" was simply false (#1400). Same sentence as the
-        // resource delete shipped in #1396 (`AssetBrowser.tsx`): four adjacent
+        // resource delete shipped in #1396 (`ResourceLibrary.tsx`): four adjacent
         // destructive dialogs stating one fact must state it one way.
         description: createElement(AppMessage, {
           message: messages.areYouSureYouWantTo,

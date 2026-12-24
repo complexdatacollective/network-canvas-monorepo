@@ -1,7 +1,3 @@
-import {
-  UnusedAssetsIssue,
-  useUnusedAssetsIssueShown,
-} from './AssetBrowser/UnusedAssetsAlert';
 import DefaultLanguageTextAlert, {
   useDefaultLanguageTextAlertShown,
 } from './DefaultLanguageTextAlert';
@@ -20,6 +16,10 @@ import TestingMapboxTokenAlert, {
 import UnreachableLayoutsAlert, {
   useUnreachableLayoutsAlertShown,
 } from './UnreachableLayoutsAlert';
+import {
+  UnusedAssetsIssue,
+  useUnusedAssetsIssueShown,
+} from './UnusedAssetsIssue';
 import VariableRoleConflictsAlert, {
   useVariableRoleConflictsAlertShown,
 } from './VariableRoleConflictsAlert';

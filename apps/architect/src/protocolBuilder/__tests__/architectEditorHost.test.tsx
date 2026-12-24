@@ -14,6 +14,7 @@ import {
   type ExtractedAsset,
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
+import sampleProtocol from '@codaco/protocols/sample';
 import { launchPreview } from '~/components/PreviewHost/launchPreview';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
@@ -480,6 +481,28 @@ describe('resources', () => {
     opened?.release();
     expect(revoke).toHaveBeenCalledWith('blob:photo');
     vi.unstubAllGlobals();
+  });
+
+  it('opens the copy that comes with Architect when no file is stored', async () => {
+    const { host, store } = setup();
+    const [id, asset] =
+      Object.entries(sampleProtocol.assetManifest).find(
+        ([, { type }]) => type === 'image',
+      ) ?? [];
+    if (id === undefined || asset === undefined) {
+      throw new Error('The sample protocol has no image.');
+    }
+    store.dispatch(
+      setActiveProtocol(
+        CurrentProtocolSchema.parse({
+          ...PROTOCOL,
+          assetManifest: { ...PROTOCOL.assetManifest, [id]: asset },
+        }),
+      ),
+    );
+
+    const opened = await host.resources.openUrl(id);
+    expect(opened?.url).toContain(asset.source);
   });
 });
 
