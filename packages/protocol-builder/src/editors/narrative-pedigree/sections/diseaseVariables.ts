@@ -25,7 +25,7 @@ import {
   variableDisplayName,
 } from '../../../form/arrayFields/crossClassPick.ts';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../../../protocol-context.ts';
 import { variablesForSubject } from '../../../protocol-context.ts';
@@ -65,7 +65,7 @@ export type DiseaseVariableInput = Readonly<{
   roleMap: VariableRoleMap;
   slotMap: ExclusiveVariableSlotMap;
   /** The node type the source pedigree collects, or `null` while there is none. */
-  subject: CodebookSubject | null;
+  subject: AttributeSubject | null;
   /** Which pedigree this stage reads, so what it records can be read too. */
   sourceStageId: unknown;
   /** The attribute this row already holds, which is never taken away from it. */

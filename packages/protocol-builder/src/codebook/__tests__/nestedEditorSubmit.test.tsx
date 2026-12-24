@@ -109,7 +109,7 @@ const editors = [
       <VariableEditor
         openId="nested-variable"
         mode="update"
-        layouts={undefined}
+        codebook={{}}
         subject={SUBJECT}
         authoritativeDocument={PERSON}
         variableId={ATTRIBUTE}

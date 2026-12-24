@@ -27,7 +27,7 @@ import {
   type InlineLogicLabels,
 } from '../../localization/messageDocument.ts';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
 import { useLatest } from '../../state/useLatest.ts';
@@ -66,7 +66,7 @@ export type FormDocumentStageEditing = Readonly<{
    * each time it changes, before `onMessageChange`.
    */
   onFieldTextsChange: (fieldTexts: ReadonlyMap<string, FieldText>) => void;
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   protocolContext: ProtocolBuilderProtocolContext;
   stageId: string;
   rules: FormAttributeRules;

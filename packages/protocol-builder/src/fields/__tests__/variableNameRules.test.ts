@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { enIntl as intl, readMessage } from '../../testing/i18n.ts';
-import { testId } from '../../testing/testId.ts';
 import {
   exportColumnRefusals,
   layoutNameRefusal,
@@ -189,22 +188,28 @@ describe('the rule for an attribute name', () => {
   });
 });
 
-const CLOSE = testId('option/closeness/1');
-
 describe('the attributes of one type as the rule reads them', () => {
   it('carries each attribute with its record id and the parts its columns depend on', () => {
     expect(
       variableNameScope(
-        'edge',
         {
-          'v-a': {
-            name: 'closeness',
-            type: 'ordinal',
-            options: [{ id: CLOSE, label: { en: 'Close' }, value: 1 }],
+          edge: {
+            knows: {
+              variables: {
+                'v-a': {
+                  name: 'closeness',
+                  type: 'ordinal',
+                  options: [{ value: 1 }],
+                },
+                'v-b': { name: 'note', type: 'text' },
+              },
+              dynamicAttributes: { 'v-c': { name: 'score', type: 'number' } },
+            },
+            likes: { variables: { 'v-d': { name: 'other', type: 'text' } } },
           },
-          'v-b': { name: 'note', type: 'text' },
+          layouts: { 'l-seating': { name: 'seating' } },
         },
-        { 'l-seating': { name: 'seating' } },
+        { entity: 'edge', type: 'knows' },
       ),
     ).toEqual({
       entity: 'edge',
@@ -214,21 +219,61 @@ describe('the attributes of one type as the rule reads them', () => {
           id: 'v-a',
           name: 'closeness',
           type: 'ordinal',
-          options: [{ id: CLOSE, label: { en: 'Close' }, value: 1 }],
+          options: [{ value: 1 }],
         },
         { id: 'v-b', name: 'note', type: 'text' },
+        { id: 'v-c', name: 'score', type: 'number', dynamic: true },
       ],
     });
   });
 
   it('carries the codebook layouts for a node type', () => {
     expect(
-      variableNameScope('node', {}, { 'l-seating': { name: 'seating' } }),
+      variableNameScope(
+        { layouts: { 'l-seating': { name: 'seating' } } },
+        { entity: 'node', type: 'person' },
+      ),
     ).toEqual({
       entity: 'node',
       variables: [],
       layouts: [{ name: 'seating' }],
     });
+  });
+});
+
+describe('the rule for a name beside the dynamic attributes', () => {
+  const DYNAMIC = 'the codebook already has a dynamic attribute called that';
+  const codebook = {
+    node: {
+      person: { dynamicAttributes: { d1: { name: 'Score', type: 'number' } } },
+    },
+    ego: { dynamicAttributes: { d2: { name: 'Total', type: 'number' } } },
+    interview: {
+      dynamicAttributes: { d3: { name: 'Everyone', type: 'number' } },
+    },
+  };
+  const refusalFor = (
+    name: string,
+    scope: Parameters<typeof variableNameScope>[1],
+  ) =>
+    variableNameRefusal(name, {
+      intl,
+      scope: variableNameScope(codebook, scope),
+    });
+
+  it('refuses the name of a dynamic attribute of the same type', () => {
+    expect(refusalFor('score', { entity: 'node', type: 'person' })).toBe(
+      DYNAMIC,
+    );
+    expect(refusalFor('total', { entity: 'node', type: 'person' })).toBe(
+      undefined,
+    );
+  });
+
+  it('refuses a participant attribute the name of a dynamic attribute of the participant or of the interview', () => {
+    expect(refusalFor('TOTAL', { entity: 'ego' })).toBe(DYNAMIC);
+    expect(refusalFor('everyone', { entity: 'ego' })).toBe(DYNAMIC);
+    expect(refusalFor('score', { entity: 'ego' })).toBe(undefined);
   });
 });
 
@@ -248,9 +293,8 @@ describe('the rule for a node attribute name beside the codebook layouts', () =>
       variableNameRefusal('seating', {
         intl,
         scope: variableNameScope(
-          'edge',
-          {},
-          { 'l-seating': { name: 'seating' } },
+          { layouts: { 'l-seating': { name: 'seating' } } },
+          { entity: 'edge', type: 'knows' },
         ),
       }),
     ).toBe(undefined);

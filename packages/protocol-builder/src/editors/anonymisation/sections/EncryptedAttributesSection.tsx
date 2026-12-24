@@ -33,7 +33,7 @@ import { VariablePill } from '../../../fields/VariablePill.tsx';
 import { READ_ONLY_MESSAGE } from '../../../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { quotedNameListValue } from '../../../naming/quotedNameList.ts';
-import type { CodebookSubject } from '../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import { isPresenceOperator } from '../../../rules/operators.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
@@ -447,7 +447,7 @@ export default function EncryptedAttributesSection() {
     variableId: string,
     encrypted: boolean,
   ) => {
-    const subject: CodebookSubject = { entity: 'node', type: view.typeId };
+    const subject: AttributeSubject = { entity: 'node', type: view.typeId };
     const label =
       view.options.find((option) => option.value === variableId)?.label ??
       variableId;
@@ -458,7 +458,7 @@ export default function EncryptedAttributesSection() {
         subject,
         authoritativeDocument: authoritative,
         variableId,
-        layouts: protocolContext.codebook.layouts,
+        codebook: protocolContext.codebook,
         // Switching encryption off REMOVES the property rather than storing
         // `false`: absence is how the protocol schema spells "not
         // encrypted", and a stored `false` would go on saying something
@@ -498,7 +498,7 @@ export default function EncryptedAttributesSection() {
    * protected, which is neither of the two states the switch can show.
    */
   const clearType = async (view: NodeTypeView): Promise<boolean> => {
-    const subject: CodebookSubject = { entity: 'node', type: view.typeId };
+    const subject: AttributeSubject = { entity: 'node', type: view.typeId };
     setFailure(undefined);
     const outcome = await writeCodebookSection(subject, (authoritative) => {
       markAsked(view.typeId, false);
@@ -508,7 +508,7 @@ export default function EncryptedAttributesSection() {
             subject,
             authoritativeDocument: document,
             variableId,
-            layouts: protocolContext.codebook.layouts,
+            codebook: protocolContext.codebook,
             draft: {},
             replaceProperties: ['encrypted'],
           }),

@@ -30,7 +30,7 @@ import type { DynamicMessageSite } from '../../fields/dynamicText/messageSite.ts
 import type { VariablePickerGroup } from '../../fields/VariablePickerList.tsx';
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
 import { controlLabel, isCollectableType } from '../collectableTypes.ts';
@@ -100,7 +100,7 @@ export type FormAttributeRules = Readonly<{
  */
 export type FormDocumentStageEnvironment = Readonly<{
   kind: 'stage';
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   protocolContext: ProtocolBuilderProtocolContext;
   /** The id of the stage being edited. */
   stageId: string;
@@ -223,7 +223,7 @@ export function useFormStageEnvironment(): FormDocumentStageEnvironment {
  */
 const subjectHeading = (
   intl: IntlShape,
-  subject: CodebookSubject | undefined,
+  subject: AttributeSubject | undefined,
   codebook: Readonly<Codebook> | undefined,
 ): NonNullable<VariablePickerGroup['entity']> => {
   if (subject?.entity === 'ego') return entityHeading(intl, 'ego', undefined);
@@ -259,7 +259,7 @@ export const fieldAttributeGroup = ({
   control,
 }: Readonly<{
   intl: IntlShape;
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /** The protocol's codebook, for the colour of the node type's heading. */
   codebook: Readonly<Codebook> | undefined;
   variables: Readonly<Variables>;

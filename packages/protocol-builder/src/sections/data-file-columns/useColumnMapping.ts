@@ -18,7 +18,6 @@ import {
   normalizeCodebookName,
 } from '@codaco/shared-consts';
 
-import { type CodebookSubject } from '../../codebook/editing.ts';
 import { useCreateCodebookVariable } from '../../codebook/useCodebookVariableEdits.ts';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import {
@@ -27,6 +26,7 @@ import {
 } from '../../form/StageHistoryProvider.tsx';
 import { useRecheckWhenChanged } from '../../form/useRecheckWhenChanged.ts';
 import {
+  type AttributeSubject,
   type ProtocolBuilderProtocolContext,
   variablesForSubject,
 } from '../../protocol-context.ts';
@@ -131,7 +131,7 @@ const mappableVariables = (
 /** The name of the stage's node type, for the words around its attributes. */
 export const nodeTypeName = (
   protocolContext: ProtocolBuilderProtocolContext,
-  subject: CodebookSubject | undefined,
+  subject: AttributeSubject | undefined,
 ): string | undefined =>
   subject?.entity === 'node'
     ? protocolContext.codebook.node?.[subject.type]?.name
@@ -361,7 +361,7 @@ type MaintainedColumnMapping = Readonly<{
    */
   mappedFor?: string | undefined;
   /** The node type whose attributes the columns are mapped to. */
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /** The columns of the data file, once it has been read. */
   columns: readonly DataFileColumn[] | undefined;
   /** The mapping held now. */
@@ -470,7 +470,7 @@ type ColumnMappingRuleInputs = Readonly<{
   /** The data file whose columns are mapped; `undefined` while none is. */
   resourceId: string | undefined;
   /** The node type whose attributes the columns are mapped to. */
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /** The columns of the data file, once it has been read. */
   columns: readonly DataFileColumn[] | undefined;
   /** Why the data file could not be read, in the host's own words. */
@@ -626,7 +626,7 @@ const attributeShape = (
  * stage editor is.
  */
 export function useCreateColumnAttribute(
-  subject: CodebookSubject | undefined,
+  subject: AttributeSubject | undefined,
   column: DataFileColumn,
 ): FieldCodebookWrites['createAttribute'] {
   const create = useCreateCodebookVariable(subject);

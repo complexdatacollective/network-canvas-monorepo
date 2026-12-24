@@ -25,6 +25,15 @@ describe('a protocol fixture with layouts', () => {
     ]);
   });
 
+  it('loads the interview into a section of its own', () => {
+    const interview = { dynamicAttributes: {} };
+    expect(
+      sectionsFromProtocol({ codebook: { interview }, stages: [] })[
+        sectionId({ kind: 'codebookInterview' })
+      ],
+    ).toEqual(interview);
+  });
+
   it('loads each layout into a section of its own, and leaves out one that is not an object', () => {
     const sections = sectionsFromProtocol({
       codebook: {

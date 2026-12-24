@@ -1464,6 +1464,49 @@ describe('the in-memory host', () => {
     ).toMatchObject({ ego: { variables: { [EGO_AGE]: { name: 'ego_age' } } } });
   });
 
+  it('creates the interview’s section, and removes it with a write that leaves it empty', async () => {
+    const subject = host();
+    const interview = sectionId({ kind: 'codebookInterview' });
+    expect(subject.store.has(interview)).toBe(false);
+
+    const created = await subject.adapter.rpcCall('Create', {
+      protocolId: subject.protocolId,
+      requestId: nextRequestId(),
+      kind: 'codebookInterview',
+      document: Redacted.make({
+        dynamicAttributes: {
+          [testVariableId('total')]: {
+            name: 'total',
+            type: 'number',
+            value: { number: 1 },
+          },
+        },
+      }),
+    });
+    expect(created.sectionId).toBe(interview);
+    expect(
+      assembleProtocolSections(sectionsOf(subject)).codebook,
+    ).toMatchObject({ interview: { dynamicAttributes: {} } });
+
+    const held = await subject.adapter.rpcCall('AcquireLock', {
+      protocolId: subject.protocolId,
+      sectionId: interview,
+    });
+    if (held.lock === 'readOnly') throw new Error('the section is locked');
+    await subject.adapter.rpcCall('Submit', {
+      protocolId: subject.protocolId,
+      requestId: nextRequestId(),
+      sectionId: interview,
+      document: Redacted.make({}),
+      revision: held.revision,
+    });
+
+    expect(subject.store.has(interview)).toBe(false);
+    expect(
+      assembleProtocolSections(sectionsOf(subject)).codebook,
+    ).not.toHaveProperty('interview');
+  });
+
   it('refuses to create an ego codebook the protocol already has', async () => {
     const subject = host();
     const before = subject.store.read(EGO);

@@ -24,7 +24,7 @@ import type {
 import { useCodebookSectionWrite } from '../../codebook/writes.ts';
 import type { CreateOptionOutcome } from '../../fields/VariablePickerField.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import {
   useProtocolContext,
   useProtocolSections,
@@ -33,7 +33,7 @@ import { useLatest } from '../../state/useLatest.ts';
 
 export type CreateVariableEditorOptions = Readonly<{
   /** The type the attribute is created on. `null` while none is chosen. */
-  subject: CodebookSubject | null;
+  subject: AttributeSubject | null;
   /**
    * The attribute types this slot may create on, most often one.
    *
@@ -138,7 +138,7 @@ const NO_EGO_SECTION: SectionDoc = {};
  */
 const sectionToCreateIn = (
   sections: Readonly<Record<string, SectionDoc>>,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
 ): SectionDoc | undefined =>
   sections[sectionIdForCodebookSubject(subject)] ??
   (subject.entity === 'ego' ? NO_EGO_SECTION : undefined);
@@ -157,7 +157,7 @@ type EditorSession = Readonly<{
    * it to. `editorReadOnly` below is what says so, and the draft is kept
    * rather than thrown away.
    */
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   /**
    * That type's section as it stood when the editor opened, for the renders
    * after it has gone. The live one is preferred while there is one.
@@ -302,14 +302,14 @@ export function useCreateVariableEditor({
    * does not.
    */
   const submitEdit =
-    (target: CodebookSubject, variableId: string) => (document: SectionDoc) =>
+    (target: AttributeSubject, variableId: string) => (document: SectionDoc) =>
       writeCodebookSection(target, (authoritative) =>
         documentWithRebasedVariable({
           subject: target,
           authoritativeDocument: authoritative,
           variableId,
           submittedDocument: document,
-          layouts: protocolContext.codebook.layouts,
+          codebook: protocolContext.codebook,
         }),
       );
 

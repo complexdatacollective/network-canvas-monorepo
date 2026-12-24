@@ -22,7 +22,7 @@ import AssignAttributes, {
 } from '../../form/arrayFields/AssignAttributes.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -840,7 +840,7 @@ describe('the picker’s blur boundary', () => {
 const PERSON = fixtureTypeId('node', 'person');
 const ON_PERSON = { entity: 'node', typeName: 'person' } as const;
 const FLAGGED = fixtureVariableId(ON_PERSON, 'flagged');
-const SUBJECT: CodebookSubject = { entity: 'node', type: PERSON };
+const SUBJECT: AttributeSubject = { entity: 'node', type: PERSON };
 const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: PERSON });
 const NO_VARIABLES: ReadonlySet<string> = new Set();
 const ROW_PICKER = 'Create or select an attribute';
@@ -857,7 +857,7 @@ const VariablePicker = VariablePickerField as ComponentType<
  * section it lands in, and what it is created as.
  */
 type CreateAs = Readonly<{
-  into: CodebookSubject | undefined;
+  into: AttributeSubject | undefined;
   draft: Readonly<{ type: VariableType; component?: string }>;
 }>;
 

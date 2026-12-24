@@ -11,13 +11,15 @@ import Section from '@codaco/fresco-ui/Section';
 
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import {
-  type ProtocolBuilderProtocolContext,
   variablesForSubject,
-  type CodebookSubject,
+  type AttributeSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { validationSectionMessages } from '../codebookMessages.ts';
-import { documentWithUpdatedVariable } from '../editing.ts';
+import {
+  type CodebookBesideAttributes,
+  documentWithUpdatedVariable,
+} from '../editing.ts';
 import {
   dateResolutionOf,
   hasParameterIssues,
@@ -46,7 +48,7 @@ import VariableValidationEditor, {
 
 export type CodebookVariableValidationSectionProps = Readonly<{
   /** The type whose attribute is being ruled. `undefined` while none is chosen. */
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /** The attribute, as the field above this section holds it. */
   variableId: string | undefined;
   /**
@@ -169,7 +171,7 @@ export default function CodebookVariableValidationSection({
       subject={subject}
       variableId={variableId}
       variables={variables}
-      layouts={protocolContext.codebook.layouts}
+      codebook={protocolContext.codebook}
       title={
         title ?? intl.formatMessage(validationSectionMessages.sectionTitle)
       }
@@ -214,7 +216,7 @@ function VariableValidationSection({
   subject,
   variableId,
   variables,
-  layouts,
+  codebook,
   title,
   accessibleName,
   description,
@@ -223,10 +225,10 @@ function VariableValidationSection({
   unavailableRules,
   dateBounds: hostDateBounds,
 }: Readonly<{
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   variableId: string;
   variables: Readonly<Record<string, unknown>>;
-  layouts: ProtocolBuilderProtocolContext['codebook']['layouts'];
+  codebook: CodebookBesideAttributes;
   title: string;
   accessibleName?: string;
   description?: string;
@@ -312,7 +314,7 @@ function VariableValidationSection({
         subject,
         authoritativeDocument: document,
         variableId,
-        layouts,
+        codebook,
         // An empty map REMOVES the key rather than storing `{}`: absence is
         // how the protocol schema spells "no rules", and a stored empty
         // object would go on saying something about an attribute nothing
@@ -352,7 +354,7 @@ function VariableValidationSection({
       parameterShapeFor(variableType, propertyOf(variable, 'component')) ===
         'datePicker',
     subject,
-    layouts,
+    codebook,
     variableId,
     variables,
     variable,
@@ -469,7 +471,7 @@ type BoundRefusal = Readonly<{ bound: 'min' | 'max'; message: string }>;
 function useOwnDateBounds({
   enabled,
   subject,
-  layouts,
+  codebook,
   variableId,
   variables,
   variable,
@@ -478,8 +480,8 @@ function useOwnDateBounds({
   onRefused,
 }: Readonly<{
   enabled: boolean;
-  subject: CodebookSubject;
-  layouts: ProtocolBuilderProtocolContext['codebook']['layouts'];
+  subject: AttributeSubject;
+  codebook: CodebookBesideAttributes;
   variableId: string;
   variables: Readonly<Record<string, unknown>>;
   variable: unknown;
@@ -553,7 +555,7 @@ function useOwnDateBounds({
       documentWithUpdatedVariable({
         subject,
         authoritativeDocument: document,
-        layouts,
+        codebook,
         variableId,
         // Absent rather than empty when nothing is set, for the reason an
         // empty rule map is absent.

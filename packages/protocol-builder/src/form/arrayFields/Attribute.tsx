@@ -35,7 +35,7 @@ import type {
   CreateOptionOutcome,
   VariablePickerOption,
 } from '../../fields/VariablePickerField.tsx';
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import { variablesForSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useLatest } from '../../state/useLatest.ts';
@@ -85,7 +85,7 @@ export type CreateAttributeVariable = (
 export type AssignAttributesContextValue = {
   /** Resolved name of the array field these rows belong to. */
   arrayName: string;
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   /**
    * The shared pool, with every attribute the host's rules rule out already
    * marked. Each row also marks the attributes the OTHER rows assign.
@@ -388,13 +388,8 @@ export default function Attribute({
   // this type holds, not just the ones a row may bind: the codebook refuses a
   // duplicate whatever kind of answer the attribute wearing it records.
   const nameScope = useMemo(
-    () =>
-      variableNameScope(
-        subject.entity,
-        allVariables,
-        protocolContext.codebook.layouts,
-      ),
-    [allVariables, protocolContext.codebook.layouts, subject.entity],
+    () => variableNameScope(protocolContext.codebook, subject),
+    [protocolContext.codebook, subject],
   );
 
   const crossClassValidate = useCallback(

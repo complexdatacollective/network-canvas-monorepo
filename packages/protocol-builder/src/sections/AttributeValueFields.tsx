@@ -28,7 +28,7 @@ import RevealWhenChosen from '../form/RevealWhenChosen.tsx';
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import {
   variablesForSubject,
-  type CodebookSubject,
+  type AttributeSubject,
 } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import LockedOptions from './LockedOptions.tsx';
@@ -107,7 +107,7 @@ export function useDraftThatFollowsTheAttribute(
 }
 
 export type AttributeValueFieldsProps = Readonly<{
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /** The attribute the row binds now, as the picker holds it. */
   variableId: string | undefined;
   /**
@@ -216,11 +216,7 @@ export default function AttributeValueFields({
       entity,
       variables: held,
       layouts,
-    } = variableNameScope(
-      subject.entity,
-      variables,
-      protocolContext.codebook.layouts,
-    );
+    } = variableNameScope(protocolContext.codebook, subject);
     if (invented !== undefined) {
       const name = normalizeCodebookName(inventedName ?? '');
       return name === ''
@@ -240,10 +236,9 @@ export default function AttributeValueFields({
     invented,
     inventedName,
     picked,
-    protocolContext.codebook.layouts,
+    protocolContext.codebook,
     subject,
     variableId,
-    variables,
   ]);
 
   const locked = useMemo(

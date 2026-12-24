@@ -438,6 +438,30 @@ describe('readSavedCodebook', () => {
     expect(cached(queryClient, host, PLACE)).toEqual(host.store.read(PLACE));
   });
 
+  it('forgets a section that the save removed', async () => {
+    const host = newHost();
+    const queryClient = new QueryClient();
+    const interview = sectionId({ kind: 'codebookInterview' });
+    const listKey = host.adapter.rpcKey('ListSections', {
+      protocolId: host.protocolId,
+    });
+    queryClient.setQueryData(listKey, { sectionIds: [PERSON, interview] });
+    queryClient.setQueryData(getKey(host, interview), {
+      document: Redacted.make({ dynamicAttributes: {} }),
+      revision: host.store.read(PERSON).revision,
+    });
+
+    await readSavedCodebook(
+      queryClient,
+      host.adapter,
+      host.protocolId,
+      savedOf(interview),
+    );
+
+    expect(queryClient.getQueryData(listKey)).toEqual({ sectionIds: [PERSON] });
+    expect(cached(queryClient, host, interview)).toBeUndefined();
+  });
+
   it('reads a section the stage changed even when the save sent nothing for it', async () => {
     // A retry of a save whose first attempt landed: the change is in the
     // protocol already, so the save carries no section, but the stage still

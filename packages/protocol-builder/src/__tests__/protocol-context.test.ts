@@ -101,6 +101,24 @@ describe('protocolContextFromSections', () => {
     ).toMatchObject({ type: 'boolean' });
   });
 
+  it('reads the interview, and has none while its section is empty', () => {
+    const id = sectionId({ kind: 'codebookInterview' });
+    const interview = {
+      dynamicAttributes: {
+        [NICKNAME]: { name: 'total', type: 'number', value: { number: 1 } },
+      },
+    };
+    const context = protocolContextFromSections({
+      ...protocolSections(),
+      [id]: interview,
+    });
+    expect(context.issues).toEqual([]);
+    expect(context.codebook.interview).toEqual(interview);
+    expect(
+      protocolContextFromSections({ ...protocolSections(), [id]: {} }).codebook,
+    ).not.toHaveProperty('interview');
+  });
+
   it('keeps the read model available when a referenced variable is deleted', () => {
     const sections = protocolSections();
     const nodeId = sectionId({ kind: 'codebookNode', typeId: PERSON });

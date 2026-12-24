@@ -5,7 +5,7 @@ import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rul
 
 import type { EdgeRulesCodebook } from '../../../codebook/edgeTypeDraft.ts';
 import EntityTypePickerField from '../../../fields/EntityTypePickerField.tsx';
-import type { CodebookSubject } from '../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import { useEdgeTypeConnectionsReason } from '../../../sections/useEdgeTypeConnectionsReason.ts';
 import type { EntityTypeNames } from '../../one-to-many-dyad-census/sections/useEntityTypeNames.ts';
 import { censusMessages } from './censusMessages.ts';
@@ -22,7 +22,7 @@ const NO_NODE_TYPES: readonly string[] = [];
  * row holds a bare type id and the entity it belongs to is this family's
  * knowledge. `undefined` until one is chosen, which a brand-new prompt is.
  */
-export const edgeSubjectOf = (typeId: unknown): CodebookSubject | undefined =>
+export const edgeSubjectOf = (typeId: unknown): AttributeSubject | undefined =>
   typeof typeId === 'string' && typeId !== ''
     ? { entity: 'edge', type: typeId }
     : undefined;

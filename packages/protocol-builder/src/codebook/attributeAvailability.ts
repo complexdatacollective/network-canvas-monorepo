@@ -3,7 +3,7 @@ import type { Variables, VariableType } from '@codaco/protocol-validation';
 
 import type { VariablePickerOption } from '../fields/VariablePickerField.tsx';
 import { quotedNameList } from '../naming/quotedNameList.ts';
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 import { isVariableType } from '../rules/operators.ts';
 import {
   type ExclusiveVariableSlotMap,
@@ -240,7 +240,7 @@ export function markUnavailable<T extends VariablePickerOption>(
  */
 export function markCrossClassUses<T extends VariablePickerOption>(
   roleMap: VariableRoleMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   options: readonly T[],
   writerClass: WriterClass,
   intl: Formatter,
@@ -284,7 +284,7 @@ export function markCrossClassUses<T extends VariablePickerOption>(
  */
 export function markInterfaceOwned<T extends VariablePickerOption>(
   slotMap: ExclusiveVariableSlotMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   options: readonly T[],
   intl: Formatter,
   held?: string | readonly string[],

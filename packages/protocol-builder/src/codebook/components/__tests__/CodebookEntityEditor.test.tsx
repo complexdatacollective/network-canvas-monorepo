@@ -25,7 +25,7 @@ import {
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
-import type { CodebookSubject } from '../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import { ProtocolBuilder } from '../../../ProtocolBuilder.tsx';
 import { chooseSelectOption } from '../../../testing/chooseSelectOption.ts';
 import { beforeCall } from '../../../testing/host/beforeCall.ts';
@@ -499,7 +499,7 @@ describe('CodebookEntityEditor', () => {
 
   it.each<{
     label: string;
-    subject: CodebookSubject;
+    subject: AttributeSubject;
     draft: SectionDoc;
     expected: SectionDoc;
   }>([

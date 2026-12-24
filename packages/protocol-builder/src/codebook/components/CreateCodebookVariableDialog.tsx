@@ -2,7 +2,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import type { DialogProps } from '@codaco/fresco-ui/dialogs/Dialog';
 import type { DialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { documentWithRebasedVariable } from '../editing.ts';
 import { useOpenedCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
@@ -17,7 +17,7 @@ import VariableEditorDialog from './VariableEditorDialog.tsx';
  */
 export type CreateCodebookVariableSession = Readonly<{
   key: string;
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   variableId: string;
 }>;
 
@@ -89,7 +89,7 @@ function CreateVariableDialog({
             authoritativeDocument,
             variableId,
             submittedDocument: submitted,
-            layouts: protocolContext.codebook.layouts,
+            codebook: protocolContext.codebook,
           }),
         )
       }

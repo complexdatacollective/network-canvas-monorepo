@@ -6,7 +6,7 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type {
-  CodebookSubject,
+  AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
 import { buttonPaint, TRANSPARENT } from '../../testing/buttonPaint.ts';
@@ -78,7 +78,7 @@ const CONTEXT: ProtocolBuilderProtocolContext = {
   ],
 };
 
-const subjectName = (subject: CodebookSubject): string =>
+const subjectName = (subject: AttributeSubject): string =>
   subject.entity === 'ego' ? 'ego' : `${subject.entity} type ${subject.type}`;
 
 function InteractiveCodebookSurface() {

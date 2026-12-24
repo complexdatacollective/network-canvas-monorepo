@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Button } from '@codaco/fresco-ui/Button';
 
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import { readMessage } from '../../testing/i18n.ts';
 import { fixtureTypeId } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
@@ -15,7 +15,7 @@ import {
   type NewCodebookVariable,
 } from '../useCodebookVariableEdits.ts';
 
-const PERSON: CodebookSubject = {
+const PERSON: AttributeSubject = {
   entity: 'node',
   type: fixtureTypeId('node', 'person'),
 };

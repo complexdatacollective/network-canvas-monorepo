@@ -40,7 +40,7 @@ import {
   useLocalizedText,
   useProtocolLocalization,
 } from '../../../../localization/ProtocolLocalization.tsx';
-import type { CodebookSubject } from '../../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../../protocol-context.ts';
 import {
   type RowFilterClearWords,
   useRowFilterCapability,
@@ -394,7 +394,7 @@ function HighlightAttributeField({
         : undefined,
     [entryId, nodeType.id, nodeTypes, several],
   );
-  const subject = useMemo<CodebookSubject>(
+  const subject = useMemo<AttributeSubject>(
     () => ({ entity: 'node', type: nodeType.id }),
     [nodeType.id],
   );
@@ -688,7 +688,7 @@ export function NarrativePresetFields({ item }: RowEditorProps) {
     [nodeTypeIds, protocolContext],
   );
   const [onlyType] = nodeTypeIds;
-  const groupSubject = useMemo<CodebookSubject | undefined>(
+  const groupSubject = useMemo<AttributeSubject | undefined>(
     () =>
       nodeTypeIds.length === 1 && onlyType !== undefined
         ? { entity: 'node', type: onlyType }

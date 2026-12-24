@@ -17,7 +17,7 @@ import {
 import { codebookDefinitionProblems } from '../../localization/dynamicAttributeProblems.ts';
 import { LocalizedStringField } from '../../localization/LocalizedStringControl.tsx';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import {
   type CodebookDefinitionSlot,
   CodebookDefinitionSlotContext,
@@ -48,7 +48,7 @@ const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
 /** `codebook` with the entity type `subject` as it is being edited. */
 const codebookWithEntity = (
   codebook: Readonly<Codebook> | undefined,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   entityDefinition: Readonly<Record<string, unknown>>,
 ): Codebook => {
   const base: Record<string, unknown> = { ...codebook };
@@ -74,7 +74,7 @@ export type CodebookTextFieldProps = Readonly<{
   disabled?: boolean;
   readOnly?: boolean;
   /** The entity type that the definition belongs to. */
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   /**
    * The definition whose text this is: `LABEL_DEFINITION_KEY` for a node
    * type's label, or a dynamic attribute's id.

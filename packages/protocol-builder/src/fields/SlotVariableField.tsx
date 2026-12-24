@@ -34,7 +34,7 @@ import { useStageValue } from '../form/stageFormHooks.ts';
 import { localizedFromText } from '../localization/localizedText.ts';
 import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 import { quotedNameList } from '../naming/quotedNameList.ts';
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 import { variablesForSubject } from '../protocol-context.ts';
 import { useCreateAttributeForSlot } from '../sections/create-variable/useCreateAttributeForSlot.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
@@ -66,7 +66,7 @@ export type SlotVariableFieldProps = Readonly<{
   /** Titles the codebook editor a create escalates to. */
   createLabel: MessageDescriptor;
   /** The type whose attributes this slot binds. `null` while none is chosen. */
-  subject: CodebookSubject | null;
+  subject: AttributeSubject | null;
   /** The attribute type this slot binds, and the type a created one is given. */
   variableType: VariableType;
   /**

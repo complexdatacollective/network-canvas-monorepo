@@ -9,7 +9,10 @@ import {
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
-import type { ProtocolBuilderProtocolContext } from '../../protocol-context.ts';
+import type {
+  AttributeSubject,
+  ProtocolBuilderProtocolContext,
+} from '../../protocol-context.ts';
 import { readMessage } from '../../testing/i18n.ts';
 import {
   testId,
@@ -19,7 +22,6 @@ import {
 } from '../../testing/testId.ts';
 import { newEntityDraft } from '../components/CodebookEntityEditorDialog.tsx';
 import {
-  type CodebookSubject,
   DuplicateVariableNameError,
   documentForNewEntity,
   documentWithCreatedVariable,
@@ -35,8 +37,8 @@ import {
  * together: every create, rename, option edit and change of type ends here, so
  * a control that offered a name the export cannot carry is still refused.
  */
-const NODE: CodebookSubject = { entity: 'node', type: testTypeId('person') };
-const EGO: CodebookSubject = { entity: 'ego' };
+const NODE: AttributeSubject = { entity: 'node', type: testTypeId('person') };
+const EGO: AttributeSubject = { entity: 'ego' };
 
 const LOCALIZATION: ProtocolLocalization = {
   defaultLocale: 'en',
@@ -102,14 +104,14 @@ const conflictOf = (write: () => unknown) => {
 const create = (
   authoritativeDocument: SectionDoc,
   draft: Record<string, unknown>,
-  subject: CodebookSubject = NODE,
+  subject: AttributeSubject = NODE,
 ) =>
   documentWithCreatedVariable({
     subject,
     authoritativeDocument,
     variableId: testVariableId('new-variable'),
     protocolContext: EMPTY_CONTEXT,
-    layouts: undefined,
+    codebook: {},
     draft,
   });
 
@@ -123,7 +125,7 @@ const update = (
     subject: NODE,
     authoritativeDocument,
     variableId: testVariableId(variableLabel),
-    layouts: undefined,
+    codebook: {},
     draft,
     ...(replaceProperties === undefined ? {} : { replaceProperties }),
   });
@@ -426,7 +428,7 @@ describe('beside the codebook layouts', () => {
 
   const createBeside = (
     draft: Record<string, unknown>,
-    subject: CodebookSubject = NODE,
+    subject: AttributeSubject = NODE,
   ) =>
     documentWithCreatedVariable({
       subject,
@@ -438,7 +440,7 @@ describe('beside the codebook layouts', () => {
             : { variables: {} },
       variableId: testVariableId('new-variable'),
       protocolContext: { ...EMPTY_CONTEXT, codebook: { layouts: LAYOUTS } },
-      layouts: LAYOUTS,
+      codebook: { layouts: LAYOUTS },
       draft,
     });
 
@@ -474,7 +476,7 @@ describe('beside the codebook layouts', () => {
         subject: NODE,
         authoritativeDocument: section,
         variableId: testVariableId('age'),
-        layouts: LAYOUTS,
+        codebook: { layouts: LAYOUTS },
         draft: { name },
       });
     expect(() => rename('seating')).toThrow(DuplicateVariableNameError);
@@ -488,7 +490,7 @@ describe('beside the codebook layouts', () => {
         authoritativeDocument: sectionOf({}),
         variableId: testVariableId('seating layout'),
         protocolContext: { ...EMPTY_CONTEXT, codebook: { layouts: LAYOUTS } },
-        layouts: LAYOUTS,
+        codebook: { layouts: LAYOUTS },
         draft: text('age'),
       }),
     ).toThrow(
@@ -501,7 +503,7 @@ describe('beside the codebook layouts', () => {
     ['an edge', 'seating_x', { entity: 'edge', type: testTypeId('knows') }],
     ['the participant', 'seating', EGO],
     ['the participant', 'seating_x', EGO],
-  ] satisfies [string, string, CodebookSubject][])(
+  ] satisfies [string, string, AttributeSubject][])(
     'lets an attribute of %s be named %s beside a layout',
     (_, name, subject) => {
       expect(() => createBeside(text(name), subject)).not.toThrow();
@@ -515,7 +517,7 @@ describe('beside the codebook layouts', () => {
         subject: NODE,
         authoritativeDocument: section,
         variableId: testVariableId('seats'),
-        layouts: LAYOUTS,
+        codebook: { layouts: LAYOUTS },
         draft: { encrypted: true },
       }),
     ).not.toThrow();
@@ -528,9 +530,11 @@ describe('beside the codebook layouts', () => {
         subject: NODE,
         authoritativeDocument: section,
         variableId: testVariableId('seats'),
-        layouts: {
-          ...LAYOUTS,
-          [testVariableId('tables layout')]: { name: 'tables' },
+        codebook: {
+          layouts: {
+            ...LAYOUTS,
+            [testVariableId('tables layout')]: { name: 'tables' },
+          },
         },
         draft: { name },
       });
@@ -556,7 +560,7 @@ describe('beside the codebook layouts', () => {
         authoritativeDocument,
         submittedDocument: sectionOf({ age: submitted }),
         variableId: testVariableId('age'),
-        layouts: LAYOUTS,
+        codebook: { layouts: LAYOUTS },
         ...(ownedProperties === undefined ? {} : { ownedProperties }),
       });
 
@@ -614,7 +618,7 @@ describe('saving a nested editor’s finished document', () => {
             foo: categorical('foo', ['bar', 'qux']),
           }),
           variableId: testVariableId('foo'),
-          layouts: undefined,
+          codebook: {},
         }),
       )?.path,
     ).toEqual(['options']);
