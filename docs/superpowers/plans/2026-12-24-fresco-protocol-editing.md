@@ -99,14 +99,15 @@ These conditions are not covered by the tests in the parts. Each has a test in t
 
 If the proof in 1.11 fails, use the fallback in SC section 16, point 1, and record it here.
 
-Result of the proof (24 December 2026): it passed in Chromium 156 and in WebKit 27.2, so the leave guard is implemented and the fallback is not used. The proof was a throwaway page in a production build of Fresco (Next 16.4.6 with `cacheComponents`), driven by Playwright. **Firefox is not proven**: the installed builds of Firefox did not start under Playwright on the build machine. Check Back in Firefox before the release.
+Result of the proof (24 December 2026): it passed in Chromium 156 and in WebKit 27.2, so the leave guard is implemented and the fallback is not used. The proof was a throwaway page in a production build of Fresco (Next 16.4.6 with `cacheComponents`), driven by Playwright. **Firefox is not proven**: Playwright 1.64.1 expects build 1555 (Firefox 157), which is not installed on the build machine. The builds that are installed (137, 151 and 153) hang at launch without a visible window. Build 153 also hangs with a visible window, and with other settings for graphics and process isolation, and it does not open its port for WebDriver BiDi. Check Back in Firefox before the release.
 
 - A copy of the history entry can be pushed, and pushed again after Back, without a change to the address, the page or the text that was typed. `history.go(-2)` from the copy arrives at the page before.
 - `router.replace` on the copy leaves one entry for the page. `router.refresh()` on the copy keeps the text and the entries.
 - Next keeps a page that was left in the document, hidden, with its state. A link to it shows the old text again, unless the content has `key={bfcacheId}`. Back restores the text even with that key, unless a layout effect cleanup dropped it. Both measures are necessary.
 - Hidden pages keep their forms and headings in the document, so a fixed form `id` occurs several times. A submit button outside the form reached the right form by a fixed `id` only because of the order in the document. With an `id` from `useId()` it always did. Role queries find only the visible page.
 - `onNavigate` also runs for links to the same address, to a hash and to a different search.
-- With the finished guard, the same two browsers confirmed: one question for each departure, a second Back while the question is open, one Back after saving, and the prompt on reload only while there is unsaved work. Changing the language does not leave the page and keeps the text.
+- With the finished guard, the same two browsers confirmed: one question for each departure, a second Back while the question is open, one Back after saving, and the prompt on reload only while there is unsaved work.
+- Changing the language is not a departure, so it does not ask. It saves the choice and calls `router.refresh()`. Checked in the dashboard layout in both browsers, signed out and signed in, with three changes of language in a row: the text, the page and the number of history entries stayed the same, and Back still asked afterwards. `apps/fresco/i18n/__tests__/language-unsaved-work.test.tsx` covers this.
 - Not proven: the rule in some browsers that their own Back button skips entries which were added without an action by the person. Playwright does not use that button. The guard adds its entry only after an edit.
 - When the page is the first entry in the tab, "Discard changes and leave" discards the changes and stays on the page, because there is no page to go back to.
 
