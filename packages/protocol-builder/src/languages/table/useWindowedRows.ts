@@ -149,6 +149,8 @@ const MIN_OVERSCAN = 400;
 
 const overscanFor = (viewport: number) => Math.max(viewport, MIN_OVERSCAN);
 
+type ReportHeights = (changes: ReadonlyMap<string, number>) => void;
+
 /**
  * Measures the rows it is given to observe. A row above the screen that turns
  * out taller or shorter than it was taken to be moves what is on the screen,
@@ -157,7 +159,7 @@ const overscanFor = (viewport: number) => Math.max(viewport, MIN_OVERSCAN);
 const observeHeights = (
   table: () => HTMLTableElement | null,
   layout: () => Layout,
-  report: (changes: ReadonlyMap<string, number>) => void,
+  report: ReportHeights,
 ) =>
   new ResizeObserver((entries) => {
     const changes = new Map<string, number>();
