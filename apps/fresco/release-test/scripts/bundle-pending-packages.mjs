@@ -35,13 +35,10 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import {
-  isIgnoredLaneChangeset,
-  readChangesets,
-} from '../../../../scripts/release/changeset-app-utils.mjs';
-import {
   DEFAULT_REGISTRY_URL,
   npmVersionUrl,
 } from '../../../../scripts/release/check-npm-version-collisions.mjs';
+import { normalLaneChangesets } from '../../../../scripts/release/check-version-packages-freshness.mjs';
 import { readWorkspacePackages } from '../../../../scripts/release/resolve-manifest.mjs';
 import {
   collectClosure,
@@ -87,16 +84,7 @@ export function collectPendingReleases(
   root = repoRoot,
   readPlan = readReleasePlan,
 ) {
-  const changesetDir = join(root, '.changeset');
-  const { ignore = [] } = JSON.parse(
-    readFileSync(join(changesetDir, 'config.json'), 'utf8'),
-  );
-  const ignored = new Set(ignore);
-  if (
-    readChangesets(changesetDir).every((changeset) =>
-      isIgnoredLaneChangeset(changeset, ignored),
-    )
-  ) {
+  if (normalLaneChangesets(root).length === 0) {
     return new Map();
   }
   return new Map(

@@ -99,7 +99,7 @@ test('the mirror build of a pull request only stages the mirror', () => {
 test('the mirror build versions the tree, builds the image, then requests its pages', () => {
   const job = mirrorBuild();
   const order = [
-    /pnpm exec changeset version/,
+    /^node scripts\/release\/version-next-release\.mjs\s*$/,
     /bash apps\/fresco\/release-test\/build-image\.sh/,
     /docker run /,
     /node apps\/fresco\/release-test\/scripts\/check-image-pages\.mjs/,

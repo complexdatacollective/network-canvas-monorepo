@@ -326,10 +326,11 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/turbo-ci-setup
       # In this checkout only. Until then a changed package has the version
-      # number of the published one, and the lockfile could mix the two. On the
-      # Version Packages pull request there is nothing left to version.
+      # number of the published one, and the lockfile could mix the two. The
+      # script does nothing when no normal-lane changeset is pending, as on the
+      # Version Packages pull request, where `changeset version` itself fails.
       - name: Give the packages the versions of the next release
-        run: pnpm exec changeset version
+        run: node scripts/release/version-next-release.mjs
       - name: Stage the mirror and build its image
         env:
           IMAGE_TAG: fresco-mirror-build:pr
