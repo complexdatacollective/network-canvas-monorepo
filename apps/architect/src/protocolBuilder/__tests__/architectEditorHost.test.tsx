@@ -524,10 +524,10 @@ describe('preview and preferences', () => {
 
     vi.mocked(launchPreview).mockResolvedValue({ kind: 'popup-blocked' });
     const launch = { ...options, protocol: PROTOCOL, startStage: 2 };
-    await expect(host.preview.open(launch)).resolves.toEqual({
-      kind: 'popup-blocked',
-    });
+    const opening = host.preview.open(launch);
+    // In the click itself, or the browser blocks the window.
     expect(launchPreview).toHaveBeenCalledWith(launch);
+    await expect(opening).resolves.toEqual({ kind: 'popup-blocked' });
   });
 
   it('remembers what the researcher dismissed', () => {

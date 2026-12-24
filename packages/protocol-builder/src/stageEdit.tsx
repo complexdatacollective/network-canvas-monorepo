@@ -6,6 +6,7 @@ import {
   useContext,
   useId,
   useMemo,
+  useState,
   type ReactNode,
 } from 'react';
 
@@ -15,6 +16,7 @@ import type {
   Presence,
   ReadOnlyReason,
 } from '@codaco/protocol-builder-core/contract/schemas';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   isCodebookSectionId,
   sectionId as toSectionId,
@@ -221,14 +223,28 @@ function EditingStage({
   const staged = useStagedResources();
   const resourceClient = useResourceClient();
   const localization = useProtocolLocalization();
-  const { submit, access, holder, reason: readOnlyReason } = section;
+  const { submit, holder, reason: readOnlyReason } = section;
 
+  // Another person can remove a stage that is open. The form can then contain
+  // work that is nowhere else, so a stage that was once open stays on screen,
+  // as it was last read, and can only be read.
+  const [lastOpen, setLastOpen] = useState<SectionDoc | undefined>(undefined);
+  const isOpen = section.access === 'editing' || section.access === 'readOnly';
+  if (
+    isOpen &&
+    section.document !== undefined &&
+    section.document !== lastOpen
+  ) {
+    setLastOpen(section.document);
+  }
+  const shown = section.document ?? lastOpen;
+  const isLost =
+    lastOpen !== undefined &&
+    (section.document === undefined || section.access === 'unavailable');
+  const access = isLost ? 'readOnly' : section.access;
   const opened = useMemo(
-    () =>
-      section.document === undefined
-        ? undefined
-        : stageDraftFromDocument(section.document),
-    [section.document],
+    () => (shown === undefined ? undefined : stageDraftFromDocument(shown)),
+    [shown],
   );
   const identity = opened?.identity;
   // The form opens on these once and keeps them. It holds Network Canvas's

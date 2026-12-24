@@ -117,7 +117,7 @@ export default function StageWalkthrough({
   /** How much of the top of the page the host's bars cover: a CSS length. */
   coveredTop: string;
 }>) {
-  const { identity } = useStageEdit();
+  const { identity, formId } = useStageEdit();
   const walkthrough = useWalkthrough(identity?.type);
   const open = useWalkthroughState((state) => state.open);
   const collapsed = useWalkthroughState((state) => state.collapsed);
@@ -133,6 +133,7 @@ export default function StageWalkthrough({
       title={walkthrough.title}
       steps={walkthrough.steps}
       coveredTop={coveredTop}
+      formId={formId}
     />
   );
 }
@@ -141,10 +142,12 @@ function WalkthroughPanel({
   title,
   steps,
   coveredTop,
+  formId,
 }: Readonly<{
   title: string;
   steps: readonly WalkthroughStep[];
   coveredTop: string;
+  formId: string;
 }>) {
   const current = useWalkthroughState((state) => state.step);
   const shown = useShownSteps(steps);
@@ -178,6 +181,7 @@ function WalkthroughPanel({
       }
       isLast={next === undefined}
       coveredTop={coveredTop}
+      formId={formId}
     />
   );
 }
@@ -221,6 +225,7 @@ function WalkthroughCard({
   onNext,
   isLast,
   coveredTop,
+  formId,
 }: Readonly<{
   title: string;
   step: WalkthroughStep;
@@ -231,6 +236,7 @@ function WalkthroughCard({
   onNext: () => void;
   isLast: boolean;
   coveredTop: string;
+  formId: string;
 }>) {
   const intl = useAppIntl();
   const headingId = useId();
@@ -265,7 +271,7 @@ function WalkthroughCard({
     startDrag,
     settle,
     showStep,
-  } = usePanel(target, reducedMotion);
+  } = usePanel(target, reducedMotion, formId);
 
   return (
     <>

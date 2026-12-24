@@ -1,4 +1,5 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
+import { ensureError } from '@codaco/shared-consts';
 
 import type { EditorPreview } from '../host/editorHost.ts';
 import { isPreviewMessage, type PreviewPayload } from './messages.ts';
@@ -20,7 +21,8 @@ const POPUP_CLOSED_POLL_MS = 1_000;
  * this origin and render `PreviewSession`.
  *
  * The window opens before this returns. Call it from the click itself, or the
- * browser blocks the window.
+ * browser blocks the window. A payload that is not known yet can be a promise;
+ * the window closes again when that gives null or fails.
  */
 export function openPreviewWindow({
   url,
@@ -29,7 +31,7 @@ export function openPreviewWindow({
   onOpened,
 }: Readonly<{
   url: string;
-  payload: PreviewPayload;
+  payload: PreviewPayload | Promise<PreviewPayload | null>;
   /** How long the page may take to ask for the payload for the first time. */
   timeoutMs: number;
   /** Called when the browser has not blocked the window. */
@@ -39,7 +41,11 @@ export function openPreviewWindow({
   // a tab (and an app window when the app runs as an installed PWA); the
   // handshake below needs window.opener, so 'noopener' must never be added.
   const popup = window.open(url, '_blank', 'popup,width=1280,height=800');
-  if (!popup) return Promise.resolve({ kind: 'popup-blocked' });
+  if (!popup) {
+    return Promise.resolve(payload).then((found) => ({
+      kind: found === null ? 'withdrawn' : 'popup-blocked',
+    }));
+  }
   onOpened?.();
 
   const expectedOrigin = window.location.origin;
@@ -47,13 +53,21 @@ export function openPreviewWindow({
   return new Promise((resolve, reject) => {
     // The listener stays registered for the popup's lifetime so a reloaded
     // preview window can re-request the payload. Cleanup happens when the popup
-    // closes or when the initial handshake times out.
-    let initialDelivered = false;
+    // closes, when the initial handshake times out, or when the payload is
+    // withdrawn.
+    let known = payload instanceof Promise ? null : payload;
+    let isAsked = false;
 
     const cleanup = () => {
       window.removeEventListener('message', onMessage);
       clearTimeout(initialTimeoutId);
       clearInterval(closedPollId);
+    };
+
+    const deliver = () => {
+      if (known === null || !isAsked) return;
+      popup.postMessage(known, expectedOrigin);
+      resolve({ kind: 'delivered' });
     };
 
     const onMessage = (event: MessageEvent) => {
@@ -62,16 +76,12 @@ export function openPreviewWindow({
       if (!isPreviewMessage(event.data)) return;
       if (event.data.type !== 'preview:ready') return;
 
-      popup.postMessage(payload, expectedOrigin);
-      if (!initialDelivered) {
-        initialDelivered = true;
-        clearTimeout(initialTimeoutId);
-        resolve({ kind: 'delivered' });
-      }
+      isAsked = true;
+      clearTimeout(initialTimeoutId);
+      deliver();
     };
 
     const initialTimeoutId = setTimeout(() => {
-      if (initialDelivered) return;
       cleanup();
       reject(new Error(createMessageError(messages.timeout)));
     }, timeoutMs);
@@ -81,11 +91,28 @@ export function openPreviewWindow({
       cleanup();
       // Closing the window before the handshake would otherwise leave the promise
       // pending forever, stranding the Preview button in its disabled state.
-      if (!initialDelivered) {
-        resolve({ kind: 'popup-closed' });
-      }
+      resolve({ kind: 'popup-closed' });
     }, POPUP_CLOSED_POLL_MS);
 
     window.addEventListener('message', onMessage);
+
+    const deliverWhenKnown = async (
+      pending: Promise<PreviewPayload | null>,
+    ) => {
+      try {
+        const found = await pending;
+        if (found !== null) {
+          known = found;
+          deliver();
+          return;
+        }
+        resolve({ kind: 'withdrawn' });
+      } catch (error) {
+        reject(ensureError(error));
+      }
+      cleanup();
+      popup.close();
+    };
+    if (payload instanceof Promise) void deliverWhenKnown(payload);
   });
 }

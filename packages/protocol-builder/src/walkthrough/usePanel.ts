@@ -13,7 +13,6 @@ import {
   useState,
 } from 'react';
 
-import { STAGE_FORM_ID } from '../stagePage/stageFormId.ts';
 import {
   besideColumn,
   besideTarget,
@@ -52,15 +51,15 @@ const remPixels = () =>
   Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
 /** The editor's content: the stage form, which the panel keeps clear of. */
-const contentColumn = () =>
-  document.getElementById(STAGE_FORM_ID)?.getBoundingClientRect();
+const contentColumn = (formId: string) =>
+  document.getElementById(formId)?.getBoundingClientRect();
 
 /**
  * What the panel keeps clear beside `section`: the section's height, across
  * the whole content column, so the panel covers only the margin beside it.
  */
-function besideBox(section: HTMLElement, box: Box): Box {
-  const column = isFixed(section) ? undefined : contentColumn();
+function besideBox(section: HTMLElement, box: Box, formId: string): Box {
+  const column = isFixed(section) ? undefined : contentColumn(formId);
   if (column === undefined) return box;
   return {
     top: box.top,
@@ -116,7 +115,11 @@ function scrollerOf(element: HTMLElement): HTMLElement {
  * scroll, the panel's place and height, and the ring, which therefore stays on
  * its section while the page scrolls under it.
  */
-export function usePanel(target: HTMLElement | null, reducedMotion: boolean) {
+export function usePanel(
+  target: HTMLElement | null,
+  reducedMotion: boolean,
+  formId: string,
+) {
   const card = useRef<HTMLDivElement>(null);
   const bounds = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLElement>(null);
@@ -363,7 +366,7 @@ export function usePanel(target: HTMLElement | null, reducedMotion: boolean) {
         : at.top + at.tall - tall;
       let panelWidth = opening ? fit.preferred : at.width;
       if (opening) {
-        const column = contentColumn();
+        const column = contentColumn(formId);
         const beside =
           column === undefined ? undefined : besideColumn(column, room, fit);
         if (beside !== undefined) ({ left, width: panelWidth } = beside);
@@ -385,7 +388,7 @@ export function usePanel(target: HTMLElement | null, reducedMotion: boolean) {
         // Centred if the panel fits in the margin beside it; otherwise at the
         // top, leaving the room below it for the panel.
         const scrollTo =
-          besideColumn(besideBox(section, box), room, fit) === undefined
+          besideColumn(besideBox(section, box, formId), room, fit) === undefined
             ? scrollToTop
             : scrollToCentre;
         const by =
@@ -416,7 +419,7 @@ export function usePanel(target: HTMLElement | null, reducedMotion: boolean) {
             width: panelWidth,
             tall,
           } = besideTarget(
-            besideBox(section, there),
+            besideBox(section, there, formId),
             room,
             fit,
             full,
@@ -440,7 +443,7 @@ export function usePanel(target: HTMLElement | null, reducedMotion: boolean) {
         setSized(true);
       }
     },
-    [measure, moveTogether],
+    [formId, measure, moveTogether],
   );
 
   // A step's own layout effect runs before the panel around it has mounted;
@@ -463,7 +466,7 @@ export function usePanel(target: HTMLElement | null, reducedMotion: boolean) {
       const now = measure();
       if (now === undefined) return false;
       const spot = besideTarget(
-        besideBox(section, section.getBoundingClientRect()),
+        besideBox(section, section.getBoundingClientRect(), formId),
         now.room,
         now.fit,
         now.full,
@@ -525,7 +528,7 @@ export function usePanel(target: HTMLElement | null, reducedMotion: boolean) {
       window.removeEventListener('scroll', followRing, { capture: true });
       window.removeEventListener('resize', onRoomChange);
     };
-  }, [followRing, height, measure, moveTogether, target]);
+  }, [followRing, formId, height, measure, moveTogether, target]);
 
   // Stops scrolling the page once the panel goes.
   useEffect(() => () => scrolling.current?.stop(), []);
