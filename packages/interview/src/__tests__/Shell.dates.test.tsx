@@ -9,11 +9,12 @@ import {
   getLocaleMetadata,
   type Stage,
 } from '@codaco/protocol-validation';
+import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { createInitialNetwork } from '../contract/network';
 import type { InterviewPayload } from '../contract/types';
 import Shell from '../Shell';
-import { testId } from './testIds';
+import { testId, testVariableId } from './testIds';
 
 vi.mock('../hooks/useMediaQuery', () => ({ default: () => false }));
 
@@ -68,12 +69,85 @@ const payload: InterviewPayload = {
   },
 };
 
-function Host() {
-  const [step, setStep] = useState(0);
+const BORN = testVariableId('born');
+const YEARS = testId('function years');
+const FINISH = testId('finish');
+
+/**
+ * An interview that finished on the day before the participant turned 18,
+ * whose second stage is only for participants who are 18 or older.
+ */
+const finishedPayload: InterviewPayload = {
+  session: {
+    ...payload.session,
+    finishTime: new Date('2026-12-24T12:30:00').toISOString(),
+    finishStageId: FINISH,
+    network: {
+      ...payload.session.network,
+      ego: {
+        ...payload.session.network.ego,
+        [entityAttributesProperty]: { [BORN]: '2008-12-25' },
+      },
+    },
+  },
+  protocol: {
+    ...payload.protocol,
+    codebook: {
+      ego: { variables: { [BORN]: { name: 'born', type: 'datetime' } } },
+    },
+    stages: [
+      dated('First'),
+      {
+        id: testId('adults'),
+        type: 'Information',
+        label: 'Adults',
+        content: { en: '# Adults' },
+        functions: {
+          [YEARS]: {
+            function: 'yearsSince',
+            date: {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'ego',
+                variableId: BORN,
+              }),
+            },
+          },
+        },
+        skipLogic: {
+          action: 'SKIP',
+          filter: {
+            rules: [
+              {
+                type: 'function',
+                id: testId('rule years'),
+                options: { function: YEARS, operator: 'LESS_THAN', value: 18 },
+              },
+            ],
+          },
+        },
+      },
+      { id: FINISH, type: 'FinishSession', mode: 'automatic', label: 'Finish' },
+    ] as unknown as Stage[],
+  },
+};
+
+function Host({
+  payload: shown = payload,
+  opensAt = 0,
+  ...opening
+}: {
+  payload?: InterviewPayload;
+  opensAt?: number;
+  reviewMode?: boolean;
+  openFinishedAsActive?: boolean;
+}) {
+  const [step, setStep] = useState(opensAt);
   return (
     <AnimationProvider disableAnimations reducedMotion="always">
       <Shell
-        payload={payload}
+        {...opening}
+        payload={shown}
         currentStep={step}
         onStepChange={setStep}
         onSync={() => Promise.resolve()}
@@ -128,4 +202,20 @@ describe('today’s date in a stage’s text', () => {
       'Second: December 25, 2026',
     ]);
   });
+});
+
+describe('a finished interview that is opened on a later date', () => {
+  it.each([
+    ['reviewed', { reviewMode: true }],
+    ['opened to be changed', { openFinishedAsActive: true }],
+  ])(
+    'opens at the last stage of the route on its finish date when it is %s',
+    async (_, opening) => {
+      vi.setSystemTime(new Date('2026-12-26T12:00:00'));
+      render(<Host payload={finishedPayload} opensAt={2} {...opening} />);
+      expect(
+        await screen.findByRole('heading', { name: /^First|^Adults/ }),
+      ).toHaveTextContent('First: December 24, 2026');
+    },
+  );
 });

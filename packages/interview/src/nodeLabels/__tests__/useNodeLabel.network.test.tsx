@@ -291,6 +291,22 @@ describe('a label that shows a number that the interview counts', () => {
     await addNodeOfType(store, ROAD, 'r');
     expect(label.result.current).toBe('Harbour, 1 roads');
   });
+
+  it('follows the number in something that labels many nodes at once', async () => {
+    const store = storeWith(
+      { label: { en: `{${NAME}}, {${roads}} roads` } },
+      [a],
+      [],
+      interview,
+    );
+    const { result } = renderHook(() => useNodeLabeller(() => undefined), {
+      wrapper: wrapperFor(store),
+    });
+    expect(result.current(a)).toBe('Harbour, 0 roads');
+
+    await addNodeOfType(store, ROAD, 'r');
+    expect(result.current(a)).toBe('Harbour, 1 roads');
+  });
 });
 
 describe('a label that follows how its node is connected', () => {

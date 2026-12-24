@@ -425,6 +425,22 @@ describe('useInterviewNavigation targeted skip routes', () => {
     expect(result.current.canRenderStage).toBe(true);
   });
 
+  it('stays where the host moves a review when the route from there leads only to the finish stage', () => {
+    const stages = makeStages(4);
+    stages[2]!.skipLogic = skipTo({ type: 'finish' });
+    const { result, onStepChange, hostMovesTo } = renderStatefulNavigation(
+      stages,
+      0,
+      undefined,
+      true,
+    );
+
+    hostMovesTo(2);
+    expect(onStepChange).not.toHaveBeenCalled();
+    expect(result.current.currentStep).toBe(2);
+    expect(result.current.canRenderStage).toBe(true);
+  });
+
   it('returns Back to the decision screen and reopens the range when the answer changes', async () => {
     const stages = makeStages(5);
     stages[1]!.skipLogic = skipWhenDeclined({

@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   type Codebook,
@@ -46,6 +46,8 @@ const people = dynamicValueNameFor({
   id: PEOPLE,
 });
 const NUMBER_OF_PEOPLE = testId('function number of people');
+const INTERVIEW_DAY = testId('dynamic attribute interview day');
+const TODAY = testId('function today');
 const nodeLabel = dynamicValueNameFor({ kind: 'label', role: 'node' });
 
 const NODE: NcNode = {
@@ -150,5 +152,44 @@ describe('the network that text outside a stage is given', () => {
       store.dispatch(deleteNode(NODE[entityPrimaryKeyProperty]));
     });
     expect(screen.getByTestId('text')).toHaveTextContent('You named 0.');
+  });
+
+  it('shows today’s date through a dynamic attribute of the interview', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-24T12:00:00'));
+      const store = createEncryptionStore([], alterFormStages, VARIABLES, {
+        interview: {
+          functions: { [TODAY]: { function: 'today' } },
+          dynamicAttributes: {
+            [INTERVIEW_DAY]: {
+              name: 'interview_day',
+              type: 'datetime',
+              value: {
+                value: dynamicValueNameFor({ kind: 'function', id: TODAY }),
+              },
+            },
+          },
+        },
+      });
+      const day = dynamicValueNameFor({
+        kind: 'interviewDynamicAttribute',
+        id: INTERVIEW_DAY,
+      });
+      render(
+        <Provider store={store}>
+          <TestProtocolLocalization>
+            <InterviewDynamicValues>
+              <Text value={{ en: `Today is {${day}}.` }} />
+            </InterviewDynamicValues>
+          </TestProtocolLocalization>
+        </Provider>,
+      );
+      expect(screen.getByTestId('text')).toHaveTextContent(
+        'Today is December 24, 2026.',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
