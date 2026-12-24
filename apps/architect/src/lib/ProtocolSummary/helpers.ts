@@ -2,6 +2,7 @@ import { flatMap, get, reduce } from 'es-toolkit/compat';
 
 import {
   collectEntityAttributeReferences,
+  type CurrentProtocol,
   type LocalizedString,
 } from '@codaco/protocol-validation';
 
@@ -17,6 +18,12 @@ type Field = {
   prompt?: LocalizedString;
   [key: string]: unknown;
 };
+
+/** Whether the summary has a section for the interview. */
+export const hasInterviewDynamicAttributes = (
+  codebook: CurrentProtocol['codebook'],
+): boolean =>
+  Object.keys(codebook.interview?.dynamicAttributes ?? {}).length > 0;
 
 type HitPath = readonly (string | number)[];
 

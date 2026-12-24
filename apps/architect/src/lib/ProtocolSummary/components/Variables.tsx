@@ -1,6 +1,6 @@
 import { isEmpty, toPairs } from 'es-toolkit/compat';
 import type { ReactNode } from 'react';
-import React, { useContext, useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -18,11 +18,11 @@ import { formatConfig } from '~/i18n/formatConfig';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 import { getAllVariablesByUUID } from '~/selectors/codebook';
 
-import DualLink from './DualLink';
 import { SummaryValue } from './helpers';
 import MiniTable from './MiniTable';
 import SummaryContext, { type IndexEntry } from './SummaryContext';
 import { SummaryMarkdown } from './SummaryText';
+import UsedIn from './UsedIn';
 const messages = defineMessages({
   name: {
     id: 'architect.protocolSummary.variables.name',
@@ -148,26 +148,7 @@ const Variables = ({ variables }: VariablesProps) => {
                   )}
                 </td>
                 <td>
-                  {getUsedIn(indexEntry).map(({ id, label }, usageIndex) => {
-                    const stage =
-                      id === undefined
-                        ? undefined
-                        : protocol.stages.find((each) => each.id === id);
-                    return (
-                      <React.Fragment key={id ?? `codebook-${usageIndex}`}>
-                        {stage ? (
-                          <DualLink to={`#stage-${stage.id}`}>
-                            {/* A stage name may be one long word; it breaks
-                                rather than widening the table. */}
-                            <bdi className="wrap-anywhere">{stage.label}</bdi>
-                          </DualLink>
-                        ) : (
-                          <bdi className="wrap-anywhere">{label}</bdi>
-                        )}
-                        <br />
-                      </React.Fragment>
-                    );
-                  })}
+                  <UsedIn usage={getUsedIn(indexEntry)} />
                 </td>
               </tr>
             );

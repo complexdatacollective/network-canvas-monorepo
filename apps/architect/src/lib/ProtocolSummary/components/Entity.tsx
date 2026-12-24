@@ -3,21 +3,19 @@ import { useContext, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import {
-  dynamicAttributeEntries,
-  nodeLabelNameMessages,
-} from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
+import { nodeLabelNameMessages } from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
+import type { DynamicMessageSite } from '@codaco/protocol-builder/fields/dynamicText/messageSite';
 import { VariablePill } from '@codaco/protocol-builder/fields/VariablePill';
 import {
-  codebookDefinitionValueContext,
   codebookTextOf,
   getLayoutsOfNodeType,
+  labelValueContext,
   type Variable,
 } from '@codaco/protocol-validation';
 import { edgeTypeConnections } from '~/components/Codebook/edgeTypeConnections';
-import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import DualLink from './DualLink';
+import DynamicAttributes from './DynamicAttributes';
 import EntityBadge from './EntityBadge';
 import LayoutName from './LayoutName';
 import MiniTable from './MiniTable';
@@ -32,11 +30,11 @@ const messages = defineMessages({
     description:
       'Heading of the section of the printable protocol summary for the ego, the codebook entry for the interviewee, above the table of its variables.',
   },
-  dynamicAttributes: {
-    id: 'architect.protocolSummary.entity.dynamicAttributes',
-    defaultMessage: 'Dynamic attributes',
+  interview: {
+    id: 'architect.protocolSummary.entity.interview',
+    defaultMessage: 'Interview',
     description:
-      'Heading of the table of a node type’s, edge type’s or the participant’s dynamic attributes in the printable protocol summary: values, such as a name or a short phrase, that the codebook defines and that can be shown in the text of any stage.',
+      'Heading of the section of the printable protocol summary for the interview, above the table of its dynamic attributes: attributes about the interview as a whole whose values are worked out during it. Shown only when the interview has dynamic attributes.',
   },
   layouts: {
     id: 'architect.protocolSummary.entity.layouts',
@@ -51,69 +49,72 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 type EntityProps = {
   type?: string;
-  entity: 'node' | 'edge' | 'ego';
+  entity: 'node' | 'edge' | 'ego' | 'interview';
   variables?: Record<string, Variable>;
-  /** The type's codebook entry, whose Label and dynamic attributes are printed. */
+  /** A node type's codebook entry, whose Label is printed. */
   definition?: unknown;
 };
 
 /**
- * One codebook entity type: its name, its Label (node types), the layouts
+ * The Label of a node type, read as its editor shows it: each language's text,
+ * with its inline logic as labelled versions and its values as pills.
+ */
+const NodeLabel = ({
+  type,
+  definition,
+}: Readonly<{ type: string; definition: unknown }>) => {
+  const intl = useAppIntl();
+  const { protocol } = useContext(SummaryContext);
+  const codebook = protocol.codebook;
+  // The Label shows values of its own node, and reads the conditions and
+  // functions of its node type; no stage's.
+  const site = useMemo((): DynamicMessageSite => {
+    const conditions = isRecord(definition) ? definition.conditions : undefined;
+    return {
+      context: labelValueContext({ codebook, type }),
+      conditions: {
+        values: isRecord(conditions) ? conditions : {},
+        codebook,
+        subject: { entity: 'node', type },
+        allowEgoRules: false,
+      },
+    };
+  }, [codebook, definition, type]);
+  const label = isRecord(definition) ? definition.label : undefined;
+  if (label === undefined) return null;
+  return (
+    <SummaryDynamicValuesContext value={site}>
+      <div
+        id={`label-${type}`}
+        className="flex flex-wrap items-baseline gap-x-4 gap-y-2"
+      >
+        <VariablePill
+          name={intl.formatMessage(nodeLabelNameMessages.labelName)}
+          kind="label"
+          lang={intl.locale}
+          description={intl.formatMessage(
+            nodeLabelNameMessages.labelDescription,
+          )}
+        />
+        <div className="min-w-0 flex-1">
+          <SummaryMarkdown value={codebookTextOf(label)} />
+        </div>
+      </div>
+    </SummaryDynamicValuesContext>
+  );
+};
+
+/**
+ * One entry of the codebook: its name, its Label (node types), the layouts
  * that a stage places its nodes in (node types), its direction and allowed
  * connections (edge types), its dynamic attributes, and its attributes. The
- * Label and the dynamic attributes are read as the editor shows them: each
- * language's text, with its inline logic as labelled versions and its values
- * as pills.
+ * interview has only dynamic attributes.
  */
 const Entity = ({ type, entity, variables, definition }: EntityProps) => {
   const intl = useAppIntl();
   const { protocol } = useContext(SummaryContext);
   const codebook = protocol.codebook;
-
-  // What the type's own text can show: the type's attributes, its Label and
-  // dynamic attributes, and its own conditions and functions; no stage.
-  const site = useMemo(() => {
-    const conditions = isRecord(definition) ? definition.conditions : undefined;
-    return {
-      context: codebookDefinitionValueContext({
-        codebook,
-        entity,
-        ...(type === undefined ? {} : { type }),
-      }),
-      conditions: {
-        values: isRecord(conditions) ? conditions : {},
-        codebook,
-        subject:
-          entity === 'ego' || type === undefined ? undefined : { entity, type },
-        allowEgoRules: entity === 'ego',
-      },
-    };
-  }, [codebook, definition, entity, type]);
-
-  const label = isRecord(definition) ? definition.label : undefined;
-  // A node type's Label is listed first, with its other dynamic attributes.
-  const dynamicAttributes = [
-    ...(entity === 'node' && label !== undefined
-      ? [
-          {
-            id: 'label',
-            name: intl.formatMessage(nodeLabelNameMessages.labelName),
-            description: intl.formatMessage(
-              nodeLabelNameMessages.labelDescription,
-            ),
-            text: codebookTextOf(label),
-          },
-        ]
-      : []),
-    ...dynamicAttributeEntries(definition, intl.locale).map((entry) => ({
-      ...entry,
-      text: codebookTextOf(
-        isRecord(definition) && isRecord(definition.dynamicAttributes)
-          ? definition.dynamicAttributes[entry.id]
-          : undefined,
-      ),
-    })),
-  ];
+  const typed = entity === 'node' || entity === 'edge';
 
   const layouts =
     entity === 'node' && type ? getLayoutsOfNodeType(protocol, type) : [];
@@ -147,53 +148,30 @@ const Entity = ({ type, entity, variables, definition }: EntityProps) => {
   ];
 
   return (
-    <PrintedPage id={entity === 'ego' ? 'ego' : `entity-${type ?? ''}`}>
-      {entity !== 'ego' && type && (
+    <PrintedPage id={typed ? `entity-${type ?? ''}` : entity}>
+      {typed && type && (
         <EntityBadge type={type} entity={entity} iconSize="tiny" />
       )}
 
-      {entity === 'ego' && (
-        <Heading level="h1">{intl.formatMessage(messages.ego)}</Heading>
+      {!typed && (
+        <Heading level="h1">{intl.formatMessage(messages[entity])}</Heading>
       )}
 
-      <SummaryDynamicValuesContext value={site}>
-        {rows.length > 0 && (
-          <MiniTable rotated narrowLabels wide className="m-0" rows={rows} />
-        )}
+      {entity === 'node' && type && (
+        <NodeLabel type={type} definition={definition} />
+      )}
 
-        {dynamicAttributes.length > 0 && (
-          <div>
-            <Heading level="h4" margin="none">
-              {intl.formatMessage(messages.dynamicAttributes)}
-            </Heading>
-            <MiniTable
-              wide
-              rows={[
-                [
-                  intl.formatMessage(summaryMessages.name),
-                  intl.formatMessage(summaryMessages.value),
-                ],
-                ...dynamicAttributes.map(({ id, name, description, text }) => [
-                  <span
-                    key={`name-${id}`}
-                    id={`dynamic-attribute-${id}`}
-                    className="inline-block max-w-[7cm]"
-                  >
-                    <VariablePill
-                      name={name}
-                      kind="dynamic"
-                      description={description}
-                    />
-                  </span>,
-                  <SummaryMarkdown key={`value-${id}`} value={text} />,
-                ]),
-              ]}
-            />
-          </div>
-        )}
-      </SummaryDynamicValuesContext>
+      {rows.length > 0 && (
+        <MiniTable rotated narrowLabels wide className="m-0" rows={rows} />
+      )}
 
-      <Variables variables={variables} />
+      {typed ? (
+        type && <DynamicAttributes owner={{ entity, type }} />
+      ) : (
+        <DynamicAttributes owner={{ entity }} />
+      )}
+
+      {entity !== 'interview' && <Variables variables={variables} />}
     </PrintedPage>
   );
 };

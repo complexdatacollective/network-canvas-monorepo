@@ -6,6 +6,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { formatAssetType } from '~/components/Assets/assetMetadataMessages';
 
+import { hasInterviewDynamicAttributes } from '../helpers';
 import DualLink from './DualLink';
 import EntityBadge from './EntityBadge';
 import { heldInterfaceText, INTERFACE_TEXT_ANCHOR } from './InterfaceText';
@@ -52,6 +53,12 @@ const messages = defineMessages({
     defaultMessage: 'Edge types',
     description:
       "Sub-heading in the table of contents of the printable protocol summary, above the list of the codebook's edge types. Shown only when the protocol has edge types.",
+  },
+  interview: {
+    id: 'architect.protocolSummary.contents.interview',
+    defaultMessage: 'Interview',
+    description:
+      'Entry in the table of contents of the printable protocol summary that links to the section of the interview in the codebook, which lists its dynamic attributes. Shown only when the interview has dynamic attributes.',
   },
   layouts: {
     id: 'architect.protocolSummary.contents.layouts',
@@ -148,6 +155,13 @@ const Contents = () => {
                   ))}
                 </ul>
               </>
+            )}
+            {hasInterviewDynamicAttributes(protocol.codebook) && (
+              <li>
+                <DualLink to="#interview">
+                  {intl.formatMessage(messages.interview)}
+                </DualLink>
+              </li>
             )}
             {!isEmpty(layouts) && (
               <>
