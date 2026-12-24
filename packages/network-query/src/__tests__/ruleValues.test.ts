@@ -51,6 +51,7 @@ const SHARE = testId('dynamic share');
 const ADULT = testId('dynamic adult');
 const SECRET_COPY = testId('dynamic secret copy');
 const YEARS = testId('dynamic years');
+const WELL_KNOWN = testId('dynamic well known');
 const EGO_NEXT = testId('dynamic ego next');
 const SIZE = testId('dynamic size');
 const SIZE_GROUP = testId('dynamic size group');
@@ -66,6 +67,7 @@ const AGE_AND_SIZE = testId('function age and size');
 const NEXT_YEAR = testId('function next year');
 const PEOPLE = testId('function people');
 const IS_ADULT = testId('condition is an adult');
+const KNOWS_TWO = testId('condition knows two');
 const IS_LARGE = testId('condition is large');
 
 const codebook: ValuesCodebook = {
@@ -91,6 +93,16 @@ const codebook: ValuesCodebook = {
         },
       },
       conditions: {
+        [KNOWS_TWO]: {
+          about: 'node',
+          rules: [
+            {
+              type: 'edge',
+              id: testId('rule knows two'),
+              options: { type: KNOWS, count: 'EXACTLY', value: 2 },
+            },
+          ],
+        },
         [IS_ADULT]: {
           about: 'node',
           rules: [
@@ -119,6 +131,11 @@ const codebook: ValuesCodebook = {
           value: named(functionName(AGE_AND_SIZE)),
         },
         [ADULT]: { name: 'adult', type: 'boolean', conditionId: IS_ADULT },
+        [WELL_KNOWN]: {
+          name: 'well known',
+          type: 'boolean',
+          conditionId: KNOWS_TWO,
+        },
         [SECRET_COPY]: {
           name: 'secret copy',
           type: 'text',
@@ -311,6 +328,10 @@ describe('a filter with rules about dynamic attributes', () => {
     expect(kept([entityRule('node', ADULT, 'EXACTLY', false)]).nodes).toEqual([
       'ben',
     ]);
+    // One that reads the edges of its node.
+    expect(
+      kept([entityRule('node', WELL_KNOWN, 'EXACTLY', true)]).nodes,
+    ).toEqual(['ben']);
     expect(kept([entityRule('edge', YEARS, 'GREATER_THAN', 5)])).toEqual({
       nodes: ['ben', 'cat'],
       edges: ['ben-cat'],
