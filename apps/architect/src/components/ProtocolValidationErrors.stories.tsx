@@ -17,13 +17,13 @@ import {
   type ObjectPath,
   setValue,
 } from '@codaco/fresco-ui/form/utils/objectPath';
+import type { ProtocolValidationFailure } from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
 import {
   formatRefusedContent,
   validateProtocol,
 } from '@codaco/protocol-validation';
 import { sampleProtocol } from '~/templates/sample-protocol';
 import { enqueueProtocolValidationDialogEvent } from '~/utils/protocolValidationDialogQueue';
-import type { ProtocolValidationFailure } from '~/utils/protocolValidationFailure';
 
 import { showProtocolOpenResultDialog } from './protocolOpenDialogs';
 import ProtocolValidationDialogReporter from './ProtocolValidationDialogReporter';

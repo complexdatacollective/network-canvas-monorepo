@@ -107,28 +107,6 @@ export const apiKeyOriginsOf = memoizeByProtocol(
 );
 
 /**
- * Whether the protocol carries Network Canvas's shared Mapbox testing token —
- * embedded in templates that use the Geospatial interface so the map works out
- * of the box, so it is also in the protocols that researchers start from such
- * a template. Drives the timeline reminder to swap in their own token before
- * fielding the study.
- */
-export const usesTestingMapboxToken = (protocol: CurrentProtocol): boolean =>
-  [...apiKeyOriginsOf(protocol).values()].includes('testing');
-
-/**
- * Whether the protocol still carries a Network Canvas testing token that has
- * since been revoked. It was the testing token when the protocol was created,
- * so it arrived the same way the current one does — but Mapbox now answers it
- * with 401 and every Geospatial map in the protocol is broken until the
- * researcher replaces it. Deliberately separate from `usesTestingMapboxToken`
- * so the timeline can show an error for this case and only a reminder for that
- * one.
- */
-export const usesRetiredMapboxToken = (protocol: CurrentProtocol): boolean =>
-  [...apiKeyOriginsOf(protocol).values()].includes('retired');
-
-/**
  * Variables written both by a form (validated) and by a bin/highlight/census/
  * etc. (unvalidated) elsewhere in the same protocol. Values written outside a
  * form bypass the variable's validation rules, so a form collecting the same

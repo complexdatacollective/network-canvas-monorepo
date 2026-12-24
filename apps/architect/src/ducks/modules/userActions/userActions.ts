@@ -12,6 +12,7 @@ import {
   loadGuardedNetcanvas,
   NetcanvasTooLargeError,
 } from '@codaco/protocol-builder-core/protocolFile/sizeGuard';
+import type { ProtocolValidationFailure } from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
 import { describeMigrationFailure } from '@codaco/protocol-builder/protocolFile/describeMigrationFailure';
 import type { LocalizedText } from '@codaco/protocol-builder/protocolFile/importFailureText';
 import {
@@ -62,7 +63,6 @@ import {
   putStoredProtocol,
   writeUpgradedLegacyCopy,
 } from '~/utils/protocolLibrary';
-import type { ProtocolValidationFailure } from '~/utils/protocolValidationFailure';
 import { reportError } from '~/utils/reportError';
 import { isStorageUnavailableError } from '~/utils/storageErrors';
 import { admitStoredProtocol } from '~/utils/storedProtocolAdmission';

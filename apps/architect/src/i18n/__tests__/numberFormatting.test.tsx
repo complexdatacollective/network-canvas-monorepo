@@ -6,7 +6,6 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import { testProtocol } from '~/__tests__/helpers';
 import CodebookPage from '~/components/pages/CodebookPage';
-import VariableRoleConflictsAlert from '~/components/VariableRoleConflictsAlert';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
@@ -19,17 +18,6 @@ import { ARCHITECT_LOCALE_KEY } from '../preference';
 
 // Every attribute, so many that both languages group the digits.
 const ATTRIBUTE_COUNT = 12_345;
-
-// Supply a large count of conflicts without a protocol that has them.
-const conflicts = vi.hoisted(() => {
-  const entries: never[] = [];
-  entries.length = 45_678;
-  return entries;
-});
-vi.mock('~/selectors/issues', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/selectors/issues')>()),
-  getVariableRoleConflicts: () => conflicts,
-}));
 
 // The provider shows a language once its catalog has loaded. Loading
 // Spanish up front lets a switch to it render synchronously, as the
@@ -47,7 +35,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('formats the Codebook counts and the sibling conflict count in the active locale', () => {
+it('formats the Codebook counts in the active locale', () => {
   const store = configureStore({
     reducer: rootReducer,
     middleware: (getDefault) =>
@@ -83,7 +71,6 @@ it('formats the Codebook counts and the sibling conflict count in the active loc
           <ArchitectEditorHostProvider>
             <CodebookPage />
           </ArchitectEditorHostProvider>
-          <VariableRoleConflictsAlert />
         </ArchitectI18nProvider>
       </QueryClientProvider>
     </Provider>,
@@ -95,11 +82,6 @@ it('formats the Codebook counts and the sibling conflict count in the active loc
     '12,345 attributes · not used',
   );
   expect(entry()).toHaveTextContent('12,345 unused');
-  expect(
-    screen.getByText(
-      '45,678 attributes are written both with and without validation',
-    ),
-  ).toBeInTheDocument();
 
   act(() => {
     localStorage.setItem(ARCHITECT_LOCALE_KEY, 'es');
@@ -110,9 +92,4 @@ it('formats the Codebook counts and the sibling conflict count in the active loc
   // The words of the new page are translated in a pass of their own; its
   // numbers follow the language already.
   expect(entry()).toHaveTextContent('12.345 attributes');
-  expect(
-    screen.getByText(
-      '45.678 atributos se escriben tanto con validación como sin ella',
-    ),
-  ).toBeInTheDocument();
 });
