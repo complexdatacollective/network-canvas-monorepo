@@ -98,6 +98,10 @@
     "./appUpdate/registerPwaBuildLease": "./src/appUpdate/registerPwaBuildLease.ts",
     "./appUpdate/serviceWorkerUpdate": "./src/appUpdate/applyFreshLoadServiceWorkerUpdate.ts",
     "./appUpdate/useAppUpdate": "./src/appUpdate/useAppUpdate.ts",
+    "./canvas/CanvasViewport": "./src/canvas/CanvasViewport.tsx",
+    "./canvas/spatialNavigation": "./src/canvas/spatialNavigation.ts",
+    "./canvas/useCanvasZoomButtons": "./src/canvas/useCanvasZoomButtons.tsx",
+    "./canvas/usePanZoom": "./src/canvas/usePanZoom.ts",
     "./collection/components/Collection": "./src/collection/components/Collection.tsx",
     "./collection/components/CollectionFilterInput": "./src/collection/components/CollectionFilterInput.tsx",
     "./collection/components/CollectionSortButton": "./src/collection/components/CollectionSortButton.tsx",
@@ -569,6 +573,22 @@
       "./appUpdate/useAppUpdate": {
         "types": "./dist/appUpdate/useAppUpdate.d.ts",
         "default": "./dist/appUpdate/useAppUpdate.js"
+      },
+      "./canvas/CanvasViewport": {
+        "types": "./dist/canvas/CanvasViewport.d.ts",
+        "default": "./dist/canvas/CanvasViewport.js"
+      },
+      "./canvas/spatialNavigation": {
+        "types": "./dist/canvas/spatialNavigation.d.ts",
+        "default": "./dist/canvas/spatialNavigation.js"
+      },
+      "./canvas/useCanvasZoomButtons": {
+        "types": "./dist/canvas/useCanvasZoomButtons.d.ts",
+        "default": "./dist/canvas/useCanvasZoomButtons.js"
+      },
+      "./canvas/usePanZoom": {
+        "types": "./dist/canvas/usePanZoom.d.ts",
+        "default": "./dist/canvas/usePanZoom.js"
       },
       "./collection/components/Collection": {
         "types": "./dist/collection/components/Collection.d.ts",
@@ -1162,6 +1182,7 @@
     "@tiptap/pm": "^3.32.0",
     "@tiptap/react": "^3.32.0",
     "@tiptap/starter-kit": "^3.32.0",
+    "@use-gesture/react": "catalog:",
     "clsx": "catalog:",
     "comlink": "^4.4.2",
     "cva": "1.0.0-beta.12",

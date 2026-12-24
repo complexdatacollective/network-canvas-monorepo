@@ -19,6 +19,11 @@ import { v4 as uuid } from 'uuid';
 import { commonMessages } from '@codaco/app-i18n/common';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
+import {
+  focusNeighbourInDirection,
+  zoomForKey,
+} from '@codaco/fresco-ui/canvas/CanvasViewport';
+import { usePanZoom, type View } from '@codaco/fresco-ui/canvas/usePanZoom';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import type { FormSubmissionResult } from '@codaco/fresco-ui/form/store/types';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
@@ -115,11 +120,9 @@ import {
   planRemovePerson,
 } from '../pedigree-common/membership';
 import {
-  focusNeighbourInDirection,
   PedigreeViewport,
   ToolTip,
   usePedigreeZoomButtons,
-  zoomForKey,
 } from '../pedigree-common/PedigreeCanvas';
 import {
   symbolOutlinesOf,
@@ -215,7 +218,6 @@ import {
   sharedRecordWrites,
   stepsSharingFamily,
 } from './sharedRecord';
-import { usePanZoom, type View } from './usePanZoom';
 
 /**
  * What selecting a person does: open their details (with their add menu on

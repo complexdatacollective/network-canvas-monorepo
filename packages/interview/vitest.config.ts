@@ -105,6 +105,7 @@ export default defineConfig({
             '@codaco/app-i18n > react-intl',
             '@codaco/app-i18n > react-intl/server',
             '@codaco/fresco-ui > @radix-ui/react-slot',
+            '@codaco/fresco-ui > @use-gesture/react',
             '@codaco/fresco-ui > clsx',
             '@codaco/fresco-ui > comlink',
             '@codaco/fresco-ui > cva',

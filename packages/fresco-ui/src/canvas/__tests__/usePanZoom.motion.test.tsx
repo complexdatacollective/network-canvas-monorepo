@@ -3,10 +3,10 @@ import { MotionGlobalConfig } from 'motion/react';
 import type { PropsWithChildren } from 'react';
 import { describe, expect, test } from 'vitest';
 
-import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
-import type { ReducedMotionSetting } from '@codaco/fresco-ui/reducedMotion';
 import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
 
+import { AnimationProvider } from '../../AnimationProvider';
+import type { ReducedMotionSetting } from '../../reducedMotion';
 import { usePanZoom } from '../usePanZoom';
 
 /** The pan and zoom of an empty viewport, under the given reduced-motion

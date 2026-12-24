@@ -94,6 +94,7 @@ catalog:
   # vite-plugin-dts/unplugin-dts needs the TypeScript JavaScript Compiler API,
   # which TS7 does not ship; it looks for this exact fallback package name.
   '@typescript/typescript6': ^6.0.2
+  '@use-gesture/react': ^10.3.1
   '@vitejs/plugin-react': ^6.1.2
   '@vitest/browser': ^5.0.5
   '@vitest/browser-playwright': ^5.0.5
