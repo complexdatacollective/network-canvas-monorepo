@@ -172,9 +172,9 @@ export function wordsToSave(
 /**
  * Which of the words to save (`wordsToSave`) each person already has as
  * their name, and which must be written. Someone already has theirs when their
- * name attribute reads as the very same text: as stored, or as decrypted (`decryptedNames`, by person
- * id) when it is encrypted. Their stored value is kept as it is, so that it
- * is not written, and encrypted, again.
+ * name attribute reads as the very same text: as stored, or as decrypted
+ * (`decryptedNames`, by person id) when it is encrypted. Their stored value is
+ * kept as it is, so that it is not written, and encrypted, again.
  */
 export function labelWrites(
   family: Family,

@@ -665,6 +665,57 @@ describe('the Label on the Family Pedigree', () => {
     ).toHaveTextContent('How old is Partner 4?');
   });
 
+  it('asks about the person being added by the Label that is drawn, until the panel has closed', async () => {
+    await renderFamily({ label: nameAndRelationship, question: true });
+    const user = userEvent.setup();
+    await openAdding(user, 'ego', 'partner');
+    await waitFor(() => expect(shownOn(addedId())).toBe('Partner (partner)'));
+    const question = () =>
+      within(panel()).getByText(QUESTION_START).closest('label');
+    expect(question()).toHaveTextContent('How old is Partner (partner)?');
+
+    // Cancel takes them off the canvas while the panel is still closing, which
+    // lasts here until its animation is finished.
+    const { promise: finished, resolve: finish } =
+      Promise.withResolvers<void>();
+    globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+    Element.prototype.getAnimations = () => [
+      { finished, playState: 'running' } as unknown as Animation,
+    ];
+    try {
+      const id = addedId();
+      await user.click(within(panel()).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(drawnIds()).not.toContain(id));
+      expect(question()).toHaveTextContent('How old is Partner (partner)?');
+    } finally {
+      finish();
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
+      Reflect.deleteProperty(Element.prototype, 'getAnimations');
+    }
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('pedigree-person-panel'),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('lets a long kinship word break inside a symbol, wherever the Label shows it', async () => {
+    await renderFamily({ label: ({ nameValue }) => `★ ${nameValue}` });
+    const user = userEvent.setup();
+    await openAdding(user, 'mum', 'parent');
+    await user.click(within(panel()).getByRole('radio', { name: 'Female' }));
+    await user.click(
+      await within(panel()).findByRole('radio', { name: 'Biological parent' }),
+    );
+    await waitFor(() =>
+      expect(shownOn(addedId())).toBe('★ Maternal grandmother'),
+    );
+    const symbol = symbolOf(addedId());
+    expect(symbol.textContent).toContain('grand\u00ADmother');
+    // A screen reader is given the word without the break points.
+    expect(symbol.getAttribute('aria-label')).toContain('Maternal grandmother');
+  });
+
   it('reads counts and edges from the family as it is drawn, with the person being added', async () => {
     await renderFamily({ label: countAndPartner });
     expect(shownOn('ego')).toBe('You, 1 of 3');

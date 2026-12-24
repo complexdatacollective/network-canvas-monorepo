@@ -1702,12 +1702,12 @@ function formFieldsMissingDetails(): ScenarioDefinition {
 }
 
 /**
- * A question showing the node label ("Node label" in Architect) names each
- * relative as the pedigree does, never by the codebook's label rules, which
- * would show the type's label for anyone unnamed: an unnamed relative by the
- * word the canvas shows for them, the participant as "You", a relative being
- * added as they are drawn while the panel's answers change, and a relative
- * whose name is cleared by the word saving gives them.
+ * A question that shows the Label of the person it asks about calls each
+ * person what the canvas does, also before anything is saved: an unnamed
+ * relative by the word for how they are related, the participant without a name
+ * as "You", a relative being added as they are drawn while the panel's answers
+ * change, and a relative whose name is cleared by the word that saving gives
+ * them.
  */
 function dynamicValuesNameRelativesAsDrawn(): ScenarioDefinition {
   const { synth, fp, person, relate, parents } = scaffold({

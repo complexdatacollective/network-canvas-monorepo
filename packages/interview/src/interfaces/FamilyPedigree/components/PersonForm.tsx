@@ -423,16 +423,15 @@ export default function PersonForm({
   const isEgo = person?.isEgo ?? false;
   // The participant is never asked their own name: "You" stands in for it
   // where their node has none, and only what the family tree needs is asked
-  // about them. Nor is anyone
-  // whose name can never be read, which the form would otherwise show as
-  // blank and clear.
+  // about them. Nor is anyone whose name can never be read, which the form
+  // would otherwise show as blank and clear.
   const asksName = !isEgo && !unavailable.includes(config.nameAttribute);
   const nameLocked = Object.hasOwn(locked, config.nameAttribute);
   const writesName = asksName && !nameLocked;
   // Asked for in the form while a question shown in it is locked until the
   // passphrase is entered.
   const nameLockedForPassphrase = asksName && nameNeedsPassphrase;
-  // A label that the stage saved for someone left unnamed is not a name, so
+  // Words that the stage saved for someone left unnamed are not a name, so
   // the question opens empty, and a locked one shows no answer.
   const holdsLabel =
     personId !== undefined &&
@@ -455,11 +454,11 @@ export default function PersonForm({
   // A typed name follows whatever validation the codebook gives the name
   // attribute (unique, length…), by the same mapping the interview's other
   // forms use. The name may always be left blank, even when the attribute is
-  // required: anyone left unnamed is given a label when the participant
-  // leaves the stage. `unique` resolves against the people already in the
-  // network, leaving out the person being edited, so their own saved name is
-  // not a duplicate, and the labels saved for anyone else, which are given
-  // afresh. Every value stored encrypted that the name's rules read is
+  // required: words are saved as the name of anyone left unnamed when the
+  // participant leaves the stage. `unique` resolves against the people already
+  // in the network, leaving out the person being edited, so their own saved
+  // name is not a duplicate, and the words saved for anyone else, which are
+  // given afresh. Every value stored encrypted that the name's rules read is
   // compared as decrypted (`useValidationNetwork`).
   const nameValidation = selectValidationMetadataForVariable(
     stageVariables,

@@ -71,8 +71,8 @@ type PersonNodeProps = {
 };
 
 /**
- * One family member: their pedigree symbol showing their node type's Label, and a
- * warning when required details are missing.
+ * One family member: their pedigree symbol showing their node type's Label, and
+ * a warning when required details are missing.
  */
 // Read out with the person's symbol; in lower case, to sit inside a sentence.
 const REPRODUCTIVE_ROLE_NAMES: Record<ReproductiveRole, string> = {
@@ -115,8 +115,8 @@ export default function PersonNode({
     (element: HTMLButtonElement | null) => onNodeElement?.(personId, element),
     [onNodeElement, personId],
   );
-  // The symbol is named by the accessible name alone; what else is known about the person, drawn around the symbol, describes
-  // it.
+  // The symbol is named by the accessible name alone; what else is known about
+  // the person, drawn around the symbol, describes it.
   const describedBy = [
     adopted ? adoptedId : undefined,
     hasMissingDetails ? missingId : undefined,
