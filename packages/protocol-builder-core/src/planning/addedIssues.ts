@@ -8,6 +8,7 @@ import { withPlaceholderAssetKeyEntries } from '../sections/protocolDocument.ts'
 import { ASSETS_SECTION } from '../sections/protocolSections.ts';
 import type { ProtocolSectionId } from '../sections/taxonomy.ts';
 import {
+  namedValuesAt,
   type SectionIssue,
   sectionShapeIssues,
 } from '../sections/validation.ts';
@@ -34,7 +35,8 @@ const issuesOf = (id: ProtocolSectionId, document: SectionDoc) =>
  * - Nor is one that moved with its value: to another place in a list, or to
  *   the language that its own language became.
  * - Nor is one that the stored section already had, but that the check could
- *   not report until the write repaired another part (`issuesOfRepaired`).
+ *   not report until the write repaired another part, if it is shown not to
+ *   depend on a value of the write (`issuesOfRepaired`).
  */
 export function addedIssues(
   id: ProtocolSectionId,
@@ -54,26 +56,24 @@ export function addedIssues(
     elsewhere.remaining,
     elsewhere.unmatched,
     (is, was) =>
-      isSameFault(was, is, locales) &&
-      isEqual(valueAtPath(before, was.path), valueAtPath(after, is.path)),
+      isSameFault(was, is, locales) && isSameValue(before, was, after, is),
   );
   if (added.remaining.length === 0 || added.unmatched.length === 0) {
     return added.remaining;
   }
 
-  const repaired = issuesOfRepaired(before, after, (document) =>
-    issuesOf(id, document),
-  );
-  const revealed = without(
-    repaired.issues,
+  const repaired = issuesOfRepaired(before, after, {
+    issuesOf: (document) => issuesOf(id, document),
+    namedValuesAt: (path) => namedValuesAt(id, path),
+  });
+  const keptButHidden = without(
+    repaired.kept,
     earlier,
     (is, was) =>
       isSameFault(was, is, locales) &&
-      isEqual(
-        valueAtPath(before, was.path),
-        valueAtPath(repaired.document, is.path),
-      ),
+      isSameValue(before, was, repaired.stored, is),
   ).remaining;
+  const revealed = [...keptButHidden, ...repaired.independent];
   return without(added.remaining, revealed, (is, was) => {
     if (!isSameFault(was, is, locales)) return false;
     const value = valueAtPath(after, is.path);
@@ -114,6 +114,28 @@ const isSameFault = (
   was.message === is.message &&
   was.objectId === is.objectId &&
   isMovedPath(was.path, is.path, locales);
+
+/**
+ * Whether two faults are about the same value. All missing values are equal,
+ * so two of them are the same only in the same object.
+ */
+const isSameValue = (
+  before: SectionDoc,
+  was: SectionIssue,
+  after: SectionDoc,
+  is: SectionIssue,
+) => {
+  const value = valueAtPath(after, is.path);
+  if (!isEqual(valueAtPath(before, was.path), value)) return false;
+  return (
+    value !== undefined ||
+    isEqual(counterpartOf(before, was.path, after).path, is.path) ||
+    isEqual(
+      valueAtPath(before, was.path.slice(0, -1)),
+      valueAtPath(after, is.path.slice(0, -1)),
+    )
+  );
+};
 
 const isMovedPath = (
   was: Path,

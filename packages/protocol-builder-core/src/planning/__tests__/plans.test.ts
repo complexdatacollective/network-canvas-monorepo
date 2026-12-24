@@ -15,6 +15,7 @@ import {
 } from '../../sections/protocolSections.ts';
 import { sectionId, type ProtocolSectionId } from '../../sections/taxonomy.ts';
 import { sectionShapeIssues } from '../../sections/validation.ts';
+import { addedIssues } from '../addedIssues.ts';
 import { assembledCurrentProtocol } from '../assembledCurrentProtocol.ts';
 import {
   planDeleteEntityType,
@@ -713,6 +714,388 @@ describe('planOperation', () => {
         expect(sectionShapeIssues(EGO, written)).not.toEqual([]);
         expect(planEgo(stored, written).status).toBe('ok');
       });
+    });
+
+    describe('when the fault depends on a fixed value that the write brings in', () => {
+      const OWNER = sectionId({ kind: 'codebookEgo' });
+      const settings = documents[SETTINGS_SECTION] ?? {};
+      const localized = (...locales: unknown[]) => ({
+        ...settings,
+        localization: { defaultLocale: 'en', locales },
+      });
+      const attribute = (changes: SectionDoc) => ({
+        variables: {
+          [testId('closeness')]: {
+            name: 'closeness',
+            type: 'ordinal',
+            options: [
+              { id: testId('close'), label: { en: 'Close' }, value: 1 },
+              { id: testId('distant'), label: { en: 'Distant' }, value: 2 },
+            ],
+            ...changes,
+          },
+        },
+      });
+      const withComparison = (values: number[] | 5) => {
+        const optionsOf = (list: number[]) =>
+          list.map((value) => ({
+            id: testId(`option ${value}`),
+            label: { en: `Option ${value}` },
+            value,
+          }));
+        return {
+          variables: {
+            [testId('one')]: {
+              name: 'one',
+              type: 'categorical',
+              options: values === 5 ? 5 : optionsOf(values),
+              validation: { required: true, sameAs: testId('two') },
+            },
+            [testId('two')]: {
+              name: 'two',
+              type: 'categorical',
+              options: optionsOf([1, 2]),
+              validation: { required: true },
+            },
+          },
+        };
+      };
+      const withRepeatedName = (changes: SectionDoc) => ({
+        variables: {
+          [testId('first')]: { name: 'first', type: 'text', ...changes },
+          [testId('second')]: { name: 'repeated', type: 'text' },
+          [testId('third')]: { name: 'repeated', type: 'text' },
+        },
+      });
+      const badOptions = [
+        { id: testId('close'), label: 5, value: 1 },
+        { id: testId('distant'), label: { en: 'Distant' }, value: 2 },
+      ];
+      const generator = development.stages.find(
+        (each) => each.type === 'NameGenerator',
+      );
+      if (generator?.type !== 'NameGenerator') throw new Error('No generator');
+      const GENERATOR = sectionId({ kind: 'stage', stageId: generator.id });
+      const panel = {
+        id: testId('panel'),
+        title: { en: 'People' },
+        dataSource: 'existing',
+      };
+      const rows = { ...panel, dataSource: 'people', columnMapping: {} };
+      const withPanels = (...panels: SectionDoc[]) => ({
+        ...documents[GENERATOR],
+        panels,
+      });
+      const withoutIds = (missing: number) => ({
+        ...form.form,
+        fields: fields.map((field, index) =>
+          index === missing ? { ...field, id: undefined } : field,
+        ),
+      });
+      const sociogram = development.stages.find(
+        (each) => each.type === 'Sociogram',
+      );
+      if (sociogram === undefined) throw new Error('No sociogram');
+      const SOCIOGRAM = sectionId({ kind: 'stage', stageId: sociogram.id });
+      const withBackground = (background: SectionDoc) => ({
+        ...documents[SOCIOGRAM],
+        background,
+      });
+      const bin = development.stages.find((each) => each.type === 'OrdinalBin');
+      if (bin?.type !== 'OrdinalBin') throw new Error('No ordinal bin');
+      const BIN = sectionId({ kind: 'stage', stageId: bin.id });
+      const withSortRules = (...rules: SectionDoc[]) => ({
+        ...documents[BIN],
+        prompts: [
+          {
+            ...bin.prompts[0],
+            binSortOrder: rules.map((changes, index) => ({
+              id: testId(`rule ${index}`),
+              property: testId(`attribute ${index}`),
+              direction: 'asc',
+              ...changes,
+            })),
+          },
+        ],
+      });
+      const exists = { attribute: testId('age'), operator: 'EXISTS' };
+      const withRule = (options: SectionDoc | undefined) => ({
+        ...stageDocument,
+        skipLogic: {
+          action: 'SKIP',
+          filter: {
+            join: 'AND',
+            rules: [
+              {
+                id: testId('rule'),
+                type: 'ego',
+                ...(options === undefined ? {} : { options }),
+              },
+            ],
+          },
+        },
+      });
+      const asset = (changes: SectionDoc) => ({
+        duck: { type: 'image', name: 'Duck', source: 'duck.png', ...changes },
+      });
+      const added = (
+        id: ProtocolSectionId,
+        stored: SectionDoc,
+        written: SectionDoc,
+      ) => addedIssues(id, stored, written, new Set(['en', 'es']));
+
+      it('starts from sections that are well formed', () => {
+        expect(
+          [
+            sectionShapeIssues(SETTINGS_SECTION, localized('en', 'es')),
+            sectionShapeIssues(OWNER, attribute({})),
+            sectionShapeIssues(OWNER, withComparison([1, 2])),
+            sectionShapeIssues(GENERATOR, withPanels(panel)),
+            sectionShapeIssues(ASSETS_SECTION, asset({})),
+            sectionShapeIssues(STAGE, withRule(exists)),
+            sectionShapeIssues(BIN, withSortRules({}, {})),
+            sectionShapeIssues(SOCIOGRAM, withBackground({ image: 'map' })),
+          ].flat(),
+        ).toEqual([]);
+      });
+
+      it('refuses a language that is declared already', () => {
+        const from = {
+          ...context(),
+          documents: {
+            ...documents,
+            [SETTINGS_SECTION]: localized('en', 'es', 'not a tag'),
+          },
+        };
+        const current = assembledCurrentProtocol(from.documents);
+        expect(
+          planOperation(
+            from,
+            {
+              type: 'replaceProtocol',
+              base: '1',
+              protocol: {
+                ...current,
+                localization: {
+                  defaultLocale: 'en',
+                  locales: ['en', 'es', 'es'],
+                },
+              },
+            },
+            '1',
+          ),
+        ).toMatchObject({
+          status: 'invalidShape',
+          sectionId: SETTINGS_SECTION,
+          issues: [{ path: ['localization', 'locales', 2] }],
+        });
+      });
+
+      it('refuses a type that the options do not belong to', () => {
+        const from = {
+          ...context(),
+          documents: {
+            ...documents,
+            [OWNER]: attribute({ options: badOptions }),
+          },
+        };
+        const current = assembledCurrentProtocol(from.documents);
+        expect(
+          planOperation(
+            from,
+            {
+              type: 'replaceProtocol',
+              base: '1',
+              protocol: {
+                ...current,
+                codebook: Object.assign({}, current.codebook, {
+                  ego: attribute({ type: 'text' }),
+                }),
+              },
+            },
+            '1',
+          ),
+        ).toMatchObject({ status: 'invalidShape', sectionId: OWNER });
+      });
+
+      it('refuses a data file without a column mapping', () => {
+        expect(
+          replacedBy(
+            malformed(generator.id, {
+              panels: [{ ...panel, dataSource: 5 }],
+            }),
+            generator.id,
+            { panels: [{ ...panel, dataSource: 'people' }] },
+          ),
+        ).toMatchObject({
+          status: 'invalidShape',
+          sectionId: GENERATOR,
+          issues: [{ path: ['panels', 0, 'columnMapping'] }],
+        });
+      });
+
+      it.each<[string, ProtocolSectionId, SectionDoc, SectionDoc]>([
+        [
+          'two languages that are the same, in the place of two malformed ones',
+          SETTINGS_SECTION,
+          localized('en', 5, 5),
+          localized('en', 'es', 'es'),
+        ],
+        [
+          'the same language three times',
+          SETTINGS_SECTION,
+          localized('en', 'es', 5, 5),
+          localized('en', 'es', 'es', 'es'),
+        ],
+        [
+          'a language in the place where the default language has to be',
+          SETTINGS_SECTION,
+          localized(5, 'es'),
+          localized('fr', 'es'),
+        ],
+        [
+          'a type and its input control, with the options of another type',
+          OWNER,
+          attribute({ options: badOptions, component: 'RadioGroup' }),
+          attribute({ type: 'text', component: 'Text' }),
+        ],
+        [
+          'a type in the place of a malformed one, with options',
+          OWNER,
+          attribute({ type: 5 }),
+          attribute({ type: 'text', component: 'Text' }),
+        ],
+        [
+          'a type, with options of another type that have two more faults',
+          OWNER,
+          attribute({ name: 5, options: [badOptions[0], badOptions[0]] }),
+          attribute({ type: 'text', options: [badOptions[0], badOptions[0]] }),
+        ],
+        [
+          'two limits that the type does not have',
+          OWNER,
+          attribute({ validation: { required: 5 } }),
+          attribute({ validation: { minLength: 1, maxLength: 5 } }),
+        ],
+        [
+          'a form in the place of a malformed one, with a field without an id',
+          FORM,
+          { ...documents[FORM], form: 5 },
+          {
+            ...documents[FORM],
+            form: { ...form.form, fields: [{ ...fields[0], id: undefined }] },
+          },
+        ],
+        [
+          'an item without an id, after one without an id is repaired',
+          FORM,
+          { ...documents[FORM], form: withoutIds(0) },
+          { ...documents[FORM], form: withoutIds(1) },
+        ],
+        [
+          'the removal of a malformed image that the background needs',
+          SOCIOGRAM,
+          withBackground({ image: 5 }),
+          withBackground({}),
+        ],
+        [
+          'options that make a comparison with another attribute impossible',
+          OWNER,
+          withComparison(5),
+          withComparison([3, 4]),
+        ],
+        [
+          'the removal of malformed options that a rule needs',
+          STAGE,
+          withRule({ ...exists, attribute: 5 }),
+          withRule(undefined),
+        ],
+        [
+          'a sort rule without an id, after the next one is repaired',
+          BIN,
+          withSortRules({}, { id: 5 }),
+          withSortRules({ id: undefined }, {}),
+        ],
+        [
+          'a type of resource that has no file',
+          ASSETS_SECTION,
+          asset({ type: 5 }),
+          asset({ type: 'apikey' }),
+        ],
+      ])('refuses %s', (_, id, stored, written) => {
+        expect(added(id, stored, written)).not.toEqual([]);
+      });
+
+      it.each<[string, ProtocolSectionId, SectionDoc, SectionDoc]>([
+        [
+          'a language that was declared twice',
+          SETTINGS_SECTION,
+          localized('en', 'es', 'es', 'not a tag'),
+          localized('en', 'es', 'es', 'fr'),
+        ],
+        [
+          'options that the unchanged type did not have before',
+          OWNER,
+          attribute({ type: 'text', name: 5 }),
+          attribute({ type: 'text' }),
+        ],
+        [
+          'a data file that had no column mapping before',
+          GENERATOR,
+          withPanels({ ...panel, dataSource: 'people', title: 5 }),
+          withPanels({ ...panel, dataSource: 'people' }),
+        ],
+        [
+          'an id that two panels had, although a data source is repaired',
+          GENERATOR,
+          withPanels(panel, { ...rows, dataSource: 5 }),
+          withPanels(panel, rows),
+        ],
+        [
+          'one of two keys that the type does not have',
+          OWNER,
+          attribute({ type: 'text', other: 1 }),
+          attribute({ type: 'text' }),
+        ],
+        [
+          'two attributes with one name, by the removal of a malformed rule',
+          OWNER,
+          withRepeatedName({ validation: 5 }),
+          withRepeatedName({}),
+        ],
+      ])('takes a repair that reveals %s', (_, id, stored, written) => {
+        expect(sectionShapeIssues(id, written)).not.toEqual([]);
+        expect(added(id, stored, written)).toEqual([]);
+      });
+    });
+
+    it('refuses a repair that brings in too many values to vary', () => {
+      const OWNER = sectionId({ kind: 'codebookEgo' });
+      const repeated = { name: 'repeated', type: 'text' };
+      const withChoices = (choices: unknown) => ({
+        variables: {
+          [testId('choices')]: choices,
+          [testId('one')]: repeated,
+          [testId('two')]: repeated,
+        },
+      });
+      const revealed = (count: number) =>
+        addedIssues(
+          OWNER,
+          withChoices(5),
+          withChoices({
+            name: 'choices',
+            type: 'ordinal',
+            options: Array.from({ length: count }, (_, value) => ({
+              id: testId(`choice ${value}`),
+              label: { en: `Choice ${value}` },
+              value,
+            })),
+          }),
+          new Set(['en']),
+        );
+      expect(revealed(5)).toEqual([]);
+      expect(revealed(100)).toHaveLength(1);
     });
 
     it('refuses another fault, and reports that one only', () => {
