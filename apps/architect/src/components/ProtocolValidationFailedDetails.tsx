@@ -53,12 +53,6 @@ const messages = defineMessages({
     description:
       'Shown in the dialog titled Protocol Validation Failed, when the check of an edit did not finish. The dialog has two buttons: one reverts the protocol to its last valid state, the other returns to the start screen.',
   },
-  problemList: {
-    id: 'architect.protocolValidationFailed.problemList',
-    defaultMessage: 'Problems found in the protocol',
-    description:
-      'Accessible name of the scrollable list of problems in the dialog titled Protocol Validation Failed.',
-  },
   copyTechnicalDetails: {
     id: 'architect.protocolValidationFailed.copyTechnicalDetails',
     defaultMessage: 'Copy technical details',
@@ -93,12 +87,11 @@ const ProblemList = ({
   namesInEnglish: boolean;
   copyButton: ReactNode;
 }) => {
-  const intl = useAppIntl();
   const id = useId();
   return (
     <div className="bg-surface-1 text-surface-1-contrast publish-colors mb-4 flex min-h-32 flex-col rounded-sm">
       <ScrollArea
-        aria-label={intl.formatMessage(messages.problemList)}
+        aria-label="Problems found in the protocol"
         nameWhenScrollableOnly
         className="h-auto max-h-80 flex-initial"
         viewportClassName="rounded-t-sm px-5 py-4 [scrollbar-color:color-mix(in_oklab,currentColor_40%,transparent)_transparent]"

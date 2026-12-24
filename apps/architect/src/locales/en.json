@@ -3815,10 +3815,6 @@
     "defaultMessage": "This protocol cannot be opened, because it uses schema version {found, number} and Architect expected schema version {expected, number}.",
     "description": "Shown in the dialog titled Protocol Validation Failed. A schema version is the version of the protocol file format, not of the app."
   },
-  "architect.protocolValidationFailed.problemList": {
-    "defaultMessage": "Problems found in the protocol",
-    "description": "Accessible name of the scrollable list of problems in the dialog titled Protocol Validation Failed."
-  },
   "architect.protocolValidationFailed.support": {
     "defaultMessage": "If you need help, copy the technical details and post them on our <ExternalLink>community website</ExternalLink>.",
     "description": "Small print in the dialog titled Protocol Validation Failed. The <ExternalLink> tag wraps the words that link to the Network Canvas community website. “Copy technical details” is a button in the same dialog."
