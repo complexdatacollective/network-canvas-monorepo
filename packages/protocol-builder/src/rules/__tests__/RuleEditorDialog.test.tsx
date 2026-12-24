@@ -331,6 +331,42 @@ describe('the shared-element morph out of a rule row', () => {
   });
 });
 
+describe('a rule set that becomes read-only while the editor is open', () => {
+  it('keeps the rule, and lets it be saved when editing is possible again', async () => {
+    const user = userEvent.setup();
+    const ruleSet = (readOnly: boolean) => (
+      <RuleEditorHost sections={ruleSections()}>
+        <Field
+          name={RULE_SET_FIELD}
+          label="Rules"
+          component={QueryRuleSetField}
+          readOnly={readOnly}
+        />
+        <RuleSetProbe />
+      </RuleEditorHost>
+    );
+    const { rerender } = render(ruleSet(false));
+    await openNewRule(user);
+    const node = screen.getByRole('radio', {
+      name: 'Node - match a node type or one of its attributes.',
+    });
+    await user.click(node);
+
+    rerender(ruleSet(true));
+    const save = screen.getByRole('button', { name: 'Finish and Close' });
+    await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'));
+    expect(save).toHaveAccessibleDescription(/This stage is read-only/);
+    expect(node).toBeChecked();
+    await user.click(save);
+    expect(probedRuleSet()).toBeNull();
+
+    rerender(ruleSet(false));
+    await waitFor(() => expect(save).not.toHaveAttribute('aria-disabled'));
+    expect(node).toBeInTheDocument();
+    expect(node).toBeChecked();
+  });
+});
+
 describe('dismissing the rule editor', () => {
   it('asks before discarding a rule the researcher has started', async () => {
     const user = userEvent.setup();
