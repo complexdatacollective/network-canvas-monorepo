@@ -9,7 +9,13 @@
 //
 // Usage: node scripts/release/check-built-packages.mjs
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -74,8 +80,82 @@ export function formStoreTypeProblems(modulePath = FORM_STORE) {
   }
 }
 
+// The published packages that servers import: Fresco's routes and scripts, and
+// the Workers.
+const SERVER_PACKAGES = [
+  'network-query',
+  'network-exporters',
+  'protocol-validation',
+  'protocol-utilities',
+  'shared-consts',
+];
+
+const readPackage = (directory) =>
+  JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
+
+// Every published entry of a package, as { specifier: absolute path }.
+function publishedEntries(directory) {
+  const { name, publishConfig } = readPackage(directory);
+  return Object.fromEntries(
+    Object.entries(publishConfig.exports).map(([subpath, conditions]) => [
+      `${name}${subpath.slice(1)}`,
+      join(directory, conditions.import ?? conditions.default),
+    ]),
+  );
+}
+
+// Imports each published entry in plain Node, in a process of its own. A
+// bundle that inlined a dependency's browser build can read `document` while
+// it loads, which breaks every server route that imports it.
+export function serverEntryProblems(
+  directories = SERVER_PACKAGES.map((name) => join(repoRoot, 'packages', name)),
+  // Published packages import each other by name, and inside the workspace that
+  // name leads to `src`; this sends it to `dist`, as npm would.
+  resolvable = ['app-i18n', ...SERVER_PACKAGES].map((name) =>
+    join(repoRoot, 'packages', name),
+  ),
+) {
+  const published = Object.fromEntries(
+    Object.entries(Object.assign({}, ...resolvable.map(publishedEntries))).map(
+      ([specifier, path]) => [specifier, pathToFileURL(path).href],
+    ),
+  );
+  const hooks = `import { registerHooks } from 'node:module';
+const published = ${JSON.stringify(published)};
+registerHooks({
+  resolve: (specifier, context, next) =>
+    next(published[specifier] ?? specifier, context),
+});`;
+  const problems = [];
+  for (const directory of directories) {
+    for (const [specifier, path] of Object.entries(
+      publishedEntries(directory),
+    )) {
+      const result = spawnSync(
+        process.execPath,
+        [
+          '--import',
+          `data:text/javascript,${encodeURIComponent(hooks)}`,
+          '--input-type=module',
+          '--eval',
+          `await import(${JSON.stringify(pathToFileURL(path).href)});`,
+        ],
+        { cwd: repoRoot, encoding: 'utf8' },
+      );
+      if (result.error) throw result.error;
+      if (result.status !== 0) {
+        const reason =
+          result.stderr.split('\n').find((line) => /^\w*Error\b/.test(line)) ??
+          result.stderr.trim();
+        problems.push(`${specifier} does not load in Node: ${reason}`);
+      }
+    }
+  }
+  return problems;
+}
+
 function main() {
-  const problems = formStoreTypeProblems();
+  const problems = [...formStoreTypeProblems(), ...serverEntryProblems()];
   if (problems.length > 0) {
     console.error(problems.join('\n'));
     process.exitCode = 1;
