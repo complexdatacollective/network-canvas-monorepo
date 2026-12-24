@@ -541,6 +541,11 @@ describe('TranslationTable: a label changed in the popover of its pill', () => {
       .nextNode();
     if (start === null) throw new Error('The wording has no text.');
     document.getSelection()?.collapse(start, 0);
+    // Read by the editor now. It writes its own caret back shortly after it
+    // gets the focus, which would undo a change that it has not read.
+    act(() => {
+      document.dispatchEvent(new Event('selectionchange'));
+    });
     await user.keyboard('Oh ');
     await waitFor(() =>
       expect(labelCell()).toHaveAccessibleDescription(/^Oh Hi/),
