@@ -153,7 +153,7 @@ describe('useStageNavigationAnalytics', () => {
     ]);
   });
 
-  it('does not record an unavailable render-gated step before recovery', () => {
+  it('does not record a step that the participant is passed over on arrival', () => {
     const tracker = { track: vi.fn(), captureException: vi.fn() };
     const wrapper = makeWrapper(tracker, [
       { type: 'Information' },

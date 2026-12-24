@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
+  dynamicValueNameFor,
   type NodeDefinition,
   type Panel,
 } from '@codaco/protocol-validation';
@@ -27,6 +28,11 @@ const PLACE = testTypeId('place');
 const NAME = testVariableId('name');
 const CLOSE = testVariableId('close');
 const PROMPT = testId('people-prompt');
+const PLACES = testId('dynamic places');
+const NUMBER_OF_PLACES = testId('function number of places');
+const COUNTING_PLACES = {
+  [NUMBER_OF_PLACES]: { function: 'numberOfNodes', nodeType: PLACE },
+} as const;
 
 const rootReducer = combineReducers({
   session: sessionReducer,
@@ -57,6 +63,21 @@ const protocolState: ProtocolPayload = {
     node: { [PERSON]: definition('Person'), [PLACE]: definition('Place') },
     edge: {},
     ego: { variables: {} },
+    interview: {
+      functions: COUNTING_PLACES,
+      dynamicAttributes: {
+        [PLACES]: {
+          name: 'places',
+          type: 'number',
+          value: {
+            value: dynamicValueNameFor({
+              kind: 'function',
+              id: NUMBER_OF_PLACES,
+            }),
+          },
+        },
+      },
+    },
   },
   stages: [
     {
@@ -65,6 +86,7 @@ const protocolState: ProtocolPayload = {
       label: 'People',
       subject: { entity: 'node', types: [PERSON] },
       quickAdd: asEntityAttributeReference(NAME),
+      functions: COUNTING_PLACES,
       prompts: [{ id: PROMPT, text: { en: 'People' } }],
     },
   ] satisfies CurrentProtocol['stages'],
@@ -142,6 +164,34 @@ describe('getPanelNodes for a panel that lists the network', () => {
         },
       } as Panel),
     ).toEqual(['close']);
+  });
+
+  // The panel is given only people, but the interview has one place.
+  it.each([
+    [
+      'a dynamic attribute of the interview',
+      { type: 'interview', options: { attribute: PLACES } },
+    ],
+    [
+      'a function of the stage',
+      { type: 'function', options: { function: NUMBER_OF_PLACES } },
+    ],
+  ])('tests %s in the panel’s filter', (_, { type, options }) => {
+    const listedWhenPlacesAre = (value: number) =>
+      listed({
+        ...panel,
+        filter: {
+          rules: [
+            {
+              id: testId('places-rule'),
+              type,
+              options: { ...options, operator: 'EXACTLY', value },
+            },
+          ],
+        },
+      } as Panel);
+    expect(listedWhenPlacesAre(1)).toEqual(['close', 'distant']);
+    expect(listedWhenPlacesAre(2)).toEqual([]);
   });
 });
 
