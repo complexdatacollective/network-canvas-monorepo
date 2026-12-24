@@ -170,6 +170,7 @@ function App({
 }
 
 const path = () => window.location.pathname;
+const address = () => path() + window.location.hash;
 const press = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name }));
 const pressLink = (name: string) =>
@@ -195,6 +196,13 @@ async function back() {
 
 async function settle() {
   await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+}
+
+/** A reload keeps the history and loses everything in memory. */
+function reload(unmount: () => void) {
+  window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  unmount();
+  render(<App />);
 }
 
 beforeEach(() => {
@@ -322,6 +330,62 @@ describe('a page with unsaved work', () => {
     expect(window.location.hash).toBe('#field');
     expect(ask).not.toHaveBeenCalled();
     expect(screen.getByRole('textbox')).toHaveValue('Name');
+  });
+
+  it.each([
+    ['by one press of Back after the work was saved', false],
+    ['by "discard" when the work changes again', true],
+  ])('is left after a reload %s', async (_name, edit) => {
+    ask.mockResolvedValue(true);
+    const { unmount } = render(<App />);
+    await type('Name');
+    reload(unmount);
+    if (edit) await type('Other name');
+    await back();
+    await waitFor(() => expect(path()).toBe('/stages'));
+    expect(ask).toHaveBeenCalledTimes(edit ? 1 : 0);
+  });
+
+  it('is left after a refresh of the router and then a reload', async () => {
+    const { unmount } = render(<App />);
+    await type('Name');
+    // Next writes its own state over the entry when it refreshes the page.
+    window.history.replaceState({ __NA: true }, '');
+    reload(unmount);
+    await back();
+    expect(path()).toBe('/stages');
+  });
+
+  it('has the history of an unguarded page after a link to a place on it', async () => {
+    render(<App />);
+    await type('Name');
+    pressLink('Field');
+    await settle();
+    press('Save');
+    await settle();
+    pressLink('Settings');
+    await settle();
+    expect(address()).toBe('/dashboard/settings');
+    await back();
+    expect(address()).toBe('/stage#field');
+    await back();
+    expect(address()).toBe('/stage');
+    await back();
+    expect(address()).toBe('/stages');
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('is left by "discard" after a link to a place on it and a reload', async () => {
+    ask.mockResolvedValue(true);
+    const { unmount } = render(<App />);
+    await type('Name');
+    pressLink('Field');
+    await settle();
+    reload(unmount);
+    await type('Other name');
+    await back();
+    await waitFor(() => expect(path()).toBe('/stages'));
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 
   it('is guarded again when code without the guard left and came back', async () => {

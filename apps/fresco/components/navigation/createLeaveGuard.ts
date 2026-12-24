@@ -15,7 +15,9 @@ type NavigateOptions = Parameters<Router['push']>[1];
 
 export type LeaveGuard = ReturnType<typeof createLeaveGuard>;
 
+/** On the entry under the copy, and on the copy itself. The values match. */
 const MARKER = '__frescoLeaveGuard';
+const COPY_MARKER = '__frescoLeaveGuardCopy';
 
 /** How long to wait for a step in the history that may not exist. */
 const TRAVERSAL_TIMEOUT = 1000;
@@ -31,9 +33,13 @@ const readState = () => {
   return isRecord(state) ? state : {};
 };
 
-const pushCopy = () => {
+const pushCopy = (marker: number) => {
   const { [MARKER]: _marker, ...state } = readState();
-  window.history.pushState(state, '', window.location.href);
+  window.history.pushState(
+    { ...state, [COPY_MARKER]: marker },
+    '',
+    window.location.href,
+  );
 };
 
 const isDeparture = (to: string) => {
@@ -52,11 +58,18 @@ const isDeparture = (to: string) => {
  * page, and the guard can ask before it goes any further. The original carries
  * a marker in its state, because the address cannot tell the two apart. Next
  * writes only to the current entry, so the marker survives under the copy.
+ *
+ * The copy is marked too, so that the guard finds it again after a reload or
+ * after a return from another page. Next drops that marker when it refreshes
+ * the page, so the guard writes it again before the entry is left.
+ *
+ * A link to a place on the same page adds an entry above the copy. The copy
+ * still guards the page from there, but it is not the current entry.
  */
 export function createLeaveGuard() {
   const checks = new Set<() => LeaveCheck>();
   const permitted = new Set<() => LeaveCheck>();
-  let copy: { marker: number; pathname: string } | null = null;
+  let copy: { marker: number; href: string; pathname: string } | null = null;
   let asking = false;
   let router: Router | null = null;
   let onArrival: (() => void) | null = null;
@@ -64,17 +77,44 @@ export function createLeaveGuard() {
   const isUnsaved = (check: () => LeaveCheck) =>
     !permitted.has(check) && check().hasUnsaved();
   const hasUnsaved = () => [...checks].some(isUnsaved);
-  const isOnCopy = () => copy?.pathname === window.location.pathname;
+  const isOnCopy = () => copy?.href === window.location.href;
 
-  const watch = () => {
-    if (onArrival || isOnCopy() || !hasUnsaved()) return;
-    copy = { marker: Math.random(), pathname: window.location.pathname };
+  const rememberCopy = (marker: number) => {
+    const { href, pathname } = window.location;
+    copy = { marker, href, pathname };
+  };
+
+  const recogniseCopy = () => {
+    const marker = readState()[COPY_MARKER];
+    if (typeof marker === 'number') rememberCopy(marker);
+  };
+
+  const markCopy = () => {
+    if (!copy || !isOnCopy()) return;
+    const state = readState();
+    if (state[COPY_MARKER] === copy.marker) return;
     window.history.replaceState(
-      { ...readState(), [MARKER]: copy.marker },
+      { ...state, [COPY_MARKER]: copy.marker },
       '',
       window.location.href,
     );
-    pushCopy();
+  };
+
+  const watch = () => {
+    if (onArrival) return;
+    if (copy?.pathname === window.location.pathname) {
+      markCopy();
+      return;
+    }
+    if (!hasUnsaved()) return;
+    const marker = Math.random();
+    window.history.replaceState(
+      { ...readState(), [MARKER]: marker },
+      '',
+      window.location.href,
+    );
+    pushCopy(marker);
+    rememberCopy(marker);
   };
 
   // In a later task, when React has shown the result of the event.
@@ -117,7 +157,14 @@ export function createLeaveGuard() {
   };
 
   const leaveByBack = async () => {
-    if ((await requestPermission()) && (await travel(-2))) copy = null;
+    const page = window.location.href;
+    const isDiscarding = hasUnsaved();
+    if (!(await requestPermission()) || !(await travel(-2))) return;
+    copy = null;
+    // The entry before can be another place on the same page, where the person
+    // who agreed to leave would still be on the page.
+    if (!isDiscarding) return;
+    while (!isDeparture(page) && (await travel(-1)));
   };
 
   const onPopState = (event: PopStateEvent) => {
@@ -125,14 +172,16 @@ export function createLeaveGuard() {
       onArrival();
       return;
     }
+    recogniseCopy();
     const state: unknown = event.state;
     if (!copy || !isRecord(state) || state[MARKER] !== copy.marker) return;
     // Before the answer, so that another press of Back cannot get past.
-    pushCopy();
+    pushCopy(copy.marker);
     void leaveByBack();
   };
 
   const onBeforeUnload = (event: BeforeUnloadEvent) => {
+    markCopy();
     if (hasUnsaved()) event.preventDefault();
   };
 
@@ -147,11 +196,13 @@ export function createLeaveGuard() {
     options?: NavigateOptions,
   ) => {
     if (!isDeparture(to)) {
+      markCopy();
       router?.[kind](to, options);
       return true;
     }
     if (!(await requestPermission())) return false;
     if (!isOnCopy()) {
+      copy = null;
       router?.[kind](to, options);
       return true;
     }
@@ -184,6 +235,7 @@ export function createLeaveGuard() {
       if (copy?.pathname !== pathname) copy = null;
     },
     listen: () => {
+      recogniseCopy();
       for (const type of EDIT_EVENTS)
         document.addEventListener(type, onEdit, { capture: true });
       document.addEventListener('keyup', watchSoon, { capture: true });
