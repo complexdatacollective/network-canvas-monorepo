@@ -5,7 +5,7 @@ import { useSelector } from 'react-redux';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl, AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import { assetMetadataMessages } from '~/components/Assets/assetMetadataMessages';
+import { assetMetadataMessages } from '@codaco/protocol-builder/display/assetMetadataMessages';
 import { getDisplayAssetManifest } from '~/selectors/protocol';
 import { getAssetById } from '~/utils/assetUtils';
 import { reportError } from '~/utils/reportError';

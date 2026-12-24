@@ -1,7 +1,7 @@
 import { Map as MapIcon, UserRound } from 'lucide-react';
 
 import type { CodebookSection } from './codebookSections';
-import EntityIcon from './EntityIcon';
+import { StoredEntityIcon } from './StoredEntityIcon';
 
 /** What a section is drawn as in the list of sections and in its header. */
 export const SectionIcon = ({
@@ -19,7 +19,7 @@ export const SectionIcon = ({
       // The smallest icon is drawn larger than a line of text. `flex`, because a
       // line of text around the icon would be taller than it, and put it low.
       <span className="flex shrink-0 scale-70">
-        <EntityIcon
+        <StoredEntityIcon
           entity={section.subject.entity}
           color={section.color}
           shape={section.shape}

@@ -20,6 +20,7 @@ import type {
 } from '@codaco/fresco-ui/form/store/types';
 import type { TranslationRow } from '@codaco/protocol-builder-core/derived/translationRows';
 import type { TextDefinitionKey } from '@codaco/protocol-builder-core/operations/localeOperations';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import {
   type CurrentProtocol,
   expectedLocalesOf,
@@ -60,7 +61,6 @@ import {
   ownerTextPaths,
 } from './tableDefinitions';
 import { fieldProblemsInTable, protocolInTable } from './tableProtocol';
-import { useLanguageName } from './useLanguageName';
 
 const messages = defineMessages({
   onlyTranslation: {

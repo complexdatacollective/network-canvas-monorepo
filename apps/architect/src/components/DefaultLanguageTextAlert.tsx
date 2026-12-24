@@ -10,6 +10,7 @@ import {
   isFallbackLanguageMissing,
   isLabelCollisionsSummary,
 } from '@codaco/protocol-builder-core/download/downloadRefusal';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import type { FinishStageTextProblem } from '@codaco/protocol-validation';
 import { useAppSelector } from '~/ducks/hooks';
 import {
@@ -21,7 +22,6 @@ import {
   LANGUAGES_PATH,
   translationTableHref,
 } from './Localization/translationTableLinks';
-import { useLanguageName } from './Localization/useLanguageName';
 
 const messages = defineMessages({
   cannotBeDownloadedYet: {

@@ -3,56 +3,57 @@ import type { ReactNode } from 'react';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { Badge } from '@codaco/fresco-ui/Badge';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { Codebook } from '@codaco/protocol-validation';
 import {
   getEndpointRules,
   isDirectedEdgeType,
 } from '@codaco/protocol-validation/edge-type-rules';
-import { cx } from '~/utils/cva';
-import { resolveProtocolColor } from '~/utils/resolveProtocolColor';
+
+import { resolveProtocolColor } from './resolveProtocolColor.ts';
 
 const messages = defineMessages({
   directedType: {
-    id: 'architect.codebook.edgeType.directedType',
+    id: 'protocolBuilder.codebook.edgeType.directedType',
     defaultMessage: 'Directed',
     description:
-      'Shown in Architect for an edge type whose edges go from one node to another, on the Codebook page and in the printable codebook, after an arrow. Read by the researcher.',
+      'Shown for an edge type whose edges go from one node to another, on the Codebook page and in the printable codebook, after an arrow. Read by the researcher.',
   },
   undirectedType: {
-    id: 'architect.codebook.edgeType.undirectedType',
+    id: 'protocolBuilder.codebook.edgeType.undirectedType',
     defaultMessage: 'Undirected',
     description:
-      'Shown in Architect for an edge type whose edges have no direction, on the Codebook page and in the printable codebook, after a plain line. Read by the researcher.',
+      'Shown for an edge type whose edges have no direction, on the Codebook page and in the printable codebook, after a plain line. Read by the researcher.',
   },
   direction: {
-    id: 'architect.codebook.edgeType.direction',
+    id: 'protocolBuilder.codebook.edgeType.direction',
     defaultMessage: 'Direction',
     description:
-      'Label before "Directed" or "Undirected" for an edge type on the Codebook page and in the printable codebook of Architect. Read by the researcher.',
+      'Label before "Directed" or "Undirected" for an edge type on the Codebook page and in the printable codebook. Read by the researcher.',
   },
   allowedConnections: {
-    id: 'architect.codebook.edgeType.allowedConnections',
+    id: 'protocolBuilder.codebook.edgeType.allowedConnections',
     defaultMessage: 'Allowed connections',
     description:
-      'Label before the list of pairs of node types that edges of an edge type may connect, on the Codebook page and in the printable codebook of Architect. Read by the researcher.',
+      'Label before the list of pairs of node types that edges of an edge type may connect, on the Codebook page and in the printable codebook. Read by the researcher.',
   },
   anyConnection: {
-    id: 'architect.codebook.edgeType.anyConnection',
+    id: 'protocolBuilder.codebook.edgeType.anyConnection',
     defaultMessage: 'Any two node types',
     description:
-      'Shown in Architect under "Allowed connections" for an edge type that has no allowed connections listed, so edges of that type may connect nodes of any types. Read by the researcher.',
+      'Shown under "Allowed connections" for an edge type that has no allowed connections listed, so edges of that type may connect nodes of any types. Read by the researcher.',
   },
   directedRule: {
-    id: 'architect.codebook.edgeType.directedRule',
+    id: 'protocolBuilder.codebook.edgeType.directedRule',
     defaultMessage: '{source} to {target}',
     description:
-      'One allowed connection of a directed edge type, on the Codebook page and in the printable codebook of Architect. The page shows the two node type names joined by an arrow; screen readers read this sentence instead. source and target are node type names typed by the researcher, for example "Person to Organisation": edges of this type go from a node of the first type to a node of the second. Read by the researcher.',
+      'One allowed connection of a directed edge type, on the Codebook page and in the printable codebook. The page shows the two node type names joined by an arrow; screen readers read this sentence instead. source and target are node type names typed by the researcher, for example "Person to Organisation": edges of this type go from a node of the first type to a node of the second. Read by the researcher.',
   },
   undirectedRule: {
-    id: 'architect.codebook.edgeType.undirectedRule',
+    id: 'protocolBuilder.codebook.edgeType.undirectedRule',
     defaultMessage: 'between {first} and {second}',
     description:
-      'One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook of Architect. The page shows the two node type names joined by a plain line; screen readers read this sentence instead. first and second are node type names typed by the researcher, for example "between Person and Organisation". Read by the researcher.',
+      'One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook. The page shows the two node type names joined by a plain line; screen readers read this sentence instead. first and second are node type names typed by the researcher, for example "between Person and Organisation". Read by the researcher.',
   },
 });
 

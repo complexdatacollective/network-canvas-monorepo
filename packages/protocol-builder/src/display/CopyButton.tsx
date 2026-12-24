@@ -5,17 +5,16 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import { ensureError } from '@codaco/shared-consts';
-import { posthog } from '~/analytics';
 
 const messages = defineMessages({
   copied: {
-    id: 'architect.errors.appErrorBoundary.copied',
+    id: 'protocolBuilder.copyButton.copied',
     defaultMessage: 'Copied!',
     description:
       'Label of a button that copies technical details, for the two seconds after they have been copied to the clipboard.',
   },
   couldNotCopy: {
-    id: 'architect.copyButton.couldNotCopy',
+    id: 'protocolBuilder.copyButton.couldNotCopy',
     defaultMessage: 'Could not copy',
     description:
       'Label of a button that copies technical details, for the two seconds after the browser refused to copy them to the clipboard.',
@@ -26,12 +25,15 @@ type CopyButtonProps = {
   value: string;
   /** What the button copies: “Copy error”. */
   label: string;
+  /** Told why, when the browser refuses to copy. */
+  onCopyError: (error: Error) => void;
 } & Pick<ComponentProps<typeof Button>, 'size' | 'variant' | 'color'>;
 
 /** Copies `value`, and says for two seconds whether it was copied. */
 export default function CopyButton({
   value,
   label,
+  onCopyError,
   ...buttonProps
 }: CopyButtonProps) {
   const intl = useAppIntl();
@@ -49,7 +51,7 @@ export default function CopyButton({
       setResult('copied');
     } catch (error) {
       setResult('failed');
-      posthog.captureException(ensureError(error));
+      onCopyError(ensureError(error));
     }
   };
 

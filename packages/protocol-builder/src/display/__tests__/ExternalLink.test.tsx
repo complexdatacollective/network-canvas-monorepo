@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import ExternalLink from './ExternalLink';
+import ExternalLink from '../ExternalLink.tsx';
 
 describe('ExternalLink', () => {
   const open = vi.spyOn(window, 'open').mockImplementation(() => null);

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
   enableProtocolReview,
@@ -17,7 +18,6 @@ import {
   getIsProtocolReviewEnabled,
   getProtocolReviewStudyContext,
 } from '~/selectors/protocol';
-import { documentationLinks } from '~/utils/documentationLinks';
 
 import ExperimentsPage from '../ExperimentsPage';
 

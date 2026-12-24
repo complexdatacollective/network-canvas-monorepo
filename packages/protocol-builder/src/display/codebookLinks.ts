@@ -1,5 +1,3 @@
-const CODEBOOK_PATH = '/protocol/codebook';
-
 export type Entity = 'node' | 'edge' | 'ego';
 
 /** A node type, an edge type or the participant. */
@@ -14,13 +12,12 @@ export type EntityRef =
  */
 export type CodebookLink = EntityRef & Readonly<{ attribute?: string }>;
 
-/** The Codebook page, opened to what `link` names when one is given. */
-export const codebookHref = (link?: CodebookLink) => {
-  if (!link) return CODEBOOK_PATH;
+/** The search parameters that `readCodebookLink` reads `link` back from. */
+export const codebookLinkParams = (link: CodebookLink): URLSearchParams => {
   const params = new URLSearchParams({ entity: link.entity });
   if (link.type !== undefined) params.set('type', link.type);
   if (link.attribute !== undefined) params.set('attribute', link.attribute);
-  return `${CODEBOOK_PATH}?${params.toString()}`;
+  return params;
 };
 
 /** What a Codebook page URL asks to open, if anything. */

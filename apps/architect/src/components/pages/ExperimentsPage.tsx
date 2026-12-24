@@ -9,7 +9,8 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 import Toggle from '@codaco/fresco-ui/Toggle';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import ExternalLink from '~/components/ExternalLink';
+import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
+import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
 import PageHeading from '~/components/ProjectNav/PageHeading';
 import { pageInsetClasses } from '~/components/ProjectNav/pageInset';
 import ReviewSparklesIcon from '~/components/ProtocolReview/ReviewSparklesIcon';
@@ -24,7 +25,6 @@ import {
   getIsProtocolReviewEnabled,
   getProtocolReviewStudyDetailsDraft,
 } from '~/selectors/protocol';
-import { documentationLinks } from '~/utils/documentationLinks';
 
 const messages = defineMessages({
   title: {

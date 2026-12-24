@@ -2,8 +2,7 @@ import { Link } from 'wouter';
 
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-
-import type { UsageMeta } from './helpers';
+import type { UsageMeta } from '@codaco/protocol-builder/display/codebookUsage';
 
 /**
  * The places that use something in the codebook, one under another, or beside

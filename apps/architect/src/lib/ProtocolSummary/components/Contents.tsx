@@ -4,7 +4,7 @@ import React, { useContext } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import { formatAssetType } from '~/components/Assets/assetMetadataMessages';
+import { formatAssetType } from '@codaco/protocol-builder/display/assetMetadataMessages';
 
 import DualLink from './DualLink';
 import EntityBadge from './EntityBadge';

@@ -56,6 +56,7 @@ import type {
   TranslationGroup,
   TranslationRow,
 } from '@codaco/protocol-builder-core/derived/translationRows';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import {
   localeDirection,
   translationText,
@@ -87,7 +88,6 @@ import {
   readMissingFilter,
   writeMissingFilter,
 } from './translationTableLinks';
-import { useLanguageName } from './useLanguageName';
 import {
   headingItemKey,
   isItemDrawn,

@@ -4,6 +4,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import type { MarkdownBlockImages } from '@codaco/fresco-ui/RenderMarkdown';
+import { formatAssetType } from '@codaco/protocol-builder/display/assetMetadataMessages';
 import { assetBlockDescription } from '@codaco/protocol-builder/fields/assetBlocks/assetBlockDescription';
 import {
   assetBlockFile,
@@ -12,7 +13,6 @@ import {
   type LocalizedString,
   readAssetBlockUrl,
 } from '@codaco/protocol-validation';
-import { formatAssetType } from '~/components/Assets/assetMetadataMessages';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import DualLink from '../DualLink';

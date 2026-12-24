@@ -1,4 +1,4 @@
-import { codebookHref } from '~/components/Codebook/codebookLinks';
+import { codebookHref } from '~/components/Codebook/codebookHref';
 
 import type { FixPlace } from './describeFix';
 

@@ -3,9 +3,8 @@ import type { ComponentType } from 'react';
 import { useSelector } from 'react-redux';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { assetMetadataMessages } from '@codaco/protocol-builder/display/assetMetadataMessages';
 import { getDisplayAssetManifest } from '~/selectors/protocol';
-
-import { assetMetadataMessages } from './assetMetadataMessages';
 
 type OwnProps = { id: string };
 type WithMetaProps = { meta: { name: string } };

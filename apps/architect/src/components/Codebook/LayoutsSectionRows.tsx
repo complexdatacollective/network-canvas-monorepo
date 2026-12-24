@@ -10,6 +10,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { TableBody, TableCell, TableRow } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import type { LayoutWithUsage } from '@codaco/protocol-builder/display/codebookUsage';
 
 import { describeUsage, Nothing, RowDetails, RowFrame } from './AttributeRows';
 import {
@@ -18,7 +19,6 @@ import {
   typeSectionKey,
 } from './codebookSections';
 import { DetailList, DetailRow } from './DetailList';
-import type { LayoutWithUsage } from './helpers';
 import {
   rowControlId,
   sectionControlId,

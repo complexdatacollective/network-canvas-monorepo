@@ -5,17 +5,17 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { getMarkdownLabelText } from '@codaco/fresco-ui/RenderMarkdown';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import type {
   CurrentProtocol,
   LabelCollision,
 } from '@codaco/protocol-validation';
-import { codebookHref } from '~/components/Codebook/codebookLinks';
+import { codebookHref } from '~/components/Codebook/codebookHref';
 import { useAppSelector } from '~/ducks/hooks';
 import { getLabelCollisions } from '~/selectors/issues';
 import { getProtocol } from '~/selectors/protocol';
 
 import { translationTableHref } from './Localization/translationTableLinks';
-import { useLanguageName } from './Localization/useLanguageName';
 
 const messages = defineMessages({
   title: {

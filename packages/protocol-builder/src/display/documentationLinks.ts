@@ -1,9 +1,10 @@
+import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
+
 import {
   DOCS_BASE_URL,
   interfaceDocumentationUrl,
   protocolAuthoringLinks,
-} from '@codaco/protocol-builder/interfaces/documentation';
-import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
+} from '../interfaces/documentation.ts';
 
 export const documentationLinks = {
   home: DOCS_BASE_URL,

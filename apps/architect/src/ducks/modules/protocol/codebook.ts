@@ -320,7 +320,7 @@ export const deleteVariableAsync = createAppAsyncThunk(
 
 /**
  * Whether the protocol references this entity type anywhere — the same indexes
- * the Codebook's "used in" tags are built from (`makeGetEntityWithUsage`), read
+ * the Codebook's "used in" tags are built from (`entityWithUsageOf`), read
  * again here at the moment of the write.
  *
  * Asked twice on purpose: a row's `inUse` prop is a render-time snapshot, so a

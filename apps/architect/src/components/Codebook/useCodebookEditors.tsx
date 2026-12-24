@@ -11,13 +11,15 @@ import CreateCodebookVariableDialog, {
 import CreateLayoutDialog, {
   type CreateLayoutSession,
 } from '@codaco/protocol-builder/codebook/components/CreateLayoutDialog';
+import type {
+  Entity,
+  EntityRef,
+} from '@codaco/protocol-builder/display/codebookLinks';
 import {
   createEntityTypeId,
   createVariableId,
 } from '@codaco/protocol-validation';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
-
-import type { Entity, EntityRef } from './codebookLinks';
 
 type EntitySession = CodebookEntityEditorSession &
   Readonly<{ fromLink: boolean }>;

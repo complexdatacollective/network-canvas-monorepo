@@ -24,6 +24,8 @@ import {
 } from '@codaco/fresco-ui/RenderMarkdown';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import type { TranslationRow } from '@codaco/protocol-builder-core/derived/translationRows';
+import { LineInParagraph } from '@codaco/protocol-builder/display/LineInParagraph';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import {
   AssetBlockLine,
   createAssetBlockImages,
@@ -76,7 +78,6 @@ import {
   type Stage,
 } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
-import { LineInParagraph } from '~/components/LineInParagraph';
 import { useAppSelector } from '~/ducks/hooks';
 import { getDisplayAssetManifest, getProtocol } from '~/selectors/protocol';
 import { cx } from '~/utils/cva';
@@ -104,7 +105,6 @@ import {
   useUsedInTable,
   useWordingWrite,
 } from './translationDrafts';
-import { useLanguageName } from './useLanguageName';
 
 /**
  * The description of a cell whose translation still has versions of its

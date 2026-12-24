@@ -7,7 +7,7 @@ import {
   isBlankText,
   messageText,
 } from '@codaco/protocol-validation';
-import { codebookHref } from '~/components/Codebook/codebookLinks';
+import { codebookHref } from '~/components/Codebook/codebookHref';
 
 import type { StoredOperation } from './fixEngine';
 import {

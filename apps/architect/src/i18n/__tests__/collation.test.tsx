@@ -2,10 +2,10 @@ import { configureStore } from '@reduxjs/toolkit';
 import { expect, it } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
+import { sortByLabel } from '@codaco/protocol-builder/display/codebookUsage';
 import { testVariableId } from '@codaco/protocol-builder/testing/testId';
 import { testProtocol } from '~/__tests__/helpers';
 import { makeGetCodebookSections } from '~/components/Codebook/codebookSections';
-import { sortByLabel } from '~/components/Codebook/helpers';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
 

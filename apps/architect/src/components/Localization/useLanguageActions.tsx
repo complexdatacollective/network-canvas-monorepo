@@ -16,6 +16,7 @@ import {
   unchangedText,
   withoutLocale,
 } from '@codaco/protocol-builder-core/operations/localeOperations';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import {
   collectLocalizedStrings,
   type LanguageChange,
@@ -38,7 +39,6 @@ import { getLanguageChoices } from './languageChoices';
 import { chosenLanguages, LanguagePicker } from './LanguagePicker';
 import { quotedAttributeList } from './quotedAttribute';
 import { useBaseLanguageOffer } from './useBaseLanguageOffer';
-import { useLanguageName } from './useLanguageName';
 
 const messages = defineMessages({
   addTitle: {

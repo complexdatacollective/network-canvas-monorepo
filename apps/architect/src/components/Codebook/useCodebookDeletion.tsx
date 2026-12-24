@@ -7,6 +7,7 @@ import {
 } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import type { EntityRef } from '@codaco/protocol-builder/display/codebookLinks';
 import { ensureError } from '@codaco/shared-consts';
 import { useAppDispatch } from '~/ducks/hooks';
 import {
@@ -14,8 +15,6 @@ import {
   deleteTypeAsync,
   deleteVariableAsync,
 } from '~/ducks/modules/protocol/codebook';
-
-import type { EntityRef } from './codebookLinks';
 
 export const deletionMessages = defineMessages({
   deleteAttribute: {

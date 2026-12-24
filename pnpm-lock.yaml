@@ -2927,12 +2927,18 @@ importers:
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.104.5(@types/react@19.3.0)(react@19.3.1)
+      '@tanstack/react-table':
+        specifier: 'catalog:'
+        version: 9.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       effect:
         specifier: 'catalog:'
         version: 4.1.6
       es-toolkit:
         specifier: 'catalog:'
         version: 1.52.0
+      fuse.js:
+        specifier: 'catalog:'
+        version: 7.5.0
       intl-messageformat:
         specifier: 'catalog:'
         version: 12.1.4
@@ -2942,6 +2948,9 @@ importers:
       mapbox-gl:
         specifier: ^3.33.0
         version: 3.33.0
+      react-dropzone:
+        specifier: 'catalog:'
+        version: 20.1.4(@types/react@19.3.0)(react@19.3.1)
       uuid:
         specifier: 'catalog:'
         version: 14.0.3
@@ -3078,6 +3087,9 @@ importers:
       immer:
         specifier: ^11.2.9
         version: 11.2.9
+      jszip:
+        specifier: 'catalog:'
+        version: 3.10.2
       zod:
         specifier: ^4.6.7
         version: 4.6.7

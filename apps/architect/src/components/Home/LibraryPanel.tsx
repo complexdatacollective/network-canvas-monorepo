@@ -54,13 +54,14 @@ import {
 } from '@codaco/fresco-ui/Tooltip';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
+import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import Table from '~/components/Assets/Table';
 import {
   DownloadRefusalMessage,
   DownloadRefusalTitle,
 } from '~/components/DefaultLanguageTextAlert';
-import ExternalLink from '~/components/ExternalLink';
 import { APP_SCHEMA_VERSION } from '~/config';
 import { useAppDispatch } from '~/ducks/hooks';
 import { deleteLibraryProtocol } from '~/ducks/modules/userActions/userActions';
@@ -77,7 +78,6 @@ import {
   UnresolvedAssetsError,
 } from '~/utils/bundleProtocol';
 import { beginExport } from '~/utils/criticalOperation';
-import { documentationLinks } from '~/utils/documentationLinks';
 import {
   getBundledLegacyArchitect,
   LEGACY_ARCHITECT_MAJOR,

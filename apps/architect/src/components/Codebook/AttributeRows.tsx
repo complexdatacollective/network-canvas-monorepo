@@ -18,19 +18,19 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import CodebookVariableInlineEditor, {
   type CodebookVariableInlineEditorHandle,
 } from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
+import type { EntityRef } from '@codaco/protocol-builder/display/codebookLinks';
+import type { UsageMeta } from '@codaco/protocol-builder/display/codebookUsage';
 import {
   VariablePill,
   type VariablePillProps,
 } from '@codaco/protocol-builder/fields/VariablePill';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 
-import type { EntityRef } from './codebookLinks';
 import {
   type AttributeRow as AttributeRowData,
   type DynamicAttributeRow as DynamicAttributeRowData,
   stagesAmong,
 } from './codebookSections';
-import type { UsageMeta } from './helpers';
 import { UsageLinks } from './UsageLinks';
 import type { CodebookColumn } from './useCodebookColumns';
 import { deletionMessages } from './useCodebookDeletion';

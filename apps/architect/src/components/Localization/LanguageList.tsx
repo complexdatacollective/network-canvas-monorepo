@@ -25,6 +25,7 @@ import {
 } from '@codaco/fresco-ui/Tooltip';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { LocaleCoverage } from '@codaco/protocol-builder-core/derived/translationRows';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import {
   type LocaleTag,
   needsFallbackLanguage,
@@ -45,7 +46,6 @@ import {
   type ReturnFocus,
   useLanguageActions,
 } from './useLanguageActions';
-import { useLanguageName } from './useLanguageName';
 
 const messages = defineMessages({
   title: {

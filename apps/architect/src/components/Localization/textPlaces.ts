@@ -6,7 +6,7 @@ import type {
 import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
 import { nameLocalizedText } from '@codaco/protocol-builder/localization/localizedTextNames';
 import type { CurrentProtocol, LocaleTag } from '@codaco/protocol-validation';
-import { codebookHref } from '~/components/Codebook/codebookLinks';
+import { codebookHref } from '~/components/Codebook/codebookHref';
 
 const messages = defineMessages({
   stagePosition: {

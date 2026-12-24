@@ -7,6 +7,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import { TableBody, TableCell, TableRow } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { CodebookVariableInlineEditorHandle } from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
+import { edgeTypeConnectionsInWords } from '@codaco/protocol-builder/display/edgeTypeConnections';
 import { useAppSelector } from '~/ducks/hooks';
 import { getCodebook } from '~/selectors/protocol';
 
@@ -16,7 +17,6 @@ import {
   stagesAmong,
   type TypeSection,
 } from './codebookSections';
-import { edgeTypeConnectionsInWords } from './edgeTypeConnections';
 import {
   rowControlId,
   sectionControlId,

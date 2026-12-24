@@ -1,18 +1,21 @@
 import Icon from '@codaco/fresco-ui/Icon';
 import Node, { isNodeColorSequence } from '@codaco/fresco-ui/Node';
+import { cva } from '@codaco/fresco-ui/utils/cva';
 import {
   type ColorReference,
   type NodeShapeReference,
   resolveNodeShapeReference,
 } from '@codaco/protocol-validation';
-import { cva } from '~/utils/cva';
-import { resolveProtocolColor } from '~/utils/resolveProtocolColor';
 
-import { useStoredShapeSvgs } from './useStoredShapeSvgs';
+import { resolveProtocolColor } from './resolveProtocolColor.ts';
 
 type EntityIconSize = 'default' | 'small' | 'tiny';
 
 type CustomShapes = Readonly<Record<string, Readonly<{ asset: string }>>>;
+
+type ShapeSvgs = Readonly<Record<string, string>>;
+
+const NO_SVGS: ShapeSvgs = {};
 
 type EntityIconProps = {
   entity: string;
@@ -21,6 +24,8 @@ type EntityIconProps = {
   shape?: NodeShapeReference;
   /** The node type's own custom shapes, which `shape` may name. */
   customShapes?: CustomShapes;
+  /** The contents of the files that `customShapes` names, by asset id. */
+  shapeSvgs?: ShapeSvgs;
   label?: React.ReactNode;
   size?: EntityIconSize;
 };
@@ -56,41 +61,23 @@ const edgeIconStyle = (
   '--icon-tone-secondary': resolveProtocolColor(color),
 });
 
-type NodeIconProps = {
-  color?: ColorReference;
-  shape?: NodeShapeReference;
-  customShapes?: CustomShapes;
-  size: EntityIconSize;
-};
-
-const NodeIcon = ({ color, shape, customShapes, size }: NodeIconProps) => {
-  const shapeSvgs = useStoredShapeSvgs(customShapes);
-  return (
-    <Node
-      presentational
-      label=""
-      color={isNodeColorSequence(color) ? color : undefined}
-      shape={resolveNodeShapeReference(shape, customShapes, shapeSvgs)}
-      size={nodeSizeMap[size]}
-    />
-  );
-};
-
 const renderIcon = ({
   entity,
   color,
   shape,
   customShapes,
+  shapeSvgs = NO_SVGS,
   size = 'default',
 }: EntityIconProps) => {
   switch (entity) {
     case 'node':
       return (
-        <NodeIcon
-          color={color}
-          shape={shape}
-          customShapes={customShapes}
-          size={size}
+        <Node
+          presentational
+          label=""
+          color={isNodeColorSequence(color) ? color : undefined}
+          shape={resolveNodeShapeReference(shape, customShapes, shapeSvgs)}
+          size={nodeSizeMap[size]}
         />
       );
     case 'edge':
