@@ -11,6 +11,11 @@ import {
   type SectionIssue,
   sectionShapeIssues,
 } from '../sections/validation.ts';
+import {
+  counterpartOf,
+  isContainer,
+  issuesOfRepaired,
+} from './hiddenIssues.ts';
 
 type Path = SectionIssue['path'];
 
@@ -28,10 +33,8 @@ const issuesOf = (id: ProtocolSectionId, document: SectionDoc) =>
  * - A fault that was reported before in the same place is not added.
  * - Nor is one that moved with its value: to another place in a list, or to
  *   the language that its own language became.
- * - The check of a whole section does not run while a part of it is
- *   malformed. When a write repairs that part, a fault that is reported for
- *   the first time in a value that the write did not change is therefore
- *   taken to be an earlier one.
+ * - Nor is one that the stored section already had, but that the check could
+ *   not report until the write repaired another part (`issuesOfRepaired`).
  */
 export function addedIssues(
   id: ProtocolSectionId,
@@ -42,35 +45,75 @@ export function addedIssues(
   const issues = issuesOf(id, after);
   if (before === undefined || issues.length === 0) return issues;
   const earlier = issuesOf(id, before);
-  const without = (
-    remaining: readonly SectionIssue[],
-    isSame: (was: SectionIssue, is: SectionIssue) => boolean,
-  ) =>
-    remaining.filter((issue) => {
-      const found = earlier.findIndex((was) => isSame(was, issue));
-      if (found === -1) return true;
-      earlier.splice(found, 1);
-      return false;
-    });
-  const unchanged = (was: Path, is: Path) =>
-    isEqual(valueAtPath(before, was), valueAtPath(after, is));
-
   const elsewhere = without(
     issues,
-    (was, is) => was.message === is.message && isEqual(was.path, is.path),
+    earlier,
+    (is, was) => was.message === is.message && isEqual(was.path, is.path),
   );
   const added = without(
-    elsewhere,
-    (was, is) =>
-      was.message === is.message &&
-      was.objectId === is.objectId &&
-      isMovedPath(was.path, is.path, locales) &&
-      unchanged(was.path, is.path),
+    elsewhere.remaining,
+    elsewhere.unmatched,
+    (is, was) =>
+      isSameFault(was, is, locales) &&
+      isEqual(valueAtPath(before, was.path), valueAtPath(after, is.path)),
   );
-  return earlier.length === 0
-    ? added
-    : added.filter(({ path }) => !unchanged(path, path));
+  if (added.remaining.length === 0 || added.unmatched.length === 0) {
+    return added.remaining;
+  }
+
+  const repaired = issuesOfRepaired(before, after, (document) =>
+    issuesOf(id, document),
+  );
+  const revealed = without(
+    repaired.issues,
+    earlier,
+    (is, was) =>
+      isSameFault(was, is, locales) &&
+      isEqual(
+        valueAtPath(before, was.path),
+        valueAtPath(repaired.document, is.path),
+      ),
+  ).remaining;
+  return without(added.remaining, revealed, (is, was) => {
+    if (!isSameFault(was, is, locales)) return false;
+    const value = valueAtPath(after, is.path);
+    const stored = counterpartOf(after, is.path, before);
+    if (!stored.isWhole) return false;
+    if (value === undefined) {
+      return valueAtPath(before, stored.path) === undefined;
+    }
+    // The parts of an object may have been repaired, so its message decides.
+    return (
+      isContainer(value) ||
+      isEqual(valueAtPath(repaired.document, was.path), value)
+    );
+  }).remaining;
 }
+
+/** `issues` without one for each of `others` that is the same. */
+const without = (
+  issues: readonly SectionIssue[],
+  others: readonly SectionIssue[],
+  isSame: (issue: SectionIssue, other: SectionIssue) => boolean,
+) => {
+  const unmatched = [...others];
+  const remaining = issues.filter((issue) => {
+    const found = unmatched.findIndex((other) => isSame(issue, other));
+    if (found === -1) return true;
+    unmatched.splice(found, 1);
+    return false;
+  });
+  return { remaining, unmatched };
+};
+
+const isSameFault = (
+  was: SectionIssue,
+  is: SectionIssue,
+  locales: ReadonlySet<string>,
+) =>
+  was.message === is.message &&
+  was.objectId === is.objectId &&
+  isMovedPath(was.path, is.path, locales);
 
 const isMovedPath = (
   was: Path,

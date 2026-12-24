@@ -571,6 +571,150 @@ describe('planOperation', () => {
       expect(replacedBy(from, form.id, repaired).status).toBe('ok');
     });
 
+    describe('when the write repairs one fault and causes another', () => {
+      const [first, second, ...rest] = fields;
+      if (first === undefined || second === undefined) {
+        throw new Error('Too few fields');
+      }
+      const listOf = (...list: readonly unknown[]) => ({
+        form: { ...form.form, fields: list },
+      });
+      const badHint = { ...first, hint: 5 };
+      const repeat = { ...second, id: testId('repeat') };
+
+      it.each([
+        [
+          'replaces a malformed field with a repeat',
+          listOf(badHint, second, ...rest),
+          listOf(repeat, second, ...rest),
+        ],
+        [
+          'makes the malformed field itself a repeat',
+          listOf(badHint, second, ...rest),
+          listOf({ ...first, variable: second.variable }, second, ...rest),
+        ],
+        [
+          'gives a malformed attribute the attribute of another field',
+          listOf({ ...first, variable: 5 }, second, ...rest),
+          listOf({ ...first, variable: second.variable }, second, ...rest),
+        ],
+        [
+          'appends a repeat',
+          listOf(badHint, second, ...rest),
+          listOf(first, second, ...rest, repeat),
+        ],
+      ])('refuses a write that %s', (_, stored, written) => {
+        expect(
+          replacedBy(malformed(form.id, stored), form.id, written),
+        ).toMatchObject({
+          status: 'invalidShape',
+          sectionId: FORM,
+          issues: [
+            { path: ['form', 'fields', expect.any(Number), 'variable'] },
+          ],
+        });
+      });
+
+      it.each([
+        [
+          'removes the malformed field',
+          listOf(badHint, second, repeat),
+          listOf(second, repeat),
+        ],
+        [
+          'corrects the wording of a field that takes part in the repeat',
+          listOf({ ...second, prompt: 5 }, repeat),
+          listOf(second, repeat),
+        ],
+        [
+          'gives a malformed attribute an attribute of its own',
+          listOf({ ...first, variable: 5 }, second, repeat),
+          listOf(first, second, repeat),
+        ],
+      ])(
+        'takes a write that %s and leaves an earlier repeat',
+        (_, stored, written) => {
+          expect(
+            replacedBy(malformed(form.id, stored), form.id, written).status,
+          ).toBe('ok');
+        },
+      );
+    });
+
+    describe('when the malformed part is an attribute of the codebook', () => {
+      const EGO = sectionId({ kind: 'codebookEgo' });
+      const age = {
+        name: 'age_of_ego',
+        type: 'number',
+        component: 'Number',
+        validation: { minValue: 1, maxValue: 5 },
+      };
+      const attributes = (...list: readonly unknown[]) => ({
+        variables: Object.fromEntries(
+          list.map((each, index) => [testId(`attribute ${index}`), each]),
+        ),
+      });
+      const planEgo = (stored: SectionDoc, written: SectionDoc) => {
+        const from = {
+          ...context(),
+          documents: { ...documents, [EGO]: stored },
+        };
+        const current = assembledCurrentProtocol(from.documents);
+        return planOperation(
+          from,
+          {
+            type: 'replaceProtocol',
+            base: '1',
+            protocol: {
+              ...current,
+              codebook: Object.assign({}, current.codebook, { ego: written }),
+            },
+          },
+          '1',
+        );
+      };
+      const inverted = { ...age, validation: { minValue: 9, maxValue: 5 } };
+      const named = (name: unknown) => ({ ...age, name });
+
+      it('starts from attributes that are well formed', () => {
+        expect(sectionShapeIssues(EGO, attributes(age))).toEqual([]);
+      });
+
+      it.each([
+        [
+          'limits that contradict each other',
+          attributes({ ...age, validation: { minValue: 'x', maxValue: 5 } }),
+          attributes(inverted),
+        ],
+        [
+          'a name that another attribute has',
+          attributes(named(5), age),
+          attributes(age, age),
+        ],
+      ])('refuses a repair that brings in %s', (_, stored, written) => {
+        expect(planEgo(stored, written)).toMatchObject({
+          status: 'invalidShape',
+          sectionId: EGO,
+        });
+      });
+
+      it.each([
+        [
+          'limits that contradict each other',
+          attributes(named(5), inverted),
+          attributes(named('other'), inverted),
+        ],
+        [
+          'a name that two attributes have',
+          attributes(named(5), age, age),
+          attributes(named('other'), age, age),
+        ],
+      ])('takes a repair that reveals %s', (_, stored, written) => {
+        expect(sectionShapeIssues(EGO, written)).not.toEqual([]);
+        expect(planEgo(stored, written).status).toBe('ok');
+      });
+    });
+
     it('refuses another fault, and reports that one only', () => {
       const from = malformed(form.id, { form: badFields(0) });
       expect(replacedBy(from, form.id, { form: badFields(0, 1) })).toEqual({
