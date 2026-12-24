@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import type { Ref } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -20,6 +20,7 @@ import {
 } from './codebookSections';
 import { DetailList, DetailRow } from './DetailList';
 import { edgeTypeConnectionsInWords } from './edgeTypeConnections';
+import SectionDeleteButton from './SectionDeleteButton';
 import {
   rowControlId,
   sectionControlId,
@@ -123,14 +124,14 @@ const messages = defineMessages({
     defaultMessage:
       'To delete this type, first remove it from the stages that use it.',
     description:
-      'Shown in place of the delete button of a node type or an edge type on the Codebook page of Architect while stages use it. Read by the researcher who designs the protocol.',
+      'Tooltip of the unavailable delete button of a node type or an edge type on the Codebook page of Architect, while only stages use it. Read by the researcher who designs the protocol.',
   },
   removeFromPlaces: {
     id: 'architect.codebook.section.removeFromPlaces',
     defaultMessage:
-      'To delete this type, first remove it from the stages and other places that use it.',
+      'To delete this type, first remove it from everything that uses it.',
     description:
-      'Shown in place of the delete button of a node type on the Codebook page of Architect while something uses it that is not a stage, such as the allowed connections of an edge type. Read by the researcher who designs the protocol.',
+      'Tooltip of the unavailable delete button of a node type on the Codebook page of Architect, while something uses it that is not a stage, such as the allowed connections of an edge type. Read by the researcher who designs the protocol.',
   },
 });
 
@@ -238,7 +239,6 @@ const TypeSectionRows = ({
         }),
   ];
 
-  const deletable = !isEgo && !section.inUse && !readOnly;
   const use = describeUse(stageCount, usage.length > 0);
 
   return (
@@ -282,52 +282,42 @@ const TypeSectionRows = ({
             >
               {intl.formatMessage(messages.addAttribute)}
             </Button>
+            {!isEgo && (
+              <SectionDeleteButton
+                label={intl.formatMessage(deletionMessages.deleteType)}
+                blockedReason={
+                  section.inUse
+                    ? intl.formatMessage(
+                        stageCount === usage.length
+                          ? messages.removeFromStages
+                          : messages.removeFromPlaces,
+                      )
+                    : undefined
+                }
+                disabled={readOnly}
+                onDelete={onDeleteType}
+              />
+            )}
           </>
         }
       >
-        {(layouts.length > 0 || !isEgo) && (
-          <>
-            {layouts.length > 0 && (
-              <DetailList className="w-full">
-                <DetailRow
-                  tone="default"
-                  label={intl.formatMessage(messages.layouts)}
-                >
-                  <ul className="flex flex-wrap gap-x-4 gap-y-1">
-                    {layouts.map(({ id, name }) => (
-                      <li key={id} className="max-w-full wrap-anywhere">
-                        <SectionLink
-                          sectionKey={layoutSectionKey(id)}
-                          onGoToSection={onGoToSection}
-                        >
-                          {name}
-                        </SectionLink>
-                      </li>
-                    ))}
-                  </ul>
-                </DetailRow>
-              </DetailList>
-            )}
-            {!isEgo && section.inUse && (
-              <Paragraph margin="none" className="text-sm">
-                {intl.formatMessage(
-                  stageCount === usage.length
-                    ? messages.removeFromStages
-                    : messages.removeFromPlaces,
-                )}
-              </Paragraph>
-            )}
-            {deletable && (
-              <Button
-                size="sm"
-                color="destructive"
-                icon={<Trash2 aria-hidden />}
-                onClick={onDeleteType}
-              >
-                {intl.formatMessage(deletionMessages.deleteType)}
-              </Button>
-            )}
-          </>
+        {layouts.length > 0 && (
+          <DetailList className="w-full">
+            <DetailRow label={intl.formatMessage(messages.layouts)}>
+              <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                {layouts.map(({ id, name }) => (
+                  <li key={id} className="max-w-full wrap-anywhere">
+                    <SectionLink
+                      sectionKey={layoutSectionKey(id)}
+                      onGoToSection={onGoToSection}
+                    >
+                      {name}
+                    </SectionLink>
+                  </li>
+                ))}
+              </ul>
+            </DetailRow>
+          </DetailList>
         )}
       </SectionHeader>
       {expanded && (

@@ -52,8 +52,11 @@ describe('Codebook while another tab owns the protocol', () => {
     expect(
       screen.getByRole('textbox', { name: 'Attribute name' }),
     ).toHaveAttribute('readonly');
+    for (const button of screen.getAllByRole('button', { name: /^Delete/ })) {
+      expect(button).toBeDisabled();
+    }
     expect(
-      screen.queryByRole('button', { name: /^Delete/ }),
+      screen.queryByRole('button', { name: 'Delete attribute' }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });

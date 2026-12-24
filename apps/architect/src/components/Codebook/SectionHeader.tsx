@@ -52,6 +52,9 @@ const SectionHeader = ({
   children,
 }: SectionHeaderProps) => {
   const controlId = sectionControlId(section.key);
+  // Mixed with the surface, because the rows pass under the name line.
+  const highlight =
+    highlighted && 'bg-[color-mix(in_oklab,var(--warning)_35%,var(--surface))]';
   const hasDetails = Boolean(children);
 
   // How tall the name line is, for the rows that are scrolled clear of it.
@@ -72,7 +75,7 @@ const SectionHeader = ({
 
   const name = (
     <>
-      <SectionIcon section={section} onColor />
+      <SectionIcon section={section} />
       <span dir="auto" className="text-match-parent min-w-0 wrap-anywhere">
         {section.name}
       </span>
@@ -95,11 +98,9 @@ const SectionHeader = ({
             noContainer
             spacing="none"
             shadow="none"
-            series="accent"
             className={cx(
-              // The focus color is too close to this surface.
-              'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-none px-4 py-2.5 [--focus-color:currentColor]',
-              highlighted && 'inset-ring-warning inset-ring-4',
+              'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-none px-4 py-2.5',
+              highlight,
             )}
           >
             <Heading
@@ -132,7 +133,7 @@ const SectionHeader = ({
                 </button>
               )}
             </Heading>
-            <p className="min-w-0 flex-[1_1_16rem] text-sm">
+            <p className="min-w-0 flex-[1_1_16rem] text-sm text-current/70">
               {summary.map((phrase) => (
                 <Fragment key={phrase}>
                   <bdi>{phrase}</bdi>
@@ -160,8 +161,12 @@ const SectionHeader = ({
               noContainer
               spacing="none"
               shadow="none"
-              series="accent"
-              className="flex flex-col items-start gap-3 rounded-none px-4 pt-1 pb-4 [--focus-color:currentColor]"
+              className={cx(
+                'flex flex-col items-start gap-3 rounded-none px-4 pt-1 pb-4',
+                // The link color is too light for small text on this surface.
+                '[--link-underline-active:100%_3px] [--link-underline-rest:100%_1px] [--link:currentColor]',
+                highlight,
+              )}
             >
               {children}
             </Surface>

@@ -493,7 +493,7 @@
   },
   "architect.codebook.layouts.inUse": {
     "defaultMessage": "To delete this layout, first remove it from the stages that use it.",
-    "description": "Note on the entry for a layout on the Codebook page of Architect, shown instead of a delete button when a stage uses the layout or a rule on a stage names it. Those stages are the ones that create or show the layout, and the ones with rules that name it. Read by the researcher who designs the protocol."
+    "description": "Tooltip of the unavailable delete button of a layout on the Codebook page of Architect, when a stage uses the layout or a rule on a stage names it. Those stages are the ones that create or show the layout, and the ones with rules that name it. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.namedByRules": {
     "defaultMessage": "Stages with rules that name it",
@@ -556,12 +556,12 @@
     "description": "Says what the section “Ego” on the Codebook page of Architect is about: the participant, who is the person being interviewed. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
   },
   "architect.codebook.section.removeFromPlaces": {
-    "defaultMessage": "To delete this type, first remove it from the stages and other places that use it.",
-    "description": "Shown in place of the delete button of a node type on the Codebook page of Architect while something uses it that is not a stage, such as the allowed connections of an edge type. Read by the researcher who designs the protocol."
+    "defaultMessage": "To delete this type, first remove it from everything that uses it.",
+    "description": "Tooltip of the unavailable delete button of a node type on the Codebook page of Architect, while something uses it that is not a stage, such as the allowed connections of an edge type. Read by the researcher who designs the protocol."
   },
   "architect.codebook.section.removeFromStages": {
     "defaultMessage": "To delete this type, first remove it from the stages that use it.",
-    "description": "Shown in place of the delete button of a node type or an edge type on the Codebook page of Architect while stages use it. Read by the researcher who designs the protocol."
+    "description": "Tooltip of the unavailable delete button of a node type or an edge type on the Codebook page of Architect, while only stages use it. Read by the researcher who designs the protocol."
   },
   "architect.codebook.section.usedInCodebook": {
     "defaultMessage": "used in the codebook only",

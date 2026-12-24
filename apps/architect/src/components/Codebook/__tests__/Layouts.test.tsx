@@ -142,10 +142,12 @@ describe('the layouts on the Codebook page', () => {
       'people_and_venues',
     ]) {
       expect(
-        within(sectionNamed(name)).queryByRole('button', {
+        within(sectionNamed(name)).getByRole('button', {
           name: 'Delete layout',
         }),
-      ).not.toBeInTheDocument();
+      ).toHaveAccessibleDescription(
+        'To delete this layout, first remove it from the stages that use it.',
+      );
     }
     const unused = sectionNamed('manualLayout');
     expect(within(unused).getByText('not used')).toBeInTheDocument();
@@ -223,8 +225,8 @@ describe('the layouts on the Codebook page', () => {
     ).toEqual(['Sociogram']);
     expect(within(named).queryByText('not used')).not.toBeInTheDocument();
     expect(
-      within(named).queryByRole('button', { name: 'Delete layout' }),
-    ).not.toBeInTheDocument();
+      within(named).getByRole('button', { name: 'Delete layout' }),
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('refuses to delete a layout that a stage uses, whatever the page shows', async () => {

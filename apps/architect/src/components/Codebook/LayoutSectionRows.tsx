@@ -1,4 +1,3 @@
-import { Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import {
@@ -6,9 +5,7 @@ import {
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Button } from '@codaco/fresco-ui/Button';
 import { TableBody } from '@codaco/fresco-ui/Table';
-import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import {
   type LayoutSection,
@@ -16,6 +13,7 @@ import {
   typeSectionKey,
 } from './codebookSections';
 import { DetailList, DetailRow } from './DetailList';
+import SectionDeleteButton from './SectionDeleteButton';
 import { sectionControlId, sectionElementId } from './sectionElements';
 import SectionHeader from './SectionHeader';
 import {
@@ -69,7 +67,7 @@ const messages = defineMessages({
     defaultMessage:
       'To delete this layout, first remove it from the stages that use it.',
     description:
-      'Note on the entry for a layout on the Codebook page of Architect, shown instead of a delete button when a stage uses the layout or a rule on a stage names it. Those stages are the ones that create or show the layout, and the ones with rules that name it. Read by the researcher who designs the protocol.',
+      'Tooltip of the unavailable delete button of a layout on the Codebook page of Architect, when a stage uses the layout or a rule on a stage names it. Those stages are the ones that create or show the layout, and the ones with rules that name it. Read by the researcher who designs the protocol.',
   },
 });
 
@@ -175,24 +173,17 @@ const LayoutSectionRows = ({
             <bdi>{use}</bdi>
           )
         }
-      >
-        {section.inUse ? (
-          <Paragraph margin="none" className="text-sm">
-            {intl.formatMessage(messages.inUse)}
-          </Paragraph>
-        ) : (
-          !readOnly && (
-            <Button
-              size="sm"
-              color="destructive"
-              icon={<Trash2 aria-hidden />}
-              onClick={onDelete}
-            >
-              {intl.formatMessage(deletionMessages.deleteLayout)}
-            </Button>
-          )
-        )}
-      </SectionHeader>
+        actions={
+          <SectionDeleteButton
+            label={intl.formatMessage(deletionMessages.deleteLayout)}
+            blockedReason={
+              section.inUse ? intl.formatMessage(messages.inUse) : undefined
+            }
+            disabled={readOnly}
+            onDelete={onDelete}
+          />
+        }
+      />
     </TableBody>
   );
 };

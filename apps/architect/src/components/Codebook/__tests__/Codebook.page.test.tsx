@@ -226,7 +226,9 @@ describe('the table', () => {
 
     expect(spare.getByText('not used')).toBeInTheDocument();
     expect(spare.queryByRole('button', { name: /used/ })).toBeNull();
-    expect(spare.getByRole('button', { name: 'Delete type' })).toBeEnabled();
+    const deleteType = spare.getByRole('button', { name: 'Delete type' });
+    expect(deleteType).toBeEnabled();
+    expect(deleteType).not.toHaveAttribute('aria-disabled');
   });
 
   it('shows the whole of a name that is cut short', async () => {
@@ -245,24 +247,48 @@ describe('the table', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('contactFreq');
   });
 
-  it('says what to remove first in place of a delete button that could not be used', async () => {
+  it('says what to remove first on a delete button that is not available', async () => {
     const { user } = renderCodebook();
+    const deleteButton = (section: string) =>
+      within(sectionNamed(section)).getByRole('button', {
+        name: 'Delete type',
+      });
 
     // Used in stages and in the allowed connections of an edge type.
-    const person = within(sectionNamed('person'));
+    const person = deleteButton('person');
+    const reason =
+      'To delete this type, first remove it from everything that uses it.';
+    expect(person).toHaveAttribute('aria-disabled', 'true');
+    expect(person).toHaveAccessibleDescription(reason);
+    expect(deleteButton('family member')).toHaveAccessibleDescription(
+      'To delete this type, first remove it from the stages that use it.',
+    );
     expect(
-      person.queryByRole('button', { name: 'Delete type' }),
+      within(sectionNamed('Ego')).queryByRole('button', { name: /^Delete/ }),
     ).not.toBeInTheDocument();
-    expect(
-      person.getByText(
-        'To delete this type, first remove it from the stages and other places that use it.',
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(sectionNamed('family member')).getByText(
-        'To delete this type, first remove it from the stages that use it.',
-      ),
-    ).toBeInTheDocument();
+
+    await user.hover(person);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(reason);
+    await user.unhover(person);
+    await waitFor(() =>
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
+    );
+
+    // From the keyboard: the button before it, and then on.
+    within(sectionNamed('person'))
+      .getByRole('button', { name: 'Add attribute' })
+      .focus();
+    await user.tab();
+    expect(person).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(reason);
+
+    await user.keyboard('{Enter}');
+    await user.click(person);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('says what to remove first in place of the delete button of an attribute that is in use', async () => {
+    const { user } = renderCodebook();
 
     await user.click(
       screen.getByRole('button', { name: 'Edit attribute contactFreq' }),

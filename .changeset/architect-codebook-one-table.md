@@ -8,4 +8,4 @@ You now edit an attribute in its own row. Clicking a row opens its name, type, o
 
 Dynamic attributes, including the label of each node type, are now rows of the table like other attributes. An unused dynamic attribute counts as unused on the page and in the warning in the navigation bar.
 
-When something is in use, the page now says what to remove before it can be deleted, instead of showing a delete button that cannot be used. Network files are no longer listed on the Codebook page. They are on the Resources page, where you can preview and download them.
+When something is in use, the page now says what to remove before it can be deleted. For a node type, an edge type or a layout, hold the pointer over its delete button. Network files are no longer listed on the Codebook page. They are on the Resources page, where you can preview and download them.

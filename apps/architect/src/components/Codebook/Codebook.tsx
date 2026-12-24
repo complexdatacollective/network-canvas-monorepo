@@ -546,7 +546,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                     // The box above each heading is the page's background,
                     // so that rows which have scrolled past the headings are
                     // not seen around the navigation bar.
-                    className="bg-surface-1 text-surface-1-contrast font-heading before:bg-surface-1 sticky top-(--architect-nav-height) z-3 w-auto px-4 text-lg font-bold whitespace-normal before:absolute before:inset-x-0 before:bottom-full before:h-(--architect-nav-height)"
+                    className="bg-surface-accent text-surface-accent-contrast font-heading before:bg-background sticky top-(--architect-nav-height) z-3 w-auto px-4 text-lg font-bold whitespace-normal before:absolute before:inset-x-0 before:bottom-full before:h-(--architect-nav-height)"
                   >
                     {intl.formatMessage(COLUMN_HEADINGS[column])}
                   </TableHead>
