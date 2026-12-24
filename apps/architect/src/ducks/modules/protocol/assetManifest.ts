@@ -7,6 +7,7 @@ import { omit } from 'es-toolkit/compat';
 import { v4 as uuid } from 'uuid';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
+import type { LocalizedText } from '@codaco/protocol-builder/protocolFile/importFailureText';
 import type { ExtractedAsset } from '@codaco/protocol-validation';
 import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
 import {
@@ -16,7 +17,6 @@ import {
 import type { RootState } from '~/ducks/modules/root';
 import { getArchitectIntl } from '~/i18n/imperative';
 import { deleteStoredAsset, saveAssetWithFallback } from '~/utils/assetUtils';
-import type { LocalizedText } from '~/utils/protocolImportErrors';
 import {
   refusedCommitDescriptor,
   assetImportSurface,

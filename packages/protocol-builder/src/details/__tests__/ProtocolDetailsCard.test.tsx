@@ -1,45 +1,18 @@
-import { configureStore, type Middleware } from '@reduxjs/toolkit';
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { type HTMLAttributes, type ReactNode, useLayoutEffect } from 'react';
-import { Provider } from 'react-redux';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { type ReactNode, useLayoutEffect } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { PROTOCOL_NAME_MAX_LENGTH } from '~/config';
-import createTimelineReducer from '~/ducks/middleware/timeline';
-import activeProtocolReducer, {
-  setActiveProtocol,
-  updateProtocolDescription,
-  updateProtocolName,
-} from '~/ducks/modules/activeProtocol';
+
+import type { EditorAccess, EditOutcome } from '../../host/editorHost.ts';
+import { useEditorReadOnly } from '../../host/EditorHostProvider.tsx';
+import { PROTOCOL_NAME_MAX_LENGTH } from '../../protocolFile/protocolName.ts';
 import {
-  ProtocolReadOnlyContext,
-  useProtocolReadOnly,
-} from '~/hooks/useProtocolReadOnly';
-
-import ProtocolInfoCard from '../ProtocolInfoCard';
-
-vi.mock('@codaco/art', () => ({
-  Pattern: () => <div data-testid="protocol-pattern" />,
-}));
-
-type MockMotionProps = HTMLAttributes<HTMLDivElement> & {
-  animate?: unknown;
-  initial?: unknown;
-  transition?: unknown;
-  children?: ReactNode;
-};
-
-vi.mock('motion/react', () => ({
-  motion: {
-    div: ({
-      animate: _animate,
-      initial: _initial,
-      transition: _transition,
-      ...props
-    }: MockMotionProps) => <div {...props} />,
-  },
-}));
+  createMemoryEditorHost,
+  type MemoryEditorHost,
+} from '../../testing/memoryEditorHost.tsx';
+import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
+import ProtocolDetailsCard from '../ProtocolDetailsCard.tsx';
 
 vi.mock('@codaco/fresco-ui/reducedMotion', () => ({
   usePrefersReducedMotion: () => true,
@@ -55,36 +28,31 @@ const protocol: CurrentProtocol = {
   assetManifest: {},
 };
 
-const createTestStore = () =>
-  configureStore({
-    reducer: {
-      activeProtocol: createTimelineReducer(activeProtocolReducer),
-    },
-    middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware({ serializableCheck: false }),
-  });
-
-const renderCard = (initialName?: string, readOnly = false) => {
-  const store = createTestStore();
-  store.dispatch(
-    setActiveProtocol(
-      initialName === undefined ? protocol : { ...protocol, name: initialName },
-    ),
-  );
-
-  render(
-    <ProtocolReadOnlyContext value={readOnly}>
-      <Provider store={store}>
-        <ProtocolInfoCard />
-      </Provider>
-    </ProtocolReadOnlyContext>,
-  );
-
-  return store;
+const READ_ONLY: EditorAccess = {
+  state: 'readOnly',
+  reason: { kind: 'ownOtherTab' },
 };
 
+const renderCard = (initialName?: string, access?: EditorAccess) =>
+  renderWithEditorHost(<ProtocolDetailsCard background={null} />, {
+    protocol:
+      initialName === undefined ? protocol : { ...protocol, name: initialName },
+    access,
+  }).host;
+
+const saved = (host: MemoryEditorHost) => host.protocol.getSnapshot().protocol;
+
+/** A change that the card did not make, such as an undo. */
+const changeElsewhere = (
+  host: MemoryEditorHost,
+  details: Readonly<{ name?: string; description?: string }>,
+) =>
+  act(async () => {
+    await host.edit({ type: 'setDetails', ...details });
+  });
+
 const nameControl = () =>
-  screen.getByRole('textbox', { name: 'Protocol name' }) as HTMLTextAreaElement;
+  screen.getByRole('textbox', { name: 'Protocol name' });
 
 const allowanceElement = () => {
   const describedBy = nameControl().getAttribute('aria-describedby');
@@ -114,16 +82,12 @@ const TOO_LONG_MESSAGE = `Protocol names are limited to ${PROTOCOL_NAME_MAX_LENG
 // must not be penalised by.
 const FAMILY = '🧑‍🤝‍🧑';
 
-describe('ProtocolInfoCard', () => {
-  beforeEach(() => {
-    window.history.replaceState({}, '', '/protocol');
-  });
-
+describe('ProtocolDetailsCard', () => {
   it('normalizes newlines and commits the protocol name on Enter or blur', () => {
-    const store = renderCard();
+    const host = renderCard();
     const name = screen.getByRole('textbox', {
       name: 'Protocol name',
-    }) as HTMLTextAreaElement;
+    });
 
     fireEvent.change(name, { target: { value: '  Renamed\nprotocol  ' } });
     expect(name).toHaveValue('  Renamed protocol  ');
@@ -132,20 +96,18 @@ describe('ProtocolInfoCard', () => {
     fireEvent.keyDown(name, { key: 'Enter', code: 'Enter' });
 
     expect(document.activeElement).not.toBe(name);
-    expect(store.getState().activeProtocol.present?.name).toBe(
-      'Renamed protocol',
-    );
+    expect(saved(host).name).toBe('Renamed protocol');
 
     fireEvent.change(name, { target: { value: '  Blur commit  ' } });
     fireEvent.blur(name);
 
-    expect(store.getState().activeProtocol.present?.name).toBe('Blur commit');
+    expect(saved(host).name).toBe('Blur commit');
   });
 
   // Schema 9 refuses them in a protocol's name. They are invisible, so they
   // are removed as they arrive rather than explained.
   it('removes characters that XML cannot store as the name is typed or pasted', () => {
-    const store = renderCard();
+    const host = renderCard();
     const name = screen.getByRole('textbox', { name: 'Protocol name' });
     const bell = String.fromCharCode(0x7);
     const nonCharacter = String.fromCharCode(0xffff);
@@ -156,26 +118,22 @@ describe('ProtocolInfoCard', () => {
     expect(name).toHaveValue('Friendship study');
 
     fireEvent.blur(name);
-    expect(store.getState().activeProtocol.present?.name).toBe(
-      'Friendship study',
-    );
+    expect(saved(host).name).toBe('Friendship study');
   });
 
   it('keeps the stored name when an edit contained only those characters', () => {
-    const store = renderCard();
+    const host = renderCard();
     const name = screen.getByRole('textbox', { name: 'Protocol name' });
 
     fireEvent.change(name, { target: { value: String.fromCharCode(0x7) } });
     fireEvent.blur(name);
 
     expect(name).toHaveValue('Original protocol');
-    expect(store.getState().activeProtocol.present?.name).toBe(
-      'Original protocol',
-    );
+    expect(saved(host).name).toBe('Original protocol');
   });
 
   it('rolls a blank protocol name back to the stored value', () => {
-    const store = renderCard();
+    const host = renderCard();
     const name = screen.getByRole('textbox', {
       name: 'Protocol name',
     });
@@ -184,9 +142,7 @@ describe('ProtocolInfoCard', () => {
     fireEvent.blur(name);
 
     expect(name).toHaveValue('Original protocol');
-    expect(store.getState().activeProtocol.present?.name).toBe(
-      'Original protocol',
-    );
+    expect(saved(host).name).toBe('Original protocol');
   });
 
   // A whitespace-only edit trims back to the value already stored, so neither
@@ -198,9 +154,9 @@ describe('ProtocolInfoCard', () => {
   it('resyncs the control when a whitespace-only edit trims back to the stored name', () => {
     // 64 graphemes sits exactly on a heading size step, so one phantom space
     // left in the value would move the heading a whole size (see the
-    // ProtocolInfoCard story).
+    // ProtocolDetailsCard story).
     const name = 'A'.repeat(64);
-    const store = renderCard(name);
+    const host = renderCard(name);
 
     fireEvent.change(nameControl(), { target: { value: `${name} ` } });
     fireEvent.blur(nameControl());
@@ -209,57 +165,37 @@ describe('ProtocolInfoCard', () => {
     expect(allowanceText()).toBe(
       `${PROTOCOL_NAME_MAX_LENGTH - 64} of ${PROTOCOL_NAME_MAX_LENGTH} characters remaining`,
     );
-    expect(store.getState().activeProtocol.present?.name).toBe(name);
+    expect(saved(host).name).toBe(name);
   });
 
   // Pinned because nothing pinned it: this guard lives in the same JSX block
   // #1397 rewrote wholesale, so a textual merge that took either side intact
   // would have dropped it in silence. The timeline's own structural no-op guard
   // (#1396) means the lost history point would not have shown up in state
-  // either — only a dispatch-level assertion catches it, so that is what this
+  // either — only an assertion on what the host was given catches it, so that is what this
   // makes. Clicking into the name to read it, or tabbing past it, is not an
   // edit and must not be dispatched as one.
-  it('does not dispatch a rename when the field is entered and left unchanged', () => {
-    const dispatched: string[] = [];
-    const record: Middleware = () => (next) => (action) => {
-      dispatched.push((action as { type: string }).type);
-      return next(action);
-    };
-
-    const store = configureStore({
-      reducer: {
-        activeProtocol: createTimelineReducer(activeProtocolReducer),
-      },
-      middleware: (getDefaultMiddleware) =>
-        getDefaultMiddleware({ serializableCheck: false }).concat(record),
-    });
-    store.dispatch(setActiveProtocol(protocol));
-
-    render(
-      <Provider store={store}>
-        <ProtocolInfoCard />
-      </Provider>,
-    );
-
+  it('does not send a rename when the field is entered and left unchanged', () => {
+    const host = renderCard();
     const name = nameControl();
     name.focus();
     fireEvent.blur(name);
 
-    expect(dispatched).not.toContain(updateProtocolName.type);
+    expect(host.operations).toEqual([]);
 
     // The positive control: an edit that IS one still commits, so the guard
     // cannot pass by refusing everything.
     fireEvent.change(name, { target: { value: 'Actually renamed' } });
     fireEvent.blur(name);
 
-    expect(dispatched).toContain(updateProtocolName.type);
-    expect(store.getState().activeProtocol.present?.name).toBe(
-      'Actually renamed',
-    );
+    expect(host.operations).toEqual([
+      { type: 'setDetails', name: 'Actually renamed' },
+    ]);
+    expect(saved(host).name).toBe('Actually renamed');
   });
 
-  it('commits the description on blur and synchronizes real external changes', () => {
-    const store = renderCard();
+  it('commits the description on blur and synchronizes real external changes', async () => {
+    const host = renderCard();
     const description = screen.getByRole('textbox', {
       name: 'Protocol description',
     });
@@ -268,22 +204,14 @@ describe('ProtocolInfoCard', () => {
       target: { value: 'A description still being edited' },
     });
 
-    act(() => {
-      store.dispatch(updateProtocolName({ name: 'External name update' }));
-    });
+    await changeElsewhere(host, { name: 'External name update' });
 
     expect(description).toHaveValue('A description still being edited');
 
     fireEvent.blur(description);
-    expect(store.getState().activeProtocol.present?.description).toBe(
-      'A description still being edited',
-    );
+    expect(saved(host).description).toBe('A description still being edited');
 
-    act(() => {
-      store.dispatch(
-        updateProtocolDescription({ description: 'External description' }),
-      );
-    });
+    await changeElsewhere(host, { description: 'External description' });
 
     expect(description).toHaveValue('External description');
   });
@@ -303,7 +231,7 @@ describe('ProtocolInfoCard', () => {
 
   describe('the protocol name length limit', () => {
     it('refuses an edit that pushes the name past the limit and announces why', () => {
-      const store = renderCard('Short name');
+      const host = renderCard('Short name');
 
       fireEvent.change(nameControl(), {
         target: { value: 'A'.repeat(PROTOCOL_NAME_MAX_LENGTH) },
@@ -320,9 +248,7 @@ describe('ProtocolInfoCard', () => {
       expect(screen.getByRole('status')).toHaveTextContent(TOO_LONG_MESSAGE);
 
       fireEvent.blur(nameControl());
-      expect(store.getState().activeProtocol.present?.name).toBe(
-        'A'.repeat(PROTOCOL_NAME_MAX_LENGTH),
-      );
+      expect(saved(host).name).toBe('A'.repeat(PROTOCOL_NAME_MAX_LENGTH));
     });
 
     it('refuses an over-limit paste without silently truncating it', () => {
@@ -401,7 +327,7 @@ describe('ProtocolInfoCard', () => {
     // the survival rule was written for, reached by the other door. A genuine
     // rename that also carries whitespace is what walks through it.
     it('keeps a refusal on screen when blur commits a genuine rename', () => {
-      const store = renderCard('Wave 2 pilot');
+      const host = renderCard('Wave 2 pilot');
 
       // Accepted, a real rename, and carrying whitespace for blur to trim — so
       // the dispatch guard fires rather than declining.
@@ -413,9 +339,7 @@ describe('ProtocolInfoCard', () => {
       fireEvent.blur(nameControl());
 
       // The rename commits...
-      expect(store.getState().activeProtocol.present?.name).toBe(
-        'Wave 3 pilot',
-      );
+      expect(saved(host).name).toBe('Wave 3 pilot');
       expect(nameControl()).toHaveValue('Wave 3 pilot');
       // ...and the researcher can still see that their paste was dropped.
       expect(allowanceElement()).toHaveTextContent(TOO_LONG_MESSAGE);
@@ -432,15 +356,13 @@ describe('ProtocolInfoCard', () => {
     // value outright, so the refusal stops describing anything on screen and
     // has to go — which is why the fix is a provenance test and not the
     // deletion of the effect's `setNotice(null)`.
-    it('clears a refusal when an external rename replaces the value it was refused against', () => {
-      const store = renderCard('Wave 2 pilot');
+    it('clears a refusal when an external rename replaces the value it was refused against', async () => {
+      const host = renderCard('Wave 2 pilot');
 
       fireEvent.change(nameControl(), { target: { value: 'B'.repeat(300) } });
       expect(allowanceElement()).toHaveTextContent(TOO_LONG_MESSAGE);
 
-      act(() => {
-        store.dispatch(updateProtocolName({ name: 'Renamed elsewhere' }));
-      });
+      await changeElsewhere(host, { name: 'Renamed elsewhere' });
 
       expect(nameControl()).toHaveValue('Renamed elsewhere');
       expect(allowanceElement()).not.toHaveTextContent(TOO_LONG_MESSAGE);
@@ -454,30 +376,24 @@ describe('ProtocolInfoCard', () => {
     // somewhere else entirely. Same string, different provenance — the refusal
     // must clear, because the second arrival is an external rename like any
     // other.
-    it('clears a refusal when an external rename carries the name the researcher last committed', () => {
-      const store = renderCard('Wave 2 pilot');
+    it('clears a refusal when an external rename carries the name the researcher last committed', async () => {
+      const host = renderCard('Wave 2 pilot');
 
       // A self-initiated commit: 'Wave 3 pilot' is now the string the component
       // has recognised as its own — once.
       fireEvent.change(nameControl(), { target: { value: 'Wave 3 pilot' } });
       fireEvent.blur(nameControl());
-      expect(store.getState().activeProtocol.present?.name).toBe(
-        'Wave 3 pilot',
-      );
+      expect(saved(host).name).toBe('Wave 3 pilot');
 
       // Something else moves the name away...
-      act(() => {
-        store.dispatch(updateProtocolName({ name: 'Wave 4 pilot' }));
-      });
+      await changeElsewhere(host, { name: 'Wave 4 pilot' });
 
       fireEvent.change(nameControl(), { target: { value: 'B'.repeat(300) } });
       expect(allowanceElement()).toHaveTextContent(TOO_LONG_MESSAGE);
 
       // ...and then brings that exact string back. The researcher did not
       // commit this one.
-      act(() => {
-        store.dispatch(updateProtocolName({ name: 'Wave 3 pilot' }));
-      });
+      await changeElsewhere(host, { name: 'Wave 3 pilot' });
 
       expect(nameControl()).toHaveValue('Wave 3 pilot');
       expect(allowanceElement()).not.toHaveTextContent(TOO_LONG_MESSAGE);
@@ -487,7 +403,7 @@ describe('ProtocolInfoCard', () => {
 
     it('keeps a legacy over-limit name editable downward', () => {
       const legacy = 'م'.repeat(342);
-      const store = renderCard(legacy);
+      const host = renderCard(legacy);
 
       // Adding to it is refused...
       fireEvent.change(nameControl(), { target: { value: `${legacy}م` } });
@@ -506,11 +422,11 @@ describe('ProtocolInfoCard', () => {
 
       fireEvent.change(nameControl(), { target: { value: 'Renamed' } });
       fireEvent.blur(nameControl());
-      expect(store.getState().activeProtocol.present?.name).toBe('Renamed');
+      expect(saved(host).name).toBe('Renamed');
     });
 
     it('counts an emoji sequence as one character, so an emoji name reaches the full limit', () => {
-      const store = renderCard('Short name');
+      const host = renderCard('Short name');
       const emojiName = FAMILY.repeat(PROTOCOL_NAME_MAX_LENGTH);
       expect(emojiName.length).toBe(PROTOCOL_NAME_MAX_LENGTH * 8);
 
@@ -525,7 +441,7 @@ describe('ProtocolInfoCard', () => {
       expect(nameControl()).toHaveValue(emojiName);
 
       fireEvent.blur(nameControl());
-      expect(store.getState().activeProtocol.present?.name).toBe(emojiName);
+      expect(saved(host).name).toBe(emojiName);
     });
   });
 
@@ -590,12 +506,10 @@ describe('ProtocolInfoCard', () => {
       );
     });
 
-    it('does not announce a rename that the researcher did not type', () => {
-      const store = renderCard('Short name');
+    it('does not announce a rename that the researcher did not type', async () => {
+      const host = renderCard('Short name');
 
-      act(() => {
-        store.dispatch(updateProtocolName({ name: 'A'.repeat(99) }));
-      });
+      await changeElsewhere(host, { name: 'A'.repeat(99) });
 
       expect(nameControl()).toHaveValue('A'.repeat(99));
       expectStatusSilent();
@@ -692,15 +606,102 @@ describe('ProtocolInfoCard', () => {
   });
 });
 
-describe('ProtocolInfoCard while another tab owns the protocol', () => {
-  beforeEach(() => {
-    window.history.replaceState({}, '', '/protocol');
+describe('ProtocolDetailsCard when saving takes time or fails', () => {
+  const descriptionControl = () =>
+    screen.getByRole('textbox', { name: 'Protocol description' });
+
+  const renderWithEdit = (
+    edit: (memory: MemoryEditorHost) => MemoryEditorHost['edit'],
+  ) => {
+    const memory = createMemoryEditorHost({ protocol });
+    const host = { ...memory, edit: edit(memory) };
+    renderWithEditorHost(<ProtocolDetailsCard background={null} />, { host });
+    return host;
+  };
+
+  const FAILED: EditOutcome = { status: 'failed', retryable: true };
+  const NOT_SAVED =
+    'Nothing was saved, because something went wrong. Try again.';
+
+  it('keeps a name that was not saved, says so, and saves it at the next attempt', async () => {
+    let online = false;
+    const host = renderWithEdit(
+      (memory) => (operation) =>
+        online ? memory.edit(operation) : Promise.resolve(FAILED),
+    );
+
+    fireEvent.change(nameControl(), { target: { value: 'New name' } });
+    fireEvent.blur(nameControl());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_SAVED);
+    expect(nameControl()).toHaveValue('New name');
+    expect(saved(host).name).toBe('Original protocol');
+
+    online = true;
+    fireEvent.change(nameControl(), { target: { value: 'Newer name' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.blur(nameControl());
+    expect(saved(host).name).toBe('Newer name');
   });
 
+  it('keeps a description that was not saved, says so, and saves it at the next attempt', async () => {
+    let online = false;
+    const host = renderWithEdit(
+      (memory) => (operation) =>
+        online ? memory.edit(operation) : Promise.resolve(FAILED),
+    );
+
+    fireEvent.change(descriptionControl(), { target: { value: 'New text' } });
+    fireEvent.blur(descriptionControl());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_SAVED);
+    expect(descriptionControl()).toHaveValue('New text');
+
+    online = true;
+    fireEvent.change(descriptionControl(), { target: { value: 'Newer text' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.blur(descriptionControl());
+    expect(saved(host).description).toBe('Newer text');
+  });
+
+  it('keeps what is typed while an earlier change is being saved', async () => {
+    const waiting: (() => Promise<EditOutcome>)[] = [];
+    const host = renderWithEdit(
+      (memory) => (operation) =>
+        new Promise((resolve) => {
+          waiting.push(async () => {
+            const outcome = await memory.edit(operation);
+            resolve(outcome);
+            return outcome;
+          });
+        }),
+    );
+
+    fireEvent.change(nameControl(), { target: { value: 'First name' } });
+    fireEvent.blur(nameControl());
+    fireEvent.change(descriptionControl(), { target: { value: 'First' } });
+    fireEvent.blur(descriptionControl());
+    fireEvent.change(nameControl(), { target: { value: 'Second name' } });
+    fireEvent.change(descriptionControl(), { target: { value: 'Second' } });
+
+    await act(async () => {
+      for (const save of waiting) await save();
+    });
+
+    expect(saved(host)).toMatchObject({
+      name: 'First name',
+      description: 'First',
+    });
+    expect(nameControl()).toHaveValue('Second name');
+    expect(descriptionControl()).toHaveValue('Second');
+  });
+});
+
+describe('ProtocolDetailsCard while another tab owns the protocol', () => {
   // `disabled` rather than `readOnly`: a disabled textarea takes no focus, so
   // there is no blur to commit and no caret to type into.
   it('disables the name and description', () => {
-    renderCard(undefined, true);
+    renderCard(undefined, READ_ONLY);
 
     expect(nameControl()).toBeDisabled();
     expect(
@@ -709,7 +710,7 @@ describe('ProtocolInfoCard while another tab owns the protocol', () => {
   });
 
   it('keeps the codebook links', () => {
-    renderCard(undefined, true);
+    renderCard(undefined, READ_ONLY);
 
     expect(screen.getAllByRole('link', { name: /types?$/ })).toHaveLength(2);
   });
@@ -729,7 +730,7 @@ describe('ProtocolInfoCard while another tab owns the protocol', () => {
     // attribute is committed and before the card's passive effects discard
     // the drafts.
     const BlurWhenDisabled = () => {
-      const readOnly = useProtocolReadOnly();
+      const readOnly = useEditorReadOnly();
       useLayoutEffect(() => {
         if (readOnly) {
           for (const control of [nameControl(), descriptionControl()]) {
@@ -746,22 +747,36 @@ describe('ProtocolInfoCard while another tab owns the protocol', () => {
       screen.getByRole('textbox', { name: 'Protocol description' });
 
     const renderDemotable = (children?: ReactNode) => {
-      const store = createTestStore();
-      store.dispatch(setActiveProtocol(protocol));
-
-      const tree = (readOnly: boolean) => (
-        <ProtocolReadOnlyContext value={readOnly}>
-          <Provider store={store}>
-            <ProtocolInfoCard />
-            {children}
-          </Provider>
-        </ProtocolReadOnlyContext>
+      const memory = createMemoryEditorHost({ protocol });
+      const listeners = new Set<() => void>();
+      let snapshot = memory.protocol.getSnapshot();
+      const host: MemoryEditorHost = {
+        ...memory,
+        protocol: {
+          subscribe: (listener) => {
+            listeners.add(listener);
+            return () => {
+              listeners.delete(listener);
+            };
+          },
+          getSnapshot: () => snapshot,
+        },
+      };
+      renderWithEditorHost(
+        <>
+          <ProtocolDetailsCard background={null} />
+          {children}
+        </>,
+        { host },
       );
-      const view = render(tree(false));
 
       return {
-        store,
-        setReadOnly: (readOnly: boolean) => view.rerender(tree(readOnly)),
+        operations: memory.operations,
+        setAccess: (access: EditorAccess) =>
+          act(() => {
+            snapshot = { ...snapshot, access };
+            for (const listener of listeners) listener();
+          }),
       };
     };
 
@@ -773,37 +788,33 @@ describe('ProtocolInfoCard while another tab owns the protocol', () => {
     };
 
     it('shows the saved metadata while read-only and again once editing returns', () => {
-      const { store, setReadOnly } = renderDemotable();
+      const { operations, setAccess } = renderDemotable();
       type();
       expect(nameControl()).toHaveValue('Draft name');
 
-      setReadOnly(true);
+      setAccess(READ_ONLY);
       expect(nameControl()).toHaveValue('Original protocol');
       expect(descriptionControl()).toHaveValue('Original description');
 
-      // The reloaded protocol carries the same metadata, so nothing about the
-      // store changes on reclaim.
-      setReadOnly(false);
+      // The reloaded protocol carries the same metadata, so only the access
+      // changes on reclaim.
+      setAccess({ state: 'editing' });
       expect(nameControl()).toBeEnabled();
       expect(nameControl()).toHaveValue('Original protocol');
       expect(descriptionControl()).toHaveValue('Original description');
 
       fireEvent.blur(nameControl());
       fireEvent.blur(descriptionControl());
-      const { present } = store.getState().activeProtocol;
-      expect(present?.name).toBe('Original protocol');
-      expect(present?.description).toBe('Original description');
+      expect(operations).toEqual([]);
     });
 
     it('does not commit a draft when the control blurs as it is disabled', () => {
-      const { store, setReadOnly } = renderDemotable(<BlurWhenDisabled />);
+      const { operations, setAccess } = renderDemotable(<BlurWhenDisabled />);
       type();
 
-      setReadOnly(true);
+      setAccess(READ_ONLY);
 
-      const { present } = store.getState().activeProtocol;
-      expect(present?.name).toBe('Original protocol');
-      expect(present?.description).toBe('Original description');
+      expect(operations).toEqual([]);
     });
   });
 });

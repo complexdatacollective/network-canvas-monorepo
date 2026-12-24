@@ -1,17 +1,8 @@
-import {
-  type IntlShape,
-  createAppIntl,
-  defineMessages,
-} from '@codaco/app-i18n/messages';
-
-const defaultIntl = createAppIntl({ locale: 'en' });
 import { Globe } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
-import { Link } from 'wouter';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
-import { Pattern } from '@codaco/art';
+import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import { AppErrorMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import TextAreaField from '@codaco/fresco-ui/form/fields/TextArea';
 import { springs } from '@codaco/fresco-ui/motion';
@@ -19,31 +10,32 @@ import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { ProtocolCard } from '@codaco/fresco-ui/ProtocolCard';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
+
+import type { EditOutcome } from '../host/editorHost.ts';
+import {
+  useEditorHost,
+  useEditorProtocol,
+  useEditorReadOnly,
+} from '../host/EditorHostProvider.tsx';
+import { describeEditFailure } from '../languages/describeEditFailure.ts';
+import countGraphemes from '../protocolFile/countGraphemes.ts';
 import {
   PROTOCOL_NAME_MAX_LENGTH,
-  PROTOCOL_NAME_TOO_LONG_MESSAGE,
-} from '~/config';
-import { useAppDispatch } from '~/ducks/hooks';
-import {
-  updateProtocolDescription,
-  updateProtocolName,
-} from '~/ducks/modules/activeProtocol';
-import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
-import { useRunOnce } from '~/hooks/useRunOnce';
-import { getProtocol, getProtocolName } from '~/selectors/protocol';
-import countGraphemes from '~/utils/countGraphemes';
-import { cx } from '~/utils/cva';
+  protocolNameMessages,
+} from '../protocolFile/protocolName.ts';
+
 const utilityMessages = defineMessages({
   ofCharactersRemaining: {
-    id: 'architect.utility.protocolInfoCard.ofCharactersRemaining',
+    id: 'protocolBuilder.detailsCard.ofCharactersRemaining',
     defaultMessage:
       '{remaining, number} of {maximum, number} characters remaining',
     description:
       'Counter below the protocol name field on the Stages page showing how many more characters can be typed. remaining is the number of characters still allowed; maximum is the longest allowed name.',
   },
   overTheCharacterLimit: {
-    id: 'architect.utility.protocolInfoCard.overTheCharacterLimit',
+    id: 'protocolBuilder.detailsCard.overTheCharacterLimit',
     defaultMessage:
       '{over, plural, one {# character over the {maximum, number} character limit} other {# characters over the {maximum, number} character limit}}',
     description:
@@ -52,37 +44,37 @@ const utilityMessages = defineMessages({
 });
 const messages = defineMessages({
   stages: {
-    id: 'architect.protocolInfoCard.stages',
+    id: 'protocolBuilder.detailsCard.stages',
     defaultMessage: '{count, plural, one {# stage} other {# stages}}',
     description: 'Number of stages in the open protocol.',
   },
   requiresInternet: {
-    id: 'architect.protocolInfoCard.requiresInternet',
+    id: 'protocolBuilder.detailsCard.requiresInternet',
     defaultMessage: 'Requires Internet',
     description:
       'Warning badge on the protocol card of the Stages page, shown when the protocol contains a Geospatial stage, which displays an online map, so the interview cannot be run offline.',
   },
   enterProtocolName: {
-    id: 'architect.protocolInfoCard.enterProtocolName',
+    id: 'protocolBuilder.detailsCard.enterProtocolName',
     defaultMessage: 'Enter protocol name...',
     description:
       'Placeholder inside the empty protocol name field on the protocol card of the Stages page.',
   },
   enterADescriptionForYourProtocol: {
-    id: 'architect.protocolInfoCard.enterADescriptionForYourProtocol',
+    id: 'protocolBuilder.detailsCard.enterADescriptionForYourProtocol',
     defaultMessage: 'Enter a description for your protocol...',
     description:
       'Placeholder inside the empty protocol description field on the protocol card of the Stages page.',
   },
   node: {
-    id: 'architect.protocolInfoCard.node',
+    id: 'protocolBuilder.detailsCard.node',
     defaultMessage:
       '{nodeTypeCount, plural, one {# node type} other {# node types}}',
     description:
       'Count of node types in the codebook, shown on the protocol card of the Stages page. nodeTypeCount is the number of node types.',
   },
   edge: {
-    id: 'architect.protocolInfoCard.edge',
+    id: 'protocolBuilder.detailsCard.edge',
     defaultMessage:
       '{edgeTypeCount, plural, one {# edge type} other {# edge types}}',
     description:
@@ -163,10 +155,7 @@ const announceThresholdFor = (remaining: number) =>
  */
 type NameNotice = { graphemes: number; isRefusal: boolean };
 
-const describeAllowance = (
-  graphemes: number,
-  intl: IntlShape = defaultIntl,
-) => {
+const describeAllowance = (graphemes: number, intl: IntlShape) => {
   const remaining = PROTOCOL_NAME_MAX_LENGTH - graphemes;
   if (remaining >= 0) {
     return intl.formatMessage(utilityMessages.ofCharactersRemaining, {
@@ -181,27 +170,83 @@ const describeAllowance = (
   });
 };
 
-const ProtocolInfoCard = () => {
-  const intl = useAppIntl();
-  const dispatch = useAppDispatch();
-  const readOnly = useProtocolReadOnly();
-  const name = useSelector(getProtocolName);
-  const protocol = useSelector(getProtocol);
-  const description = protocol?.description ?? '';
-  const shouldReduceMotion = usePrefersReducedMotion();
-  const isFirstMount = useRunOnce('protocol-summary-entrance');
-  const animate = !shouldReduceMotion && isFirstMount;
+/** Boxed, because plain destructive text has too little contrast here. */
+const errorClass =
+  'bg-destructive text-destructive-contrast w-fit rounded-sm px-2 py-0.5';
 
-  const stageCount = protocol?.stages?.length ?? 0;
-  const nodeTypeCount = Object.keys(protocol?.codebook?.node ?? {}).length;
-  const edgeTypeCount = Object.keys(protocol?.codebook?.edge ?? {}).length;
+/** What was typed stays in the field when it is not saved. */
+const reportFailure = async (
+  saving: Promise<EditOutcome>,
+  setFailure: (failure: string) => void,
+) => {
+  const failure = describeEditFailure(await saving);
+  if (failure !== null) setFailure(failure);
+};
+
+const EditFailure = ({ error }: { error: string | null }) =>
+  error === null ? null : (
+    <p role="alert" className={cx(errorClass, 'text-sm')}>
+      <AppErrorMessage error={error} />
+    </p>
+  );
+
+const CodebookLink = ({ children }: { children: ReactNode }) => {
+  const { links } = useEditorHost();
+  return (
+    <NativeLink
+      render={({ className, children: label }) => (
+        <links.Link place={{ page: 'codebook' }} className={className}>
+          {label}
+        </links.Link>
+      )}
+    >
+      {children}
+    </NativeLink>
+  );
+};
+
+const wholeProtocol = <T,>(protocol: T): T => protocol;
+
+type ProtocolDetailsCardProps = Readonly<{
+  /** Artwork behind the card's upper part. */
+  background: ReactNode;
+  /** Whether the card grows into place, when motion is not reduced. */
+  animateEntrance?: boolean;
+}>;
+
+/**
+ * The name and description of the open protocol, which can be edited in place,
+ * and what the protocol contains. Each is saved when its field loses focus.
+ */
+export default function ProtocolDetailsCard({
+  background,
+  animateEntrance = false,
+}: ProtocolDetailsCardProps) {
+  const intl = useAppIntl();
+  const { edit } = useEditorHost();
+  const readOnly = useEditorReadOnly();
+  const protocol = useEditorProtocol(wholeProtocol);
+  const { name } = protocol;
+  const description = protocol.description ?? '';
+  const shouldReduceMotion = usePrefersReducedMotion();
+  const animate = !shouldReduceMotion && animateEntrance;
+
+  const [nameFailure, setNameFailure] = useState<string | null>(null);
+  const [descriptionFailure, setDescriptionFailure] = useState<string | null>(
+    null,
+  );
+
+  const stageCount = protocol.stages.length;
+  const nodeTypeCount = Object.keys(protocol.codebook.node ?? {}).length;
+  const edgeTypeCount = Object.keys(protocol.codebook.edge ?? {}).length;
 
   // A Geospatial stage renders an online map, so a protocol containing one
   // can't be administered offline. Mirrors interviewer's DeckCard pill.
-  const requiresInternet =
-    protocol?.stages?.some((stage) => stage.type === 'Geospatial') ?? false;
+  const requiresInternet = protocol.stages.some(
+    (stage) => stage.type === 'Geospatial',
+  );
 
-  const [localName, setLocalName] = useState(name ?? '');
+  const [localName, setLocalName] = useState(name);
   const nameGraphemes = countGraphemes(localName);
   const allowanceId = useId();
 
@@ -210,14 +255,14 @@ const ProtocolInfoCard = () => {
     notice === null
       ? null
       : notice.isRefusal
-        ? intl.formatMessage(PROTOCOL_NAME_TOO_LONG_MESSAGE, {
+        ? intl.formatMessage(protocolNameMessages.tooLong, {
             max: PROTOCOL_NAME_MAX_LENGTH,
           })
         : describeAllowance(notice.graphemes, intl);
   const [lastAnnouncedThreshold, setLastAnnouncedThreshold] = useState<
     number | null
   >(() =>
-    announceThresholdFor(PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name ?? '')),
+    announceThresholdFor(PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name)),
   );
 
   /**
@@ -258,15 +303,6 @@ const ProtocolInfoCard = () => {
   const [adoptedName, setAdoptedName] = useState(name);
   if (name !== adoptedName) {
     setAdoptedName(name);
-    setLocalName(name ?? '');
-    // An external rename (undo, autosave round-trip, another surface) is not
-    // the researcher typing, so it must not speak — but it does re-baseline
-    // which threshold the next keystroke would be crossing.
-    setLastAnnouncedThreshold(
-      announceThresholdFor(
-        PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name ?? ''),
-      ),
-    );
 
     const wasSelfCommitted = selfCommittedName === name;
     setSelfCommittedName(null);
@@ -282,8 +318,20 @@ const ProtocolInfoCard = () => {
     // can bring control back here to overrule it. Clearing regardless would
     // therefore delete a refusal precisely when blur commits a real rename:
     // the case that rule exists for, reached through the other door.
+    //
+    // The rest of the adoption is for an external rename only, too. The field
+    // took this component's own rename when it was committed, and where a save
+    // takes time it may contain newer typing by the time the rename arrives.
     if (!wasSelfCommitted) {
+      setLocalName(name);
+      // An external rename (undo, another surface) is not the researcher
+      // typing, so it must not speak — but it does re-baseline which
+      // threshold the next keystroke would be crossing.
+      setLastAnnouncedThreshold(
+        announceThresholdFor(PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name)),
+      );
       setNotice(null);
+      setNameFailure(null);
     }
   }
 
@@ -293,6 +341,7 @@ const ProtocolInfoCard = () => {
     // pasted, rather than refused.
     const next = stripXmlIllegalCharacters(raw.replace(/\n/g, ' '));
     const nextCount = countGraphemes(next);
+    setNameFailure(null);
 
     // Refuse only edits that push the count FURTHER past the limit. A name that
     // arrived over it (imported, or authored before this cap existed) stays
@@ -389,6 +438,7 @@ const ProtocolInfoCard = () => {
     if (description !== lastSyncedDescription.current) {
       lastSyncedDescription.current = description;
       setLocalDescription(description);
+      setDescriptionFailure(null);
     }
   }, [description]);
 
@@ -411,26 +461,18 @@ const ProtocolInfoCard = () => {
   ) {
     setDraftResetInputs({ readOnly, name, description });
     if (readOnly) {
-      setLocalName(name ?? '');
+      setLocalName(name);
       setLocalDescription(description);
       setNotice(null);
       setLastAnnouncedThreshold(
-        announceThresholdFor(
-          PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name ?? ''),
-        ),
+        announceThresholdFor(PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name)),
       );
     }
   }
 
   return (
     <ProtocolCard
-      background={
-        <Pattern
-          aria-hidden
-          seed={name ?? 'Network Canvas Protocol'}
-          className="absolute inset-0 size-full"
-        />
-      }
+      background={background}
       gradientClassName="from-rich-black/25 via-platinum/50 to-platinum via-20% to-45%"
       initial={animate ? { scale: 0, opacity: 0 } : false}
       animate={{ scale: 1, opacity: 1 }}
@@ -506,8 +548,8 @@ const ProtocolInfoCard = () => {
               }
               const trimmed = localName.trim();
               if (!trimmed) {
-                setLocalName(name ?? '');
-                resyncNameChannels(name ?? '');
+                setLocalName(name);
+                resyncNameChannels(name);
                 return;
               }
               // Resync unconditionally, before the dispatch guard. A
@@ -538,7 +580,10 @@ const ProtocolInfoCard = () => {
                 // whose adoption must not read this rename as somebody else's
                 // and clear the refusal the resync above just kept.
                 setSelfCommittedName(trimmed);
-                dispatch(updateProtocolName({ name: trimmed }));
+                void reportFailure(
+                  edit({ type: 'setDetails', name: trimmed }),
+                  setNameFailure,
+                );
               }
             }}
             placeholder={intl.formatMessage(messages.enterProtocolName)}
@@ -571,9 +616,7 @@ const ProtocolInfoCard = () => {
             id={allowanceId}
             className={cx(
               'font-monospace text-xs tracking-wide uppercase',
-              notice?.isRefusal
-                ? 'bg-destructive text-destructive-contrast w-fit rounded-sm px-2 py-0.5'
-                : 'text-navy-taupe/70',
+              notice?.isRefusal ? errorClass : 'text-navy-taupe/70',
               !notice &&
                 PROTOCOL_NAME_MAX_LENGTH - nameGraphemes >
                   ALLOWANCE_VISIBLE_FROM &&
@@ -586,6 +629,7 @@ const ProtocolInfoCard = () => {
           <output aria-live="polite" className="sr-only">
             {noticeText ?? ''}
           </output>
+          <EditFailure error={nameFailure} />
         </div>
 
         <TextAreaField
@@ -596,17 +640,25 @@ const ProtocolInfoCard = () => {
           )}
           disabled={readOnly}
           value={localDescription}
-          onChange={(value) => setLocalDescription(value ?? '')}
+          onChange={(value) => {
+            setLocalDescription(value ?? '');
+            setDescriptionFailure(null);
+          }}
           onBlur={() => {
-            if (!readOnly && localDescription !== description) {
-              dispatch(
-                updateProtocolDescription({
-                  description: localDescription,
-                }),
-              );
-            }
+            if (readOnly) return;
+            const next = stripXmlIllegalCharacters(localDescription);
+            setLocalDescription(next);
+            if (next === description) return;
+            // Known here already, so its arrival does not replace anything
+            // typed while it was being saved.
+            lastSyncedDescription.current = next;
+            void reportFailure(
+              edit({ type: 'setDetails', description: next }),
+              setDescriptionFailure,
+            );
           }}
         />
+        <EditFailure error={descriptionFailure} />
 
         <div className="text-navy-taupe/70 font-monospace flex flex-wrap items-center gap-2 text-xs tracking-wide uppercase">
           <span>
@@ -615,23 +667,21 @@ const ProtocolInfoCard = () => {
           {/* Decorative statistic separator. */}
           {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx */}
           <span aria-hidden>/</span>
-          <NativeLink render={<Link href="/protocol/codebook" />}>
+          <CodebookLink>
             {intl.formatMessage(messages.node, {
               nodeTypeCount: nodeTypeCount,
             })}
-          </NativeLink>
+          </CodebookLink>
           {/* Decorative statistic separator. */}
           {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx */}
           <span aria-hidden>/</span>
-          <NativeLink render={<Link href="/protocol/codebook" />}>
+          <CodebookLink>
             {intl.formatMessage(messages.edge, {
               edgeTypeCount: edgeTypeCount,
             })}
-          </NativeLink>
+          </CodebookLink>
         </div>
       </div>
     </ProtocolCard>
   );
-};
-
-export default ProtocolInfoCard;
+}

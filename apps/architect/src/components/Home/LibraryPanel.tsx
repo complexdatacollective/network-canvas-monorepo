@@ -54,6 +54,10 @@ import {
 } from '@codaco/fresco-ui/Tooltip';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import {
+  DownloadRefusedError,
+  UnresolvedAssetsError,
+} from '@codaco/protocol-builder-core/download/bundleProtocol';
 import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
 import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
@@ -71,13 +75,11 @@ import type { BundledTemplate } from '~/templates';
 import { sampleProtocol } from '~/templates/sample-protocol';
 import { clearAllStorage, type StoredProtocolRow } from '~/utils/assetDB';
 import { getProtocolAssetCount } from '~/utils/assetUtils';
+import { beginExport } from '~/utils/criticalOperation';
 import {
   downloadLegacyProtocolAsNetcanvas,
   downloadProtocolAsNetcanvas,
-  DownloadRefusedError,
-  UnresolvedAssetsError,
-} from '~/utils/bundleProtocol';
-import { beginExport } from '~/utils/criticalOperation';
+} from '~/utils/downloadNetcanvas';
 import {
   getBundledLegacyArchitect,
   LEGACY_ARCHITECT_MAJOR,

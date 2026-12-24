@@ -13,12 +13,12 @@ import {
   AppIntlOverlay,
   type AppMessageOverride,
 } from '@codaco/app-i18n/react';
+
+import NewProtocolDialog from '../NewProtocolDialog.tsx';
 import {
   PROTOCOL_NAME_MAX_LENGTH,
-  PROTOCOL_NAME_TOO_LONG_MESSAGE as protocolNameTooLongDescriptor,
-} from '~/config';
-
-import NewProtocolDialog from '../NewProtocolDialog';
+  protocolNameMessages,
+} from '../protocolName.ts';
 
 // 1 grapheme, 8 UTF-16 code units. fresco-ui's built-in `maxLength` validator
 // measures `value.length`, so a cap wired to it would reject 13 of these while
@@ -27,9 +27,16 @@ import NewProtocolDialog from '../NewProtocolDialog';
 const FAMILY = '🧑‍🤝‍🧑';
 
 const renderDialog = () => {
-  const onSubmit = vi.fn();
-  render(<NewProtocolDialog open onOpenChange={vi.fn()} onSubmit={onSubmit} />);
-  return onSubmit;
+  const onCreate = vi.fn();
+  render(
+    <NewProtocolDialog
+      open
+      onOpenChange={vi.fn()}
+      chooseLanguages={false}
+      onCreate={onCreate}
+    />,
+  );
+  return onCreate;
 };
 
 const nameInput = () =>
@@ -56,7 +63,7 @@ describe('NewProtocolDialog', () => {
   });
 
   it('blocks creation of an over-limit name and explains why', async () => {
-    const onSubmit = renderDialog();
+    const onCreate = renderDialog();
 
     fireEvent.change(nameInput(), {
       target: { value: 'A'.repeat(PROTOCOL_NAME_MAX_LENGTH + 1) },
@@ -69,7 +76,7 @@ describe('NewProtocolDialog', () => {
     await waitFor(() =>
       expect(nameInput()).toHaveAttribute('aria-invalid', 'true'),
     );
-    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onCreate).not.toHaveBeenCalled();
   });
 
   it('leaves an over-limit paste intact instead of truncating it', async () => {
@@ -88,7 +95,7 @@ describe('NewProtocolDialog', () => {
   });
 
   it('accepts a name at the limit', async () => {
-    const onSubmit = renderDialog();
+    const onCreate = renderDialog();
 
     fireEvent.change(nameInput(), {
       target: { value: 'A'.repeat(PROTOCOL_NAME_MAX_LENGTH) },
@@ -96,14 +103,14 @@ describe('NewProtocolDialog', () => {
     submit();
 
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith({
+      expect(onCreate).toHaveBeenCalledWith({
         name: 'A'.repeat(PROTOCOL_NAME_MAX_LENGTH),
       }),
     );
   });
 
   it('counts emoji the way the editor does, so a name it accepts can be created', async () => {
-    const onSubmit = renderDialog();
+    const onCreate = renderDialog();
     const atLimit = FAMILY.repeat(PROTOCOL_NAME_MAX_LENGTH);
     // 800 UTF-16 code units for 100 user-perceived characters. A cap wired to
     // fresco-ui's built-in `maxLength` would refuse this at the 13th emoji.
@@ -113,7 +120,7 @@ describe('NewProtocolDialog', () => {
     submit();
 
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith({ name: atLimit }),
+      expect(onCreate).toHaveBeenCalledWith({ name: atLimit }),
     );
     expect(
       screen.queryByText(PROTOCOL_NAME_TOO_LONG_MESSAGE),
@@ -128,23 +135,23 @@ describe('NewProtocolDialog', () => {
     expect(
       await screen.findByText(PROTOCOL_NAME_TOO_LONG_MESSAGE),
     ).toBeInTheDocument();
-    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onCreate).toHaveBeenCalledTimes(1);
   });
 
   it('still requires a name', async () => {
-    const onSubmit = renderDialog();
+    const onCreate = renderDialog();
     submit();
 
     expect(
       await screen.findByText('Protocol name is required'),
     ).toBeInTheDocument();
-    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onCreate).not.toHaveBeenCalled();
   });
 
   // Schema 9 refuses them in a protocol's name. They are invisible, so they
   // are removed rather than explained.
   it('creates the protocol without the characters that XML cannot store', async () => {
-    const onSubmit = renderDialog();
+    const onCreate = renderDialog();
     const bell = String.fromCharCode(0x7);
 
     fireEvent.change(nameInput(), {
@@ -153,12 +160,12 @@ describe('NewProtocolDialog', () => {
     submit();
 
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith({ name: 'Friendship study' }),
+      expect(onCreate).toHaveBeenCalledWith({ name: 'Friendship study' }),
     );
   });
 
   it('counts a name at the limit without those characters', async () => {
-    const onSubmit = renderDialog();
+    const onCreate = renderDialog();
     const atLimit = 'A'.repeat(PROTOCOL_NAME_MAX_LENGTH);
 
     fireEvent.change(nameInput(), {
@@ -167,7 +174,7 @@ describe('NewProtocolDialog', () => {
     submit();
 
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith({ name: atLimit }),
+      expect(onCreate).toHaveBeenCalledWith({ name: atLimit }),
     );
     expect(
       screen.queryByText(PROTOCOL_NAME_TOO_LONG_MESSAGE),
@@ -175,7 +182,7 @@ describe('NewProtocolDialog', () => {
   });
 
   it('requires a name that contains more than those characters', async () => {
-    const onSubmit = renderDialog();
+    const onCreate = renderDialog();
 
     fireEvent.change(nameInput(), {
       target: { value: String.fromCharCode(0x7, 0x1) },
@@ -185,7 +192,7 @@ describe('NewProtocolDialog', () => {
     expect(
       await screen.findByText('Protocol name is required'),
     ).toBeInTheDocument();
-    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onCreate).not.toHaveBeenCalled();
   });
 
   it('explains an over-limit name in the language shown when it is checked', async () => {
@@ -193,12 +200,17 @@ describe('NewProtocolDialog', () => {
     // follows it rather than the language the dialog was opened in.
     const english: AppMessageOverride = () => undefined;
     const renamed: AppMessageOverride = (message) =>
-      message.id === protocolNameTooLongDescriptor.id
+      message.id === protocolNameMessages.tooLong.id
         ? 'Name too long, in the new language'
         : undefined;
     const dialog = (override: AppMessageOverride) => (
       <AppIntlOverlay override={override}>
-        <NewProtocolDialog open onOpenChange={vi.fn()} onSubmit={vi.fn()} />
+        <NewProtocolDialog
+          open
+          onOpenChange={vi.fn()}
+          chooseLanguages={false}
+          onCreate={vi.fn()}
+        />
       </AppIntlOverlay>
     );
     const { rerender } = render(dialog(english));
@@ -217,16 +229,11 @@ describe('NewProtocolDialog', () => {
 
 describe('NewProtocolDialog protocol languages', () => {
   const renderWithLanguages = () => {
-    const onSubmit = vi.fn();
+    const onCreate = vi.fn();
     render(
-      <NewProtocolDialog
-        open
-        onOpenChange={vi.fn()}
-        chooseLanguages
-        onSubmit={onSubmit}
-      />,
+      <NewProtocolDialog open onOpenChange={vi.fn()} onCreate={onCreate} />,
     );
-    return onSubmit;
+    return onCreate;
   };
 
   const languageList = () =>
@@ -250,7 +257,7 @@ describe('NewProtocolDialog protocol languages', () => {
     );
   };
 
-  it('starts on the language that best matches Architect’s own, and names it', () => {
+  it('starts on the language that best matches the application’s own, and names it', () => {
     renderWithLanguages();
 
     expect(languageList()).toHaveTextContent('English');
@@ -263,22 +270,23 @@ describe('NewProtocolDialog protocol languages', () => {
   });
 
   it('creates a one-language protocol with that language as its default', async () => {
-    const onSubmit = renderWithLanguages();
+    const onCreate = renderWithLanguages();
 
     fireEvent.change(nameInput(), { target: { value: 'Étude' } });
     submit();
 
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith({
+      expect(onCreate).toHaveBeenCalledWith({
         name: 'Étude',
-        localization: { defaultLocale: 'en', locales: ['en'] },
+        locales: ['en'],
+        defaultLocale: 'en',
       }),
     );
   });
 
-  it('asks for the default among several languages, starting on Architect’s own', async () => {
+  it('asks for the default among several languages, starting on the application’s own', async () => {
     const user = userEvent.setup();
-    const onSubmit = renderWithLanguages();
+    const onCreate = renderWithLanguages();
 
     fireEvent.change(nameInput(), { target: { value: 'Étude' } });
     await toggleLanguages(user, ['fr-CA']);
@@ -296,16 +304,17 @@ describe('NewProtocolDialog protocol languages', () => {
     submit();
 
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith({
+      expect(onCreate).toHaveBeenCalledWith({
         name: 'Étude',
-        localization: { defaultLocale: 'fr-CA', locales: ['en', 'fr-CA'] },
+        locales: ['en', 'fr-CA'],
+        defaultLocale: 'fr-CA',
       }),
     );
   });
 
   it('never keeps a default that is no longer one of the chosen languages', async () => {
     const user = userEvent.setup();
-    const onSubmit = renderWithLanguages();
+    const onCreate = renderWithLanguages();
 
     fireEvent.change(nameInput(), { target: { value: 'Étude' } });
     await toggleLanguages(user, ['fr-CA']);
@@ -319,16 +328,17 @@ describe('NewProtocolDialog protocol languages', () => {
     submit();
 
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith({
+      expect(onCreate).toHaveBeenCalledWith({
         name: 'Étude',
-        localization: { defaultLocale: 'en', locales: ['en', 'de'] },
+        locales: ['en', 'de'],
+        defaultLocale: 'en',
       }),
     );
   });
 
-  it('defaults to the first chosen language when Architect’s own is not chosen', async () => {
+  it('defaults to the first chosen language when the application’s own is not chosen', async () => {
     const user = userEvent.setup();
-    const onSubmit = renderWithLanguages();
+    const onCreate = renderWithLanguages();
 
     fireEvent.change(nameInput(), { target: { value: 'Étude' } });
     await toggleLanguages(user, ['en', 'fr', 'de']);
@@ -337,16 +347,17 @@ describe('NewProtocolDialog protocol languages', () => {
     submit();
 
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith({
+      expect(onCreate).toHaveBeenCalledWith({
         name: 'Étude',
-        localization: { defaultLocale: 'fr', locales: ['fr', 'de'] },
+        locales: ['fr', 'de'],
+        defaultLocale: 'fr',
       }),
     );
   });
 
   it('requires at least one language', async () => {
     const user = userEvent.setup();
-    const onSubmit = renderWithLanguages();
+    const onCreate = renderWithLanguages();
 
     fireEvent.change(nameInput(), { target: { value: 'Étude' } });
     await toggleLanguages(user, ['en']);
@@ -355,7 +366,57 @@ describe('NewProtocolDialog protocol languages', () => {
     expect(
       await screen.findByText('Choose at least one language.'),
     ).toBeInTheDocument();
-    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe('NewProtocolDialog while the protocol is created', () => {
+  const create = async (onCreate: () => Promise<void>) => {
+    const onOpenChange = vi.fn();
+    render(
+      <NewProtocolDialog
+        open
+        onOpenChange={onOpenChange}
+        onCreate={onCreate}
+      />,
+    );
+    fireEvent.change(nameInput(), { target: { value: 'Étude' } });
+    submit();
+    return onOpenChange;
+  };
+  const createButton = () =>
+    screen.getByRole('button', { name: 'Create Protocol' });
+
+  it('creates one protocol, however often the button is pressed', async () => {
+    let finish = () => {};
+    const onCreate = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await create(onCreate);
+
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(createButton()).toBeDisabled();
+    expect(createButton()).toHaveAttribute('aria-busy', 'true');
+    submit();
+    finish();
+
+    await waitFor(() => expect(createButton()).toBeEnabled());
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays open with the typed name when the protocol cannot be created', async () => {
+    const onOpenChange = await create(() =>
+      Promise.reject(new Error('offline')),
+    );
+
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.queryByText(/offline/)).not.toBeInTheDocument();
+    expect(nameInput()).toHaveValue('Étude');
+    expect(createButton()).toBeEnabled();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });
 
@@ -366,17 +427,47 @@ describe('NewProtocolDialog protocol languages', () => {
 describe('NewProtocolDialog naming a template', () => {
   const TEMPLATE_NAME = 'Transnational Networks';
 
-  const renderTemplateDialog = () => {
-    const onSubmit = vi.fn();
+  it('waits for the protocol to be created, and stays open when it cannot be', async () => {
+    let fail = () => {};
+    const onCreate = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = () => reject(new Error('offline'));
+        }),
+    );
     render(
       <NewProtocolDialog
         open
         onOpenChange={vi.fn()}
-        onSubmit={onSubmit}
+        chooseLanguages={false}
+        onCreate={onCreate}
         initialName={TEMPLATE_NAME}
       />,
     );
-    return onSubmit;
+    submit();
+    const button = screen.getByRole('button', { name: 'Create Protocol' });
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(button).toBeDisabled();
+
+    fail();
+
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(button).toBeEnabled();
+    expect(nameInput()).toHaveValue(TEMPLATE_NAME);
+  });
+
+  const renderTemplateDialog = () => {
+    const onCreate = vi.fn();
+    render(
+      <NewProtocolDialog
+        open
+        onOpenChange={vi.fn()}
+        chooseLanguages={false}
+        onCreate={onCreate}
+        initialName={TEMPLATE_NAME}
+      />,
+    );
+    return onCreate;
   };
 
   it('opens with the template name selected', async () => {
@@ -389,7 +480,7 @@ describe('NewProtocolDialog naming a template', () => {
 
   it('replaces the name when the researcher clicks into it before typing', async () => {
     const user = userEvent.setup();
-    const onSubmit = renderTemplateDialog();
+    const onCreate = renderTemplateDialog();
     await waitFor(() => expect(nameInput()).toHaveFocus());
 
     await user.pointer({
@@ -401,7 +492,7 @@ describe('NewProtocolDialog naming a template', () => {
     submit();
 
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith({ name: 'My study' }),
+      expect(onCreate).toHaveBeenCalledWith({ name: 'My study' }),
     );
   });
 
@@ -442,6 +533,6 @@ describe('NewProtocolDialog naming a template', () => {
 
 const PROTOCOL_NAME_TOO_LONG_MESSAGE = createAppIntl({
   locale: 'en',
-}).formatMessage(protocolNameTooLongDescriptor, {
+}).formatMessage(protocolNameMessages.tooLong, {
   max: PROTOCOL_NAME_MAX_LENGTH,
 });

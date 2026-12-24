@@ -29,7 +29,7 @@ vi.mock('~/components/AppUpdate/AppUpdatePill', () => ({
   default: () => null,
 }));
 
-vi.mock('~/components/NewProtocolDialog', () => ({
+vi.mock('@codaco/protocol-builder/protocolFile/NewProtocolDialog', () => ({
   default: () => null,
 }));
 

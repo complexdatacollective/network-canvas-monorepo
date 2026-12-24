@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
+import { DownloadRefusedError } from '@codaco/protocol-builder-core/download/bundleProtocol';
 import { findDownloadRefusal } from '@codaco/protocol-builder-core/download/downloadRefusal';
 import { testOptionId } from '@codaco/protocol-builder/testing/testId';
 import {
@@ -24,7 +25,7 @@ import {
   templateTypeId,
   templateVariableId,
 } from '~/templates/__tests__/templateCodebookIds';
-import { bundleProtocol, DownloadRefusedError } from '~/utils/bundleProtocol';
+import { bundleStoredProtocol } from '~/utils/downloadNetcanvas';
 
 import LabelCollisionsAlert from '../LabelCollisionsAlert';
 
@@ -167,7 +168,7 @@ describe('a change of default language that makes two labels read the same', () 
     const protocol = current(store);
 
     expect(findDownloadRefusal(protocol)).toEqual({ kind: 'labelCollisions' });
-    await expect(bundleProtocol(protocol)).rejects.toBeInstanceOf(
+    await expect(bundleStoredProtocol(protocol)).rejects.toBeInstanceOf(
       DownloadRefusedError,
     );
   });
@@ -194,6 +195,8 @@ describe('a change of default language that makes two labels read the same', () 
     expect(getLabelCollisions(store.getState())).toEqual([]);
     expect(screen.queryByText('Some labels are the same')).toBeNull();
     expect(findDownloadRefusal(current(store))).toBeNull();
-    await expect(bundleProtocol(current(store))).resolves.toBeInstanceOf(Blob);
+    await expect(bundleStoredProtocol(current(store))).resolves.toBeInstanceOf(
+      Blob,
+    );
   });
 });

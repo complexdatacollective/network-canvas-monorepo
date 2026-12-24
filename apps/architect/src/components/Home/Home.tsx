@@ -19,13 +19,14 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
 import { useBaseLanguageOffer } from '@codaco/protocol-builder/languages/useBaseLanguageOffer';
+import NewProtocolDialog from '@codaco/protocol-builder/protocolFile/NewProtocolDialog';
 import type {
   CurrentProtocol,
+  LocaleTag,
   ExtractedAsset,
 } from '@codaco/protocol-validation';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import AppUpdatePill from '~/components/AppUpdate/AppUpdatePill';
-import NewProtocolDialog from '~/components/NewProtocolDialog';
 import NavLink from '~/components/ProjectNav/NavLink';
 import NavShell from '~/components/ProjectNav/NavShell';
 import { showProtocolOpenResultDialog } from '~/components/protocolOpenDialogs';
@@ -53,8 +54,7 @@ import { loadSampleAssets, sampleProtocol } from '~/templates/sample-protocol';
 import {
   describeImportFailure,
   getImportFailureKind,
-  TEMPLATE_OPEN_FAILURE_MESSAGE,
-} from '~/utils/protocolImportErrors';
+} from '~/utils/importFailure';
 import { reportError } from '~/utils/reportError';
 
 import LibraryPanel from './LibraryPanel';
@@ -188,24 +188,29 @@ const Home = () => {
     [],
   );
   const handleCreate = useCallback(
-    (values: {
+    ({
+      name,
+      locales,
+      defaultLocale,
+    }: {
       name: string;
-      localization: CurrentProtocol['localization'];
-    }) => {
+      locales: readonly LocaleTag[];
+      defaultLocale: LocaleTag;
+    }): Promise<void> => {
       setShowNewDialog(false);
       void (async () => {
         // Asked before the loading overlay, which would cover the question.
-        const { defaultLocale, locales } = values.localization;
         const bases = await offerBaseLanguage(locales, [], defaultLocale);
         await runAction(async () => {
           await dispatch(
             createNetcanvas({
-              ...values,
+              name,
               localization: { defaultLocale, locales: [...locales, ...bases] },
             }),
           );
         });
       })();
+      return Promise.resolve();
     },
     [dispatch, offerBaseLanguage, runAction],
   );
@@ -281,10 +286,10 @@ const Home = () => {
     });
   }, []);
   const handleConfirmTemplate = useCallback(
-    ({ name }: { name: string }) => {
+    ({ name }: { name: string }): Promise<void> => {
       const template = pendingTemplate;
       setPendingTemplate(null);
-      if (!template) return;
+      if (!template) return Promise.resolve();
       void (async () => {
         let result: ProtocolOpenResult;
         try {
@@ -316,7 +321,7 @@ const Home = () => {
             result: {
               status: 'error',
               title: createMessageError(messages.protocolImportError),
-              ...describeImportFailure(error, TEMPLATE_OPEN_FAILURE_MESSAGE),
+              ...describeImportFailure(error, 'template'),
             },
             openDialog,
           });
@@ -324,6 +329,7 @@ const Home = () => {
         }
         await showProtocolOpenResultDialog({ result, openDialog });
       })();
+      return Promise.resolve();
     },
     [dispatch, openDialog, pendingTemplate, runAction],
   );
@@ -376,15 +382,15 @@ const Home = () => {
       <NewProtocolDialog
         open={showNewDialog}
         onOpenChange={setShowNewDialog}
-        chooseLanguages
-        onSubmit={handleCreate}
+        onCreate={handleCreate}
       />
       <NewProtocolDialog
         open={pendingTemplate !== null}
         onOpenChange={(open) => {
           if (!open) setPendingTemplate(null);
         }}
-        onSubmit={handleConfirmTemplate}
+        chooseLanguages={false}
+        onCreate={handleConfirmTemplate}
         title={intl.formatMessage(messages.nameYourProtocol)}
         initialName={pendingTemplate?.defaultName}
       />

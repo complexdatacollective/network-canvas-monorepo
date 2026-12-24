@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigate } from 'wouter/use-browser-location';
 
+import { UnresolvedAssetsError } from '@codaco/protocol-builder-core/download/bundleProtocol';
 import type {
   EditorPlace,
   Readable,
@@ -19,10 +20,7 @@ import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
-import {
-  downloadProtocolAsNetcanvas,
-  UnresolvedAssetsError,
-} from '~/utils/bundleProtocol';
+import { downloadProtocolAsNetcanvas } from '~/utils/downloadNetcanvas';
 import { getStoredProtocol } from '~/utils/protocolLibrary';
 import { refusedCommitError } from '~/utils/protocolLockMessages';
 import { reportError } from '~/utils/reportError';
@@ -51,8 +49,7 @@ vi.mock('~/utils/protocolLibrary', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/utils/protocolLibrary')>()),
   getStoredProtocol: vi.fn(),
 }));
-vi.mock('~/utils/bundleProtocol', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/utils/bundleProtocol')>()),
+vi.mock('~/utils/downloadNetcanvas', () => ({
   downloadProtocolAsNetcanvas: vi.fn(),
 }));
 // The files are kept in IndexedDB, which this environment does not have.

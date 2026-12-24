@@ -7,7 +7,7 @@ import {
   MAX_COMPRESSED_BYTES,
   MAX_UNCOMPRESSED_BYTES,
   NetcanvasTooLargeError,
-} from '../netcanvasSizeGuard';
+} from '../sizeGuard.ts';
 
 const buildZip = async (
   entries: Record<string, string>,
@@ -35,9 +35,15 @@ describe('loadGuardedNetcanvas', () => {
     // Fake a buffer that only reports an oversized length; loadAsync is never
     // reached because the compressed guard fires first.
     const oversized = { byteLength: MAX_COMPRESSED_BYTES + 1 } as Uint8Array;
-    await expect(loadGuardedNetcanvas(oversized)).rejects.toBeInstanceOf(
-      NetcanvasTooLargeError,
-    );
+    const refusal = loadGuardedNetcanvas(oversized);
+    await expect(refusal).rejects.toBeInstanceOf(NetcanvasTooLargeError);
+    await expect(refusal).rejects.toMatchObject({
+      code: 'compressed',
+      size: 500,
+      maximum: 500,
+      message:
+        'This protocol file is too large to open (500 MB). The maximum supported size is 500 MB.',
+    });
   });
 
   it('reads each entry’s declared uncompressed size from the central directory', async () => {
@@ -74,10 +80,16 @@ describe('loadGuardedNetcanvas', () => {
     });
     vi.spyOn(JSZip, 'loadAsync').mockResolvedValue(realZip);
 
-    await expect(
-      loadGuardedNetcanvas(
-        await buildZip({ 'protocol.json': '{"schemaVersion":8}' }),
-      ),
-    ).rejects.toBeInstanceOf(NetcanvasTooLargeError);
+    const refusal = loadGuardedNetcanvas(
+      await buildZip({ 'protocol.json': '{"schemaVersion":8}' }),
+    );
+    await expect(refusal).rejects.toBeInstanceOf(NetcanvasTooLargeError);
+    await expect(refusal).rejects.toMatchObject({
+      code: 'expanded',
+      size: 1024,
+      maximum: 1024,
+      message:
+        'This protocol file expands to more data than can be opened safely (1,024 MB). It may be corrupt. The maximum supported size is 1,024 MB.',
+    });
   });
 });

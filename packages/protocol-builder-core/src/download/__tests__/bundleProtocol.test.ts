@@ -8,32 +8,17 @@ import {
   ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
 
-import type { StoredAsset } from '../assetDB';
 import {
-  bundleLegacyProtocol,
   bundleProtocol,
-  downloadProtocolAsNetcanvas,
   DownloadRefusedError,
   UnresolvedAssetsError,
-} from '../bundleProtocol';
-import type { LegacyStoredProtocolRow } from '../legacyProtocolLibrary';
+} from '../bundleProtocol.ts';
 
 const END_STAGE_ID = ProtocolObjectIdSchema.parse(
   '51e42ee4-031b-440d-88f4-b04f55409dd6',
 );
 
-const getAssetById = vi.fn();
-
-vi.mock('../assetUtils', () => ({
-  getAssetById: (...args: unknown[]) => getAssetById(...args),
-}));
-
-const readLegacyProtocolSnapshot = vi.fn();
-
-vi.mock('../legacyProtocolLibrary', () => ({
-  readLegacyProtocolSnapshot: (...args: unknown[]) =>
-    readLegacyProtocolSnapshot(...args),
-}));
+const lookup = vi.fn<(assetId: string) => Promise<Blob | null>>();
 
 const asset = (
   type: 'image' | 'video' | 'audio' | 'network' | 'geojson',
@@ -58,7 +43,7 @@ const makeProtocol = (
 
 describe('bundleProtocol', () => {
   beforeEach(() => {
-    getAssetById.mockReset();
+    lookup.mockReset();
   });
 
   it('gives same-named assets distinct, collision-free zip entries (F09)', async () => {
@@ -67,11 +52,11 @@ describe('bundleProtocol', () => {
       'id-2': asset('image', 'photo.jpg', 'Second photo'),
     });
 
-    getAssetById.mockImplementation((id: string) =>
-      Promise.resolve({ data: new Blob([`bytes-${id}`]) }),
+    lookup.mockImplementation((id) =>
+      Promise.resolve(new Blob([`bytes-${id}`])),
     );
 
-    const blob = await bundleProtocol(protocol);
+    const blob = await bundleProtocol(protocol, lookup);
 
     const zip = await JSZip.loadAsync(await blob.arrayBuffer());
     const exported = JSON.parse(
@@ -101,11 +86,11 @@ describe('bundleProtocol', () => {
       'photo/1': asset('image', 'b.jpg', 'Slash id'),
     });
 
-    getAssetById.mockImplementation((id: string) =>
-      Promise.resolve({ data: new Blob([`bytes-${id}`]) }),
+    lookup.mockImplementation((id) =>
+      Promise.resolve(new Blob([`bytes-${id}`])),
     );
 
-    const blob = await bundleProtocol(protocol);
+    const blob = await bundleProtocol(protocol, lookup);
 
     const zip = await JSZip.loadAsync(await blob.arrayBuffer());
     const exported = JSON.parse(
@@ -138,11 +123,11 @@ describe('bundleProtocol', () => {
       'id-2': asset('image', 'a.b/c.png', 'Nested source'),
     });
 
-    getAssetById.mockImplementation((id: string) =>
-      Promise.resolve({ data: new Blob([`bytes-${id}`]) }),
+    lookup.mockImplementation((id) =>
+      Promise.resolve(new Blob([`bytes-${id}`])),
     );
 
-    const blob = await bundleProtocol(protocol);
+    const blob = await bundleProtocol(protocol, lookup);
 
     const zip = await JSZip.loadAsync(await blob.arrayBuffer());
     const exported = JSON.parse(
@@ -168,16 +153,16 @@ describe('bundleProtocol', () => {
       'id-missing': asset('image', 'gone.jpg', 'Missing asset'),
     });
 
-    getAssetById.mockImplementation((id: string) =>
+    lookup.mockImplementation((id) =>
       id === 'id-ok'
-        ? Promise.resolve({ data: new Blob(['ok-bytes']) })
-        : Promise.resolve(undefined),
+        ? Promise.resolve(new Blob(['ok-bytes']))
+        : Promise.resolve(null),
     );
 
     // Omitting the asset would drop its manifest entry while the stages that
     // reference it keep pointing at the id, and the schema rejects a dangling
     // asset reference — so the "partial" file would not open anywhere.
-    await expect(bundleProtocol(protocol)).rejects.toBeInstanceOf(
+    await expect(bundleProtocol(protocol, lookup)).rejects.toBeInstanceOf(
       UnresolvedAssetsError,
     );
   });
@@ -188,24 +173,10 @@ describe('bundleProtocol', () => {
       'id-b': asset('image', 'b.jpg', 'Second missing'),
     });
 
-    getAssetById.mockResolvedValue(undefined);
+    lookup.mockResolvedValue(null);
 
-    await expect(bundleProtocol(protocol)).rejects.toMatchObject({
+    await expect(bundleProtocol(protocol, lookup)).rejects.toMatchObject({
       assetNames: ['First missing', 'Second missing'],
-    });
-  });
-
-  it('refuses a non-apikey asset whose stored data is a string', async () => {
-    const protocol = makeProtocol({
-      'id-str': asset('image', 'weird.jpg', 'Stringy asset'),
-    });
-
-    getAssetById.mockImplementation(() =>
-      Promise.resolve({ data: 'not-a-blob' }),
-    );
-
-    await expect(bundleProtocol(protocol)).rejects.toMatchObject({
-      assetNames: ['Stringy asset'],
     });
   });
 
@@ -214,8 +185,8 @@ describe('bundleProtocol', () => {
       'id-key': { type: 'apikey', value: 'secret', name: 'Mapbox' },
     } as CurrentProtocol['assetManifest']);
 
-    const blob = await bundleProtocol(protocol);
-    expect(getAssetById).not.toHaveBeenCalled();
+    const blob = await bundleProtocol(protocol, lookup);
+    expect(lookup).not.toHaveBeenCalled();
 
     const zip = await JSZip.loadAsync(await blob.arrayBuffer());
     const exported = JSON.parse(
@@ -254,12 +225,12 @@ describe('the finish stage text guard', () => {
   };
 
   beforeEach(() => {
-    getAssetById.mockReset();
-    getAssetById.mockResolvedValue({ data: new Blob(['bytes']) });
+    lookup.mockReset();
+    lookup.mockResolvedValue(new Blob(['bytes']));
   });
 
   it('refuses to bundle a protocol whose finish stage has no closing or finished text in the default language', async () => {
-    const refusal = bundleProtocol(japaneseProtocol());
+    const refusal = bundleProtocol(japaneseProtocol(), lookup);
     await expect(refusal).rejects.toBeInstanceOf(DownloadRefusedError);
     await expect(refusal).rejects.toMatchObject({
       problem: {
@@ -270,7 +241,7 @@ describe('the finish stage text guard', () => {
       },
     });
     // Refused before any resource is read.
-    expect(getAssetById).not.toHaveBeenCalled();
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it('refuses one missing only its finished text, and names only that', async () => {
@@ -278,15 +249,18 @@ describe('the finish stage text guard', () => {
     const [finish] = protocol.stages;
     if (finish?.type !== 'FinishSession') throw new Error('no finish stage');
     await expect(
-      bundleProtocol({
-        ...protocol,
-        stages: [
-          {
-            ...finish,
-            content: { ja: '# 終わり\n\nご協力ありがとうございました。' },
-          },
-        ],
-      }),
+      bundleProtocol(
+        {
+          ...protocol,
+          stages: [
+            {
+              ...finish,
+              content: { ja: '# 終わり\n\nご協力ありがとうございました。' },
+            },
+          ],
+        },
+        lookup,
+      ),
     ).rejects.toMatchObject({ problem: { missing: ['finishedContent'] } });
   });
 
@@ -295,10 +269,13 @@ describe('the finish stage text guard', () => {
     const [finish] = protocol.stages;
     if (finish?.type !== 'FinishSession') throw new Error('no finish stage');
     await expect(
-      bundleProtocol({
-        ...protocol,
-        stages: [{ ...finish, mode: 'automatic' }],
-      }),
+      bundleProtocol(
+        {
+          ...protocol,
+          stages: [{ ...finish, mode: 'automatic' }],
+        },
+        lookup,
+      ),
     ).rejects.toMatchObject({ problem: { missing: ['finishedContent'] } });
   });
 
@@ -307,16 +284,19 @@ describe('the finish stage text guard', () => {
     const [finish] = protocol.stages;
     if (finish?.type !== 'FinishSession') throw new Error('no finish stage');
     await expect(
-      bundleProtocol({
-        ...protocol,
-        stages: [
-          {
-            ...finish,
-            content: { ja: '# 終わり\n\nご協力ありがとうございました。' },
-            finishedContent: { ja: '# 終了しました' },
-          },
-        ],
-      }),
+      bundleProtocol(
+        {
+          ...protocol,
+          stages: [
+            {
+              ...finish,
+              content: { ja: '# 終わり\n\nご協力ありがとうございました。' },
+              finishedContent: { ja: '# 終了しました' },
+            },
+          ],
+        },
+        lookup,
+      ),
     ).rejects.toMatchObject({
       problem: { kind: 'builtInWording', locale: 'ja', count: 3 },
     });
@@ -345,20 +325,23 @@ describe('the finish stage text guard', () => {
   // Network Canvas has no wording in Japanese, so the protocol names the
   // language the interview shows its own later text in.
   it('then refuses it while it names no fallback language', async () => {
-    const refusal = bundleProtocol(writtenInJapanese());
+    const refusal = bundleProtocol(writtenInJapanese(), lookup);
     await expect(refusal).rejects.toBeInstanceOf(DownloadRefusedError);
     await expect(refusal).rejects.toMatchObject({
       problem: { kind: 'fallbackLanguage', locale: 'ja' },
     });
-    expect(getAssetById).not.toHaveBeenCalled();
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it('bundles it once its closing, finished and built-in text are written in the default language and it names a fallback language', async () => {
     const protocol = writtenInJapanese();
-    const blob = await bundleProtocol({
-      ...protocol,
-      localization: { ...protocol.localization, fallbackLocale: 'en' },
-    });
+    const blob = await bundleProtocol(
+      {
+        ...protocol,
+        localization: { ...protocol.localization, fallbackLocale: 'en' },
+      },
+      lookup,
+    );
     const zip = await JSZip.loadAsync(await blob.arrayBuffer());
     const exported = JSON.parse(
       (await zip.file('protocol.json')?.async('string')) ?? '{}',
@@ -367,161 +350,5 @@ describe('the finish stage text guard', () => {
       ...japanese,
       fallbackLocale: 'en',
     });
-  });
-
-  it('passes the refusal through a download unwrapped, so its caller can describe it', async () => {
-    await expect(
-      downloadProtocolAsNetcanvas(japaneseProtocol(), 'Japanese'),
-    ).rejects.toBeInstanceOf(DownloadRefusedError);
-  });
-});
-
-describe('bundleLegacyProtocol', () => {
-  const legacyRow = (assetManifest: unknown): LegacyStoredProtocolRow =>
-    ({
-      id: 'legacy-1',
-      name: 'Schema 8 study',
-      schemaVersion: 8,
-      createdAt: 1,
-      updatedAt: 2,
-      // No localization and no finish stage: a schema 8 document has neither.
-      protocol: {
-        schemaVersion: 8,
-        codebook: { node: {} },
-        stages: [{ id: 's1', type: 'Information' }],
-        assetManifest,
-      },
-    }) as unknown as LegacyStoredProtocolRow;
-
-  const legacyAsset = (assetId: string, bytes: string): StoredAsset => ({
-    id: `legacy-1::${assetId}`,
-    assetId,
-    protocolId: 'legacy-1',
-    name: `${assetId}.png`,
-    data: new Blob([bytes]),
-  });
-
-  // What Architect 8's library holds now, read in one transaction.
-  const stored = (row: LegacyStoredProtocolRow, assets: StoredAsset[] = []) => {
-    readLegacyProtocolSnapshot.mockResolvedValue({ row, assets });
-    return row;
-  };
-
-  beforeEach(() => {
-    getAssetById.mockReset();
-    readLegacyProtocolSnapshot.mockReset();
-  });
-
-  it('bundles the document as stored, with resources read from Architect 8’s library', async () => {
-    const row = stored(
-      legacyRow({
-        a1: { type: 'image', source: 'map.png', name: 'Map' },
-        key: { type: 'apikey', name: 'Mapbox', value: 'pk.123' },
-      }),
-      [legacyAsset('a1', 'map bytes')],
-    );
-
-    const zip = await JSZip.loadAsync(
-      await (await bundleLegacyProtocol(row)).arrayBuffer(),
-    );
-
-    expect(readLegacyProtocolSnapshot).toHaveBeenCalledWith('legacy-1');
-    expect(getAssetById).not.toHaveBeenCalled();
-    const written = JSON.parse(
-      await zip.file('protocol.json')!.async('string'),
-    ) as { schemaVersion: number; assetManifest: Record<string, unknown> };
-    expect(written.schemaVersion).toBe(8);
-    expect(written.assetManifest).toEqual({
-      a1: { type: 'image', source: 'a1.png', name: 'Map' },
-      key: { type: 'apikey', name: 'Mapbox', value: 'pk.123' },
-    });
-    expect(await zip.file('assets/a1.png')!.async('string')).toBe('map bytes');
-  });
-
-  // A stored document is parsed JSON, so `__proto__` can be an asset ID of
-  // its own there.
-  it('keeps a resource whose ID is __proto__', async () => {
-    const row = stored(
-      legacyRow(
-        JSON.parse(
-          '{"__proto__": {"type": "image", "source": "map.png", "name": "Map"}}',
-        ),
-      ),
-      [legacyAsset('__proto__', 'map bytes')],
-    );
-
-    const zip = await JSZip.loadAsync(
-      await (await bundleLegacyProtocol(row)).arrayBuffer(),
-    );
-
-    const written = JSON.parse(
-      await zip.file('protocol.json')!.async('string'),
-    ) as { assetManifest: Record<string, unknown> };
-    expect(Object.keys(written.assetManifest)).toEqual(['__proto__']);
-    expect(await zip.file('assets/__proto__.png')!.async('string')).toBe(
-      'map bytes',
-    );
-  });
-
-  // Architect 8, open in another tab, can save the protocol between the
-  // library listing it and the researcher choosing Download.
-  it('bundles the protocol as stored now, not as it was listed', async () => {
-    const listed = legacyRow({
-      old: { type: 'image', source: 'old.png', name: 'Old map' },
-    });
-    stored(
-      legacyRow({ a2: { type: 'image', source: 'new.png', name: 'New map' } }),
-      [legacyAsset('a2', 'new bytes')],
-    );
-
-    const zip = await JSZip.loadAsync(
-      await (await bundleLegacyProtocol(listed)).arrayBuffer(),
-    );
-
-    const written = JSON.parse(
-      await zip.file('protocol.json')!.async('string'),
-    ) as { assetManifest: Record<string, unknown> };
-    expect(written.assetManifest).toEqual({
-      a2: { type: 'image', source: 'a2.png', name: 'New map' },
-    });
-    expect(Object.keys(zip.files).toSorted()).toEqual([
-      'assets/',
-      'assets/a2.png',
-      'protocol.json',
-    ]);
-  });
-
-  it('fails when the protocol has left Architect 8’s library', async () => {
-    readLegacyProtocolSnapshot.mockResolvedValue(undefined);
-
-    await expect(bundleLegacyProtocol(legacyRow(undefined))).rejects.toThrow();
-  });
-
-  it('refuses, naming them, when resources are missing from that library', async () => {
-    const row = stored(
-      legacyRow({ a1: { type: 'image', source: 'map.png', name: 'Map' } }),
-    );
-
-    await expect(bundleLegacyProtocol(row)).rejects.toEqual(
-      new UnresolvedAssetsError(['Map']),
-    );
-  });
-
-  it('refuses a manifest entry it cannot read rather than writing it half-formed', async () => {
-    const row = stored(legacyRow({ broken: { name: 'Broken' } }));
-
-    await expect(bundleLegacyProtocol(row)).rejects.toBeInstanceOf(
-      UnresolvedAssetsError,
-    );
-  });
-
-  it('bundles a protocol with no resources', async () => {
-    const row = stored(legacyRow(undefined));
-
-    const zip = await JSZip.loadAsync(
-      await (await bundleLegacyProtocol(row)).arrayBuffer(),
-    );
-
-    expect(Object.keys(zip.files)).toEqual(['protocol.json']);
   });
 });

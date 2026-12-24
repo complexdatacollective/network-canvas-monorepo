@@ -5,9 +5,9 @@ import {
   migrateProtocol,
 } from '@codaco/protocol-validation';
 import schema8Protocol from '@codaco/protocols/e2e/release-smoke-schema8/protocol.json';
-import { messageText } from '~/test/messageText';
 
-import { describeMigrationFailure } from '../describeMigrationFailure';
+import { readMessage } from '../../testing/i18n.ts';
+import { describeMigrationFailure } from '../describeMigrationFailure.ts';
 
 /**
  * The failure this exists for: two attributes on one entity carry the SAME
@@ -45,9 +45,9 @@ describe('describeMigrationFailure', () => {
       protocolWithCollision,
     );
 
-    expect(messageText(title)).toBe('Two attributes share a name');
-    expect(messageText(message)).toContain('"Gender"');
-    expect(messageText(message)).toContain('"Person"');
+    expect(readMessage(title)).toBe('Two attributes share a name');
+    expect(readMessage(message)).toContain('"Gender"');
+    expect(readMessage(message)).toContain('"Person"');
   });
 
   it('tells the researcher what to actually do', () => {
@@ -56,9 +56,9 @@ describe('describeMigrationFailure', () => {
       protocolWithCollision,
     );
 
-    expect(messageText(message)).toMatch(/rename one of them/i);
+    expect(readMessage(message)).toMatch(/rename one of them/i);
     // Never the bare sentence the researcher used to get.
-    expect(messageText(message)).not.toBe('Protocol migration failed.');
+    expect(readMessage(message)).not.toBe('Protocol migration failed.');
   });
 
   it('finds a collision on the interviewee', () => {
@@ -73,7 +73,7 @@ describe('describeMigrationFailure', () => {
       },
     });
 
-    expect(messageText(message)).toContain('the interviewee');
+    expect(readMessage(message)).toContain('the interviewee');
   });
 
   // The regression this pins: folding here would send the researcher looking
@@ -95,15 +95,15 @@ describe('describeMigrationFailure', () => {
 
     // No entity is named, because no entity holds two attributes called
     // "Gender" — the case-variants are two different attributes.
-    expect(messageText(message)).not.toContain('"Person"');
-    expect(messageText(message)).toContain('"Gender"');
+    expect(readMessage(message)).not.toContain('"Person"');
+    expect(readMessage(message)).toContain('"Gender"');
   });
 
   it('still names the attribute when the collision cannot be located', () => {
     const { title, message } = describeMigrationFailure(duplicateNameError, {});
 
-    expect(messageText(title)).toBe('Two attributes share a name');
-    expect(messageText(message)).toContain('"Gender"');
+    expect(readMessage(title)).toBe('Two attributes share a name');
+    expect(readMessage(message)).toContain('"Gender"');
   });
 
   it('gives actionable guidance and retains the underlying diagnostic separately', () => {
@@ -112,8 +112,8 @@ describe('describeMigrationFailure', () => {
       protocolWithCollision,
     );
 
-    expect(messageText(title)).toBe('Failed to Open Protocol');
-    expect(messageText(message)).toBe(
+    expect(readMessage(title)).toBe('Failed to Open Protocol');
+    expect(readMessage(message)).toBe(
       'This protocol could not be brought up to date. Open it in the version of Architect that created it, check its settings, and try again.',
     );
     expect(detail).toBe('stages.3.prompts must contain at least 1 element');
@@ -171,8 +171,8 @@ describe('describeMigrationFailure', () => {
       };
     });
 
-    expect(messageText(title)).toBe('Two options have the same label');
-    expect(messageText(message)).toBe(
+    expect(readMessage(title)).toBe('Two options have the same label');
+    expect(readMessage(message)).toBe(
       'Options 1 and 2 of the attribute “Closeness” have the same label: “Close” and “close ”. That was allowed when this protocol was made, but participants could not tell them apart. Open this protocol in the version of Architect that created it, give the options different labels, then open it here again.',
     );
     expect(detail).toContain('"Closeness"');
@@ -186,8 +186,8 @@ describe('describeMigrationFailure', () => {
       if (first) first.label = name;
     });
 
-    expect(messageText(title)).toBe('A stage name is too long');
-    expect(messageText(message)).toBe(
+    expect(readMessage(title)).toBe('A stage name is too long');
+    expect(readMessage(message)).toBe(
       `The stage name “${name}” is longer than 100 characters. That was allowed when this protocol was made, but a longer name does not fit where stage names are shown. Open this protocol in the version of Architect that created it, shorten the name, then open it here again.`,
     );
   });
@@ -224,8 +224,8 @@ describe('describeMigrationFailure', () => {
   it('names the stage and the file that is missing, and where to add it', () => {
     const { title, message, detail } = refusalOf(withRoster);
 
-    expect(messageText(title)).toBe('A file is missing');
-    expect(messageText(message)).toBe(
+    expect(readMessage(title)).toBe('A file is missing');
+    expect(readMessage(message)).toBe(
       "The stage “Classmates” uses the file “roster.csv”, which is not included in this protocol. The protocol cannot be migrated to the current version without this file. In the version of Architect that was used to make the protocol, add the file to the protocol's resources or choose another file, then open the protocol again. Nothing has been changed on this device.",
     );
     expect(detail).toContain('roster.csv');
@@ -250,8 +250,8 @@ describe('describeMigrationFailure', () => {
       },
       ['unused'],
     );
-    expect(messageText(title)).toBe('A file is missing');
-    expect(messageText(message)).toBe(
+    expect(readMessage(title)).toBe('A file is missing');
+    expect(readMessage(message)).toBe(
       "The file “Spare photo” is listed among the protocol's resources, but it is not included in this protocol. The protocol cannot be migrated to the current version without this file. In the version of Architect that was used to make the protocol, add the file again or remove it from the protocol's resources, then open the protocol again. Nothing has been changed on this device.",
     );
     expect(detail).toContain('Spare photo');
@@ -294,8 +294,8 @@ describe('describeMigrationFailure', () => {
     (expectedTitle, error, opening) => {
       const { title, message, detail } = describeMigrationFailure(error, {});
 
-      expect(messageText(title)).toBe(expectedTitle);
-      expect(messageText(message).startsWith(opening)).toBe(true);
+      expect(readMessage(title)).toBe(expectedTitle);
+      expect(readMessage(message).startsWith(opening)).toBe(true);
       expect(detail).toBe(error.message);
     },
   );

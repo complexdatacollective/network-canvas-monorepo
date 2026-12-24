@@ -31,25 +31,26 @@ import type {
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import useSelectOnFocus from '@codaco/fresco-ui/hooks/useSelectOnFocus';
 import {
-  describeLanguage,
-  getLanguageChoices,
-  matchLanguageChoice,
-} from '@codaco/protocol-builder/languages/languageChoices';
-import {
-  chosenLanguages,
-  LanguagePicker,
-  languageOptionText,
-} from '@codaco/protocol-builder/languages/LanguagePicker';
-import {
   type LocaleTag,
   sortByLanguageName,
 } from '@codaco/protocol-validation';
 import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
+
+import {
+  describeLanguage,
+  getLanguageChoices,
+  matchLanguageChoice,
+} from '../languages/languageChoices.ts';
+import {
+  chosenLanguages,
+  LanguagePicker,
+  languageOptionText,
+} from '../languages/LanguagePicker.tsx';
+import countGraphemes from './countGraphemes.ts';
 import {
   PROTOCOL_NAME_MAX_LENGTH,
-  PROTOCOL_NAME_TOO_LONG_MESSAGE,
-} from '~/config';
-import countGraphemes from '~/utils/countGraphemes';
+  protocolNameMessages,
+} from './protocolName.ts';
 
 /**
  * The same cap the editor's own name control enforces, counted the same way.
@@ -94,7 +95,7 @@ const makeNameLengthValidation = (
             ctx.addIssue({
               code: 'custom',
               input: value,
-              message: intl.formatMessage(PROTOCOL_NAME_TOO_LONG_MESSAGE, {
+              message: intl.formatMessage(protocolNameMessages.tooLong, {
                 max: PROTOCOL_NAME_MAX_LENGTH,
               }),
               path: [],
@@ -111,7 +112,7 @@ const makeNameLengthValidation = (
 
 const remainingMessages = defineMessages({
   protocolNameIsRequired: {
-    id: 'architect.remaining.newProtocolDialog.protocolNameIsRequired',
+    id: 'protocolBuilder.newProtocolDialog.nameRequired',
     defaultMessage: 'Protocol name is required',
     description:
       'Validation error below the protocol name field of the Create New Protocol dialog when the field is left empty.',
@@ -119,26 +120,26 @@ const remainingMessages = defineMessages({
 });
 const messages = defineMessages({
   createProtocol: {
-    id: 'architect.newProtocolDialog.createProtocol',
+    id: 'protocolBuilder.newProtocolDialog.createProtocol',
     defaultMessage: 'Create Protocol',
     description:
       'Submit button of the Create New Protocol dialog; creates the protocol with the entered name.',
   },
   protocolName: {
-    id: 'architect.newProtocolDialog.protocolName',
+    id: 'protocolBuilder.newProtocolDialog.protocolName',
     defaultMessage: 'Protocol Name',
     description:
       'Label of the text field for the name of the new protocol in the Create New Protocol dialog.',
   },
   optionUseAShortRecognizableNameOf: {
-    id: 'architect.newProtocolDialog.useAShortRecognizableNameOf',
+    id: 'protocolBuilder.newProtocolDialog.useAShortRecognizableNameOf',
     defaultMessage:
       'Use a short, recognizable name of up to {PROTOCOL_NAME_MAX_LENGTH, number} characters. Include a version number or date when it helps distinguish drafts, but avoid long project notes.',
     description:
       'Hint for the new protocol name. PROTOCOL_NAME_MAX_LENGTH is the maximum number of user-perceived characters allowed in that name.',
   },
   enterANameForYourProtocol: {
-    id: 'architect.newProtocolDialog.enterANameForYourProtocol',
+    id: 'protocolBuilder.newProtocolDialog.enterANameForYourProtocol',
     defaultMessage: 'Enter a name for your protocol...',
     description:
       'Placeholder inside the empty protocol name field of the Create New Protocol dialog.',
@@ -146,7 +147,7 @@ const messages = defineMessages({
 });
 const extraMessages = defineMessages({
   title: {
-    id: 'architect.newProtocolDialog.title',
+    id: 'protocolBuilder.newProtocolDialog.title',
     defaultMessage: 'Create New Protocol',
     description:
       'Default title of the dialog for creating a protocol; callers may supply another title.',
@@ -154,7 +155,7 @@ const extraMessages = defineMessages({
 });
 const finalMessages = defineMessages({
   required: {
-    id: 'architect.final.components.NewProtocolDialog.required',
+    id: 'protocolBuilder.newProtocolDialog.nameBlank',
     defaultMessage: 'Protocol name is required',
     description:
       'Validation error below the protocol name field when the dialog is submitted with a blank or whitespace-only name.',
@@ -162,26 +163,26 @@ const finalMessages = defineMessages({
 });
 const languageMessages = defineMessages({
   protocolLanguages: {
-    id: 'architect.newProtocolDialog.protocolLanguages',
+    id: 'protocolBuilder.newProtocolDialog.protocolLanguages',
     defaultMessage: 'Protocol languages',
     description:
       'Label for the choice of the languages a new protocol is written in.',
   },
   protocolLanguagesHint: {
-    id: 'architect.newProtocolDialog.protocolLanguagesHint',
+    id: 'protocolBuilder.newProtocolDialog.protocolLanguagesHint',
     defaultMessage:
       'The languages participants can take the interview in. You can change them later on the Languages page.',
     description:
       'Hint for the new protocol languages. "Languages page" is the protocol tab where languages are managed.',
   },
   defaultLanguage: {
-    id: 'architect.newProtocolDialog.defaultLanguage',
+    id: 'protocolBuilder.newProtocolDialog.defaultLanguage',
     defaultMessage: 'Default language',
     description:
       'Label for the choice of which of the languages chosen for a new protocol is its default language.',
   },
   defaultLanguageHint: {
-    id: 'architect.newProtocolDialog.defaultLanguageHint',
+    id: 'protocolBuilder.newProtocolDialog.defaultLanguageHint',
     defaultMessage:
       'Participants start the interview in the default language when their browser lists none of the protocol’s languages.',
     description: 'Hint for the default language of a new protocol.',
@@ -251,18 +252,27 @@ type NewProtocolDialogProps = {
 } & (
   | {
       /** A blank protocol has no languages yet, so the dialog asks for them. */
-      chooseLanguages: true;
-      onSubmit: (values: {
-        name: string;
-        localization: { defaultLocale: LocaleTag; locales: LocaleTag[] };
-      }) => void;
+      chooseLanguages?: true;
+      onCreate: (
+        input: Readonly<{
+          name: string;
+          locales: readonly LocaleTag[];
+          defaultLocale: LocaleTag;
+        }>,
+      ) => Promise<void>;
     }
   | {
-      chooseLanguages?: false;
-      onSubmit: (values: { name: string }) => void;
+      /** For a template, which has its languages already. */
+      chooseLanguages: false;
+      onCreate: (input: Readonly<{ name: string }>) => Promise<void>;
     }
 );
 
+/**
+ * Asks for what a new protocol needs. The dialog stays open, and cannot be
+ * submitted again, until `onCreate` settles; if it rejects, the form says so
+ * and keeps what was typed.
+ */
 const NewProtocolDialog = ({
   open,
   onOpenChange,
@@ -271,7 +281,7 @@ const NewProtocolDialog = ({
   ...submission
 }: NewProtocolDialogProps) => {
   const intl = useAppIntl();
-  // The language Architect is shown in, which the researcher most likely
+  // The language the application is shown in, which the researcher most likely
   // writes in too.
   const preferredLocale = useMemo(
     () => matchLanguageChoice(intl.locale),
@@ -295,7 +305,9 @@ const NewProtocolDialog = ({
   );
 
   const handleSubmit = useCallback(
-    (values: Record<string, FieldValue>): FormSubmissionResult => {
+    async (
+      values: Record<string, FieldValue>,
+    ): Promise<FormSubmissionResult> => {
       // Schema 9 refuses a character that XML cannot store in a protocol's
       // name. They are invisible, so they are removed rather than refused,
       // and a name made only of them is empty.
@@ -313,8 +325,8 @@ const NewProtocolDialog = ({
         };
       }
 
-      if (!submission.chooseLanguages) {
-        submission.onSubmit({ name });
+      if (submission.chooseLanguages === false) {
+        await submission.onCreate({ name });
         return { success: true };
       }
 
@@ -327,7 +339,7 @@ const NewProtocolDialog = ({
       );
       if (defaultLocale === undefined) return { success: false };
 
-      submission.onSubmit({ name, localization: { defaultLocale, locales } });
+      await submission.onCreate({ name, locales, defaultLocale });
       return { success: true };
     },
     [preferredLocale, submission],
@@ -371,7 +383,7 @@ const NewProtocolDialog = ({
             autoFocus
             {...selectProposedName}
           />
-          {submission.chooseLanguages && (
+          {submission.chooseLanguages !== false && (
             <>
               <LanguagePicker
                 label={intl.formatMessage(languageMessages.protocolLanguages)}

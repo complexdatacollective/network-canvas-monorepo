@@ -1,29 +1,6 @@
 import type JSZip from 'jszip';
 
-import {
-  createAppIntl,
-  defineMessages,
-  type MessageDescriptor,
-} from '@codaco/app-i18n/messages';
 import { loadNetcanvasArchive } from '@codaco/protocol-validation';
-
-const messages = defineMessages({
-  compressed: {
-    id: 'architect.importSize.compressed',
-    defaultMessage:
-      'This protocol file is too large to open ({size, number} MB). The maximum supported size is {maximum, number} MB.',
-    description:
-      'Import refusal before a protocol archive is buffered. Sizes are rounded mebibytes, shown consistently with the existing MB convention.',
-  },
-  expanded: {
-    id: 'architect.importSize.expanded',
-    defaultMessage:
-      'This protocol file expands to more data than can be opened safely ({size, number} MB). It may be corrupt. The maximum supported size is {maximum, number} MB.',
-    description:
-      'Import refusal before media inflation when the archive declares an excessive expanded size.',
-  },
-});
-const diagnosticIntl = createAppIntl({ locale: 'en' });
 
 // A .netcanvas is a zip of protocol.json plus media assets. Importing it reads
 // the whole file into memory and inflates every asset to a Blob, so an oversized
@@ -43,28 +20,51 @@ export const MAX_COMPRESSED_BYTES = 500 * MB;
 // so this cap is checked before any asset is inflated to a Blob.
 export const MAX_UNCOMPRESSED_BYTES = 1024 * MB;
 
-export class NetcanvasTooLargeError extends Error {
-  readonly localizedMessage: {
-    message: MessageDescriptor;
-    values: Record<string, number>;
-  };
+/** Which of the two sizes is over its limit. */
+type NetcanvasSizeProblem = 'compressed' | 'expanded';
 
-  constructor(message: MessageDescriptor, values: Record<string, number>) {
-    super(diagnosticIntl.formatMessage(message, values));
+const diagnostic = (
+  code: NetcanvasSizeProblem,
+  size: number,
+  maximum: number,
+): string => {
+  const limit = `The maximum supported size is ${maximum.toLocaleString('en')} MB.`;
+  return code === 'compressed'
+    ? `This protocol file is too large to open (${size.toLocaleString('en')} MB). ${limit}`
+    : `This protocol file expands to more data than can be opened safely (${size.toLocaleString('en')} MB). It may be corrupt. ${limit}`;
+};
+
+/** Sizes are in rounded megabytes. */
+export class NetcanvasTooLargeError extends Error {
+  readonly code: NetcanvasSizeProblem;
+  readonly size: number;
+  readonly maximum: number;
+
+  constructor(
+    code: NetcanvasSizeProblem,
+    byteLength: number,
+    maximumBytes: number,
+  ) {
+    const size = Math.round(byteLength / MB);
+    const maximum = Math.round(maximumBytes / MB);
+    super(diagnostic(code, size, maximum));
     this.name = 'NetcanvasTooLargeError';
-    this.localizedMessage = { message, values };
+    this.code = code;
+    this.size = size;
+    this.maximum = maximum;
   }
 }
 
 // Throw the compressed-size error if the given byte length exceeds the cap.
 // Exported so callers can reject a File by its `size` before buffering it into
-// memory, surfacing the same message without duplicating the cap or the copy.
+// memory without duplicating the cap.
 export const assertCompressedSizeWithinLimit = (byteLength: number): void => {
   if (byteLength > MAX_COMPRESSED_BYTES) {
-    throw new NetcanvasTooLargeError(messages.compressed, {
-      size: Math.round(byteLength / MB),
-      maximum: Math.round(MAX_COMPRESSED_BYTES / MB),
-    });
+    throw new NetcanvasTooLargeError(
+      'compressed',
+      byteLength,
+      MAX_COMPRESSED_BYTES,
+    );
   }
 };
 
@@ -108,10 +108,11 @@ export const loadGuardedNetcanvas = async (
 
   const uncompressedTotal = declaredUncompressedTotal(zip);
   if (uncompressedTotal > MAX_UNCOMPRESSED_BYTES) {
-    throw new NetcanvasTooLargeError(messages.expanded, {
-      size: Math.round(uncompressedTotal / MB),
-      maximum: Math.round(MAX_UNCOMPRESSED_BYTES / MB),
-    });
+    throw new NetcanvasTooLargeError(
+      'expanded',
+      uncompressedTotal,
+      MAX_UNCOMPRESSED_BYTES,
+    );
   }
 
   return zip;
