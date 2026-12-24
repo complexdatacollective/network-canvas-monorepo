@@ -31,6 +31,18 @@ describe('the Tailwind entrypoint', () => {
   });
 });
 
+describe('the Tailwind entrypoint of the preview window', () => {
+  const previewEntry = readFileSync('src/styles/preview.css', 'utf8');
+
+  it.each([
+    '@codaco/fresco-ui/styles.css',
+    '@codaco/interview/styles.css',
+    '@codaco/protocol-builder/styles.css',
+  ])('pulls in the class scanner for %s', (stylesheet) => {
+    expect(previewEntry).toContain(`@import '${stylesheet}';`);
+  });
+});
+
 describe('the Architect theme', () => {
   const theme = readFileSync('src/styles/architect-theme.css', 'utf8');
 
