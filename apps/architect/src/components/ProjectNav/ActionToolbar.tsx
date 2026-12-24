@@ -18,7 +18,7 @@ import {
   ToolbarRow,
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
-import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
+import { usePublishedBlockHeight } from '@codaco/protocol-builder/stagePage/usePublishedBlockHeight';
 import { useWideLayout } from '~/hooks/useWideLayout';
 import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { cx } from '~/utils/cva';

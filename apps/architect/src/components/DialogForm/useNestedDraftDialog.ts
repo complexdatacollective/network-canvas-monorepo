@@ -6,8 +6,8 @@ import {
   FormStoreContext,
   selectIsFormDirty,
 } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import { confirmDiscardNestedDraft } from '@codaco/protocol-builder/stagePage/confirmDiscardNestedDraft';
 
-import { confirmDiscardNestedDraft } from './confirmDiscardNestedDraft';
 import { useNestedDraft } from './nestedDraftRegistry';
 
 type NestedDraftDialogOptions = {

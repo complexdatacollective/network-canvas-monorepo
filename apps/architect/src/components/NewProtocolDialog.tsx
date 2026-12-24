@@ -31,20 +31,20 @@ import type {
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import useSelectOnFocus from '@codaco/fresco-ui/hooks/useSelectOnFocus';
 import {
-  type LocaleTag,
-  sortByLanguageName,
-} from '@codaco/protocol-validation';
-import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
-import {
   describeLanguage,
   getLanguageChoices,
   matchLanguageChoice,
-} from '~/components/Localization/languageChoices';
+} from '@codaco/protocol-builder/languages/languageChoices';
 import {
   chosenLanguages,
   LanguagePicker,
   languageOptionText,
-} from '~/components/Localization/LanguagePicker';
+} from '@codaco/protocol-builder/languages/LanguagePicker';
+import {
+  type LocaleTag,
+  sortByLanguageName,
+} from '@codaco/protocol-validation';
+import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
 import {
   PROTOCOL_NAME_MAX_LENGTH,
   PROTOCOL_NAME_TOO_LONG_MESSAGE,

@@ -24,6 +24,7 @@ import {
   UnresolvedAssetsError,
 } from '~/utils/bundleProtocol';
 import { getStoredProtocol } from '~/utils/protocolLibrary';
+import { refusedCommitError } from '~/utils/protocolLockMessages';
 import { reportError } from '~/utils/reportError';
 import { resolveTimelineNavTarget } from '~/utils/timelineNavigation';
 
@@ -148,6 +149,7 @@ describe('the protocol', () => {
     expect(after.access).toEqual({
       state: 'readOnly',
       reason: { kind: 'ownOtherTab' },
+      saveRefusal: refusedCommitError('open-elsewhere', 'nested-editor'),
     });
     expect(after.revision).toBe(before.revision);
   });

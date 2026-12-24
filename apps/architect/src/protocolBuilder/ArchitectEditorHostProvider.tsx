@@ -1,8 +1,10 @@
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState, useSyncExternalStore } from 'react';
 import { useSelector, useStore } from 'react-redux';
 import { useLocation } from 'wouter';
 
 import { EditorHostProvider } from '@codaco/protocol-builder/host/EditorHostProvider';
+import { useNestedDraftRegistry } from '@codaco/protocol-builder/stagePage/nestedDrafts';
+import { useNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import type { RootState } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
 
@@ -12,6 +14,17 @@ import { useOtherTabName } from './useOtherTabName.ts';
 
 type ProviderProps = Readonly<{ children: ReactNode }>;
 
+/**
+ * Reports the open editors of the shared pages to Architect's own registry,
+ * which its guards for Back, a refresh, Undo and another tab ask.
+ */
+const SharedNestedDrafts = () => {
+  const registry = useNestedDraftRegistry();
+  const open = useSyncExternalStore(registry.subscribe, registry.hasOpen);
+  useNestedDraft(open, registry.hasDirty);
+  return null;
+};
+
 const OpenProtocolHost = ({ children }: ProviderProps) => {
   const store = useStore<RootState>();
   const { adapter } = useArchitectClient(store, useOtherTabName());
@@ -20,7 +33,12 @@ const OpenProtocolHost = ({ children }: ProviderProps) => {
     () => createArchitectEditorHost({ store, adapter, navigate }),
     [store, adapter, navigate],
   );
-  return <EditorHostProvider host={host}>{children}</EditorHostProvider>;
+  return (
+    <EditorHostProvider host={host}>
+      <SharedNestedDrafts />
+      {children}
+    </EditorHostProvider>
+  );
 };
 
 /**

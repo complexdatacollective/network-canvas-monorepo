@@ -1,0 +1,196 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import { Redacted } from 'effect';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  createProtocolObjectId,
+  type CurrentProtocol,
+} from '@codaco/protocol-validation';
+
+import type { EditOutcome, EditorAccess } from '../../../host/editorHost.ts';
+import {
+  createMemoryEditorHost,
+  type MemoryEditorHost,
+} from '../../../testing/memoryEditorHost.tsx';
+import {
+  closedCell,
+  closedCellOnceLeft,
+  openCell,
+  renderTranslationTable,
+} from './renderTranslationTable.tsx';
+
+const protocol: CurrentProtocol = {
+  name: 'Study',
+  schemaVersion: 9,
+  localization: { defaultLocale: 'en', locales: ['en', 'fr', 'es'] },
+  assetManifest: {},
+  codebook: { node: {}, edge: {}, ego: {} },
+  stages: [
+    {
+      id: createProtocolObjectId(),
+      type: 'Information',
+      label: 'Welcome',
+      content: { en: 'Hello' },
+    },
+    {
+      id: createProtocolObjectId(),
+      type: 'Information',
+      label: 'Thanks',
+      content: { en: 'Goodbye' },
+    },
+  ],
+};
+
+const cell = (stage: string, language: string) =>
+  new RegExp(`^Stage ${stage} .*\\bConfigure content ${language}$`);
+
+const contentOf = (host: MemoryEditorHost, index: number) => {
+  const stage = host.protocol.getSnapshot().protocol.stages[index];
+  return stage?.type === 'Information' ? stage.content : undefined;
+};
+
+const NOT_SAVED =
+  'The translations could not be saved, so nothing was changed. Your translations are still in the table. Try again.';
+
+type Edit = MemoryEditorHost['edit'];
+
+/** A table whose first save goes through `firstSave`, and the rest through. */
+const renderOverServer = (firstSave: (save: Edit) => Edit) => {
+  const memory = createMemoryEditorHost({ protocol });
+  const edit = vi.fn<Edit>(memory.edit);
+  edit.mockImplementationOnce(firstSave(memory.edit));
+  return {
+    ...renderTranslationTable(protocol, { host: { ...memory, edit } }),
+    edit,
+  };
+};
+
+const saveButton = () => screen.getByRole('button', { name: 'Save' });
+
+describe('saving the translation table over a server', () => {
+  it('keeps every typed value when the save fails, says that nothing was saved, and saves them on the next attempt', async () => {
+    const { host, onSaved, user } = renderOverServer(
+      () => () => Promise.resolve({ status: 'failed', retryable: true }),
+    );
+    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    await user.type(await openCell(user, cell('2', 'Spanish')), 'Adiós');
+
+    await user.click(saveButton());
+
+    expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(host.protocol.getSnapshot().protocol).toBe(protocol);
+    expect(
+      await closedCellOnceLeft(cell('1', 'French')),
+    ).toHaveAccessibleDescription('Bonjour');
+    expect(
+      await closedCellOnceLeft(cell('2', 'Spanish')),
+    ).toHaveAccessibleDescription('Adiós');
+
+    await user.click(saveButton());
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
+    expect(contentOf(host, 0)).toEqual({ en: 'Hello', fr: 'Bonjour' });
+    expect(contentOf(host, 1)).toEqual({ en: 'Goodbye', es: 'Adiós' });
+  });
+
+  it('keeps another person’s change to the same string when the protocol changes during the save', async () => {
+    const { edit, host, onSaved, user } = renderOverServer(
+      (save) => async () => {
+        await save({
+          type: 'setLocalizedStrings',
+          updates: [
+            {
+              path: ['stages', 0, 'content'],
+              value: { en: 'Hello', es: 'Hola' },
+            },
+          ],
+          definitions: [],
+        });
+        return {
+          status: 'refused',
+          refusal: { kind: 'language', reason: 'blank-text' },
+        };
+      },
+    );
+    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+
+    await user.click(saveButton());
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(edit).toHaveBeenCalledTimes(2);
+    expect(contentOf(host, 0)).toEqual({
+      en: 'Hello',
+      es: 'Hola',
+      fr: 'Bonjour',
+    });
+  });
+
+  it('waits for a slow save, and stays open with what was typed meanwhile', async () => {
+    let finish: () => void = () => undefined;
+    const { host, onSaved, user } = renderOverServer(
+      (save) => (operation) =>
+        new Promise<EditOutcome>((resolve) => {
+          finish = () => resolve(save(operation));
+        }),
+    );
+    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    await user.click(saveButton());
+    await waitFor(() => expect(saveButton()).toBeDisabled());
+    expect(onSaved).not.toHaveBeenCalled();
+
+    await user.type(await openCell(user, cell('2', 'French')), 'Au revoir');
+    await act(async () => {
+      finish();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+
+    expect(contentOf(host, 0)).toEqual({ en: 'Hello', fr: 'Bonjour' });
+    expect(contentOf(host, 1)).toEqual({ en: 'Goodbye' });
+    expect(onSaved).not.toHaveBeenCalled();
+    await user.click(saveButton());
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(contentOf(host, 1)).toEqual({ en: 'Goodbye', fr: 'Au revoir' });
+  });
+
+  it.each<[string, EditorAccess, string]>([
+    [
+      'the person who is editing',
+      {
+        state: 'readOnly',
+        reason: {
+          kind: 'person',
+          displayName: Redacted.make('Example Person'),
+        },
+      },
+      'Nothing was saved, because Example Person is editing this protocol.',
+    ],
+    [
+      'the application’s own reason',
+      {
+        state: 'readOnly',
+        reason: { kind: 'ownOtherTab' },
+        saveRefusal: 'Saved somewhere else.',
+      },
+      'Saved somewhere else.',
+    ],
+  ])(
+    'refuses to save a protocol that can only be read, naming %s',
+    async (_, access, sentence) => {
+      const { onSaved, user } = renderTranslationTable(protocol, {
+        host: createMemoryEditorHost({ protocol, access }),
+      });
+      await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+
+      await user.click(saveButton());
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(onSaved).not.toHaveBeenCalled();
+      expect(closedCell(cell('1', 'French'))).toHaveAccessibleDescription(
+        'Bonjour',
+      );
+    },
+  );
+});

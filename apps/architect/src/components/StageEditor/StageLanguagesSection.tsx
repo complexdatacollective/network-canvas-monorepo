@@ -8,6 +8,8 @@ import {
   stageAfterLanguageChange,
 } from '@codaco/protocol-builder-core/operations/localeOperations';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
+import { ProtocolLanguages } from '@codaco/protocol-builder/languages/ProtocolLanguages';
+import type { OpenStageDraft } from '@codaco/protocol-builder/languages/useLanguageActions';
 import BuilderSection from '@codaco/protocol-builder/sections/BuilderSection';
 import type {
   StageFormDraft,
@@ -19,8 +21,6 @@ import {
   type LocalizedStringHit,
   textPlaceOf,
 } from '@codaco/protocol-validation';
-import { ProtocolLanguages } from '~/components/Localization/LanguageList';
-import type { OpenStageDraft } from '~/components/Localization/useLanguageActions';
 import type { RootState } from '~/ducks/store';
 import { getProtocol } from '~/selectors/protocol';
 

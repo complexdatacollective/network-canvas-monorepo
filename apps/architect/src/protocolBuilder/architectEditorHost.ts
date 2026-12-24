@@ -39,7 +39,7 @@ import {
   getPreviewRespectSkipLogic,
   getPreviewUseSyntheticData,
   getProtocolLockState,
-  getProtocolOwnedHere,
+  type ProtocolLockState,
   setPreviewEarlierStageData,
   setPreviewRespectSkipLogic,
   setPreviewUseSyntheticData,
@@ -72,7 +72,10 @@ import {
   subscribeToAssetStore,
 } from '~/utils/assetUtils';
 import { getStoredProtocol } from '~/utils/protocolLibrary';
-import { refusedCommitMessage } from '~/utils/protocolLockMessages';
+import {
+  refusedCommitError,
+  refusedCommitMessage,
+} from '~/utils/protocolLockMessages';
 import { reportError } from '~/utils/reportError';
 
 import type { ArchitectStore } from './architectStore.ts';
@@ -87,9 +90,16 @@ import { pathToPlace, placeToPath } from './editorPlaces.ts';
 
 const OPEN_IN_OTHER_TAB: ReadOnlyReason = { kind: 'ownOtherTab' };
 const EDITING: EditorAccess = { state: 'editing' };
-const READ_ONLY: EditorAccess = {
+
+const readOnlyFor = (lockState: ProtocolLockState): EditorAccess => ({
   state: 'readOnly',
   reason: OPEN_IN_OTHER_TAB,
+  saveRefusal: refusedCommitError(lockState, 'nested-editor') ?? undefined,
+});
+const ACCESS: Record<ProtocolLockState, EditorAccess> = {
+  'owned': EDITING,
+  'open-elsewhere': readOnlyFor('open-elsewhere'),
+  'reclaim-blocked': readOnlyFor('reclaim-blocked'),
 };
 
 let protocolsSeen = 0;
@@ -135,7 +145,7 @@ const readProtocol = (store: ArchitectStore): Readable<ProtocolSnapshot> => {
       return last;
     }
     const protocolId = getActiveProtocolId(state) ?? '';
-    const access = getProtocolOwnedHere(state) ? EDITING : READ_ONLY;
+    const access = ACCESS[getProtocolLockState(state)];
     return last !== undefined &&
       last.protocol === protocol &&
       last.protocolId === protocolId &&

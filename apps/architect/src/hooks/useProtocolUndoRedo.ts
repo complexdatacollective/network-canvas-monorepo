@@ -2,8 +2,8 @@ import { useCallback, useMemo } from 'react';
 
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
+import { confirmDiscardNestedDraft } from '@codaco/protocol-builder/stagePage/confirmDiscardNestedDraft';
 import { clearCodebookView } from '~/components/Codebook/codebookView';
-import { confirmDiscardNestedDraft } from '~/components/DialogForm/confirmDiscardNestedDraft';
 import {
   discardNestedDrafts,
   hasDirtyNestedDraft,

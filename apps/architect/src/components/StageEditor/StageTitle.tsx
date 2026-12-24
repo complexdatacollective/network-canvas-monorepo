@@ -11,7 +11,7 @@ import StageNameField from '@codaco/protocol-builder/fields/StageNameField';
 import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
 import { useStageTypeInfo } from '@codaco/protocol-builder/interfaces/useStageTypeInfo';
 import { useStageName } from '@codaco/protocol-builder/naming/useStageName';
-import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
+import { usePublishedBlockHeight } from '@codaco/protocol-builder/stagePage/usePublishedBlockHeight';
 import { STAGE_HERO_HEIGHT_VARIABLE } from '~/utils/stageHeroHeight';
 
 import WalkthroughButton from './walkthrough/WalkthroughButton';

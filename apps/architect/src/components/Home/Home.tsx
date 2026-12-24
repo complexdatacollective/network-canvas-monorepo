@@ -18,13 +18,13 @@ import { usePageActive } from '@codaco/fresco-ui/pageActivity';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
+import { useBaseLanguageOffer } from '@codaco/protocol-builder/languages/useBaseLanguageOffer';
 import type {
   CurrentProtocol,
   ExtractedAsset,
 } from '@codaco/protocol-validation';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import AppUpdatePill from '~/components/AppUpdate/AppUpdatePill';
-import { useBaseLanguageOffer } from '~/components/Localization/useBaseLanguageOffer';
 import NewProtocolDialog from '~/components/NewProtocolDialog';
 import NavLink from '~/components/ProjectNav/NavLink';
 import NavShell from '~/components/ProjectNav/NavShell';

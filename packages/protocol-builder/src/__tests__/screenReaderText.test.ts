@@ -12,6 +12,12 @@ import { packageSource, sourceFiles } from './packageSource.ts';
 
 /** Attributes whose text a sighted person also sees, so it is translated. */
 const SHOWN_AS_WELL: Record<string, string> = {
+  'languages/ProtocolLanguages.tsx: messages.editTranslations':
+    'the same text is the button tooltip',
+  'languages/ProtocolLanguages.tsx: messages.changeLanguage':
+    'the same text is the button tooltip',
+  'languages/table/TranslationTable.tsx: messages.search':
+    'the same text is the search field placeholder',
   'resources/components/ResourceBrowserDialog.tsx: messages.libraryTitle':
     'the same words are the visible title of the library section the region is named after',
 };
