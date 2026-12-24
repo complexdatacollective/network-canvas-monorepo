@@ -399,7 +399,7 @@ const writesOtherLanguage = (
 ): boolean => {
   const { locales, defaultLocale } = protocol.localization;
   let current: unknown = protocol;
-  const removed = new Map<string>();
+  const removed: Map<string, unknown> = new Map();
   for (const operation of operations) {
     const segments = parsePath(operation.path);
     const last = segments?.at(-1);
@@ -472,7 +472,7 @@ const normalizeEach = (
   const { locales, defaultLocale } = protocol.localization;
   let current: unknown = protocol;
   const normalized: StoredOperation[] = [];
-  const removed = new Map<string>();
+  const removed: Map<string, unknown> = new Map();
   let applying = true;
   for (const operation of operations) {
     let next: StoredOperation = operation;

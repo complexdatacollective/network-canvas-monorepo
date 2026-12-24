@@ -18,13 +18,11 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Form from '@codaco/fresco-ui/form/Form';
 import { ruleMapIssue } from '@codaco/protocol-builder/codebook/variableValidation';
 import { showProtocolOpenResultDialog } from '~/components/protocolOpenDialogs';
-import { VARIABLE_TYPES } from '~/config/variables';
 import { rootReducer } from '~/ducks/modules/root';
 import { guardState, promptLeaveEditor } from '~/hooks/useProtocolNavGuard';
 import { describeMigrationFailure } from '~/utils/describeMigrationFailure';
 
 import { ArchitectI18nProvider } from '../ArchitectI18nProvider';
-import { formatConfig } from '../formatConfig';
 import { ARCHITECT_LOCALE_KEY } from '../preference';
 
 vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
@@ -66,13 +64,17 @@ it('keeps a submitted refusal, focus, and authored draft while translating its n
   }));
   function Editor() {
     const intl = useAppIntl();
-    const definition = formatConfig(VARIABLE_TYPES.number, intl);
+    const label = intl.formatMessage({
+      id: 'architect.home.timelineScript.config.welcome',
+      defaultMessage: 'Welcome',
+      description: 'Any label that every catalog contains.',
+    });
     return (
       <Form onSubmit={submit}>
         <Field
           name="answer"
-          label={definition.label}
-          hint={definition.label}
+          label={label}
+          hint={label}
           component={InputField}
           initialValue="Research_1"
         />
@@ -89,7 +91,7 @@ it('keeps a submitted refusal, focus, and authored draft while translating its n
   const english =
     'The minimum and maximum rules for Research_Name leave no permitted answer. Adjust the bounds or the required-answer rule.';
   expect(await screen.findByText(english)).toBeVisible();
-  const input = screen.getByRole('textbox', { name: 'Number' });
+  const input = screen.getByRole('textbox', { name: 'Welcome' });
   expect(input).toHaveAttribute('aria-invalid', 'true');
   input.focus();
   switchDeviceLocale('es');

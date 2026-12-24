@@ -89,8 +89,7 @@ export const variableTypeLabel = (
  * The theme colour each kind of attribute is marked in, so a badge naming a
  * type carries the same colour wherever it appears.
  *
- * The same pairing Architect has used since 8.2.5
- * (`apps/architect/src/config/variables.ts` at `74a07e626`), so a researcher
+ * The same pairing Architect has used since 8.2.5, so a researcher
  * moving between the two tools reads the same colours. Keyed by the schema's
  * own name for the type, and complete over it, so a type the schema adds
  * fails to typecheck here rather than falling through to a default colour.

@@ -7,6 +7,7 @@ import {
 import type React from 'react';
 import { useLocation } from 'wouter';
 
+import { usePrintProtocol } from '@codaco/protocol-builder/summary/usePrintProtocol';
 import ProjectNav from '~/components/ProjectNav/ProjectNav';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
 import StorageUnavailableBanner from '~/components/StorageUnavailableBanner';
@@ -47,6 +48,20 @@ const scrollTopAfterKey = (key: string, scroller: HTMLElement) => {
     default:
       return null;
   }
+};
+
+/**
+ * The actions of the Summary page. The toolbar draws them outside the editor's
+ * host, so what prints the protocol is read here, inside it.
+ */
+const SummaryActions = ({ mode }: { mode: ProjectActionsMode }) => {
+  const { print } = usePrintProtocol();
+  return (
+    <ProjectActions
+      mode={mode}
+      additionalActions={<PrintProtocolAction key="print" onPrint={print} />}
+    />
+  );
 };
 
 const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
@@ -137,16 +152,11 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
           />
           <StorageUnavailableBanner />
           {children}
-          <ProjectActions
-            mode={mode}
-            additionalActions={
-              location === '/protocol/summary' ? (
-                <PrintProtocolAction key="print" />
-              ) : (
-                reviewAction
-              )
-            }
-          />
+          {location === '/protocol/summary' ? (
+            <SummaryActions mode={mode} />
+          ) : (
+            <ProjectActions mode={mode} additionalActions={reviewAction} />
+          )}
         </div>
       </div>
     </ArchitectEditorHostProvider>

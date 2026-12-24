@@ -2,7 +2,6 @@ import { createSelector } from '@reduxjs/toolkit';
 import { find, findIndex } from 'es-toolkit/compat';
 
 import { withDisplayNames } from '@codaco/protocol-builder-core/derived/assets';
-import { protocolAsShown } from '@codaco/protocol-builder-core/derived/translationRows';
 import {
   completeStudyContext,
   parseProtocolReviewSettings,
@@ -23,12 +22,6 @@ export const getProtocol = (state: RootState) => {
   // stores register only the slices under test, and a selector reached from a
   // mounted component there must resolve to "no protocol" rather than throw.
   return state.activeProtocol?.present ?? null;
-};
-
-/** The protocol with the wording a participant is shown (see `protocolAsShown`). */
-export const getProtocolAsShown = (state: RootState) => {
-  const protocol = getProtocol(state);
-  return protocol ? protocolAsShown(protocol) : protocol;
 };
 
 // Protocol metadata selectors

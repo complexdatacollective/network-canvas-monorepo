@@ -35,7 +35,7 @@ export const NAMES_STAGE_ID = ProtocolObjectIdSchema.parse(
 export const NAMES_PROMPT_ID = ProtocolObjectIdSchema.parse(
   '5b0c2a4e-1f7d-4c3a-8e9b-0a1b2c3d4e04',
 );
-export const FINISH_STAGE_ID = ProtocolObjectIdSchema.parse(
+const FINISH_STAGE_ID = ProtocolObjectIdSchema.parse(
   '5b0c2a4e-1f7d-4c3a-8e9b-0a1b2c3d4e05',
 );
 

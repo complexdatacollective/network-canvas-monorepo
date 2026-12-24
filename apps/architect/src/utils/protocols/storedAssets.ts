@@ -17,12 +17,6 @@ export const getNetworkColumns = async (assetId: string) => {
   return networkColumnsOf(name, text);
 };
 
-/** The names of the columns of a stored network data file. */
-export const getNetworkVariables = async (assetId: string) => {
-  const columns = await getNetworkColumns(assetId);
-  return columns?.map(({ heading }) => heading) ?? null;
-};
-
 /** The names of the properties that the features of a stored GeoJSON file have. */
 export const getGeoJsonVariables = async (assetId: string) => {
   const { text } = await readStoredAsset(assetId);

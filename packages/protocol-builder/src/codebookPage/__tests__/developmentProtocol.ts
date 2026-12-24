@@ -36,22 +36,36 @@ export const SHOWN_ONLY_LAYOUT = {
   name: 'shownOnlyLayout',
 };
 
-/**
- * The development protocol with the presets of its Narrative showing
- * closenessLayout, but for the last, which shows `SHOWN_ONLY_LAYOUT`.
- */
-export const protocolShowingUnplacedLayout = (): CurrentProtocol => {
-  const protocol = structuredClone(developmentProtocol);
+const narrativeOf = (protocol: CurrentProtocol) => {
   const narrative = protocol.stages.find(({ type }) => type === 'Narrative');
   if (narrative?.type !== 'Narrative') throw new Error('No Narrative.');
+  return narrative;
+};
+
+/**
+ * The development protocol with every preset of its Narrative showing
+ * closenessLayout, and with `SHOWN_ONLY_LAYOUT` in the codebook, unused. No
+ * stage shows a layout that has no positions for its nodes.
+ */
+export const protocolWithReachableLayouts = (): CurrentProtocol => {
+  const protocol = structuredClone(developmentProtocol);
   const closeness = idNamed(protocol.codebook.layouts, 'closenessLayout');
-  for (const preset of narrative.presets) preset.layout = closeness;
-  const last = narrative.presets.at(-1);
-  if (last === undefined) throw new Error('The Narrative has no presets.');
-  last.layout = SHOWN_ONLY_LAYOUT.id;
+  for (const preset of narrativeOf(protocol).presets) preset.layout = closeness;
   protocol.codebook.layouts = {
     ...protocol.codebook.layouts,
     [SHOWN_ONLY_LAYOUT.id]: { name: SHOWN_ONLY_LAYOUT.name },
   };
+  return protocol;
+};
+
+/**
+ * `protocolWithReachableLayouts` with the last preset of its Narrative
+ * showing `SHOWN_ONLY_LAYOUT`.
+ */
+export const protocolShowingUnplacedLayout = (): CurrentProtocol => {
+  const protocol = protocolWithReachableLayouts();
+  const last = narrativeOf(protocol).presets.at(-1);
+  if (last === undefined) throw new Error('The Narrative has no presets.');
+  last.layout = SHOWN_ONLY_LAYOUT.id;
   return protocol;
 };

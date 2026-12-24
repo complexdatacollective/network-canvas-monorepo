@@ -2,7 +2,6 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
-import { VARIABLE_TYPES, getVariableTypeLabel } from '~/config/variables';
 import { architectCatalogSource } from '~/locales/catalogs';
 import {
   assertCompressedSizeWithinLimit,
@@ -26,14 +25,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-});
-
-it('translates attribute type labels while preserving stable type identifiers', () => {
-  expect(getVariableTypeLabel('datetime', spanish)).toBe('Fecha');
-  expect(getVariableTypeLabel('Unrecognized_Research_Type', spanish)).toBe(
-    'Unrecognized_Research_Type',
-  );
-  expect(VARIABLE_TYPES.datetime.value).toBe('datetime');
 });
 
 it('preserves the byte boundary and provides complete localized oversized-file guidance', () => {
