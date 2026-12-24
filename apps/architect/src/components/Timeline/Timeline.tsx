@@ -616,13 +616,13 @@ const Timeline = () => {
           </span>
         </motion.button>
       </div>
-      {insertAtIndex !== undefined && (
-        <StageChooserDialog
-          open={showNewStageDialog}
-          onOpenChange={setShowNewStageDialog}
-          onChoose={handleChooseStageType}
-        />
-      )}
+      {/* Mounted while closed too: it has to know that the pointer has moved
+          before it opens, or the first row pointed at is not highlighted. */}
+      <StageChooserDialog
+        open={showNewStageDialog}
+        onOpenChange={setShowNewStageDialog}
+        onChoose={handleChooseStageType}
+      />
     </>
   );
 };
