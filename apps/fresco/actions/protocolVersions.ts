@@ -1,8 +1,14 @@
 'use server';
 
+import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 import { addEvent } from '~/lib/activityFeed';
 import { requireApiAuth } from '~/lib/auth/guards';
 import { safeUpdateTag } from '~/lib/cache';
+import {
+  publishDraft,
+  type PublishReview,
+  reviewDraft,
+} from '~/lib/protocol-draft/publish';
 import { makeLive } from '~/lib/protocol/insertVersion';
 import {
   displayNameOf,
@@ -11,6 +17,65 @@ import {
 } from '~/lib/protocol/lineage';
 import { withLineageLock } from '~/lib/protocol/lineageLock';
 import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
+import { sweepAfterResponse } from '~/lib/storage/unreferencedFiles';
+
+function updateCachedVersions() {
+  safeUpdateTag('getProtocols');
+  safeUpdateTag('getInterviews');
+  safeUpdateTag('summaryStatistics');
+  safeUpdateTag('activityFeed');
+}
+
+/** What a publication would do. `null` when the protocol has no draft. */
+export async function reviewPublication(
+  lineageId: string,
+): Promise<PublishReview | null> {
+  await requireApiAuth();
+  return reviewDraft(lineageId);
+}
+
+/** Publishes the draft that was reviewed, for the person who has the lease. */
+export async function publishProtocol({
+  lineageId,
+  tabId,
+  fence,
+  requestId,
+  reviewedSequence,
+  note,
+}: {
+  lineageId: string;
+  tabId: string;
+  fence: bigint;
+  requestId: string;
+  reviewedSequence: bigint;
+  note?: string;
+}): ReturnType<typeof publishDraft> {
+  const { user } = await requireApiAuth();
+  const { userId, username } = user;
+
+  const outcome = await publishDraft({
+    lineageId,
+    editor: { userId, username, tabId, fence },
+    requestId,
+    reviewedSequence,
+    note,
+  });
+  if (outcome.status !== 'published') return outcome;
+
+  const { name: protocol, versionNumber } = outcome;
+  void addEvent(
+    'Protocol Published',
+    `User ${username} published version ${versionNumber} of protocol "${protocol}"`,
+    {
+      kind: 'protocolPublished',
+      values: { username, protocol, version: versionNumber },
+    },
+    { schemaVersion: CURRENT_SCHEMA_VERSION, versionNumber },
+  );
+  sweepAfterResponse();
+  updateCachedVersions();
+  return outcome;
+}
 
 /**
  * Uses a version of a protocol for new interviews. The interviews that exist
@@ -61,10 +126,7 @@ export async function makeVersionLive({
       },
       { schemaVersion: version.schemaVersion, versionNumber },
     );
-    safeUpdateTag('getProtocols');
-    safeUpdateTag('getInterviews');
-    safeUpdateTag('summaryStatistics');
-    safeUpdateTag('activityFeed');
+    updateCachedVersions();
   }
   return { status: 'live', versionNumber };
 }
