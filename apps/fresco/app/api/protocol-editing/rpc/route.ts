@@ -10,6 +10,7 @@ import {
 } from '@codaco/protocol-builder-core/contract/session';
 import { fixedHostSession } from '@codaco/protocol-builder-core/host/fixedHostSession';
 import { getAdmittedSession } from '~/lib/auth/guards';
+import { NO_LEASE, RequestFence } from '~/lib/protocol-editing/draftWrites';
 import { FrescoRpcGroup } from '~/lib/protocol-editing/frescoRpcGroup';
 import { protocolHandlers } from '~/lib/protocol-editing/handlers';
 import { hostCallerFor } from '~/lib/protocol-editing/hostCaller';
@@ -17,6 +18,14 @@ import { hostCallerFor } from '~/lib/protocol-editing/hostCaller';
 export const maxDuration = 60;
 
 const TAB_ID = /^[\w-]{8,64}$/;
+
+// Fewer digits than the largest number that the database can compare it with.
+const FENCE = /^\d{1,18}$/;
+
+function fenceOf(request: Request): bigint {
+  const fence = request.headers.get('x-fresco-editor-fence');
+  return fence !== null && FENCE.test(fence) ? BigInt(fence) : NO_LEASE;
+}
 
 const UNAUTHORIZED = Layer.succeed(HostSession)(
   HostSession.of(() => Effect.fail(new HostUnauthorized())),
@@ -36,7 +45,9 @@ async function sessionFor(request: Request): Promise<Layer.Layer<HostSession>> {
 
 export async function POST(request: Request) {
   const services = Layer.mergeAll(
-    protocolHandlers(),
+    protocolHandlers().pipe(
+      Layer.provide(Layer.succeed(RequestFence)(fenceOf(request))),
+    ),
     await sessionFor(request),
     RpcSerialization.layerNdjson,
   );

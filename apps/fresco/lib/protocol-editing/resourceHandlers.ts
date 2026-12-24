@@ -21,10 +21,7 @@ import {
   stageKey,
   stageUpload,
 } from '~/lib/protocol-draft/stagedResources';
-import {
-  callingEditor,
-  callingPerson,
-} from '~/lib/protocol-editing/draftWrites';
+import { callingPerson, ownLease } from '~/lib/protocol-editing/draftWrites';
 import { failed } from '~/lib/protocol-editing/resourceFailure';
 import { runOnServer } from '~/lib/protocol-editing/runOnServer';
 
@@ -143,8 +140,7 @@ const stage = Effect.fnUntraced(function* <A>(
   { protocolId, editId, requestId }: StageInput,
   make: (request: Edit & { requestId: string }) => Promise<A>,
 ) {
-  const { isHolder } = yield* callingEditor(protocolId);
-  if (!isHolder) return failed('readOnly');
+  if (!(yield* ownLease(protocolId))) return failed('readOnly');
   const edit = yield* editOf(protocolId, editId);
   return {
     status: 'made' as const,

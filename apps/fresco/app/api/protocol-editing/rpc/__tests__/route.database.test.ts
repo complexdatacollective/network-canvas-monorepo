@@ -111,10 +111,18 @@ const send = async (request: Request) => {
 const connect = RpcClient.make(FrescoRpcGroup, { flatten: true });
 type Client = Effect.Success<typeof connect>;
 
+/** The number of the lease that `startEditing` got, as the tab remembers it. */
+let fence: bigint | null = null;
+
+const editingUnder = (lease: bigint | null): Record<string, string> => ({
+  'x-fresco-editor-tab': TAB,
+  ...(lease === null ? {} : { 'x-fresco-editor-fence': String(lease) }),
+});
+
 /** Calls the route as a browser would, through `POST` itself. */
 const call = <A, E>(
   use: (client: Client) => Effect.Effect<A, E>,
-  headers: Record<string, string> = { 'x-fresco-editor-tab': TAB },
+  headers: Record<string, string> = editingUnder(fence),
 ) =>
   connect.pipe(
     Effect.flatMap(use),
@@ -154,11 +162,14 @@ const watch = (since?: string) =>
     }).pipe(Stream.runCollect),
   );
 
-const startEditing = (headers?: Record<string, string>) =>
-  answer(
-    (client) => client('AcquireLease', { protocolId, takeOver: false }),
-    headers,
-  );
+const acquire = (client: Client) =>
+  client('AcquireLease', { protocolId, takeOver: false });
+
+const startEditing = async () => {
+  const started = await answer(acquire);
+  fence = started.fence;
+  return started;
+};
 
 const signInAs = async (userId: string, sessionId: string) => {
   const expires = BigInt(Date.now() + 3_600_000);
@@ -187,6 +198,7 @@ const historyOf = () =>
   answer((client) => client('GetHistory', { protocolId }));
 
 beforeEach(async () => {
+  fence = null;
   responses.length = 0;
   afterwards.length = 0;
   scopes.closed = 0;
@@ -396,7 +408,9 @@ describe('a protocol without a draft', () => {
 describe('the lease', () => {
   it('gives the number of the lease only to the tab that has it', async () => {
     const mine = await startEditing();
-    const other = await startEditing({ 'x-fresco-editor-tab': 'ada-tab-2' });
+    const other = await answer(acquire, {
+      'x-fresco-editor-tab': 'ada-tab-2',
+    });
 
     expect(mine).toMatchObject({
       fence: 1n,
@@ -659,6 +673,93 @@ describe('writes', () => {
     });
     expect((await readDraft(LINEAGE))?.sequence).toBe(0n);
   });
+
+  const rename = (requestId: string, name: string) => (client: Client) =>
+    client('Apply', {
+      protocolId,
+      requestId,
+      operation: { type: 'setDetails', name },
+    });
+
+  /** The tab of ada gets the lease again after ben renamed the protocol. */
+  const loseAndRegainTheLease = async () => {
+    await expireLease(LINEAGE);
+    await signInAs(ben.userId, 'session-of-ben');
+    const lease = await answer(acquire, { 'x-fresco-editor-tab': 'ben-tab-1' });
+    const asBen = {
+      'x-fresco-editor-tab': 'ben-tab-1',
+      'x-fresco-editor-fence': String(lease.fence),
+    };
+    await answer(rename('ben-1', 'Name of ben'), asBen);
+    await answer((client) => client('ReleaseLease', { protocolId }), asBen);
+    cookie.set('value', LOGIN_SESSION);
+    return answer(acquire);
+  };
+
+  it('refuses what was prepared under an earlier lease of the same tab', async () => {
+    const first = await startEditing();
+    const settings = { protocolId, sectionId: SETTINGS_SECTION };
+    const read = await answer((client) => client('AcquireLock', settings));
+    const submit = (client: Client) =>
+      client('Submit', { ...settings, ...read, requestId: 'submit-1' });
+    const again = await loseAndRegainTheLease();
+    const stale = editingUnder(first.fence);
+
+    const refused = await refusal(submit, stale);
+    expect(refused).toMatchObject({ _tag: 'NotLockHolder' });
+    expect(refused).not.toHaveProperty('holder');
+    expect(await refusal(rename('apply-1', 'Old'), stale)).toMatchObject({
+      _tag: 'NotEditing',
+      reason: { kind: 'leaseLost' },
+    });
+    expect(
+      await refusal(
+        (client) => client('Undo', { protocolId, requestId: 'undo-1' }),
+        stale,
+      ),
+    ).toMatchObject({ _tag: 'NotEditing' });
+    const created = await refusal(
+      (client) =>
+        client('Create', {
+          protocolId,
+          requestId: 'create-1',
+          kind: 'stage',
+          document: Redacted.make(STAGE),
+        }),
+      stale,
+    );
+    expect(created).toMatchObject({ _tag: 'SectionsLocked' });
+    expect(await readDraft(LINEAGE)).toMatchObject({
+      name: 'Name of ben',
+      sequence: 1n,
+    });
+
+    await answer(rename('apply-2', 'New name'), editingUnder(again.fence));
+    expect(await readDraft(LINEAGE)).toMatchObject({ name: 'New name' });
+  });
+
+  it('keeps the lease when an earlier lease of the same tab is released', async () => {
+    const first = await startEditing();
+    await loseAndRegainTheLease();
+    const released = await answer(
+      (client) => client('ReleaseLease', { protocolId }),
+      editingUnder(first.fence),
+    );
+    expect(released.lease).toMatchObject({ holder: { sameTab: true } });
+  });
+
+  it.each(['abc', '-1', '9'.repeat(30)])(
+    'changes nothing for a lease with the number %s',
+    async (number) => {
+      await startEditing();
+      expect(
+        await refusal(rename('apply-1', 'New'), {
+          ...editingUnder(null),
+          'x-fresco-editor-fence': number,
+        }),
+      ).toMatchObject({ _tag: 'NotEditing' });
+    },
+  );
 
   it('gives a repeated request its answer after the lease expired', async () => {
     await startEditing();

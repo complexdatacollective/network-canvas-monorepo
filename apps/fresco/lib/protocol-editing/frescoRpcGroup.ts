@@ -42,9 +42,12 @@ const LeaseStateSchema = Schema.Struct({
 });
 
 /**
- * Who can edit after the call. `fence` is the number of the lease, which the
- * server actions that publish and import ask for. It is `null` for every tab
- * that does not have the lease.
+ * Who can edit after the call. `fence` is the number of the lease, and `null`
+ * for every tab that does not have it. The server actions that publish and
+ * import ask for it, and every request that changes the draft or the lease has
+ * it in the header `x-fresco-editor-fence`. A new number means that somebody
+ * else may have changed the draft, so what was read before must be read again
+ * before it is sent with the new number.
  */
 const LeaseAnswerSchema = Schema.Struct({
   lease: LeaseStateSchema,

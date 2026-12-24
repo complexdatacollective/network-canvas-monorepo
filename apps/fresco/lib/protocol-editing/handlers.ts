@@ -68,13 +68,14 @@ import {
   renewLease,
   requestLease,
 } from '~/lib/protocol-draft/lease';
-import type { Person } from '~/lib/protocol-draft/types';
+import type { Editor, Person } from '~/lib/protocol-draft/types';
 import { presenceOf, watchDraft } from '~/lib/protocol-draft/watchDraft';
 import {
   callingEditor,
   callingPerson,
   holderOf,
   notEditing,
+  ownLease,
   promotedIn,
   promotesNothing,
   promotionFailed,
@@ -158,7 +159,7 @@ const remove = Effect.fnUntraced(function* (
   plan: (draft: Draft) => Removal,
 ) {
   const { protocolId, requestId = createId() } = input;
-  const { editor } = yield* callingEditor(protocolId);
+  const editor = yield* callingEditor;
   const { revision, changedSections } = yield* settle(
     protocolId,
     () =>
@@ -226,7 +227,7 @@ const builderHandlers = ProtocolBuilderGroup.toLayer({
 
   Submit: Effect.fnUntraced(function* (input) {
     const { protocolId, requestId, sectionId: id, promote } = input;
-    const { editor } = yield* callingEditor(protocolId);
+    const editor = yield* callingEditor;
     const result = yield* settle(
       protocolId,
       () =>
@@ -267,7 +268,7 @@ const builderHandlers = ProtocolBuilderGroup.toLayer({
 
   Create: Effect.fnUntraced(function* (input) {
     const { protocolId, requestId, kind, promote } = input;
-    const { editor } = yield* callingEditor(protocolId);
+    const editor = yield* callingEditor;
     const result = yield* settle(
       protocolId,
       () =>
@@ -343,7 +344,7 @@ const builderHandlers = ProtocolBuilderGroup.toLayer({
 
   RefactorSetEdgeTypeDirection: Effect.fnUntraced(function* (input) {
     const { protocolId, edgeTypeId, directed, properties } = input;
-    const { editor } = yield* callingEditor(protocolId);
+    const editor = yield* callingEditor;
     const { revision, changedSections } = yield* settle(
       protocolId,
       () =>
@@ -413,7 +414,7 @@ const move = (write: typeof undoDraft) =>
     protocolId,
     requestId,
   }: Readonly<{ protocolId: string; requestId: string }>) {
-    const { editor } = yield* callingEditor(protocolId);
+    const editor = yield* callingEditor;
     const outcome = yield* runOnServer(() =>
       write({ lineageId: protocolId, editor, requestId }),
     );
@@ -436,7 +437,7 @@ const move = (write: typeof undoDraft) =>
 
 const editingHandlers = ProtocolEditingGroup.toLayer({
   Apply: Effect.fnUntraced(function* ({ protocolId, requestId, operation }) {
-    const { editor } = yield* callingEditor(protocolId);
+    const editor = yield* callingEditor;
     const commits = operation.type === 'commitResources';
     const { revision, changedSections } = yield* settle(
       protocolId,
@@ -482,20 +483,13 @@ const editingHandlers = ProtocolEditingGroup.toLayer({
 /** Makes one call about the lease, and says who has it afterwards. */
 const leaseCall = Effect.fnUntraced(function* (
   protocolId: string,
-  call: (
-    editor: Effect.Success<ReturnType<typeof callingEditor>>['editor'],
-  ) => Promise<LeaseState>,
+  call: (editor: Editor) => Promise<LeaseState>,
 ) {
   yield* requireDraft(protocolId);
-  const { editor } = yield* callingEditor(protocolId);
+  const editor = yield* callingEditor;
   const lease = yield* runOnServer(() => call(editor));
-  const after = lease.holder?.sameTab
-    ? yield* callingEditor(protocolId)
-    : undefined;
-  const answer: LeaseAnswer = {
-    lease,
-    fence: after?.isHolder ? after.editor.fence : null,
-  };
+  const own = lease.holder?.sameTab ? yield* ownLease(protocolId) : null;
+  const answer: LeaseAnswer = { lease, fence: own?.fence ?? null };
   return answer;
 });
 
