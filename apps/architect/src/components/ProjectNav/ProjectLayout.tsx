@@ -1,4 +1,9 @@
-import { type UIEvent, useLayoutEffect, useRef } from 'react';
+import {
+  type KeyboardEvent,
+  type UIEvent,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import type React from 'react';
 import { useLocation } from 'wouter';
 
@@ -17,6 +22,32 @@ type ProjectLayoutProps = {
   className?: string;
 };
 
+/** How far an arrow key scrolls, as browsers do it. */
+const LINE_HEIGHT = 40;
+
+/** Where the scroller is taken by a key that scrolls, or null for any other. */
+const scrollTopAfterKey = (key: string, scroller: HTMLElement) => {
+  // A page less the bar over its top and a line, so that the last line that
+  // was in view stays in view.
+  const page = scroller.clientHeight * 0.8;
+  switch (key) {
+    case 'ArrowDown':
+      return scroller.scrollTop + LINE_HEIGHT;
+    case 'ArrowUp':
+      return scroller.scrollTop - LINE_HEIGHT;
+    case 'PageDown':
+      return scroller.scrollTop + page;
+    case 'PageUp':
+      return scroller.scrollTop - page;
+    case 'Home':
+      return 0;
+    case 'End':
+      return scroller.scrollHeight;
+    default:
+      return null;
+  }
+};
+
 const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
   const [location] = useLocation();
   const ref = useRef<HTMLDivElement>(null);
@@ -32,6 +63,25 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
 
   const handleScroll = (e: UIEvent<HTMLDivElement>) => {
     setScrollPosition(location, e.currentTarget.scrollTop);
+  };
+
+  // The bar is not in the scroller, so the browser has nothing to scroll for a
+  // key that is pressed while the bar has focus, as it has after a link in it
+  // is followed.
+  const handleNavKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const scroller = ref.current;
+    if (!scroller || event.defaultPrevented) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+      return;
+    // React also sends here what is pressed in a menu opened from the bar.
+    const { target } = event;
+    if (!(target instanceof Node) || !event.currentTarget.contains(target)) {
+      return;
+    }
+    const top = scrollTopAfterKey(event.key, scroller);
+    if (top === null) return;
+    event.preventDefault();
+    scroller.scrollTop = top;
   };
 
   // Two kinds of page offer no editing, for different reasons, and the toolbar
@@ -58,6 +108,8 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
           does). Both keep the room of a scrollbar, so that they line up. */}
       <div
         className="pointer-events-none absolute inset-0 z-20 scrollbar-gutter-stable overflow-hidden print:hidden"
+        role="presentation"
+        onKeyDown={handleNavKeyDown}
         onWheel={(event) => {
           // The page scrolls under the bar too.
           if (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL) {

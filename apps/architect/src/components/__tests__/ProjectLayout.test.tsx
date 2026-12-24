@@ -1,6 +1,6 @@
 import { Toast } from '@base-ui/react/toast';
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,7 +30,14 @@ vi.mock('wouter', () => ({
 // Neither participates in the toolbar decision under test, and both pull in
 // large trees of their own.
 vi.mock('~/components/ProjectNav/ProjectNav', () => ({
-  default: () => null,
+  default: () => (
+    <>
+      <a href="/protocol/codebook">Codebook link</a>
+      <button type="button" onKeyDown={(event) => event.preventDefault()}>
+        Language
+      </button>
+    </>
+  ),
 }));
 vi.mock('~/components/StorageUnavailableBanner', () => ({
   default: () => null,
@@ -157,5 +164,42 @@ describe('ProjectLayout', () => {
       'aria-disabled',
     );
     expect(screen.queryByRole('button', { name: /print/i })).toBeNull();
+  });
+
+  describe('keys that scroll, pressed while the navigation bar has focus', () => {
+    const renderScroller = () => {
+      renderLayout(store);
+      const scroller = screen.getByTestId('page').parentElement!;
+      Object.defineProperty(scroller, 'clientHeight', { value: 500 });
+      Object.defineProperty(scroller, 'scrollHeight', { value: 3000 });
+      return scroller;
+    };
+
+    it('scroll the page', () => {
+      const scroller = renderScroller();
+      const link = screen.getByRole('link', { name: 'Codebook link' });
+
+      fireEvent.keyDown(link, { key: 'PageDown' });
+      expect(scroller.scrollTop).toBe(400);
+      fireEvent.keyDown(link, { key: 'ArrowUp' });
+      expect(scroller.scrollTop).toBe(360);
+      fireEvent.keyDown(link, { key: 'End' });
+      expect(scroller.scrollTop).toBe(3000);
+      fireEvent.keyDown(link, { key: 'Home' });
+      expect(scroller.scrollTop).toBe(0);
+    });
+
+    it('leave a key to the control that uses it, and to the browser with a modifier', () => {
+      const scroller = renderScroller();
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Language' }), {
+        key: 'ArrowDown',
+      });
+      fireEvent.keyDown(screen.getByRole('link', { name: 'Codebook link' }), {
+        key: 'ArrowDown',
+        altKey: true,
+      });
+      expect(scroller.scrollTop).toBe(0);
+    });
   });
 });
