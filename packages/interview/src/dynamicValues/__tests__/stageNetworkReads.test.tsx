@@ -1,13 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 
 import {
+  type Codebook,
   dynamicValueNameFor,
   type LocalizedString,
   type Variable,
-  defaultNodeLabel,
-  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -23,20 +22,30 @@ import {
   NODE_TYPE,
 } from '../../interfaces/Anonymisation/__tests__/encryptionFixtures';
 import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
-import { DynamicValueEntity, StageDynamicValues } from '../DynamicValueScope';
+import { deleteNode } from '../../store/modules/session';
+import {
+  DynamicValueEntity,
+  InterviewDynamicValues,
+  StageDynamicValues,
+} from '../DynamicValueScope';
 
-// A node type with no name or label attribute, so its starting Label is
-// "Node <number>".
 const AGE = testVariableId('age');
 const VARIABLES: Record<string, Variable> = {
   [AGE]: { name: 'age', type: 'number', component: 'Number' },
 };
-const REGARDING = testId('dynamic attribute regarding');
-const regarding = dynamicValueNameFor({
+const PLACE_IN_LIST = testId('dynamic attribute place in list');
+const placeInList = dynamicValueNameFor({
   kind: 'dynamicAttribute',
   role: 'node',
-  id: REGARDING,
+  id: PLACE_IN_LIST,
 });
+const NODE_NUMBER = testId('function node number');
+const PEOPLE = testId('dynamic attribute people');
+const people = dynamicValueNameFor({
+  kind: 'interviewDynamicAttribute',
+  id: PEOPLE,
+});
+const NUMBER_OF_PEOPLE = testId('function number of people');
 const nodeLabel = dynamicValueNameFor({ kind: 'label', role: 'node' });
 
 const NODE: NcNode = {
@@ -52,15 +61,23 @@ function Text({ value }: { value: LocalizedString }) {
 
 /**
  * The first stage of an Alter Form protocol, with `text` shown on the node
- * it describes, which the interface shows as "Node 1". The node type's
- * dynamic attribute "Regarding" shows the node's Label.
+ * it describes, which the interface shows as "Node 1". The node type has a
+ * dynamic attribute that gives the node's Node number.
  */
 function renderOnNode(text: string) {
   const store = createEncryptionStore([NODE], alterFormStages, VARIABLES, {
     personType: {
-      ...defaultNodeLabel(englishNodeLabelWording()),
+      functions: {
+        [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
+      },
       dynamicAttributes: {
-        [REGARDING]: { name: 'Regarding', text: { en: `{${nodeLabel}}` } },
+        [PLACE_IN_LIST]: {
+          name: 'place in list',
+          type: 'number',
+          value: {
+            value: dynamicValueNameFor({ kind: 'function', id: NODE_NUMBER }),
+          },
+        },
       },
     },
   });
@@ -88,10 +105,50 @@ describe('the network a stage’s text is given', () => {
     expect(screen.getByTestId('text')).toHaveTextContent(/^Regarding Node 1$/);
   });
 
-  it('gives a dynamic attribute that shows the starting Label the Node number that it reads', () => {
-    // Nothing on the stage or in the codebook declares Node number: only the
-    // starting Label's fixed definitions read it.
-    renderOnNode(`Regarding {${regarding}}`);
-    expect(screen.getByTestId('text')).toHaveTextContent(/^Regarding Node 1$/);
+  it('gives a dynamic attribute the Node number that it reads', () => {
+    // Nothing on the stage declares Node number: only the node type does.
+    renderOnNode(`Number {${placeInList}}`);
+    expect(screen.getByTestId('text')).toHaveTextContent(/^Number 1$/);
+  });
+});
+
+describe('the network that text outside a stage is given', () => {
+  const INTERVIEW: Codebook['interview'] = {
+    functions: {
+      [NUMBER_OF_PEOPLE]: { function: 'numberOfNodes', nodeType: NODE_TYPE },
+    },
+    dynamicAttributes: {
+      [PEOPLE]: {
+        name: 'people',
+        type: 'number',
+        value: {
+          value: dynamicValueNameFor({
+            kind: 'function',
+            id: NUMBER_OF_PEOPLE,
+          }),
+        },
+      },
+    },
+  };
+
+  it('follows the network for a dynamic attribute of the interview that counts nodes', () => {
+    const store = createEncryptionStore([NODE], alterFormStages, VARIABLES, {
+      interview: INTERVIEW,
+    });
+    render(
+      <Provider store={store}>
+        <TestProtocolLocalization>
+          <InterviewDynamicValues>
+            <Text value={{ en: `You named {${people}}.` }} />
+          </InterviewDynamicValues>
+        </TestProtocolLocalization>
+      </Provider>,
+    );
+    expect(screen.getByTestId('text')).toHaveTextContent('You named 1.');
+
+    act(() => {
+      store.dispatch(deleteNode(NODE[entityPrimaryKeyProperty]));
+    });
+    expect(screen.getByTestId('text')).toHaveTextContent('You named 0.');
   });
 });

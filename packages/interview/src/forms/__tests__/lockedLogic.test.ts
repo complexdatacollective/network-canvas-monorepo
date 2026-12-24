@@ -8,10 +8,11 @@ import {
   type Functions,
   type LogicInputs,
   shownFieldIds,
+  type ValuesCodebook,
   type Variable,
 } from '@codaco/protocol-validation';
 
-import { testId, testVariableId } from '../../__tests__/testIds';
+import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { type FormLogicPlace, settleLockedLogic } from '../lockedLogic';
 
 const NAME = testVariableId('name');
@@ -35,7 +36,7 @@ const nodeRule = (attribute: string, operator: string, value?: unknown) => ({
   type: 'node',
   id: testId(`rule ${attribute} ${operator}`),
   options: {
-    type: 'person',
+    type: testTypeId('person'),
     attribute,
     operator,
     ...(value !== undefined && { value }),
@@ -96,9 +97,29 @@ const functions = {
   },
 } as unknown as Functions;
 
+const PERSON = testTypeId('person');
+const FAMILIAR = testId('familiar');
+
+/** The person type: whether somebody has a name, as a dynamic attribute. */
+const codebook: ValuesCodebook = {
+  node: {
+    [PERSON]: {
+      variables,
+      conditions,
+      dynamicAttributes: {
+        [FAMILIAR]: {
+          name: 'familiar',
+          type: 'boolean',
+          conditionId: NAMED,
+        },
+      },
+    },
+  },
+};
+
 const place: FormLogicPlace = {
-  role: 'node',
-  variables,
+  subject: { entity: 'node', type: PERSON },
+  codebook,
   conditions,
   functions,
 };
@@ -173,6 +194,31 @@ describe('settleLockedLogic', () => {
     );
 
     expect([...settled.undecided]).toEqual([fieldId(NOTE)]);
+  });
+
+  it('cannot decide logic that reads a locked answer through a dynamic attribute', () => {
+    const familiar = dynamicValueNameFor({
+      kind: 'dynamicAttribute',
+      role: 'node',
+      id: FAMILIAR,
+    });
+    const settled = settleLockedLogic(
+      readingOf(
+        field(NAME),
+        `{${familiar}, select, missing {} true {${field(NOTE)}} other {${field(MORE)}}}`,
+      ),
+      place,
+      [NAME],
+    );
+
+    expect([...settled.undecided].toSorted()).toEqual(
+      [fieldId(NOTE), fieldId(MORE)].toSorted(),
+    );
+    expect(shownFieldIds(settled.reading.nodes, NOTHING_MET)).toEqual([
+      fieldId(NAME),
+      fieldId(NOTE),
+      fieldId(MORE),
+    ]);
   });
 
   it('locks a question whose logic reads the answer to a question that is locked in turn', () => {

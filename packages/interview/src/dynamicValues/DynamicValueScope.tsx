@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useMemo,
-  useState,
-} from 'react';
+import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { useSelector, useStore } from 'react-redux';
 
 import { useFieldValueFormat } from '@codaco/fresco-ui/form/ContentLocale';
@@ -14,6 +8,7 @@ import {
   type AttributeReading,
   type CensusPrompt,
   censusShownNodeTypes,
+  createValueCache,
   EMPTY_CONNECTIVITY,
   stageLogicSources,
   stageNetworkReads,
@@ -42,6 +37,7 @@ import {
 } from '../interfaces/Anonymisation/decryptionScope';
 import { useDecryptionScope } from '../interfaces/Anonymisation/useDecryptionScope';
 import { getConnectivityIndex } from '../nodeLabels/connectivity';
+import { getInterviewDate } from '../selectors/interviewReads';
 import { getNetworkIndex } from '../selectors/networkIndex';
 import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
@@ -54,7 +50,6 @@ import {
   type DynamicValueSources,
   showsDynamicValues,
 } from './resolveDynamicText';
-import { StageDateContext, useStageDate } from './stageDate';
 
 const DynamicValueScopeContext = createContext<DynamicValueSources | null>(
   null,
@@ -155,20 +150,13 @@ const withStoredAttributes = (
 
 const NO_NODES: readonly NcNode[] = [];
 
-const NO_NETWORK_READS = { edges: false, nodes: false } as const;
-
-type InterviewIntrinsics = Readonly<
-  Record<IntrinsicDynamicValue, unknown> & { now: Date }
->;
+type InterviewIntrinsics = Readonly<Record<IntrinsicDynamicValue, unknown>>;
 
 /**
- * The interview attributes: today's date (`now`, fixed when the component
- * that reads it is first shown, so text does not change while the
- * participant reads it), the protocol's name, the interview language and the
- * interview's id.
+ * The interview attributes: the protocol's name, the interview language and
+ * the interview's id.
  */
 function useInterviewIntrinsics(): InterviewIntrinsics {
-  const [now] = useState(() => new Date());
   const protocolName = useSelector(
     (state: RootState): string | undefined => state.protocol.name,
   );
@@ -177,29 +165,20 @@ function useInterviewIntrinsics(): InterviewIntrinsics {
   );
   const interviewLanguage = useFieldValueFormat().locale;
   return useMemo(
-    () => ({ now, protocolName, interviewLanguage, interviewId }),
-    [now, protocolName, interviewLanguage, interviewId],
+    () => ({ protocolName, interviewLanguage, interviewId }),
+    [protocolName, interviewLanguage, interviewId],
   );
 }
 
-/** What text reads outside a stage: the interview attributes and nothing else. */
-const interviewSources = (
-  intrinsics: InterviewIntrinsics,
-): DynamicValueSources => ({
-  attributes: NO_ATTRIBUTES,
-  intrinsics,
-  variablesFor: () => undefined,
-});
-
 /**
- * Supplies the interview attributes to the text inside, for everything the
- * interview shows outside a stage: the interface text that the protocol
- * rewords (`InterfaceTextOverlay`), and the messages around the stages. A
- * stage replaces them with its own values (`StageDynamicValues`).
+ * Supplies the interview attributes and the interview's dynamic attributes to
+ * the text inside, for everything the interview shows outside a stage: the
+ * interface text that the protocol rewords (`InterfaceTextOverlay`), and the
+ * messages around the stages. A stage replaces them with its own values
+ * (`StageDynamicValues`).
  */
 export function InterviewDynamicValues({ children }: { children: ReactNode }) {
-  const intrinsics = useInterviewIntrinsics();
-  const sources = useMemo(() => interviewSources(intrinsics), [intrinsics]);
+  const sources = useStageDynamicValueSources(undefined);
   return (
     <DynamicValueScopeContext.Provider value={sources}>
       {children}
@@ -209,72 +188,63 @@ export function InterviewDynamicValues({ children }: { children: ReactNode }) {
 
 /**
  * Supplies a stage's dynamic values to the text inside it: the interview
- * attributes (today's date, the protocol's name, the interview language and
- * the interview's id), the participant's attributes, the stage's conditions
- * and functions, and the codebook, whose entity types' dynamic attributes
- * text shows. Values are read live from the network, so a correction made
- * earlier shows at once. Entities the stage's interface is on are added
- * beneath it by `DynamicValueEntity`.
+ * attributes (the protocol's name, the interview language and the interview's
+ * id), the participant's attributes, the stage's conditions and functions, and
+ * the codebook, whose dynamic attributes text shows. Values are read live from
+ * the network, so a correction made earlier shows at once. Entities the
+ * stage's interface is on are added beneath it by `DynamicValueEntity`.
  *
- * `now` is when the stage was shown, so the text does not change while the
- * participant reads it. Node labels read the same date (`useStageDate`).
+ * Today's date is the date on which the stage was reached
+ * (`getInterviewDate`), as it is for node labels and rules, so what is shown
+ * together agrees, and does not change while the participant reads it.
  */
 export function StageDynamicValues({
   stage,
   children,
 }: {
-  /** Absent where no stage is shown, which leaves the interview attributes. */
+  /** Absent where no stage is shown, which leaves the interview's values. */
   stage: Stage | undefined;
   children: ReactNode;
 }) {
-  const { intrinsics, sources } = useStageSources(stage);
+  const sources = useStageDynamicValueSources(stage);
   const showsValues = useMemo(
     () => stage !== undefined && showsDynamicValues(stage),
     [stage],
   );
 
   return (
-    <StageDateContext.Provider value={intrinsics.now}>
-      <StageShowsValuesContext.Provider value={showsValues}>
-        <DynamicValueScopeContext.Provider value={sources}>
-          {children}
-        </DynamicValueScopeContext.Provider>
-      </StageShowsValuesContext.Provider>
-    </StageDateContext.Provider>
+    <StageShowsValuesContext.Provider value={showsValues}>
+      <DynamicValueScopeContext.Provider value={sources}>
+        {children}
+      </DynamicValueScopeContext.Provider>
+    </StageShowsValuesContext.Provider>
   );
 }
 
 /**
- * The dynamic values of `stage` (see `StageDynamicValues`), for words that
- * belong to a stage other than the one on screen: a Narrative Pedigree labels
- * people in the words of its source Family Pedigree stage, which are read
- * with that stage's own conditions and functions.
+ * The dynamic values of `stage` (see `StageDynamicValues`), also for words
+ * that belong to a stage other than the one on screen: a Narrative Pedigree
+ * labels people in the words of its source Family Pedigree stage, which are
+ * read with that stage's own conditions and functions. Without a stage, the
+ * interview's values alone (see `InterviewDynamicValues`).
  */
-export const useStageDynamicValueSources = (
+export function useStageDynamicValueSources(
   stage: Stage | undefined,
-): DynamicValueSources => useStageSources(stage).sources;
-
-/** A stage's dynamic values, and the interview attributes they include. */
-function useStageSources(stage: Stage | undefined): Readonly<{
-  intrinsics: InterviewIntrinsics;
-  sources: DynamicValueSources;
-}> {
+): DynamicValueSources {
   const intrinsics = useInterviewIntrinsics();
   const codebook = useSelector(getCodebook);
+  const today = useSelector(getInterviewDate);
   const egoAttributes = useSelector(
     (state: RootState) =>
       state.session.network?.ego?.[entityAttributesProperty] ?? NO_ATTRIBUTES,
   );
 
-  // Followed only by a stage whose text or logic asks about edges, or reads
-  // the order or number of the nodes, directly or through the dynamic
-  // attributes and node Labels it shows (`stageNetworkReads`), so that text
-  // elsewhere is not read again each time the network changes.
+  // Followed only where the text or logic asks about edges, or reads the
+  // order or number of the nodes, directly or through the dynamic attributes
+  // and node Labels it shows (`stageNetworkReads`), so that text elsewhere is
+  // not read again each time the network changes.
   const reads = useMemo(
-    () =>
-      stage === undefined
-        ? NO_NETWORK_READS
-        : stageNetworkReads(stage, codebook),
+    () => stageNetworkReads(stage, codebook),
     [stage, codebook],
   );
   const connectivity = useSelector((state: RootState) =>
@@ -301,10 +271,22 @@ function useStageSources(stage: Stage | undefined): Readonly<{
     [store, scope, onLocked],
   );
 
-  const sources = useMemo((): DynamicValueSources => {
-    if (stage === undefined) return interviewSources(intrinsics);
-    // What every reader of the stage's logic reads (`stageLogicSources`),
-    // with the codebook, whose entity types' dynamic attributes text shows.
+  return useMemo((): DynamicValueSources => {
+    // Valid only for these sources, so it is made with them.
+    const values = createValueCache();
+    if (stage === undefined) {
+      // Text outside a stage reads no entity.
+      return {
+        attributes: NO_ATTRIBUTES,
+        intrinsics,
+        codebook,
+        network,
+        today,
+        values,
+        variablesFor: () => undefined,
+      };
+    }
+    // What every reader of the stage's logic reads (`stageLogicSources`).
     return withStoredAttributes({
       ...stageLogicSources(stage, {
         codebook,
@@ -312,8 +294,9 @@ function useStageSources(stage: Stage | undefined): Readonly<{
         intrinsics,
         network,
         connectivity,
+        today,
+        values,
       }),
-      codebook,
       readStoredAttribute,
     });
   }, [
@@ -323,21 +306,19 @@ function useStageSources(stage: Stage | undefined): Readonly<{
     intrinsics,
     connectivity,
     network,
+    today,
     readStoredAttribute,
   ]);
-  return useMemo(() => ({ intrinsics, sources }), [intrinsics, sources]);
 }
 
 /**
  * Everything text inside a stage reads about its dynamic values: the values
- * themselves, whether the stage shows any, the date the stage reads as today
- * (`useStageDate`), and where it tells of the encrypted answers that it shows
- * without plaintext (`DecryptLockedAnswers`).
+ * themselves, whether the stage shows any, and where it tells of the encrypted
+ * answers that it shows without plaintext (`DecryptLockedAnswers`).
  */
 export type DynamicValueScope = Readonly<{
   sources: DynamicValueSources | null;
   showsValues: boolean;
-  date?: Date;
   onLocked?: OnLockedAnswer;
 }>;
 
@@ -351,11 +332,10 @@ const IGNORE_LOCKED_ANSWER: OnLockedAnswer = () => undefined;
 export const useDynamicValueScope = (): DynamicValueScope => {
   const sources = useContext(DynamicValueScopeContext);
   const showsValues = useContext(StageShowsValuesContext);
-  const date = useStageDate();
   const onLocked = useOnLockedAnswer();
   return useMemo(
-    () => ({ sources, showsValues, date, onLocked }),
-    [sources, showsValues, date, onLocked],
+    () => ({ sources, showsValues, onLocked }),
+    [sources, showsValues, onLocked],
   );
 };
 
@@ -368,17 +348,15 @@ export function RestoreDynamicValueScope({
   children: ReactNode;
 }) {
   return (
-    <StageDateContext.Provider value={scope.date}>
-      <LockedAnswerContext.Provider
-        value={scope.onLocked ?? IGNORE_LOCKED_ANSWER}
-      >
-        <StageShowsValuesContext.Provider value={scope.showsValues}>
-          <DynamicValueScopeContext.Provider value={scope.sources}>
-            {children}
-          </DynamicValueScopeContext.Provider>
-        </StageShowsValuesContext.Provider>
-      </LockedAnswerContext.Provider>
-    </StageDateContext.Provider>
+    <LockedAnswerContext.Provider
+      value={scope.onLocked ?? IGNORE_LOCKED_ANSWER}
+    >
+      <StageShowsValuesContext.Provider value={scope.showsValues}>
+        <DynamicValueScopeContext.Provider value={scope.sources}>
+          {children}
+        </DynamicValueScopeContext.Provider>
+      </StageShowsValuesContext.Provider>
+    </LockedAnswerContext.Provider>
   );
 }
 

@@ -384,13 +384,6 @@ function makeStore({
         },
         stageMetadata: chosenFraming ? { 0: { framing: chosenFraming } } : {},
       } as never,
-      ui: {
-        FORM_IS_READY: false,
-        encryptionKeyId: null,
-        showPassphrasePrompter: false,
-        passphrasePrompterDismissed: false,
-        localePreference: null,
-      },
     },
     middleware: (g) => g({ serializableCheck: false }),
   });

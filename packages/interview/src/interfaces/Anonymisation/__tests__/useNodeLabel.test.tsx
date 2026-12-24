@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   dynamicValueNameFor,
@@ -16,9 +16,8 @@ import {
 } from '@codaco/shared-consts';
 
 import { testId, testVariableId } from '../../../__tests__/testIds';
-import { StageDateContext } from '../../../dynamicValues/stageDate';
-import { deleteNode } from '../../../store/modules/session';
-import { encryptionUnlocked } from '../../../store/modules/ui';
+import { deleteNode, transitionStage } from '../../../store/modules/session';
+import { dateRead, encryptionUnlocked } from '../../../store/modules/ui';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import { installEncryptionKey } from '../unlockEncryption';
 import { useNodeLabel } from '../useNodeLabel';
@@ -195,35 +194,41 @@ describe('useNodeLabel with a Label whose function reads another function', () =
 });
 
 describe('useNodeLabel with a Label that shows today’s date', () => {
-  const label: Label = { en: 'Added {now}' };
+  const TODAY = testId('function today');
+  const label: Label = {
+    en: `Added {${dynamicValueNameFor({ kind: 'function', id: TODAY })}}`,
+  };
   const node = person('a', {});
-  const store = () =>
-    createEncryptionStore([node], undefined, plainVariables, {
-      personType: { label },
+  const storeOn = (date: string) => {
+    vi.setSystemTime(new Date(`${date}T12:00:00`));
+    return createEncryptionStore([node], undefined, plainVariables, {
+      personType: { label, functions: { [TODAY]: { function: 'today' } } },
     });
+  };
 
-  it('shows the date on which the stage was shown, as the stage’s text does', () => {
-    const shown = new Date('2020-03-04T12:00:00Z');
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <Provider store={store()}>
-        <TestProtocolLocalization>
-          <StageDateContext.Provider value={shown}>
-            {children}
-          </StageDateContext.Provider>
-        </TestProtocolLocalization>
-      </Provider>
-    );
-    const { result } = renderHook(() => useNodeLabel(node), { wrapper });
-
-    expect(result.current).toBe('Added March 4, 2020');
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it('shows today’s date outside a stage', () => {
-    const { result } = renderLabel(store(), node);
+  it('keeps the date on which its stage was reached until another stage is', () => {
+    const store = storeOn('2020-03-04');
+    const { result } = renderLabel(store, node);
+    expect(result.current).toBe('Added March 4, 2020');
 
-    expect(result.current).toMatch(
-      new RegExp(`^Added \\S.* ${new Date().getFullYear()}$`),
-    );
+    // Next is pressed the day after: the stage being left keeps its date.
+    vi.setSystemTime(new Date('2020-03-05T12:00:00'));
+    act(() => {
+      store.dispatch(dateRead());
+    });
+    expect(result.current).toBe('Added March 4, 2020');
+
+    act(() => {
+      store.dispatch(transitionStage());
+    });
+    expect(result.current).toBe('Added March 5, 2020');
   });
 });
 

@@ -1,15 +1,20 @@
 import { createSelector } from '@reduxjs/toolkit';
 
 import {
+  createInterviewReads,
   filter as networkFilter,
+  type InterviewReads,
   isStageSkipped,
   resolveSkipLogicDestinationIndex,
+  type RuleReads,
 } from '@codaco/network-query';
 import type {
   Filter,
+  Functions,
   SkipLogic,
   SkipLogicDestination,
   StageSubject,
+  ValuesCodebook,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -18,10 +23,13 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { getCodebook, getStages } from '../store/modules/protocol';
+import { getStages } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
 import { getCensusSteps, getOneToManyTurns } from './dyad-census';
-import { getNetwork, getStageIndex } from './session';
+import { getRouteReads } from './interviewReads';
+import { getStageIndex } from './session';
+
+export { interviewDate } from '../utils/interviewDate';
 
 type RoutableStage = {
   id: string;
@@ -32,6 +40,8 @@ type RoutableStage = {
   behaviours?: object;
   presets?: readonly { layout?: string; filter?: Filter }[];
   prompts?: readonly object[];
+  /** The uses of functions that the stage's rules name. */
+  functions?: Functions;
 };
 
 type CensusCodebook = Parameters<typeof getCensusSteps>[0];
@@ -39,7 +49,7 @@ type CensusCodebook = Parameters<typeof getCensusSteps>[0];
 /** The parts of a protocol that decide which stages are on the route. */
 export type RoutableProtocol = {
   stages: readonly RoutableStage[];
-  codebook: CensusCodebook;
+  codebook: CensusCodebook & ValuesCodebook;
 };
 
 const CENSUS_STAGE_TYPES = new Set([
@@ -114,14 +124,15 @@ const SUBJECTS_NEEDED: Partial<Record<string, number>> = {
  */
 const narrativeSubjectsShown = (
   stage: RoutableStage,
-  network: NcNetwork,
+  reads: RuleReads,
   subjectTypes: readonly string[],
   needed: number,
 ): number => {
+  const { network } = reads.interview;
   let most = 0;
   for (const { layout, filter } of stage.presets ?? []) {
     if (layout === undefined) continue;
-    const visible = filter ? networkFilter(filter)(network) : network;
+    const visible = filter ? networkFilter(filter, reads)(network) : network;
     let count = 0;
     for (const node of visible.nodes) {
       if (
@@ -206,11 +217,12 @@ const censusHasAStep = (
 const hasNothingToAsk = (
   stage: RoutableStage,
   codebook: CensusCodebook,
-  network: NcNetwork,
+  reads: RuleReads,
 ): boolean => {
+  const { network } = reads.interview;
   if (stage.type && CENSUS_STAGE_TYPES.has(stage.type)) {
     const visible = stage.filter
-      ? networkFilter(stage.filter)(network)
+      ? networkFilter(stage.filter, reads)(network)
       : network;
     return !censusHasAStep(stage, codebook, visible.nodes);
   }
@@ -229,12 +241,12 @@ const hasNothingToAsk = (
     ) {
       return false;
     }
-    return (
-      narrativeSubjectsShown(stage, network, subjectTypes, needed) < needed
-    );
+    return narrativeSubjectsShown(stage, reads, subjectTypes, needed) < needed;
   }
 
-  const visible = stage.filter ? networkFilter(stage.filter)(network) : network;
+  const visible = stage.filter
+    ? networkFilter(stage.filter, reads)(network)
+    : network;
   const entities: readonly (NcNode | NcEdge)[] =
     subject.entity === 'edge' ? visible.edges : visible.nodes;
   let count = 0;
@@ -257,9 +269,9 @@ const hasNothingToAsk = (
  * navigation passes it in either direction, and a participant who comes back
  * from the stage after it is not sent forward again.
  */
-export const buildStageAvailabilityMap = (
+const stageAvailability = (
   { stages, codebook }: RoutableProtocol,
-  network: NcNetwork,
+  interview: InterviewReads,
 ): Record<number, StageAvailability> => {
   const availability = Object.fromEntries(
     stages.map((_, index) => [index, AVAILABLE]),
@@ -271,8 +283,9 @@ export const buildStageAvailabilityMap = (
 
     const stage = stages[stageIndex];
     if (!stage) continue;
-    if (!stage.skipLogic || !isStageSkipped(stage.skipLogic, network)) {
-      if (hasNothingToAsk(stage, codebook, network))
+    const reads: RuleReads = { interview, functions: stage.functions };
+    if (!stage.skipLogic || !isStageSkipped(stage.skipLogic, reads)) {
+      if (hasNothingToAsk(stage, codebook, reads))
         availability[stageIndex] = EMPTY;
       continue;
     }
@@ -319,6 +332,21 @@ export const buildStageAvailabilityMap = (
 };
 
 /**
+ * Which stages the interview would show for a saved network, by stage index:
+ * the route that skip logic, and stages with nothing to ask, leave. `today` is
+ * the date that the interview reads as today's (`interviewDate`).
+ */
+export const buildStageAvailabilityMap = (
+  protocol: RoutableProtocol,
+  network: NcNetwork,
+  today: string,
+): Record<number, StageAvailability> =>
+  stageAvailability(
+    protocol,
+    createInterviewReads({ network, codebook: protocol.codebook, today }),
+  );
+
+/**
  * Select the last stage on the active route before the interview ends, for a
  * saved network: the stage a review of a finished interview stops at. Finish
  * stages are not reviewed, because finishing is not something a review can
@@ -327,9 +355,10 @@ export const buildStageAvailabilityMap = (
 export const getLastAvailableAuthoredStageIndex = (
   protocol: RoutableProtocol,
   network: NcNetwork,
+  today: string,
 ): number | undefined => {
   const { stages } = protocol;
-  const availability = buildStageAvailabilityMap(protocol, network);
+  const availability = buildStageAvailabilityMap(protocol, network, today);
 
   for (let index = stages.length - 1; index >= 0; index -= 1) {
     if (stages[index]?.type === 'FinishSession') continue;
@@ -339,12 +368,15 @@ export const getLastAvailableAuthoredStageIndex = (
   return undefined;
 };
 
+/**
+ * The route as it is now. A participant is about to reach a stage when they
+ * navigate, so what navigates dispatches `dateRead` before it reads this.
+ */
 export const getStageAvailabilityMap = createSelector(
   getStages,
-  getCodebook,
-  getNetwork,
-  (stages, codebook, network) =>
-    buildStageAvailabilityMap({ stages, codebook }, network),
+  getRouteReads,
+  (stages, reads) =>
+    stageAvailability({ stages, codebook: reads.codebook ?? {} }, reads),
 );
 
 /**
@@ -397,38 +429,41 @@ export const getNavigableStages: (
 );
 
 /**
- * Resolves the step to navigate to when the current step is unavailable.
+ * Where a participant who arrives at `step` other than by the interview's own
+ * navigation belongs: at `step` when it is on the route, or when there is
+ * nowhere else to go.
  *
- * Targeted routes recover forward to their next active stage, which is the
- * configured destination (or the next available stage after a hidden/chained
- * destination). A stage with nothing to ask about recovers forward as well, as
- * the participant has nothing left to do there. Legacy local skips without a
- * destination retain their existing recovery behavior: prefer the nearest
- * earlier stage, then advance when none exists. The render gate prevents
- * unavailable content from flashing first.
+ * A stage that a targeted route passes, or that has nothing to ask about, is
+ * passed forwards: to the next stage on the route, which is the configured
+ * destination or the next available stage after it. A stage that skips itself
+ * without a destination is passed backwards, to the nearest earlier stage on
+ * the route, or forwards when there is none.
  */
-export const resolveRecoveryStep = ({
-  currentStep,
-  currentAvailability,
-  previousValidStageIndex,
-  nextValidStageIndex,
+export const resolveArrivalStep = ({
+  step,
+  navigation: {
+    currentAvailability,
+    isCurrentStepValid,
+    nextValidStageIndex,
+    previousValidStageIndex,
+  },
+  end,
 }: {
-  currentStep: number;
-  currentAvailability: StageAvailability | undefined;
-  previousValidStageIndex: number;
-  nextValidStageIndex: number;
+  step: number;
+  /** The route around `step`. */
+  navigation: NavigableStages;
+  /** The first step that may not be entered (a review's finish stage). */
+  end?: number;
 }): number => {
-  const recoversForward =
+  if (isCurrentStepValid) return step;
+  const passedForwards =
     currentAvailability?.kind === 'bypassed' ||
     currentAvailability?.kind === 'empty' ||
     (currentAvailability?.kind === 'local-skip' &&
       currentAvailability.destination !== undefined);
-
-  if (recoversForward) {
-    return nextValidStageIndex;
-  }
-
-  return previousValidStageIndex === currentStep
-    ? nextValidStageIndex
-    : previousValidStageIndex;
+  const destination =
+    passedForwards || previousValidStageIndex === step
+      ? nextValidStageIndex
+      : previousValidStageIndex;
+  return end !== undefined && destination >= end ? step : destination;
 };

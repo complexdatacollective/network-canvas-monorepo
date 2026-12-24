@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   type StageSubject,
   asEntityAttributeReference,
+  dynamicValueNameFor,
   type Filter,
+  type Functions,
   type SkipLogic,
 } from '@codaco/protocol-validation';
 import {
@@ -17,7 +19,7 @@ import {
   buildStageAvailabilityMap,
   getLastAvailableAuthoredStageIndex,
   type RoutableProtocol,
-  resolveRecoveryStep,
+  resolveArrivalStep,
 } from '../skip-logic';
 
 const PERSON = testTypeId('person');
@@ -52,10 +54,15 @@ const availabilityOf = (
   stages: RoutableProtocol['stages'],
   on: NcNetwork,
   codebook: RoutableProtocol['codebook'] = {},
-) => buildStageAvailabilityMap({ stages, codebook }, on);
+  today = '2026-12-24',
+) => buildStageAvailabilityMap({ stages, codebook }, on, today);
 
 const lastAvailableOf = (stages: RoutableProtocol['stages'], on: NcNetwork) =>
-  getLastAvailableAuthoredStageIndex({ stages, codebook: {} }, on);
+  getLastAvailableAuthoredStageIndex(
+    { stages, codebook: {} },
+    on,
+    '2026-12-24',
+  );
 
 // A census asks its prompts about this edge type. A Dyad or Tie Strength
 // census reads the prompt's node types, and a One-to-Many census reads its
@@ -816,68 +823,257 @@ describe('getLastAvailableAuthoredStageIndex', () => {
   });
 });
 
-describe('resolveRecoveryStep', () => {
+describe('what skip logic compares', () => {
+  const PLACE = testTypeId('place');
+  const PEOPLE = testId('function people');
+  const PLACES = testId('function places');
+  const EVERYONE = testId('function everyone');
+  const SIZE = testId('dynamic size');
+  const YEARS = testId('function years');
+  const BORN = testVariableId('born');
+  const nodes = (people: number, places: number): NcNetwork => ({
+    ...network,
+    nodes: [...Array(people + places).keys()].map((index) => ({
+      [entityPrimaryKeyProperty]: `${index}`,
+      type: index < people ? PERSON : PLACE,
+      [entityAttributesProperty]: {},
+    })),
+  });
+  const COUNTS: Functions = {
+    [PEOPLE]: { function: 'numberOfNodes', nodeType: PERSON },
+    [PLACES]: { function: 'numberOfNodes', nodeType: PLACE },
+    [EVERYONE]: {
+      function: 'add',
+      values: [
+        { value: dynamicValueNameFor({ kind: 'function', id: PEOPLE }) },
+        { value: dynamicValueNameFor({ kind: 'function', id: PLACES }) },
+      ],
+    },
+  };
+
+  it('reads a dynamic attribute of the interview: the number of people and places together', () => {
+    const codebook: RoutableProtocol['codebook'] = {
+      interview: {
+        functions: COUNTS,
+        dynamicAttributes: {
+          [SIZE]: {
+            name: 'network_size',
+            type: 'number',
+            value: {
+              value: dynamicValueNameFor({ kind: 'function', id: EVERYONE }),
+            },
+          },
+        },
+      },
+    };
+    const stages = [
+      stage('s0'),
+      stage('s1', {
+        action: 'SKIP',
+        filter: {
+          rules: [
+            {
+              type: 'interview',
+              id: testId('rule size'),
+              options: { attribute: SIZE, operator: 'GREATER_THAN', value: 3 },
+            },
+          ],
+        },
+      }),
+      finishStage(),
+    ];
+    expect(availabilityOf(stages, nodes(2, 1), codebook)[1]?.kind).toBe(
+      'available',
+    );
+    expect(availabilityOf(stages, nodes(2, 2), codebook)[1]?.kind).toBe(
+      'local-skip',
+    );
+  });
+
+  it('reads a function that the stage gives its own skip logic', () => {
+    const stages = [
+      {
+        ...stage('s0', {
+          action: 'SKIP',
+          filter: {
+            rules: [
+              {
+                type: 'function',
+                id: testId('rule everyone'),
+                options: {
+                  function: EVERYONE,
+                  operator: 'GREATER_THAN',
+                  value: 3,
+                },
+              },
+            ],
+          },
+        }),
+        functions: COUNTS,
+      },
+      finishStage(),
+    ];
+    expect(availabilityOf(stages, nodes(2, 1))[0]?.kind).toBe('available');
+    expect(availabilityOf(stages, nodes(2, 2))[0]?.kind).toBe('local-skip');
+  });
+
+  it('counts the years since an answer to the date it is given', () => {
+    const stages = [
+      {
+        ...stage('s0', {
+          action: 'SKIP',
+          filter: {
+            rules: [
+              {
+                type: 'function',
+                id: testId('rule years'),
+                options: {
+                  function: YEARS,
+                  operator: 'LESS_THAN',
+                  value: 18,
+                },
+              },
+            ],
+          },
+        }),
+        functions: {
+          [YEARS]: {
+            function: 'yearsSince',
+            date: {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'ego',
+                variableId: BORN,
+              }),
+            },
+          },
+        } satisfies Functions,
+      },
+      finishStage(),
+    ];
+    const codebook = {
+      ego: { variables: { [BORN]: { name: 'born', type: 'datetime' } } },
+    } as const;
+    const answered: NcNetwork = {
+      ...network,
+      ego: {
+        ...network.ego,
+        [entityAttributesProperty]: { [BORN]: '2008-12-25' },
+      },
+    };
+    const on = (today: string) =>
+      availabilityOf(stages, answered, codebook, today)[0]?.kind;
+    expect(on('2026-12-24')).toBe('local-skip');
+    expect(on('2026-12-25')).toBe('available');
+  });
+});
+
+describe('resolveArrivalStep', () => {
+  it('stays at a step on the route', () => {
+    expect(
+      resolveArrivalStep({
+        step: 2,
+        navigation: {
+          currentAvailability: { kind: 'available' },
+          isCurrentStepValid: true,
+          previousValidStageIndex: 1,
+          nextValidStageIndex: 3,
+        },
+      }),
+    ).toBe(2);
+  });
+
   it('advances when the entry screen is unavailable and there is no earlier available screen', () => {
     expect(
-      resolveRecoveryStep({
-        currentStep: 0,
-        currentAvailability: { kind: 'local-skip' },
-        previousValidStageIndex: 0,
-        nextValidStageIndex: 1,
+      resolveArrivalStep({
+        step: 0,
+        navigation: {
+          currentAvailability: { kind: 'local-skip' },
+          isCurrentStepValid: false,
+          previousValidStageIndex: 0,
+          nextValidStageIndex: 1,
+        },
       }),
     ).toBe(1);
   });
 
   it('returns to the earlier available screen when one exists', () => {
     expect(
-      resolveRecoveryStep({
-        currentStep: 3,
-        currentAvailability: { kind: 'local-skip' },
-        previousValidStageIndex: 1,
-        nextValidStageIndex: 4,
+      resolveArrivalStep({
+        step: 3,
+        navigation: {
+          currentAvailability: { kind: 'local-skip' },
+          isCurrentStepValid: false,
+          previousValidStageIndex: 1,
+          nextValidStageIndex: 4,
+        },
       }),
     ).toBe(1);
   });
 
   it('follows a local skip destination forward when an earlier stage exists', () => {
     expect(
-      resolveRecoveryStep({
-        currentStep: 1,
-        currentAvailability: {
-          kind: 'local-skip',
-          destination: { type: 'finish' },
+      resolveArrivalStep({
+        step: 1,
+        navigation: {
+          currentAvailability: {
+            kind: 'local-skip',
+            destination: { type: 'finish' },
+          },
+          isCurrentStepValid: false,
+          previousValidStageIndex: 0,
+          nextValidStageIndex: 4,
         },
-        previousValidStageIndex: 0,
-        nextValidStageIndex: 4,
       }),
     ).toBe(4);
   });
 
   it('follows the active route forward from a bypassed stage', () => {
     expect(
-      resolveRecoveryStep({
-        currentStep: 2,
-        currentAvailability: {
-          kind: 'bypassed',
-          by: {
-            stageId: 's1',
-            stageIndex: 1,
-            destination: { type: 'stage', stageId: 's4' },
+      resolveArrivalStep({
+        step: 2,
+        navigation: {
+          currentAvailability: {
+            kind: 'bypassed',
+            by: {
+              stageId: 's1',
+              stageIndex: 1,
+              destination: { type: 'stage', stageId: 's4' },
+            },
           },
+          isCurrentStepValid: false,
+          previousValidStageIndex: 0,
+          nextValidStageIndex: 4,
         },
-        previousValidStageIndex: 0,
-        nextValidStageIndex: 4,
       }),
     ).toBe(4);
   });
+
   it('moves forward from a stage with nothing to ask about', () => {
     expect(
-      resolveRecoveryStep({
-        currentStep: 2,
-        currentAvailability: { kind: 'empty' },
-        previousValidStageIndex: 0,
-        nextValidStageIndex: 3,
+      resolveArrivalStep({
+        step: 2,
+        navigation: {
+          currentAvailability: { kind: 'empty' },
+          isCurrentStepValid: false,
+          previousValidStageIndex: 0,
+          nextValidStageIndex: 3,
+        },
       }),
     ).toBe(3);
+  });
+
+  it('stays, rather than reach the end that may not be entered', () => {
+    const navigation = {
+      currentAvailability: {
+        kind: 'local-skip',
+        destination: { type: 'finish' },
+      },
+      isCurrentStepValid: false,
+      previousValidStageIndex: 0,
+      nextValidStageIndex: 4,
+    } as const;
+    expect(resolveArrivalStep({ step: 1, navigation, end: 4 })).toBe(1);
+    expect(resolveArrivalStep({ step: 1, navigation, end: 5 })).toBe(4);
   });
 });

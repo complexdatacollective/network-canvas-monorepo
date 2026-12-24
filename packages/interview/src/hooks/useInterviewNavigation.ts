@@ -23,13 +23,14 @@ import {
 import {
   getNavigableStages,
   getStageAvailabilityMap,
-  resolveRecoveryStep,
+  resolveArrivalStep,
   type UnavailableStage,
 } from '../selectors/skip-logic';
 import { calculateProgress, getInterviewProgress } from '../selectors/utils';
 import { useInteractionSound } from '../sounds/InteractionSounds';
 import { getStages } from '../store/modules/protocol';
 import { transitionStage, updatePrompt } from '../store/modules/session';
+import { dateRead } from '../store/modules/ui';
 import type { RootState } from '../store/store';
 import { useWritesSettled } from '../store/WritesInFlightContext';
 import type {
@@ -116,6 +117,7 @@ type CurrentInterfaceProps = Omit<StageProps, 'stage'> & {
 export default function useInterviewNavigation(
   initialStageOverrideIndex?: number,
   reviewMode = false,
+  storedStep?: number,
 ) {
   const dispatch = useDispatch();
   const interviewStore = useStore<RootState>();
@@ -199,7 +201,6 @@ export default function useInterviewNavigation(
   const { isReady: isReadyForNextStage } = useReadyForNextStage();
   const { isLastPrompt, isFirstPrompt, promptIndex } =
     useStageSelector(getNavigationInfo);
-  const displayedNavigation = useStageSelector(getNavigableStages);
   const currentNavigation = useSelector((state: RootState) =>
     getNavigableStages(state, currentStep),
   );
@@ -218,11 +219,66 @@ export default function useInterviewNavigation(
     return finishIndex === -1 ? protocolStages.length : finishIndex;
   }, [protocolStages]);
 
-  const [forcedStep, setForcedStep] = useState<number | null>(() =>
-    initialStageOverrideIndex === currentStep
-      ? initialStageOverrideIndex
-      : null,
-  );
+  // Skip logic is read when the participant is about to reach a stage, and
+  // never again while they are on it, so a stage can change an answer that its
+  // own skip logic reads. The interview's own navigation reads the route when
+  // it chooses a step (`requestedStep`), so only an arrival by other means is
+  // judged here, once: a start at the first stage, a step that the host sets,
+  // and an opening step that is not the one it stored. An interview that opens
+  // again at the later step that the host stored stays there, because the
+  // participant had already reached it.
+  const [requestedStep, setRequestedStep] = useState<number | null>(null);
+  // The step reached, and where the participant belongs: null until judged.
+  // The step is compared, rather than the arrival being closed when a move is
+  // asked for, because a host can apply a step some renders after it is asked
+  // to, and the stage being left must not be judged again meanwhile.
+  const [arrival, setArrival] = useState<{
+    step: number;
+    destination: number | null;
+  }>(() => ({
+    step: currentStep,
+    destination:
+      initialStageOverrideIndex === currentStep ||
+      (currentStep !== 0 &&
+        (storedStep === undefined || storedStep === currentStep))
+        ? currentStep
+        : null,
+  }));
+  if (arrival.step !== currentStep) {
+    // Chosen by the interview: by its navigation, or as where the previous
+    // arrival belonged.
+    const chosen =
+      requestedStep === currentStep || arrival.destination === currentStep;
+    setArrival({
+      step: currentStep,
+      destination: chosen ? currentStep : null,
+    });
+    setRequestedStep(null);
+  }
+  // Judged before the browser paints, and after the date is read, which cannot
+  // be done during render. The stage is not rendered until then.
+  useLayoutEffect(() => {
+    if (arrival.step !== currentStep || arrival.destination !== null) return;
+    dispatch(dateRead());
+    // oxlint-disable-next-line react/set-state-in-effect -- the route is known only once the date is read, which changes the store, and is judged before the stage is painted
+    setArrival({
+      step: currentStep,
+      destination: resolveArrivalStep({
+        step: currentStep,
+        navigation: getNavigableStages(interviewStore.getState(), currentStep),
+        ...(reviewMode && { end: reviewEnd }),
+      }),
+    });
+  }, [arrival, currentStep, dispatch, interviewStore, reviewEnd, reviewMode]);
+  // A participant who does not belong there moves on. A passive effect, so
+  // that the step is reported to the host's current handler.
+  useEffect(() => {
+    const { step, destination } = arrival;
+    if (step !== currentStep || destination === null || destination === step) {
+      return;
+    }
+    setStep(destination, getInterviewProgress(protocolStages, destination));
+  }, [arrival, currentStep, protocolStages, setStep]);
 
   // Progress has two sources: the session's own position (below), and the
   // optimistic value a navigation handler publishes for the step it is moving
@@ -326,6 +382,7 @@ export default function useInterviewNavigation(
         // From this point on we are definitely navigating stages
         // Read after beforeNext handlers finish: form submission can update the
         // network, which can immediately change the active route.
+        dispatch(dateRead());
         const navigation = getNavigableStages(
           interviewStore.getState(),
           currentStepRef.current,
@@ -339,7 +396,7 @@ export default function useInterviewNavigation(
         const meta = getInterviewProgress(protocolStages, nextStep);
         setProgress(meta.progress);
         registerBeforeNext(null);
-        setForcedStep(null);
+        setRequestedStep(nextStep);
 
         setStep(nextStep, meta);
         moved();
@@ -401,6 +458,7 @@ export default function useInterviewNavigation(
           return;
         }
 
+        dispatch(dateRead());
         const navigation = getNavigableStages(
           interviewStore.getState(),
           currentStepRef.current,
@@ -415,7 +473,7 @@ export default function useInterviewNavigation(
         const meta = getInterviewProgress(protocolStages, previousStep);
         setProgress(meta.progress);
         registerBeforeNext(null);
-        setForcedStep(null);
+        setRequestedStep(previousStep);
         setStep(previousStep, meta);
         moved();
       });
@@ -466,6 +524,7 @@ export default function useInterviewNavigation(
 
         // Confirm before running beforeNext handlers, so declining leaves the
         // current screen untouched rather than saving or resetting it first.
+        dispatch(dateRead());
         const initialAvailability = getStageAvailabilityMap(
           interviewStore.getState(),
         )[targetIndex];
@@ -491,6 +550,7 @@ export default function useInterviewNavigation(
         // Re-check after beforeNext handlers: saving the current screen may
         // have made this target locally hidden or bypassed by a new route.
         if (!(await allStored(writesSettled()))) return;
+        dispatch(dateRead());
         const targetAvailability = getStageAvailabilityMap(
           interviewStore.getState(),
         )[targetIndex];
@@ -506,7 +566,8 @@ export default function useInterviewNavigation(
           }
         }
         if (!isStillOnScreen(fromStep)) return;
-        setForcedStep(targetIsUnavailable ? targetIndex : null);
+        // Chosen here, on the route or confirmed off it.
+        setRequestedStep(targetIndex);
 
         const meta = getInterviewProgress(protocolStages, targetIndex);
         setReviewBoundaryReached(false);
@@ -522,6 +583,7 @@ export default function useInterviewNavigation(
       blocksBackward,
       blocksForward,
       currentStep,
+      dispatch,
       isStillOnScreen,
       playSound,
       protocolStages,
@@ -566,73 +628,13 @@ export default function useInterviewNavigation(
     setStepsWithinStage(0);
   }, [commitDisplayedStep, dispatch]);
 
-  // The current stage has left the active route and is not the one-stage
-  // manual/preview override.
-  const hasLeftActiveRoute =
-    !currentNavigation.isCurrentStepValid && currentStep !== forcedStep;
-  // In review mode there is nothing past the last authored stage to recover
-  // to, so the participant stays where they are and the stage is pinned as an
-  // override. That is an adjustment to this hook's own state rather than a
-  // navigation, so it is made during render; the effect below is left with the
-  // case it exists for — actually moving the participant.
-  if (
-    hasLeftActiveRoute &&
-    reviewMode &&
-    resolveRecoveryStep({
-      currentStep,
-      currentAvailability: currentNavigation.currentAvailability,
-      previousValidStageIndex: currentNavigation.previousValidStageIndex,
-      nextValidStageIndex: currentNavigation.nextValidStageIndex,
-    }) >= reviewEnd
-  ) {
-    setForcedStep(currentStep);
-  }
-
-  // If the current stage leaves the active route, recover without rendering
-  // it. A one-stage manual/preview override is the only exception.
-  useEffect(() => {
-    if (!currentNavigation.isCurrentStepValid && currentStep !== forcedStep) {
-      const recoveryStep = resolveRecoveryStep({
-        currentStep,
-        currentAvailability: currentNavigation.currentAvailability,
-        previousValidStageIndex: currentNavigation.previousValidStageIndex,
-        nextValidStageIndex: currentNavigation.nextValidStageIndex,
-      });
-      if (reviewMode && recoveryStep >= reviewEnd) {
-        // Already pinned during render; nowhere to recover to.
-        return;
-      }
-      setStep(recoveryStep, getInterviewProgress(protocolStages, recoveryStep));
-    }
-  }, [
-    setStep,
-    currentNavigation,
-    currentStep,
-    forcedStep,
-    protocolStages,
-    reviewEnd,
-    reviewMode,
-  ]);
-
   const { canMoveForward, canMoveBackward } =
     useStageSelector(getNavigationInfo);
   const isTransitioning = currentStep !== displayedStep;
   const hasPreviousAvailableStage =
     currentNavigation.previousValidStageIndex !== currentStep;
-  const displayedRecoveryStep = resolveRecoveryStep({
-    currentStep: displayedStep,
-    currentAvailability: displayedNavigation.currentAvailability,
-    previousValidStageIndex: displayedNavigation.previousValidStageIndex,
-    nextValidStageIndex: displayedNavigation.nextValidStageIndex,
-  });
-  const isReviewRecoveryBoundary =
-    reviewMode &&
-    !displayedNavigation.isCurrentStepValid &&
-    displayedRecoveryStep >= reviewEnd;
-  const canRenderDisplayedStage =
-    displayedNavigation.isCurrentStepValid ||
-    displayedStep === forcedStep ||
-    isReviewRecoveryBoundary;
+  const canRenderStage =
+    arrival.step === displayedStep && arrival.destination === displayedStep;
   const isAtReviewEnd =
     reviewMode &&
     currentNavigation.nextValidStageIndex >= reviewEnd &&
@@ -644,7 +646,7 @@ export default function useInterviewNavigation(
     currentStep,
     displayedStep,
     showStage,
-    canRenderStage: canRenderDisplayedStage,
+    canRenderStage,
     CurrentInterface,
     registerBeforeNext,
     getNavigationHelpers,

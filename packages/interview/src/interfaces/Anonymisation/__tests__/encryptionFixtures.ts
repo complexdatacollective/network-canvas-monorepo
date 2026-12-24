@@ -224,6 +224,8 @@ type EncryptionStoreOptions = {
   /** What the person type has over its default definition, such as a Label. */
   personType?: Partial<NonNullable<Codebook['node']>[string]>;
   edgeTypes?: Codebook['edge'];
+  /** The interview's own definitions. */
+  interview?: Codebook['interview'];
   stageMetadata?: StageMetadata;
   /** Receives every session the interview hands the host to persist. */
   onSync?: SyncHandler;
@@ -241,6 +243,7 @@ export function createEncryptionStore(
     edges = [],
     personType,
     edgeTypes,
+    interview,
     stageMetadata,
     onSync = () => Promise.resolve(),
   }: EncryptionStoreOptions = {},
@@ -273,6 +276,7 @@ export function createEncryptionStore(
           [NODE_TYPE]: { ...personDefinition, variables, ...personType },
         },
         ...(edgeTypes ? { edge: edgeTypes } : {}),
+        ...(interview ? { interview } : {}),
         // Each layout a stage places nodes in.
         layouts: Object.fromEntries(
           stages.flatMap((stage) =>

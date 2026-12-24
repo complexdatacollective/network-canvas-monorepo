@@ -2,6 +2,7 @@
 
 import { get } from 'es-toolkit/compat';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Node from '@codaco/fresco-ui/Node';
@@ -24,6 +25,7 @@ import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { useOptionalLocalizedText } from '../../localization/ProtocolLocalizationProvider';
 import { useStageWording } from '../../localization/useStageWording';
+import { getInterviewReads } from '../../selectors/interviewReads';
 import { getCategoricalOptions, getNetwork } from '../../selectors/session';
 import type { StageProps } from '../../types';
 import { compareCodeUnits } from '../../utils/compareCodeUnits';
@@ -44,6 +46,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
   // The whole network: a Narrative has no filter of its own, and each preset
   // narrows the network for itself (below).
   const network = useStageSelector(getNetwork);
+  const interview = useSelector(getInterviewReads);
 
   // The stage's own words (`stage-wording/narrative.ts`), and Network
   // Canvas's where the stage holds none. A heading is shown only while a
@@ -185,9 +188,13 @@ const Narrative = ({ stage }: NarrativeProps) => {
   const presetFilter = currentPreset?.filter;
   const { nodes, edges } = useMemo(() => {
     if (!network) return { nodes: NO_NODES, edges: NO_EDGES };
-    const shown = presetFilter ? networkFilter(presetFilter)(network) : network;
+    const shown = presetFilter
+      ? networkFilter(presetFilter, { interview, functions: stage.functions })(
+          network,
+        )
+      : network;
     return { nodes: shown.nodes, edges: shown.edges };
-  }, [network, presetFilter]);
+  }, [network, presetFilter, interview, stage.functions]);
 
   // Behaviour Configuration
   const allowRepositioning = get(stage, 'behaviours.allowRepositioning', false);

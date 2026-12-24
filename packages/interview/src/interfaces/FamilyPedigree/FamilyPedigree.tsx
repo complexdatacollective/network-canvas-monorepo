@@ -674,8 +674,8 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         : settleLockedLogic(
             formDocument,
             {
-              role: 'node',
-              variables: personVariables,
+              subject: { entity: 'node', type: config.personType },
+              codebook,
               conditions: dynamicValueSources?.conditions,
               functions: dynamicValueSources?.functions,
             },
@@ -694,6 +694,8 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
       formDocument,
       formFields,
       config.nameAttribute,
+      config.personType,
+      codebook,
       personVariables,
       dynamicValueSources,
       unlocked,

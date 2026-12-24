@@ -35,6 +35,7 @@ import {
 
 import { getCodebook, getStages } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
+import { getInterviewReads } from './interviewReads';
 import { calculateProgress, progressStepCount } from './utils';
 
 type NavigationInfo = {
@@ -327,6 +328,12 @@ const getStageFilter = createSelector(getCurrentStage, (stage) => {
   return null;
 });
 
+/** The uses of functions that the current stage's rules name. */
+export const getStageFunctions = createSelector(
+  getCurrentStage,
+  (stage) => stage?.functions,
+);
+
 // Filtered network. Explicit signature: the enlarged stage union makes the
 // inferred type of every selector built on this one too large for TS to
 // serialize (TS7056).
@@ -336,13 +343,15 @@ const getFilteredNetwork: (
 ) => NcNetwork | null = createSelector(
   getNetwork,
   getStageFilter,
-  (network, nodeFilter) => {
+  getInterviewReads,
+  getStageFunctions,
+  (network, nodeFilter, interview, functions) => {
     if (!network) {
       return null;
     }
 
     if (nodeFilter) {
-      return customFilter(nodeFilter)(network);
+      return customFilter(nodeFilter, { interview, functions })(network);
     }
 
     return network;

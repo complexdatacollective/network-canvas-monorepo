@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 
 import { describe, expect, it } from 'vitest';
 
-import { filter } from '@codaco/network-query';
+import { createInterviewReads, filter } from '@codaco/network-query';
 import type { Filter } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -120,10 +120,21 @@ const network: NcNetwork = {
   edges: [],
 };
 
+// The template's filters test the answers alone.
+const READS = {
+  interview: createInterviewReads({
+    network,
+    codebook: undefined,
+    today: undefined,
+  }),
+  functions: undefined,
+};
+
 const idsLeftBy = (applied: Filter): string[] =>
-  filter(applied)(network).nodes.map(
-    (node) => node[entityPrimaryKeyProperty] as string,
-  );
+  filter(
+    applied,
+    READS,
+  )(network).nodes.map((node) => node[entityPrimaryKeyProperty] as string);
 
 const idsAfter = (key: StageKey): string[] => {
   const stageFilter = getStage(key).filter;
@@ -152,11 +163,7 @@ describe('the CEGRM template tells family from non-kin by the non_kin mark', () 
   it('offers only non-kin people in the already-named panel', () => {
     const panelFilter = getStage(nonKinNameGenerator).panels?.[0]?.filter;
     if (!panelFilter) throw new Error('The non-kin stage has no panel filter');
-    expect(
-      filter(panelFilter)(network).nodes.map(
-        (node) => node[entityPrimaryKeyProperty],
-      ),
-    ).toEqual(['friend']);
+    expect(idsLeftBy(panelFilter)).toEqual(['friend']);
   });
 
   it('asks the family roles about every pedigree person, described or not', () => {

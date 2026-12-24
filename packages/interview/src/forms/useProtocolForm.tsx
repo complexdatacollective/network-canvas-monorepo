@@ -522,18 +522,20 @@ export default function useProtocolForm({
   // reads this document.
   const dynamicValueSources = useDynamicValueSources();
   const formSubject = stableSubject ?? stageValidationContext.stageSubject;
-  const formRole = formSubject?.entity;
+  const valuesCodebook = dynamicValueSources?.codebook;
   const stageConditions = dynamicValueSources?.conditions;
   const stageFunctions = dynamicValueSources?.functions;
   const settledDocument = useMemo(
     () =>
-      documentReading === undefined || formRole === undefined
+      documentReading === undefined ||
+      formSubject === undefined ||
+      formSubject === null
         ? undefined
         : settleLockedLogic(
             documentReading,
             {
-              role: formRole,
-              variables: codebookVariables,
+              subject: formSubject,
+              codebook: valuesCodebook,
               conditions: stageConditions,
               functions: stageFunctions,
             },
@@ -541,8 +543,8 @@ export default function useProtocolForm({
           ),
     [
       documentReading,
-      formRole,
-      codebookVariables,
+      formSubject,
+      valuesCodebook,
       stageConditions,
       stageFunctions,
       lockedVariables,

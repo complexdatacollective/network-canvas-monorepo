@@ -49,9 +49,9 @@ export function useStageNavigationAnalytics({
       startedRef.current = true;
     }
 
-    // An unavailable saved/current step is render-gated while navigation
-    // recovers. It was never shown, so it must not enter the stage analytics
-    // history or generate a matching exit event later.
+    // A step that the participant is passed over on arrival is never shown, so
+    // it must not enter the stage analytics history or generate a matching
+    // exit event later.
     if (!enabled) {
       return;
     }

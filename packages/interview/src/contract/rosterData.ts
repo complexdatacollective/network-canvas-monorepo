@@ -1,4 +1,7 @@
-import { filter as customFilter } from '@codaco/network-query';
+import {
+  createInterviewReads,
+  filter as customFilter,
+} from '@codaco/network-query';
 import {
   type Codebook,
   type Filter,
@@ -105,10 +108,10 @@ export async function parseExternalNetworkAsset({
 
 /**
  * The runtime's external-panel filter semantics (`getPanelNodes`, external
- * branch). `defaultEgo` only completes the network that the filter takes:
- * protocol validation refuses a rule about the participant in a panel that
- * lists the rows of a data file, so no rule reads it, and it does not
- * represent an actual participant.
+ * branch). A rule on the rows of a data file can test only what the file
+ * provides, and protocol validation refuses any other: so the filter is given
+ * the rows alone, with an empty participant that only completes the network
+ * it takes, and no codebook, date or functions.
  */
 export function filterExternalPanelNodes(
   nodes: NcNode[],
@@ -119,11 +122,15 @@ export function filterExternalPanelNodes(
   }
 
   const defaultEgo = { _uid: '', [entityAttributesProperty]: {} };
-  return customFilter(filter)({
-    nodes,
-    edges: [],
-    ego: defaultEgo,
-  }).nodes;
+  const rows = { nodes, edges: [], ego: defaultEgo };
+  return customFilter(filter, {
+    interview: createInterviewReads({
+      network: rows,
+      codebook: undefined,
+      today: undefined,
+    }),
+    functions: undefined,
+  })(rows).nodes;
 }
 
 type RosterSource = {

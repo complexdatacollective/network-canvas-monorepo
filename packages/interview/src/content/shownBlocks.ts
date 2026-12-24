@@ -16,7 +16,6 @@ import type { DynamicValueSources } from '../dynamicValues/resolveDynamicText';
 /** What text reads outside a stage: no values, and no conditions met. */
 export const NO_SOURCES: DynamicValueSources = {
   intrinsics: {
-    now: undefined,
     protocolName: undefined,
     interviewLanguage: undefined,
     interviewId: undefined,

@@ -226,6 +226,7 @@ const EMPLOYMENT = {
   status: deterministicVariableId(STORY_IDS)('employment status'),
   employer: deterministicVariableId(STORY_IDS)('employer'),
   employed: deterministicProtocolObjectId(STORY_IDS)('option employed'),
+  today: deterministicProtocolObjectId(STORY_IDS)('function today'),
   fields: {
     name: deterministicProtocolObjectId(STORY_IDS)('field name'),
     status: deterministicProtocolObjectId(STORY_IDS)('field status'),
@@ -243,8 +244,8 @@ const STATUS_OPTIONS = [
 
 /**
  * The approved Ego Form: one text, with a heading, a paragraph showing
- * today's date, two questions, and a logic block that shows "Your work" and
- * the employer question only to someone who is employed.
+ * today's date, two questions, and a conditional section that shows "Your
+ * work" and the employer question only to someone who is employed.
  */
 function buildLogicInterview() {
   const interview = new SyntheticInterview();
@@ -261,7 +262,7 @@ function buildLogicInterview() {
   });
   const content = [
     '# About you',
-    `Please answer the questions below about your situation on {${dynamicValueNameFor({ kind: 'intrinsic', name: 'now' })}}.`,
+    `Please answer the questions below about your situation on {${dynamicValueNameFor({ kind: 'function', id: EMPLOYMENT.today })}}.`,
     fieldBlockMarkdown(EMPLOYMENT.fields.name),
     fieldBlockMarkdown(EMPLOYMENT.fields.status),
     `{${statusName}, select, missing {} ${optionCaseKey(EMPLOYMENT.employed)} {## Your work\n\n${fieldBlockMarkdown(EMPLOYMENT.fields.employer)}} other {}}`,
@@ -307,6 +308,7 @@ function buildLogicInterview() {
       stages: [
         {
           ...stage,
+          functions: { [EMPLOYMENT.today]: { function: 'today' } },
           form: {
             content: { [locale]: content },
             fields: [

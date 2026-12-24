@@ -325,9 +325,7 @@ describe('useProtocolForm dynamic values', () => {
     expect(screen.queryByText('Someone', { selector: 'bdi' })).toBeNull();
   });
 
-  // Codebook text has no stage context: the interface's own label (the
-  // Family Pedigree's "You") names the node only in the stage's own text.
-  it('shows the codebook Label, not the interface’s own label, in a dynamic attribute of the node’s type', () => {
+  it('shows a dynamic attribute of the node being created, from the answers so far', () => {
     const CALLED = testId('dynamic called');
     const called = dynamicValueNameFor({
       kind: 'dynamicAttribute',
@@ -335,23 +333,25 @@ describe('useProtocolForm dynamic values', () => {
       id: CALLED,
     });
     renderForm(
-      { precedingVariables: [NAME], labelNode: () => 'You' },
-      `{${NAMES.label}} / {${called}}`,
+      { precedingVariables: [NAME] },
+      `Called {${called}, select, missing {nothing yet} other {{${called}}}}`,
+      undefined,
       {
-        en: `{${NAMES.name}, select, missing {Someone} other {{${NAMES.name}}}}`,
-      },
-      {
-        [CALLED]: { name: 'called', text: { en: `called {${NAMES.label}}` } },
+        [CALLED]: {
+          name: 'called',
+          type: 'text',
+          value: { value: NAMES.name },
+        },
       },
     );
-    const prompt = () =>
-      screen.getByText('You', { selector: 'bdi' }).closest('label');
-    expect(prompt()).toHaveTextContent(/^You \/ called Someone/);
+    expect(screen.getByText('Called nothing yet')).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
       target: { value: 'Ada' },
     });
-    expect(prompt()).toHaveTextContent(/^You \/ called Ada/);
+    expect(
+      screen.getByText('Ada', { selector: 'bdi' }).closest('label'),
+    ).toHaveTextContent(/^Called Ada/);
   });
 
   it('shows what a new person will be created with', () => {
@@ -558,10 +558,11 @@ describe('useProtocolForm dynamic values on an edge form', () => {
 describe('useProtocolForm dynamic values on a form whose logic hides a field', () => {
   const NAME_FIELD = testId('field name');
   const NOTE_FIELD = testId('field note');
-  const THEIR_WORD = testId('their word');
-  const theirWord = dynamicValueNameFor({
+  const HAS_NAME = testId('condition has a name');
+  const IS_NAMED = testId('is named');
+  const isNamed = dynamicValueNameFor({
     kind: 'dynamicAttribute',
-    id: THEIR_WORD,
+    id: IS_NAMED,
     role: 'node',
   });
 
@@ -577,8 +578,11 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
     showsName,
     stageLogic,
   }: {
-    /** The node type's own Label, and the dynamic attributes it shows. */
-    ownLabel?: Pick<NodeDefinition, 'label' | 'dynamicAttributes'>;
+    /** The node type's own Label, and what it reads. */
+    ownLabel?: Pick<
+      NodeDefinition,
+      'label' | 'dynamicAttributes' | 'conditions'
+    >;
     labelNode?: Parameters<typeof useProtocolForm>[0]['labelNode'];
     /** Edits a stored node with this name, in place of adding one. */
     storedName?: string;
@@ -741,13 +745,30 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
   it('chooses the wording of the node type’s own label without the answer to a question that logic hides', () => {
     renderHidingForm({
       ownLabel: {
-        label: { en: `{${theirWord}}` },
+        label: {
+          en: `{${isNamed}, select, true {someone named} other {someone unnamed}}`,
+        },
+        conditions: {
+          [HAS_NAME]: {
+            about: 'node',
+            rules: [
+              {
+                type: 'node',
+                id: testId('rule has a name'),
+                options: {
+                  type: NODE_TYPE,
+                  attribute: asEntityAttributeReference(NAME),
+                  operator: 'EXISTS',
+                },
+              },
+            ],
+          },
+        },
         dynamicAttributes: {
-          [THEIR_WORD]: {
-            name: 'their word',
-            text: {
-              en: `{${NAMES.name}, select, missing {someone unnamed} other {someone named}}`,
-            },
+          [IS_NAMED]: {
+            name: 'is named',
+            type: 'boolean',
+            conditionId: HAS_NAME,
           },
         },
       },

@@ -54,7 +54,7 @@ const partKey = (part: DynamicTextPart, index: number) =>
   typeof part === 'string' ? `text-${index}` : `value-${index}`;
 
 /**
- * A dynamic attribute's version in plain text: its words without markup,
+ * A node's Label in plain text: its words without markup,
  * shown as the words around it, and each value it shows marked out.
  */
 function PlainWording({ parts }: { parts: readonly DynamicTextPart[] }) {
@@ -62,9 +62,9 @@ function PlainWording({ parts }: { parts: readonly DynamicTextPart[] }) {
 }
 
 /**
- * Resolved plain text, with each value it shows marked out, and a dynamic
- * attribute's wording shown as the words around it, without its bold or
- * italics, which plain text cannot show.
+ * Resolved plain text, with each value it shows marked out, and a node's Label
+ * shown as the words around it, without its bold or italics, which plain text
+ * cannot show.
  */
 export function DynamicTextParts({
   parts,
@@ -191,7 +191,7 @@ function DynamicValueSpan({
   const value = typeof index === 'string' ? values[Number(index)] : undefined;
   // Any other span is unwrapped, as it was before spans were allowed.
   if (value === undefined) return <>{children}</>;
-  // A dynamic attribute's version is markdown of its own, drawn in the value's
+  // A Label is markdown of its own, drawn in the value's
   // place, so that its markup and the text's are never read as one.
   return value.wording === true ? (
     <DynamicMarkdown
@@ -213,8 +213,8 @@ type MarkdownOptions = Omit<
 >;
 
 /**
- * Resolved markdown, with each value it shows marked out, and a dynamic
- * attribute's wording shown as the words around it. The message's
+ * Resolved markdown, with each value it shows marked out, and a node's Label
+ * shown as the words around it. The message's
  * words are rendered as markdown with each value replaced by a marker; the
  * values go in afterwards, as text.
  */

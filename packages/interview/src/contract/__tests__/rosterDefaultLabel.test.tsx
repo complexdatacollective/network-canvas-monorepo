@@ -138,7 +138,7 @@ describe('the starting Label of a roster row, after the 8 to 9 migration', () =>
               network: undefined,
               connectivity: undefined,
               outcomeOf: () => undefined,
-              now: new Date(),
+              today: '2026-12-24',
             },
             { nodeNumber: index + 1 },
           ).text,

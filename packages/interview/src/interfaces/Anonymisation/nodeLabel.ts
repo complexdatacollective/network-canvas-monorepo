@@ -4,6 +4,7 @@ import {
   type DynamicValueFormatters,
   evaluateNodeLabel,
   type NetworkIndex,
+  type ValueCache,
 } from '@codaco/network-query';
 import type { Codebook, LocaleTag } from '@codaco/protocol-validation';
 import {
@@ -41,8 +42,13 @@ export type NodeLabelContext = Readonly<{
   connectivity: ConnectivityIndex | undefined;
   /** The outcome of decrypting each encrypted answer, as far as it is known. */
   outcomeOf: OutcomeOf;
-  /** Today's date, for a Label that shows it. */
-  now: Date;
+  /** Today's date (`YYYY-MM-DD`), for a Label that reads it. */
+  today: string;
+  /**
+   * The values of dynamic attributes that are already worked out, for a
+   * reader of many Labels of this network on this date.
+   */
+  values?: ValueCache;
 }>;
 
 export type NodeLabelOptions = Readonly<{
@@ -77,7 +83,7 @@ const NO_CODEBOOK: Codebook = {};
  * locked or still decrypting, and `unavailable` where it can never be read.
  * First letters and Initials are taken from the plaintext.
  *
- * Which words the Label's inline logic chooses never waits for decryption:
+ * Which words the Label's conditional text chooses never waits for decryption:
  * an encrypted answer is an answer. Only the answers that the chosen words
  * show are decrypted (`pending`).
  */
@@ -121,7 +127,8 @@ export function readNodeLabel(
       network: context.network,
       connectivity: context.connectivity,
       readAttribute,
-      now: context.now,
+      today: context.today,
+      values: context.values,
       // Each value is bidi-isolated, as in any text the interview shows as
       // one string, so that a Latin name keeps its place in an Arabic Label.
       wordsOf: (parts) => plainSentenceOf(parts, context.locale),

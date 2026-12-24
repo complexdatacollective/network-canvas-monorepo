@@ -1,5 +1,6 @@
-import { render, waitFor } from '@testing-library/react';
-import { useState } from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { getLocaleMetadata } from '@codaco/protocol-validation';
@@ -99,22 +100,45 @@ const noActiveAuthoredStagePayload = {
   },
 } satisfies InterviewPayload;
 
-function ControlledShell() {
-  const [currentStep, setCurrentStep] = useState(1);
+/** The same stages, the skipped one first. */
+const skippedFirstPayload = {
+  ...payload,
+  protocol: {
+    ...payload.protocol,
+    stages: payload.protocol.stages.toReversed(),
+  },
+} satisfies InterviewPayload;
+
+function ControlledShell({
+  payload: shown,
+  opensAt,
+  storedStep,
+}: {
+  payload: InterviewPayload;
+  opensAt: number;
+  storedStep?: number;
+}) {
+  const [currentStep, setCurrentStep] = useState(opensAt);
 
   return (
-    <Shell
-      payload={payload}
-      currentStep={currentStep}
-      onStepChange={setCurrentStep}
-      onSync={() => Promise.resolve()}
-      requestedLocales={[]}
-      onFinish={() => Promise.resolve()}
-      onRequestAsset={() => Promise.resolve('')}
-      analytics={{ installationId: 'test', hostApp: 'test' }}
-      disableAnalytics
-      hideNavigation
-    />
+    <>
+      <button type="button" onClick={() => setCurrentStep(1)}>
+        Host moves to 1
+      </button>
+      <Shell
+        payload={shown}
+        currentStep={currentStep}
+        storedStep={storedStep}
+        onStepChange={setCurrentStep}
+        onSync={() => Promise.resolve()}
+        requestedLocales={[]}
+        onFinish={() => Promise.resolve()}
+        onRequestAsset={() => Promise.resolve('')}
+        analytics={{ installationId: 'test', hostApp: 'test' }}
+        disableAnalytics
+        hideNavigation
+      />
+    </>
   );
 }
 
@@ -179,36 +203,115 @@ function collectMountedStageIds(records: MutationRecord[], ids: Set<string>) {
 }
 
 describe('Shell render gating', () => {
-  it('never mounts an unavailable saved stage before recovering', async () => {
+  const AVAILABLE = testId('available-stage');
+  const UNAVAILABLE = testId('unavailable-stage');
+  const mounted = (container: Element, id: string) =>
+    container.querySelector(`[data-stage-interface="${id}"]`);
+
+  /** Every stage mounted from the start until `shownAtLast` is the one shown. */
+  async function stagesMounted(
+    shell: ReactNode,
+    shownAtLast: string,
+    act?: () => Promise<void>,
+  ) {
     const container = document.createElement('div');
     document.body.append(container);
-
     const mountedStageIds = new Set<string>();
     const observer = new MutationObserver((records) => {
       collectMountedStageIds(records, mountedStageIds);
     });
     observer.observe(container, { childList: true, subtree: true });
-
-    const view = render(<ControlledShell />, { container });
-
+    const view = render(shell, { container });
     try {
+      await act?.();
       await waitFor(() => {
-        expect(
-          view.container.querySelector(
-            `[data-stage-interface="${testId('available-stage')}"]`,
-          ),
-        ).toBeInTheDocument();
+        expect(mounted(container, shownAtLast)).toBeInTheDocument();
       });
-
       collectMountedStageIds(observer.takeRecords(), mountedStageIds);
-
-      expect(mountedStageIds).toContain(testId('available-stage'));
-      expect(mountedStageIds).not.toContain(testId('unavailable-stage'));
+      return mountedStageIds;
     } finally {
       observer.disconnect();
       view.unmount();
       container.remove();
     }
+  }
+
+  it('never mounts a first stage that is unavailable when an interview starts', async () => {
+    expect(
+      await stagesMounted(
+        <ControlledShell payload={skippedFirstPayload} opensAt={0} />,
+        AVAILABLE,
+      ),
+    ).toEqual(new Set([AVAILABLE]));
+  });
+
+  it('never mounts an unavailable stage that the host moves to', async () => {
+    const stages = [
+      ...payload.protocol.stages,
+      {
+        ...payload.protocol.stages[0]!,
+        id: testId('last-stage'),
+        skipLogic: undefined,
+      },
+    ];
+    const [first, skipped, last] = stages;
+    const ids = await stagesMounted(
+      <ControlledShell
+        payload={{
+          ...payload,
+          protocol: {
+            ...payload.protocol,
+            stages: [
+              first!,
+              {
+                ...skipped!,
+                skipLogic: {
+                  action: 'SKIP',
+                  filter: { join: 'AND', rules: [] },
+                  destination: { type: 'stage', stageId: last!.id },
+                },
+              },
+              last!,
+            ],
+          },
+        }}
+        opensAt={0}
+      />,
+      testId('last-stage'),
+      () =>
+        userEvent.click(
+          screen.getByRole('button', { name: 'Host moves to 1' }),
+        ),
+    );
+    expect(ids).toEqual(new Set([AVAILABLE, testId('last-stage')]));
+  });
+
+  it.each([
+    ['the host stored', 1],
+    ['the host does not say it stored', undefined],
+  ])(
+    'opens again at an unavailable later stage that %s',
+    async (_, storedStep) => {
+      expect(
+        await stagesMounted(
+          <ControlledShell
+            payload={payload}
+            opensAt={1}
+            storedStep={storedStep}
+          />,
+          UNAVAILABLE,
+        ),
+      ).toEqual(new Set([UNAVAILABLE]));
+    },
+  );
+
+  it('moves on from an opening step that is not the one the host stored', async () => {
+    expect(
+      await stagesMounted(
+        <ControlledShell payload={payload} opensAt={1} storedStep={0} />,
+        AVAILABLE,
+      ),
+    ).toEqual(new Set([AVAILABLE]));
   });
 
   it('opens a review saved on finish at the last available authored stage', () => {

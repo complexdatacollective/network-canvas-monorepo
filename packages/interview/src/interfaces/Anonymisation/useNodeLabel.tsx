@@ -1,26 +1,24 @@
 'use client';
 
 import { createSelector } from '@reduxjs/toolkit';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   type ConnectivityIndex,
+  createValueCache,
   EMPTY_CONNECTIVITY,
+  labelPlan,
   type NetworkIndex,
 } from '@codaco/network-query';
 import type { NcNode } from '@codaco/shared-consts';
 
-import { useStageDate } from '../../dynamicValues/stageDate';
 import { runtimeMessages } from '../../i18n/runtimeMessages';
 import { useTextFormatting } from '../../localization/ProtocolLocalizationProvider';
 import { getConnectivityIndex } from '../../nodeLabels/connectivity';
-import {
-  networkSignature,
-  nodeDefinitionOf,
-  nodeLabelPlan,
-} from '../../nodeLabels/labelSignature';
+import { networkSignature } from '../../nodeLabels/labelSignature';
+import { getInterviewDate } from '../../selectors/interviewReads';
 import { getNetworkIndex } from '../../selectors/networkIndex';
 import { getCodebook } from '../../store/modules/protocol';
 import type { RootState } from '../../store/store';
@@ -42,14 +40,14 @@ import { useReportUnreadable } from './useReportUnreadable';
 
 type LabelBase = Omit<
   NodeLabelContext,
-  'network' | 'connectivity' | 'outcomeOf'
+  'network' | 'connectivity' | 'values' | 'outcomeOf'
 >;
 
 /**
  * What every Label is read with: the codebook, language and formats, and
- * today's date as the stage's text reads it, so that a Label showing the
- * date shows the same date on the node as in the text. Outside a stage it
- * is when the component was first shown.
+ * today's date as the stage's text and rules read it (`getInterviewDate`). The
+ * values already worked out are not part of it, because they belong to one
+ * network, and each reader reads its own.
  */
 function useLabelBase(): LabelBase {
   const codebook = useSelector(getCodebook);
@@ -57,19 +55,17 @@ function useLabelBase(): LabelBase {
   const unavailable = useAppIntl().formatMessage(
     runtimeMessages.answerUnavailable,
   );
-  const stageDate = useStageDate();
-  const [shownAt] = useState(() => new Date());
-  const now = stageDate ?? shownAt;
+  const today = useSelector(getInterviewDate);
   return useMemo(
-    () => ({ codebook, locale, formatters, unavailable, now }),
-    [codebook, locale, formatters, unavailable, now],
+    () => ({ codebook, locale, formatters, unavailable, today }),
+    [codebook, locale, formatters, unavailable, today],
   );
 }
 
 /** Whether any node type's Label asks about edges. */
 const getAnyLabelReadsEdges = createSelector(getCodebook, (codebook) =>
   Object.keys(codebook?.node ?? {}).some(
-    (type) => nodeLabelPlan(codebook, type).readsEdges,
+    (type) => labelPlan(codebook, type).readsEdges,
   ),
 );
 
@@ -123,17 +119,15 @@ export function useNodeLabel(
 
   const view = useSelector((state: RootState): NetworkView => {
     if (node === undefined) return NO_VIEW;
-    const definition = nodeDefinitionOf(base.codebook, node.type);
-    const plan = nodeLabelPlan(base.codebook, node.type);
     const network = getNetworkIndex(state);
-    const connectivity = plan.readsEdges
+    const connectivity = labelPlan(base.codebook, node.type).readsEdges
       ? getConnectivityIndex(state)
       : EMPTY_CONNECTIVITY;
     return {
       signature: networkSignature({
         node,
-        definition,
-        plan,
+        codebook: base.codebook,
+        today: base.today,
         network,
         connectivity,
         nodeNumber,
@@ -206,12 +200,19 @@ function useLabelReader(): ReadLabel {
     [base],
   );
 
+  // Shared by the Labels of one network on one date, in one codebook.
+  const values = useMemo(
+    () => createValueCache(),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [base, network, connectivity],
+  );
+
   return useCallback(
     (node, outcomeOf, { nodeNumber } = {}) => {
       const key = networkSignature({
         node,
-        definition: nodeDefinitionOf(base.codebook, node.type),
-        plan: nodeLabelPlan(base.codebook, node.type),
+        codebook: base.codebook,
+        today: base.today,
         network,
         connectivity,
         nodeNumber,
@@ -220,13 +221,13 @@ function useLabelReader(): ReadLabel {
       if (known !== undefined && known.key === key) return known.outcome;
       const outcome = readNodeLabel(
         node,
-        { ...base, network, connectivity, outcomeOf },
+        { ...base, network, connectivity, values, outcomeOf },
         nodeNumber === undefined ? {} : { nodeNumber },
       );
       if (!outcome.showsEncrypted) kept.set(node, { key, outcome });
       return outcome;
     },
-    [base, network, connectivity, kept],
+    [base, network, connectivity, values, kept],
   );
 }
 

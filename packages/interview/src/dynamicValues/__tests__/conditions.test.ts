@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  buildConnectivityIndex,
-  conditionHolds,
-  conditionReadsNetwork,
-} from '@codaco/network-query';
+import { buildConnectivityIndex, conditionHolds } from '@codaco/network-query';
 import {
   type Conditions,
   ConditionsSchema,
@@ -236,17 +232,6 @@ describe('conditionHolds', () => {
   it('is not met when what it is about is not on screen', () => {
     expect(holds('oldFriend', { attributes: {} })).toBe(false);
   });
-
-  it('says which conditions follow the network', () => {
-    const reads = (id: keyof typeof IDS) => {
-      const condition = CONDITIONS[IDS[id]];
-      return condition !== undefined && conditionReadsNetwork(condition);
-    };
-    expect(reads('adult')).toBe(false);
-    expect(reads('closeAndKnown')).toBe(true);
-    expect(reads('popular')).toBe(true);
-    expect(reads('strongTie')).toBe(false);
-  });
 });
 
 describe('stage text that chooses its wording by a condition', () => {
@@ -275,7 +260,7 @@ describe('stage text that chooses its wording by a condition', () => {
       message,
       'en',
       {
-        intrinsics: { now: new Date('2026-10-13T12:00:00Z') },
+        intrinsics: {},
         attributes: {},
         conditions: CONDITIONS,
         connectivity,

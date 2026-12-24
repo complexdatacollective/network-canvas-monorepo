@@ -1,7 +1,6 @@
 import { hash as objectHash } from 'ohash';
 import { v4 as uuid } from 'uuid';
 
-import type { Variable } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -181,7 +180,9 @@ export function isNumberArray(value: unknown): value is number[] {
 export function readEncryptedAttribute(
   node: NcNode,
   variableId: string,
-  variables: Record<string, Variable>,
+  variables: Readonly<
+    Record<string, Readonly<{ encrypted?: boolean | undefined }>>
+  >,
 ): StoredEncryptedAttribute | undefined {
   const data = node[entityAttributesProperty][variableId];
   if (!isNumberArray(data)) return undefined;

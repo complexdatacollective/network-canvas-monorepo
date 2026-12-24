@@ -80,8 +80,10 @@ function storeWith(
   own: Partial<NodeDefinition>,
   nodes: NcNode[],
   edges: NcEdge[] = [],
+  interview?: Codebook['interview'],
 ) {
   const codebook: Codebook = {
+    ...(interview && { interview }),
     node: {
       [PLACE]: { ...nodeTypeFixture({ name: 'Place', variables }), ...own },
       [ROAD]: nodeTypeFixture({ name: 'Road', variables }),
@@ -236,6 +238,58 @@ describe('a label that reads the order of the nodes', () => {
       { wrapper: wrapperFor(store) },
     );
     expect(result.current).toBe('Node 4');
+  });
+});
+
+describe('a label that shows a number that the interview counts', () => {
+  const ROADS = testId('dynamic roads');
+  const NUMBER_OF_ROADS = testId('function number of roads');
+  const roads = dynamicValueNameFor({
+    kind: 'interviewDynamicAttribute',
+    id: ROADS,
+  });
+  const interview: Codebook['interview'] = {
+    functions: {
+      [NUMBER_OF_ROADS]: { function: 'numberOfNodes', nodeType: ROAD },
+    },
+    dynamicAttributes: {
+      [ROADS]: {
+        name: 'roads',
+        type: 'number',
+        value: {
+          value: dynamicValueNameFor({ kind: 'function', id: NUMBER_OF_ROADS }),
+        },
+      },
+    },
+  };
+  const a = place('a', { [NAME_VAR]: 'Harbour' });
+  const addNodeOfType = async (store: TestStore, type: string, id: string) =>
+    act(async () => {
+      await store.dispatch(
+        addNode({
+          type,
+          modelData: { [entityPrimaryKeyProperty]: id },
+          currentStep: 0,
+        }),
+      );
+    });
+
+  it('follows the number, and is not redrawn for a node that it does not count', async () => {
+    const store = storeWith(
+      { label: { en: `{${NAME}}, {${roads}} roads` } },
+      [a],
+      [],
+      interview,
+    );
+    const label = renderLabel(store, a);
+    expect(label.result.current).toBe('Harbour, 0 roads');
+    const before = label.renders();
+
+    await addNodeOfType(store, PLACE, 'b');
+    expect(label.renders()).toBe(before);
+
+    await addNodeOfType(store, ROAD, 'r');
+    expect(label.result.current).toBe('Harbour, 1 roads');
   });
 });
 
