@@ -9,6 +9,8 @@ import ProtocolSummaryPage from './ProtocolSummaryPage.tsx';
 
 import './protocol-summary.css';
 
+const DRAWN_AT = Date.UTC(2026, 0, 2, 12);
+
 function ProtocolSummaryPageExample() {
   const [host] = useState(() =>
     createMemoryEditorHost({ protocol: fixtureProtocol() }),
@@ -34,6 +36,18 @@ type Story = StoryObj<typeof meta>;
 
 /** Every part of the protocol on pages, as they are printed. */
 export const Summary: Story = {
+  // The cover prints the time at which it was drawn, and the mirror check
+  // compares the words of two drawings.
+  beforeEach: () => {
+    const RealDate = Date;
+    globalThis.Date = new Proxy(RealDate, {
+      construct: (target, args) =>
+        Reflect.construct(target, args.length === 0 ? [DRAWN_AT] : args),
+    });
+    return () => {
+      globalThis.Date = RealDate;
+    };
+  },
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole('heading', { name: 'Protocol Summary' }),

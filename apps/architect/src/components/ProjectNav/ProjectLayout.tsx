@@ -1,4 +1,5 @@
 import {
+  type ComponentProps,
   type KeyboardEvent,
   type UIEvent,
   useLayoutEffect,
@@ -50,16 +51,31 @@ const scrollTopAfterKey = (key: string, scroller: HTMLElement) => {
   }
 };
 
+type LayoutActionsProps = Pick<
+  ComponentProps<typeof ProjectActions>,
+  'mode' | 'additionalActions'
+> & { printable: boolean };
+
 /**
- * The actions of the Summary page. The toolbar draws them outside the editor's
- * host, so what prints the protocol is read here, inside it.
+ * The toolbar draws its actions outside the editor's host, so what prints the
+ * protocol is read here, inside it.
  */
-const SummaryActions = ({ mode }: { mode: ProjectActionsMode }) => {
+const LayoutActions = ({
+  mode,
+  additionalActions,
+  printable,
+}: LayoutActionsProps) => {
   const { print } = usePrintProtocol();
   return (
     <ProjectActions
       mode={mode}
-      additionalActions={<PrintProtocolAction key="print" onPrint={print} />}
+      additionalActions={
+        printable ? (
+          <PrintProtocolAction key="print" onPrint={print} />
+        ) : (
+          additionalActions
+        )
+      }
     />
   );
 };
@@ -152,11 +168,11 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
           />
           <StorageUnavailableBanner />
           {children}
-          {location === '/protocol/summary' ? (
-            <SummaryActions mode={mode} />
-          ) : (
-            <ProjectActions mode={mode} additionalActions={reviewAction} />
-          )}
+          <LayoutActions
+            mode={mode}
+            additionalActions={reviewAction}
+            printable={location === '/protocol/summary'}
+          />
         </div>
       </div>
     </ArchitectEditorHostProvider>
