@@ -71,6 +71,7 @@ function StoredPerson() {
       {JSON.stringify({
         label: person?.label,
         dynamicAttributes: person?.dynamicAttributes,
+        conditions: person?.conditions,
       })}
     </output>
   );

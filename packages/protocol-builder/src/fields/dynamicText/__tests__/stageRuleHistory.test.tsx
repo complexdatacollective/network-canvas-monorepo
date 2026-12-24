@@ -140,7 +140,17 @@ const openPageWithLabel = () => {
     ego: {
       ...sections[sectionId({ kind: 'codebookEgo' })],
       dynamicAttributes: {
-        [NICKNAME]: { name: 'nickname', type: 'text', value: { text: 'Pal' } },
+        [NICKNAME]: {
+          name: 'nickname',
+          type: 'text',
+          value: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'ego',
+              variableId: NAME,
+            }),
+          },
+        },
       },
     },
     node: {

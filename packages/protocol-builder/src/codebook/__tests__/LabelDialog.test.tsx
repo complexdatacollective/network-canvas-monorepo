@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { useCodebookDynamicAttributes } from '../../localization/useCodebookDynamicAttributes.ts';
+import { fixtureVariableId } from '../../testing/protocolFixture.ts';
 import { testId } from '../../testing/testId.ts';
 import {
   CodebookDefinitionStoryHost,
@@ -15,6 +16,9 @@ import {
 import { LabelDialog } from '../LabelDialog.tsx';
 
 const NICKNAME = testId('dynamic attribute/nickname');
+const ADULT = testId('dynamic attribute/adult');
+const IS_ADULT = testId('condition/adult');
+const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
 const NOTHING_READ = { conditions: {}, functions: {} };
 
 /** Writes to the codebook made elsewhere, such as by a collaborator. */
@@ -24,6 +28,36 @@ function ElsewhereWriter() {
   elsewhere = useCodebookDynamicAttributes();
   return null;
 }
+
+/** Writes the Boolean "adult" of the Person type, true above the age `age`. */
+const saveAdultElsewhere = (age: number) =>
+  act(async () => {
+    await elsewhere?.saveDynamicAttribute(
+      { entity: 'node', type: PERSON },
+      ADULT,
+      {
+        attribute: { name: 'adult', type: 'boolean', conditionId: IS_ADULT },
+        conditions: {
+          [IS_ADULT]: {
+            about: 'node',
+            rules: [
+              {
+                id: testId('rule/adult'),
+                type: 'node',
+                options: {
+                  type: PERSON,
+                  attribute: AGE,
+                  operator: 'GREATER_THAN',
+                  value: age,
+                },
+              },
+            ],
+          },
+        },
+        functions: {},
+      },
+    );
+  });
 
 const renderPill = ({
   end = false,
@@ -93,6 +127,22 @@ describe('the dialog of a node’s label pill', () => {
     await waitFor(() => expect(stored()).toHaveTextContent('!'));
     expect(stored()).toHaveTextContent('"name":"nickname"');
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it('keeps a rule of a dynamic attribute that was changed elsewhere while the label was edited', async () => {
+    const user = renderPill();
+    await waitFor(() => expect(stored()).toHaveTextContent('Somebody'));
+    await saveAdultElsewhere(17);
+    await waitFor(() => expect(stored()).toHaveTextContent('"value":17'));
+
+    const dialog = await openPill(user);
+    await typeInLabel(user, dialog, '!');
+    await saveAdultElsewhere(20);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(stored()).toHaveTextContent('!'));
+    expect(stored()).toHaveTextContent('"value":20');
+    expect(stored()).not.toHaveTextContent('"value":17');
   });
 
   it('leaves the codebook as it was with Cancel, once the change is discarded', async () => {
