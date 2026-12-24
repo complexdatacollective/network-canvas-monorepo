@@ -14,7 +14,7 @@ import { buildInterview, type Family } from './FamilyPedigree.stories';
  */
 const threeGenerations: Family = {
   people: [
-    { id: 'ego', name: 'Sarah', gender: 'woman', sex: 'female', ego: true },
+    { id: 'ego', gender: 'woman', sex: 'female', ego: true },
     { id: 'brother', name: 'Michael', gender: 'man', sex: 'male' },
     { id: 'mother', name: 'Linda', gender: 'woman', sex: 'female' },
     { id: 'father', name: 'Robert', gender: 'man', sex: 'male' },
