@@ -808,7 +808,7 @@ const DialogProvider: React.FC<{ children: React.ReactNode }> = ({
           {dialog.error && (
             <Paragraph
               intent="smallText"
-              className="text-destructive-ink w-full"
+              className="text-destructive-ink min-w-0 flex-1"
             >
               {dialog.error}
             </Paragraph>
