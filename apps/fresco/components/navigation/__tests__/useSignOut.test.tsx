@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   LeaveGuardProvider,
@@ -7,14 +7,14 @@ import {
 } from '~/components/navigation/LeaveGuard';
 import { useSignOut } from '~/components/navigation/useSignOut';
 
-// Pending for good: what follows it loads another page, which jsdom cannot do.
-const { logout } = vi.hoisted(() => ({
-  logout: vi.fn(() => new Promise<undefined>(() => {})),
+const { logout, routerPush } = vi.hoisted(() => ({
+  logout: vi.fn(() => Promise.resolve()),
+  routerPush: vi.fn(),
 }));
 vi.mock('~/actions/auth', () => ({ logout }));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/dashboard',
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: routerPush, replace: routerPush }),
 }));
 
 function SignOut() {
@@ -31,6 +31,8 @@ function UnsavedWork({ agree }: { agree: boolean }) {
   return null;
 }
 
+const assign = vi.fn();
+
 const signOut = async () => {
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
@@ -41,6 +43,15 @@ const signOut = async () => {
 describe('useSignOut', () => {
   beforeEach(() => {
     logout.mockClear();
+    routerPush.mockClear();
+    assign.mockClear();
+    // jsdom cannot load another page.
+    const { href, pathname } = window.location;
+    vi.stubGlobal('location', { href, pathname, assign });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it.each([
@@ -57,6 +68,7 @@ describe('useSignOut', () => {
       );
       await signOut();
       expect(logout).toHaveBeenCalledTimes(times);
+      expect(assign).toHaveBeenCalledTimes(times);
     },
   );
 
@@ -64,5 +76,16 @@ describe('useSignOut', () => {
     render(<SignOut />);
     await signOut();
     expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the sign-in page in full once the person is signed out', async () => {
+    const signedOut = Promise.withResolvers<void>();
+    logout.mockReturnValueOnce(signedOut.promise);
+    render(<SignOut />);
+    await signOut();
+    expect(assign).not.toHaveBeenCalled();
+    await act(async () => signedOut.resolve());
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/signin');
+    expect(routerPush).not.toHaveBeenCalled();
   });
 });
