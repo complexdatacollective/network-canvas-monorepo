@@ -11,6 +11,10 @@ import { mountedAs } from '../../../editors/__tests__/formEditorHarness.tsx';
 import { finishSessionStageEditor } from '../../../editors/finish-session/FinishSessionStageEditor.ts';
 import PageContentSection from '../../../sections/page-content/PageContentSection.tsx';
 import {
+  conditionalTextSettingsAreOpen,
+  findConditionalTextSettings,
+} from '../../../testing/conditionalText.ts';
+import {
   fixtureProtocolSections,
   fixtureTypeId,
   fixtureVariableId,
@@ -274,9 +278,7 @@ const deleteSecondRule = async (
     return found;
   });
   await harness.user.click(logic);
-  const settings = await screen.findByRole('dialog', {
-    name: 'Conditional text',
-  });
+  const settings = await findConditionalTextSettings();
   const deleteButtons = () =>
     within(settings).queryAllByRole('button', { name: /^Remove rule:/ });
   const [, second] = deleteButtons();
@@ -286,11 +288,7 @@ const deleteSecondRule = async (
   await waitFor(() => expect(deleteButtons()).toHaveLength(0));
   expect(screen.queryByRole('dialog', { name: 'Are you sure?' })).toBeNull();
   await harness.user.keyboard('{Escape}');
-  await waitFor(() =>
-    expect(
-      screen.queryByRole('dialog', { name: 'Conditional text' }),
-    ).toBeNull(),
-  );
+  await waitFor(() => expect(conditionalTextSettingsAreOpen()).toBe(false));
 };
 
 /**

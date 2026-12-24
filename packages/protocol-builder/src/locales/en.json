@@ -3873,35 +3873,31 @@
   },
   "protocolBuilder.inlineLogic.nothingShown": {
     "defaultMessage": "Nothing is shown",
-    "description": "Shown in an empty field of the settings of logic inside a sentence: in that case, the participant sees nothing in its place."
+    "description": "Shown in an empty field of the settings of conditional text, where the words of one case are written: in that case, the participant sees nothing in its place."
   },
   "protocolBuilder.inlineLogic.otherNumber": {
     "defaultMessage": "Any other number",
     "description": "Label of the case that applies for each number that has no case of its own, such as every number except 1."
   },
   "protocolBuilder.inlineLogic.remove": {
-    "defaultMessage": "Delete logic",
-    "description": "Button that deletes logic inside a sentence from the text, with the wording of all of its cases."
+    "defaultMessage": "Delete conditional text",
+    "description": "Button that deletes conditional text from the text, with the words of all of its cases."
   },
   "protocolBuilder.inlineLogic.removeDescription": {
-    "defaultMessage": "This logic contains wording, which is deleted with it.",
-    "description": "Explanation in the dialog that asks a researcher to confirm deleting logic inside a sentence whose cases contain wording."
+    "defaultMessage": "The words of all of its cases are deleted with it.",
+    "description": "Explanation in the dialog that asks a researcher to confirm deleting conditional text whose cases contain words. “It” is the conditional text."
   },
   "protocolBuilder.inlineLogic.removeTitle": {
-    "defaultMessage": "Delete logic?",
-    "description": "Title of the dialog that asks a researcher to confirm deleting logic inside a sentence whose cases contain wording."
-  },
-  "protocolBuilder.inlineLogic.show": {
-    "defaultMessage": "Show",
-    "description": "Label of the field in the settings of logic inside a sentence where the researcher writes the wording that is shown in one case."
+    "defaultMessage": "Delete conditional text?",
+    "description": "Title of the dialog that asks a researcher to confirm deleting conditional text whose cases contain words."
   },
   "protocolBuilder.inlineLogic.title": {
     "defaultMessage": "Conditional text",
     "description": "Name of conditional text: words inside a sentence that change with the case, such as “Are you” for the participant and “Is this person” for anyone else. It is an item of a text editor’s Insert menu, which puts conditional text into a sentence, and the heading of its settings."
   },
   "protocolBuilder.inlineLogic.wordingOnly": {
-    "defaultMessage": "Only the wording of each case can be changed here.",
-    "description": "Note in the settings of logic inside a sentence, where its rules and cases are shown but cannot be changed."
+    "defaultMessage": "Only the words of each case can be changed here.",
+    "description": "Note in the settings of conditional text, where its rules and cases are shown but cannot be changed."
   },
   "protocolBuilder.inputControl.label": {
     "defaultMessage": "Input control",

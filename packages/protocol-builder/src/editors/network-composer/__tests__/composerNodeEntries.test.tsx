@@ -8,6 +8,7 @@ import {
   attributeField,
   chooseAttributeById,
 } from '../../../testing/attributePicker.ts';
+import { insertConditionalText } from '../../../testing/conditionalText.ts';
 import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import {
   fixtureTypeId,
@@ -537,10 +538,11 @@ describe('the rules of an “If” in a node entry’s form', () => {
     const caption = await dialog.findByRole('textbox', { name: /question/i });
     await harness.opened();
     await harness.user.click(caption);
-    await chooseFromInsertMenu(harness.user, /^Conditional text/, caption);
-    const settings = await screen.findByRole('dialog', {
-      name: 'Conditional text',
-    });
+    const settings = await insertConditionalText(
+      harness.user,
+      /^Rules/,
+      caption,
+    );
     await harness.user.click(
       within(settings).getByRole('button', { name: 'Add a rule' }),
     );

@@ -13,6 +13,7 @@ import {
 import { CodebookEditorHost } from '../../../codebook/__tests__/codebookEditorHost.tsx';
 import { recordOf } from '../../../codebook/codebookOwners.ts';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
+import { conditionalTextSettingsAreOpen } from '../../../testing/conditionalText.ts';
 import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { CodebookTextField } from '../CodebookTextField.tsx';
@@ -170,9 +171,8 @@ describe('CodebookTextField', () => {
     await user.click(second);
     await waitFor(() => expect(rulesHeld()).toEqual([HAS_NAME]));
     expect(screen.queryByRole('dialog', { name: 'Are you sure?' })).toBeNull();
-    if (screen.queryAllByRole('dialog').length > 0) {
-      await user.keyboard('{Escape}');
-    }
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(conditionalTextSettingsAreOpen()).toBe(false));
 
     // A one-line string has no Undo and Redo buttons, only their keys.
     await user.click(editor);

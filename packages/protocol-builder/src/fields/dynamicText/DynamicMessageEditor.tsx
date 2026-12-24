@@ -20,6 +20,7 @@ import RichTextEditorField, {
   type RichTextInsertState,
   type RichTextVersion,
   type RichTextVersionsHandle,
+  type RichTextVersionsSettings,
   LogicBlockIcon,
   LogicIcon,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
@@ -69,9 +70,10 @@ import { FunctionPopover } from './FunctionPopover.tsx';
 import {
   inlineLogicChange,
   inlineLogicStateOf,
+  isAsPutIn,
   versionWithoutValue,
 } from './inlineLogicModel.ts';
-import { InlineLogicPopover } from './InlineLogicSettings.tsx';
+import { InlineLogicSettings } from './InlineLogicSettings.tsx';
 import {
   type LogicBlockState,
   logicBlockOf,
@@ -87,7 +89,11 @@ import {
 import type { DynamicMessageSite } from './messageSite.ts';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
 import { useFunctionPills } from './useFunctionPills.tsx';
-import { inlineLogicLabels, inlineLogicTitle } from './versionLabels.ts';
+import {
+  inlineLogicCaseCaption,
+  inlineLogicLabels,
+  inlineLogicTitle,
+} from './versionLabels.ts';
 
 const messages = defineMessages({
   logicBlock: {
@@ -245,8 +251,8 @@ const valueEditorOf = (
 
 /**
  * A value whose editor opens, the pill it opens from, and where its
- * “Remove from this wording” takes it out: the text, or the version of inline
- * logic whose Show field the pill is in.
+ * “Remove from this wording” takes it out: the text, or the case of
+ * conditional text whose Show field the pill is in.
  */
 type OpenValue = Readonly<{
   valueName: string;
@@ -262,13 +268,15 @@ type OpenValue = Readonly<{
  */
 type OpenedValue = OpenValue & Readonly<{ open: boolean; opening: number }>;
 
-/**
- * Inline logic that Logic in the Insert menu has just put in, and the words that it
- * wrapped (`RichTextVersionsInsert.wrapSelection`), until its settings close.
- */
-type PutInLogic = Readonly<{
+/** Conditional text whose settings are open. */
+type OpenLogic = Readonly<{
   handle: RichTextVersionsHandle;
-  wrapped: RichTextVersion['content'];
+  /**
+   * For conditional text that the Insert menu put in as the settings opened:
+   * the words that it wrapped (`RichTextVersionsInsert.wrapSelection`), and
+   * whether what its cases depend on is still to be chosen.
+   */
+  putIn?: Readonly<{ wrapped: RichTextVersion['content']; choosing: boolean }>;
 }>;
 
 const EMPTY_DOCUMENT: RichTextContent = {
@@ -283,10 +291,10 @@ const EMPTY_DOCUMENT: RichTextContent = {
  * parameters are written in the slots of its pill (`useFunctionPills`), or
  * in the popover that its pill opens; a Label's or a dynamic attribute's
  * pill opens its own editor, where the slot around the text has one
- * (`CodebookDefinitionSlot`). Inline logic (Logic in the Insert menu)
- * chooses the wording of part of a line by rules, an answer or a number; its
- * pill opens its settings (`InlineLogicPopover`). Text of several lines can
- * also contain logic blocks: content shown only in some cases.
+ * (`CodebookDefinitionSlot`). Conditional text chooses the words of part of a
+ * line by rules, an answer or a number; its pill opens its settings in the
+ * page, under its line (`InlineLogicSettings`). Text of several lines can
+ * also contain conditional sections: content shown only in some cases.
  *
  * The conditions that its logic creates are written to the owner of the
  * text (`EditorOwner`): the stage, or the node type whose Label the text is.
@@ -337,15 +345,12 @@ export function DynamicMessageEditor({
 
   const logicBlocks = useLogicBlocks();
   const slot = useCodebookDefinitionSlot();
-  // The inline logic whose settings are open, and the value whose editor is
-  // open.
-  const [openLogic, setOpenLogic] = useState<RichTextVersionsHandle | null>(
-    null,
-  );
-  // Set by Logic in the Insert menu while the logic that it puts in is being drawn,
-  // whose settings then open (`versions.onActivate`).
+  // The conditional text whose settings are open, outermost first, as one can
+  // be inside a case of another; and the value whose editor is open.
+  const [openLogic, setOpenLogic] = useState<readonly OpenLogic[]>([]);
+  // Set while the Insert menu puts in conditional text, whose settings open
+  // at once (`versions.onActivate`).
   const puttingInLogic = useRef(false);
-  const [putInLogic, setPutInLogic] = useState<PutInLogic | null>(null);
   const [openValue, setOpenValue] = useState<OpenedValue | null>(null);
   const openValueFrom = (value: OpenValue) =>
     setOpenValue((last) => ({
@@ -353,10 +358,6 @@ export function DynamicMessageEditor({
       open: true,
       opening: (last?.opening ?? 0) + 1,
     }));
-  // The editor of a pill in a Show field takes the keyboard out of the settings
-  // of the logic, which stay open under it.
-  const opensFromLogic =
-    openValue?.open === true && openValue.placedIn !== 'text';
   // What a close takes out of the text is part of what put it there, for the
   // stage's Undo, not a deletion.
   const join = useJoinStageStep();
@@ -405,20 +406,19 @@ export function DynamicMessageEditor({
     ...(functionPills.slots !== undefined && { slots: functionPills.slots }),
     onActivate: (valueName, anchor, handle) => {
       if (valueEditorOf(valueName, slot) === undefined) return;
-      // A pill in a Show field is in a version of the open inline logic.
-      const versionKey = anchor
-        .closest('[data-version-field]')
-        ?.getAttribute('data-version-field');
-      if (versionKey === null || versionKey === undefined) {
+      // A pill in a Show field is in a case of conditional text whose
+      // settings are open.
+      const showField = anchor.closest('[data-version-field]');
+      if (showField === null) {
         openValueFrom({ valueName, anchor, placedIn: 'text', handle });
-      } else if (openLogic !== null) {
-        openValueFrom({
-          valueName,
-          anchor,
-          placedIn: { logic: openLogic, key: versionKey },
-          handle,
-        });
+        return;
       }
+      const key = showField.getAttribute('data-version-field');
+      const logic = openLogic.find(
+        (each) => each.handle.id === showField.getAttribute('data-version-of'),
+      )?.handle;
+      if (key === null || logic === undefined) return;
+      openValueFrom({ valueName, anchor, placedIn: { logic, key }, handle });
     },
   };
 
@@ -517,8 +517,8 @@ export function DynamicMessageEditor({
     ? firstAvailableLogicKind({ writesConditions, choices })
     : undefined;
 
-  // Wraps the line, or what is selected, in new inline logic whose first
-  // version contains it; its settings open as it is drawn.
+  // Wraps the line, or what is selected, in new conditional text whose first
+  // case contains it, and opens its settings.
   const insertInlineLogic = (insert: RichTextInsertAbility) => {
     if (logicKind === undefined) return;
     const written: Record<string, ConditionDraft> = {};
@@ -547,32 +547,101 @@ export function DynamicMessageEditor({
     writeConditionsTo(environment, written);
   };
 
-  // Closes the settings of inline logic. Logic just put in whose rules were
-  // never written is taken back, with the words that it wrapped put back, as
-  // cancelling the rules of new logic leaves nothing: a condition with no
-  // rules cannot be saved. Undo does not bring it back.
-  const closeLogic = (
-    handle: RichTextVersionsHandle,
-    { takeOut }: Readonly<{ takeOut: TakeOut }>,
-  ) => {
-    setOpenLogic(null);
-    if (putInLogic === null) return;
-    setPutInLogic(null);
-    if (putInLogic.handle !== handle) return;
+  /**
+   * Whether conditional text that was just put in is taken back as its
+   * settings close: what its cases depend on was never chosen, or they
+   * depend on rules, have none, and nothing has been written in it. As
+   * cancelling would, that leaves nothing, and conditional text with no rules
+   * cannot be saved. Words that were written are kept, and saving then says
+   * that a rule is missing.
+   */
+  const isUnfinished = ({ handle, putIn }: OpenLogic): boolean => {
     const attributes = handle.attributes();
     const meta = inlineLogicMetaOf(attributes?.meta);
-    if (attributes === undefined || meta === undefined) return;
+    if (putIn === undefined || attributes === undefined || meta === undefined) {
+      return false;
+    }
+    if (putIn.choosing) return true;
+    const { versions } = attributes;
     const state = inlineLogicStateOf(
       meta,
-      attributes.versions.map(({ key }) => key),
+      versions.map(({ key }) => key),
     );
-    if (logicWithoutRules(state, conditionValues)) {
-      // The keyboard stays where the researcher moved it, if they closed
-      // the settings by moving it to something else on the page.
-      const { wrapped } = putInLogic;
-      takeOut((focus) => join(() => handle.takeBack(wrapped, focus)));
-    }
+    return (
+      logicWithoutRules(state, conditionValues) &&
+      isAsPutIn(versions, putIn.wrapped)
+    );
   };
+
+  // The settings of `logic` have closed, and with them those of conditional
+  // text inside it. What was not finished is taken back, with the words that
+  // it wrapped put back, so that Undo does not bring it back.
+  const closeLogic = (
+    logic: OpenLogic,
+    { takeOut }: Readonly<{ takeOut: TakeOut }>,
+  ) => {
+    setOpenLogic((current) =>
+      current.filter(
+        ({ handle }) =>
+          handle !== logic.handle && !handle.isInside(logic.handle),
+      ),
+    );
+    const { putIn } = logic;
+    if (putIn === undefined || !isUnfinished(logic)) return;
+    // The keyboard stays where the researcher moved it, if they closed the
+    // settings by moving it to something else on the page.
+    takeOut((focus) => join(() => logic.handle.takeBack(putIn.wrapped, focus)));
+  };
+
+  const onActivateLogic = (handle: RichTextVersionsHandle) => {
+    const isPutIn = puttingInLogic.current;
+    puttingInLogic.current = false;
+    const putIn = isPutIn
+      ? {
+          wrapped: handle.attributes()?.versions[0]?.content ?? [],
+          choosing: true,
+        }
+      : undefined;
+    // The settings of conditional text around it stay open. Any others close
+    // by themselves, as what they belong to is no longer selected.
+    setOpenLogic((current) => {
+      const known = current.find((each) => each.handle === handle);
+      return [
+        ...current.filter(
+          (each) => each.handle !== handle && !each.handle.isInside(handle),
+        ),
+        known ?? { handle, ...(putIn !== undefined && { putIn }) },
+      ];
+    });
+  };
+
+  const logicSettings = openLogic.map((logic): RichTextVersionsSettings => {
+    const { handle, putIn } = logic;
+    return {
+      handle,
+      name: 'Conditional text settings',
+      // As with a block just put in, a press anywhere else on the page closes
+      // the settings of conditional text that the close takes back.
+      closesOnOutsidePress: () => isUnfinished(logic),
+      onClose: (change) => closeLogic(logic, change),
+      children: (
+        <InlineLogicSettings
+          handle={handle}
+          justPutIn={putIn !== undefined}
+          choosing={putIn?.choosing === true}
+          onChosen={() =>
+            setOpenLogic((current) =>
+              current.map((each) =>
+                each.handle === handle && each.putIn !== undefined
+                  ? { ...each, putIn: { ...each.putIn, choosing: false } }
+                  : each,
+              ),
+            )
+          }
+        />
+      ),
+    };
+  });
 
   // Built-in wording that must show a contextual attribute, in a version
   // that leaves it out: the Insert menu's Attribute item and its list mark
@@ -649,15 +718,25 @@ export function DynamicMessageEditor({
           emojiMenu={emojiMenu}
           inlineValues={inlineValues}
           versions={{
-            onActivate: (_meta, _element, _position, handle) => {
-              if (puttingInLogic.current) {
-                puttingInLogic.current = false;
-                setPutInLogic({
-                  handle,
-                  wrapped: handle.attributes()?.versions[0]?.content ?? [],
-                });
-              }
-              setOpenLogic(handle);
+            onActivate: (_meta, _element, _position, handle) =>
+              onActivateLogic(handle),
+            settings: logicSettings,
+            caseLabel: (meta, key) => {
+              const logic = inlineLogicMetaOf(meta);
+              return logic === undefined
+                ? undefined
+                : inlineLogicCaseCaption(
+                    {
+                      intl,
+                      naming,
+                      locale,
+                      conditionSentence: environment.conditionSentence,
+                      hasCondition: (conditionId) =>
+                        Object.hasOwn(conditionValues, conditionId),
+                    },
+                    logic,
+                    key,
+                  );
             },
           }}
           insertTools={{ items: insertItems, list: attributeList }}
@@ -683,16 +762,6 @@ export function DynamicMessageEditor({
           <output aria-live="polite" className="text-destructive block text-sm">
             {problem}
           </output>
-        )}
-        {openLogic !== null && (
-          <InlineLogicPopover
-            handle={openLogic}
-            open
-            onOpenChange={(next, closing) => {
-              if (!next && !opensFromLogic) closeLogic(openLogic, closing);
-            }}
-            justPutIn={putInLogic?.handle === openLogic}
-          />
         )}
         {functionPills.controlsFor(opened.content)}
         {openValue !== null && (

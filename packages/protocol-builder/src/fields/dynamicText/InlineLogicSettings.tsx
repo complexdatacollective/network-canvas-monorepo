@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react';
-import { useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -8,20 +8,18 @@ import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import {
-  LogicIcon,
+  firstSettingsControlIn,
   type RichTextInsertState,
   type RichTextInsertTools,
   RichTextVersionField,
   type RichTextVersionsHandle,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
-import { Popover } from '@codaco/fresco-ui/Popover';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 
 import { useFinishStageStep } from '../../form/StageHistoryProvider.tsx';
 import type { ConditionDraft } from '../../localization/conditionText.ts';
 import { inlineLogicMetaOf } from '../../localization/messageDocument.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
-import { type TakeOut, takeOutNow, takeOutOnClose } from '../takeOutOnClose.ts';
 import { attributeInsertItem } from './attributeInsertItem.ts';
 import { AttributeMenu } from './AttributeMenu.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
@@ -30,55 +28,52 @@ import {
   inlineLogicOf,
   inlineLogicStateOf,
 } from './inlineLogicModel.ts';
-import { contentAfterChange, type LogicBlockState } from './logicBlockModel.ts';
 import {
+  contentAfterChange,
+  type LogicBlockState,
+  logicBlockWithKind,
+  newConditionVersion,
+} from './logicBlockModel.ts';
+import type { LogicKind } from './logicOptions.ts';
+import {
+  LogicKindChoice,
   LogicSettingsControls,
   logicWithoutRules,
   useVersionDropConfirmation,
   writeConditionsTo,
 } from './LogicSettingsControls.tsx';
-import {
-  PillPopoverContent,
-  PillPopoverHeading,
-} from './PillPopoverContent.tsx';
-import { inlineLogicLabels, inlineLogicTitle } from './versionLabels.ts';
+import { inlineLogicLabels } from './versionLabels.ts';
 
 const messages = defineMessages({
-  show: {
-    id: 'protocolBuilder.inlineLogic.show',
-    defaultMessage: 'Show',
-    description:
-      'Label of the field in the settings of logic inside a sentence where the researcher writes the wording that is shown in one case.',
-  },
   nothingShown: {
     id: 'protocolBuilder.inlineLogic.nothingShown',
     defaultMessage: 'Nothing is shown',
     description:
-      'Shown in an empty field of the settings of logic inside a sentence: in that case, the participant sees nothing in its place.',
+      'Shown in an empty field of the settings of conditional text, where the words of one case are written: in that case, the participant sees nothing in its place.',
   },
   wordingOnly: {
     id: 'protocolBuilder.inlineLogic.wordingOnly',
-    defaultMessage: 'Only the wording of each case can be changed here.',
+    defaultMessage: 'Only the words of each case can be changed here.',
     description:
-      'Note in the settings of logic inside a sentence, where its rules and cases are shown but cannot be changed.',
+      'Note in the settings of conditional text, where its rules and cases are shown but cannot be changed.',
   },
   remove: {
     id: 'protocolBuilder.inlineLogic.remove',
-    defaultMessage: 'Delete logic',
+    defaultMessage: 'Delete conditional text',
     description:
-      'Button that deletes logic inside a sentence from the text, with the wording of all of its cases.',
+      'Button that deletes conditional text from the text, with the words of all of its cases.',
   },
   removeTitle: {
     id: 'protocolBuilder.inlineLogic.removeTitle',
-    defaultMessage: 'Delete logic?',
+    defaultMessage: 'Delete conditional text?',
     description:
-      'Title of the dialog that asks a researcher to confirm deleting logic inside a sentence whose cases contain wording.',
+      'Title of the dialog that asks a researcher to confirm deleting conditional text whose cases contain words.',
   },
   removeDescription: {
     id: 'protocolBuilder.inlineLogic.removeDescription',
-    defaultMessage: 'This logic contains wording, which is deleted with it.',
+    defaultMessage: 'The words of all of its cases are deleted with it.',
     description:
-      'Explanation in the dialog that asks a researcher to confirm deleting logic inside a sentence whose cases contain wording.',
+      'Explanation in the dialog that asks a researcher to confirm deleting conditional text whose cases contain words. “It” is the conditional text.',
   },
 });
 
@@ -87,58 +82,71 @@ const attributeList = (insert: RichTextInsertState) => (
   <AttributeMenu insert={insert} />
 );
 
-/** The keys of the versions of the element that show something. */
-const versionsWithContent = (handle: RichTextVersionsHandle): string[] =>
-  (handle.attributes()?.versions ?? [])
-    .filter(({ content }) => content.length > 0)
-    .map(({ key }) => key);
+/** Whether any version of the element shows something. */
+const hasContent = (handle: RichTextVersionsHandle): boolean =>
+  handle.attributes()?.versions.some(({ content }) => content.length > 0) ??
+  false;
 
 type InlineLogicSettingsProps = Readonly<{
   /** The element of inline logic, as the editor gave it (`onActivate`). */
   handle: RichTextVersionsHandle;
-  /**
-   * Told while a question that the settings ask (a confirmation) is open
-   * over them: they stay open behind it.
-   */
-  onAsking: (asking: boolean) => void;
-  /** Closes the settings, once the logic they belong to is deleted. */
-  onClose: () => void;
-  /** Whether the logic was put in as the settings opened. */
+  /** Whether it was put in as the settings opened. */
   justPutIn: boolean;
+  /**
+   * Whether the researcher has still to choose what the cases of conditional
+   * text just put in depend on: the settings are then that choice alone.
+   */
+  choosing: boolean;
+  /** Called once that choice is made. */
+  onChosen: () => void;
 }>;
 
 /**
- * The settings of inline logic: its logic and rules, shared with logic
- * blocks (`LogicSettingsControls`), the wording of each case written in a
- * Show field (one line, with Bold, Italic, Emoji and the Attribute menu),
- * and Delete logic. Each change is an edit of the text
- * that undo reverses, in one history with the text around it; a change that
- * removes cases with wording, and deleting logic with wording, ask first.
+ * The settings of conditional text, drawn in the page under the line that
+ * contains it (`RichTextVersionsOptions.settings`): what its cases depend on
+ * and a row for each case, shared with conditional sections
+ * (`LogicSettingsControls`), with the words of each case written in a Show
+ * field (one line, with Bold, Italic, Emoji and the Attribute menu), and the
+ * button that deletes it. Each change is an edit of the text that undo
+ * reverses, in one history with the text around it. A change that leaves no
+ * place for the words of a case, and deleting conditional text with words,
+ * ask first.
  */
-function InlineLogicSettings({
+export function InlineLogicSettings({
   handle,
-  onAsking,
-  onClose,
   justPutIn,
+  choosing,
+  onChosen,
 }: InlineLogicSettingsProps) {
   const intl = useAppIntl();
   const { confirm } = useDialog();
   const environment = useDynamicTextEnvironment();
-  const confirmDrop = useVersionDropConfirmation('wording', onAsking);
+  const confirmDrop = useVersionDropConfirmation('wording');
   const attributes = useSyncExternalStore(handle.subscribe, handle.attributes);
   const meta = inlineLogicMetaOf(attributes?.meta);
   useFinishStageStep(
     justPutIn &&
       attributes !== undefined &&
       meta !== undefined &&
-      logicWithoutRules(
-        inlineLogicStateOf(
-          meta,
-          attributes.versions.map(({ key }) => key),
-        ),
-        environment.conditions.values,
-      ),
+      (choosing ||
+        logicWithoutRules(
+          inlineLogicStateOf(
+            meta,
+            attributes.versions.map(({ key }) => key),
+          ),
+          environment.conditions.values,
+        )),
   );
+  // Once the choice is made, the keyboard goes to the settings that take its
+  // place.
+  const root = useRef<HTMLDivElement>(null);
+  const wasChoosing = useRef(choosing);
+  useEffect(() => {
+    if (wasChoosing.current && !choosing && root.current !== null) {
+      firstSettingsControlIn(root.current)?.focus({ preventScroll: true });
+    }
+    wasChoosing.current = choosing;
+  }, [choosing]);
   if (attributes === undefined || meta === undefined) return null;
 
   const labels = inlineLogicLabels({
@@ -159,14 +167,14 @@ function InlineLogicSettings({
   const apply = async (
     next: LogicBlockState,
     written: Readonly<Record<string, ConditionDraft>> = {},
-  ) => {
+  ): Promise<boolean> => {
     const { from, dropped } = contentAfterChange(
       state,
       next,
       cases,
       inlineLogicOf(next, environment.locale).keys,
     );
-    if (!(await confirmDrop(dropped))) return;
+    if (!(await confirmDrop(dropped))) return false;
     // The text is changed first and the owner after it, as the field hands
     // the editor its own document back only while it writes the message.
     handle.update(
@@ -180,11 +188,24 @@ function InlineLogicSettings({
       ),
     );
     writeConditionsTo(environment, written);
+    return true;
+  };
+
+  const choose = async (kind: LogicKind) => {
+    if (kind !== state.kind) {
+      const written: Record<string, ConditionDraft> = {};
+      const next = logicBlockWithKind(state, kind, environment.choices, () => {
+        const added = newConditionVersion();
+        written[added.conditionVersion.conditionId] = added.condition;
+        return added.conditionVersion;
+      });
+      if (!(await apply(next, written))) return;
+    }
+    onChosen();
   };
 
   const remove = async () => {
-    if (versionsWithContent(handle).length > 0) {
-      onAsking(true);
+    if (hasContent(handle)) {
       const confirmed = await confirm({
         title: intl.formatMessage(messages.removeTitle),
         description: intl.formatMessage(messages.removeDescription),
@@ -193,12 +214,24 @@ function InlineLogicSettings({
         intent: 'destructive',
         dataAttributes: FORM_DOCUMENT_POPUP.attributes,
         onConfirm: () => undefined,
-      }).finally(() => onAsking(false));
+      });
       if (confirmed !== true) return;
     }
+    // The settings close with it.
     handle.remove();
-    onClose();
   };
+
+  if (choosing) {
+    return (
+      <div data-inline-logic-choice="" className="pb-2">
+        <LogicKindChoice
+          name="inline-logic-kind"
+          subject="wording"
+          onChoose={(kind) => void choose(kind)}
+        />
+      </div>
+    );
+  }
 
   // What a Show field offers besides marks and emoji.
   const showFieldTools: RichTextInsertTools = {
@@ -206,22 +239,17 @@ function InlineLogicSettings({
     list: attributeList,
   };
 
-  // The case's wording, written in its Show field.
+  // The case's words, written in its Show field.
   const showField = (key: string) => (
-    <div>
-      <p className="mb-1 text-sm font-bold">
-        {intl.formatMessage(messages.show)}
-      </p>
-      <RichTextVersionField
-        versions={handle}
-        versionKey={key}
-        // Read only by a screen reader, so English (see `@codaco/app-i18n`),
-        // with the case's heading as it is shown.
-        aria-label={`Show: ${presentationalTextValue(headingOf(key))}`}
-        placeholder={intl.formatMessage(messages.nothingShown)}
-        insertTools={showFieldTools}
-      />
-    </div>
+    <RichTextVersionField
+      versions={handle}
+      versionKey={key}
+      // Read only by a screen reader, so English (see `@codaco/app-i18n`),
+      // with the case's heading as it is shown.
+      aria-label={`Show: ${presentationalTextValue(headingOf(key))}`}
+      placeholder={intl.formatMessage(messages.nothingShown)}
+      insertTools={showFieldTools}
+    />
   );
 
   // Conditional text is not a block, and has no tab: it is deleted from its
@@ -238,7 +266,7 @@ function InlineLogicSettings({
 
   // The fields are spaced by their own margins, as every list of fields is.
   return (
-    <div className="w-[36rem] max-w-full" data-inline-logic-settings="">
+    <div ref={root} data-inline-logic-settings="">
       <LogicSettingsControls
         name="inline-logic"
         subject="wording"
@@ -252,80 +280,14 @@ function InlineLogicSettings({
       />
       {/* Says why the logic, shown above, cannot be changed. */}
       {!environment.changesLogic && environment.editable && (
-        <Alert variant="info">
-          <AlertDescription>
-            {intl.formatMessage(messages.wordingOnly)}
-          </AlertDescription>
-        </Alert>
+        <div className="pt-2 pb-4">
+          <Alert variant="info">
+            <AlertDescription>
+              {intl.formatMessage(messages.wordingOnly)}
+            </AlertDescription>
+          </Alert>
+        </div>
       )}
     </div>
-  );
-}
-
-/**
- * The popover that the pill of inline logic opens, beside the pill: its
- * settings (`InlineLogicSettings`). It stays open while a question that the
- * settings ask is open over it, and closes once the logic is gone (deleted,
- * or undone away).
- */
-export function InlineLogicPopover({
-  handle,
-  open,
-  onOpenChange,
-  justPutIn = false,
-}: Readonly<{
-  handle: RichTextVersionsHandle;
-  open: boolean;
-  /**
-   * Told as the popover opens or closes; as it closes, how what the close
-   * takes out of the text is taken out (`takeOutOnClose`).
-   */
-  onOpenChange: (
-    open: boolean,
-    closing: Readonly<{ takeOut: TakeOut }>,
-  ) => void;
-  /** Whether the logic was put in as the popover opened. */
-  justPutIn?: boolean;
-}>) {
-  const intl = useAppIntl();
-  // Set while the settings ask a question over themselves.
-  const asking = useRef(false);
-  // In the popup, to tell where the keyboard went as it closes.
-  const settingsRef = useRef<HTMLSpanElement>(null);
-  const exists =
-    useSyncExternalStore(handle.subscribe, handle.attributes) !== undefined;
-  const title = intl.formatMessage(inlineLogicTitle);
-  return (
-    <Popover
-      open={open && exists}
-      onOpenChange={(next, details) => {
-        if (!next && asking.current) return;
-        onOpenChange(next, {
-          takeOut: takeOutOnClose(
-            details.reason,
-            details.event,
-            settingsRef.current?.closest('[role="dialog"]') ?? null,
-          ),
-        });
-      }}
-    >
-      <PillPopoverContent anchor={handle.element()} aria-label={title}>
-        <span ref={settingsRef} hidden />
-        <PillPopoverHeading>
-          <div className="flex items-center gap-2">
-            <LogicIcon className="text-info size-5 shrink-0" />
-            <span className="text-lg font-bold">{title}</span>
-          </div>
-        </PillPopoverHeading>
-        <InlineLogicSettings
-          handle={handle}
-          onAsking={(next) => {
-            asking.current = next;
-          }}
-          onClose={() => onOpenChange(false, { takeOut: takeOutNow })}
-          justPutIn={justPutIn}
-        />
-      </PillPopoverContent>
-    </Popover>
   );
 }

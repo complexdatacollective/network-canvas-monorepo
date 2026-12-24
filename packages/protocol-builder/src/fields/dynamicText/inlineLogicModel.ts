@@ -1,3 +1,5 @@
+import { isEqual } from 'es-toolkit';
+
 import {
   INLINE_VALUE_NODE,
   type RichTextVersion,
@@ -123,6 +125,19 @@ export const inlineLogicChange = (
     }),
   };
 };
+
+/**
+ * Whether nothing has been written in conditional text since it was put in:
+ * its first case has the words that it wrapped (`wrapped`), and the others
+ * are empty.
+ */
+export const isAsPutIn = (
+  versions: readonly RichTextVersion[],
+  wrapped: VersionContent,
+): boolean =>
+  versions.every(({ content }, index) =>
+    isEqual(content, index === 0 ? wrapped : []),
+  );
 
 const withoutValue = (
   content: VersionContent,

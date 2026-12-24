@@ -261,6 +261,33 @@ export const logicCaseCaption = (
     : label;
 };
 
+/** What selects the case `key` by rules, and its place among such cases. */
+const conditionVersionIn = (
+  meta: Extract<InlineLogicMeta, { kind: 'conditions' }>,
+  key: string,
+) => {
+  const index = meta.conditionVersions.findIndex(
+    ({ conditionId }) => conditionVersionKey(conditionId) === key,
+  );
+  return { conditionVersion: meta.conditionVersions[index], index };
+};
+
+/**
+ * The caption (`logicCaseCaption`) of the case `key` of conditional text,
+ * which records the conditions of all of its cases in its `meta`.
+ */
+export const inlineLogicCaseCaption = (
+  sources: CaseCaptionSources,
+  meta: InlineLogicMeta,
+  key: string,
+): PresentationalText => {
+  if (meta.kind !== 'conditions') {
+    return logicCaseCaption(sources, meta, key, undefined, 0);
+  }
+  const { conditionVersion, index } = conditionVersionIn(meta, key);
+  return logicCaseCaption(sources, meta, key, conditionVersion, index);
+};
+
 /**
  * What the case of conditional text is called beside its settings: “If”,
  * “Else if not”, “Otherwise”, or what `valueCaseLabel` says. The rules
@@ -272,10 +299,7 @@ const caseHeading = (
   key: string,
 ): PresentationalText => {
   if (meta.kind !== 'conditions') return valueCaseLabel(sources, meta, key);
-  const index = meta.conditionVersions.findIndex(
-    ({ conditionId }) => conditionVersionKey(conditionId) === key,
-  );
-  const conditionVersion = meta.conditionVersions[index];
+  const { conditionVersion, index } = conditionVersionIn(meta, key);
   return conditionVersion === undefined
     ? sources.intl.formatMessage(versionLabelMessages.otherwise)
     : ruleCaseHeading(sources.intl, conditionVersion.when, index);

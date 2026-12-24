@@ -229,9 +229,6 @@ function LogicBlockView({
             update={update}
             branchesWithContent={branchesWithContent}
             fieldScope={fieldScope}
-            onAsking={(next) => {
-              asking.current = next;
-            }}
             justPutIn={justPutIn}
           />
         </BlockShelf>

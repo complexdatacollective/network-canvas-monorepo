@@ -190,19 +190,18 @@ export const logicWithoutRules = (
 /**
  * Asks before a change to logic deletes cases that contain something:
  * content (a conditional section) or words (conditional text), as `subject`
- * says. Resolves to whether the change may go ahead. `onAsking` is told while
- * the question is open, so that the settings stay open behind it.
+ * says. Resolves to whether the change may go ahead. The question takes the
+ * keyboard but not the selection of the text, so the settings stay open
+ * behind it.
  */
 export const useVersionDropConfirmation = (
   subject: LogicSubject,
-  onAsking: (asking: boolean) => void,
 ): ((dropped: number) => Promise<boolean>) => {
   const intl = useAppIntl();
   const { confirm } = useDialog();
   const asked = dropMessagesFor(subject);
   return async (dropped) => {
     if (dropped === 0) return true;
-    onAsking(true);
     const finalFocus = focusAfterCaseRemoval(document.activeElement);
     const confirmed = await confirm({
       title: intl.formatMessage(asked.title),
@@ -216,8 +215,6 @@ export const useVersionDropConfirmation = (
       dataAttributes: FORM_DOCUMENT_POPUP.attributes,
       ...(finalFocus !== undefined && { finalFocus }),
       onConfirm: () => undefined,
-    }).finally(() => {
-      onAsking(false);
     });
     return confirmed === true;
   };
@@ -270,7 +267,8 @@ type LogicKindRowProps = LogicPartProps &
 
 /**
  * What the cases depend on, and the attribute that they read, each with its
- * label beside it, side by side where the container has room. Each is alone
+ * label beside it, side by side where the container has room for both labels
+ * beside their controls (a field needs 20rem for that). Each is alone
  * in its column, so that neither adds the space that a field has below it:
  * what draws the row spaces it from the cases, the same for every kind. The
  * field stays where it is, with focus in it, as it changes.
@@ -292,7 +290,7 @@ function LogicKindRow({
   const attributeOptions =
     kind === 'rules' ? [] : attributeOptionsFor(environment, kind);
   return (
-    <div className="grid gap-x-6 gap-y-2 @min-[40rem]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div className="grid gap-x-6 gap-y-2 @min-[42rem]:grid-cols-[minmax(20rem,2fr)_minmax(20rem,3fr)]">
       <div className="min-w-0">
         <UnconnectedField
           name={`${name}-logic`}

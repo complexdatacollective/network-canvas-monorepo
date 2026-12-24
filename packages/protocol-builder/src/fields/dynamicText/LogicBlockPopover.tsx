@@ -80,12 +80,6 @@ type LogicBlockSettingsProps = Readonly<{
   branchesWithContent: () => readonly string[];
   /** Where the document's fields are, seen from the block (fresco-ui's). */
   fieldScope: () => RichTextLogicBlockFieldScope;
-  /**
-   * Told while a question that the settings ask (a confirmation) is open
-   * over them: they stay open behind it rather than closing as it takes the
-   * keyboard.
-   */
-  onAsking: (asking: boolean) => void;
   /** Whether the block was put in as the settings opened. */
   justPutIn?: boolean;
 }>;
@@ -102,10 +96,9 @@ export function LogicBlockSettings({
   update,
   branchesWithContent,
   fieldScope,
-  onAsking,
   justPutIn = false,
 }: LogicBlockSettingsProps) {
-  const confirmDrop = useVersionDropConfirmation('content', onAsking);
+  const confirmDrop = useVersionDropConfirmation('content');
   const environment = useDynamicTextEnvironment();
   const { locale } = environment;
 
