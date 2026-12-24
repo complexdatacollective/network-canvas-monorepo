@@ -542,8 +542,12 @@ test('lands keyboard focus on the destination heading of a Used In link', async 
   await seed(protocol, { name: 'All Interfaces', assets });
   await architectPage.goto('/protocol/codebook');
 
+  await architectPage
+    .getByRole('rowgroup', { name: 'person', exact: true })
+    .getByRole('button', { name: /^used in \d+ stages/ })
+    .click();
   const link = architectPage
-    .locator('table tbody tr')
+    .getByRole('dialog', { name: 'Used in' })
     .getByRole('link')
     .first();
   const destination = await link.textContent();
@@ -770,9 +774,9 @@ test('adds a layout that no stage uses, and shows where a type is used', async (
 
   const added = layouts.getByRole('button', { name: 'View layout seating' });
   await expect(added).toBeFocused();
-  await expect(layouts.getByRole('row').filter({ has: added })).toContainText(
-    'Not used',
-  );
+  await expect(
+    layouts.getByRole('row', { name: /View layout seating/ }),
+  ).toContainText('Not used');
   const stored = (current: typeof protocol) =>
     Object.values(current.codebook.layouts ?? {}).some(
       (layout) => layout.name === 'seating',

@@ -149,7 +149,9 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
     expanded: true,
     within: { role: 'table', name: /^codebook$/i },
   },
-  { role: 'button', name: /^view attribute /i },
+  { role: 'button', name: /^view (attribute|layout) /i },
+  // Lists the stages that use a type, each a link to its editor.
+  { role: 'button', name: /^used in \d+ stages?$/i },
   { role: 'button', name: /^preview$/i },
   {
     role: 'button',

@@ -105,7 +105,7 @@ export const getEntityTypeUsageHitsById = createSelector(
 // Memoises the entity-attribute walk for every consumer below, so re-deriving
 // the index or the per-variable usage hits doesn't re-collect unless the
 // protocol changes.
-export const getEntityAttributeHits = createSelector(getProtocol, (protocol) =>
+const getEntityAttributeHits = createSelector(getProtocol, (protocol) =>
   protocol ? collectEntityAttributeReferences(protocol) : [],
 );
 
