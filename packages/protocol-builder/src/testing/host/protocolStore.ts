@@ -539,7 +539,10 @@ export class InMemoryProtocolStore {
       status: 'applied',
       revision:
         plan.writes.length === 0
-          ? this.read(SETTINGS_SECTION).revision
+          ? {
+              ...this.read(SETTINGS_SECTION).revision,
+              sequence: this.#sequence,
+            }
           : this.#commit(plan.writes, principal),
       changedSections: plan.writes.map(([id]) => id),
     };

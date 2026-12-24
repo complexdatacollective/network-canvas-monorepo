@@ -234,6 +234,22 @@ describe('Apply', () => {
     expect(nameOf(host)).toBe('Fixed');
   });
 
+  it('names the state of the protocol when an operation changes nothing', async () => {
+    const host = open();
+    const editor = editorOf(host);
+    await editor.apply(RENAME);
+    await saveInformation(host, 'Saved later than the name');
+    const unchanged = await editor.apply(RENAME);
+    expect(unchanged.changedSections).toEqual([]);
+
+    await editor.apply({
+      type: 'replaceProtocol',
+      base: String(unchanged.revision.sequence),
+      protocol: { ...stored, name: 'Fixed' },
+    });
+    expect(nameOf(host)).toBe('Fixed');
+  });
+
   it('commits staged resources without a stage', async () => {
     const host = open();
     const editor = editorOf(host);
