@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
+import { formOf } from '../../../testing/fixtures.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import type { RuleSite } from '../rule-sites.ts';
@@ -530,6 +531,7 @@ describe('a function on a stage of several node types', () => {
       count: { number: 2 },
     },
   };
+  const lettersName = dynamicValueNameFor({ kind: 'function', id: LETTERS });
   const severalTypes = {
     ...SOCIOGRAM,
     subject: { entity: 'node', types: ['person', 'colleague'] },
@@ -550,16 +552,149 @@ describe('a function on a stage of several node types', () => {
         protocolWithStage({
           ...severalTypes,
           prompts: [
+            { id: testId('prompt'), text: localized(`Place {${lettersName}}`) },
+          ],
+        }),
+      ).map(({ path }) => path),
+    ).toContain(`stages.0.functions.${LETTERS}.from.value`);
+  });
+
+  it('can read an attribute of another type than the stage’s in a filter, but not where text or a condition also uses it', () => {
+    const problemsWith = (prompt: string, extra: Rule) =>
+      problemsOf(
+        protocolWithStage({
+          id: testId('alter form'),
+          type: 'AlterForm',
+          label: 'About them',
+          subject: { entity: 'node', types: ['person'] },
+          form: formOf([
             {
-              id: testId('prompt'),
-              text: localized(
-                `Place {${dynamicValueNameFor({ kind: 'function', id: LETTERS })}}`,
-              ),
+              id: testId('field-name'),
+              variable: 'name',
+              prompt: localized(prompt),
             },
+          ]),
+          functions,
+          ...extra,
+        }),
+      );
+    const filter = { rules: [functionRule(LETTERS)] };
+    const refused = {
+      path: `stages.0.functions.${LETTERS}.from.value`,
+      message:
+        'The "First letters" function reads an attribute that the wording on this stage cannot read, because the wording does not refer to a single node type that has it.',
+    };
+    expect(problemsWith('Name?', { filter })).toEqual([]);
+    expect(problemsWith(`Name {${lettersName}}?`, {})).toContainEqual(refused);
+    expect(
+      problemsWith('Name?', {
+        filter,
+        conditions: {
+          [CONDITION]: {
+            rules: [{ ...functionRule(LETTERS), id: testId('condition rule') }],
+          },
+        },
+      }),
+    ).toContainEqual(refused);
+  });
+});
+
+describe('a function that both text and rules can use', () => {
+  const LETTERS = testId('letters of a value');
+  const lettersOf = (value: string) => ({
+    [LETTERS]: {
+      function: 'firstLetters',
+      from: { value },
+      count: { number: 2 },
+    },
+  });
+  const lettersName = dynamicValueNameFor({ kind: 'function', id: LETTERS });
+  const inSkipLogic = (functions: Rule) =>
+    problemsOf(
+      protocolWithStage({
+        ...STAGES.skipLogic.stage([functionRule(LETTERS)]),
+        functions,
+      }),
+    );
+
+  // Only text is given these values, so a rule would never have a result.
+  it.each([
+    ['protocolName', 'an interview attribute'],
+    ['personName', 'a contextual attribute'],
+  ])('cannot read %s in a rule', (value, what) => {
+    const problem = {
+      path: `stages.0.functions.${LETTERS}.from.value`,
+      message: `The "First letters" function cannot read ${what}, because a rule of skip logic or of a filter uses the function.`,
+    };
+    expect(inSkipLogic(lettersOf(value))).toEqual([problem]);
+    // Through another function that the rule compares.
+    const INNER = testId('inner letters');
+    expect(
+      inSkipLogic({
+        ...lettersOf(dynamicValueNameFor({ kind: 'function', id: INNER })),
+        [INNER]: lettersOf(value)[LETTERS],
+      }),
+    ).toEqual([{ ...problem, path: `stages.0.functions.${INNER}.from.value` }]);
+  });
+
+  it('can read an interview attribute in text', () => {
+    expect(
+      problemsOf(
+        protocolWithStage({
+          ...NAME_GENERATOR,
+          functions: lettersOf('protocolName'),
+          prompts: [
+            { id: testId('prompt'), text: localized(`Who {${lettersName}}?`) },
           ],
         }),
       ),
-    ).not.toEqual([]);
+    ).toEqual([]);
+  });
+
+  it('can search by an answer of the stage’s node type, whatever another type encrypts', () => {
+    const FOUND = testId('found name');
+    const searching = (type: string, field: string) => {
+      const protocol = protocolWithStage({
+        ...NAME_GENERATOR,
+        subject: { entity: 'node', types: [type] },
+        functions: {
+          [FOUND]: {
+            function: 'findAttribute',
+            about: 'node',
+            search: { text: 'name' },
+          },
+          [LETTERS]: {
+            function: 'findAttribute',
+            about: 'node',
+            search: {
+              value: dynamicValueNameFor({ kind: 'function', id: FOUND }),
+            },
+          },
+        },
+        form: {
+          ...NAME_GENERATOR?.form,
+          fields: [
+            {
+              id: testId('field-name'),
+              variable: testVariableId(field),
+              prompt: localized(`Name {${lettersName}}?`),
+            },
+          ],
+        },
+      });
+      for (const definition of Object.values(protocol.codebook.node)) {
+        const variables: Record<
+          string,
+          Record<string, unknown>
+        > = definition.variables;
+        const name = variables[testVariableId('colleagueName')];
+        if (name !== undefined) name.encrypted = true;
+      }
+      return problemsOf(protocol).map(({ path }) => path);
+    };
+    const search = `stages.0.functions.${LETTERS}.search.value`;
+    expect(searching('person', 'name')).toEqual([]);
+    expect(searching('colleague', 'colleagueName')).toContain(search);
   });
 });
 
@@ -587,5 +722,33 @@ describe('the conditions of the owners in the codebook', () => {
     );
     expect(problems).toHaveLength(1);
     expect(problems[0]?.path).toContain(`.conditions.${CONDITION}.rules.0.`);
+  });
+
+  const ruleProblems = (owner: 'person' | 'knows', about: string, each: Rule) =>
+    problemsOf(
+      protocolWithDefinitions({
+        [owner]: { conditions: { [CONDITION]: { about, rules: [each] } } },
+      }),
+    ).map(({ path }) => path.split('.rules.0.')[1]);
+  const countRule: Rule = {
+    type: 'edge',
+    id: testId('count rule'),
+    options: { type: 'knows', count: 'GREATER_THAN', value: 1 },
+  };
+
+  it('can count the edges of a node, but not of an edge', () => {
+    expect(ruleProblems('person', 'node', countRule)).toEqual([]);
+    expect(ruleProblems('knows', 'edge', countRule)).toEqual(['options.count']);
+  });
+
+  it('can test only the type that they belong to', () => {
+    const ofType = (type: string, attributeId: string) =>
+      rule('node', { type, attribute: attributeId });
+    expect(ruleProblems('person', 'node', ofType('person', 'name'))).toEqual(
+      [],
+    );
+    expect(
+      ruleProblems('person', 'node', ofType('colleague', 'colleagueName')),
+    ).toEqual(['options.type']);
   });
 });

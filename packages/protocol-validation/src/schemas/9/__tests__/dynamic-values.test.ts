@@ -35,6 +35,7 @@ import {
   optionCaseKey,
   type ParsedDynamicValuePath,
 } from '../dynamic-values.ts';
+import type { FunctionUse } from '../functions.ts';
 import { INTERFACE_TEXT_ENTRIES } from '../interface-text.ts';
 import { getLocalizedStringDescriptor } from '../localized-string.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
@@ -1454,6 +1455,88 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
       problem:
         'cannot use a dynamic attribute of the node this stage is about, because the wording does not refer to that node',
     });
+  });
+
+  it('chooses by a Boolean dynamic attribute, which always has a value and cannot be shown', () => {
+    const CLOSE = testId('close');
+    const at: DynamicValueSiteContext = {
+      ...context,
+      dynamicAttributesFor: () => ({
+        [CLOSE]: { name: 'Close', type: 'boolean' },
+      }),
+    };
+    const close: ParsedDynamicValuePath = {
+      kind: 'dynamicAttribute',
+      role: 'dyadSource',
+      id: CLOSE,
+    };
+    expect(dynamicValueStatus(close, at, ['true', 'false'])).toMatchObject({
+      status: 'available',
+      argument: {
+        cases: ['true', 'false'],
+        exhaustive: true,
+        optional: false,
+        unshowable: expect.stringContaining('has no labels'),
+      },
+    });
+    // Where there may be no node, there may be no value.
+    expect(
+      dynamicValueStatus(close, {
+        ...at,
+        absentRoles: new Set(['dyadSource']),
+      }),
+    ).toMatchObject({ argument: { optional: true } });
+  });
+
+  it('shows no dynamic attribute of a node that can be of several types, but one of the interview', () => {
+    const WAVE = testId('wave');
+    const at: DynamicValueSiteContext = {
+      ...context,
+      labelOnlyRoles: new Set(['dyadSource']),
+      interviewDynamicAttributes: { [WAVE]: { name: 'Wave', type: 'number' } },
+    };
+    expect(
+      dynamicValueStatus(
+        { kind: 'dynamicAttribute', role: 'dyadSource', id: testId('pronoun') },
+        at,
+      ),
+    ).toEqual({
+      status: 'unavailable',
+      problem: expect.stringContaining('asks about several node types'),
+    });
+    expect(
+      dynamicValueStatus({ kind: 'interviewDynamicAttribute', id: WAVE }, at)
+        .status,
+    ).toBe('available');
+  });
+
+  it('shows the dynamic attributes of the interview in interface text', () => {
+    const WAVE = testId('wave');
+    const at = interfaceTextValueContext(undefined, {
+      interview: {
+        dynamicAttributes: { [WAVE]: { name: 'Wave', type: 'number' } },
+      },
+    });
+    const statusOf = (id: string) =>
+      dynamicValueStatus({ kind: 'interviewDynamicAttribute', id }, at).status;
+    expect(statusOf(WAVE)).toBe('available');
+    expect(statusOf(testId('gone'))).toBe('unknown');
+  });
+
+  it('always has today’s date, but not always a result of a calculation', () => {
+    const optionalOf = (use: FunctionUse) => {
+      const status = dynamicValueStatus(
+        { kind: 'function', id: FIND_NAME },
+        { ...context, functions: { [FIND_NAME]: use } },
+      );
+      return status.status === 'available'
+        ? status.argument.optional
+        : undefined;
+    };
+    expect(optionalOf({ function: 'today' })).toBe(false);
+    expect(
+      optionalOf({ function: 'add', values: [{ number: 1 }, { number: 2 }] }),
+    ).toBe(true);
   });
 
   it('shows a function read on a node of the pair, and every interview attribute', () => {
