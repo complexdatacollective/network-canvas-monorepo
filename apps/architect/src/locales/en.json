@@ -2153,7 +2153,7 @@
   },
   "architect.localization.translationTable.versionNotTranslated": {
     "defaultMessage": "Not translated yet.",
-    "description": "Shown in a cell of the translation table under one version of a piece of logic (such as the wording shown for one answer) when the version has words in the protocol’s default language but none yet in the cell’s language."
+    "description": "Shown in a cell of the translation table under one case of conditional text or of a conditional section (such as the words shown for one answer) when the case has words in the protocol’s default language but none yet in the cell’s language."
   },
   "architect.localization.translationTableDialog.title": {
     "defaultMessage": "Translation table",

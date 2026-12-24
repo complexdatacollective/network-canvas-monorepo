@@ -1036,8 +1036,8 @@ describe('TranslationTable: inline logic', () => {
     // Its settings show the English text's versions, each empty and waiting
     // for its translation.
     await user.click(logic);
-    const settings = await screen.findByRole('dialog', {
-      name: 'Conditional text',
+    const settings = await screen.findByRole('group', {
+      name: 'Conditional text settings',
     });
     const shows = within(settings).getAllByRole('textbox', { name: /^Show: / });
     expect(shows.map((show) => show.getAttribute('aria-label'))).toEqual([
@@ -1074,6 +1074,41 @@ describe('TranslationTable: inline logic', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps the keys of the cell’s own text from the words of a case, until its settings are closed', async () => {
+    const { user } = renderTable(inlineLogicProtocol);
+
+    await user.click(questionCell(0, 'French'));
+    const editor = await screen.findByRole('textbox', {
+      name: /› Question French$/,
+    });
+    await waitFor(() => expect(editor).toHaveFocus());
+    const logic = editor.querySelector<HTMLElement>('[data-versions-pill]');
+    if (logic === null) throw new Error('The editor shows no inline logic.');
+    await user.click(logic);
+    const settings = await screen.findByRole('group', {
+      name: 'Conditional text settings',
+    });
+    // They are in the cell, under its line.
+    expect(editor.closest('td')).toContainElement(settings);
+    const [first] = within(settings).getAllByRole('textbox', {
+      name: /^Show: /,
+    });
+    if (first === undefined) throw new Error('No version to translate.');
+    await user.click(first);
+    await user.keyboard('Sam');
+    // Neither goes to the next cell, as they do from the cell's own line.
+    await user.keyboard('{Enter}{ArrowDown}');
+    expect(first).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(settings).not.toBeInTheDocument());
+    // The cell is still being edited, with the keyboard back in its line.
+    expect(editor).toBeInTheDocument();
+    await waitFor(() => expect(editor).toHaveFocus());
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(editor).not.toBeInTheDocument());
+  });
+
   it('saves nothing for a translation whose versions are all left empty', async () => {
     const { store, user, form, onSaved } = renderTable(inlineLogicProtocol);
 
@@ -1087,8 +1122,8 @@ describe('TranslationTable: inline logic', () => {
     );
     if (logic === null) throw new Error('The editor shows no inline logic.');
     await user.click(logic);
-    const settings = await screen.findByRole('dialog', {
-      name: 'Conditional text',
+    const settings = await screen.findByRole('group', {
+      name: 'Conditional text settings',
     });
     const [first] = within(settings).getAllByRole('textbox', {
       name: /^Show: /,
@@ -1160,8 +1195,8 @@ describe('TranslationTable: inline logic', () => {
       );
       if (logic === null) throw new Error('The editor shows no inline logic.');
       await user.click(logic);
-      const settings = await screen.findByRole('dialog', {
-        name: 'Conditional text',
+      const settings = await screen.findByRole('group', {
+        name: 'Conditional text settings',
       });
       const show = within(settings).getAllByRole('textbox', {
         name: /^Show: /,

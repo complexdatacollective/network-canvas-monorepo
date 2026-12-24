@@ -13,6 +13,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   RICH_TEXT_CARET_LIST,
+  VERSIONS_SETTINGS,
   type RichTextAssetBlocks,
   type RichTextOutsideValue,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
@@ -157,7 +158,7 @@ const messages = defineMessages({
     id: 'architect.localization.translationTable.versionNotTranslated',
     defaultMessage: 'Not translated yet.',
     description:
-      'Shown in a cell of the translation table under one version of a piece of logic (such as the wording shown for one answer) when the version has words in the protocol’s default language but none yet in the cell’s language.',
+      'Shown in a cell of the translation table under one case of conditional text or of a conditional section (such as the words shown for one answer) when the case has words in the protocol’s default language but none yet in the cell’s language.',
   },
   noTranslation: {
     id: 'architect.localization.translationTable.noTranslation',
@@ -736,14 +737,16 @@ const useEditedCell = ({
 
   // Caught before the editor sees them, and only from its text: the toolbar
   // and the link form keep their own keys, and so does a popup that the
-  // editor opened, or a list that it has open at the caret.
+  // editor opened, a list that it has open at the caret, or the settings of
+  // conditional text, which are in the cell under its line.
   const onKeyDownCapture = (event: KeyboardEvent<HTMLTableCellElement>) => {
     const editable = event.target;
     if (
       !(editable instanceof HTMLElement) ||
       !editable.matches(EDITABLE_SELECTOR) ||
       !fromCell(editable) ||
-      editable.closest(`[${RICH_TEXT_CARET_LIST}]`) !== null
+      editable.closest(`[${RICH_TEXT_CARET_LIST}], [${VERSIONS_SETTINGS}]`) !==
+        null
     ) {
       return;
     }
@@ -783,20 +786,17 @@ const useEditedCell = ({
   const onKeyDown = (event: KeyboardEvent<HTMLTableCellElement>) => {
     if (
       event.key !== 'Escape' ||
-      event.defaultPrevented ||
       event.nativeEvent.isComposing ||
       !fromCell(event.target)
     ) {
       return;
     }
     const { target } = event;
-    if (
-      target instanceof HTMLElement &&
-      target.matches(EDITABLE_SELECTOR) &&
-      hasSelectedNode(target)
-    ) {
-      return;
-    }
+    // The editor prevents the default of every Escape in its text, and stops
+    // the ones that it has a use for from coming here.
+    const inText =
+      target instanceof HTMLElement && target.matches(EDITABLE_SELECTOR);
+    if (inText ? hasSelectedNode(target) : event.defaultPrevented) return;
     event.preventDefault();
     event.stopPropagation();
     leaveCell();
