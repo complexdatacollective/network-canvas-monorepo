@@ -106,7 +106,6 @@ it('offers every control while the protocol can be edited', () => {
     'Edit type',
     'Add attribute',
     'Delete type',
-    'Delete layout',
   ]) {
     const buttons = screen.getAllByRole('button', { name });
     expect(buttons.length, name).toBeGreaterThan(0);

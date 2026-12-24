@@ -14,7 +14,6 @@ import { declaredTranslationText } from '@codaco/protocol-builder/localization/l
 import {
   type ColorReference,
   type CurrentProtocol,
-  getLayoutsOfNodeType,
   LABEL_DEFINITION_KEY,
   type NodeDefinition,
   type NodeShapeReference,
@@ -54,6 +53,12 @@ const messages = defineMessages({
     defaultMessage: '{rule}: {pattern}',
     description:
       'One validation rule of an attribute on the Codebook page of Architect that an answer must match. rule is the name of the rule; pattern is the regular expression, which is not translated.',
+  },
+  layouts: {
+    id: 'architect.codebook.layouts.heading',
+    defaultMessage: 'Layouts',
+    description:
+      'Name of the section of the Codebook page of Architect that lists all of the layouts of the protocol, in the table and in the list of sections beside it. A layout is a named set of node positions that participants create on a Sociogram or a Network Composer. Read by the researcher who designs the protocol.',
   },
   labelUse: {
     id: 'architect.codebook.usage.shownOnNodes',
@@ -100,24 +105,22 @@ export type TypeSection = Readonly<{
   usage: readonly UsageMeta[];
   attributes: readonly AttributeRow[];
   dynamicAttributes: readonly DynamicAttributeRow[];
-  /** The layouts that nodes of this type have positions in. */
-  layouts: readonly Readonly<{ id: string; name: string }>[];
 }>;
 
-export type LayoutSection = Readonly<{
-  kind: 'layout';
+/** All of the layouts, each with what uses it. */
+export type LayoutsSection = Readonly<{
+  kind: 'layouts';
   key: string;
   name: string;
-  inUse: boolean;
-  layout: LayoutWithUsage;
+  layouts: readonly LayoutWithUsage[];
 }>;
 
-export type CodebookSection = TypeSection | LayoutSection;
+export type CodebookSection = TypeSection | LayoutsSection;
 
 export const typeSectionKey = ({ entity, type }: EntityRef) =>
   type === undefined ? entity : `${entity}-${type}`;
 
-export const layoutSectionKey = (id: string) => `layout-${id}`;
+const LAYOUTS_KEY = 'layouts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -307,13 +310,6 @@ const typeSection = (
       ),
     attributes,
     dynamicAttributes,
-    layouts:
-      subject.entity === 'node'
-        ? getLayoutsOfNodeType(protocol, subject.type).map((id) => ({
-            id,
-            name: protocol.codebook.layouts?.[id]?.name ?? id,
-          }))
-        : [],
   };
 };
 
@@ -324,6 +320,9 @@ const buildCodebookSections = (
 ): CodebookSection[] => {
   const nodeUse = makeGetEntityWithUsage(getNodeIndex(state), {}, intl)(state);
   const edgeUse = makeGetEntityWithUsage(getEdgeIndex(state), {}, intl)(state);
+  const layouts = makeGetLayoutsWithUsage(intl)(state).toSorted((a, b) =>
+    a.name.localeCompare(b.name, intl.locale),
+  );
   return [
     typeSection(state, protocol, { entity: 'ego' }, undefined, intl),
     ...Object.keys(protocol.codebook.node ?? {}).map((type) =>
@@ -344,13 +343,16 @@ const buildCodebookSections = (
         intl,
       ),
     ),
-    ...makeGetLayoutsWithUsage(intl)(state).map((layout): LayoutSection => ({
-      kind: 'layout',
-      key: layoutSectionKey(layout.id),
-      name: layout.name,
-      inUse: layout.inUse,
-      layout,
-    })),
+    ...(layouts.length === 0
+      ? []
+      : [
+          {
+            kind: 'layouts',
+            key: LAYOUTS_KEY,
+            name: intl.formatMessage(messages.layouts),
+            layouts,
+          } satisfies LayoutsSection,
+        ]),
   ];
 };
 
@@ -391,7 +393,7 @@ export type CodebookFilter = Readonly<{ search: string; unusedOnly: boolean }>;
  * A search matches the name of a type or a layout, the name of an attribute
  * or a dynamic attribute, and the label of an option, ignoring case. A type
  * whose own name matches keeps all of its attributes, so that a search for a
- * type finds the type with its contents. "Show unused only" keeps the
+ * type finds the type with its contents, and so does the section of layouts. "Show unused only" keeps the
  * attributes, types and layouts that nothing uses, and a type that is used
  * where one of its attributes is not.
  */
@@ -407,11 +409,14 @@ export const filterCodebookSections = (
 
   return sections.flatMap((section): CodebookSection[] => {
     const nameMatches = matches(section.name);
-    const listedItself = nameMatches && !(unusedOnly && section.inUse);
-    if (section.kind === 'layout') return listedItself ? [section] : [];
-
-    const listed = (row: AttributeRow | DynamicAttributeRow) =>
+    const listed = (row: Readonly<{ name: string; inUse: boolean }>) =>
       !(unusedOnly && row.inUse) && (nameMatches || matches(row.name));
+    if (section.kind === 'layouts') {
+      const layouts = section.layouts.filter(listed);
+      return layouts.length > 0 ? [{ ...section, layouts }] : [];
+    }
+
+    const listedItself = nameMatches && !(unusedOnly && section.inUse);
     const attributes = section.attributes.flatMap((row): AttributeRow[] => {
       if (listed(row)) return [row];
       const matchedOptions = row.options.filter(matches);
@@ -426,9 +431,14 @@ export const filterCodebookSections = (
   });
 };
 
-/** How many of a type's attributes, dynamic ones included, nothing uses. */
-export const unusedAttributeCount = ({
-  attributes,
-  dynamicAttributes,
-}: TypeSection): number =>
-  [...attributes, ...dynamicAttributes].filter(({ inUse }) => !inUse).length;
+/** What is listed in a section: attributes, dynamic ones included, or layouts. */
+export const sectionRows = (
+  section: CodebookSection,
+): readonly Readonly<{ id: string; name: string; inUse: boolean }>[] =>
+  section.kind === 'layouts'
+    ? section.layouts
+    : [...section.dynamicAttributes, ...section.attributes];
+
+/** How many of the rows of a section nothing uses. */
+export const unusedRowCount = (section: CodebookSection): number =>
+  sectionRows(section).filter(({ inUse }) => !inUse).length;

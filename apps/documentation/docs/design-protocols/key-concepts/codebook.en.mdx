@@ -34,14 +34,14 @@ You can edit node and edge types from the codebook using the **Edit Entity** but
 
 <AppOnly app="current">
 
-The Codebook page is one table with a section for the participant (ego), each node type, each edge type and each layout. The list beside the table contains the same sections:
+The Codebook page is one table with a section for the participant (ego), each node type, each edge type and the layouts. The list beside the table contains the same sections:
 
 - Click an entry to move to its section. On a narrow screen, the list is above the table.
 - Type in the search box to find node types, edge types, layouts, attributes and the options of attributes by name.
-- Check **Show unused only** to list only what your protocol doesn't use. The number beside it says how many attributes are not used.
+- Check **Show unused only** to list only what your protocol doesn't use. The number beside it says how many attributes and layouts are not used.
 - Click the plus button beside **Node types** or **Edge types** to create a type.
 
-Click **Edit type** in the heading of a section to change the type. The heading of each section says how many stages use it, for example **used in 3 stages**. Click these words, or hold the pointer over them, to list the stages. You can open a stage by clicking its name. The last button in the heading, **Delete type**, deletes the type. It is available only when nothing uses the type. Otherwise, hold the pointer over the button to see what to remove first.
+Click **Edit type** in the heading of a section to change the type. The heading of each type says how many stages use it, for example **used in 3 stages**. Click these words, or hold the pointer over them, to list the stages. You can open a stage by clicking its name. The last button in the heading, **Delete type**, deletes the type. It is available only when nothing uses the type. Otherwise, hold the pointer over the button to see what to remove first.
 
 </AppOnly>
 
@@ -162,14 +162,14 @@ If a variable is defined but later becomes obsolete, you can see this as an unus
 
 In a schema 9 protocol, node positions are stored in **layouts**. A layout is a named set of node positions. A Sociogram or a Network Composer stage places nodes in the layout that it names, and a later Sociogram, Network Composer or Narrative preset that names the same layout shows the nodes where they were placed. A node can have positions in several layouts. You create a layout by typing a new name in the layout picker of a Sociogram or Network Composer stage. Each layout needs a name that no other layout and no node variable has. Exported data names columns after each layout, such as `<name>_x` and `<name>_y`, so Architect also refuses a layout name that would give one of these columns the same name as a column of another layout or of a node variable.
 
-Each layout has a section of its own at the end of the codebook, which lists:
+The **Layouts** section at the end of the codebook contains a row for each layout, which shows the node types that the layout is applied to and how many stages use it. Click a row to see:
 
 - **Created on**: the Sociogram and Network Composer stages that place nodes in it;
 - **Shown on**: the stages that show its positions, such as Narrative presets;
 - **Applied to**: the node types that have positions in it;
 - **Stages with rules that name it**: the stages with a filter, skip logic or a condition that names the layout. Such rules come from protocols upgraded from an earlier schema version. See [Network Filtering](/en/design-protocols/key-concepts/network-filtering#filters-on-stages-with-several-node-types).
 
-A layout that no stage and no rule uses is marked **not used**, and can be deleted with **Delete layout**. Each node type also lists the layouts that have positions for that type.
+A layout that no stage and no rule uses is marked **Not used**, and can be deleted with **Delete layout** in its row.
 
 If a stage shows positions from a layout in which no stage places nodes of some of its node types, Architect shows the warning "No stage places some nodes in a layout" on the timeline. Those nodes are shown only if a roster gives them positions in the layout.
 

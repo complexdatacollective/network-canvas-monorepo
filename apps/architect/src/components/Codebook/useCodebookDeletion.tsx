@@ -48,7 +48,7 @@ export const deletionMessages = defineMessages({
     id: 'architect.codebook.layouts.deleteLayout',
     defaultMessage: 'Delete layout',
     description:
-      'Button on the entry for an unused layout on the Codebook page of Architect, and the title and confirm button of the dialog that it opens. Delete is a verb. A layout is a named set of node positions. Read by the researcher who designs the protocol.',
+      'Button in the open row of an unused layout on the Codebook page of Architect, and the title and confirm button of the dialog that it opens. Delete is a verb. A layout is a named set of node positions. Read by the researcher who designs the protocol.',
   },
   confirmDeleteLayout: {
     id: 'architect.codebook.layouts.confirmDelete',

@@ -371,9 +371,9 @@ describe('the list of sections', () => {
     await waitFor(() => expect(marked()).toBe(entry(/^person/)));
 
     // The page cannot scroll as far as the last section.
-    await user.click(entry(/^people_and_venues/));
+    await user.click(entry(/^Layouts/));
     await scrollTo(3500);
-    expect(marked()).toBe(entry(/^people_and_venues/));
+    expect(marked()).toBe(entry(/^Layouts/));
 
     // The researcher scrolls on.
     fireEvent.wheel(document);
@@ -400,7 +400,7 @@ describe('the search and the unused filter', () => {
         .map(({ textContent }) => textContent),
     ).toEqual(['Node types']);
     expect(
-      screen.getByText('Attributes found: 1. Sections shown: 1.'),
+      screen.getByText('Attributes and layouts found: 1. Sections shown: 1.'),
     ).toBeInTheDocument();
 
     // Every attribute of a type whose name matches.
@@ -427,10 +427,10 @@ describe('the search and the unused filter', () => {
   it('narrow the page to what nothing uses, which is counted beside the filter', async () => {
     const { user } = renderCodebook({ prepare: withDynamicAttributes });
 
-    // Seven attributes, and the two dynamic attributes added here.
+    // Seven attributes, two layouts, and the two dynamic attributes added here.
     expect(
       screen.getByRole('checkbox', { name: 'Show unused only' }).parentElement,
-    ).toHaveTextContent('9 unused attributes');
+    ).toHaveTextContent('11 unused attributes and layouts');
     await user.click(
       screen.getByRole('checkbox', { name: 'Show unused only' }),
     );

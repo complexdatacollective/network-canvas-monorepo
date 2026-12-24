@@ -105,7 +105,7 @@ const opensRow = (event: MouseEvent<HTMLElement>) =>
   event.target instanceof Element && event.target.closest('a, button') === null;
 
 /** An empty cell, said as words to a screen reader. */
-const Nothing = ({ words }: Readonly<{ words: string }>) => (
+export const Nothing = ({ words }: Readonly<{ words: string }>) => (
   <>
     {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- a dash, not words */}
     <span aria-hidden>–</span>
@@ -133,10 +133,10 @@ type RowFrameProps = Readonly<{
 }>;
 
 /**
- * One attribute of the table. The button around its pill is what opens it;
+ * One attribute or layout of the table. The button around its pill is what opens it;
  * pressing anywhere else in the row does the same.
  */
-const RowFrame = ({
+export const RowFrame = ({
   controlId,
   controlLabel,
   pill,
@@ -237,7 +237,7 @@ const RowFrame = ({
   );
 };
 
-const describeUsage = (
+export const describeUsage = (
   usage: readonly UsageMeta[],
   intl: IntlShape,
 ): ReactNode => {
@@ -335,84 +335,93 @@ export const AttributeRow = ({
         }}
       />
       {expanded && (
-        <TableRow className="bg-warning/15 hover:bg-warning/15! h-auto transition-none">
-          <TableCell
-            id={detailsId}
-            colSpan={columns.length}
-            className="w-auto px-4 pt-0 pb-4 whitespace-normal"
+        <RowDetails id={detailsId} columnCount={columns.length}>
+          <CodebookVariableInlineEditor
+            ref={editorRef}
+            subject={subject}
+            variableId={attribute.id}
+            readOnly={readOnly}
+            onClose={onClose}
+            onEditedChange={onEditedChange}
+            onSaved={onSaved}
+            {...(inUse
+              ? { typeFixedNote: intl.formatMessage(messages.typeFixed) }
+              : {})}
           >
-            <EnclosingHeadingLevel level="h2">
-              {/* The page's own surface rather than one nested in the row: the
-                  editor's sections are cards on it, as in a dialog. */}
-              <div className="bg-surface text-surface-contrast publish-colors rounded p-6">
-                <CodebookVariableInlineEditor
-                  ref={editorRef}
-                  subject={subject}
-                  variableId={attribute.id}
-                  readOnly={readOnly}
-                  onClose={onClose}
-                  onEditedChange={onEditedChange}
-                  onSaved={onSaved}
-                  {...(inUse
-                    ? { typeFixedNote: intl.formatMessage(messages.typeFixed) }
-                    : {})}
-                >
-                  <Detail heading={intl.formatMessage(messages.validation)}>
-                    {validation.length === 0 ? (
-                      intl.formatMessage(messages.noValidation)
-                    ) : (
-                      <ul className="flex flex-col gap-1">
-                        {validation.map((rule) => (
-                          <li key={rule} className="wrap-anywhere">
-                            {rule}
-                          </li>
-                        ))}
-                      </ul>
+            <Detail heading={intl.formatMessage(messages.validation)}>
+              {validation.length === 0 ? (
+                intl.formatMessage(messages.noValidation)
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {validation.map((rule) => (
+                    <li key={rule} className="wrap-anywhere">
+                      {rule}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Detail>
+            <Detail heading={intl.formatMessage(messages.usedIn)}>
+              {inUse ? (
+                <>
+                  <UsageLinks usage={usage} />
+                  <Paragraph
+                    emphasis="muted"
+                    margin="none"
+                    className="mt-3 text-sm"
+                  >
+                    {intl.formatMessage(
+                      inStagesOnly
+                        ? messages.removeFromStages
+                        : messages.removeFromPlaces,
                     )}
-                  </Detail>
-                  <Detail heading={intl.formatMessage(messages.usedIn)}>
-                    {inUse ? (
-                      <>
-                        <UsageLinks usage={usage} />
-                        <Paragraph
-                          emphasis="muted"
-                          margin="none"
-                          className="mt-3 text-sm"
-                        >
-                          {intl.formatMessage(
-                            inStagesOnly
-                              ? messages.removeFromStages
-                              : messages.removeFromPlaces,
-                          )}
-                        </Paragraph>
-                      </>
-                    ) : (
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        {describeUsage(usage, intl)}
-                        {!readOnly && (
-                          <Button
-                            type="button"
-                            color="destructive"
-                            icon={<Trash2 aria-hidden />}
-                            onClick={onDelete}
-                          >
-                            {intl.formatMessage(
-                              deletionMessages.deleteAttribute,
-                            )}
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </Detail>
-                </CodebookVariableInlineEditor>
-              </div>
-            </EnclosingHeadingLevel>
-          </TableCell>
-        </TableRow>
+                  </Paragraph>
+                </>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  {describeUsage(usage, intl)}
+                  {!readOnly && (
+                    <Button
+                      type="button"
+                      color="destructive"
+                      icon={<Trash2 aria-hidden />}
+                      onClick={onDelete}
+                    >
+                      {intl.formatMessage(deletionMessages.deleteAttribute)}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </Detail>
+          </CodebookVariableInlineEditor>
+        </RowDetails>
       )}
     </>
   );
 };
+
+/** What an open row shows below itself. */
+export const RowDetails = ({
+  id,
+  columnCount,
+  children,
+}: Readonly<{ id: string; columnCount: number; children: ReactNode }>) => (
+  <TableRow className="bg-warning/15 hover:bg-warning/15! h-auto transition-none">
+    <TableCell
+      id={id}
+      colSpan={columnCount}
+      className="w-auto px-4 pt-0 pb-4 whitespace-normal"
+    >
+      <EnclosingHeadingLevel level="h2">
+        {/* The page's own surface rather than one nested in the row: the
+            editor's sections are cards on it, as in a dialog. */}
+        <div className="bg-surface text-surface-contrast publish-colors rounded p-6">
+          {children}
+        </div>
+      </EnclosingHeadingLevel>
+    </TableCell>
+  </TableRow>
+);
 
 const Detail = ({
   heading,

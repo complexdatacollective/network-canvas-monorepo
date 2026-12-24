@@ -42,8 +42,9 @@ import {
   type CodebookSection,
   filterCodebookSections,
   makeGetCodebookSections,
+  sectionRows,
   typeSectionKey,
-  unusedAttributeCount,
+  unusedRowCount,
 } from './codebookSections';
 import CodebookSidebar from './CodebookSidebar';
 import {
@@ -51,7 +52,7 @@ import {
   getCodebookView,
   setCodebookView,
 } from './codebookView';
-import LayoutSectionRows from './LayoutSectionRows';
+import LayoutsSectionRows from './LayoutsSectionRows';
 import { rowControlId, sectionControlId } from './sectionElements';
 import TypeSectionRows, { type OpenAttribute } from './TypeSectionRows';
 import { type CodebookColumn, useCodebookColumns } from './useCodebookColumns';
@@ -129,8 +130,13 @@ const withAttributes = (
         sectionKey === section.key ? [id] : [],
       ),
     );
-    if (keptHere.size === 0 || section.kind !== 'type') {
-      return match ? [match] : [];
+    if (keptHere.size === 0) return match ? [match] : [];
+    if (section.kind === 'layouts') {
+      const matching = match?.kind === 'layouts' ? match.layouts : [];
+      const layouts = section.layouts.filter(
+        (layout) => matching.includes(layout) || keptHere.has(layout.id),
+      );
+      return layouts.length > 0 ? [{ ...section, layouts }] : [];
     }
     const matching = match?.kind === 'type' ? match : undefined;
     const attributes = section.attributes.flatMap((attribute) => {
@@ -149,15 +155,14 @@ const withAttributes = (
   });
 };
 
-const hasAttribute = (
+const hasRow = (
   sections: readonly CodebookSection[],
   { sectionKey, id }: OpenAttribute,
 ): boolean =>
   sections.some(
     (section) =>
       section.key === sectionKey &&
-      section.kind === 'type' &&
-      section.attributes.some((attribute) => attribute.id === id),
+      sectionRows(section).some((row) => row.id === id),
   );
 
 type CodebookProps = {
@@ -239,7 +244,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
   }, []);
   // An attribute that is gone, for example because its creation was undone,
   // is no longer open, and does not open again if it comes back.
-  if (openAttribute !== null && !hasAttribute(sections, openAttribute)) {
+  if (openAttribute !== null && !hasRow(sections, openAttribute)) {
     closeAttribute();
   }
   useEffect(() => onNestedDraftsDiscarded(closeAttribute), [closeAttribute]);
@@ -293,7 +298,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
         const shown =
           attributeId === undefined
             ? visible.some(({ key }) => key === sectionKey)
-            : hasAttribute(visible, { sectionKey, id: attributeId });
+            : hasRow(visible, { sectionKey, id: attributeId });
         if (shown && !latest.collapsed.has(sectionKey)) return latest;
         return {
           ...(shown ? latest : { search: '', unusedOnly: false }),
@@ -422,10 +427,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     const all = getSections(store.getState());
     // A link to a type that is no longer in the codebook leads nowhere.
     if (!all.some(({ key }) => key === sectionKey)) return;
-    if (
-      attribute !== undefined &&
-      hasAttribute(all, { sectionKey, id: attribute })
-    ) {
+    if (attribute !== undefined && hasRow(all, { sectionKey, id: attribute })) {
       const openLinked = () => {
         setOpenAttribute({ sectionKey, id: attribute });
         goTo(sectionKey, { attributeId: attribute, highlight: true });
@@ -456,20 +458,11 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
 
   const unusedCount = useMemo(
     () =>
-      sections.reduce(
-        (count, section) =>
-          section.kind === 'type'
-            ? count + unusedAttributeCount(section)
-            : count,
-        0,
-      ),
+      sections.reduce((count, section) => count + unusedRowCount(section), 0),
     [sections],
   );
   const resultCount = listed.reduce(
-    (count, section) =>
-      section.kind === 'type'
-        ? count + section.attributes.length + section.dynamicAttributes.length
-        : count,
+    (count, section) => count + sectionRows(section).length,
     0,
   );
 
@@ -501,7 +494,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
             {filtering &&
               (listed.length === 0
                 ? 'Nothing matches'
-                : `Attributes found: ${resultCount}. Sections shown: ${listed.length}.`)}
+                : `Attributes and layouts found: ${resultCount}. Sections shown: ${listed.length}.`)}
             {/* oxlint-enable formatjs/no-literal-string-in-jsx */}
           </output>
           <Table
@@ -559,15 +552,33 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                 pinned: section.key === reading,
                 highlighted,
                 readOnly,
-                onGoToSection: (key: string) => goTo(key),
+                expanded: !collapsed.has(section.key),
+                onToggle: () => toggleSection(section.key),
               };
-              if (section.kind === 'layout') {
+              const openRowId =
+                openAttribute?.sectionKey === section.key
+                  ? openAttribute.id
+                  : undefined;
+              const focusAfterDeletion = focusFirstSection([
+                section.key,
+                ...listed.slice(index + 1).map(({ key }) => key),
+                ...listed
+                  .slice(0, index)
+                  .map(({ key }) => key)
+                  .toReversed(),
+              ]);
+              if (section.kind === 'layouts') {
                 return (
-                  <LayoutSectionRows
+                  <LayoutsSectionRows
                     key={section.key}
                     {...shared}
                     section={section}
-                    onDelete={() => deleteLayout(section.layout, focusPage)}
+                    openLayoutId={openRowId}
+                    onToggleLayout={(id) => toggleAttribute(section.key, id)}
+                    onDeleteLayout={(layout) =>
+                      deleteLayout(layout, focusAfterDeletion)
+                    }
+                    onGoToSection={(key) => goTo(key)}
                   />
                 );
               }
@@ -576,15 +587,9 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                 <TypeSectionRows
                   key={section.key}
                   {...shared}
-                  expanded={!collapsed.has(section.key)}
-                  onToggle={() => toggleSection(section.key)}
                   section={section}
                   filtered={filtering}
-                  openAttributeId={
-                    openAttribute?.sectionKey === section.key
-                      ? openAttribute.id
-                      : undefined
-                  }
+                  openAttributeId={openRowId}
                   onToggleAttribute={(id) => toggleAttribute(section.key, id)}
                   onCloseAttribute={() => {
                     closeAttribute();
@@ -611,14 +616,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                     deleteAttribute(
                       subject,
                       attribute,
-                      focusFirstSection([
-                        section.key,
-                        ...listed.slice(index + 1).map(({ key }) => key),
-                        ...listed
-                          .slice(0, index)
-                          .map(({ key }) => key)
-                          .toReversed(),
-                      ]),
+                      focusAfterDeletion,
                       closeAttribute,
                     )
                   }

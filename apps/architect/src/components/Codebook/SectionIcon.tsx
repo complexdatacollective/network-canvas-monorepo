@@ -11,7 +11,7 @@ export const SectionIcon = ({
     aria-hidden
     className="flex size-6 shrink-0 items-center justify-center"
   >
-    {section.kind === 'layout' ? (
+    {section.kind === 'layouts' ? (
       <MapIcon className="size-5" />
     ) : section.subject.entity === 'ego' ? (
       <UserRound className="size-5" />

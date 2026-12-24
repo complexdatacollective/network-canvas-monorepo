@@ -24,7 +24,8 @@ import SectionOutlineItem from '~/components/SectionOutlineItem';
 import {
   type CodebookFilter,
   type CodebookSection,
-  unusedAttributeCount,
+  sectionRows,
+  unusedRowCount,
 } from './codebookSections';
 import { SectionIcon } from './SectionIcon';
 
@@ -59,12 +60,6 @@ const messages = defineMessages({
     description:
       'Heading of the group of edge types in the list of sections on the Codebook page of Architect. An edge type is a kind of relationship between two nodes, such as Friend. Read by the researcher who designs the protocol.',
   },
-  layouts: {
-    id: 'architect.codebook.sidebar.layouts',
-    defaultMessage: 'Layouts',
-    description:
-      'Heading of the group of layouts in the list of sections on the Codebook page of Architect. A layout is a named set of node positions that participants create on a Sociogram or a Network Composer. Read by the researcher who designs the protocol.',
-  },
   createNodeType: {
     id: 'architect.codebook.codebook.createNodeType',
     defaultMessage: 'Create node type',
@@ -89,24 +84,17 @@ const messages = defineMessages({
     description:
       'Message under the Edge Types heading on the Codebook page when the protocol has no edge types.',
   },
-  noLayoutsYet: {
-    id: 'architect.codebook.layouts.noLayoutsYet',
-    defaultMessage:
-      'No layouts yet. A layout is created when you choose a new layout on a Sociogram or a Network Composer.',
-    description:
-      'Message under the Layouts heading on the Codebook page of Architect when the protocol has no layouts. A layout is a named set of node positions. Sociogram and Network Composer are stage types. Read by the researcher who designs the protocol.',
-  },
   unused: {
     id: 'architect.codebook.sidebar.unused',
     defaultMessage: '{count, number} unused',
     description:
-      'Badge on a node type, an edge type or the participant in the list of sections on the Codebook page of Architect: how many of its attributes nothing in the protocol uses. count is that number, which is at least one. Read by the researcher who designs the protocol.',
+      'Badge on a node type, an edge type or the participant in the list of sections on the Codebook page of Architect: how many of its attributes, or how many layouts, nothing in the protocol uses. count is that number, which is at least one. Read by the researcher who designs the protocol.',
   },
 });
 
 type Group = Readonly<{
-  id: 'ego' | 'node' | 'edge' | 'layout';
-  heading: MessageDescriptor;
+  id: 'ego' | 'node' | 'edge' | 'layouts';
+  heading?: MessageDescriptor;
   /** Says that the codebook has none of these. */
   empty?: MessageDescriptor;
   create?: Readonly<{ entity: 'node' | 'edge'; label: MessageDescriptor }>;
@@ -126,18 +114,19 @@ const GROUPS: readonly Group[] = [
     empty: messages.noEdgeTypesYet,
     create: { entity: 'edge', label: messages.createEdgeType },
   },
-  { id: 'layout', heading: messages.layouts, empty: messages.noLayoutsYet },
+  // The one section of layouts names itself.
+  { id: 'layouts' },
 ];
 
 const groupOf = (section: CodebookSection): Group['id'] =>
-  section.kind === 'layout' ? 'layout' : section.subject.entity;
+  section.kind === 'layouts' ? 'layouts' : section.subject.entity;
 
 type CodebookSidebarProps = Readonly<{
   /** The sections that the page lists, narrowed by its filters. */
   sections: readonly CodebookSection[];
   filter: CodebookFilter;
   onFilterChange: (filter: CodebookFilter) => void;
-  /** How many attributes of the whole codebook nothing uses. */
+  /** How many attributes and layouts of the whole codebook nothing uses. */
   unusedCount: number;
   /** The key of the section being read. */
   current: string | undefined;
@@ -210,7 +199,7 @@ const CodebookSidebar = ({
                 {intl.formatNumber(unusedCount)}
                 <span className="sr-only" lang="en">
                   {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
-                  {' unused attributes'}
+                  {' unused attributes and layouts'}
                 </span>
               </Badge>
             )}
@@ -226,11 +215,12 @@ const CodebookSidebar = ({
             const entries = sections.filter(
               (section) => groupOf(section) === group.id,
             );
-            if (entries.length === 0 && searching) return null;
+            if (entries.length === 0 && (searching || !group.empty))
+              return null;
             return (
               <SidebarGroup
                 key={group.id}
-                heading={intl.formatMessage(group.heading)}
+                heading={group.heading && intl.formatMessage(group.heading)}
                 action={
                   group.create && (
                     <CreateTypeButton
@@ -280,18 +270,25 @@ const SidebarGroup = ({
   heading,
   action,
   children,
-}: Readonly<{ heading: string; action?: ReactNode; children: ReactNode }>) => (
-  <section className="shrink-0 @min-[60rem]:shrink">
-    <div className="mb-1 flex min-h-10 items-center gap-2 ps-3 @min-[60rem]:justify-between">
-      <Heading
-        level="h2"
-        margin="none"
-        className="text-sm whitespace-nowrap text-current/70"
-      >
-        {heading}
-      </Heading>
-      {action}
-    </div>
+}: Readonly<{
+  heading?: string | undefined;
+  action?: ReactNode;
+  children: ReactNode;
+}>) => (
+  // Beside the headed groups in a narrow window, level with their entries.
+  <section className="flex shrink-0 flex-col justify-end @min-[60rem]:shrink">
+    {heading !== undefined && (
+      <div className="mb-1 flex min-h-10 items-center gap-2 ps-3 @min-[60rem]:justify-between">
+        <Heading
+          level="h2"
+          margin="none"
+          className="text-sm whitespace-nowrap text-current/70"
+        >
+          {heading}
+        </Heading>
+        {action}
+      </div>
+    )}
     {children}
   </section>
 );
@@ -328,7 +325,7 @@ const SidebarEntry = ({
   onSelect: (sectionKey: string) => void;
 }>) => {
   const intl = useAppIntl();
-  const unused = section.kind === 'type' ? unusedAttributeCount(section) : 0;
+  const unused = unusedRowCount(section);
   return (
     <SectionOutlineItem
       onClick={() => onSelect(section.key)}
@@ -346,17 +343,13 @@ const SidebarEntry = ({
           {intl.formatMessage(messages.unused, { count: unused })}
         </Badge>
       )}
-      {section.kind === 'type' && (
-        <span className="shrink-0 text-current/70 tabular-nums">
-          {intl.formatNumber(
-            section.attributes.length + section.dynamicAttributes.length,
-          )}
-          <span className="sr-only" lang="en">
-            {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
-            {' attributes'}
-          </span>
+      <span className="shrink-0 text-current/70 tabular-nums">
+        {intl.formatNumber(sectionRows(section).length)}
+        <span className="sr-only" lang="en">
+          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
+          {section.kind === 'layouts' ? ' layouts' : ' attributes'}
         </span>
-      )}
+      </span>
     </SectionOutlineItem>
   );
 };

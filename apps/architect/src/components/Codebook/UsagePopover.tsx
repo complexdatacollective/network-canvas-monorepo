@@ -15,12 +15,12 @@ const messages = defineMessages({
     id: 'architect.codebook.entityType.usedIn',
     defaultMessage: 'Used in',
     description:
-      'Heading of the small window on the Codebook page of Architect that lists the stages and other places that use the participant’s attributes, a node type, an edge type or a layout. It opens from the words “used in 3 stages” in the heading of that section. Read by the researcher who designs the protocol.',
+      'Heading of the small window on the Codebook page of Architect that lists the stages and other places that use the participant’s attributes, a node type or an edge type. It opens from the words “used in 3 stages” in the heading of that section. Read by the researcher who designs the protocol.',
   },
 });
 
 /**
- * How much of the protocol uses a section, in words that open the list of what
+ * How much of the protocol uses a type, in words that open the list of what
  * does: on hover, and on a press or from the keyboard, because the list has
  * links in it.
  */
@@ -29,8 +29,8 @@ export const UsagePopover = ({
   children,
 }: Readonly<{
   label: string;
-  /** The list. `close` is for a link to another place on the page. */
-  children: (close: () => void) => ReactNode;
+  /** The list. */
+  children: ReactNode;
 }>) => {
   const intl = useAppIntl();
   const [open, setOpen] = useState(false);
@@ -69,7 +69,7 @@ export const UsagePopover = ({
         >
           {intl.formatMessage(messages.usedIn)}
         </PopoverTitle>
-        {children(() => setOpen(false))}
+        {children}
       </PopoverContent>
     </Popover>
   );

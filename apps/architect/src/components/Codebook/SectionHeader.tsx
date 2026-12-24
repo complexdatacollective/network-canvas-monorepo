@@ -13,8 +13,9 @@ import { SectionIcon } from './SectionIcon';
 type SectionHeaderProps = Readonly<{
   section: CodebookSection;
   columnCount: number;
-  /** Closes and opens the section, and whether it is open: for one with rows. */
-  toggle?: Readonly<{ expanded: boolean; onToggle: () => void }>;
+  /** Whether the section is open, and what closes and opens it. */
+  expanded: boolean;
+  onToggle: () => void;
   /**
    * Whether the name stays under the column headings: only that of the
    * section that has scrolled up to them, because the name line of an earlier
@@ -25,37 +26,32 @@ type SectionHeaderProps = Readonly<{
   /** What the section is, one phrase each. */
   summary: readonly string[];
   /** The last of those phrases: what uses the section. */
-  usage: ReactNode;
+  usage?: ReactNode;
   /** The buttons at the end of the name line. */
   actions?: ReactNode;
-  /** What else there is to say about the section, under its name line. */
-  children?: ReactNode;
 }>;
 
-const NAME_CLASS =
-  'focusable flex max-w-full min-w-0 items-center gap-2 rounded-sm text-start';
+const SEPARATOR = ' · ';
 
 /**
- * The heading of a section of the codebook: its name line, which stays in view
- * while its rows scroll, and its details, which do not. Each part is a cell of
- * its own, because only a cell of the table can be sticky.
+ * The heading of a section of the codebook, which stays in view while its rows
+ * scroll. A cell is sticky, because a row of the table cannot be.
  */
 const SectionHeader = ({
   section,
   columnCount,
-  toggle,
+  expanded,
+  onToggle,
   pinned,
   highlighted,
   summary,
   usage,
   actions,
-  children,
 }: SectionHeaderProps) => {
   const controlId = sectionControlId(section.key);
   // Mixed with the surface, because the rows pass under the name line.
   const highlight =
     highlighted && 'bg-[color-mix(in_oklab,var(--warning)_35%,var(--surface))]';
-  const hasDetails = Boolean(children);
 
   // How tall the name line is, for the rows that are scrolled clear of it.
   const nameLine = useRef<HTMLTableCellElement>(null);
@@ -73,107 +69,80 @@ const SectionHeader = ({
     return () => observer.disconnect();
   }, [pinned]);
 
-  const name = (
-    <>
-      <SectionIcon section={section} />
-      <span dir="auto" className="text-match-parent min-w-0 wrap-anywhere">
-        {section.name}
-      </span>
-    </>
-  );
   return (
-    <>
-      <TableRow className="h-auto border-t border-b-0 transition-none">
-        <TableCell
-          ref={nameLine}
-          colSpan={columnCount}
+    <TableRow className="h-auto border-t border-b-0 transition-none">
+      <TableCell
+        ref={nameLine}
+        colSpan={columnCount}
+        className={cx(
+          'w-auto p-0 whitespace-normal',
+          pinned &&
+            // Not in a window too short to leave room for rows under it, or so
+            // narrow that the name line takes several lines.
+            '[@media(min-height:38rem)_and_(min-width:40rem)]:sticky [@media(min-height:38rem)_and_(min-width:40rem)]:top-[calc(var(--architect-nav-height)+var(--codebook-headings-height)-1px)] [@media(min-height:38rem)_and_(min-width:40rem)]:z-2 [@media(min-height:38rem)_and_(min-width:40rem)]:[&_*]:scroll-mt-0!',
+        )}
+      >
+        <Surface
+          noContainer
+          spacing="none"
+          shadow="none"
           className={cx(
-            'w-auto p-0 whitespace-normal',
-            pinned &&
-              // Not in a window too short to leave room for rows under it.
-              '[@media(min-height:38rem)]:sticky [@media(min-height:38rem)]:top-[calc(var(--architect-nav-height)+var(--codebook-headings-height)-1px)] [@media(min-height:38rem)]:z-2 [@media(min-height:38rem)]:[&_*]:scroll-mt-0!',
+            'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-none px-4 py-2.5',
+            highlight,
           )}
         >
-          <Surface
-            noContainer
-            spacing="none"
-            shadow="none"
-            className={cx(
-              'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-none px-4 py-2.5',
-              highlight,
-            )}
+          <Heading
+            level="h2"
+            margin="none"
+            className="max-w-full min-w-0 text-lg"
           >
-            <Heading
-              level="h2"
-              margin="none"
-              className="max-w-full min-w-0 text-lg"
+            <button
+              id={controlId}
+              type="button"
+              aria-expanded={expanded}
+              aria-controls={sectionElementId(section.key)}
+              onClick={onToggle}
+              className="focusable flex max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm text-start"
             >
-              {toggle === undefined ? (
-                <span id={controlId} tabIndex={-1} className={NAME_CLASS}>
-                  {name}
-                </span>
+              {expanded ? (
+                <ChevronDown aria-hidden className="size-4 shrink-0" />
               ) : (
-                <button
-                  id={controlId}
-                  type="button"
-                  aria-expanded={toggle.expanded}
-                  aria-controls={sectionElementId(section.key)}
-                  onClick={toggle.onToggle}
-                  className={cx(NAME_CLASS, 'cursor-pointer')}
-                >
-                  {toggle.expanded ? (
-                    <ChevronDown aria-hidden className="size-4 shrink-0" />
-                  ) : (
-                    <ChevronRight
-                      aria-hidden
-                      className="size-4 shrink-0 rtl:-scale-x-100"
-                    />
-                  )}
-                  {name}
-                </button>
+                <ChevronRight
+                  aria-hidden
+                  className="size-4 shrink-0 rtl:-scale-x-100"
+                />
               )}
-            </Heading>
-            <p className="min-w-0 flex-[1_1_16rem] text-sm text-current/70">
-              {summary.map((phrase) => (
-                <Fragment key={phrase}>
-                  <bdi>{phrase}</bdi>
-                  {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- a separator, not words */}
-                  {' · '}
-                </Fragment>
-              ))}
-              {usage}
-            </p>
-            {actions !== undefined && (
-              <div className="ms-auto flex flex-wrap justify-end gap-2">
-                {actions}
-              </div>
+              <SectionIcon section={section} />
+              <span
+                dir="auto"
+                className="text-match-parent min-w-0 wrap-anywhere"
+              >
+                {section.name}
+              </span>
+            </button>
+          </Heading>
+          <p className="min-w-0 flex-[1_1_16rem] text-sm text-current/70">
+            {summary.map((phrase, index) => (
+              <Fragment key={phrase}>
+                {index > 0 && SEPARATOR}
+                <bdi>{phrase}</bdi>
+              </Fragment>
+            ))}
+            {usage !== undefined && (
+              <>
+                {SEPARATOR}
+                {usage}
+              </>
             )}
-          </Surface>
-        </TableCell>
-      </TableRow>
-      {hasDetails && (
-        <TableRow className="h-auto border-b-0 transition-none">
-          <TableCell
-            colSpan={columnCount}
-            className="w-auto p-0 text-sm whitespace-normal"
-          >
-            <Surface
-              noContainer
-              spacing="none"
-              shadow="none"
-              className={cx(
-                'flex flex-col items-start gap-3 rounded-none px-4 pt-1 pb-4',
-                // The link color is too light for small text on this surface.
-                '[--link-underline-active:100%_3px] [--link-underline-rest:100%_1px] [--link:currentColor]',
-                highlight,
-              )}
-            >
-              {children}
-            </Surface>
-          </TableCell>
-        </TableRow>
-      )}
-    </>
+          </p>
+          {actions !== undefined && (
+            <div className="ms-auto flex flex-wrap justify-end gap-2">
+              {actions}
+            </div>
+          )}
+        </Surface>
+      </TableCell>
+    </TableRow>
   );
 };
 

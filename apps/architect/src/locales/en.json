@@ -439,13 +439,9 @@
     "defaultMessage": "Delete type",
     "description": "Title of the dialog, and label of its destructive confirm button, for deleting a node type or edge type from the codebook. Delete is a verb."
   },
-  "architect.codebook.entityType.layouts": {
-    "defaultMessage": "Layouts",
-    "description": "Label before the list of layouts on a node type section of the Codebook page of Architect, shown beside the list with no colon. A layout is a named set of node positions; a stage gives nodes of this type positions in each listed layout. Each layout links to its entry further down the page. Read by the researcher who designs the protocol."
-  },
   "architect.codebook.entityType.usedIn": {
     "defaultMessage": "Used in",
-    "description": "Heading of the small window on the Codebook page of Architect that lists the stages and other places that use the participant’s attributes, a node type, an edge type or a layout. It opens from the words “used in 3 stages” in the heading of that section. Read by the researcher who designs the protocol."
+    "description": "Heading of the small window on the Codebook page of Architect that lists the stages and other places that use the participant’s attributes, a node type or an edge type. It opens from the words “used in 3 stages” in the heading of that section. Read by the researcher who designs the protocol."
   },
   "architect.codebook.error.attributeInUse": {
     "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the stages listed under “Used in” first.",
@@ -487,21 +483,25 @@
     "defaultMessage": "Are you sure you want to delete the layout “{name}”? You can restore it with Undo while this protocol remains open.",
     "description": "Text of the dialog that asks the researcher in Architect to confirm deleting a layout from the codebook. name is the name of the layout, shown in quotation marks."
   },
+  "architect.codebook.layouts.count": {
+    "defaultMessage": "{count, plural, one {# layout} other {# layouts}}",
+    "description": "How many layouts the protocol has, after the name of the section “Layouts” on the Codebook page of Architect. A layout is a named set of node positions. Read by the researcher who designs the protocol."
+  },
   "architect.codebook.layouts.deleteLayout": {
     "defaultMessage": "Delete layout",
-    "description": "Button on the entry for an unused layout on the Codebook page of Architect, and the title and confirm button of the dialog that it opens. Delete is a verb. A layout is a named set of node positions. Read by the researcher who designs the protocol."
+    "description": "Button in the open row of an unused layout on the Codebook page of Architect, and the title and confirm button of the dialog that it opens. Delete is a verb. A layout is a named set of node positions. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.layouts.heading": {
+    "defaultMessage": "Layouts",
+    "description": "Name of the section of the Codebook page of Architect that lists all of the layouts of the protocol, in the table and in the list of sections beside it. A layout is a named set of node positions that participants create on a Sociogram or a Network Composer. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.inUse": {
     "defaultMessage": "To delete this layout, first remove it from the stages that use it.",
-    "description": "Tooltip of the unavailable delete button of a layout on the Codebook page of Architect, when a stage uses the layout or a rule on a stage names it. Those stages are the ones that create or show the layout, and the ones with rules that name it. Read by the researcher who designs the protocol."
+    "description": "Shown in place of the delete button of a layout on the Codebook page of Architect, when a stage uses the layout or a rule on a stage names it. Those stages are the ones that create or show the layout, and the ones with rules that name it. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.namedByRules": {
     "defaultMessage": "Stages with rules that name it",
     "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. A rule on these stages (a filter, skip logic or a condition) checks whether a node has a position in the layout. Read by the researcher who designs the protocol."
-  },
-  "architect.codebook.layouts.noLayoutsYet": {
-    "defaultMessage": "No layouts yet. A layout is created when you choose a new layout on a Sociogram or a Network Composer.",
-    "description": "Message under the Layouts heading on the Codebook page of Architect when the protocol has no layouts. A layout is a named set of node positions. Sociogram and Network Composer are stage types. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.nodeTypes": {
     "defaultMessage": "Applied to",
@@ -516,8 +516,8 @@
     "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout, so the layout is created there. Read by the researcher who designs the protocol."
   },
   "architect.codebook.section.appliedTo": {
-    "defaultMessage": "applied to {types}",
-    "description": "Says which node types have positions in a layout, on the Codebook page of Architect. types is a list of the names of node types, such as “Person and Place”. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+    "defaultMessage": "Applied to {types}",
+    "description": "Says which node types have positions in a layout, under the name of the layout on the Codebook page of Architect. types is a list of the names of node types, such as “Person and Place”. Read by the researcher who designs the protocol."
   },
   "architect.codebook.section.attributes": {
     "defaultMessage": "{count, plural, one {# attribute} other {# attributes}}",
@@ -534,10 +534,6 @@
   "architect.codebook.section.editType": {
     "defaultMessage": "Edit type",
     "description": "Button on a node type or an edge type on the Codebook page of Architect that opens the window for changing the type: its name, color, shape and dynamic attributes. Edit is a verb. Read by the researcher who designs the protocol."
-  },
-  "architect.codebook.section.layout": {
-    "defaultMessage": "Layout",
-    "description": "Says that a section on the Codebook page of Architect is about a layout: a named set of node positions. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
   },
   "architect.codebook.section.noMatchingAttributes": {
     "defaultMessage": "No attributes match the filters.",
@@ -575,10 +571,6 @@
     "defaultMessage": "Edge types",
     "description": "Heading of the group of edge types in the list of sections on the Codebook page of Architect. An edge type is a kind of relationship between two nodes, such as Friend. Read by the researcher who designs the protocol."
   },
-  "architect.codebook.sidebar.layouts": {
-    "defaultMessage": "Layouts",
-    "description": "Heading of the group of layouts in the list of sections on the Codebook page of Architect. A layout is a named set of node positions that participants create on a Sociogram or a Network Composer. Read by the researcher who designs the protocol."
-  },
   "architect.codebook.sidebar.nodeTypes": {
     "defaultMessage": "Node types",
     "description": "Heading of the group of node types in the list of sections on the Codebook page of Architect. A node type is a kind of person or thing that participants name, such as Person. Read by the researcher who designs the protocol."
@@ -593,7 +585,7 @@
   },
   "architect.codebook.sidebar.unused": {
     "defaultMessage": "{count, number} unused",
-    "description": "Badge on a node type, an edge type or the participant in the list of sections on the Codebook page of Architect: how many of its attributes nothing in the protocol uses. count is that number, which is at least one. Read by the researcher who designs the protocol."
+    "description": "Badge on a node type, an edge type or the participant in the list of sections on the Codebook page of Architect: how many of its attributes, or how many layouts, nothing in the protocol uses. count is that number, which is at least one. Read by the researcher who designs the protocol."
   },
   "architect.codebook.table.attribute": {
     "defaultMessage": "Attribute",

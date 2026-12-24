@@ -8,10 +8,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { testId } from '@codaco/protocol-builder/testing/testId';
-import {
-  asEntityAttributeReference,
-  getStageNodeTypes,
-} from '@codaco/protocol-validation';
+import { asEntityAttributeReference } from '@codaco/protocol-validation';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
 import { deleteLayoutAsync } from '~/ducks/modules/protocol/codebook';
 import { getProtocol } from '~/selectors/protocol';
@@ -65,21 +62,28 @@ const listed = (entry: HTMLElement, term: string) => {
     .map((item) => item.textContent);
 };
 
-const LAYOUTS_ROW = 'Layouts';
+const row = (name: string) => {
+  const found = screen
+    .getByRole('button', { name: `View layout ${name}` })
+    .closest('tr');
+  if (found === null) throw new Error(`No row for the layout “${name}”.`);
+  return found;
+};
+const queryRow = (name: string) =>
+  screen.queryByRole('button', { name: `View layout ${name}` });
 
-/** The list that the words saying how much uses a layout open. */
-const usesOf = (name: string) => {
-  fireEvent.click(
-    within(sectionNamed(name)).getByRole('button', { name: /^used in/ }),
-  );
-  return screen.findByRole('dialog', { name: 'Used in' });
+/** Opens the row of a layout, which closes the one that was open. */
+const openRow = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: `View layout ${name}` }));
+  const details = row(name).nextElementSibling;
+  if (!(details instanceof HTMLElement)) {
+    throw new Error(`The row of the layout “${name}” did not open.`);
+  }
+  return details;
 };
-const closeUses = async () => {
-  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-  await waitFor(() =>
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-  );
-};
+
+const REMOVE_FIRST =
+  'To delete this layout, first remove it from the stages that use it.';
 
 const search = (term: string) => {
   fireEvent.change(
@@ -92,16 +96,14 @@ const showUnusedOnly = () => {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Show unused only' }));
 };
 
-const layoutsGroup = () =>
-  within(
-    screen.getByRole('navigation', { name: 'Codebook sections' }),
-  ).getByRole('heading', { name: 'Layouts' }).parentElement?.parentElement;
+const sidebar = () =>
+  within(screen.getByRole('navigation', { name: 'Codebook sections' }));
 
 describe('the layouts on the Codebook page', () => {
-  it('lists each layout with setting stages, reading stages and node types', async () => {
+  it('lists each layout with setting stages, reading stages and node types', () => {
     renderCodebook({ protocol: FIXTURE });
 
-    const closeness = await usesOf('closenessLayout');
+    const closeness = openRow('closenessLayout');
     expect(listed(closeness, 'Created on')).toEqual([
       'Sociogram',
       'Network Composer',
@@ -115,8 +117,7 @@ describe('the layouts on the Codebook page', () => {
       within(closeness).getByRole('link', { name: 'person' }),
     ).toHaveAttribute('href', `#codebook-node-${PERSON}`);
 
-    await closeUses();
-    const shared = await usesOf('people_and_venues');
+    const shared = openRow('people_and_venues');
     expect(listed(shared, 'Created on')).toEqual([
       'Sociogram with people and venues',
     ]);
@@ -126,8 +127,7 @@ describe('the layouts on the Codebook page', () => {
     expect(listed(shared, 'Applied to')).toEqual(['person', 'venue']);
 
     // A layout that is only read has no node types with positions in it.
-    await closeUses();
-    const shownOnly = await usesOf(SHOWN_ONLY_LAYOUT.name);
+    const shownOnly = openRow(SHOWN_ONLY_LAYOUT.name);
     expect(listed(shownOnly, 'Shown on')).toEqual(['Narrative']);
     expect(within(shownOnly).queryByText('Applied to')).not.toBeInTheDocument();
   });
@@ -141,16 +141,16 @@ describe('the layouts on the Codebook page', () => {
       'Layout',
       'people_and_venues',
     ]) {
+      const details = within(openRow(name));
+      expect(details.getByText(REMOVE_FIRST)).toBeInTheDocument();
       expect(
-        within(sectionNamed(name)).getByRole('button', {
-          name: 'Delete layout',
-        }),
-      ).toHaveAccessibleDescription(
-        'To delete this layout, first remove it from the stages that use it.',
-      );
+        details.queryByRole('button', { name: 'Delete layout' }),
+      ).not.toBeInTheDocument();
     }
-    const unused = sectionNamed('manualLayout');
-    expect(within(unused).getByText('not used')).toBeInTheDocument();
+    expect(
+      within(row('manualLayout')).getByText('Not used'),
+    ).toBeInTheDocument();
+    const unused = openRow('manualLayout');
 
     fireEvent.click(
       within(unused).getByRole('button', { name: 'Delete layout' }),
@@ -168,34 +168,74 @@ describe('the layouts on the Codebook page', () => {
     );
   });
 
-  it('moves focus to the page heading once a layout is deleted', async () => {
+  it('moves focus to the section once a layout is deleted, and to the page after the last one', async () => {
     render(<h1 {...routeFocusTargetProps}>Codebook</h1>);
     renderCodebook({ protocol: FIXTURE });
+    const remove = async (name: string) => {
+      fireEvent.click(
+        within(openRow(name)).getByRole('button', { name: 'Delete layout' }),
+      );
+      await screen.findByRole('dialog');
+      fireEvent.click(screen.getByTestId('dialog-primary'));
+      await waitFor(() => expect(queryRow(name)).not.toBeInTheDocument());
+    };
 
-    fireEvent.click(
-      within(sectionNamed('manualLayout')).getByRole('button', {
-        name: 'Delete layout',
-      }),
-    );
-    await screen.findByRole('dialog');
-    fireEvent.click(screen.getByTestId('dialog-primary'));
-
-    // The button that opened the dialog went with its section, so focus would
-    // otherwise fall back to the top of the document.
+    showUnusedOnly();
+    // The button that opened the dialog went with its row.
+    await remove('manualLayout');
     await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1 })).toHaveFocus(),
+      expect(screen.getByRole('button', { name: 'Layouts' })).toHaveFocus(),
     );
+
+    // The section goes with its last row.
+    await remove('Layout_Manual');
+    expect(querySection('Layouts')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.body).not.toHaveFocus();
+      expect(document.activeElement).toHaveAttribute('aria-expanded');
+    });
   });
 
-  it('says so when the protocol has no layouts', () => {
+  it('has no section when the protocol has no layouts', () => {
     const protocol = structuredClone(FIXTURE);
     protocol.codebook.layouts = {};
     renderCodebook({ protocol });
 
-    expect(layoutsGroup()).toHaveTextContent(/No layouts yet/);
+    expect(querySection('Layouts')).not.toBeInTheDocument();
+    expect(sidebar().queryByRole('button', { name: /^Layouts/ })).toBeNull();
   });
 
-  it('does not offer delete for a layout that only a filter rule names', async () => {
+  it('is one section at the end, with a row for each layout', () => {
+    renderCodebook({ protocol: FIXTURE });
+    const section = within(sectionNamed('Layouts'));
+
+    expect(sectionNamed('Layouts').nextElementSibling).toBeNull();
+    const count = Object.keys(FIXTURE.codebook.layouts ?? {}).length;
+    expect(section.getByText(`${count} layouts`)).toBeInTheDocument();
+    const names = section
+      .getAllByRole('button', { name: /^View layout/ })
+      .map((button) => button.getAttribute('aria-label'));
+    expect(names).toHaveLength(count);
+    expect(names).toEqual(
+      names.toSorted((a, b) => `${a}`.localeCompare(`${b}`)),
+    );
+    expect(sidebar().getAllByRole('button', { name: /^Layouts/ })).toHaveLength(
+      1,
+    );
+
+    const closeness = row('closenessLayout');
+    expect(closeness).toHaveTextContent('Applied to person and venue');
+    expect(closeness).toHaveTextContent('3 stages');
+    // What a heading of a type has, and the layouts say for themselves.
+    expect(
+      section.queryByRole('button', { name: /^(Edit|Add|Delete|used)/ }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(section.getByRole('button', { name: 'Layouts' }));
+    expect(queryRow('closenessLayout')).not.toBeInTheDocument();
+  });
+
+  it('does not offer delete for a layout that only a filter rule names', () => {
     const protocol = structuredClone(FIXTURE);
     const sociogram = protocol.stages.find(
       (stage) => stage.id === stageId('Sociogram'),
@@ -219,14 +259,15 @@ describe('the layouts on the Codebook page', () => {
     };
     renderCodebook({ protocol });
 
-    const named = sectionNamed('manualLayout');
+    expect(row('manualLayout')).toHaveTextContent('Sociogram');
+    const details = openRow('manualLayout');
+    expect(listed(details, 'Stages with rules that name it')).toEqual([
+      'Sociogram',
+    ]);
+    expect(within(details).getByText(REMOVE_FIRST)).toBeInTheDocument();
     expect(
-      listed(await usesOf('manualLayout'), 'Stages with rules that name it'),
-    ).toEqual(['Sociogram']);
-    expect(within(named).queryByText('not used')).not.toBeInTheDocument();
-    expect(
-      within(named).getByRole('button', { name: 'Delete layout' }),
-    ).toHaveAttribute('aria-disabled', 'true');
+      within(details).queryByRole('button', { name: 'Delete layout' }),
+    ).not.toBeInTheDocument();
   });
 
   it('refuses to delete a layout that a stage uses, whatever the page shows', async () => {
@@ -242,61 +283,25 @@ describe('the layouts on the Codebook page', () => {
     );
   });
 
-  it('a node type entry lists its layouts', () => {
+  it('leaves the names of layouts to their own rows', () => {
     renderCodebook({ protocol: FIXTURE });
 
-    const entry = sectionNamed('person');
-    expect(listed(entry, LAYOUTS_ROW)).toEqual([
-      'closenessLayout',
-      'people_and_venues',
-    ]);
-    const link = within(entry).getByRole('link', { name: 'closenessLayout' });
-    expect(link).toHaveAttribute(
-      'href',
-      `#${sectionNamed('closenessLayout').id}`,
-    );
+    expect(sectionNamed('person')).not.toHaveTextContent('closenessLayout');
   });
 
-  it('lists no layouts on a node type that no stage places, or on an edge type', () => {
-    const VENUE = templateTypeId(developmentProtocol, 'node', 'venue');
-    const protocol = structuredClone(FIXTURE);
-    protocol.stages = protocol.stages.filter(
-      (stage) =>
-        !(stage.type === 'Sociogram' || stage.type === 'NetworkComposer') ||
-        !getStageNodeTypes(stage).includes(VENUE),
-    );
-    renderCodebook({ protocol });
-
-    expect(listed(sectionNamed('person'), LAYOUTS_ROW)).toEqual([
-      'closenessLayout',
-    ]);
-    expect(
-      within(sectionNamed('venue')).queryByText(LAYOUTS_ROW),
-    ).not.toBeInTheDocument();
-    expect(
-      within(sectionNamed('friend')).queryByText(LAYOUTS_ROW),
-    ).not.toBeInTheDocument();
-  });
-
-  it('moves to a layout, past a filter that hides it', async () => {
+  it('moves to a node type of a layout, past a search that hides it', async () => {
     renderCodebook({ protocol: FIXTURE });
-    search('person');
-    expect(querySection('closenessLayout')).not.toBeInTheDocument();
+    search('closeness');
+    expect(querySection('person')).not.toBeInTheDocument();
 
     const followed = fireEvent.click(
-      within(sectionNamed('person')).getByRole('link', {
-        name: 'closenessLayout',
-      }),
+      within(openRow('closenessLayout')).getByRole('link', { name: 'person' }),
     );
 
     // The browser's own jump to the anchor is replaced, not added to.
     expect(followed).toBe(false);
     await waitFor(() =>
-      expect(
-        within(
-          screen.getByRole('heading', { level: 2, name: 'closenessLayout' }),
-        ).getByText('closenessLayout').parentElement,
-      ).toHaveFocus(),
+      expect(screen.getByRole('button', { name: 'person' })).toHaveFocus(),
     );
   });
 
@@ -305,8 +310,10 @@ describe('the layouts on the Codebook page', () => {
 
     search('closeness');
 
-    expect(sectionNamed('closenessLayout')).toBeInTheDocument();
-    expect(querySection('manualLayout')).not.toBeInTheDocument();
+    expect(row('closenessLayout')).toBeInTheDocument();
+    expect(queryRow('manualLayout')).not.toBeInTheDocument();
+    search('layouts');
+    expect(queryRow('people_and_venues')).toBeInTheDocument();
   });
 
   it('lists only unused layouts under "Show unused only"', () => {
@@ -314,14 +321,14 @@ describe('the layouts on the Codebook page', () => {
 
     showUnusedOnly();
 
-    expect(sectionNamed('manualLayout')).toBeInTheDocument();
+    expect(row('manualLayout')).toBeInTheDocument();
     for (const name of [
       'closenessLayout',
       SHOWN_ONLY_LAYOUT.name,
       'Layout',
       'people_and_venues',
     ]) {
-      expect(querySection(name)).not.toBeInTheDocument();
+      expect(queryRow(name)).not.toBeInTheDocument();
     }
   });
 });

@@ -4,7 +4,6 @@ import type { Ref } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
-import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { TableBody, TableCell, TableRow } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { CodebookVariableInlineEditorHandle } from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
@@ -14,11 +13,9 @@ import { getCodebook } from '~/selectors/protocol';
 import { AttributeRow, DynamicAttributeRow } from './AttributeRows';
 import {
   type AttributeRow as AttributeRowData,
-  layoutSectionKey,
   stagesAmong,
   type TypeSection,
 } from './codebookSections';
-import { DetailList, DetailRow } from './DetailList';
 import { edgeTypeConnectionsInWords } from './edgeTypeConnections';
 import SectionDeleteButton from './SectionDeleteButton';
 import {
@@ -113,12 +110,6 @@ const messages = defineMessages({
     description:
       'Message shown in place of the attributes of a type on the Codebook page of Architect, when the type itself matches the search or “Show unused only” and none of its attributes do. Read by the researcher who designs the protocol.',
   },
-  layouts: {
-    id: 'architect.codebook.entityType.layouts',
-    defaultMessage: 'Layouts',
-    description:
-      'Label before the list of layouts on a node type section of the Codebook page of Architect, shown beside the list with no colon. A layout is a named set of node positions; a stage gives nodes of this type positions in each listed layout. Each layout links to its entry further down the page. Read by the researcher who designs the protocol.',
-  },
   removeFromStages: {
     id: 'architect.codebook.section.removeFromStages',
     defaultMessage:
@@ -135,20 +126,7 @@ const messages = defineMessages({
   },
 });
 
-/** How a section says how much of the protocol uses it. */
-export const useDescribeUse = () => {
-  const intl = useAppIntl();
-  return (stageCount: number, inUse: boolean): string => {
-    if (stageCount > 0) {
-      return intl.formatMessage(messages.usedInStages, { count: stageCount });
-    }
-    return intl.formatMessage(
-      inUse ? messages.usedInCodebook : messages.notUsed,
-    );
-  };
-};
-
-/** The attribute whose row is open. */
+/** The attribute, or the layout, whose row is open. */
 export type OpenAttribute = Readonly<{ sectionKey: string; id: string }>;
 
 /** What every section of the table is given. */
@@ -160,7 +138,6 @@ export type SectionRowsProps = Readonly<{
   /** The id of the control that was just moved to, for a moment. */
   highlighted: string | undefined;
   readOnly: boolean;
-  onGoToSection: (sectionKey: string) => void;
 }>;
 
 type TypeSectionRowsProps = SectionRowsProps &
@@ -200,12 +177,10 @@ const TypeSectionRows = ({
   onAddAttribute,
   onDeleteAttribute,
   onDeleteType,
-  onGoToSection,
 }: TypeSectionRowsProps) => {
   const intl = useAppIntl();
-  const describeUse = useDescribeUse();
   const codebook = useAppSelector(getCodebook);
-  const { subject, attributes, dynamicAttributes, usage, layouts } = section;
+  const { subject, attributes, dynamicAttributes, usage } = section;
   const isEgo = subject.entity === 'ego';
   const count = attributes.length + dynamicAttributes.length;
   const stageCount = stagesAmong(usage).length;
@@ -239,7 +214,12 @@ const TypeSectionRows = ({
         }),
   ];
 
-  const use = describeUse(stageCount, usage.length > 0);
+  const use =
+    stageCount > 0
+      ? intl.formatMessage(messages.usedInStages, { count: stageCount })
+      : intl.formatMessage(
+          usage.length > 0 ? messages.usedInCodebook : messages.notUsed,
+        );
 
   return (
     <TableBody
@@ -249,7 +229,8 @@ const TypeSectionRows = ({
       <SectionHeader
         section={section}
         columnCount={columns.length}
-        toggle={{ expanded, onToggle }}
+        expanded={expanded}
+        onToggle={onToggle}
         pinned={pinned}
         highlighted={highlighted === sectionControlId(section.key)}
         summary={summary}
@@ -258,7 +239,7 @@ const TypeSectionRows = ({
             <bdi>{use}</bdi>
           ) : (
             <UsagePopover label={use}>
-              {() => <UsageLinks usage={usage} />}
+              <UsageLinks usage={usage} />
             </UsagePopover>
           )
         }
@@ -300,26 +281,7 @@ const TypeSectionRows = ({
             )}
           </>
         }
-      >
-        {layouts.length > 0 && (
-          <DetailList className="w-full">
-            <DetailRow label={intl.formatMessage(messages.layouts)}>
-              <ul className="flex flex-wrap gap-x-4 gap-y-1">
-                {layouts.map(({ id, name }) => (
-                  <li key={id} className="max-w-full wrap-anywhere">
-                    <SectionLink
-                      sectionKey={layoutSectionKey(id)}
-                      onGoToSection={onGoToSection}
-                    >
-                      {name}
-                    </SectionLink>
-                  </li>
-                ))}
-              </ul>
-            </DetailRow>
-          </DetailList>
-        )}
-      </SectionHeader>
+      />
       {expanded && (
         <>
           {/* A node type's Label is the first of its attributes. */}
@@ -375,27 +337,5 @@ const TypeSectionRows = ({
     </TableBody>
   );
 };
-
-/** A link to another section of the page. */
-export const SectionLink = ({
-  sectionKey,
-  onGoToSection,
-  children,
-}: Readonly<{
-  sectionKey: string;
-  onGoToSection: (sectionKey: string) => void;
-  children: string;
-}>) => (
-  <NativeLink
-    href={`#${sectionElementId(sectionKey)}`}
-    onClick={(event) => {
-      // The browser would leave the section under the navigation bar.
-      event.preventDefault();
-      onGoToSection(sectionKey);
-    }}
-  >
-    <bdi>{children}</bdi>
-  </NativeLink>
-);
 
 export default TypeSectionRows;

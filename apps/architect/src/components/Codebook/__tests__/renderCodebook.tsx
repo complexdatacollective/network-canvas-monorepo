@@ -69,7 +69,7 @@ export const renderCodebook = ({
   };
 };
 
-/** One section of the table: a type, the participant or a layout. */
+/** One section of the table: a type, the participant or the layouts. */
 export const sectionNamed = (name: string): HTMLElement => {
   const section = screen
     .getByRole('heading', { level: 2, name })
