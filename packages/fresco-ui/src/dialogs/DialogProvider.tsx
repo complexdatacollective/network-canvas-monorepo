@@ -72,6 +72,8 @@ type BaseDialog = {
   intent?: 'default' | 'destructive' | 'success' | 'info' | 'warning';
   children?: React.ReactNode;
   className?: string;
+  /** See `Dialog`. */
+  contentClassName?: string;
   /**
    * Data attributes for the dialog's popup, so that code which meets focus
    * or an event in the dialog can tell where it came from: for example a
@@ -361,6 +363,7 @@ function WizardDialogContent({
       dismissible={!wizardProps.isBusy}
       footer={wizardProps.footer}
       className={dialog.className}
+      contentClassName={dialog.contentClassName}
       {...dialog.dataAttributes}
       size={dialog.size ?? 'editor'}
     >
@@ -462,6 +465,7 @@ function FormDialogContent({
         </>
       }
       className={dialog.className}
+      contentClassName={dialog.contentClassName}
       {...dialog.dataAttributes}
       size={dialog.size ?? 'editor'}
     >
@@ -887,6 +891,7 @@ const DialogProvider: React.FC<{ children: React.ReactNode }> = ({
         dismissible={!isConfirmHeldOpen(dialog)}
         footer={footer}
         className={dialog.className}
+        contentClassName={dialog.contentClassName}
 
         {...dialog.dataAttributes}
         size={dialog.size}
