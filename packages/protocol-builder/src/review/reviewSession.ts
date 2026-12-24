@@ -1274,6 +1274,9 @@ export function createReviewSession(
     // closed while the host was saving it.
     if (isDisposed()) await store(next);
     else await save(next, { schedule: true });
+    // The open protocol may not be the object that the host answered with: it
+    // may be a copy, or have changed since.
+    void checkFixes();
     onEvent?.({
       type: 'decision',
       decision: 'fix',

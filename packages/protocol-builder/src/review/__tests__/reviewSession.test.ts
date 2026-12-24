@@ -306,6 +306,58 @@ describe('a fix', () => {
     });
   });
 
+  it('can be undone when the host answers with a copy of the protocol', async () => {
+    const { host, session } = await reviewed();
+    const { edit } = host;
+    vi.spyOn(host, 'edit').mockImplementation(async (operation) => {
+      const outcome = await edit(operation);
+      return outcome.status === 'saved'
+        ? { ...outcome, protocol: structuredClone(outcome.protocol) }
+        : outcome;
+    });
+    expect(await session.decide(problemIn(session), 'fix')).toEqual({
+      ok: true,
+    });
+    await vi.waitFor(() =>
+      expect(session.getSnapshot().findings[0]).toMatchObject({
+        status: 'fixed',
+        canUndo: true,
+      }),
+    );
+    expect(await session.undoFix(problemIn(session))).toEqual({ ok: true });
+    expect(labelIn(host)).toBe('Welcome');
+  });
+
+  it('is kept in the record when the session is disposed of while the host saves it', async () => {
+    const { host, session } = await reviewed();
+    const { protocolId } = host.protocol.getSnapshot();
+    const { edit } = host;
+    const reachedHost = Promise.withResolvers<void>();
+    const hostSaves = Promise.withResolvers<void>();
+    vi.spyOn(host, 'edit').mockImplementation(async (operation) => {
+      reachedHost.resolve();
+      await hostSaves.promise;
+      return await edit(operation);
+    });
+    const deciding = session.decide(problemIn(session), 'fix');
+    await reachedHost.promise;
+    session.dispose();
+    hostSaves.resolve();
+    expect(await deciding).toEqual({ ok: true });
+
+    expect(labelIn(host)).toBe('Welcome to our study');
+    const record = await host.review.storage.read(protocolId);
+    expect(record.review?.findings[0]?.decision).toBe('fix');
+    // Whoever opens the protocol next sees the fix, and can take it back.
+    const reopened = await open(host);
+    await vi.waitFor(() =>
+      expect(reopened.getSnapshot().findings[0]).toMatchObject({
+        status: 'fixed',
+        canUndo: true,
+      }),
+    );
+  });
+
   it.each([
     [{ status: 'failed', retryable: true }, 'failed'],
     [{ status: 'readOnly', reason: { kind: 'unavailable' } }, 'not_owned'],
