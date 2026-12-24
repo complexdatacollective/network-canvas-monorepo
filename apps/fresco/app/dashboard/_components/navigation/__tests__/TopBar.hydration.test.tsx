@@ -19,40 +19,33 @@ vi.mock('@codaco/fresco-ui/reducedMotion', async (importOriginal) => ({
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/dashboard' }));
 
-// The subject is the bar's own motion props. Its children reach server-only
-// modules (session reads, server actions) that a render test cannot import, and
-// none of them participates in the invariant under test.
-vi.mock('../UserMenu', () => ({ default: () => <div /> }));
-vi.mock('../MobileNavDrawer', () => ({ MobileNavDrawer: () => <div /> }));
+// The list of languages needs the account's preference, and signing out calls
+// a server action. Neither is part of what is tested here.
 vi.mock('~/i18n/FrescoLocaleSwitcher', () => ({ default: () => <div /> }));
+vi.mock('~/i18n/FrescoI18nProvider', () => ({
+  useFrescoLocale: () => ({ locale: 'en' }),
+}));
+vi.mock('~/actions/auth', () => ({ logout: vi.fn() }));
 
-import { NavigationBar } from '../NavigationBar';
+import TopBar from '../TopBar';
 
 /**
- * `usePrefersReducedMotion()` answers `null` on the server and `true`/`false` on the
- * client, so nothing the server serialises may depend on it. motion resolves
- * `initial` into an inline style in the SSR markup, which made this bar a
- * hydration mismatch for any researcher who prefers reduced motion. React
- * reports that as an attribute mismatch it "won't patch up" rather than routing
- * it to `onRecoverableError`, so a hydration-error spy cannot see it —
- * comparing the server markup across the three answers can.
- *
- * The preference is honoured by the `<AnimationProvider>` in
- * `~/components/Providers`, whose `<MotionConfig reducedMotion="user">` gives
- * the bar's `y` transform `type: false` without contributing any markup of its
- * own. The mock stays in place so that a future reintroduction of a
- * preference-reading prop here fails this test rather than reaching production.
+ * `usePrefersReducedMotion()` answers `null` on the server and `true`/`false`
+ * on the client, so nothing the server serialises may depend on it. React
+ * reports a style that differs as an attribute mismatch it "won't patch up"
+ * and not through `onRecoverableError`, so a hydration-error spy cannot see
+ * it. Comparing the server markup across the three answers can.
  */
 const serverMarkupFor = (preference: boolean | null) => {
   mockUsePrefersReducedMotion.mockReturnValue(preference);
   return renderToString(
     <AppI18nProvider locale="en" locales={frescoLocales}>
-      <NavigationBar />
+      <TopBar />
     </AppI18nProvider>,
   );
 };
 
-describe('dashboard NavigationBar server markup', () => {
+describe('dashboard top bar server markup', () => {
   it('does not depend on the reduced-motion preference', () => {
     const server = serverMarkupFor(null);
 

@@ -17,6 +17,13 @@
 /* The schema 8 interview Fresco bundles for protocols kept at schema 8. */
 @import 'fresco-schema-8/styles.css';
 
+@layer base {
+  :root {
+    /* The dashboard's top bar, with the space above and below it. */
+    --top-bar-height: --spacing(16);
+  }
+}
+
 /* Autodocs renders each story in a `.sbdocs-preview` wrapper that lives
    outside the canvas iframe, so the body rule above doesn't reach it.
    Paint the docs preview canvas with the theme background directly. */
