@@ -8,7 +8,7 @@ import { setAppSetting } from '~/actions/appSettings';
 import { requireApiAuth } from '~/lib/auth/guards';
 import { captureException } from '~/lib/posthog-server';
 import { getStorageEnvStatus } from '~/lib/storage/config';
-import { emptyCurrentStorage } from '~/lib/storage/unreferencedFiles';
+import { storeAppSetting } from '~/lib/storeAppSetting';
 import { getAppSetting } from '~/queries/appSettings';
 import {
   getStorageProvider,
@@ -16,6 +16,7 @@ import {
   type StorageProvider,
 } from '~/queries/storageProvider';
 import { createS3SettingsSchemas } from '~/schemas/s3Settings';
+import { leaveCurrentStorage } from '~/utils/leaveCurrentStorage';
 
 const messages = defineMessages({
   copyTheStorageProviderIsConfiguredViaThe: {
@@ -52,13 +53,6 @@ const messages = defineMessages({
       'Cannot change storage configuration after protocols have been uploaded.',
     description:
       'Error shown in the S3 storage form when the researcher saves new S3 settings after interview protocols have already been uploaded to the current storage.',
-  },
-  filesRemainInCurrentStorage: {
-    id: 'fresco.actions.storageProvider.filesRemainInCurrentStorage',
-    defaultMessage:
-      'The storage was not changed, because Fresco could not delete the files that an unfinished import left in the current storage. Check that the current storage is available, and then try again.',
-    description:
-      'Error shown in the setup wizard storage step when the researcher changes the file storage (S3 or UploadThing), and files of a protocol import that was not completed cannot be deleted from the storage that Fresco uses now.',
   },
   copyCouldNotConnectToS3Bucket: {
     id: 'fresco.actions.storageProvider.copyCouldNotConnectToS3Bucket',
@@ -98,24 +92,15 @@ export async function setStorageProvider(provider: StorageProvider) {
     };
   }
 
-  if (
-    provider !== (await getStorageProvider()) &&
-    !(await emptyCurrentStorage())
-  ) {
-    return {
-      success: false as const,
-      error: createMessageError(messages.filesRemainInCurrentStorage),
-    };
-  }
-
-  await setAppSetting('storageProvider', provider);
-  return { success: true as const };
+  return setAppSetting('storageProvider', provider);
 }
 
 export async function saveS3Config(rawData: unknown) {
   const { s3ConfigSchema } = createS3SettingsSchemas(createMessageError);
 
-  await requireApiAuth();
+  const {
+    user: { username },
+  } = await requireApiAuth();
 
   const envStatus = getStorageEnvStatus();
   if (envStatus.s3EnvManaged) {
@@ -201,25 +186,20 @@ export async function saveS3Config(rawData: unknown) {
     provider !== 's3' ||
     currentEndpoint !== s3Endpoint ||
     currentBucket !== s3Bucket;
-  if (changesPlace && !(await emptyCurrentStorage())) {
-    return {
-      success: false as const,
-      fieldErrors: {},
-      error: createMessageError(messages.filesRemainInCurrentStorage),
-    };
-  }
+  const error = changesPlace ? await leaveCurrentStorage() : null;
+  if (error) return { success: false as const, fieldErrors: {}, error };
 
   // When STORAGE_PROVIDER is pinned to 's3' via env the database provider
-  // value is ignored (and setAppSetting would reject the write).
+  // value is ignored.
   if (!envStatus.pinnedProvider) {
-    await setAppSetting('storageProvider', 's3');
+    await storeAppSetting('storageProvider', 's3', username);
   }
-  await setAppSetting('s3Endpoint', s3Endpoint);
-  await setAppSetting('s3PublicUrl', s3PublicUrl);
-  await setAppSetting('s3Bucket', s3Bucket);
-  await setAppSetting('s3Region', s3Region);
-  await setAppSetting('s3AccessKeyId', s3AccessKeyId);
-  await setAppSetting('s3SecretAccessKey', s3SecretAccessKey);
+  await storeAppSetting('s3Endpoint', s3Endpoint, username);
+  await storeAppSetting('s3PublicUrl', s3PublicUrl, username);
+  await storeAppSetting('s3Bucket', s3Bucket, username);
+  await storeAppSetting('s3Region', s3Region, username);
+  await storeAppSetting('s3AccessKeyId', s3AccessKeyId, username);
+  await storeAppSetting('s3SecretAccessKey', s3SecretAccessKey, username);
 
   return { success: true as const };
 }

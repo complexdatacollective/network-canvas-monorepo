@@ -1,6 +1,7 @@
 import { DeleteObjectsCommand, S3Client } from '@aws-sdk/client-s3';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setAppSetting, setUploadThingToken } from '~/actions/appSettings';
 import { saveS3Config, setStorageProvider } from '~/actions/storageProvider';
 import { prisma } from '~/lib/db';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
@@ -9,7 +10,17 @@ const { preview } = vi.hoisted<{ preview: { branch: string | undefined } }>(
   () => ({ preview: { branch: undefined } }),
 );
 
+const { deleteFiles } = vi.hoisted(() => ({
+  deleteFiles: vi.fn<() => Promise<{ success: boolean }>>(),
+}));
+
 vi.mock('server-only', () => ({}));
+vi.mock('uploadthing/server', () => ({
+  UTApi: class {
+    deleteFiles = deleteFiles;
+    getUsageInfo = () => Promise.resolve({});
+  },
+}));
 vi.mock('~/env', async (importOriginal) => ({
   env: {
     ...(await importOriginal<typeof import('~/env')>()).env,
@@ -139,5 +150,95 @@ describe('changing the storage after an abandoned import', () => {
       await saveS3Config({ ...OLD_S3, s3AccessKeyId: 'replacement' }),
     ).toEqual({ success: true });
     expect(await prisma.unreferencedFile.count()).toBe(1);
+  });
+});
+
+describe('changing one setting of the storage after an abandoned import', () => {
+  it.each([
+    ['s3Endpoint', 'https://new.example.org'],
+    ['s3Bucket', 'new-bucket'],
+    ['storageProvider', 'uploadthing'],
+  ] as const)('%s first empties the old storage', async (key, value) => {
+    const stored = async () =>
+      (await prisma.appSettings.findUnique({ where: { key } }))?.value;
+    const before = await stored();
+
+    storageIsUp = false;
+    expect(await setAppSetting(key, value)).toMatchObject({
+      success: false,
+      error: expect.stringContaining('filesRemainInCurrentStorage'),
+    });
+    expect(await stored()).toBe(before);
+
+    storageIsUp = true;
+    expect(await setAppSetting(key, value)).toEqual({ success: true });
+    expect(deletions).toEqual([{ bucket: 'old-bucket', keys: ['abandoned'] }]);
+    expect(await stored()).toBe(value);
+  });
+
+  it.each([
+    ['s3Bucket', OLD_S3.s3Bucket],
+    ['s3SecretAccessKey', 'replacement'],
+  ] as const)(
+    '%s is accepted without a deletion when the place stays the same',
+    async (key, value) => {
+      storageIsUp = false;
+      expect(await setAppSetting(key, value)).toEqual({ success: true });
+      expect(await prisma.unreferencedFile.count()).toBe(1);
+    },
+  );
+});
+
+describe('changing the UploadThing token after an abandoned import', () => {
+  const tokenOf = (appId: string, apiKey: string) =>
+    Buffer.from(JSON.stringify({ apiKey, appId, regions: ['a'] })).toString(
+      'base64',
+    );
+  const storedToken = async () =>
+    (
+      await prisma.appSettings.findUnique({
+        where: { key: 'uploadThingToken' },
+      })
+    )?.value;
+  const save = (uploadThingToken: string) =>
+    setUploadThingToken({ uploadThingToken });
+  const oldToken = tokenOf('old-app', 'sk_live_old');
+
+  beforeEach(async () => {
+    deleteFiles.mockReset();
+    deleteFiles.mockResolvedValue({ success: true });
+    await prisma.appSettings.update({
+      where: { key: 'storageProvider' },
+      data: { value: 'uploadthing' },
+    });
+    await prisma.appSettings.create({
+      data: { key: 'uploadThingToken', value: oldToken },
+    });
+  });
+
+  it('first empties the old app when the token is for another one', async () => {
+    const next = tokenOf('new-app', 'sk_live_new');
+    deleteFiles.mockRejectedValueOnce(new Error('down'));
+    expect(await save(next)).toMatchObject({
+      success: false,
+      fieldErrors: {
+        uploadThingToken: [
+          expect.stringContaining('filesRemainInCurrentStorage'),
+        ],
+      },
+    });
+    expect(await storedToken()).toBe(oldToken);
+
+    expect(await save(next)).toEqual({ success: true });
+    expect(await prisma.unreferencedFile.count()).toBe(0);
+    expect(await storedToken()).toBe(next);
+  });
+
+  it('accepts a new token for the same app when the old one fails', async () => {
+    const next = tokenOf('old-app', 'sk_live_new');
+    expect(await save(next)).toEqual({ success: true });
+    expect(deleteFiles).not.toHaveBeenCalled();
+    expect(await prisma.unreferencedFile.count()).toBe(1);
+    expect(await storedToken()).toBe(next);
   });
 });

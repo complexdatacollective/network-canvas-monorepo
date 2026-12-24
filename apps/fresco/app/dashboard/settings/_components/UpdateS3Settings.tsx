@@ -141,8 +141,12 @@ function S3FieldEditor({
     setSaving(true);
     setError(null);
     try {
-      await setAppSetting(settingsKey, value);
-      setSavedValue(value);
+      const result = await setAppSetting(settingsKey, value);
+      if (result.success) {
+        setSavedValue(value);
+      } else {
+        setError(result.error);
+      }
     } catch (caught) {
       captureClientException(caught);
       setError(createMessageError(messages.copyFailedToSaveSetting));
