@@ -397,11 +397,11 @@ describe('printable summary codebook', () => {
   it('names the label or dynamic attribute that uses an attribute in Used In', () => {
     renderCodebook();
     expect(usedInCell(NICKNAME)).toHaveTextContent(
-      'Used in the label of "Person"',
+      'Used in the label of “Person”',
     );
-    expect(usedInCell(SHY)).toHaveTextContent('Used in the label of "Person"');
+    expect(usedInCell(SHY)).toHaveTextContent('Used in the label of “Person”');
     expect(usedInCell(EGO_NICKNAME)).toHaveTextContent(
-      'Used in the participant’s dynamic attribute "greeting"',
+      'Used in the participant’s dynamic attribute “greeting”',
     );
   });
 });

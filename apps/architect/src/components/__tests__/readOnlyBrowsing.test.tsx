@@ -79,7 +79,7 @@ const ALLOWED: readonly AllowedControl[] = [
   // not written to the protocol.
   { role: 'button', name: /^dismiss the note about missing translations$/i },
   // Codebook: search and filter, move between sections, open and close them,
-  // and read an attribute.
+  // read an attribute, and see what uses a section.
   { role: 'searchbox', name: /^search the codebook/i },
   { role: 'checkbox', name: /^show unused only$/i },
   {
@@ -94,6 +94,7 @@ const ALLOWED: readonly AllowedControl[] = [
     within: { role: 'table', name: /^codebook$/i },
   },
   { role: 'button', name: /^view attribute /i },
+  { role: 'button', name: /^used in /i },
   // Resources: filter by type, and open a resource's menu, whose Preview and
   // Download only read. The test of the menu below sweeps what is in it.
   {

@@ -46,37 +46,37 @@ const extraMessages = defineMessages({
   },
   validation: {
     id: 'architect.codebook.usage.validation',
-    defaultMessage: 'Used as validation for "{name}"',
+    defaultMessage: 'Used as validation for “{name}”',
     description:
       "Entry in the Used In cell of a codebook variable: this variable is used by a validation rule of another variable. name is that other variable's name.",
   },
   shape: {
     id: 'architect.codebook.usage.shape',
-    defaultMessage: 'Used in shape settings for "{name}"',
+    defaultMessage: 'Used in shape settings for “{name}”',
     description:
       "Entry in the Used In cell of a codebook node type or variable: it is used in the shape settings of a node type. name is that node type's name.",
   },
   label: {
     id: 'architect.codebook.usage.label',
-    defaultMessage: 'Used in the label of "{type}"',
+    defaultMessage: 'Used in the label of “{type}”',
     description:
       "Entry in the Used In cell of a codebook attribute: the label of a node type shows the attribute, or uses it to choose between versions of its wording. The label is the dynamic attribute that labels each node of the type. type is the node type's name.",
   },
   dynamicAttribute: {
     id: 'architect.codebook.usage.dynamicAttribute',
-    defaultMessage: 'Used in the dynamic attribute "{name}" of "{type}"',
+    defaultMessage: 'Used in the dynamic attribute “{name}” of “{type}”',
     description:
       "Entry in the Used In cell of a codebook attribute: a dynamic attribute of a node type or edge type shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a nickname, that the codebook defines for a type. name is the dynamic attribute's name; type is the name of the node type or edge type.",
   },
   egoDynamicAttribute: {
     id: 'architect.codebook.usage.egoDynamicAttribute',
-    defaultMessage: 'Used in the participant’s dynamic attribute "{name}"',
+    defaultMessage: 'Used in the participant’s dynamic attribute “{name}”',
     description:
       "Entry in the Used In cell of a codebook attribute: a dynamic attribute of the participant (the person being interviewed) shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a greeting, that the codebook defines for the participant. name is the dynamic attribute's name.",
   },
   endpointRule: {
     id: 'architect.codebook.usage.endpointRule',
-    defaultMessage: 'Used in the allowed connections of "{name}"',
+    defaultMessage: 'Used in the allowed connections of “{name}”',
     description:
       "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name. Read by the researcher.",
   },

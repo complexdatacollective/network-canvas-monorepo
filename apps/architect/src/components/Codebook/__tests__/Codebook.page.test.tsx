@@ -24,6 +24,7 @@ const personAttribute = (name: string) =>
     { entity: 'node', typeName: 'person' },
     name,
   );
+const SPARE_TYPE = '5f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
 const SHORT_NAME = '6f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
 const GREETING = '7f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
 
@@ -149,6 +150,101 @@ describe('the table', () => {
     expect(attributeRow('contactFreq')).toBeInTheDocument();
   });
 
+  it('lists what uses a type, from the words that say how much does', async () => {
+    const { user } = renderCodebook();
+    const trigger = within(sectionNamed('person')).getByRole('button', {
+      name: 'used in 18 stages',
+    });
+
+    await user.click(trigger);
+    const uses = await screen.findByRole('dialog', { name: 'Used in' });
+    expect(within(uses).getByRole('link', { name: 'Narrative' })).toBeVisible();
+    // A place that is not a stage, which has no page of its own.
+    expect(uses).toHaveTextContent(
+      'Used in the allowed connections of “visits”',
+    );
+
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(trigger).toHaveFocus();
+  });
+
+  it('opens the list of uses while the pointer is over the words, without taking focus', async () => {
+    const { user } = renderCodebook();
+    search().focus();
+
+    await user.hover(
+      within(sectionNamed('Ego')).getByRole('button', { name: /^used in/ }),
+    );
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Used in' }),
+    ).toBeVisible();
+    expect(search()).toHaveFocus();
+  });
+
+  it('says that only the codebook uses a type, and where', async () => {
+    const { user } = renderCodebook({
+      prepare: ({ codebook }) => {
+        codebook.node = {
+          ...codebook.node,
+          [SPARE_TYPE]: {
+            name: 'spare',
+            color: 'node-color-seq-1',
+            label: { en: 'Spare' },
+            shape: { default: 'circle' },
+          },
+        };
+        const [edge] = Object.values(codebook.edge ?? {});
+        if (edge === undefined) throw new Error('No edge type.');
+        edge.endpointRules = [{ sourceType: SPARE_TYPE, targetType: PERSON }];
+      },
+    });
+
+    await user.click(
+      within(sectionNamed('spare')).getByRole('button', {
+        name: 'used in the codebook only',
+      }),
+    );
+    const uses = await screen.findByRole('dialog', { name: 'Used in' });
+    expect(uses).toHaveTextContent(/Used in the allowed connections of/);
+    expect(within(uses).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('has plain words where nothing uses a type', () => {
+    renderCodebook({
+      prepare: ({ codebook }) => {
+        codebook.edge = {
+          ...codebook.edge,
+          [SPARE_TYPE]: { name: 'spare', color: 'edge-color-seq-1' },
+        };
+      },
+    });
+    const spare = within(sectionNamed('spare'));
+
+    expect(spare.getByText('not used')).toBeInTheDocument();
+    expect(spare.queryByRole('button', { name: /used/ })).toBeNull();
+    expect(spare.getByRole('button', { name: 'Delete type' })).toBeEnabled();
+  });
+
+  it('shows the whole of a name that is cut short', async () => {
+    const { user } = renderCodebook();
+    const button = screen.getByRole('button', {
+      name: 'Edit attribute contactFreq',
+    });
+    // jsdom has no layout, so the name is made too wide.
+    const name = button.querySelector<HTMLElement>('[dir]');
+    if (name === null) throw new Error('The button has no name in it.');
+
+    vi.spyOn(name, 'scrollWidth', 'get').mockReturnValue(200);
+    vi.spyOn(name, 'clientWidth', 'get').mockReturnValue(100);
+    await user.hover(button);
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('contactFreq');
+  });
+
   it('says what to remove first in place of a delete button that could not be used', async () => {
     const { user } = renderCodebook();
 
@@ -159,12 +255,12 @@ describe('the table', () => {
     ).not.toBeInTheDocument();
     expect(
       person.getByText(
-        'To delete this type, first remove it from the places listed under “Used in”.',
+        'To delete this type, first remove it from the stages and other places that use it.',
       ),
     ).toBeInTheDocument();
     expect(
       within(sectionNamed('family member')).getByText(
-        'To delete this type, first remove it from the stages listed under “Used in”.',
+        'To delete this type, first remove it from the stages that use it.',
       ),
     ).toBeInTheDocument();
 
@@ -221,7 +317,9 @@ describe('the list of sections', () => {
       block: 'start',
     });
     // Clear of the navigation bar and of the column headings under it.
-    expect(clearance).toMatch(/--architect-nav-height.*2\.75rem/);
+    expect(clearance).toMatch(
+      /--architect-nav-height.*--codebook-headings-height/,
+    );
     expect(marked()).toBe(entry(/^venue/));
   });
 

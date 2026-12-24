@@ -24,6 +24,7 @@ import {
   useDescribeUse,
 } from './TypeSectionRows';
 import { UsageLinks } from './UsageLinks';
+import { UsagePopover } from './UsagePopover';
 import { deletionMessages } from './useCodebookDeletion';
 
 const messages = defineMessages({
@@ -66,15 +67,9 @@ const messages = defineMessages({
   inUse: {
     id: 'architect.codebook.layouts.inUse',
     defaultMessage:
-      'To delete this layout, first remove it from the stages listed here.',
+      'To delete this layout, first remove it from the stages that use it.',
     description:
-      'Note on the entry for a layout on the Codebook page of Architect, shown instead of a delete button when a stage uses the layout or a rule on a stage names it. The stages listed here are both kinds: the stages that create or show the layout, and the stages with rules that name it. Read by the researcher who designs the protocol.',
-  },
-  unused: {
-    id: 'architect.codebook.section.layoutUnused',
-    defaultMessage: 'No stage uses this layout.',
-    description:
-      'Shown in the section of a layout on the Codebook page of Architect in place of the stages that use it, when there are none. A layout is a named set of node positions. Read by the researcher who designs the protocol.',
+      'Note on the entry for a layout on the Codebook page of Architect, shown instead of a delete button when a stage uses the layout or a rule on a stage names it. Those stages are the ones that create or show the layout, and the ones with rules that name it. Read by the researcher who designs the protocol.',
   },
 });
 
@@ -102,6 +97,7 @@ const LayoutSectionRows = ({
     ...layout.readBy,
     ...layout.namedByRules,
   ]).length;
+  const use = describeUse(stageCount, section.inUse);
 
   return (
     <TableBody
@@ -125,65 +121,76 @@ const LayoutSectionRows = ({
                   ),
                 }),
               ]),
-          describeUse(stageCount, section.inUse),
         ]}
+        usage={
+          section.inUse ? (
+            <UsagePopover label={use}>
+              {(close) => (
+                <DetailList className="w-88 max-w-full">
+                  <UseRow
+                    label={messages.setBy}
+                    listed={layout.setBy.length > 0}
+                  >
+                    <UsageLinks usage={layout.setBy} inline />
+                  </UseRow>
+                  <UseRow
+                    label={messages.readBy}
+                    listed={layout.readBy.length > 0}
+                  >
+                    <UsageLinks usage={layout.readBy} inline />
+                  </UseRow>
+                  <UseRow
+                    label={messages.nodeTypes}
+                    listed={layout.nodeTypes.length > 0}
+                  >
+                    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                      {layout.nodeTypes.map(({ id, name }) => (
+                        <li key={id} className="max-w-full wrap-anywhere">
+                          <SectionLink
+                            sectionKey={typeSectionKey({
+                              entity: 'node',
+                              type: id,
+                            })}
+                            onGoToSection={(key) => {
+                              close();
+                              onGoToSection(key);
+                            }}
+                          >
+                            {name}
+                          </SectionLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </UseRow>
+                  <UseRow
+                    label={messages.namedByRules}
+                    listed={layout.namedByRules.length > 0}
+                  >
+                    <UsageLinks usage={layout.namedByRules} inline />
+                  </UseRow>
+                </DetailList>
+              )}
+            </UsagePopover>
+          ) : (
+            <bdi>{use}</bdi>
+          )
+        }
       >
         {section.inUse ? (
-          <>
-            <DetailList className="w-full">
-              <UseRow label={messages.setBy} listed={layout.setBy.length > 0}>
-                <UsageLinks usage={layout.setBy} inline />
-              </UseRow>
-              <UseRow label={messages.readBy} listed={layout.readBy.length > 0}>
-                <UsageLinks usage={layout.readBy} inline />
-              </UseRow>
-              <UseRow
-                label={messages.nodeTypes}
-                listed={layout.nodeTypes.length > 0}
-              >
-                <ul className="flex flex-wrap gap-x-4 gap-y-1">
-                  {layout.nodeTypes.map(({ id, name }) => (
-                    <li key={id} className="max-w-full wrap-anywhere">
-                      <SectionLink
-                        sectionKey={typeSectionKey({
-                          entity: 'node',
-                          type: id,
-                        })}
-                        onGoToSection={onGoToSection}
-                      >
-                        {name}
-                      </SectionLink>
-                    </li>
-                  ))}
-                </ul>
-              </UseRow>
-              <UseRow
-                label={messages.namedByRules}
-                listed={layout.namedByRules.length > 0}
-              >
-                <UsageLinks usage={layout.namedByRules} inline />
-              </UseRow>
-            </DetailList>
-            <Paragraph emphasis="muted" margin="none" className="text-sm">
-              {intl.formatMessage(messages.inUse)}
-            </Paragraph>
-          </>
+          <Paragraph margin="none" className="text-sm">
+            {intl.formatMessage(messages.inUse)}
+          </Paragraph>
         ) : (
-          <>
-            <Paragraph emphasis="muted" margin="none" className="text-sm">
-              {intl.formatMessage(messages.unused)}
-            </Paragraph>
-            {!readOnly && (
-              <Button
-                size="sm"
-                color="destructive"
-                icon={<Trash2 aria-hidden />}
-                onClick={onDelete}
-              >
-                {intl.formatMessage(deletionMessages.deleteLayout)}
-              </Button>
-            )}
-          </>
+          !readOnly && (
+            <Button
+              size="sm"
+              color="destructive"
+              icon={<Trash2 aria-hidden />}
+              onClick={onDelete}
+            >
+              {intl.formatMessage(deletionMessages.deleteLayout)}
+            </Button>
+          )
         )}
       </SectionHeader>
     </TableBody>

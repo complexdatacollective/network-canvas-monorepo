@@ -445,7 +445,7 @@
   },
   "architect.codebook.entityType.usedIn": {
     "defaultMessage": "Used in",
-    "description": "Label before the list of stage links on a node type or edge type section of the Codebook page, introducing the stages that use the type. Shown beside the list, with no colon."
+    "description": "Heading of the small window on the Codebook page of Architect that lists the stages and other places that use the participant’s attributes, a node type, an edge type or a layout. It opens from the words “used in 3 stages” in the heading of that section. Read by the researcher who designs the protocol."
   },
   "architect.codebook.error.attributeInUse": {
     "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the stages listed under “Used in” first.",
@@ -492,8 +492,8 @@
     "description": "Button on the entry for an unused layout on the Codebook page of Architect, and the title and confirm button of the dialog that it opens. Delete is a verb. A layout is a named set of node positions. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.inUse": {
-    "defaultMessage": "To delete this layout, first remove it from the stages listed here.",
-    "description": "Note on the entry for a layout on the Codebook page of Architect, shown instead of a delete button when a stage uses the layout or a rule on a stage names it. The stages listed here are both kinds: the stages that create or show the layout, and the stages with rules that name it. Read by the researcher who designs the protocol."
+    "defaultMessage": "To delete this layout, first remove it from the stages that use it.",
+    "description": "Note on the entry for a layout on the Codebook page of Architect, shown instead of a delete button when a stage uses the layout or a rule on a stage names it. Those stages are the ones that create or show the layout, and the ones with rules that name it. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.namedByRules": {
     "defaultMessage": "Stages with rules that name it",
@@ -539,10 +539,6 @@
     "defaultMessage": "Layout",
     "description": "Says that a section on the Codebook page of Architect is about a layout: a named set of node positions. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
   },
-  "architect.codebook.section.layoutUnused": {
-    "defaultMessage": "No stage uses this layout.",
-    "description": "Shown in the section of a layout on the Codebook page of Architect in place of the stages that use it, when there are none. A layout is a named set of node positions. Read by the researcher who designs the protocol."
-  },
   "architect.codebook.section.noMatchingAttributes": {
     "defaultMessage": "No attributes match the filters.",
     "description": "Message shown in place of the attributes of a type on the Codebook page of Architect, when the type itself matches the search or “Show unused only” and none of its attributes do. Read by the researcher who designs the protocol."
@@ -560,12 +556,12 @@
     "description": "Says what the section “Ego” on the Codebook page of Architect is about: the participant, who is the person being interviewed. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
   },
   "architect.codebook.section.removeFromPlaces": {
-    "defaultMessage": "To delete this type, first remove it from the places listed under “Used in”.",
-    "description": "Shown in place of the delete button of a node type on the Codebook page of Architect while something uses it that is not a stage, such as the allowed connections of an edge type. “Used in” is the label of the list above it. Read by the researcher who designs the protocol."
+    "defaultMessage": "To delete this type, first remove it from the stages and other places that use it.",
+    "description": "Shown in place of the delete button of a node type on the Codebook page of Architect while something uses it that is not a stage, such as the allowed connections of an edge type. Read by the researcher who designs the protocol."
   },
   "architect.codebook.section.removeFromStages": {
-    "defaultMessage": "To delete this type, first remove it from the stages listed under “Used in”.",
-    "description": "Shown in place of the delete button of a node type or an edge type on the Codebook page of Architect while stages use it. “Used in” is the label of the list above it. Read by the researcher who designs the protocol."
+    "defaultMessage": "To delete this type, first remove it from the stages that use it.",
+    "description": "Shown in place of the delete button of a node type or an edge type on the Codebook page of Architect while stages use it. Read by the researcher who designs the protocol."
   },
   "architect.codebook.section.usedInCodebook": {
     "defaultMessage": "used in the codebook only",
@@ -612,11 +608,11 @@
     "description": "Heading of the column of validation rules, such as Required, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol."
   },
   "architect.codebook.usage.dynamicAttribute": {
-    "defaultMessage": "Used in the dynamic attribute \"{name}\" of \"{type}\"",
+    "defaultMessage": "Used in the dynamic attribute “{name}” of “{type}”",
     "description": "Entry in the Used In cell of a codebook attribute: a dynamic attribute of a node type or edge type shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a nickname, that the codebook defines for a type. name is the dynamic attribute's name; type is the name of the node type or edge type."
   },
   "architect.codebook.usage.egoDynamicAttribute": {
-    "defaultMessage": "Used in the participant’s dynamic attribute \"{name}\"",
+    "defaultMessage": "Used in the participant’s dynamic attribute “{name}”",
     "description": "Entry in the Used In cell of a codebook attribute: a dynamic attribute of the participant (the person being interviewed) shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a greeting, that the codebook defines for the participant. name is the dynamic attribute's name."
   },
   "architect.codebook.usage.elsewhere": {
@@ -624,15 +620,15 @@
     "description": "Entry in the Used In cell of the codebook when the item is referenced from a place that has no more specific description."
   },
   "architect.codebook.usage.endpointRule": {
-    "defaultMessage": "Used in the allowed connections of \"{name}\"",
+    "defaultMessage": "Used in the allowed connections of “{name}”",
     "description": "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name. Read by the researcher."
   },
   "architect.codebook.usage.label": {
-    "defaultMessage": "Used in the label of \"{type}\"",
+    "defaultMessage": "Used in the label of “{type}”",
     "description": "Entry in the Used In cell of a codebook attribute: the label of a node type shows the attribute, or uses it to choose between versions of its wording. The label is the dynamic attribute that labels each node of the type. type is the node type's name."
   },
   "architect.codebook.usage.shape": {
-    "defaultMessage": "Used in shape settings for \"{name}\"",
+    "defaultMessage": "Used in shape settings for “{name}”",
     "description": "Entry in the Used In cell of a codebook node type or variable: it is used in the shape settings of a node type. name is that node type's name."
   },
   "architect.codebook.usage.shownOnNodes": {
@@ -644,7 +640,7 @@
     "description": "Placeholder name shown in the Used In cell of the codebook when the variable or type that references this item cannot be found."
   },
   "architect.codebook.usage.validation": {
-    "defaultMessage": "Used as validation for \"{name}\"",
+    "defaultMessage": "Used as validation for “{name}”",
     "description": "Entry in the Used In cell of a codebook variable: this variable is used by a validation rule of another variable. name is that other variable's name."
   },
   "architect.codebook.validation.ruleWithAttribute": {

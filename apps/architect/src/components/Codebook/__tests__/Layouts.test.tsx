@@ -67,6 +67,20 @@ const listed = (entry: HTMLElement, term: string) => {
 
 const LAYOUTS_ROW = 'Layouts';
 
+/** The list that the words saying how much uses a layout open. */
+const usesOf = (name: string) => {
+  fireEvent.click(
+    within(sectionNamed(name)).getByRole('button', { name: /^used in/ }),
+  );
+  return screen.findByRole('dialog', { name: 'Used in' });
+};
+const closeUses = async () => {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+};
+
 const search = (term: string) => {
   fireEvent.change(
     screen.getByRole('searchbox', { name: 'Search the codebook' }),
@@ -84,10 +98,10 @@ const layoutsGroup = () =>
   ).getByRole('heading', { name: 'Layouts' }).parentElement?.parentElement;
 
 describe('the layouts on the Codebook page', () => {
-  it('lists each layout with setting stages, reading stages and node types', () => {
+  it('lists each layout with setting stages, reading stages and node types', async () => {
     renderCodebook({ protocol: FIXTURE });
 
-    const closeness = sectionNamed('closenessLayout');
+    const closeness = await usesOf('closenessLayout');
     expect(listed(closeness, 'Created on')).toEqual([
       'Sociogram',
       'Network Composer',
@@ -101,7 +115,8 @@ describe('the layouts on the Codebook page', () => {
       within(closeness).getByRole('link', { name: 'person' }),
     ).toHaveAttribute('href', `#codebook-node-${PERSON}`);
 
-    const shared = sectionNamed('people_and_venues');
+    await closeUses();
+    const shared = await usesOf('people_and_venues');
     expect(listed(shared, 'Created on')).toEqual([
       'Sociogram with people and venues',
     ]);
@@ -111,7 +126,8 @@ describe('the layouts on the Codebook page', () => {
     expect(listed(shared, 'Applied to')).toEqual(['person', 'venue']);
 
     // A layout that is only read has no node types with positions in it.
-    const shownOnly = sectionNamed(SHOWN_ONLY_LAYOUT.name);
+    await closeUses();
+    const shownOnly = await usesOf(SHOWN_ONLY_LAYOUT.name);
     expect(listed(shownOnly, 'Shown on')).toEqual(['Narrative']);
     expect(within(shownOnly).queryByText('Applied to')).not.toBeInTheDocument();
   });
@@ -177,7 +193,7 @@ describe('the layouts on the Codebook page', () => {
     expect(layoutsGroup()).toHaveTextContent(/No layouts yet/);
   });
 
-  it('does not offer delete for a layout that only a filter rule names', () => {
+  it('does not offer delete for a layout that only a filter rule names', async () => {
     const protocol = structuredClone(FIXTURE);
     const sociogram = protocol.stages.find(
       (stage) => stage.id === stageId('Sociogram'),
@@ -202,9 +218,9 @@ describe('the layouts on the Codebook page', () => {
     renderCodebook({ protocol });
 
     const named = sectionNamed('manualLayout');
-    expect(listed(named, 'Stages with rules that name it')).toEqual([
-      'Sociogram',
-    ]);
+    expect(
+      listed(await usesOf('manualLayout'), 'Stages with rules that name it'),
+    ).toEqual(['Sociogram']);
     expect(within(named).queryByText('not used')).not.toBeInTheDocument();
     expect(
       within(named).queryByRole('button', { name: 'Delete layout' }),

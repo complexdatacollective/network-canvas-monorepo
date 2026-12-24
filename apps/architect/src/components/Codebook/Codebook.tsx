@@ -22,6 +22,7 @@ import {
   TableRow,
 } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { CodebookVariableInlineEditorHandle } from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import {
@@ -100,16 +101,19 @@ const COLUMN_HEADINGS: Record<CodebookColumn, MessageDescriptor> = {
 /** The attribute has what the others leave. */
 const COLUMN_WIDTHS: Record<CodebookColumn, string> = {
   attribute: '',
-  validation: 'w-[28%]',
-  usedIn: 'w-[28%]',
+  validation: 'w-[24%]',
+  usedIn: 'w-[18%]',
 };
 
 /** How long what was just created or linked to stays highlighted. */
 const HIGHLIGHT_MS = 2500;
 
-/** The height of the column headings and of a section's header above a row. */
-const HEADINGS_HEIGHT = '2.75rem';
-const HEADERS_HEIGHT = '7rem';
+/**
+ * The height of the column headings, which the card sets, and of them with a
+ * section's name line under them, above a row.
+ */
+const HEADINGS_HEIGHT = 'var(--codebook-headings-height)';
+const HEADERS_HEIGHT = 'calc(var(--codebook-headings-height) + 4.5rem)';
 
 /**
  * The sections with some attributes in them, whether or not the filters would
@@ -502,18 +506,26 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
             // The page scrolls, not the table, so that the headings and the
             // header of the section being read can stay in view.
             surfaceProps={{
-              className: 'overflow-clip border-0',
+              className:
+                'overflow-clip border-0 [--codebook-headings-height:3.75rem]',
               shadow: 'sm',
             }}
             scrollerClassName="overflow-visible"
           >
             <colgroup>
               {columns.map((column) => (
-                <col key={column} className={COLUMN_WIDTHS[column]} />
+                <col
+                  key={column}
+                  className={cx(
+                    COLUMN_WIDTHS[column],
+                    // Room for "Not used" beside a name on a phone.
+                    column === 'usedIn' && columns.length === 2 && 'w-[32%]',
+                  )}
+                />
               ))}
             </colgroup>
             <TableHeader>
-              <TableRow className="h-11 transition-none">
+              <TableRow className="h-(--codebook-headings-height) border-b-0 transition-none">
                 {columns.map((column, index) => (
                   <TableHead
                     key={column}
@@ -522,7 +534,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                     // The box above each heading is the page's background,
                     // so that rows which have scrolled past the headings are
                     // not seen around the navigation bar.
-                    className="bg-surface-accent text-surface-accent-contrast font-heading before:bg-background sticky top-(--architect-nav-height) z-3 w-auto px-4 text-base font-bold whitespace-normal before:absolute before:inset-x-0 before:bottom-full before:h-(--architect-nav-height)"
+                    className="bg-surface-1 text-surface-1-contrast font-heading before:bg-surface-1 sticky top-(--architect-nav-height) z-3 w-auto px-4 text-lg font-bold whitespace-normal before:absolute before:inset-x-0 before:bottom-full before:h-(--architect-nav-height)"
                   >
                     {intl.formatMessage(COLUMN_HEADINGS[column])}
                   </TableHead>

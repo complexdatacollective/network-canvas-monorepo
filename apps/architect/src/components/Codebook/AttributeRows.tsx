@@ -6,6 +6,11 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import { Button } from '@codaco/fresco-ui/Button';
 import { TableCell, TableHead, TableRow } from '@codaco/fresco-ui/Table';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@codaco/fresco-ui/Tooltip';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
@@ -165,29 +170,48 @@ const RowFrame = ({
         scope="row"
         className="w-auto px-4 py-1.5 font-normal whitespace-normal"
       >
-        <button
-          id={controlId}
-          type="button"
-          aria-label={controlLabel}
-          aria-describedby={
-            pill.description === undefined && match === undefined
-              ? undefined
-              : descriptionId
-          }
-          aria-expanded={expanded}
-          aria-controls={expanded === true ? controls : undefined}
-          disabled={disabled}
-          onClick={onOpen}
-          className="focusable flex max-w-full min-w-0 cursor-pointer rounded-lg text-start disabled:cursor-not-allowed"
+        <Tooltip
+          onOpenChange={(open, details) => {
+            // Only for a name that is cut short.
+            const button = details.trigger;
+            const name = button?.querySelector<HTMLElement>('[dir]');
+            if (open && !(name && name.scrollWidth > name.clientWidth)) {
+              details.cancel();
+            }
+          }}
         >
-          <VariablePill
-            {...pill}
-            size="md"
-            wrap
-            describeKind
-            descriptionId={descriptionId}
+          <TooltipTrigger
+            render={
+              <button
+                id={controlId}
+                type="button"
+                aria-label={controlLabel}
+                aria-describedby={
+                  pill.description === undefined && match === undefined
+                    ? undefined
+                    : descriptionId
+                }
+                aria-expanded={expanded}
+                aria-controls={expanded === true ? controls : undefined}
+                disabled={disabled}
+                onClick={onOpen}
+                className="focusable flex max-w-full min-w-0 cursor-pointer rounded-lg text-start disabled:cursor-not-allowed"
+              >
+                <VariablePill
+                  {...pill}
+                  size="md"
+                  describeKind
+                  descriptionId={descriptionId}
+                />
+              </button>
+            }
           />
-        </button>
+          <TooltipContent>
+            <span dir="auto" className="text-match-parent wrap-anywhere">
+              {pill.name}
+            </span>
+          </TooltipContent>
+        </Tooltip>
         {match !== undefined && (
           <p
             id={descriptionId}

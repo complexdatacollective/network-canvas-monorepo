@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import Eyebrow from '@codaco/fresco-ui/typography/Eyebrow';
 import { cx } from '@codaco/fresco-ui/utils/cva';
@@ -24,13 +24,18 @@ export const DetailList = ({
 
 export const DetailRow = ({
   label,
+  tone,
   children,
 }: {
   label: ReactNode;
+  /** `default` where a muted label would be too faint, as on a color. */
+  tone?: ComponentProps<typeof Eyebrow>['tone'];
   children: ReactNode;
 }) => (
   <div className="grid items-baseline gap-y-1 @xs:col-span-2 @xs:grid-cols-subgrid">
-    <Eyebrow render={<dt />}>{label}</Eyebrow>
+    <Eyebrow tone={tone} render={<dt />}>
+      {label}
+    </Eyebrow>
     <dd className="min-w-0">{children}</dd>
   </div>
 );

@@ -27,6 +27,7 @@ import {
 } from './sectionElements';
 import SectionHeader from './SectionHeader';
 import { UsageLinks } from './UsageLinks';
+import { UsagePopover } from './UsagePopover';
 import type { CodebookColumn } from './useCodebookColumns';
 import { deletionMessages } from './useCodebookDeletion';
 
@@ -111,12 +112,6 @@ const messages = defineMessages({
     description:
       'Message shown in place of the attributes of a type on the Codebook page of Architect, when the type itself matches the search or “Show unused only” and none of its attributes do. Read by the researcher who designs the protocol.',
   },
-  usedIn: {
-    id: 'architect.codebook.entityType.usedIn',
-    defaultMessage: 'Used in',
-    description:
-      'Label before the list of stage links on a node type or edge type section of the Codebook page, introducing the stages that use the type. Shown beside the list, with no colon.',
-  },
   layouts: {
     id: 'architect.codebook.entityType.layouts',
     defaultMessage: 'Layouts',
@@ -126,16 +121,16 @@ const messages = defineMessages({
   removeFromStages: {
     id: 'architect.codebook.section.removeFromStages',
     defaultMessage:
-      'To delete this type, first remove it from the stages listed under “Used in”.',
+      'To delete this type, first remove it from the stages that use it.',
     description:
-      'Shown in place of the delete button of a node type or an edge type on the Codebook page of Architect while stages use it. “Used in” is the label of the list above it. Read by the researcher who designs the protocol.',
+      'Shown in place of the delete button of a node type or an edge type on the Codebook page of Architect while stages use it. Read by the researcher who designs the protocol.',
   },
   removeFromPlaces: {
     id: 'architect.codebook.section.removeFromPlaces',
     defaultMessage:
-      'To delete this type, first remove it from the places listed under “Used in”.',
+      'To delete this type, first remove it from the stages and other places that use it.',
     description:
-      'Shown in place of the delete button of a node type on the Codebook page of Architect while something uses it that is not a stage, such as the allowed connections of an edge type. “Used in” is the label of the list above it. Read by the researcher who designs the protocol.',
+      'Shown in place of the delete button of a node type on the Codebook page of Architect while something uses it that is not a stage, such as the allowed connections of an edge type. Read by the researcher who designs the protocol.',
   },
 });
 
@@ -241,11 +236,10 @@ const TypeSectionRows = ({
           count,
           dynamic: dynamicAttributes.length,
         }),
-    describeUse(stageCount, !isEgo && section.inUse),
   ];
 
   const deletable = !isEgo && !section.inUse && !readOnly;
-  const showsUse = !isEgo && usage.length > 0;
+  const use = describeUse(stageCount, usage.length > 0);
 
   return (
     <TableBody
@@ -259,6 +253,15 @@ const TypeSectionRows = ({
         pinned={pinned}
         highlighted={highlighted === sectionControlId(section.key)}
         summary={summary}
+        usage={
+          usage.length === 0 ? (
+            <bdi>{use}</bdi>
+          ) : (
+            <UsagePopover label={use}>
+              {() => <UsageLinks usage={usage} />}
+            </UsagePopover>
+          )
+        }
         actions={
           <>
             <Button
@@ -282,35 +285,31 @@ const TypeSectionRows = ({
           </>
         }
       >
-        {(showsUse || layouts.length > 0 || deletable) && (
+        {(layouts.length > 0 || !isEgo) && (
           <>
-            {(showsUse || layouts.length > 0) && (
+            {layouts.length > 0 && (
               <DetailList className="w-full">
-                {showsUse && (
-                  <DetailRow label={intl.formatMessage(messages.usedIn)}>
-                    <UsageLinks usage={usage} inline />
-                  </DetailRow>
-                )}
-                {layouts.length > 0 && (
-                  <DetailRow label={intl.formatMessage(messages.layouts)}>
-                    <ul className="flex flex-wrap gap-x-4 gap-y-1">
-                      {layouts.map(({ id, name }) => (
-                        <li key={id} className="max-w-full wrap-anywhere">
-                          <SectionLink
-                            sectionKey={layoutSectionKey(id)}
-                            onGoToSection={onGoToSection}
-                          >
-                            {name}
-                          </SectionLink>
-                        </li>
-                      ))}
-                    </ul>
-                  </DetailRow>
-                )}
+                <DetailRow
+                  tone="default"
+                  label={intl.formatMessage(messages.layouts)}
+                >
+                  <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                    {layouts.map(({ id, name }) => (
+                      <li key={id} className="max-w-full wrap-anywhere">
+                        <SectionLink
+                          sectionKey={layoutSectionKey(id)}
+                          onGoToSection={onGoToSection}
+                        >
+                          {name}
+                        </SectionLink>
+                      </li>
+                    ))}
+                  </ul>
+                </DetailRow>
               </DetailList>
             )}
-            {showsUse && (
-              <Paragraph emphasis="muted" margin="none" className="text-sm">
+            {!isEgo && section.inUse && (
+              <Paragraph margin="none" className="text-sm">
                 {intl.formatMessage(
                   stageCount === usage.length
                     ? messages.removeFromStages

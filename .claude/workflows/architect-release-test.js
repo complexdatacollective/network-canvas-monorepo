@@ -605,8 +605,8 @@ include it.
    path a person actually uses. Confirm the node type you created is listed
    both in the list of sections and as a section of the table, that the first
    row of its section is its label, whose name has a border in several colors,
-   that the heading of the section says where the type is used, and that its
-   entry in the list of sections moves to the section. Open the row of one of its
+   that "used in 1 stage" in the heading of the section opens a list with your
+   stage in it, and that its entry in the list of sections moves to the section. Open the row of one of its
    attributes, change the name, press "Save changes" and confirm that the
    row shows the new name.
 3. "summary": Open the protocol summary via its user-facing control (again,

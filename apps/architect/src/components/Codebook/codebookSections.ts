@@ -251,6 +251,16 @@ export const stagesAmong = (usages: readonly UsageMeta[]): UsageMeta[] => [
   ).values(),
 ];
 
+/** The stages among `usages`, and then the other places, each once. */
+const placesAmong = (usages: readonly UsageMeta[]): UsageMeta[] => [
+  ...stagesAmong(usages),
+  ...[
+    ...new Set(
+      usages.flatMap(({ id, label }) => (id === undefined ? label : [])),
+    ),
+  ].map((label) => ({ label })),
+];
+
 const typeSection = (
   state: RootState,
   protocol: CurrentProtocol,
@@ -292,7 +302,7 @@ const typeSection = (
     inUse: use?.inUse ?? true,
     usage:
       use?.usage ??
-      stagesAmong(
+      placesAmong(
         [...attributes, ...dynamicAttributes].flatMap(({ usage }) => usage),
       ),
     attributes,

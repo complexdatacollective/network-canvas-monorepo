@@ -150,7 +150,7 @@ describe('getUsageAsStageMeta() with codebook validation references', () => {
       ];
 
       expect(getUsageAsStageMeta([], mockVariableMetaByIndex, usage)).toEqual([
-        { label: 'Used as validation for "name"' },
+        { label: 'Used as validation for “name”' },
       ]);
     },
   );
@@ -164,7 +164,7 @@ describe('getUsageAsStageMeta() with codebook validation references', () => {
       getUsageAsStageMeta([], mockVariableMetaByIndex, [
         at('codebook', 'ego', 'variables', '1', 'validation', 'sameAs'),
       ]),
-    ).toEqual([{ label: 'Used as validation for "name"' }]);
+    ).toEqual([{ label: 'Used as validation for “name”' }]);
   });
 });
 
@@ -180,7 +180,7 @@ describe('getUsageAsStageMeta() with endpoint rule references', () => {
           edge: { worksAt: { name: 'Works at', color: 'edge-color-seq-1' } },
         },
       ),
-    ).toEqual([{ label: 'Used in the allowed connections of "Works at"' }]);
+    ).toEqual([{ label: 'Used in the allowed connections of “Works at”' }]);
   });
 });
 
@@ -337,7 +337,7 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
 
     expect(properties?.variables['target.id']?.inUse).toBe(true);
     expect(properties?.variables['target.id']?.usage).toEqual([
-      { label: 'Used as validation for "Owner"' },
+      { label: 'Used as validation for “Owner”' },
     ]);
   });
 
@@ -383,7 +383,7 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
 
     expect(properties?.variables.category?.inUse).toBe(true);
     expect(properties?.variables.category?.usage).toEqual([
-      { label: 'Used in shape settings for "Person"' },
+      { label: 'Used in shape settings for “Person”' },
     ]);
   });
 });
@@ -504,26 +504,26 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
 
   it('names the label, for an attribute that it chooses its wording by through a condition', () => {
     expect(usageOf({ entity: 'node', type: PERSON }, SHY)).toEqual([
-      'Used in the label of "Person"',
+      'Used in the label of “Person”',
     ]);
   });
 
   it('names a dynamic attribute that shows the attribute through a function', () => {
     expect(usageOf({ entity: 'node', type: PERSON }, NICKNAME)).toEqual([
-      'Used in the dynamic attribute "Initial" of "Person"',
+      'Used in the dynamic attribute “Initial” of “Person”',
     ]);
   });
 
   it('names both a stage and the label when both use the attribute', () => {
     expect(usageOf({ entity: 'node', type: PERSON }, MOOD)).toEqual([
       'Names',
-      'Used in the label of "Person"',
+      'Used in the label of “Person”',
     ]);
   });
 
   it('names the participant’s dynamic attribute', () => {
     expect(usageOf({ entity: 'ego' }, EGO_NICKNAME)).toEqual([
-      'Used in the participant’s dynamic attribute "greeting"',
+      'Used in the participant’s dynamic attribute “greeting”',
     ]);
   });
 });

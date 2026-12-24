@@ -24,6 +24,8 @@ type SectionHeaderProps = Readonly<{
   highlighted: boolean;
   /** What the section is, one phrase each. */
   summary: readonly string[];
+  /** The last of those phrases: what uses the section. */
+  usage: ReactNode;
   /** The buttons at the end of the name line. */
   actions?: ReactNode;
   /** What else there is to say about the section, under its name line. */
@@ -45,17 +47,15 @@ const SectionHeader = ({
   pinned,
   highlighted,
   summary,
+  usage,
   actions,
   children,
 }: SectionHeaderProps) => {
   const controlId = sectionControlId(section.key);
-  // Mixed with the surface, because the rows pass under the name line.
-  const highlight =
-    highlighted && 'bg-[color-mix(in_oklab,var(--warning)_35%,var(--surface))]';
   const hasDetails = Boolean(children);
   const name = (
     <>
-      <SectionIcon section={section} />
+      <SectionIcon section={section} onColor />
       <span dir="auto" className="text-match-parent min-w-0 wrap-anywhere">
         {section.name}
       </span>
@@ -70,16 +70,18 @@ const SectionHeader = ({
             'w-auto p-0 whitespace-normal',
             pinned &&
               // Not in a window too short to leave room for rows under it.
-              '[@media(min-height:38rem)]:sticky [@media(min-height:38rem)]:top-[calc(var(--architect-nav-height)+2.75rem)] [@media(min-height:38rem)]:z-2',
+              '[@media(min-height:38rem)]:sticky [@media(min-height:38rem)]:top-[calc(var(--architect-nav-height)+var(--codebook-headings-height)-1px)] [@media(min-height:38rem)]:z-2',
           )}
         >
           <Surface
             noContainer
             spacing="none"
             shadow="none"
+            series="accent"
             className={cx(
-              'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-none px-4 py-2.5',
-              highlight,
+              // The focus color is too close to this surface.
+              'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-none px-4 py-2.5 [--focus-color:currentColor]',
+              highlighted && 'inset-ring-warning inset-ring-4',
             )}
           >
             <Heading
@@ -112,14 +114,15 @@ const SectionHeader = ({
                 </button>
               )}
             </Heading>
-            <p className="min-w-0 flex-[1_1_16rem] text-sm text-current/70">
-              {summary.map((phrase, index) => (
+            <p className="min-w-0 flex-[1_1_16rem] text-sm">
+              {summary.map((phrase) => (
                 <Fragment key={phrase}>
-                  {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- a separator, not words */}
-                  {index > 0 && ' · '}
                   <bdi>{phrase}</bdi>
+                  {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- a separator, not words */}
+                  {' · '}
                 </Fragment>
               ))}
+              {usage}
             </p>
             {actions !== undefined && (
               <div className="ms-auto flex flex-wrap justify-end gap-2">
@@ -139,12 +142,8 @@ const SectionHeader = ({
               noContainer
               spacing="none"
               shadow="none"
-              className={cx(
-                'flex flex-col items-start gap-3 rounded-none px-4 pt-1 pb-4',
-                // The link color is too light for small text on this surface.
-                '[--link-underline-active:100%_3px] [--link-underline-rest:100%_1px] [--link:currentColor]',
-                highlight,
-              )}
+              series="accent"
+              className="flex flex-col items-start gap-3 rounded-none px-4 pt-1 pb-4 [--focus-color:currentColor]"
             >
               {children}
             </Surface>
