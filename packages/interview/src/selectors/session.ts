@@ -363,7 +363,7 @@ export const getNetworkNodes = createSelector(
   (network) => network?.nodes ?? [],
 );
 
-export const getNetworkEgo = createSelector(
+const getNetworkEgo = createSelector(
   getFilteredNetwork,
   (network) => network?.ego ?? null,
 );
