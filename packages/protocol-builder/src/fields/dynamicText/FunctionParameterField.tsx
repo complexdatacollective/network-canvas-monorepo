@@ -26,7 +26,6 @@ import { VariablePill } from '../VariablePill.tsx';
 import type { FunctionParameterSource } from './editorEnvironment.ts';
 import { valueDescription } from './entityGroups.ts';
 import {
-  type CatalogFunction,
   firstLettersOf,
   functionName,
   functionParameterMessages,
@@ -170,9 +169,9 @@ const exampleTags = {
 };
 
 type ParametersProps = Readonly<{
-  /** The function, or Today's date, which has no parameters. */
-  kind: CatalogFunction;
-  /** The pill's own use, among `data`'s; absent for Today's date. */
+  /** The function. */
+  kind: FunctionKind;
+  /** The pill's own use, among `data`'s. */
   rootId?: string;
   data?: FunctionPillData;
   onChange: (data: FunctionPillData) => void;
@@ -260,7 +259,7 @@ export function FunctionParameters({
 /** What a function does, as its parameters' heading says it. */
 const descriptionOf = (
   intl: IntlShape,
-  kind: CatalogFunction,
+  kind: FunctionKind,
   use: FunctionUseDraft | undefined,
   source: FunctionParameterSource,
 ): string => {
@@ -280,6 +279,12 @@ const descriptionOf = (
     case 'numberOfNodes':
     case 'firstLetters':
     case 'initials':
+    case 'add':
+    case 'subtract':
+    case 'multiply':
+    case 'divide':
+    case 'average':
+    case 'yearsSince':
     case 'today':
     default:
       return functionDescription(intl, kind);

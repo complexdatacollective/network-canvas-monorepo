@@ -6,13 +6,17 @@ import {
   POP_DIRECTIONAL_ISOLATE as PDI,
   RIGHT_TO_LEFT_ISOLATE as RLI,
 } from '@codaco/app-i18n/messages';
-import type { FunctionUse } from '@codaco/protocol-validation';
+import { FUNCTION_KINDS, type FunctionUse } from '@codaco/protocol-validation';
 
 import { enIntl, esIntl } from '../../../testing/i18n.ts';
 import { testId } from '../../../testing/testId.ts';
 import {
+  CONTEXT_FREE_FUNCTIONS,
+  ENTITY_FUNCTIONS,
   firstLettersOf,
+  functionDescription,
   functionMenuLabel,
+  functionReading,
   functionsOf,
   functionPieces,
   functionUseText,
@@ -130,6 +134,47 @@ describe('a use of a function', () => {
     );
     expect(functionMenuLabel(enIntl, 'nodeNumber')).toBe('Node number');
     expect(functionMenuLabel(enIntl, 'today')).toBe('Today’s date');
+    // A list of values has two of them before the researcher adds more.
+    expect(functionMenuLabel(enIntl, 'add')).toBe('Add (value, value)');
+    expect(functionMenuLabel(enIntl, 'yearsSince')).toBe('Years since (date)');
+  });
+
+  it('is named with every value of a list, and with a decimal and a date', () => {
+    const names = { valueName: () => 'Age', nodeTypeName: () => 'Person' };
+    const text = (kind: FunctionUse['function'], parameters: object) =>
+      functionUseText(
+        enIntl,
+        { function: kind, parameters: { ...parameters } },
+        names,
+      );
+    expect(
+      text('add', {
+        values: [{ value: 'node_x' }, { number: 1.5 }, { number: 2 }],
+      }),
+    ).toBe('Add (Age, 1.5, 2)');
+    expect(text('average', { values: [{ value: 'node_x' }] })).toBe(
+      'Average (Age, value)',
+    );
+    expect(text('yearsSince', { date: { date: '2001-02-03' } })).toBe(
+      'Years since (February 3, 2001)',
+    );
+  });
+});
+
+describe('the functions', () => {
+  it('are each in one group of the menu, by what they are read on', () => {
+    expect([...ENTITY_FUNCTIONS, ...CONTEXT_FREE_FUNCTIONS].toSorted()).toEqual(
+      [...FUNCTION_KINDS].toSorted(),
+    );
+    expect(
+      FUNCTION_KINDS.filter(
+        (kind) => functionReading(kind) === 'none',
+      ).toSorted(),
+    ).toEqual([...CONTEXT_FREE_FUNCTIONS].toSorted());
+  });
+
+  it.each(FUNCTION_KINDS)('describes %s', (kind) => {
+    expect(functionDescription(enIntl, kind)).toMatch(/\.$/);
   });
 });
 

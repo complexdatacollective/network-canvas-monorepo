@@ -31,13 +31,11 @@ import type {
 import {
   CONTEXT_FREE_FUNCTIONS,
   ENTITY_FUNCTIONS,
-  type CatalogFunction,
   functionDescription,
   functionMenuLabel,
   functionReading,
   functionResult,
-  isCatalogFunction,
-  TODAY,
+  isFunctionKind,
 } from './functionCatalog.ts';
 import { entityRank } from './useEditorEnvironment.ts';
 import { valueNamingMessages } from './valueNaming.ts';
@@ -142,7 +140,7 @@ export const parseFunctionRow = (
   | Readonly<{ kind: FunctionKind; role: DynamicValueRole | undefined }>
   | undefined => {
   const [marker, kind, role] = value.split(':');
-  if (marker !== FUNCTION_ROW || !isCatalogFunction(kind) || kind === TODAY) {
+  if (marker !== FUNCTION_ROW || !isFunctionKind(kind)) {
     return undefined;
   }
   const entity = DYNAMIC_VALUE_ROLES.find((each) => each === role);
@@ -191,9 +189,6 @@ const choiceDescription = (
   if (choice.kind === 'function' && choice.function !== undefined) {
     return functionDescription(intl, choice.function.function);
   }
-  if (choice.kind === 'intrinsic' && choice.variableId === 'now') {
-    return functionDescription(intl, TODAY);
-  }
   return choice.description;
 };
 
@@ -229,10 +224,10 @@ const optionOf = (
 
 const functionOption = (
   intl: IntlShape,
-  kind: CatalogFunction,
+  kind: FunctionKind,
   role: DynamicValueRole | undefined,
 ): VariablePickerOption => ({
-  value: kind === TODAY ? 'now' : functionRowValue(kind, role),
+  value: functionRowValue(kind, role),
   label: functionMenuLabel(intl, kind),
   description: functionDescription(intl, kind),
 });
@@ -380,7 +375,7 @@ export const entityGroups = (
       : undefined;
   const optionFor = (choice: DynamicValueChoice) =>
     optionOf(intl, source, choice, refusedOf(choice));
-  const offersFunction = (kind: CatalogFunction) =>
+  const offersFunction = (kind: FunctionKind) =>
     accepts === undefined || functionResult(kind) === accepts.type;
   const withheldGroups = (entity: WithheldEntity): VariablePickerGroup[] => {
     if (!values || !isLabelledDynamicValueRole(entity.role)) return [];
@@ -502,7 +497,6 @@ export const entityGroups = (
   const interview =
     values && !ownEntityOnly
       ? choicesOf(undefined, ['intrinsic'])
-          .filter((choice) => choice.variableId !== 'now')
           .toSorted(
             (a, b) =>
               INTERVIEW_ORDER.indexOf(a.variableId) -
@@ -510,18 +504,14 @@ export const entityGroups = (
           )
           .map(optionFor)
       : [];
-  const hasToday = source.choices.some((choice) => choice.name === 'now');
   const hasNodeTypes = Object.keys(source.codebook?.node ?? {}).length > 0;
-  // Today's date is a value that the interview knows, so no use of it is
-  // stored: it is offered wherever the text can show it.
   const contextFree = ownEntityOnly
     ? []
     : CONTEXT_FREE_FUNCTIONS.filter(
         (kind) =>
           offersFunction(kind) &&
-          (kind === TODAY
-            ? values && hasToday
-            : offersFunctions && hasNodeTypes),
+          offersFunctions &&
+          (kind !== 'numberOfNodes' || hasNodeTypes),
       ).map((kind) => functionOption(intl, kind, undefined));
   return [
     ...(contextual.length > 0

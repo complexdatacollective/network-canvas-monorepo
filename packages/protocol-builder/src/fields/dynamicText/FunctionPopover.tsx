@@ -10,12 +10,7 @@ import {
   type FunctionParameterSource,
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
-import {
-  type CatalogFunction,
-  functionName,
-  functionsOf,
-  TODAY,
-} from './functionCatalog.ts';
+import { functionName, functionsOf } from './functionCatalog.ts';
 import { FunctionParameters } from './FunctionParameterField.tsx';
 import { functionPillDataOf, readsPill } from './functionPill.ts';
 import { PillPopoverContent } from './PillPopoverContent.tsx';
@@ -59,12 +54,7 @@ export function FunctionPopover({
     handle?.data(),
   );
   const data = rootId === undefined ? undefined : functionPillDataOf(stored);
-  const kind: CatalogFunction | undefined =
-    parsed?.kind === 'intrinsic' && parsed.name === 'now'
-      ? TODAY
-      : rootId === undefined
-        ? undefined
-        : data?.uses[rootId]?.function;
+  const kind = rootId === undefined ? undefined : data?.uses[rootId]?.function;
   if (kind === undefined) return null;
 
   const source: FunctionParameterSource = {

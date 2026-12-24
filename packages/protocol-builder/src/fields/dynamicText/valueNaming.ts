@@ -33,7 +33,7 @@ import {
   contextualCaseLabel,
   contextualValueName,
 } from './contextualValueNames.ts';
-import { functionUseText, todayMessages } from './functionCatalog.ts';
+import { functionUseText } from './functionCatalog.ts';
 import { draftOfUse } from './functionPill.ts';
 
 export const valueNamingMessages = defineMessages({
@@ -211,7 +211,6 @@ export type ValueNaming = Readonly<{
 
 /** What each value that the interview knows is called. */
 const INTRINSIC_NAMES = {
-  now: todayMessages.name,
   protocolName: valueNamingMessages.protocolName,
   interviewLanguage: valueNamingMessages.interviewLanguage,
   interviewId: valueNamingMessages.interviewId,
@@ -249,13 +248,19 @@ export const namingFor = (
   const labelOf = (role: DynamicValueRole): PresentationalText =>
     ofEntity(role, intl.formatMessage(valueNamingMessages.label));
   // The name of a dynamic attribute of the codebook entity type of `role`.
-  const codebookDynamicAttributeName = (
-    role: DynamicValueRole,
-    id: string,
-  ): string | undefined => {
-    const definitions = sources.context.dynamicAttributesFor?.(role);
-    return definitions !== undefined && Object.hasOwn(definitions, id)
-      ? definitions[id]?.name
+  /** The dynamic attribute of a role's entity type, or of the interview. */
+  const codebookDynamicAttribute = (
+    parsed: Extract<
+      ParsedDynamicValuePath,
+      { kind: 'dynamicAttribute' | 'interviewDynamicAttribute' }
+    >,
+  ) => {
+    const definitions =
+      parsed.kind === 'dynamicAttribute'
+        ? sources.context.dynamicAttributesFor?.(parsed.role)
+        : sources.context.interviewDynamicAttributes;
+    return definitions !== undefined && Object.hasOwn(definitions, parsed.id)
+      ? definitions[parsed.id]
       : undefined;
   };
   const variableOfParsed = (
@@ -347,10 +352,16 @@ export const namingFor = (
           : intl.formatMessage(valueNamingMessages.deletedCondition);
       case 'dynamicAttribute': {
         // A codebook entity type's, by its name.
-        const named = codebookDynamicAttributeName(parsed.role, parsed.id);
+        const named = codebookDynamicAttribute(parsed)?.name;
         return named === undefined
           ? intl.formatMessage(valueNamingMessages.deletedDynamicAttribute)
           : attributeLabel(parsed.role, named);
+      }
+      case 'interviewDynamicAttribute': {
+        const named = codebookDynamicAttribute(parsed)?.name;
+        return named === undefined
+          ? intl.formatMessage(valueNamingMessages.deletedDynamicAttribute)
+          : { text: named, dir: 'auto' };
       }
       case 'function':
         return functionLabel(parsed.id, new Set());
@@ -450,20 +461,23 @@ export const namingFor = (
         : interfaceLanguage(label, sources.interfaceLanguage);
     const shown = { name: presentationalTextValue(label), ...language };
     switch (parsed?.kind) {
-      // Today's date is presented as a function; the interview attributes
-      // are text.
       case 'intrinsic':
-        return { ...shown, kind: parsed.name === 'now' ? 'function' : 'text' };
-      // A node's Label is a dynamic attribute of its type.
+        return { ...shown, kind: 'text' };
       case 'label':
-        return { ...shown, kind: 'dynamic' };
+        return { ...shown, kind: 'label' };
       case 'condition':
         return { ...shown, kind: 'boolean' };
       case 'dynamicAttribute':
-        return codebookDynamicAttributeName(parsed.role, parsed.id) ===
-          undefined
-          ? { ...shown, kind: 'dynamic', missing: true }
-          : { ...shown, kind: 'dynamic' };
+      case 'interviewDynamicAttribute': {
+        const attribute = codebookDynamicAttribute(parsed);
+        return attribute === undefined
+          ? { ...shown, missing: true }
+          : {
+              ...shown,
+              kind: variablePillKindOf(attribute.type),
+              dynamic: true,
+            };
+      }
       case 'attribute': {
         const variable = variableOfParsed(parsed);
         return variable === undefined

@@ -52,8 +52,9 @@ type Story = StoryObj<typeof meta>;
 export const OneAttribute: Story = {};
 
 /**
- * The nine kinds of value that the protocol schema defines, plus a
- * function, a node’s Label and a placeholder, each in its own colour and with its own mark.
+ * The nine kinds of value that the protocol schema defines, a function and a
+ * node’s Label, each in its own colour and with its own mark, except that a
+ * Label, which is text, has the mark of Text.
  */
 export const EveryKind: Story = {
   render: () => (
@@ -89,7 +90,7 @@ export const EveryKind: Story = {
     }
 
     await expect(backgrounds.size).toBe(EVERY_KIND.length);
-    await expect(icons.size).toBe(EVERY_KIND.length);
+    await expect(icons.size).toBe(EVERY_KIND.length - 1);
   },
 };
 

@@ -21,20 +21,7 @@ import {
 } from '@codaco/protocol-validation/messages';
 import { isRecord } from '@codaco/shared-consts';
 
-import type {
-  FunctionParameterDraft,
-  FunctionUseDraft,
-} from './functionPill.ts';
-
-/**
- * The functions that the editor offers: the schema's list
- * (`FUNCTION_KINDS`), and Today's date, which the interview knows as the
- * value `now` and which the editor presents as a function. A use of Today's
- * date stores nothing: text names it as `{now}`.
- */
-export const TODAY = 'today';
-
-export type CatalogFunction = FunctionKind | typeof TODAY;
+import type { FunctionParameterDraft } from './functionPill.ts';
 
 /**
  * What a function is read on, which decides where the Insert attribute menu
@@ -42,33 +29,33 @@ export type CatalogFunction = FunctionKind | typeof TODAY;
  * - `node`: a node in context, which the use names as its `about` (Find
  *   attribute, Node number), listed in that node's group;
  * - `value`: a value of an entity in context, which its `subject` parameter
- *   reads (First letters, Initials), listed in that entity's group;
- * - `none`: nothing in context (Number of nodes, Today's date), listed in the
- *   Functions group.
+ *   has to read, because it takes no literal (First letters, Initials), listed
+ *   in that entity's group;
+ * - `none`: nothing in context, or values that may all be literals (Number of
+ *   nodes, Add, Years since, Today's date), listed in the Functions group.
  */
 export type FunctionReading = 'node' | 'value' | 'none';
 
 /** What a function is read on (`FunctionReading`). */
-export const functionReading = (kind: CatalogFunction): FunctionReading => {
-  if (kind === TODAY) return 'none';
+export const functionReading = (kind: FunctionKind): FunctionReading => {
   const definition: FunctionDefinition = FUNCTION_DEFINITIONS[kind];
   if (definition.about) return 'node';
-  return definition.parameters.some(({ effect }) => effect === 'subject')
+  return definition.parameters.some(
+    ({ effect, literals }) => effect === 'subject' && literals.length === 0,
+  )
     ? 'value'
     : 'none';
 };
 
-/** The parameters of a function, in order; Today's date has none. */
+/** The parameters of a function, in order. */
 export const functionParameters = (
-  kind: CatalogFunction,
+  kind: FunctionKind,
 ): readonly FunctionParameterDefinition[] =>
-  kind === TODAY ? [] : FUNCTION_DEFINITIONS[kind].parameters;
+  FUNCTION_DEFINITIONS[kind].parameters;
 
-/** What a function gives: text, a number, or (Today's date) a date. */
-export const functionResult = (
-  kind: CatalogFunction,
-): FunctionValueType | 'datetime' =>
-  kind === TODAY ? 'datetime' : FUNCTION_DEFINITIONS[kind].result;
+/** What a function gives: text, a number or a date. */
+export const functionResult = (kind: FunctionKind): FunctionValueType =>
+  FUNCTION_DEFINITIONS[kind].result;
 
 /**
  * The functions read on an entity, in the order in which an entity's group
@@ -82,28 +69,25 @@ export const ENTITY_FUNCTIONS: readonly FunctionKind[] = [
   'initials',
 ];
 
-/** The functions of the Functions group, which are about no entity. */
-export const CONTEXT_FREE_FUNCTIONS: readonly CatalogFunction[] = [
+/**
+ * The functions of the Functions group, which need no entity, in the order in
+ * which the group lists them.
+ */
+export const CONTEXT_FREE_FUNCTIONS: readonly FunctionKind[] = [
   'numberOfNodes',
-  TODAY,
+  'add',
+  'subtract',
+  'multiply',
+  'divide',
+  'average',
+  'yearsSince',
+  'today',
 ];
 
-const catalogFunctions: ReadonlySet<string> = new Set<string>([
-  ...FUNCTION_KINDS,
-  TODAY,
-]);
+const functionKinds: ReadonlySet<unknown> = new Set(FUNCTION_KINDS);
 
-export const isCatalogFunction = (value: unknown): value is CatalogFunction =>
-  typeof value === 'string' && catalogFunctions.has(value);
-
-export const todayMessages = defineMessages({
-  name: {
-    id: 'protocolBuilder.dynamicText.today',
-    defaultMessage: 'Today’s date',
-    description:
-      'A value that a researcher can insert into text that a participant reads: the date of the day on which the participant reads it. Presented as a function, a calculation that Network Canvas provides.',
-  },
-});
+export const isFunctionKind = (value: unknown): value is FunctionKind =>
+  functionKinds.has(value);
 
 const functionDescriptionMessages = defineMessages({
   nodeNumber: {
@@ -139,6 +123,43 @@ const functionDescriptionMessages = defineMessages({
     description:
       'Explains the function Initials above its parameters, and under its name in lists of attributes and functions. A word is any part of the answer between spaces, so an answer written without spaces, as Chinese and Japanese names usually are, gives only its first character.',
   },
+  add: {
+    id: 'protocolBuilder.functions.addDescription',
+    defaultMessage: 'Adds two or more numbers together.',
+    description:
+      'Explains the function Add above its parameters, and under its name in lists of attributes and functions.',
+  },
+  subtract: {
+    id: 'protocolBuilder.functions.subtractDescription',
+    defaultMessage: 'Subtracts one number from another.',
+    description:
+      'Explains the function Subtract above its parameters, and under its name in lists of attributes and functions.',
+  },
+  multiply: {
+    id: 'protocolBuilder.functions.multiplyDescription',
+    defaultMessage: 'Multiplies two or more numbers.',
+    description:
+      'Explains the function Multiply above its parameters, and under its name in lists of attributes and functions.',
+  },
+  divide: {
+    id: 'protocolBuilder.functions.divideDescription',
+    defaultMessage: 'Divides one number by another.',
+    description:
+      'Explains the function Divide above its parameters, and under its name in lists of attributes and functions.',
+  },
+  average: {
+    id: 'protocolBuilder.functions.averageDescription',
+    defaultMessage: 'Gives the average (mean) of two or more numbers.',
+    description:
+      'Explains the function Average above its parameters, and under its name in lists of attributes and functions.',
+  },
+  yearsSince: {
+    id: 'protocolBuilder.functions.yearsSinceDescription',
+    defaultMessage:
+      'Counts the whole years from a date to the day of the interview, such as an age from a date of birth.',
+    description:
+      'Explains the function Years since above its parameters, and under its name in lists of attributes and functions.',
+  },
   today: {
     id: 'protocolBuilder.functions.todayDescription',
     defaultMessage:
@@ -146,19 +167,17 @@ const functionDescriptionMessages = defineMessages({
     description:
       'Explains the function Today’s date in the popover that its pill opens, and under its name in lists of attributes and functions.',
   },
-}) satisfies Record<CatalogFunction, unknown>;
+}) satisfies Record<FunctionKind, unknown>;
 
 /** What a function does, in a sentence or two: the line under its pill. */
 export const functionDescription = (
   intl: IntlShape,
-  kind: CatalogFunction,
+  kind: FunctionKind,
 ): string => intl.formatMessage(functionDescriptionMessages[kind]);
 
 /** The name of a function. */
-export const functionName = (intl: IntlShape, kind: CatalogFunction): string =>
-  intl.formatMessage(
-    kind === TODAY ? todayMessages.name : functionMessages[kind].name,
-  );
+export const functionName = (intl: IntlShape, kind: FunctionKind): string =>
+  intl.formatMessage(functionMessages[kind].name);
 
 /** The localized label and placeholder of a parameter of `kind`. */
 export const functionParameterMessages = (kind: FunctionKind, key: string) => {
@@ -189,7 +208,7 @@ const MARKED = /\uE000(\d+)\uE001/u;
  */
 export const functionPieces = (
   intl: IntlShape,
-  kind: CatalogFunction,
+  kind: FunctionKind,
   parameterWords: readonly string[],
 ): readonly (string | number)[] => {
   const name = functionName(intl, kind);
@@ -237,22 +256,36 @@ const joinPieces = (
 /**
  * How the Insert attribute menu lists a function: with the placeholders of
  * its parameters in brackets ("First letters (attribute, how many)"), or
- * its name alone where it has none.
+ * its name alone where it has none. A parameter that is a list of values is
+ * listed as many times as it has to have values ("Add (value, value)").
  */
 export const functionMenuLabel = (
   intl: IntlShape,
-  kind: CatalogFunction,
+  kind: FunctionKind,
 ): string => {
-  if (kind === TODAY) return functionName(intl, kind);
-  const words = functionParameters(kind).map(({ key }) => {
-    const placeholder = functionParameterMessages(kind, key)?.placeholder;
-    return placeholder === undefined ? key : intl.formatMessage(placeholder);
-  });
+  const words = functionUseWords(
+    intl,
+    { function: kind, parameters: {} },
+    NO_VALUE_NAMES,
+  );
   return joinPieces(
     functionPieces(intl, kind, words),
     (index) => words[index] ?? '',
   );
 };
+
+/**
+ * A use of a function whose parameters are read, not edited: each is a value,
+ * or the list of the values of a repeated parameter.
+ */
+type FunctionUseWords = Readonly<{
+  function: FunctionKind;
+  parameters: Readonly<
+    Partial<
+      Record<string, FunctionParameterDraft | readonly FunctionParameterDraft[]>
+    >
+  >;
+}>;
 
 /** What the values and node types that a function reads are called. */
 export type FunctionValueNames = Readonly<{
@@ -262,9 +295,19 @@ export type FunctionValueNames = Readonly<{
   nodeTypeName: (type: string) => string;
 }>;
 
+/** Names for a use whose parameters have no values, which asks for none. */
+const NO_VALUE_NAMES: FunctionValueNames = {
+  valueName: (name) => name,
+  nodeTypeName: (type) => type,
+};
+
+/** A stored date (`YYYY-MM-DD`), in words. */
+export const dateText = (intl: IntlShape, date: string): string =>
+  intl.formatDate(date, { dateStyle: 'long', timeZone: 'UTC' });
+
 /**
  * A parameter's value in words: its text, a regular expression between
- * slashes, a number, a value's name, or a node type's name. Empty for a
+ * slashes, a number, a date, a value's name, or a node type's name. Empty for a
  * parameter without a value, which shows its placeholder instead.
  */
 export const parameterValueText = (
@@ -277,6 +320,7 @@ export const parameterValueText = (
   if ('text' in value) return value.text;
   if ('pattern' in value) return `/${value.pattern}/`;
   if ('number' in value) return intl.formatNumber(value.number);
+  if ('date' in value) return dateText(intl, value.date);
   return names.valueName(value.value);
 };
 
@@ -288,7 +332,7 @@ export const parameterValueText = (
  */
 export const functionUseText = (
   intl: IntlShape,
-  use: Pick<FunctionUseDraft, 'function' | 'parameters'>,
+  use: FunctionUseWords,
   names: FunctionValueNames,
 ): string => {
   const words = functionUseWords(intl, use, names);
@@ -301,25 +345,44 @@ export const functionUseText = (
 /**
  * The words that each parameter of a use of a function shows, in order: its
  * value in words (`parameterValueText`), or its placeholder where it has no
- * value.
+ * value. Each value of a parameter that is a list of values is one of them, and
+ * the list has at least as many as the function needs.
  */
 export const functionUseWords = (
   intl: IntlShape,
-  use: Pick<FunctionUseDraft, 'function' | 'parameters'>,
+  use: FunctionUseWords,
   names: FunctionValueNames,
 ): string[] =>
-  functionParameters(use.function).map((parameter) => {
-    const value = Object.hasOwn(use.parameters, parameter.key)
-      ? use.parameters[parameter.key]
+  functionParameters(use.function).flatMap(({ key, repeated }) => {
+    const stored = Object.hasOwn(use.parameters, key)
+      ? use.parameters[key]
       : undefined;
-    const text = parameterValueText(intl, value, names);
-    if (text !== '') return text;
     const placeholder = functionParameterMessages(
       use.function,
-      parameter.key,
+      key,
     )?.placeholder;
-    return placeholder === undefined ? '' : intl.formatMessage(placeholder);
+    const wordsOf = (value: FunctionParameterDraft | undefined): string => {
+      const text = parameterValueText(intl, value, names);
+      if (text !== '') return text;
+      return placeholder === undefined ? '' : intl.formatMessage(placeholder);
+    };
+    if (repeated === undefined) {
+      return [wordsOf(isValueList(stored) ? stored[0] : stored)];
+    }
+    const values = isValueList(stored)
+      ? stored
+      : stored === undefined
+        ? []
+        : [stored];
+    return Array.from(
+      { length: Math.max(values.length, repeated.min) },
+      (_, index) => wordsOf(values[index]),
+    );
   });
+
+const isValueList = (
+  value: FunctionParameterDraft | readonly FunctionParameterDraft[] | undefined,
+): value is readonly FunctionParameterDraft[] => Array.isArray(value);
 
 /** A stored use of a function, read leniently: undefined if it is not one. */
 const asFunctionUse = (value: unknown): FunctionUse | undefined => {
