@@ -564,7 +564,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
 - Change: `D/protocols/page.tsx`, `DeleteProtocolsDialog.tsx` (lineage id, per-version counts), `F/components/ProtocolImport/*`, `F/hooks/useProtocolImport.tsx`, `Setup.tsx`. Delete: `ProtocolsTable/*`, `UploadProtocol.tsx`.
 - Interface: `FirstRun({ storageReady: boolean; onCreated(lineageId: string): void })`.
 - Tests: two versions are one row; deletion sends the lineage id and states totals, not exported, in progress, current editor and unpublished changes; a matching file says "Already here", a resembling file asks for next version or separate protocol; a file with missing resources becomes a draft with a list; retry removes the old notice; without storage two choices are disabled with the reason and eight templates work; the wizard reaches step 4 with and without a protocol.
-- After `PB/issues` (B1) is merged: `ImportProblemsDialog` describes the content problems of an imported draft with `describeProtocolProblems`, in place of a count with technical details.
+- After `PB/issues` (B1) is merged: `ImportProblemsDialog` describes the content problems of an imported draft with `describeProtocolProblems`, in place of a count with technical details. `useProtocolImport` passes `validatedProtocol` to the dialog with the problems, because the paths of the problems refer to that document (a schema 8 file never has content problems). Add a story and a test.
 
 **8.2 Schema upgrade**
 
