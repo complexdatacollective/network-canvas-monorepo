@@ -200,6 +200,13 @@ npm. `scripts/release/mirror-app.mjs` therefore copies its source to
 The Dockerfile copies `vendor/` before the install, and the `tsconfig.json`
 excludes it, so that only the files that Fresco imports are type-checked.
 
+The `fresco-mirror-build` job in `.github/workflows/ci-and-release.yml` does all
+of this for every pull request that can change the image. It gives the packages
+the versions of the next release, builds the image with
+`release-test/build-image.sh`, starts it with an empty database, and requests
+every page (`release-test/scripts/check-image-pages.mjs`). It has no access to a
+credential and publishes nothing. `quality` requires it.
+
 ## Hotfix releases (when main is ahead)
 
 The normal lane always mirrors `main`, so it can only ship a patch together

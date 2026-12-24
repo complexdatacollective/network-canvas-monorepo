@@ -120,6 +120,7 @@ jobs:
       docs: ${{ steps.flags.outputs.docs }}
       website: ${{ steps.flags.outputs.website }}
       publications: ${{ steps.flags.outputs.publications }}
+      fresco_mirror: ${{ steps.flags.outputs.fresco_mirror }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -228,7 +229,7 @@ jobs:
           # earlier run's verdict (carry-forward-statuses republishes check
           # runs; it does not feed `quality`), so a push-to-push flag would let
           # an unrelated push after a failing run skip the job and pass the
-          # gate. No detect flag decides what `quality` requires today, and
+          # gate. `fresco_mirror`, below, is the one such flag today, and
           # ci-workflow.test.mjs fails if `quality` comes to require a job on
           # a detect output that has not been proved cumulative. The E2E
           # suites and the `--affected` test jobs are scoped from the PR base
@@ -272,9 +273,81 @@ jobs:
             website=true
           fi
 
+          # Whether fresco-mirror-build runs: the pull request changes a package
+          # that Fresco's image contains or is built with, a dependency, the
+          # scripts that stage and vendor the mirror, the versions that a
+          # changeset gives the packages, or the job itself.
+          fresco_mirror=$(PREV="$gate_base" flag fresco)
+          if [[ "$fresco_mirror" != "true" ]] \
+            && ! git diff --quiet "$gate_base" "$CURR" -- \
+              scripts/release .changeset \
+              package.json pnpm-workspace.yaml pnpm-lock.yaml \
+              .github/actions/turbo-ci-setup \
+              .github/workflows/ci-and-release.yml; then
+            fresco_mirror=true
+          fi
+
+          echo "fresco_mirror=$fresco_mirror" >> "$GITHUB_OUTPUT"
           echo "docs=$docs" >> "$GITHUB_OUTPUT"
           echo "website=$website" >> "$GITHUB_OUTPUT"
           echo "publications=$publications" >> "$GITHUB_OUTPUT"
+
+  # Builds and starts the image that the next Fresco release would publish:
+  # apps-release-fresco pushes the mirrored tree first and the image is built
+  # from it afterwards, so a fault in that tree is otherwise found when the
+  # release has already been pushed.
+  #
+  # It runs code from the pull request, so it must reach no credential: no
+  # environment, no secret, a read-only token that is not left in the checkout,
+  # and only `--stage-only` runs of the mirror script.
+  # release-credential-canary.test.mjs holds it to that.
+  fresco-mirror-build:
+    needs: detect
+    if: needs.detect.outputs.fresco_mirror == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+          # `changeset version` looks up the commit that added each changeset.
+          fetch-depth: 0
+      - uses: ./.github/actions/turbo-ci-setup
+      # In this checkout only. Until then a changed package has the version
+      # number of the published one, and the lockfile could mix the two. On the
+      # Version Packages pull request there is nothing left to version.
+      - name: Give the packages the versions of the next release
+        run: pnpm exec changeset version
+      - name: Stage the mirror and build its image
+        env:
+          IMAGE_TAG: fresco-mirror-build:pr
+        run: bash apps/fresco/release-test/build-image.sh
+      - name: Start the image
+        env:
+          NETWORK: ${{ job.services.postgres.network }}
+        run: |
+          docker run --detach --name fresco-mirror-build \
+            --network "$NETWORK" --publish 3000:3000 \
+            --env DATABASE_URL=postgresql://postgres:postgres@postgres:5432/postgres \
+            --env DATABASE_URL_UNPOOLED=postgresql://postgres:postgres@postgres:5432/postgres \
+            --env DISABLE_ANALYTICS=true \
+            fresco-mirror-build:pr
+      - name: Request every page of the image
+        run: >-
+          node apps/fresco/release-test/scripts/check-image-pages.mjs
+          fresco-mirror-build http://localhost:3000
 
   # Decides per suite whether E2E must run for this ref. Feature PRs select the
   # suites whose subject package or workspace dependency closure changed.
@@ -1531,6 +1604,7 @@ jobs:
       - test
       - test-storybook
       - detect
+      - fresco-mirror-build
       - e2e-policy
       - interview-e2e
       - interview-e2e-native
@@ -1551,6 +1625,8 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           DETECT_RESULT: ${{ needs.detect.result }}
+          FRESCO_MIRROR_REQUIRED: ${{ needs.detect.outputs.fresco_mirror }}
+          FRESCO_MIRROR_RESULT: ${{ needs.fresco-mirror-build.result }}
           E2E_POLICY_RESULT: ${{ needs.e2e-policy.result }}
           E2E_INTERVIEW_REQUIRED: ${{ needs.e2e-policy.outputs.interview }}
           E2E_INTERVIEWER_REQUIRED: ${{ needs.e2e-policy.outputs.interviewer }}
@@ -1607,6 +1683,14 @@ jobs:
 
           if [[ "$EVENT_NAME" != "merge_group" && "$DETECT_RESULT" != "success" ]]; then
             echo "::error::quality gate failed — detect concluded '$DETECT_RESULT'"
+            exit 1
+          fi
+
+          # 'skipped' is a verdict only when detect decided that the pull request
+          # cannot change Fresco's image.
+          if [[ "$FRESCO_MIRROR_RESULT" != "success" ]] \
+            && ! [[ "$FRESCO_MIRROR_REQUIRED" == "false" && "$FRESCO_MIRROR_RESULT" == "skipped" ]]; then
+            echo "::error::quality gate failed — fresco-mirror-build concluded '$FRESCO_MIRROR_RESULT'"
             exit 1
           fi
 

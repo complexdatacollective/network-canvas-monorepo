@@ -2992,15 +2992,19 @@ test('the Version Packages merge check refuses generated app release notes', () 
 /** The script of detect's `flags` step, which computes every detect output. */
 const detectFlagsScript = () => getStep(ciJob('detect'), { id: 'flags' }).run;
 
-function runDetectFlag(pkg, env) {
+/** detect's `flag()` function, without the indentation of the step. */
+function flagDefinition() {
   const definition = detectFlagsScript().match(
     /^(?<indent> *)flag\(\) \{\n[\s\S]*?^\k<indent>\}$/m,
   );
   assert.ok(definition, 'detect defines flag()');
-  const body = definition[0]
+  return definition[0]
     .split('\n')
     .map((line) => line.slice(definition.groups.indent.length))
     .join('\n');
+}
+
+function runDetectFlag(pkg, env) {
   const script = [
     'set -eo pipefail',
     `npx() {
@@ -3009,7 +3013,7 @@ function runDetectFlag(pkg, env) {
         *) echo "x No package found with name '$*' in workspace" >&2; return 1 ;;
       esac
     }`,
-    body,
+    flagDefinition(),
     `result=$(flag ${JSON.stringify(pkg)})`,
     'echo "result=$result"',
   ].join('\n');
@@ -3059,10 +3063,10 @@ test('detect fails closed on a flag naming no workspace package', () => {
 // whole pull request. A push-to-push flag would let an unrelated push after a
 // failing run skip the job and pass the gate.
 
-// The detect outputs `quality` requires a job on. There are none today; a flag
-// added here must first be proved cumulative by a test that runs its detect
-// block through `runDetectBlock`, as the publications flag is.
-const GATE_FLAGS = [];
+// The detect outputs `quality` requires a job on. A flag added here must first
+// be proved cumulative by a test that runs its detect block through
+// `runDetectBlock`, as `fresco_mirror` is below.
+const GATE_FLAGS = ['fresco_mirror'];
 
 const detectOutputsIn = (text) =>
   [...String(text ?? '').matchAll(/needs\.detect\.outputs\.(\w+)/g)].map(
@@ -3204,6 +3208,58 @@ test('detect flags a pull request that changes the publications on the whole pul
     { publications: 'false', website: 'false', docs: 'false' },
   );
 }, 60_000);
+
+// Runs detect from the merge base through the end of the Fresco mirror block.
+// `turbo ls` answers with Fresco and one package that it depends on.
+const runFrescoMirrorSelection = (pushes, preamble = []) =>
+  runDetectBlock({
+    pattern:
+      /^(?<indent> *)gate_base="\$PREV"\n[\s\S]*?^\k<indent>fresco_mirror=[\s\S]*?^\k<indent>fi$/m,
+    pushes,
+    preamble: [
+      'docs=false website=false TURBO_VERSION=0.0.0',
+      `npx() {
+        [[ "$*" == *"--filter=fresco..."* ]] || return 1
+        echo '{"packages":{"items":[{"path":"apps/fresco"},{"path":"packages/interview"}]}}'
+      }`,
+      flagDefinition(),
+      ...preamble,
+    ],
+    outputs: ['fresco_mirror'],
+  }).fresco_mirror;
+
+test('detect selects the Fresco mirror build on the whole pull request', () => {
+  for (const file of [
+    'apps/fresco/env.js',
+    'packages/interview/src/x.ts',
+    'scripts/release/mirror-app.mjs',
+    'pnpm-workspace.yaml',
+    'pnpm-lock.yaml',
+    'package.json',
+    '.changeset/a-change.md',
+    '.github/actions/turbo-ci-setup/action.yml',
+    '.github/workflows/ci-and-release.yml',
+  ]) {
+    assert.equal(runFrescoMirrorSelection([[file]]), 'true', file);
+    // A later push that touches none of them does not switch the job off.
+    assert.equal(
+      runFrescoMirrorSelection([[file], ['docs/notes.md']]),
+      'true',
+      `${file}, then an unrelated push`,
+    );
+  }
+  assert.equal(
+    runFrescoMirrorSelection([['apps/architect/src/x.ts'], ['docs/notes.md']]),
+    'false',
+  );
+  for (const unknown of ['FORCE_RUN=true', 'GITHUB_BASE_REF=gone']) {
+    assert.equal(
+      runFrescoMirrorSelection([['docs/notes.md']], [unknown]),
+      'true',
+      unknown,
+    );
+  }
+}, 120_000);
 
 // Evaluates the subset of the GitHub Actions expression syntax that the
 // preview-check conditions use: string literals, context properties, ==, !=,
