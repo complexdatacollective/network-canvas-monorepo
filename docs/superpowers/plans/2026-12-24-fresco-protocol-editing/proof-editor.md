@@ -201,7 +201,8 @@ export function createRemoteAdapter(options: RemoteAdapterOptions): Readonly<{
 }>;
 ```
 
-- `F/lib/protocol-editing/client.ts` (from `screens.md`) uses it for `adapter(source)`.
+- Connect the pages to it: replace the body of `connectProtocolClient({ lineageId, source, initialCursor })` in `F/app/dashboard/protocols/[lineageId]/_shell/connectProtocolClient.ts`, which throws until then. It returns the `ProtocolEditingClient` of `F/lib/protocol-editing/client.ts`, whose `host(source)` uses the adapter. The protocol and stage pages do not work in the running app before this step. It must be finished before task 6.1 of the main plan starts.
+- `history.undo()` and `history.redo()` resolve only after the host's `protocol` snapshot contains the change. `FloatingToolbars` reads the name of the changed stage from that snapshot to announce it.
 - `WatchProtocol` is a stream that does not end: call, wait `watchIntervalMs`, call again from the last cursor. Keep the cursor outside the stream, so that a remount resumes. Move it only after the event was delivered; the proof moves it slightly earlier.
 - Pass presence on only when it changed.
 - After a gap, make the client read the section list again.
@@ -215,13 +216,14 @@ export function createRemoteAdapter(options: RemoteAdapterOptions): Readonly<{
   - Abort stops the calls. Mounting twice (StrictMode) leaves one loop.
   - `HostUnauthorized` calls `onSignedOut` once, not on every poll.
   - `ResourcesStage` never puts file bytes in an RPC body.
+  - When `undo()` or `redo()` resolves, the `protocol` snapshot already contains the change. This must fail when the snapshot is updated later.
 
 ### Task 6. Page
 
 - In `F/app/dashboard/protocols/[lineageId]/[source]/layout.tsx`, inside `Suspense`: await the session, read the draft's current sequence, and pass it as `initialCursor`. Load the editor with `dynamic(…, { ssr: false })` from a client component.
 - `StageEditorPage` puts the stage in the `@container` grid that `apps/architect/src/components/pages/StageEditorPage.tsx` uses, inside `EnclosingHeadingLevel level="h2"`, and supplies `header` with `StageNameField`.
 - When the stage is read only, its `key` includes the section's revision and whether somebody holds the lock.
-- End-to-end tests with two users: edit, save and reload; the follower's list and open stage both change; polling is 0 after leaving and starts again on return; a change made while the follower was offline arrives; the same journey runs on the standalone server.
+- End-to-end tests with two users, written in task 6.1 of the main plan as part of the `two-people` spec: edit, save and reload; the follower's list and open stage both change; polling is 0 after leaving and starts again on return; a change made while the follower was offline arrives; the same journey runs on the standalone server.
 
 ### Task 7. Build check
 
