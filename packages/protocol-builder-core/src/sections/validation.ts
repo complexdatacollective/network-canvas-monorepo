@@ -8,6 +8,7 @@ import {
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
   ExperimentsSchema,
+  InterviewDefinitionSchema,
   LayoutDefinitionSchema,
   NodeDefinitionSchema,
   assetSchema,
@@ -85,6 +86,8 @@ function schemaFor(id: string): z.ZodType {
       return EdgeDefinitionSchema;
     case 'codebookEgo':
       return EgoDefinitionSchema;
+    case 'codebookInterview':
+      return InterviewDefinitionSchema;
     case 'codebookLayout':
       return LayoutDefinitionSchema;
     case 'assets':

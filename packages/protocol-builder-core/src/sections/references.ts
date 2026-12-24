@@ -32,6 +32,7 @@ export type SectionReference = {
   path: DocumentPath;
 };
 
+/** The owner of a codebook variable. The interview owns none. */
 export type CodebookSubject =
   | { entity: 'node'; type: string }
   | { entity: 'edge'; type: string }
@@ -82,9 +83,11 @@ export function sectionReferenceAt(
         path: path.slice(3),
       };
     }
-    if (path[1] === 'ego') {
+    if (path[1] === 'ego' || path[1] === 'interview') {
       return {
-        sectionId: sectionId({ kind: 'codebookEgo' }),
+        sectionId: sectionId({
+          kind: path[1] === 'ego' ? 'codebookEgo' : 'codebookInterview',
+        }),
         path: path.slice(2),
       };
     }
