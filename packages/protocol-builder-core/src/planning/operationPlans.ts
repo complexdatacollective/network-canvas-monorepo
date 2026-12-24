@@ -6,12 +6,13 @@ import type {
   ProtocolOperation,
 } from '../operations/types.ts';
 import { contentHash, type SectionDoc } from '../sections/apply.ts';
+import { withPlaceholderAssetKeyEntries } from '../sections/protocolDocument.ts';
 import {
   ASSETS_SECTION,
   protocolSections,
 } from '../sections/protocolSections.ts';
 import type { ProtocolSectionId } from '../sections/taxonomy.ts';
-import { addedIssues, localesOfBoth } from './addedIssues.ts';
+import { sectionShapeIssues } from '../sections/validation.ts';
 import { assembledCurrentProtocol } from './assembledCurrentProtocol.ts';
 import type {
   Blocked,
@@ -27,8 +28,7 @@ const NOTHING_OWNED: ReadonlySet<ProtocolSectionId> =
 /**
  * An operation on the whole protocol, as the sections that it changes. An
  * operation that changes nothing plans no writes. `revision` names the state
- * of the protocol, for an operation that was made from one state only. An
- * operation that would add a fault to a section is refused (`addedIssues`).
+ * of the protocol, for an operation that was made from one state only.
  */
 export function planOperation(
   { documents, access }: PlanContext,
@@ -56,10 +56,14 @@ export function planOperation(
     );
   }
   const writes = changedSections(sectionsBefore, sectionsAfter);
-  const locales = localesOfBoth(before, result.protocol);
   for (const [id, document] of writes) {
     if (document === undefined) continue;
-    const issues = addedIssues(id, sectionsBefore.get(id), document, locales);
+    const issues = sectionShapeIssues(
+      id,
+      id === ASSETS_SECTION
+        ? withPlaceholderAssetKeyEntries(document)
+        : document,
+    );
     if (issues.length > 0) {
       return { status: 'invalidShape', sectionId: id, issues };
     }

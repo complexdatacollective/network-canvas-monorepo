@@ -96,59 +96,9 @@ function schemaFor(id: string): z.ZodType {
   }
 }
 
-const isZodType = (value: unknown): value is z.ZodType =>
-  value instanceof z.ZodType;
-
-/** The schemas that a value of `schema` can have, without their wrappers. */
-const alternativesOf = (schema: unknown): z.ZodType[] => {
-  if (!isZodType(schema)) return [];
-  if (
-    schema instanceof z.ZodOptional ||
-    schema instanceof z.ZodNullable ||
-    schema instanceof z.ZodDefault
-  ) {
-    return alternativesOf(schema.unwrap());
-  }
-  if (schema instanceof z.ZodPipe) return alternativesOf(schema.in);
-  if (schema instanceof z.ZodLazy) return alternativesOf(schema.unwrap());
-  if (schema instanceof z.ZodUnion)
-    return schema.options.flatMap(alternativesOf);
-  return [schema];
-};
-
-/**
- * The values that the schema of a section names one by one for the place at
- * `path`, such as the types that an attribute can have, in every variant of
- * the objects on the way.
- */
-export function namedValuesAt(
-  id: string,
-  path: SectionIssue['path'],
-): unknown[] {
-  let schemas = alternativesOf(schemaFor(id));
-  for (const part of path) {
-    const next = schemas.flatMap((schema) => {
-      if (schema instanceof z.ZodObject) {
-        return alternativesOf(schema.shape[part]);
-      }
-      if (schema instanceof z.ZodRecord)
-        return alternativesOf(schema.valueType);
-      return schema instanceof z.ZodArray ? alternativesOf(schema.element) : [];
-    });
-    schemas = [...new Set(next)];
-  }
-  const named = schemas.flatMap((schema): unknown[] => {
-    if (schema instanceof z.ZodLiteral) return [...schema.values];
-    return schema instanceof z.ZodEnum ? schema.options : [];
-  });
-  return [...new Set(named)];
-}
-
 /**
  * A section schema's refusal of `doc` as section issues, each with the id of
- * the marked object it falls inside (see `withEnclosingObjectIds`). Each key
- * that an object cannot have is an issue of its own, so that a repair of one
- * leaves the issues of the others as they were.
+ * the marked object it falls inside (see `withEnclosingObjectIds`).
  */
 export function toSectionIssues(
   schema: z.ZodType,
@@ -158,17 +108,12 @@ export function toSectionIssues(
   return withEnclosingObjectIds(
     schema,
     doc,
-    issues.flatMap((issue): SectionIssue[] => {
-      const path = issue.path.map((part) =>
+    issues.map((issue): SectionIssue => ({
+      path: issue.path.map((part) =>
         typeof part === 'symbol' ? String(part) : part,
-      );
-      return issue.code === 'unrecognized_keys' && issue.keys.length > 1
-        ? issue.keys.map((key) => ({
-            path,
-            message: `Unrecognized key: "${key}"`,
-          }))
-        : [{ path, message: issue.message }];
-    }),
+      ),
+      message: issue.message,
+    })),
   );
 }
 

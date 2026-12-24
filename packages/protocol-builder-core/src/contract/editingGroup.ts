@@ -37,10 +37,9 @@ const HistoryError = Schema.Union([
 export class ProtocolEditingGroup extends RpcGroup.make(
   /**
    * Applies one operation as one revision, whatever number of sections it
-   * changes. `InvalidShape` refuses an operation that would make a section
-   * malformed, or would add a fault to a section that is malformed already,
-   * and `PromotionFailed` a `commitResources` that names a resource which the
-   * edit did not stage.
+   * changes. `InvalidShape` refuses an operation that would write a malformed
+   * section, and `PromotionFailed` a `commitResources` that names a resource
+   * which the edit did not stage.
    */
   Rpc.make('Apply', {
     payload: ApplyInputSchema,
