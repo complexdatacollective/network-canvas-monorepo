@@ -204,6 +204,9 @@ function Harness({
   );
 }
 
+/** What React has refused to draw in the story that is running. */
+const refused: string[] = [];
+
 const meta = {
   title: 'Protocol Builder/Fields/Dynamic text/Conditional text',
   component: Harness,
@@ -222,15 +225,18 @@ const meta = {
   // the elements in the text then, and says so.
   beforeEach: () => {
     const reported = console.error;
-    const refused: string[] = [];
+    refused.length = 0;
     console.error = (...args: unknown[]) => {
       if (String(args[0]).includes('flushSync')) refused.push(String(args[0]));
       reported(...args);
     };
     return () => {
       console.error = reported;
-      if (refused.length > 0) throw new Error(refused.join('\n'));
     };
+  },
+  // Not in the cleanup above, which would fail the next story instead.
+  afterEach: async () => {
+    await expect(refused).toEqual([]);
   },
 } satisfies Meta<typeof Harness>;
 
@@ -626,13 +632,28 @@ export const Narrow: Story = {
   },
 };
 
-/** Where the string can only be read, its cases are read in the tooltip. */
+/**
+ * Where the string can only be read, its settings show its cases and their
+ * rules, and nothing in them can be changed.
+ */
 export const ReadOnly: Story = {
   args: { readOnly: true },
   play: async ({ canvasElement }) => {
-    await expect(await pillIn(canvasElement)).toHaveTextContent(
-      'your friend/someone you know',
-    );
+    const settings = await openSettings(canvasElement);
+    await expect(
+      settings.getByRole('button', { name: 'age is at least 18' }),
+    ).toBeDisabled();
+    const shows = settings.getAllByRole('textbox', { name: /^Show: / });
+    await expect(shows).toHaveLength(2);
+    for (const show of shows) {
+      await expect(show).toHaveAttribute('contenteditable', 'false');
+    }
+    await expect(
+      settings.queryByRole('button', { name: 'Add case' }),
+    ).toBeNull();
+    await expect(
+      settings.queryByRole('button', { name: 'Delete conditional text' }),
+    ).toBeNull();
   },
 };
 
