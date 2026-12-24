@@ -1,5 +1,4 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
@@ -7,11 +6,6 @@ import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { DEFAULT_PASSPHRASE_MIN_LENGTH } from '@codaco/shared-consts';
 
-import { readOnlyRefusal } from '../../../form/readOnlyRefusal.ts';
-import {
-  StageEditorFormContext,
-  useStageEditorForm,
-} from '../../../form/stageEditorContext.ts';
 import {
   attributeField,
   chooseAttributeById,
@@ -28,6 +22,7 @@ import {
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
+import { UntilTheEditorIsReadOnly } from '../../../testing/UntilTheEditorIsReadOnly.tsx';
 import { anonymisationStageEditor } from '../AnonymisationStageEditor.ts';
 import EncryptedAttributesSection from '../sections/EncryptedAttributesSection.tsx';
 import {
@@ -59,44 +54,6 @@ const RELATIONSHIP_TO_EGO = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
   'relationship_to_ego',
 );
-
-/**
- * Mounts a section on a form the test can make read-only without taking it
- * away.
- *
- * The shell's own transition cannot be driven here: a stage refused for its
- * lock discards the draft and remounts everything under it, so a confirmation
- * opened before that is a closure from a subtree that no longer exists. What
- * this section has to get right is the question it asks when the researcher
- * answers, and the context it reads that from is what moves here.
- */
-const PUBLISHED = readOnlyRefusal(
-  { kind: 'publishedVersion', versionNumber: 3 },
-  undefined,
-);
-
-function UntilTheEditorIsReadOnly({
-  onStop,
-  children,
-}: Readonly<{
-  /** Handed the function that makes the editor read-only, once mounted. */
-  onStop: (now: () => void) => void;
-  children: ReactNode;
-}>) {
-  const context = useStageEditorForm();
-  const [readOnly, setReadOnly] = useState(false);
-  useEffect(() => {
-    onStop(() => setReadOnly(true));
-  }, [onStop]);
-  const value = useMemo(
-    () =>
-      readOnly ? { ...context, readOnly, writeRefusal: PUBLISHED } : context,
-    [context, readOnly],
-  );
-  return (
-    <StageEditorFormContext value={value}>{children}</StageEditorFormContext>
-  );
-}
 
 /**
  * One codebook attribute as the EDITOR shows it: the protocol's, with the
