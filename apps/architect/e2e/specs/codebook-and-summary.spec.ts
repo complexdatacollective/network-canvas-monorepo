@@ -741,6 +741,53 @@ test('edits an attribute in its row, beside the dynamic attributes of its type',
   );
 });
 
+test('adds a layout that no stage uses, and shows where a type is used', async ({
+  architectPage: page,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  await seed(protocol, { name: 'All Interfaces', assets });
+  await page.goto('/protocol/codebook');
+
+  // The stages that use a type are listed over the page, which keeps its place.
+  const person = page.getByRole('rowgroup', { name: 'person', exact: true });
+  await person.getByRole('button', { name: /^used in \d+ stages/ }).hover();
+  const uses = page.getByRole('dialog', { name: 'Used in' });
+  await expect(uses.getByRole('link').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(uses).toHaveCount(0);
+
+  const layouts = page.getByRole('rowgroup', { name: 'Layouts', exact: true });
+  await layouts.getByRole('button', { name: 'Add layout' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create layout' });
+  const name = dialog.getByRole('textbox', { name: /^Layout name/ });
+  // The name of an attribute of a node type, whose column it would share.
+  await name.fill('contactFreq');
+  await dialog.getByRole('button', { name: 'Create layout' }).click();
+  await expect(dialog).toContainText('already has an attribute called that');
+  await name.fill('seating');
+  await dialog.getByRole('button', { name: 'Create layout' }).click();
+
+  const added = layouts.getByRole('button', { name: 'View layout seating' });
+  await expect(added).toBeFocused();
+  await expect(layouts.getByRole('row').filter({ has: added })).toContainText(
+    'Not used',
+  );
+  const stored = (current: typeof protocol) =>
+    Object.values(current.codebook.layouts ?? {}).some(
+      (layout) => layout.name === 'seating',
+    );
+  await readProtocolJson(page, stored);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(added).toHaveCount(0);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(added).toBeVisible();
+  await readProtocolJson(page, stored);
+  await page.reload();
+  await expect(added).toBeVisible();
+});
+
 for (const attributeType of ['Categorical', 'Ordinal']) {
   test(`brings a new ${attributeType.toLowerCase()} attribute's values into view below its type`, async ({
     architectPage,
