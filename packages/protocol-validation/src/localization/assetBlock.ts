@@ -4,9 +4,18 @@ import {
   isAssetBlockSize,
 } from '@codaco/shared-consts';
 
-import { escapeMarkdownText, messageTextAsMarkdown } from './markdownText.ts';
-import { markdownTree } from './markdownTree.ts';
-import { type MessageNode, messageStructure } from './messageStructure.ts';
+import {
+  ASCII_PUNCTUATION,
+  CHARACTER_REFERENCE,
+  escapeMarkdownText,
+  messageTextAsMarkdown,
+} from './markdownText.ts';
+import { markdownTree, writtenImageAddresses } from './markdownTree.ts';
+import {
+  type MessageNode,
+  messageStructure,
+  printMessageStructure,
+} from './messageStructure.ts';
 
 /**
  * A file of the protocol shown in the middle of text: an image, an audio
@@ -304,23 +313,17 @@ export const assetBlocksInMarkdown = (
 // authored text does not hold and markdown gives no meaning.
 const NOT_TEXT = '';
 
-const levelTexts = (nodes: readonly MessageNode[]): string[] => {
-  let text = '';
-  const nested: string[] = [];
-  for (const node of nodes) {
-    if (node.kind === 'text') {
-      text += node.text;
-      continue;
-    }
-    text += NOT_TEXT;
-    if (node.kind === 'switch') {
-      for (const version of node.versions) {
-        nested.push(...levelTexts(version.nodes));
-      }
-    }
-  }
-  return [text, ...nested];
-};
+const textOfLevel = (nodes: readonly MessageNode[]): string =>
+  nodes.map((node) => (node.kind === 'text' ? node.text : NOT_TEXT)).join('');
+
+const levelTexts = (nodes: readonly MessageNode[]): string[] => [
+  textOfLevel(nodes),
+  ...nodes.flatMap((node) =>
+    node.kind === 'switch'
+      ? node.versions.flatMap((version) => levelTexts(version.nodes))
+      : [],
+  ),
+];
 
 const readAssetBlocksInMessage = (
   message: string,
@@ -359,3 +362,101 @@ const readAssetBlocksInMessage = (
 export const assetBlocksInMessage: (
   message: string,
 ) => readonly AssetBlockInText[] = boundedCache(500, readAssetBlocksInMessage);
+
+// One character of an address as markdown writes it: escaped with a
+// backslash, as a character reference, or as itself.
+const WRITTEN_CHARACTER = new RegExp(
+  `\\\\${ASCII_PUNCTUATION.source}|${CHARACTER_REFERENCE.source}|[^]`,
+  'gi',
+);
+const WRITTEN_QUESTION_MARK = /^(?:\\?\?|&(?:#0*63|#[xX]0*3[fF]|quest);)$/;
+
+/** The settings of a written address, from the question mark before them. */
+const writtenSettings = (address: string): string => {
+  for (const { 0: character, index } of address.matchAll(WRITTEN_CHARACTER)) {
+    if (WRITTEN_QUESTION_MARK.test(character)) return address.slice(index);
+  }
+  return '';
+};
+
+type Edit = Readonly<{ start: number; end: number; text: string }>;
+
+const assetEdits = (markdown: string, from: string, to: string): Edit[] =>
+  writtenImageAddresses(markdown).flatMap(({ url, start, end }) => {
+    if (readAssetBlockUrl(url)?.block.assetId !== from) return [];
+    const inBrackets = markdown[start] === '<';
+    const first = inBrackets ? start + 1 : start;
+    const last = inBrackets ? end - 1 : end;
+    const settings = writtenSettings(markdown.slice(first, last));
+    return [
+      {
+        start: first,
+        end: last - settings.length,
+        text: assetBlockUrl({ assetId: to }),
+      },
+    ];
+  });
+
+const withEdits = (text: string, edits: readonly Edit[]): string =>
+  edits.reduceRight(
+    (edited, { start, end, text: replacement }) =>
+      `${edited.slice(0, start)}${replacement}${edited.slice(end)}`,
+    text,
+  );
+
+const nodesWithAssetReplaced = (
+  nodes: readonly MessageNode[],
+  from: string,
+  to: string,
+): MessageNode[] => {
+  // An address up to its settings names one file, so it is in one text node.
+  const edits = assetEdits(textOfLevel(nodes), from, to);
+  let offset = 0;
+  return nodes.map((node) => {
+    const start = offset;
+    if (node.kind === 'text') {
+      const end = start + node.text.length;
+      offset = end;
+      const within = edits
+        .filter((edit) => edit.start >= start && edit.end <= end)
+        .map((edit) => ({
+          ...edit,
+          start: edit.start - start,
+          end: edit.end - start,
+        }));
+      return { ...node, text: withEdits(node.text, within) };
+    }
+    offset += NOT_TEXT.length;
+    return node.kind === 'switch'
+      ? {
+          ...node,
+          versions: node.versions.map((version) => ({
+            ...version,
+            nodes: nodesWithAssetReplaced(version.nodes, from, to),
+          })),
+        }
+      : node;
+  });
+};
+
+/**
+ * `message` with every block that names the file `from` naming `to`, whatever
+ * form its address is written in, with its settings as they were. It changes
+ * exactly the blocks that `assetBlocksInMessage` finds, and a message in which
+ * that finds none is given back as it is.
+ */
+export const messageWithAssetReplaced = (
+  message: string,
+  from: string,
+  to: string,
+): string => {
+  if (
+    !assetBlocksInMessage(message).some(({ block }) => block.assetId === from)
+  ) {
+    return message;
+  }
+  const structure = messageStructure(message);
+  return 'nodes' in structure
+    ? printMessageStructure(nodesWithAssetReplaced(structure.nodes, from, to))
+    : withEdits(message, assetEdits(message, from, to));
+};

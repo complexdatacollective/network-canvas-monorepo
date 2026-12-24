@@ -1,27 +1,13 @@
 import { produce } from 'immer';
 
 import {
-  assetBlockUrl,
   collectAssetReferences,
   type CurrentProtocol,
-  readAssetBlockUrl,
+  messageWithAssetReplaced,
 } from '@codaco/protocol-validation';
 import { valueAtPath } from '@codaco/shared-consts';
 
 import { setAtPath } from './setAtPath.ts';
-
-// The address of a file in markdown: a link's destination, or a reference
-// definition's, with or without angle brackets. Markdown also lets the colon
-// be escaped or written as a character reference.
-const FILE_ADDRESS =
-  /(\]\(\s*<?|\]:\s*<?)asset(?::|\\:|&#58;|&colon;)([^?)>\s]+)/gi;
-
-const textWithResource = (text: string, from: string, to: string): string =>
-  text.replace(FILE_ADDRESS, (address, opening: string, encodedId: string) =>
-    readAssetBlockUrl(`asset:${encodedId}`)?.block.assetId === from
-      ? `${opening}${assetBlockUrl({ assetId: to })}`
-      : address,
-  );
 
 /**
  * `protocol` with everything that uses the resource `from` using `to`: each
@@ -44,7 +30,7 @@ export const withResourceReplaced = (
       setAtPath(
         draft,
         path,
-        value === from ? to : textWithResource(value, from, to),
+        value === from ? to : messageWithAssetReplaced(value, from, to),
       );
     }
   });

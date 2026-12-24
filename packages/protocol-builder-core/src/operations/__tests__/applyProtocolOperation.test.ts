@@ -510,6 +510,29 @@ describe('resources', () => {
     expect(back).toEqual(given);
   });
 
+  it.each([
+    'asset&#x3A;rubberduck',
+    'asset&#058;rubberduck',
+    'ass&#101;t:rubberduck',
+    'asset:rubber&#100;uck',
+  ])('leaves no reference to the file that is written as %s', (address) => {
+    const given: CurrentProtocol = {
+      ...withReplacement(),
+      stages: protocol.stages.map((stage) =>
+        stage.type === 'Information'
+          ? { ...stage, content: { en: `![Duck](${address}?size=small)` } }
+          : stage,
+      ),
+    };
+    const usesOf = (of: CurrentProtocol, id: string) =>
+      collectAssetReferences(of).filter(({ assetId }) => assetId === id);
+    const uses = usesOf(given, 'rubberduck');
+    expect(uses).not.toEqual([]);
+    const next = changed(EVERY_OPERATION.replaceResource, given);
+    expect(usesOf(next, 'rubberduck')).toEqual([]);
+    expect(usesOf(next, 'replacement')).toHaveLength(uses.length);
+  });
+
   it('leaves alone text that only mentions the address of a file', () => {
     const content = {
       en: '![Duck](asset:rubberduck?size=small)\n\nasset:rubberduck and ![Other](asset:rubberducks)',

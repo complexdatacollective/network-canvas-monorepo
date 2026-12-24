@@ -201,6 +201,7 @@ export {
   isAssetBlockKind,
   isAssetBlockSize,
   isAssetBlockUrl,
+  messageWithAssetReplaced,
   readAssetBlockUrl,
 } from './localization/assetBlock.ts';
 export {
