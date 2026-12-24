@@ -280,7 +280,7 @@ export const ArchitectHandlers = (
               };
             }
             const retire = input.retire;
-            const { result } = yield* Effect.promise(() =>
+            const { result, changed } = yield* Effect.promise(() =>
               revisions.write(async () => {
                 const stepBefore = newestUndoStep(store);
                 const written = await submitSection(
@@ -307,13 +307,17 @@ export const ArchitectHandlers = (
                 issues: result.issues,
               });
             }
-            const after = revisions.read(input.sectionId);
-            if (after === undefined) {
+            // A write that leaves the interview's section empty removes it, so
+            // its revision is then the one of the removal.
+            const revision =
+              revisions.read(input.sectionId)?.revision ??
+              changed.get(input.sectionId);
+            if (revision === undefined) {
               return yield* new SectionNotFound({ sectionId: input.sectionId });
             }
-            complete(after.revision);
+            complete(revision);
             return {
-              revision: after.revision,
+              revision,
               ...(promoted === undefined ? {} : { promoted }),
             };
           }),

@@ -63,12 +63,14 @@ const errorMessages = defineMessages({
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { get, omit, size } from 'es-toolkit/compat';
 
+import { isEmptyInterviewSection } from '@codaco/protocol-builder-core/sections/protocol-document';
 import {
   createEntityTypeId,
   createVariableId,
   type Codebook,
   type EdgeDefinition,
   type EntityDefinition,
+  type InterviewDefinition,
   type LayoutDefinition,
   type Variable,
   withoutRosterLayoutNamesOf,
@@ -409,6 +411,23 @@ export const deleteLayoutAsync = createAppAsyncThunk(
 );
 
 // Reducer helpers
+
+/**
+ * Writes `definition` as what the codebook draft has of the interview. A
+ * codebook contains `interview` only while the interview has definitions, so
+ * an empty definition removes it.
+ */
+export const writeInterview = (
+  codebook: Codebook,
+  definition: InterviewDefinition,
+): void => {
+  if (isEmptyInterviewSection(definition)) {
+    delete codebook.interview;
+  } else {
+    codebook.interview = definition;
+  }
+};
+
 const getStateWithUpdatedType = (
   state: Codebook,
   entity: Entity,
@@ -494,6 +513,12 @@ const codebookSlice = createSlice({
         configuration,
       );
     },
+    setInterview: (
+      state,
+      action: PayloadAction<{ definition: InterviewDefinition }>,
+    ) => {
+      writeInterview(state, action.payload.definition);
+    },
     setLayout: (state, action: PayloadAction<SetLayoutPayload>) => {
       const { layoutId, definition } = action.payload;
       return {
@@ -554,7 +579,7 @@ const codebookSlice = createSlice({
   },
 });
 
-export const { deleteLayout, setLayout } = codebookSlice.actions;
+export const { deleteLayout, setInterview, setLayout } = codebookSlice.actions;
 
 // Export the reducer as default
 export default codebookSlice.reducer;

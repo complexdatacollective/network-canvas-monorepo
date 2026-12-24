@@ -32,6 +32,7 @@ import {
   createProtocolObjectId,
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
+  InterviewDefinitionSchema,
   createVariableId,
   isFinishSessionStage,
   LayoutDefinitionSchema,
@@ -47,6 +48,7 @@ import {
   createEdgeAsync,
   createTypeAsync,
   deleteLayout,
+  setInterview,
   setLayout,
   updateTypeAsync,
 } from '~/ducks/modules/protocol/codebook';
@@ -86,6 +88,7 @@ export type CreatableSectionKind =
   | 'codebookNode'
   | 'codebookEdge'
   | 'codebookEgo'
+  | 'codebookInterview'
   | 'codebookLayout';
 
 function refuseParse(
@@ -235,6 +238,15 @@ export function stageCodebook(sections: readonly StageCodebookSection[]):
         };
       }
       codebook.push({ entity: 'ego', definition: parsed.data });
+    } else if (ref.kind === 'codebookInterview') {
+      const parsed = InterviewDefinitionSchema.safeParse(document);
+      if (!parsed.success) {
+        return {
+          ...refuseParse(InterviewDefinitionSchema, document, parsed.error),
+          sectionId: id,
+        };
+      }
+      codebook.push({ entity: 'interview', definition: parsed.data });
     } else if (ref.kind === 'codebookLayout') {
       const parsed = LayoutDefinitionSchema.safeParse(document);
       if (!parsed.success) {
@@ -447,6 +459,13 @@ export function submitSection(
         return refuseParse(EgoDefinitionSchema, document, parsed.error);
       return writeEntityDefinition(store, 'ego', EGO_TYPE, parsed.data);
     }
+    case 'codebookInterview': {
+      const parsed = InterviewDefinitionSchema.safeParse(document);
+      if (!parsed.success)
+        return refuseParse(InterviewDefinitionSchema, document, parsed.error);
+      store.dispatch(setInterview({ definition: parsed.data }));
+      return { status: 'written' };
+    }
     case 'codebookLayout': {
       const parsed = LayoutDefinitionSchema.safeParse(document);
       if (!parsed.success)
@@ -582,9 +601,24 @@ export async function createSection(
     return { status: 'created', sectionId: target };
   }
 
-  // The ego codebook is the one creatable singleton: a protocol whose
-  // researcher has given the participant no attributes yet has no such
-  // section, and adding the first one is what creates it.
+  // The sections of the participant and of the interview are singletons that
+  // can be created: a protocol whose participant has no attributes yet, or
+  // whose interview has no dynamic attributes, has no such section, and adding
+  // the first one is what creates it.
+  if (kind === 'codebookInterview') {
+    const target = sectionId({ kind });
+    if (getProtocol(store.getState())?.codebook.interview !== undefined) {
+      return { status: 'exists', sectionId: target };
+    }
+    const parsed = InterviewDefinitionSchema.safeParse(document);
+    if (!parsed.success)
+      return {
+        ...refuseParse(InterviewDefinitionSchema, document, parsed.error),
+        sectionId: target,
+      };
+    store.dispatch(setInterview({ definition: parsed.data }));
+    return { status: 'created', sectionId: target };
+  }
   if (kind === 'codebookEgo') {
     const target = sectionId({ kind });
     if (getProtocol(store.getState())?.codebook.ego !== undefined) {

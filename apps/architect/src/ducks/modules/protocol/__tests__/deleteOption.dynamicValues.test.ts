@@ -16,6 +16,7 @@ import { actionCreators as protocolActions } from '~/ducks/modules/activeProtoco
 import { rootReducer } from '~/ducks/modules/root';
 import { submitSection } from '~/protocolBuilder/sectionWrites';
 import { getProtocol } from '~/selectors/protocol';
+import { interviewCategoricalAttribute } from '~/templates/__tests__/categoricalDynamicAttribute';
 
 /**
  * Text on a stage chooses its wording by the participant's mood, with a
@@ -34,14 +35,31 @@ const MOOD_NAME = dynamicValueNameFor({
   variableId: MOOD,
 });
 
+const WEATHER = testId('dynamic/weather');
+const WEATHER_NAME = dynamicValueNameFor({
+  kind: 'interviewDynamicAttribute',
+  id: WEATHER,
+});
+
 const moodText = (glad: string, blue: string, other: string) =>
   `{${MOOD_NAME}, select, missing {${other}} ${optionCaseKey(HAPPY)} {${glad}} ${optionCaseKey(SAD)} {${blue}} other {${other}}}`;
 
-const OPTIONS = [
-  { id: HAPPY, value: 'happy', label: { en: 'Happy', es: 'Feliz' } },
-  { id: SAD, value: 'sad', label: { en: 'Sad', es: 'Triste' } },
-  { id: CALM, value: 'calm', label: { en: 'Calm', es: 'Tranquilo' } },
-];
+const GLAD_OPTION = {
+  id: HAPPY,
+  value: 'happy',
+  label: { en: 'Happy', es: 'Feliz' },
+};
+const SAD_OPTION = {
+  id: SAD,
+  value: 'sad',
+  label: { en: 'Sad', es: 'Triste' },
+};
+const CALM_OPTION = {
+  id: CALM,
+  value: 'calm',
+  label: { en: 'Calm', es: 'Tranquilo' },
+};
+const OPTIONS = [GLAD_OPTION, SAD_OPTION, CALM_OPTION];
 
 const makeStore = () => {
   const store = configureStore({
@@ -119,6 +137,78 @@ describe('deleting an option that text has a version for', () => {
     expect(shownText(store)).toEqual({
       en: ONLY_HAPPY('Hello.', 'Glad.'),
       es: ONLY_HAPPY('Hola.', 'Qué bien.'),
+    });
+    expect(
+      (await validateProtocol(getProtocol(store.getState()))).success,
+    ).toBe(true);
+  });
+
+  it('takes the version out when the option is one of a dynamic attribute of the interview', async () => {
+    const store = makeStore();
+    const [nodeType] = Object.keys(
+      getProtocol(store.getState())?.codebook.node ?? {},
+    );
+    if (nodeType === undefined) throw new Error('No node type');
+    // Its value is Happy or Calm, so Sad can be deleted.
+    const weatherId = (id: string) => testId(`weather/${id}`);
+    const ofWeather = (option: (typeof OPTIONS)[number]) => ({
+      ...option,
+      id: weatherId(option.id),
+    });
+    type Options = typeof OPTIONS;
+    const interview = (
+      first: Options[number],
+      rest: Options,
+      last: Options[number],
+    ) =>
+      interviewCategoricalAttribute({
+        id: WEATHER,
+        name: 'weather',
+        options: [ofWeather(first), ...rest.map(ofWeather), ofWeather(last)],
+        nodeType,
+      });
+    const opened = structuredClone(
+      getProtocol(store.getState()),
+    ) as CurrentProtocol;
+    /** `text` as it chooses by the weather, whose options have other ids. */
+    const inInterview = (text: string) =>
+      OPTIONS.reduce(
+        (written, { id }) =>
+          written.replaceAll(optionCaseKey(id), optionCaseKey(weatherId(id))),
+        text.replaceAll(MOOD_NAME, WEATHER_NAME),
+      );
+    store.dispatch(
+      protocolActions.setActiveProtocol({
+        ...opened,
+        codebook: {
+          ...opened.codebook,
+          interview: interview(GLAD_OPTION, [SAD_OPTION], CALM_OPTION),
+        },
+        stages: opened.stages.map((stage) =>
+          stage.id === SHOWING_STAGE && stage.type === 'Information'
+            ? {
+                ...stage,
+                content: {
+                  en: inInterview(moodText('Glad.', 'Sorry.', 'Hello.')),
+                },
+              }
+            : stage,
+        ),
+      } as unknown as CurrentProtocol),
+    );
+    expect(
+      (await validateProtocol(getProtocol(store.getState()))).success,
+    ).toBe(true);
+
+    const written = await submitSection(
+      store,
+      { kind: 'codebookInterview' },
+      interview(GLAD_OPTION, [], CALM_OPTION),
+    );
+
+    expect(written).toMatchObject({ status: 'written' });
+    expect(shownText(store)).toEqual({
+      en: inInterview(ONLY_HAPPY('Hello.', 'Glad.')),
     });
     expect(
       (await validateProtocol(getProtocol(store.getState()))).success,
