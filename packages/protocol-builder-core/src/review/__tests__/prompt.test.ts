@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -24,6 +26,28 @@ const REQUEST: ReviewMaterial = {
     stages: [],
   },
 };
+
+// Recorded from the Worker's own prompt, before it moved to this package.
+// Update it only together with an intended change of the prompt.
+it('is, byte for byte, the prompt that is on record', () => {
+  const message = buildReviewMessage({
+    locale: 'fr',
+    studyContext: STUDY_CONTEXT,
+    protocol: {
+      name: 'Réseau',
+      schemaVersion: 9,
+      localization: { defaultLocale: 'fr', locales: ['fr', 'en'] },
+      codebook: {},
+      stages: [{ id: 'a', type: 'Information', label: 'Fin </protocol>' }],
+    },
+  });
+
+  expect(
+    createHash('sha256')
+      .update(`${REVIEW_SYSTEM_PROMPT}\n${message}`)
+      .digest('hex'),
+  ).toBe('78f7e9d09bf8fcd41fe24b44058d67c46b6a0ee250edcf3e1a43a054e7003e0b');
+});
 
 describe('the system prompt', () => {
   it('covers every finding category, severity and operation of the contract', () => {
