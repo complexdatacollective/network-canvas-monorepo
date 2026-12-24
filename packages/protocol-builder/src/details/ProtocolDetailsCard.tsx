@@ -1,5 +1,5 @@
 import { Globe } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { AppErrorMessage, useAppIntl } from '@codaco/app-i18n/react';
@@ -13,18 +13,17 @@ import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
 
-import type { EditOutcome } from '../host/editorHost.ts';
 import {
   useEditorHost,
   useEditorProtocol,
   useEditorReadOnly,
 } from '../host/EditorHostProvider.tsx';
-import { describeEditFailure } from '../languages/describeEditFailure.ts';
 import countGraphemes from '../protocolFile/countGraphemes.ts';
 import {
   PROTOCOL_NAME_MAX_LENGTH,
   protocolNameMessages,
 } from '../protocolFile/protocolName.ts';
+import { useFieldCommits } from './useFieldCommits.ts';
 
 const utilityMessages = defineMessages({
   ofCharactersRemaining: {
@@ -174,15 +173,6 @@ const describeAllowance = (graphemes: number, intl: IntlShape) => {
 const errorClass =
   'bg-destructive text-destructive-contrast w-fit rounded-sm px-2 py-0.5';
 
-/** What was typed stays in the field when it is not saved. */
-const reportFailure = async (
-  saving: Promise<EditOutcome>,
-  setFailure: (failure: string) => void,
-) => {
-  const failure = describeEditFailure(await saving);
-  if (failure !== null) setFailure(failure);
-};
-
 const EditFailure = ({ error }: { error: string | null }) =>
   error === null ? null : (
     <p role="alert" className={cx(errorClass, 'text-sm')}>
@@ -223,18 +213,12 @@ export default function ProtocolDetailsCard({
   animateEntrance = false,
 }: ProtocolDetailsCardProps) {
   const intl = useAppIntl();
-  const { edit } = useEditorHost();
   const readOnly = useEditorReadOnly();
   const protocol = useEditorProtocol(wholeProtocol);
   const { name } = protocol;
   const description = protocol.description ?? '';
   const shouldReduceMotion = usePrefersReducedMotion();
   const animate = !shouldReduceMotion && animateEntrance;
-
-  const [nameFailure, setNameFailure] = useState<string | null>(null);
-  const [descriptionFailure, setDescriptionFailure] = useState<string | null>(
-    null,
-  );
 
   const stageCount = protocol.stages.length;
   const nodeTypeCount = Object.keys(protocol.codebook.node ?? {}).length;
@@ -265,75 +249,19 @@ export default function ProtocolDetailsCard({
     announceThresholdFor(PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name)),
   );
 
-  /**
-   * The name this component last sent to the store, held only until the store
-   * hands it back. It answers exactly one question, in the adoption below: is
-   * this `name` change the one I just dispatched, or did it arrive from
-   * somewhere else?
-   *
-   * It is a single-use token rather than a standing `committed === name`
-   * comparison, and that difference is the whole design. A standing comparison
-   * would go on matching forever, so undo/redo — which can bring the
-   * researcher's own committed string back through the store later, from a
-   * surface this component knows nothing about — would keep being read as
-   * self-initiated when it is external like any other rename. So the adoption
-   * SPENDS the token on every arriving name, matched or not: the window in
-   * which a commit can be recognised as this component's own is the single
-   * `name` change its dispatch produces, and nothing wider. A token whose dispatch
-   * somehow never landed cannot lie in wait for a later collision either — the
-   * next change spends it and falls back to clearing, which is the safe
-   * direction.
-   *
-   * Component state rather than anything module-scoped, so it cannot leak
-   * across unmounts: it is created with the instance and dies with it, and a
-   * remount begins with no claim on any name.
-   */
-  const [selfCommittedName, setSelfCommittedName] = useState<string | null>(
-    null,
-  );
-
-  // Each arriving `name` is adopted during render, compared against the last
-  // one seen, rather than synced from an effect, so the field never paints the
-  // previous name first. It SPENDS the token above exactly once per arriving
-  // `name`. That is safe during render only because the token is state, not a
-  // ref: React may call a component's body twice for one render, and both
-  // passes read the same token, so neither finds it already spent and reads
-  // its own commit as somebody else's — clearing the refusal notice the token
-  // exists to protect.
-  const [adoptedName, setAdoptedName] = useState(name);
-  if (name !== adoptedName) {
-    setAdoptedName(name);
-
-    const wasSelfCommitted = selfCommittedName === name;
-    setSelfCommittedName(null);
-
-    // Dropping the notice is right for an external rename and wrong for a
-    // rename this component just committed, so the two cannot share one
-    // unconditional clear. External: the value the notice was measured against
-    // has been replaced by one the researcher never typed, so a refusal left
-    // standing would accuse a name that never saw the refused edit. Its own:
-    // nothing has been invalidated, and `resyncNameChannels` has ALREADY ruled
-    // on this exact commit — dropping an allowance reading, deliberately
-    // keeping a refusal — with the dispatch it guards being the one thing that
-    // can bring control back here to overrule it. Clearing regardless would
-    // therefore delete a refusal precisely when blur commits a real rename:
-    // the case that rule exists for, reached through the other door.
-    //
-    // The rest of the adoption is for an external rename only, too. The field
-    // took this component's own rename when it was committed, and where a save
-    // takes time it may contain newer typing by the time the rename arrives.
-    if (!wasSelfCommitted) {
-      setLocalName(name);
-      // An external rename (undo, another surface) is not the researcher
-      // typing, so it must not speak — but it does re-baseline which
-      // threshold the next keystroke would be crossing.
-      setLastAnnouncedThreshold(
-        announceThresholdFor(PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name)),
-      );
-      setNotice(null);
-      setNameFailure(null);
-    }
-  }
+  const nameCommits = useFieldCommits(name, () => {
+    setLocalName(name);
+    // An external rename (undo, another surface) is not the researcher
+    // typing, so it must not speak — but it does re-baseline which
+    // threshold the next keystroke would be crossing.
+    setLastAnnouncedThreshold(
+      announceThresholdFor(PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name)),
+    );
+    // A refusal left standing would accuse a name that never saw the refused
+    // edit. A rename from this field does not come here, because
+    // `resyncNameChannels` has already decided what stays on screen for it.
+    setNotice(null);
+  });
 
   const handleNameChange = (raw: string) => {
     // Schema 9 refuses a character that XML cannot store in a protocol's
@@ -341,7 +269,7 @@ export default function ProtocolDetailsCard({
     // pasted, rather than refused.
     const next = stripXmlIllegalCharacters(raw.replace(/\n/g, ' '));
     const nextCount = countGraphemes(next);
-    setNameFailure(null);
+    nameCommits.clearFailure();
 
     // Refuse only edits that push the count FURTHER past the limit. A name that
     // arrived over it (imported, or authored before this cap existed) stays
@@ -414,10 +342,9 @@ export default function ProtocolDetailsCard({
    * keystroke clears it, as it always has.
    *
    * Surviving this function is only half of it: when the blur also commits a
-   * rename, the store hands `name` straight back to the adoption above, whose
-   * job is to reset these same channels for renames from elsewhere.
-   * `selfCommittedName` is what stops that adoption from undoing the
-   * decision made here — see the reasoning on the token.
+   * rename, the store hands `name` straight back, and a rename from elsewhere
+   * resets these same channels. `useFieldCommits` tells the two apart, which
+   * is what stops the field's own rename from undoing the decision made here.
    */
   const resyncNameChannels = (committed: string) => {
     setLastAnnouncedThreshold(
@@ -430,17 +357,9 @@ export default function ProtocolDetailsCard({
 
   const [localDescription, setLocalDescription] = useState(description);
 
-  // Only adopt the prop when it actually changes, so an unrelated store update
-  // (e.g. an autosave/validation round-trip) can't clobber in-progress typing
-  // by re-running this sync with an unchanged description.
-  const lastSyncedDescription = useRef(description);
-  useEffect(() => {
-    if (description !== lastSyncedDescription.current) {
-      lastSyncedDescription.current = description;
-      setLocalDescription(description);
-      setDescriptionFailure(null);
-    }
-  }, [description]);
+  const descriptionCommits = useFieldCommits(description, () =>
+    setLocalDescription(description),
+  );
 
   // Demotion to read-only discards any uncommitted draft. The controls are
   // disabled, so nothing will commit it, and when editing returns the reloaded
@@ -463,6 +382,8 @@ export default function ProtocolDetailsCard({
     if (readOnly) {
       setLocalName(name);
       setLocalDescription(description);
+      nameCommits.forgetCommits();
+      descriptionCommits.forgetCommits();
       setNotice(null);
       setLastAnnouncedThreshold(
         announceThresholdFor(PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name)),
@@ -548,8 +469,8 @@ export default function ProtocolDetailsCard({
               }
               const trimmed = localName.trim();
               if (!trimmed) {
-                setLocalName(name);
-                resyncNameChannels(name);
+                setLocalName(nameCommits.latest);
+                resyncNameChannels(nameCommits.latest);
                 return;
               }
               // Resync unconditionally, before the dispatch guard. A
@@ -574,16 +495,11 @@ export default function ProtocolDetailsCard({
               // below has always had. (The timeline refuses to record a change
               // that isn't one, so this is about not dispatching something
               // meaningless rather than about the history.)
-              if (trimmed !== name) {
-                // Claim the commit before it leaves, because it comes back:
-                // the store re-renders this component with the new `name`,
-                // whose adoption must not read this rename as somebody else's
-                // and clear the refusal the resync above just kept.
-                setSelfCommittedName(trimmed);
-                void reportFailure(
-                  edit({ type: 'setDetails', name: trimmed }),
-                  setNameFailure,
-                );
+              if (trimmed !== nameCommits.latest) {
+                void nameCommits.commit(trimmed, {
+                  type: 'setDetails',
+                  name: trimmed,
+                });
               }
             }}
             placeholder={intl.formatMessage(messages.enterProtocolName)}
@@ -629,7 +545,7 @@ export default function ProtocolDetailsCard({
           <output aria-live="polite" className="sr-only">
             {noticeText ?? ''}
           </output>
-          <EditFailure error={nameFailure} />
+          <EditFailure error={nameCommits.failure} />
         </div>
 
         <TextAreaField
@@ -642,23 +558,20 @@ export default function ProtocolDetailsCard({
           value={localDescription}
           onChange={(value) => {
             setLocalDescription(value ?? '');
-            setDescriptionFailure(null);
+            descriptionCommits.clearFailure();
           }}
           onBlur={() => {
             if (readOnly) return;
             const next = stripXmlIllegalCharacters(localDescription);
             setLocalDescription(next);
-            if (next === description) return;
-            // Known here already, so its arrival does not replace anything
-            // typed while it was being saved.
-            lastSyncedDescription.current = next;
-            void reportFailure(
-              edit({ type: 'setDetails', description: next }),
-              setDescriptionFailure,
-            );
+            if (next === descriptionCommits.latest) return;
+            void descriptionCommits.commit(next, {
+              type: 'setDetails',
+              description: next,
+            });
           }}
         />
-        <EditFailure error={descriptionFailure} />
+        <EditFailure error={descriptionCommits.failure} />
 
         <div className="text-navy-taupe/70 font-monospace flex flex-wrap items-center gap-2 text-xs tracking-wide uppercase">
           <span>

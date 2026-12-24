@@ -614,7 +614,7 @@ describe('ProtocolDetailsCard when saving takes time or fails', () => {
     edit: (memory: MemoryEditorHost) => MemoryEditorHost['edit'],
   ) => {
     const memory = createMemoryEditorHost({ protocol });
-    const host = { ...memory, edit: edit(memory) };
+    const host = { ...memory, memory, edit: edit(memory) };
     renderWithEditorHost(<ProtocolDetailsCard background={null} />, { host });
     return host;
   };
@@ -664,18 +664,119 @@ describe('ProtocolDetailsCard when saving takes time or fails', () => {
     expect(saved(host).description).toBe('Newer text');
   });
 
-  it('keeps what is typed while an earlier change is being saved', async () => {
-    const waiting: (() => Promise<EditOutcome>)[] = [];
+  /** A host whose saves finish only when the test finishes them, in order. */
+  const renderWithSlowEdit = () => {
+    const waiting: ((failure?: EditOutcome) => Promise<void>)[] = [];
     const host = renderWithEdit(
       (memory) => (operation) =>
         new Promise((resolve) => {
-          waiting.push(async () => {
-            const outcome = await memory.edit(operation);
-            resolve(outcome);
-            return outcome;
-          });
+          waiting.push(async (failure) =>
+            resolve(failure ?? (await memory.edit(operation))),
+          );
         }),
     );
+    return {
+      host,
+      waiting,
+      finishNext: (failure?: EditOutcome) =>
+        act(async () => {
+          const next = waiting.shift();
+          if (next === undefined) throw new Error('Nothing is being saved');
+          await next(failure);
+        }),
+    };
+  };
+
+  const fields = [
+    { field: 'name', control: nameControl, original: 'Original protocol' },
+    {
+      field: 'description',
+      control: descriptionControl,
+      original: 'Original description',
+    },
+  ] as const;
+
+  const enter = (control: HTMLElement, value: string) => {
+    fireEvent.change(control, { target: { value } });
+    fireEvent.blur(control);
+  };
+
+  describe.each(fields)('the $field', ({ field, control, original }) => {
+    it('keeps what is typed while two earlier changes are being saved', async () => {
+      const { host, finishNext } = renderWithSlowEdit();
+      enter(control(), 'A');
+      enter(control(), 'B');
+      fireEvent.change(control(), { target: { value: 'B and more' } });
+
+      await finishNext();
+      expect(saved(host)[field]).toBe('A');
+      expect(control()).toHaveValue('B and more');
+
+      await finishNext();
+      expect(saved(host)[field]).toBe('B');
+      expect(control()).toHaveValue('B and more');
+
+      fireEvent.blur(control());
+      await finishNext();
+      expect(saved(host)[field]).toBe('B and more');
+    });
+
+    it('saves the stored value again when it is typed back during a save', async () => {
+      const { host, finishNext } = renderWithSlowEdit();
+      enter(control(), 'A');
+      enter(control(), original);
+
+      await finishNext();
+      await finishNext();
+
+      expect(saved(host)[field]).toBe(original);
+      expect(control()).toHaveValue(original);
+    });
+
+    it('shows a change made elsewhere after changes that arrived together', async () => {
+      const { host, waiting } = renderWithSlowEdit();
+      enter(control(), 'A');
+      enter(control(), original);
+      await act(async () => {
+        await Promise.all(waiting.map((finish) => finish()));
+      });
+
+      await changeElsewhere(host.memory, { [field]: 'A' });
+
+      expect(control()).toHaveValue('A');
+    });
+
+    it('removes the error when the same text is saved at the next attempt', async () => {
+      const { host, finishNext } = renderWithSlowEdit();
+      enter(control(), 'A');
+      await finishNext(FAILED);
+      expect(screen.getByRole('alert')).toHaveTextContent(NOT_SAVED);
+
+      fireEvent.blur(control());
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      await finishNext();
+
+      expect(saved(host)[field]).toBe('A');
+      expect(control()).toHaveValue('A');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('does not report the failure of a change that a newer one replaced', async () => {
+      const { host, finishNext } = renderWithSlowEdit();
+      enter(control(), 'A');
+      enter(control(), 'B');
+
+      await finishNext(FAILED);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      await finishNext();
+
+      expect(saved(host)[field]).toBe('B');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps what is typed while an earlier change is being saved', async () => {
+    const { host, waiting } = renderWithSlowEdit();
 
     fireEvent.change(nameControl(), { target: { value: 'First name' } });
     fireEvent.blur(nameControl());
@@ -748,10 +849,12 @@ describe('ProtocolDetailsCard while another tab owns the protocol', () => {
 
     const renderDemotable = (children?: ReactNode) => {
       const memory = createMemoryEditorHost({ protocol });
+      const edit = vi.fn(memory.edit);
       const listeners = new Set<() => void>();
       let snapshot = memory.protocol.getSnapshot();
       const host: MemoryEditorHost = {
         ...memory,
+        edit,
         protocol: {
           subscribe: (listener) => {
             listeners.add(listener);
@@ -771,6 +874,7 @@ describe('ProtocolDetailsCard while another tab owns the protocol', () => {
       );
 
       return {
+        edit,
         operations: memory.operations,
         setAccess: (access: EditorAccess) =>
           act(() => {
@@ -806,6 +910,22 @@ describe('ProtocolDetailsCard while another tab owns the protocol', () => {
       fireEvent.blur(nameControl());
       fireEvent.blur(descriptionControl());
       expect(operations).toEqual([]);
+    });
+
+    it('does not send the saved metadata when a save was interrupted', () => {
+      const { edit, setAccess } = renderDemotable();
+      edit.mockReturnValue(new Promise(() => {}));
+      type();
+      fireEvent.blur(nameControl());
+      fireEvent.blur(descriptionControl());
+      expect(edit).toHaveBeenCalledTimes(2);
+
+      setAccess(READ_ONLY);
+      setAccess({ state: 'editing' });
+      fireEvent.blur(nameControl());
+      fireEvent.blur(descriptionControl());
+
+      expect(edit).toHaveBeenCalledTimes(2);
     });
 
     it('does not commit a draft when the control blurs as it is disabled', () => {
