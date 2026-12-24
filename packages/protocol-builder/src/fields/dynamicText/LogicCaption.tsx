@@ -17,7 +17,7 @@ export function LogicCaption({
   blockMeta,
   branch,
   index,
-}: RichTextLogicBranchLabelProps) {
+}: Pick<RichTextLogicBranchLabelProps, 'blockMeta' | 'branch' | 'index'>) {
   const intl = useAppIntl();
   const { naming, locale, conditionSentence, conditions } =
     useDynamicTextEnvironment();
@@ -38,7 +38,7 @@ export function LogicCaption({
   return (
     <VersionLabel
       label={label}
-      className="bg-info/12 text-info inline-block max-w-full rounded-sm px-3.5 py-1 text-sm font-bold wrap-break-word"
+      className="bg-info/10 text-info inline-block max-w-full rounded-sm px-3.5 py-1 text-sm font-bold wrap-break-word"
     />
   );
 }
