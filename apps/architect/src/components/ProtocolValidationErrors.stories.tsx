@@ -251,7 +251,11 @@ export const WhileEditingOneError: Story = {
 export const WhileEditingManyErrors: Story = {
   args: { problem: 'a node type missing' },
   play: async (context) => {
-    await shows(/^Stage 7/, /^Quick add$/)?.(context);
+    await shows(
+      /^Stage 7/,
+      /^Quick add$/,
+      /^Edge type “visits” in the codebook$/,
+    )?.(context);
     const dialog = screen.getByRole('dialog');
     const problems = within(dialog).getByRole('region', {
       name: 'Problems found in the protocol',
