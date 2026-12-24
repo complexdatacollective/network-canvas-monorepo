@@ -557,7 +557,7 @@ describe('the attribute slots', () => {
     const required = rules.getByRole('checkbox', { name: 'Required' });
     expect(required).toHaveAttribute('aria-disabled', 'true');
     expect(required).toHaveAccessibleDescription(
-      'Not available for this stage. Every family member is always given a name, either the one provided by the participant, or a label based on their relationship to the participant that is automatically generated.',
+      'Not available for this stage. Participants can leave a name blank. A description of the family member’s relationship to the participant is stored as their name when the participant leaves the stage.',
     );
   });
 
