@@ -63,7 +63,7 @@ export function CodebookDefinitionStoryHost({
 }
 
 /** The Person node type as the codebook stores it now. */
-export function StoredPerson() {
+function StoredPerson() {
   const { codebook } = useProtocolContext();
   const person = codebook.node?.[PERSON];
   return (
