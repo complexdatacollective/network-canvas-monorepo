@@ -477,6 +477,7 @@ export default function StagesMap({
             label={intl.formatMessage(messages.map)}
             contentClassName="group/map"
             onKeyDown={onMapKey}
+            isFocusable
           >
             <div
               className="relative"

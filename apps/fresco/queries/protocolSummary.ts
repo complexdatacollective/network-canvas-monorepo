@@ -12,23 +12,44 @@ import {
   versionNumberOf,
 } from '~/lib/protocol/lineage';
 
-type InterviewTimes = {
-  startTime: Date;
-  finishTime: Date | null;
-  exportTime: Date | null;
+type Counts = VersionSummary['interviews'];
+
+const noInterviews: Counts = {
+  total: 0,
+  completed: 0,
+  inProgress: 0,
+  notExported: 0,
 };
 
-const countInterviews = (
-  interviews: readonly InterviewTimes[],
-): VersionSummary['interviews'] => {
-  const completed = interviews.filter(({ finishTime }) => finishTime !== null);
-  return {
-    total: interviews.length,
-    completed: completed.length,
-    inProgress: interviews.length - completed.length,
-    notExported: interviews.filter(({ exportTime }) => exportTime === null)
-      .length,
-  };
+/** Counted by the database, because a study can have thousands of interviews. */
+const readInterviews = async (lineageId: string) => {
+  const groups = await prisma.interview.groupBy({
+    by: ['protocolId'],
+    where: { protocol: lineageWhere(lineageId) },
+    _count: { _all: true, finishTime: true, exportTime: true },
+    _max: { startTime: true },
+  });
+  return groups.map(({ protocolId, _count, _max }) => ({
+    protocolId,
+    lastStart: _max.startTime,
+    counts: {
+      total: _count._all,
+      completed: _count.finishTime,
+      inProgress: _count._all - _count.finishTime,
+      notExported: _count._all - _count.exportTime,
+    },
+  }));
+};
+
+const readStageCounts = async (lineageId: string) => {
+  const rows = await prisma.$queryRaw<{ id: string; count: number }[]>`
+    SELECT "id",
+      CASE WHEN jsonb_typeof("stages") = 'array'
+        THEN jsonb_array_length("stages") ELSE 0 END AS "count"
+    FROM "Protocol"
+    WHERE "id" = ${lineageId} OR "lineageId" = ${lineageId}
+  `;
+  return new Map(rows.map(({ id, count }) => [id, count]));
 };
 
 const readDraft = async (lineageId: string) => {
@@ -76,7 +97,7 @@ const readDraft = async (lineageId: string) => {
 export async function getProtocolSummary(
   lineageId: string,
 ): Promise<ProtocolSummary | null> {
-  const [rows, draft] = await Promise.all([
+  const [rows, stageCounts, interviews, draft] = await Promise.all([
     prisma.protocol.findMany({
       where: lineageWhere(lineageId),
       select: {
@@ -92,12 +113,10 @@ export async function getProtocolSummary(
         publishedAt: true,
         publishedBy: { select: { username: true } },
         versionNote: true,
-        stages: true,
-        interviews: {
-          select: { startTime: true, finishTime: true, exportTime: true },
-        },
       },
     }),
+    readStageCounts(lineageId),
+    readInterviews(lineageId),
     readDraft(lineageId),
   ]);
 
@@ -114,15 +133,15 @@ export async function getProtocolSummary(
     publishedBy: version.publishedBy?.username ?? null,
     note: version.versionNote,
     isLive: version.id === lineage?.live.id,
-    stageCount: Array.isArray(version.stages) ? version.stages.length : 0,
-    interviews: countInterviews(version.interviews),
+    stageCount: stageCounts.get(version.id) ?? 0,
+    interviews:
+      interviews.find(({ protocolId }) => protocolId === version.id)?.counts ??
+      noInterviews,
   }));
-  const interviews = (lineage?.versions ?? []).flatMap(
-    (version) => version.interviews,
-  );
-  const lastInterview = interviews
-    .toSorted((a, b) => b.startTime.getTime() - a.startTime.getTime())
-    .at(0);
+  const lastInterviewAt = interviews
+    .flatMap(({ lastStart }) => lastStart?.toISOString() ?? [])
+    .toSorted()
+    .at(-1);
 
   return {
     lineageId,
@@ -132,7 +151,15 @@ export async function getProtocolSummary(
     versionCount: versions.length,
     versions,
     draft: draft?.summary ?? null,
-    interviews: countInterviews(interviews),
-    lastInterviewAt: lastInterview?.startTime.toISOString() ?? null,
+    interviews: interviews.reduce(
+      (sum, { counts }) => ({
+        total: sum.total + counts.total,
+        completed: sum.completed + counts.completed,
+        inProgress: sum.inProgress + counts.inProgress,
+        notExported: sum.notExported + counts.notExported,
+      }),
+      noInterviews,
+    ),
+    lastInterviewAt: lastInterviewAt ?? null,
   };
 }

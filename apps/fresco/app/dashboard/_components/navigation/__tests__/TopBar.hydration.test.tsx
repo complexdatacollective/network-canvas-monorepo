@@ -9,9 +9,8 @@ const { mockUsePrefersReducedMotion } = vi.hoisted(() => ({
 }));
 
 // Only the preference is stubbed, so it can return the `null` that only the
-// server ever sees. The real `motion/react` stays in place so the bar still
-// resolves `initial` into markup; replacing it would reduce this to a test of
-// the mock.
+// server ever sees. The bar has no animated element of its own. What this
+// covers is the logo, which is a Spinner, and whatever is added to the bar.
 vi.mock('@codaco/fresco-ui/reducedMotion', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@codaco/fresco-ui/reducedMotion')>()),
   usePrefersReducedMotion: mockUsePrefersReducedMotion,

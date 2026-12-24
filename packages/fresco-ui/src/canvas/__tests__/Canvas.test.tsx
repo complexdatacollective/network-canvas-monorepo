@@ -142,6 +142,40 @@ const pinch = (element: HTMLElement, from: number, to: number) => {
   fireEvent.pointerUp(element, { ...finger(1, 100), buttons: 0 });
 };
 
+describe('a canvas that can take the focus', () => {
+  const Canvas = ({ isFocusable }: { isFocusable?: boolean }) => {
+    const viewportRef = useRef<HTMLElement>(null);
+    const contentRef = useRef<HTMLDivElement>(null);
+    const panZoom = usePanZoom({ viewportRef, contentRef });
+    return (
+      <CanvasViewport
+        viewportRef={viewportRef}
+        contentRef={contentRef}
+        panZoom={panZoom}
+        label="Stages"
+        isFocusable={isFocusable}
+      >
+        <div />
+      </CanvasViewport>
+    );
+  };
+
+  it('is not a stop for the Tab key', () => {
+    render(<Canvas isFocusable />);
+    const region = screen.getByRole('region', { name: 'Stages' });
+    region.focus();
+    expect(region).toHaveFocus();
+    expect(region.tabIndex).toBe(-1);
+  });
+
+  it('takes the focus only when it is asked to', () => {
+    render(<Canvas />);
+    expect(screen.getByRole('region', { name: 'Stages' })).not.toHaveAttribute(
+      'tabindex',
+    );
+  });
+});
+
 describe('limits', () => {
   const limits = { min: 0.8, max: 1.2, fitMax: 0.9 };
 

@@ -66,7 +66,8 @@ export const useMapKeys = ({
   ends: Readonly<{ first: string; last: string }>;
   actions: MapKeyActions;
 }>) => {
-  const actionFor = (event: ReactKeyboardEvent<HTMLElement>, key: string) => {
+  /** What a key does on an item of the map. */
+  const itemAction = (event: ReactKeyboardEvent<HTMLElement>, key: string) => {
     const { key: pressed, shiftKey, ctrlKey, metaKey, altKey } = event;
     if (pressed === 'ContextMenu' || (shiftKey && pressed === 'F10')) {
       return () => actions.openMenu(key);
@@ -85,7 +86,22 @@ export const useMapKeys = ({
         if (to !== undefined) actions.focus(to);
       };
     }
-    switch (pressed) {
+    if (pressed === 'Delete' || pressed === 'Backspace') {
+      const { remove } = actions;
+      return remove && (() => remove(key));
+    }
+    return undefined;
+  };
+
+  /** What a key does wherever the focus is on the map. */
+  const mapAction = ({
+    key,
+    ctrlKey,
+    metaKey,
+    altKey,
+  }: ReactKeyboardEvent<HTMLElement>) => {
+    if (ctrlKey || metaKey || altKey) return undefined;
+    switch (key) {
       case 'Home':
         return () => actions.focus(ends.first);
       case 'End':
@@ -96,11 +112,6 @@ export const useMapKeys = ({
         return () => actions.page(1);
       case '0':
         return actions.showWhole;
-      case 'Delete':
-      case 'Backspace': {
-        const { remove } = actions;
-        return remove && (() => remove(key));
-      }
       default:
         return undefined;
     }
@@ -109,8 +120,8 @@ export const useMapKeys = ({
   return (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.defaultPrevented) return;
     const key = keyOfItem(event.target);
-    if (key === null) return;
-    const action = actionFor(event, key);
+    const action =
+      (key === null ? undefined : itemAction(event, key)) ?? mapAction(event);
     if (action === undefined) return;
     event.preventDefault();
     action();
