@@ -16,7 +16,7 @@ import {
 } from '../pedigreeWords';
 
 /** How values are written in `locale`, with no protocol to word them. */
-const formattersIn = (locale: string): DynamicValueFormatters => ({
+export const formattersIn = (locale: string): DynamicValueFormatters => ({
   format: contentFormatFor(locale),
   resolveLabel: (label: LocalizedString) => Object.values(label)[0] ?? '',
   booleanWords: { yes: 'Yes', no: 'No' },

@@ -298,28 +298,35 @@ function TestHost({ children }: { children: ReactNode }) {
   );
 }
 
-function makeCodebook(encryptNames = false, customShape = false) {
+function makeCodebook(
+  encryptNames = false,
+  customShape = false,
+  label?: Readonly<Record<string, string>>,
+) {
   return {
     node: {
-      [NODE_TYPE]: withDefaultNodeLabel({
-        name: 'Person',
-        color: 'node-color-seq-1',
-        ...(customShape
-          ? {
-              shape: { default: 'custom:house' },
-              customShapes: {
-                house: { name: 'House', asset: CUSTOM_SHAPE_ASSET },
-              },
-            }
-          : { shape: { default: 'square' } }),
-        variables: {
-          [NAME_VAR]: {
-            type: 'text',
-            name: 'name',
-            ...(encryptNames && { encrypted: true }),
+      [NODE_TYPE]: {
+        ...withDefaultNodeLabel({
+          name: 'Person',
+          color: 'node-color-seq-1',
+          ...(customShape
+            ? {
+                shape: { default: 'custom:house' },
+                customShapes: {
+                  house: { name: 'House', asset: CUSTOM_SHAPE_ASSET },
+                },
+              }
+            : { shape: { default: 'square' } }),
+          variables: {
+            [NAME_VAR]: {
+              type: 'text',
+              name: 'name',
+              ...(encryptNames && { encrypted: true }),
+            },
           },
-        },
-      }),
+        }),
+        ...(label && { label }),
+      },
     },
     edge: {
       [EDGE_TYPE]: {
@@ -344,6 +351,8 @@ type StoreOptions = {
   encryption?: { key?: CryptoKey };
   /** Draw every person with a custom shape, wider than it is tall. */
   customShape?: boolean;
+  /** The person type's own Label, in place of the starting one. */
+  label?: Readonly<Record<string, string>>;
   /** Settings of the source stage besides the fixture's own. */
   sourceSettings?: Record<string, unknown>;
   /** The participant's answers. */
@@ -361,13 +370,14 @@ function makeStore({
   customShape,
   sourceSettings,
   egoAttributes = {},
+  label,
 }: StoreOptions = {}) {
   const store = configureStore({
     reducer: { protocol, session, ui },
     preloadedState: {
       protocol: {
         localization: { defaultLocale: 'en', locales: ['en', 'es'] },
-        codebook: makeCodebook(encryption !== undefined, customShape),
+        codebook: makeCodebook(encryption !== undefined, customShape, label),
         stages: [
           { ...sourceStage, ...sourceSettings, framing: sourceFraming },
           narrativeStage,
@@ -510,6 +520,28 @@ describe('NarrativePedigreeView — who is drawn', () => {
     expect(
       screen.getByRole('button', { name: 'Focus on Partner' }),
     ).toBeInTheDocument();
+  });
+
+  it('shows the participant by the name their node has, on their symbol and to a screen reader', async () => {
+    renderView({
+      network: {
+        nodes: nodes.map((node) =>
+          node[entityPrimaryKeyProperty] === 'ego'
+            ? {
+                ...node,
+                [entityAttributesProperty]: {
+                  ...node[entityAttributesProperty],
+                  [NAME_VAR]: 'Ari',
+                },
+              }
+            : node,
+        ),
+        edges,
+      },
+    });
+    await waitForFamily();
+    expect(member('ego')).toHaveAccessibleName('Focus on Ari');
+    expect(member('ego')).toHaveTextContent('Ari');
   });
 
   it('calls the participant as the source stage does, worded by its own conditions', async () => {
@@ -667,6 +699,53 @@ describe('NarrativePedigreeView — labels for unnamed relatives', () => {
     expect(
       screen.getByRole('button', { name: 'Focus on Sperm parent' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('NarrativePedigreeView — the Label of the person type', () => {
+  const nameValue = dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'node',
+    variableId: NAME_VAR,
+  });
+
+  it('shows it for people with a name and for those described by the source stage’s words', async () => {
+    renderView({
+      label: { en: `★ {${nameValue}}` },
+      network: {
+        nodes: [
+          person('mother', 'female', { [NAME_VAR]: 'Rosa' }),
+          ...unnamed.nodes.filter(
+            (node) => node[entityPrimaryKeyProperty] !== 'mother',
+          ),
+        ],
+        edges,
+      },
+    });
+    await waitForFamily();
+    expect(member('mother')).toHaveTextContent('★ Rosa');
+    expect(member('mother')).toHaveAccessibleName('Focus on ★ Rosa');
+    expect(member('father')).toHaveTextContent('★ Father');
+    expect(member('ego')).toHaveTextContent('★ You');
+  });
+
+  it('draws a blank Label as a blank symbol, and calls the person by their name or words', async () => {
+    renderView({
+      label: { en: `{${nameValue}, select, missing {} other {}}` },
+      network: {
+        nodes: unnamed.nodes.map((node) =>
+          node[entityPrimaryKeyProperty] === 'mother'
+            ? person('mother', 'female', { [NAME_VAR]: 'Rosa' })
+            : node,
+        ),
+        edges,
+      },
+    });
+    await waitForFamily();
+    expect(member('mother').textContent).toBe('');
+    expect(member('mother')).toHaveAccessibleName('Focus on Rosa');
+    expect(member('father').textContent).toBe('');
+    expect(member('father')).toHaveAccessibleName('Focus on Father');
   });
 });
 

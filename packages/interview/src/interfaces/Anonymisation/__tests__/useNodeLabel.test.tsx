@@ -20,7 +20,7 @@ import { deleteNode, transitionStage } from '../../../store/modules/session';
 import { dateRead, encryptionUnlocked } from '../../../store/modules/ui';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import { installEncryptionKey } from '../unlockEncryption';
-import { useNodeLabel } from '../useNodeLabel';
+import { useNodeLabel, useNodeLabelsIn } from '../useNodeLabel';
 import {
   createEncryptionStore,
   encryptionFor,
@@ -417,5 +417,56 @@ describe('useNodeLabel with encrypted labels', () => {
     const second = renderLabel(unlocked, node);
     await waitFor(() => expect(second.result.current).toBe('Alice'));
     expect(second.seen).not.toContain(UNAVAILABLE);
+  });
+});
+
+describe('useNodeLabelsIn', () => {
+  type Drawn = Parameters<typeof useNodeLabelsIn>[1];
+
+  function renderLabels(store: EncryptionStore, drawn: Drawn) {
+    return renderHook(
+      ({ network }: { network: Drawn }) =>
+        Object.fromEntries(useNodeLabelsIn(network.nodes, network)),
+      {
+        initialProps: { network: drawn },
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <Provider store={store}>
+            <TestProtocolLocalization>{children}</TestProtocolLocalization>
+          </Provider>
+        ),
+      },
+    );
+  }
+
+  it('reads the network that it is given, not the one that is stored', () => {
+    const stored = person('a', {});
+    const store = createEncryptionStore([stored], undefined, plainVariables);
+    const { result, rerender } = renderLabels(store, {
+      nodes: [person('new', { [NAME_VARIABLE]: 'Ada' }), stored],
+      edges: [],
+    });
+    // The stored node is the second one drawn.
+    expect(result.current).toEqual({ new: 'Ada', a: 'Node 2' });
+
+    rerender({ network: { nodes: [stored], edges: [] } });
+    expect(result.current).toEqual({ a: 'Node 1' });
+  });
+
+  it('asks for the passphrase once for all the labels, and decrypts them all once it is entered', async () => {
+    const nodes = [
+      await makeEncryptedPerson('n1', 'Alice', 'pw'),
+      await makeEncryptedPerson('n2', 'Bob', 'pw'),
+    ];
+    const store = await lockedStore(nodes);
+    const dispatched = vi.spyOn(store, 'dispatch');
+    const { result } = renderLabels(store, { nodes, edges: [] });
+    expect(result.current).toEqual({ n1: '🔒', n2: '🔒' });
+    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
+    expect(dispatched).toHaveBeenCalledTimes(1);
+
+    await unlockWith(store, 'pw');
+    await waitFor(() =>
+      expect(result.current).toEqual({ n1: 'Alice', n2: 'Bob' }),
+    );
   });
 });
