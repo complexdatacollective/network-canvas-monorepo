@@ -43,6 +43,7 @@ import {
   type StageSubjectResolution,
 } from '../schemas/9/stage-subject-resolution.ts';
 import type { VariableType } from '../schemas/9/variables/types.ts';
+import { createPartTree, ensurePartNode } from './partTree.ts';
 
 export type EntityAttributeReferenceHit = {
   path: (string | number)[];
@@ -650,6 +651,15 @@ const walkText = (
   });
 };
 
+/**
+ * Every key and value inside `value`, in order. Two hits have equal parts only
+ * if they are equal.
+ */
+const partsOf = (value: unknown): unknown[] =>
+  typeof value === 'object' && value !== null
+    ? Object.entries(value).flatMap(([key, child]) => [key, ...partsOf(child)])
+    : [value];
+
 const walkUnion = (
   plan: UnionPlan,
   value: unknown,
@@ -689,13 +699,17 @@ const walkUnion = (
   // discriminator names its branches is read only through those: a yes/no
   // variable with an invalid name must not have its options read as a
   // categorical variable's.
-  const merged = new Map<string, ReferenceHit>();
+  const seen = createPartTree<true>();
+  const merged: ReferenceHit[] = [];
   for (const option of searchOptions) {
     for (const hit of walk(option, value, path, ctx)) {
-      merged.set(JSON.stringify(hit), hit);
+      const node = ensurePartNode(seen, partsOf(hit));
+      if (node.value) continue;
+      node.value = true;
+      merged.push(hit);
     }
   }
-  return [...merged.values()];
+  return merged;
 };
 
 const walk = (
