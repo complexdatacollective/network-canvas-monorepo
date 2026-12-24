@@ -1483,7 +1483,7 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
     expect(
       dynamicValueStatus(close, {
         ...at,
-        absentRoles: new Set(['dyadSource']),
+        absentRoles: new Set<DynamicValueRole>(['dyadSource']),
       }),
     ).toMatchObject({ argument: { optional: true } });
   });
@@ -1492,7 +1492,7 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
     const WAVE = testId('wave');
     const at: DynamicValueSiteContext = {
       ...context,
-      labelOnlyRoles: new Set(['dyadSource']),
+      labelOnlyRoles: new Set<DynamicValueRole>(['dyadSource']),
       interviewDynamicAttributes: { [WAVE]: { name: 'Wave', type: 'number' } },
     };
     expect(
