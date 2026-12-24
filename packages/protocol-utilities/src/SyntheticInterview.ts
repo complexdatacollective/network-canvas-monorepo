@@ -20,11 +20,13 @@ import {
   informationPageContent,
   type FinishMode,
   type FinishOutcome,
+  type FunctionUse,
   type Experiments,
   type LocalizedString,
   collectLocalizedStrings,
   CONTEXTUAL_VALUES,
   type ContextualBinding,
+  type DefinitionOwner,
   findBuiltInWordingProblems,
   hasSuppliedWording,
   englishNodeLabelWording,
@@ -116,7 +118,11 @@ import type {
   AssetBlockInput,
   CategoricalBinPromptEntry,
   ColumnMappingInput,
+  ConditionInput,
+  ConditionsInput,
+  DefinitionsEntry,
   DyadCensusPromptEntry,
+  DynamicAttributeInput,
   EdgeEntry,
   EdgeTypeEntry,
   FilterInput,
@@ -180,6 +186,11 @@ const omittedAttributeValue = Symbol('omittedAttributeValue');
 import { ValueGenerator } from './ValueGenerator.ts';
 
 type VariableRef = {
+  id: string;
+};
+
+/** A dynamic attribute, condition or use of a function in the codebook. */
+type DefinitionRef = {
   id: string;
 };
 
@@ -592,6 +603,19 @@ const withFilterRuleIds = <F extends { rules: readonly object[] }>(
   scope: string,
 ) => ({ ...filter, rules: withRowIds(filter.rules, `${scope}/rules`) });
 
+/** The conditions of `owner`, a stage or an owner in the codebook, by id. */
+const conditionsWithRuleIds = (conditions: ConditionsInput, owner: string) =>
+  Object.fromEntries(
+    Object.entries(conditions).map(([key, condition]) => [
+      key,
+      withFilterRuleIds(condition, `${owner}/conditions/${key}`),
+    ]),
+  );
+
+/** The key of an owner of definitions: its type's id, `ego` or `interview`. */
+const definitionOwnerKey = (owner: DefinitionOwner): string =>
+  'type' in owner ? owner.type : owner.entity;
+
 /**
  * The variables whose values an entity that the builder creates answers. A
  * procedural entity is drawn whole, so it answers every variable: a value
@@ -620,6 +644,7 @@ export class SyntheticInterview {
   private assets: Record<string, unknown>[] = [];
   private egoVariables = new Map<string, VariableEntry>();
   private layouts = new Map<string, { name: string }>();
+  private definitions = new Map<string, DefinitionsEntry>();
   private nodeTypeCounter = 0;
   private edgeTypeCounter = 0;
   private ordinalPromptCounter = 0;
@@ -843,6 +868,65 @@ export class SyntheticInterview {
 
     this.egoVariables.set(varId, entry);
     return { id: varId };
+  }
+
+  /** The definitions of `owner`, which must be in the codebook. */
+  private definitionsOf(owner: DefinitionOwner): DefinitionsEntry {
+    if (owner.entity === 'node' && !this.nodeTypes.has(owner.type)) {
+      throw new Error(`Node type "${owner.type}" not found`);
+    }
+    if (owner.entity === 'edge' && !this.edgeTypes.has(owner.type)) {
+      throw new Error(`Edge type "${owner.type}" not found`);
+    }
+    const key = definitionOwnerKey(owner);
+    let entry = this.definitions.get(key);
+    if (entry === undefined) {
+      entry = {
+        dynamicAttributes: new Map(),
+        conditions: new Map(),
+        functions: new Map(),
+      };
+      this.definitions.set(key, entry);
+    }
+    return entry;
+  }
+
+  /**
+   * Adds a dynamic attribute to a node type, an edge type, the participant or
+   * the interview. Its id is a UUID that the same calls give again; a rule
+   * names it by that id, and text by `dynamicValueNameFor`.
+   */
+  addDynamicAttribute(
+    owner: DefinitionOwner,
+    definition: DynamicAttributeInput,
+  ): DefinitionRef {
+    const { dynamicAttributes } = this.definitionsOf(owner);
+    const id = this.nextObjectId('dynamic-attribute');
+    dynamicAttributes.set(id, definition);
+    return { id };
+  }
+
+  /** Adds a condition that the dynamic attributes and Label of `owner` read. */
+  addCondition(
+    owner: DefinitionOwner,
+    condition: ConditionInput,
+  ): DefinitionRef {
+    const { conditions } = this.definitionsOf(owner);
+    const id = this.nextObjectId('condition');
+    conditions.set(id, condition);
+    return { id };
+  }
+
+  /**
+   * Adds a use of a function that the dynamic attributes, conditions and Label
+   * of `owner` read. The functions that a stage reads are the stage's own
+   * (`addStage`).
+   */
+  addFunction(owner: DefinitionOwner, use: FunctionUse): DefinitionRef {
+    const { functions } = this.definitionsOf(owner);
+    const id = this.nextObjectId('function');
+    functions.set(id, use);
+    return { id };
   }
 
   /**
@@ -3181,6 +3265,45 @@ export class SyntheticInterview {
       }));
   }
 
+  /**
+   * What the owner with this key defines, as the codebook stores it: only the
+   * kinds of definition that it has.
+   */
+  private buildDefinitions(ownerKey: string): {
+    dynamicAttributes?: Record<string, unknown>;
+    conditions?: Record<string, unknown>;
+    functions?: Record<string, FunctionUse>;
+  } {
+    const entry = this.definitions.get(ownerKey);
+    if (entry === undefined) return {};
+    const { dynamicAttributes, conditions, functions } = entry;
+    return {
+      ...(dynamicAttributes.size > 0 && {
+        dynamicAttributes: Object.fromEntries(
+          [...dynamicAttributes].map(([id, definition]) => [
+            id,
+            definition.type === 'categorical'
+              ? {
+                  ...definition,
+                  options: definition.options.map((option) => ({
+                    ...option,
+                    label: this.localized(option.label),
+                  })),
+                }
+              : definition,
+          ]),
+        ),
+      }),
+      ...(conditions.size > 0 && {
+        conditions: conditionsWithRuleIds(
+          Object.fromEntries(conditions),
+          ownerKey,
+        ),
+      }),
+      ...(functions.size > 0 && { functions: Object.fromEntries(functions) }),
+    };
+  }
+
   private buildCodebook() {
     const node: Record<string, unknown> = {};
     for (const [id, entry] of this.nodeTypes) {
@@ -3197,6 +3320,7 @@ export class SyntheticInterview {
         shape: entry.shape,
         ...(entry.customShapes ? { customShapes: entry.customShapes } : {}),
         variables,
+        ...this.buildDefinitions(id),
       };
       // A node type is given the starting Label unless it was given its
       // own. Written in English in the default language, as the finish
@@ -3213,14 +3337,14 @@ export class SyntheticInterview {
               ...definition,
               label: this.localized(label.text),
               ...(label.conditions && {
-                conditions: Object.fromEntries(
-                  Object.entries(label.conditions).map(([key, condition]) => [
-                    key,
-                    withFilterRuleIds(condition, `${id}/conditions/${key}`),
-                  ]),
-                ),
+                conditions: {
+                  ...definition.conditions,
+                  ...conditionsWithRuleIds(label.conditions, id),
+                },
               }),
-              ...(label.functions && { functions: label.functions }),
+              ...(label.functions && {
+                functions: { ...definition.functions, ...label.functions },
+              }),
             };
     }
 
@@ -3240,23 +3364,34 @@ export class SyntheticInterview {
         }
         edgeEntry.variables = variables;
       }
+      Object.assign(edgeEntry, this.buildDefinitions(id));
       edge[id] = edgeEntry;
     }
 
-    // Build ego codebook if ego variables exist
+    // The participant and the interview are in the codebook only when they have
+    // something in it.
     let ego: { variables: Record<string, Record<string, unknown>> } | undefined;
-    if (this.egoVariables.size > 0) {
+    if (this.egoVariables.size > 0 || this.definitions.has('ego')) {
       const variables: Record<string, Record<string, unknown>> = {};
       for (const [varId, varEntry] of this.egoVariables) {
         variables[varId] = this.buildVariable(varEntry);
       }
-      ego = { variables };
+      ego = { variables, ...this.buildDefinitions('ego') };
     }
+    const interview = this.definitions.has('interview')
+      ? this.buildDefinitions('interview')
+      : undefined;
 
     const layouts =
       this.layouts.size > 0 ? Object.fromEntries(this.layouts) : undefined;
 
-    return { node, edge, ego, ...(layouts && { layouts }) };
+    return {
+      node,
+      edge,
+      ego,
+      ...(interview && { interview }),
+      ...(layouts && { layouts }),
+    };
   }
 
   private buildPrompt(prompt: PromptEntry): Record<string, unknown> {
@@ -3510,12 +3645,7 @@ export class SyntheticInterview {
     }
 
     if (stage.conditions) {
-      config.conditions = Object.fromEntries(
-        Object.entries(stage.conditions).map(([key, condition]) => [
-          key,
-          withFilterRuleIds(condition, `${stage.id}/conditions/${key}`),
-        ]),
-      );
+      config.conditions = conditionsWithRuleIds(stage.conditions, stage.id);
     }
 
     if (stage.functions) {

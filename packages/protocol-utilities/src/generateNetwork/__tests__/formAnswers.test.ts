@@ -558,16 +558,20 @@ describe('generateNetwork gives a form’s logic what the interview always knows
   });
 
   it('reads today’s date as known on an Ego Form', () => {
-    const stage = egoForm(
-      [
-        whenKnown(
-          { kind: 'intrinsic', name: 'now' },
-          [field(AGE)],
-          [field(NEVER_SHOWN)],
-        ),
-      ],
-      [AGE, NEVER_SHOWN],
-    );
+    const TODAY = testId('function/today');
+    const stage: Stage = {
+      ...egoForm(
+        [
+          whenKnown(
+            { kind: 'function', id: TODAY },
+            [field(AGE)],
+            [field(NEVER_SHOWN)],
+          ),
+        ],
+        [AGE, NEVER_SHOWN],
+      ),
+      functions: { [TODAY]: { function: 'today' } },
+    };
 
     for (const seed of SEEDS) {
       const attributes = egoAttributesOf(run([stage], seed));
