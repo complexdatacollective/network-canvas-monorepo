@@ -310,6 +310,7 @@ export {
   CASED_VARIABLE_TYPES,
   DYNAMIC_VALUE_ROLES,
   DYNAMIC_VALUE_VARIABLE_TYPES,
+  attributeIdNamed,
   type AttributeDynamicValueRole,
   conditionsContextOf,
   type DynamicValueDynamicAttribute,
