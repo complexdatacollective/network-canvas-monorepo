@@ -6,13 +6,8 @@
 //
 // Usage: node scripts/release/version-next-release.mjs
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 
 import { normalLaneChangesets } from './check-version-packages-freshness.mjs';
-
-const CHANGESET_BIN = fileURLToPath(
-  new URL('../../node_modules/.bin/changeset', import.meta.url),
-);
 
 const pending = normalLaneChangesets(process.cwd());
 
@@ -21,7 +16,9 @@ if (pending.length === 0) {
     'No normal-lane changeset is pending: the packages already have the versions of the next release.',
   );
 } else {
-  const result = spawnSync(CHANGESET_BIN, ['version'], { stdio: 'inherit' });
+  const result = spawnSync('pnpm', ['exec', 'changeset', 'version'], {
+    stdio: 'inherit',
+  });
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;
 }
