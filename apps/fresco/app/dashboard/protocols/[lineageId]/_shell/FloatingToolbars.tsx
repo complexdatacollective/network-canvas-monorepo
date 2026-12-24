@@ -2,6 +2,7 @@
 
 import { Check, Redo2, Undo2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { usePathname } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -15,12 +16,14 @@ import {
   ToolbarRow,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { textEntryOf } from '@codaco/protocol-builder/form/textEntry';
+import type { EditorPlace } from '@codaco/protocol-builder/host/editorHost';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
 import { type StageToolbarSlot, useStageToolbarSlot } from './PageSlots';
 import { useProtocol } from './ProtocolContext';
+import { placeOf, sectionOf } from './sections';
 
 const messages = defineMessages({
   history: {
@@ -45,13 +48,39 @@ const messages = defineMessages({
     id: 'fresco.FloatingToolbars.undone',
     defaultMessage: 'Change undone.',
     description:
-      'Said to people who use a screen reader when the last change to the draft of a protocol was undone.',
+      'Said to people who use a screen reader when the last change to the open stage was undone.',
   },
   redone: {
     id: 'fresco.FloatingToolbars.redone',
     defaultMessage: 'Change redone.',
     description:
-      'Said to people who use a screen reader when a change to the draft of a protocol was made again.',
+      'Said to people who use a screen reader when a change to the open stage was made again.',
+  },
+  stageUndone: {
+    id: 'fresco.FloatingToolbars.stageUndone',
+    defaultMessage: 'A change to the stage “{stage}” was undone.',
+    description:
+      'Said to people who use a screen reader when a change to one stage of the draft of a protocol was undone. stage is the name of the stage.',
+  },
+  stageRedone: {
+    id: 'fresco.FloatingToolbars.stageRedone',
+    defaultMessage: 'A change to the stage “{stage}” was made again.',
+    description:
+      'Said to people who use a screen reader when a change to one stage of the draft of a protocol was undone and is now made again. stage is the name of the stage.',
+  },
+  sectionUndone: {
+    id: 'fresco.FloatingToolbars.sectionUndone',
+    defaultMessage:
+      '{section, select, stages {A change to the stages was undone.} codebook {A change to the codebook was undone.} resources {A change to the resources was undone.} languages {A change to the languages was undone.} details {A change to the details of the protocol was undone.} other {A change to the protocol was undone.}}',
+    description:
+      'Said to people who use a screen reader when a change to the draft of a protocol was undone. section is the page of the protocol that shows the change.',
+  },
+  sectionRedone: {
+    id: 'fresco.FloatingToolbars.sectionRedone',
+    defaultMessage:
+      '{section, select, stages {A change to the stages was made again.} codebook {A change to the codebook was made again.} resources {A change to the resources was made again.} languages {A change to the languages was made again.} details {A change to the details of the protocol was made again.} other {A change to the protocol was made again.}}',
+    description:
+      'Said to people who use a screen reader when a change to the draft of a protocol was undone and is now made again. section is the page of the protocol that shows the change.',
   },
   close: {
     id: 'fresco.FloatingToolbars.close',
@@ -122,7 +151,8 @@ const HistoryToolbar = ({ slot }: { slot: StageToolbarSlot | null }) => {
   const { push } = useGuardedRouter();
   const { summary, source } = useProtocol();
   const { announce } = useAccessibilityAnnouncements();
-  const { history } = useEditorHost();
+  const { history, protocol: stored } = useEditorHost();
+  const pathname = usePathname();
   const toolbarRef = useRef<HTMLDivElement>(null);
   const { subscribe, getSnapshot } = slot?.history ?? history.state;
   const { canUndo, canRedo } = useSyncExternalStore(
@@ -131,22 +161,44 @@ const HistoryToolbar = ({ slot }: { slot: StageToolbarSlot | null }) => {
     getSnapshot,
   );
 
-  const announceStep = (direction: Step) =>
-    announce(
-      intl.formatMessage(
-        direction === 'undo' ? messages.undone : messages.redone,
-      ),
-      toolbarRef.current ?? undefined,
+  const say = (message: string) =>
+    announce(message, toolbarRef.current ?? undefined);
+
+  /** Names what changed by the place that shows it, or by the open page. */
+  const describe = (direction: Step, movedTo: EditorPlace | null) => {
+    const stageId =
+      movedTo !== null && 'stageId' in movedTo ? movedTo.stageId : undefined;
+    const stage = stored
+      .getSnapshot()
+      .protocol.stages.find(({ id }) => id === stageId)?.label;
+    if (stage) {
+      return intl.formatMessage(
+        direction === 'undo' ? messages.stageUndone : messages.stageRedone,
+        { stage },
+      );
+    }
+    const section =
+      movedTo === null ? placeOf(pathname).section : sectionOf(movedTo);
+    return intl.formatMessage(
+      direction === 'undo' ? messages.sectionUndone : messages.sectionRedone,
+      { section: section ?? 'other' },
     );
+  };
 
   const step = async (direction: Step) => {
     if (slot !== null) {
-      if (slot.history[direction]()) announceStep(direction);
+      if (slot.history[direction]()) {
+        say(
+          intl.formatMessage(
+            direction === 'undo' ? messages.undone : messages.redone,
+          ),
+        );
+      }
       return;
     }
     const { applied, movedTo } = await history[direction]();
     if (!applied) return;
-    announceStep(direction);
+    say(describe(direction, movedTo));
     if (movedTo !== null) {
       await push(protocolPath(summary.lineageId, source, movedTo));
     }

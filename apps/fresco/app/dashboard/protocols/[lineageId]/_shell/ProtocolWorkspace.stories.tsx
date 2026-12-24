@@ -181,6 +181,11 @@ export const Draft: Story = {
   play: async ({ canvasElement }) => {
     const menu = await expectFootInView(canvasElement);
     await expect(menu.getByRole('button', { name: 'Publish' })).toBeVisible();
+    within(canvasElement)
+      .getByRole('link', { name: 'Skip to the protocol menu' })
+      .focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await menuOf(canvasElement)).toHaveFocus();
     const button = menu.getByRole('button', { name: /issues/ });
     await userEvent.click(button);
     await screen.findByRole('dialog');

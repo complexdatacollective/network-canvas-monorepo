@@ -161,6 +161,11 @@ const open = async (options: Options = {}) => {
 const undoToolbar = () =>
   screen.queryByRole('toolbar', { name: 'Undo and redo' });
 
+const sociogramName =
+  fixtureProtocol().stages.find(
+    ({ id }) => id === fixtureStageId('sociogram-1'),
+  )?.label ?? '';
+
 const steps = { undo: vi.fn(() => true), redo: vi.fn(() => true) };
 const state = { canUndo: true, canRedo: true };
 const stageHistory: StageHistoryStore = {
@@ -263,6 +268,25 @@ describe('the menu of a protocol', () => {
       within(drawer).getByRole('link', { name: /^Codebook/ }),
     ).toBeInTheDocument();
   });
+
+  it('closes the menu on a narrow screen when another page opens', async () => {
+    const { rerender } = await open();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Open the menu of Transnational Networks',
+      }),
+    );
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Transnational Networks',
+    });
+    fireEvent.click(within(drawer).getByRole('link', { name: /^Codebook/ }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledOnce());
+    expect(drawer).toBeInTheDocument();
+
+    pathname.current = String(router.push.mock.calls[0]?.[0]);
+    rerender({});
+    await waitFor(() => expect(drawer).not.toBeInTheDocument());
+  });
 });
 
 describe('a published version', () => {
@@ -330,13 +354,12 @@ describe('the lease', () => {
     expect(undoToolbar()).not.toBeInTheDocument();
     expect(menu.queryByText('Saved')).not.toBeInTheDocument();
 
-    fireEvent.click(menu.getByRole('button', { name: 'Ask to edit' }));
-    await waitFor(() =>
-      expect(menu.getByRole('button', { name: 'Ask to edit' })).toHaveAttribute(
-        'aria-disabled',
-        'true',
-      ),
-    );
+    const ask = menu.getByRole('button', { name: 'Ask to edit' });
+    ask.focus();
+    fireEvent.click(ask);
+    await waitFor(() => expect(ask).toHaveAttribute('aria-disabled', 'true'));
+    expect(ask).toHaveFocus();
+    expect(ask).toHaveAccessibleDescription(/You have asked Ana Ruiz Ortega/);
     expect(client.lease.getSnapshot()).toMatchObject({ requested: true });
   });
 
@@ -380,9 +403,46 @@ describe('undo', () => {
         '/dashboard/protocols/study/draft/codebook',
       ),
     );
-    expect(await screen.findByText('Change undone.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('A change to the codebook was undone.'),
+    ).toBeInTheDocument();
     expect(steps.undo).not.toHaveBeenCalled();
   });
+
+  it.each([
+    {
+      change: 'a stage',
+      page: 'overview',
+      movedTo: { page: 'stages', stageId: fixtureStageId('sociogram-1') },
+      announced: `A change to the stage “${sociogramName}” was made again.`,
+    },
+    {
+      change: 'a stage that is gone',
+      page: 'overview',
+      movedTo: { page: 'stages', stageId: 'gone' },
+      announced: 'A change to the stages was made again.',
+    },
+    {
+      change: 'the page that is open',
+      page: 'details',
+      movedTo: null,
+      announced: 'A change to the details of the protocol was made again.',
+    },
+  ] as const)(
+    'announces a change to $change',
+    async ({ page, movedTo, announced }) => {
+      const client = createFakeClient({ protocol: fixtureProtocol() });
+      const { history } = client.host('draft');
+      vi.spyOn(history, 'redo').mockResolvedValue({ applied: true, movedTo });
+      vi.spyOn(history.state, 'getSnapshot').mockReturnValue({
+        canUndo: false,
+        canRedo: true,
+      });
+      await open({ client, page });
+      fireEvent.click(screen.getByRole('button', { name: 'Redo' }));
+      expect(await screen.findByText(announced)).toBeInTheDocument();
+    },
+  );
 
   it('steps through the open stage instead', async () => {
     const { client } = await open({
@@ -544,6 +604,26 @@ describe('preview', () => {
       startStage: 0,
       respectSkipLogic: false,
     });
+  });
+
+  it('keeps the focus on the button while it opens', async () => {
+    const { client, menu } = await open();
+    let opened: () => void = () => undefined;
+    vi.spyOn(client.host('draft').preview, 'open').mockReturnValue(
+      new Promise((resolve) => {
+        opened = () => resolve({ kind: 'delivered' });
+      }),
+    );
+    const button = menu.getByRole('button', { name: 'Preview' });
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(button).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(button).toHaveFocus();
+    act(() => opened());
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
+    expect(button).toHaveFocus();
   });
 
   it('says how to continue when the browser blocked the window', async () => {

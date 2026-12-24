@@ -25,7 +25,6 @@ import { isStageType } from '@codaco/protocol-builder/stage-types';
 import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
 import { useNestedDraftRegistry } from '@codaco/protocol-builder/stagePage/nestedDrafts';
-import { useOpenStageStore } from '@codaco/protocol-builder/stagePage/openStageStore';
 import {
   creationIndex,
   CURRENT_SCHEMA_VERSION,
@@ -47,6 +46,7 @@ import StageHeader from './StageHeader';
 import StageNotice from './StageNotice';
 import StageOutline from './StageOutline';
 import StageProblems from './StageProblems';
+import { useHasUnsavedWork } from './useHasUnsavedWork';
 
 const messages = defineMessages({
   newStage: {
@@ -186,15 +186,14 @@ const useVisit = () => {
 
 /** Asks before unsaved changes of the stage are lost. */
 const useStageLeaveCheck = () => {
-  const openStage = useOpenStageStore();
-  const nested = useNestedDraftRegistry();
+  const hasUnsavedWork = useHasUnsavedWork();
+  const { discardAll } = useNestedDraftRegistry();
   const ask = useDiscardStageDialog();
   const isSaved = useRef(false);
   useLeaveCheck({
-    hasUnsaved: () =>
-      !isSaved.current && (openStage.getSnapshot().dirty || nested.hasDirty()),
+    hasUnsaved: () => !isSaved.current && hasUnsavedWork(),
     ask,
-    discard: nested.discardAll,
+    discard: discardAll,
   });
   return (saved: boolean) => {
     isSaved.current = saved;

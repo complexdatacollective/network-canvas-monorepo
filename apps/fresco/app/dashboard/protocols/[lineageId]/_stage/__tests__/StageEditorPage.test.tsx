@@ -7,11 +7,14 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { useState } from 'react';
+import { Activity, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
-import { createMemoryEditorHost } from '@codaco/protocol-builder/testing/memoryEditorHost';
+import {
+  createMemoryEditorHost,
+  type MemoryEditorHost,
+} from '@codaco/protocol-builder/testing/memoryEditorHost';
 import {
   fixtureProtocol,
   fixtureStageId,
@@ -67,7 +70,7 @@ const open = (
     const [shown] = useState(address);
     return <StageEditorPage address={shown} />;
   };
-  render(
+  const shownPage = (mode: 'visible' | 'hidden') => (
     <FrescoI18nProvider
       initial={{
         locale: 'en',
@@ -85,14 +88,37 @@ const open = (
               source={source}
               client={client}
             >
-              <Page />
+              <Activity mode={mode}>
+                <Page />
+              </Activity>
             </ProtocolWorkspace>
           </LeaveGuardProvider>
         </TooltipProvider>
       </Toast.Provider>
-    </FrescoI18nProvider>,
+    </FrescoI18nProvider>
   );
-  return client;
+  const view = render(shownPage('visible'));
+  // Next hides a page that was left, and shows it again with its state.
+  return {
+    ...client,
+    hidePage: () => view.rerender(shownPage('hidden')),
+    showPage: () => view.rerender(shownPage('visible')),
+  };
+};
+
+const renameStage = async (host: MemoryEditorHost, label: string) => {
+  const { protocol, revision } = host.protocol.getSnapshot();
+  const { status } = await host.edit({
+    type: 'replaceProtocol',
+    base: revision,
+    protocol: {
+      ...protocol,
+      stages: protocol.stages.map((stage) =>
+        stage.id === stageId ? { ...stage, label } : stage,
+      ),
+    },
+  });
+  expect(status).toBe('saved');
 };
 
 const nameField = () =>
@@ -168,6 +194,26 @@ describe('an open stage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(destinations()).toHaveLength(1));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows the saved values when it is opened again after Cancel', async () => {
+    const client = open({ stageId });
+    fireEvent.change(await nameField(), { target: { value: 'Welcome back' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Discard changes and leave' }),
+    );
+    await waitFor(() => expect(destinations()).toHaveLength(1));
+
+    client.hidePage();
+    await act(() => renameStage(client.host('draft'), 'Saved since'));
+    client.showPage();
+    await waitFor(async () =>
+      expect(await nameField()).toHaveValue('Saved since'),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Finished Editing' }),
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('asks before changes are lost', async () => {
@@ -271,20 +317,7 @@ describe('a stage that cannot be edited', () => {
     });
     open({ stageId }, { client: { ...client, host: () => theirs } });
     expect(await nameField()).toHaveValue(savedName);
-    const { protocol, revision } = theirs.protocol.getSnapshot();
-    const outcome = await act(() =>
-      theirs.edit({
-        type: 'replaceProtocol',
-        base: revision,
-        protocol: {
-          ...protocol,
-          stages: protocol.stages.map((stage) =>
-            stage.id === stageId ? { ...stage, label: 'Changed' } : stage,
-          ),
-        },
-      }),
-    );
-    expect(outcome.status).toBe('saved');
+    await act(() => renameStage(theirs, 'Changed'));
     await waitFor(async () => expect(await nameField()).toHaveValue('Changed'));
   });
 
@@ -303,6 +336,62 @@ describe('a stage that cannot be edited', () => {
       ).not.toBeInTheDocument(),
     );
     expect(await nameField()).toHaveValue('Welcome back');
+  });
+
+  it('keeps a dialog with changes when another person takes over', async () => {
+    const client = open({ stageId: fixtureStageId('sociogram-1') });
+    await nameField();
+    fireEvent.click(await screen.findByRole('button', { name: 'Create new' }));
+    const dialog = await screen.findByRole('dialog');
+    const typeName = await within(dialog).findByRole('textbox', {
+      name: /name/i,
+    });
+    fireEvent.change(typeName, { target: { value: 'Clinic' } });
+    act(() => client.setLease(following));
+    expect(
+      await screen.findByText(/Ana Ruiz Ortega is editing this stage/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(typeName).toBeInTheDocument();
+    expect(typeName).toHaveValue('Clinic');
+  });
+
+  it('keeps a changed prompt when another person takes over, and saves it later', async () => {
+    const client = open({ stageId: fixtureStageId('sociogram-1') });
+    await nameField();
+    const [edit] = await screen.findAllByRole('button', {
+      name: 'Edit prompt',
+    });
+    if (edit === undefined) throw new Error('The stage has no prompt');
+    fireEvent.click(edit);
+    const dialog = await screen.findByRole('dialog');
+    const [option] = await within(dialog).findAllByRole('switch');
+    if (option === undefined) throw new Error('The prompt has no option');
+    const changed = String(option.getAttribute('aria-checked') !== 'true');
+    fireEvent.click(option);
+    await waitFor(() =>
+      expect(option).toHaveAttribute('aria-checked', changed),
+    );
+
+    act(() => client.setLease(following));
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'));
+    expect(save).toHaveAccessibleDescription(/Ana Ruiz Ortega is editing it/);
+    expect(option).toBeInTheDocument();
+    expect(option).toHaveAttribute('aria-checked', changed);
+
+    act(() => client.setLease({ status: 'editing', request: null }));
+    await waitFor(() => expect(save).not.toHaveAttribute('aria-disabled'));
+    expect(option).toHaveAttribute('aria-checked', changed);
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Finished Editing' }),
+      ).not.toHaveAttribute('aria-disabled'),
+    );
   });
 
   it('says why a stage of an older version is not shown', async () => {

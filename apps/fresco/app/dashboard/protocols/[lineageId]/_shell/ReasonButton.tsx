@@ -22,20 +22,28 @@ export default function ReasonButton({
   unavailable: string | null;
 }) {
   const reasonId = useId();
-  if (unavailable === null) return <Button {...props} onClick={onClick} />;
+  const isUnavailable = unavailable !== null;
+  // The same elements in both states, so that the button keeps its focus.
   return (
     <>
-      <Tooltip>
+      <Tooltip disabled={!isUnavailable}>
         <TooltipTrigger
           render={
-            <Button {...props} aria-disabled aria-describedby={reasonId} />
+            <Button
+              {...props}
+              aria-disabled={isUnavailable || undefined}
+              aria-describedby={isUnavailable ? reasonId : undefined}
+              onClick={isUnavailable ? undefined : onClick}
+            />
           }
         />
         <TooltipContent>{unavailable}</TooltipContent>
       </Tooltip>
-      <span id={reasonId} hidden>
-        {unavailable}
-      </span>
+      {isUnavailable && (
+        <span id={reasonId} hidden>
+          {unavailable}
+        </span>
+      )}
     </>
   );
 }
