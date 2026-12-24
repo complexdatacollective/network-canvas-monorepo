@@ -6,6 +6,7 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
 import {
+  asEntityAttributeReference,
   type CurrentProtocol,
   dynamicValueNameFor,
   fieldBlockMarkdown,
@@ -13,7 +14,12 @@ import {
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
+import { codebookHref } from '~/components/Codebook/codebookLinks';
 import { getProtocol } from '~/selectors/protocol';
+import {
+  categoricalDynamicAttribute,
+  interviewCategoricalAttribute,
+} from '~/templates/__tests__/categoricalDynamicAttribute';
 
 import { cellValue, readCellValue, translationFieldName } from '../cellNames';
 import { dynamicValuesProtocol, FIRST_NAME } from './dynamicValuesProtocol';
@@ -113,12 +119,14 @@ describe('TranslationTable: text that shows values', () => {
     await waitFor(() => expect(editor).toHaveFocus());
     await insertAttribute(user);
     const [option] = await screen.findAllByRole('option', {
-      name: /Today’s date/,
+      name: /^Protocol name/,
     });
     if (option === undefined) throw new Error('No value offered');
     await user.click(option);
     await waitFor(() =>
-      expect(editor.querySelector('[data-inline-value="now"]')).not.toBeNull(),
+      expect(
+        editor.querySelector('[data-inline-value="protocolName"]'),
+      ).not.toBeNull(),
     );
     await leaveCell(user);
 
@@ -129,7 +137,7 @@ describe('TranslationTable: text that shows values', () => {
     await waitFor(() =>
       expect(title(store)).toMatchObject({ fr: 'Bon retour' }),
     );
-    expect(JSON.stringify(title(store))).toContain('{now');
+    expect(JSON.stringify(title(store))).toContain('{protocolName}');
   });
 
   it('lets a translation insert any value its place can show', async () => {
@@ -351,6 +359,7 @@ const PLACE_NAME = dynamicValueNameFor({
   role: 'node',
   variableId: PLACE_NAME_ID,
 });
+const PLACE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
 const GREETING = testId('dynamic/greeting');
 const GREETING_VALUE = dynamicValueNameFor({
   kind: 'dynamicAttribute',
@@ -378,7 +387,8 @@ const protocolWithCustomLabel = (() => {
           dynamicAttributes: {
             [GREETING]: {
               name: 'Greeting',
-              text: { en: `Hi {${PLACE_NAME}}` },
+              type: 'text',
+              value: { value: PLACE_NAME },
             },
           },
         },
@@ -387,10 +397,48 @@ const protocolWithCustomLabel = (() => {
   } as unknown as CurrentProtocol;
 })();
 
-describe('TranslationTable: the text of a codebook definition', () => {
+/**
+ * As above, with a form about a place whose one question shows the place's
+ * Label.
+ */
+const protocolShowingLabel = (() => {
+  const field = testId('field/place-name');
+  return {
+    ...protocolWithCustomLabel,
+    codebook: {
+      ...protocolWithCustomLabel.codebook,
+      node: {
+        place: {
+          ...protocolWithCustomLabel.codebook.node?.place,
+          label: { en: `Hi {${PLACE_NAME}}` },
+        },
+      },
+    },
+    stages: [
+      {
+        id: testId('stage/places'),
+        type: 'AlterForm',
+        label: 'Places',
+        subject: { entity: 'node', types: ['place'] },
+        form: {
+          content: { en: fieldBlockMarkdown(field) },
+          fields: [
+            {
+              id: field,
+              variable: PLACE_NAME_ID,
+              prompt: { en: `Tell us about {${PLACE_LABEL}}` },
+            },
+          ],
+        },
+      },
+    ],
+  } as unknown as CurrentProtocol;
+})();
+
+describe('TranslationTable: the text of a node type’s label', () => {
   const labelCell = (language: string) =>
     screen.getByRole('button', {
-      name: new RegExp(`node type label ${language}$`),
+      name: new RegExp(`node type Label ${language}$`),
     });
 
   it('names the dynamic attributes of its own node type by their names', () => {
@@ -405,7 +453,7 @@ describe('TranslationTable: the text of a codebook definition', () => {
   it('offers the attributes of its own node type to put in a translation', async () => {
     const { user } = renderTable(protocolWithCustomLabel);
 
-    const name = /node type label French$/;
+    const name = /node type Label French$/;
     await user.click(screen.getByRole('button', { name }));
     const editor = await screen.findByRole('textbox', { name });
     await waitFor(() => expect(editor).toHaveFocus());
@@ -437,35 +485,53 @@ const clickPill = async (user: RenderedTable['user'], pill: HTMLElement) => {
   }
 };
 
-describe("TranslationTable: a dynamic attribute's wording changed in its popover", () => {
-  const greetingCell = () =>
-    screen.getByRole('button', { name: /Greeting English$/ });
-  const greetingIn = (store: RenderedTable['store']) => {
-    const place = getProtocol(store.getState())?.codebook.node?.place;
-    return place?.dynamicAttributes?.[GREETING]?.text;
-  };
+describe('TranslationTable: the pill of a dynamic attribute', () => {
+  it('opens nothing, because its value has no wording to translate', async () => {
+    const { user } = renderTable(protocolWithCustomLabel);
+    const editor = await openCell(user, /node type Label English$/);
+    const pill = editor.querySelector<HTMLElement>(
+      `[data-inline-value="${GREETING_VALUE}"]`,
+    );
+    if (pill === null) throw new Error('The text shows no pill.');
+
+    await clickPill(user, pill);
+
+    expect(pill).toHaveTextContent('Greeting');
+    expect(pill.querySelector('[aria-haspopup]')).toBeNull();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('TranslationTable: a label changed in the popover of its pill', () => {
+  const LABEL_CELL = /node type Label English$/;
+  const QUESTION_CELL = /› Question English$/;
+  const labelCell = () => screen.getByRole('button', { name: LABEL_CELL });
+  const labelIn = (store: RenderedTable['store']) =>
+    getProtocol(store.getState())?.codebook.node?.place?.label;
 
   /**
-   * In the English cell of the Label, which shows the dynamic attribute,
-   * opens the attribute's popover and puts "Oh " before its wording. Returns
-   * the editor of the Label's cell, which is still being edited.
+   * In the English cell of the question, which shows the label, opens the
+   * label's popover and puts "Oh " before its wording. Returns the editor of
+   * the question's cell, which is still being edited.
    */
-  const changeGreeting = async (user: RenderedTable['user']) => {
-    const name = /node type label English$/;
+  const changeLabel = async (user: RenderedTable['user']) => {
+    const name = QUESTION_CELL;
     await user.click(screen.getByRole('button', { name }));
     const editor = await screen.findByRole('textbox', { name });
     await waitFor(() => expect(editor).toHaveFocus());
     const pill = await waitFor(() => {
       const found = editor.querySelector<HTMLElement>(
-        `[data-inline-value="${GREETING_VALUE}"]`,
+        `[data-inline-value="${PLACE_LABEL}"]`,
       );
       if (found === null) throw new Error('The text shows no pill.');
       return found;
     });
     await clickPill(user, pill);
-    const popover = await screen.findByRole('dialog', { name: 'Greeting' });
+    const popover = await screen.findByRole('dialog', {
+      name: 'Label of Place nodes',
+    });
     const wording = await within(popover).findByRole('textbox', {
-      name: 'Greeting',
+      name: 'Label of Place nodes',
     });
     await user.click(wording);
     // At the start of the wording: the end of it is inside the attribute's
@@ -477,73 +543,73 @@ describe("TranslationTable: a dynamic attribute's wording changed in its popover
     document.getSelection()?.collapse(start, 0);
     await user.keyboard('Oh ');
     await waitFor(() =>
-      expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/),
+      expect(labelCell()).toHaveAccessibleDescription(/^Oh Hi/),
     );
     return editor;
   };
 
   it('keeps the change when Escape closes the popover and then leaves the cell', async () => {
-    const { store, user } = renderTable(protocolWithCustomLabel);
-    const label = await changeGreeting(user);
+    const { store, user } = renderTable(protocolShowingLabel);
+    const question = await changeLabel(user);
 
     await user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Greeting' }),
+        screen.queryByRole('dialog', { name: 'Label of Place nodes' }),
       ).not.toBeInTheDocument(),
     );
-    await waitFor(() => expect(label).toHaveFocus());
-    // The change is not one of the Label's own, so Undo there has nothing to
-    // take back.
-    await pressUndo(user, label);
-    expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
-    // The Label's cell is still being edited, so it has its editor in place of
-    // its button.
-    expect(isMarkedUnsaved(label)).toBe(false);
+    await waitFor(() => expect(question).toHaveFocus());
+    // The change is not one of the question's own, so Undo there has nothing
+    // to take back.
+    await pressUndo(user, question);
+    expect(labelCell()).toHaveAccessibleDescription(/^Oh Hi/);
+    // The question's cell is still being edited, so it has its editor in place
+    // of its button.
+    expect(isMarkedUnsaved(question)).toBe(false);
     await user.keyboard('{Escape}');
-    // The change is the wording's own row's, kept there, unsaved.
-    expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
+    // The change belongs to the label's own row, and is kept there, unsaved.
+    expect(labelCell()).toHaveAccessibleDescription(/^Oh Hi/);
     await waitFor(() =>
       expect(screen.queryByRole('toolbar')).not.toBeInTheDocument(),
     );
-    expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
-    expect(isMarkedUnsaved(greetingCell())).toBe(true);
+    expect(labelCell()).toHaveAccessibleDescription(/^Oh Hi/);
+    expect(isMarkedUnsaved(labelCell())).toBe(true);
     expect(
-      isMarkedUnsaved(
-        screen.getByRole('button', { name: /node type label English$/ }),
-      ),
+      isMarkedUnsaved(screen.getByRole('button', { name: QUESTION_CELL })),
     ).toBe(false);
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(greetingIn(store)).toEqual({ en: `Oh Hi {${PLACE_NAME}}` }),
+      expect(labelIn(store)).toEqual({ en: `Oh Hi {${PLACE_NAME}}` }),
     );
   });
 
-  it("is put back by Undo in the wording's own row", async () => {
-    const { store, user } = renderTable(protocolWithCustomLabel);
-    await changeGreeting(user);
+  it("is put back by Undo in the label's own row", async () => {
+    const { store, user } = renderTable(protocolShowingLabel);
+    await changeLabel(user);
     await user.keyboard('{Escape}');
     await leaveCell(user);
 
-    const greeting = await openCell(user, /Greeting English$/);
-    expect(greeting).toHaveTextContent(/^Oh Hi/);
-    await pressUndo(user, greeting);
+    const label = await openCell(user, LABEL_CELL);
+    expect(label).toHaveTextContent(/^Oh Hi/);
+    await pressUndo(user, label);
 
-    expect(greeting).not.toHaveTextContent('Oh');
-    expect(isMarkedUnsaved(greeting)).toBe(false);
+    expect(label).not.toHaveTextContent('Oh');
+    expect(isMarkedUnsaved(label)).toBe(false);
     await leaveCell(user);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
     );
-    expect(greetingIn(store)).toEqual({ en: `Hi {${PLACE_NAME}}` });
+    expect(labelIn(store)).toEqual({ en: `Hi {${PLACE_NAME}}` });
   });
 });
 
 const MOOD = testVariableId('mood');
 const NICKNAME = testId('dynamic/nickname');
 const TIME_KNOWN = testId('dynamic/time-known');
+const NETWORK_SIZE = testId('dynamic/network-size');
+const STUDY_NAME = testId('dynamic/study-name');
 const PREFERRED_NAME = testId('dynamic/preferred-name');
 
 /** A categorical attribute whose one option has wording to translate. */
@@ -555,11 +621,41 @@ const moodVariable = {
   ],
 };
 
+const ONE_OR_TWO = [
+  { id: testId('option/one'), value: 'one', label: { en: 'One' } },
+  { id: testId('option/two'), value: 'two', label: { en: 'Two' } },
+] as const;
+
+/** One of the interview, as `groupOf` gives one to any other owner. */
+const NETWORK_GROUP = interviewCategoricalAttribute({
+  id: NETWORK_SIZE,
+  name: 'Network size',
+  options: ONE_OR_TWO,
+  nodeType: 'person',
+});
+
+/** A dynamic attribute called `name`, with two options to translate. */
+const groupOf = (id: string, name: string) =>
+  categoricalDynamicAttribute({
+    id,
+    name,
+    options: ONE_OR_TWO,
+    rule: {
+      id: testId('rule/first-name'),
+      type: 'ego',
+      options: {
+        attribute: asEntityAttributeReference(testVariableId('firstName')),
+        operator: 'EXISTS',
+      },
+    },
+  });
+
 /**
  * A Person node type with a custom Label, a dynamic attribute and an
  * attribute whose option has wording; a Place node type that has the
- * starting Label; a Knows edge type and the participant, each with a dynamic attribute.
- * Each codebook entry is written with its attributes before its Label.
+ * starting Label; and a Knows edge type, the participant and the interview,
+ * each with a dynamic attribute. The dynamic attributes are Categorical, with
+ * two options each. A Number one of the interview has no text to translate. Each codebook entry is written with its attributes before its Label.
  */
 const protocolWithDynamicAttributes = (() => {
   const base = dynamicValuesProtocol({ en: WELCOME });
@@ -572,9 +668,7 @@ const protocolWithDynamicAttributes = (() => {
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: { [MOOD]: moodVariable },
-          dynamicAttributes: {
-            [NICKNAME]: { name: 'Nickname', text: { en: 'Pal' } },
-          },
+          ...groupOf(NICKNAME, 'Age group'),
           label: { en: 'Someone' },
         },
         place: {
@@ -588,15 +682,22 @@ const protocolWithDynamicAttributes = (() => {
       edge: {
         knows: {
           name: 'Knows',
-          dynamicAttributes: {
-            [TIME_KNOWN]: { name: 'Time known', text: { en: 'A while' } },
-          },
+          ...groupOf(TIME_KNOWN, 'Time known'),
         },
       },
       ego: {
         variables: base.codebook.ego?.variables,
+        ...groupOf(PREFERRED_NAME, 'Life stage'),
+      },
+      interview: {
+        ...NETWORK_GROUP,
         dynamicAttributes: {
-          [PREFERRED_NAME]: { name: 'Preferred name', text: { en: 'Friend' } },
+          ...NETWORK_GROUP.dynamicAttributes,
+          [STUDY_NAME]: {
+            name: 'Study name',
+            type: 'number',
+            value: { number: 3 },
+          },
         },
       },
     },
@@ -619,8 +720,8 @@ const tableGroups = () =>
     ];
   });
 
-describe('TranslationTable: the rows of the label and dynamic attributes', () => {
-  it('groups them under their node type, edge type or the participant, the label first', () => {
+describe('TranslationTable: the rows of the codebook', () => {
+  it('are grouped by node type, edge type, the participant and the interview: the label first, and the options of dynamic attributes last', () => {
     renderTable(protocolWithDynamicAttributes);
 
     expect(
@@ -628,23 +729,42 @@ describe('TranslationTable: the rows of the label and dynamic attributes', () =>
     ).toEqual([
       [
         'Codebook · Person · node type',
-        'label',
-        'Dynamic attribute › Nickname',
+        'Label',
         'mood › Option 1 label',
+        'Dynamic attribute › Age group › Option 1 label',
+        'Dynamic attribute › Age group › Option 2 label',
       ],
-      ['Codebook · Place · node type', 'label', 'mood › Option 1 label'],
-      ['Codebook · Knows · edge type', 'Dynamic attribute › Time known'],
-      ['Codebook · Participant', 'Dynamic attribute › Preferred name'],
+      ['Codebook · Place · node type', 'Label', 'mood › Option 1 label'],
+      [
+        'Codebook · Knows · edge type',
+        'Dynamic attribute › Time known › Option 1 label',
+        'Dynamic attribute › Time known › Option 2 label',
+      ],
+      [
+        'Codebook · Participant',
+        'Dynamic attribute › Life stage › Option 1 label',
+        'Dynamic attribute › Life stage › Option 2 label',
+      ],
+      [
+        'Codebook · Interview',
+        'Dynamic attribute › Network size › Option 1 label',
+        'Dynamic attribute › Network size › Option 2 label',
+      ],
     ]);
   });
 
   it('links each heading to its entry in the codebook', () => {
     renderTable(protocolWithDynamicAttributes);
 
-    for (const name of ['Person', 'Knows', 'Participant']) {
+    for (const [name, link] of [
+      ['Person', { entity: 'node', type: 'person' }],
+      ['Knows', { entity: 'edge', type: 'knows' }],
+      ['Participant', { entity: 'ego' }],
+      ['Interview', { entity: 'interview' }],
+    ] as const) {
       expect(screen.getByRole('link', { name })).toHaveAttribute(
         'href',
-        expect.stringContaining('codebook'),
+        codebookHref(link),
       );
     }
   });

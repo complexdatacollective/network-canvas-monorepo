@@ -16,7 +16,7 @@ const messages = defineMessages({
     id: 'architect.localization.textPlaces.codebook',
     defaultMessage: 'Codebook',
     description:
-      'Begins the heading of a group of rows in the translation table whose localized strings belong to an entry of the codebook: a node type, an edge type or the participant. The name of the entry follows it.',
+      'Begins the heading of a group of rows in the translation table whose localized strings belong to an entry of the codebook: a node type, an edge type, the participant or the interview. The name of the entry follows it.',
   },
   nodeTypeDetail: {
     id: 'architect.localization.textPlaces.nodeTypeDetail',
@@ -34,7 +34,13 @@ const messages = defineMessages({
     id: 'architect.localization.textPlaces.participant',
     defaultMessage: 'Participant',
     description:
-      'Names the participant in the heading of the group of rows in the translation table whose localized strings belong to the participant in the codebook, such as the participant’s dynamic attributes. It follows “Codebook”, as in “Codebook · Participant”. It also names that group in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Participant, so nothing was saved.”',
+      'Names the participant in the heading of the group of rows in the translation table whose localized strings belong to the participant in the codebook, such as the options of the participant’s attributes. It follows “Codebook”, as in “Codebook · Participant”. It also names that group in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Participant, so nothing was saved.”',
+  },
+  interview: {
+    id: 'architect.localization.textPlaces.interview',
+    defaultMessage: 'Interview',
+    description:
+      'Names the interview in the heading of the group of rows in the translation table whose localized strings belong to the interview in the codebook: the options of the interview’s dynamic attributes. It follows “Codebook”, as in “Codebook · Interview”. It also names that group in the message shown when saving the translation table is refused.',
   },
   nodeType: {
     id: 'architect.localization.textPlaces.nodeType',
@@ -154,19 +160,25 @@ export const describePlace = (
         variableNames: (id) => definition?.variables?.[id]?.name,
       };
     }
-    case 'ego': {
+    case 'ego':
+    case 'interview': {
       // The refused save names the group as the table's heading names it.
-      const participant = intl.formatMessage(messages.participant);
+      const owner = intl.formatMessage(
+        place.kind === 'ego' ? messages.participant : messages.interview,
+      );
       return {
-        kind: participant,
+        kind: owner,
         name: null,
         heading: {
           place: intl.formatMessage(messages.codebook),
-          name: { text: participant, lang: null },
+          name: { text: owner, lang: null },
           detail: null,
         },
-        href: codebookHref({ entity: 'ego' }),
-        variableNames: (id) => codebook.ego?.variables?.[id]?.name,
+        href: codebookHref({ entity: place.kind }),
+        variableNames: (id) =>
+          place.kind === 'ego'
+            ? codebook.ego?.variables?.[id]?.name
+            : undefined,
       };
     }
     case 'interface': {

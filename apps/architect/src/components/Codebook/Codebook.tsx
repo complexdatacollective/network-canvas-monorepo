@@ -147,9 +147,11 @@ const withAttributes = (
       return keptHere.has(attribute.id) ? [attribute] : [];
     });
     if (matching === undefined && attributes.length === 0) return [];
+    const { label: _label, ...rest } = section;
     return [
       {
-        ...section,
+        ...rest,
+        ...(matching?.label === undefined ? {} : { label: matching.label }),
         attributes,
         dynamicAttributes: matching?.dynamicAttributes ?? [],
       },
@@ -176,8 +178,8 @@ type CodebookProps = {
 
 /**
  * The codebook of the open protocol: the participant, the node types and edge
- * types with their attributes, and the layouts, as one table with a list of
- * its sections beside it.
+ * types with their attributes, the interview's dynamic attributes, and the
+ * layouts, as one table with a list of its sections beside it.
  */
 const Codebook = (props: CodebookProps) => {
   const store = useStore<RootState>();
@@ -436,8 +438,20 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     const { attribute } = link;
     const sectionKey = typeSectionKey(link);
     const all = getSections(store.getState());
+    const section = all.find(({ key }) => key === sectionKey);
     // A link to a type that is no longer in the codebook leads nowhere.
-    if (!all.some(({ key }) => key === sectionKey)) return;
+    if (section === undefined) return;
+    // A dynamic attribute is edited in the editor of its owner.
+    if (
+      attribute !== undefined &&
+      section.kind === 'type' &&
+      section.dynamicAttributes.some(({ id }) => id === attribute)
+    ) {
+      // oxlint-disable-next-line react/set-state-in-effect -- the URL asked for this, and only once it has rendered
+      goTo(sectionKey, { attributeId: attribute, highlight: true });
+      editEntity(link.entity, link.type, { focus: attribute, fromLink: true });
+      return;
+    }
     if (attribute !== undefined && hasRow(all, { sectionKey, id: attribute })) {
       const openLinked = () => {
         setOpenAttribute({ sectionKey, id: attribute });
@@ -451,9 +465,9 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     }
     // oxlint-disable-next-line react/set-state-in-effect -- the URL asked for this, and only once it has rendered
     goTo(sectionKey, { highlight: true });
-    // The participant has no editor of its own; an attribute that is gone
-    // leads to the type that it belonged to.
-    if (link.entity === 'ego' || attribute !== undefined) onLinkClosed?.();
+    // The participant and the interview have no editor of that kind; an
+    // attribute that is gone leads to the type that it belonged to.
+    if (link.type === undefined || attribute !== undefined) onLinkClosed?.();
     else editEntity(link.entity, link.type, { fromLink: true });
   }, [
     editEntity,
@@ -620,17 +634,21 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                       focus === undefined ? {} : { focus },
                     )
                   }
-                  onAddAttribute={() => addVariable(subject)}
-                  onDeleteAttribute={(attribute) =>
+                  onAddAttribute={() => {
+                    if (subject.entity !== 'interview') addVariable(subject);
+                  }}
+                  onDeleteAttribute={(attribute) => {
+                    // The interview has no attributes of this kind.
+                    if (subject.entity === 'interview') return;
                     deleteAttribute(
                       subject,
                       attribute,
                       focusAfterDeletion,
                       closeAttribute,
-                    )
-                  }
+                    );
+                  }}
                   onDeleteType={() => {
-                    if (subject.entity !== 'ego') {
+                    if (subject.type !== undefined) {
                       deleteType(subject, section.name, focusPage);
                     }
                   }}

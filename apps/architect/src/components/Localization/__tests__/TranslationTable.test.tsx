@@ -4,6 +4,7 @@ import { isEqual } from 'es-toolkit';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  testId,
   testOptionId,
   testTypeId,
   testVariableId,
@@ -14,6 +15,7 @@ import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { getProtocol } from '~/selectors/protocol';
+import { categoricalDynamicAttribute } from '~/templates/__tests__/categoricalDynamicAttribute';
 
 import {
   cellToolbar,
@@ -218,32 +220,56 @@ describe('TranslationTable', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('lists a node type’s custom label and each dynamic attribute as one row of text each', () => {
-    const NICKNAME = testTypeId('nickname');
+  it('lists a node type’s custom label, and each option of a dynamic attribute, as one row each', () => {
+    const NICKNAME = testId('dynamic/nickname');
+    const AGE_GROUP = testId('dynamic/age-group');
+    const CHILD = testId('option/child');
+    const ADULT = testId('option/adult');
     const protocol = structuredClone(trilingual);
     const person = protocol.codebook.node?.[PERSON];
     if (person === undefined) throw new Error('expected the person type');
     person.label = { en: '*Someone*', es: '*Alguien*' };
+    const ageGroup = categoricalDynamicAttribute({
+      id: AGE_GROUP,
+      name: 'Age group',
+      options: [
+        { id: CHILD, label: { en: 'Child' }, value: 'child' },
+        { id: ADULT, label: { en: 'Adult' }, value: 'adult' },
+      ],
+      rule: {
+        id: testId('rule/age-group'),
+        type: 'node',
+        options: { type: PERSON, operator: 'EXISTS' },
+      },
+      about: 'node',
+    });
+    person.conditions = ageGroup.conditions;
     person.dynamicAttributes = {
-      [NICKNAME]: { name: 'Nickname', text: { en: 'Pal' } },
+      ...ageGroup.dynamicAttributes,
+      // Of a type without options, so it has no text to translate.
+      [NICKNAME]: {
+        name: 'Nickname',
+        type: 'number',
+        value: { number: 3 },
+      },
     };
     renderTable(protocol);
 
     const headers = rowHeaders().map(rowName);
-    expect(headers).toContain('label');
-    expect(headers).toContain('Dynamic attribute › Nickname');
-    // One row each: neither has versions of its own.
-    expect(headers.filter((header) => header === 'label')).toHaveLength(1);
+    expect(headers.filter((header) => header === 'Label')).toHaveLength(1);
     expect(
       headers.filter((header) => header?.startsWith('Dynamic attribute ›')),
-    ).toHaveLength(1);
+    ).toEqual([
+      'Dynamic attribute › Age group › Option 1 label',
+      'Dynamic attribute › Age group › Option 2 label',
+    ]);
   });
 
   it('draws the starting label of a node type as text with inline logic: one If … else, with the functions that it uses', () => {
     renderTable();
 
     const row = rowHeaders()
-      .find((header) => rowName(header) === 'label')
+      .find((header) => rowName(header) === 'Label')
       ?.closest('tr');
     if (!row) throw new Error('expected the label row');
     const english = within(row).getAllByRole('cell')[0];
@@ -288,7 +314,7 @@ describe('TranslationTable', () => {
       'Configure content',
       // The person type's label, which it starts with, its one answer option
       // and the two sentences of its text pattern.
-      'label',
+      'Label',
       'closeness › Option 1 label',
       'nickname › Must match a regular expression › Hint',
       'nickname › Must match a regular expression › Error message',
@@ -378,7 +404,7 @@ describe('TranslationTable', () => {
       multiline: true,
     },
     {
-      row: /node type label English$/,
+      row: /node type Label English$/,
       kind: 'the starting label, a line with inline logic',
       controls: ['Bold', 'Italic', 'Insert'],
     },
@@ -905,7 +931,7 @@ describe('TranslationTable', () => {
     expect(rowHeaders().map(rowName)).toEqual([
       'Configure content',
       'Configure content',
-      'label',
+      'Label',
       'closeness › Option 1 label',
       'nickname › Must match a regular expression › Hint',
       'nickname › Must match a regular expression › Error message',

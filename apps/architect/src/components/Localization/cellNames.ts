@@ -15,7 +15,7 @@ export type TextPath = TranslationRow['path'];
  * The field is unsaved while it holds anything other than what it was
  * registered with.
  *
- * The cell of a dynamic attribute's (or a label's) wording is also written
+ * The cell of a label's wording is also written
  * by the popover that the attribute's pill opens in another cell: that
  * wording is this cell's translation like any other, unsaved here until the
  * table is saved.

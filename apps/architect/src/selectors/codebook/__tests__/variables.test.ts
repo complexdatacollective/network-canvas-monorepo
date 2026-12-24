@@ -290,8 +290,9 @@ describe('getIsUsed', () => {
           dynamicAttributes: {
             [testVariableId('initials attribute')]: {
               name: 'Initials',
-              text: {
-                en: `{${dynamicValueNameFor({ kind: 'function', id: INITIALS })}}`,
+              type: 'text',
+              value: {
+                value: dynamicValueNameFor({ kind: 'function', id: INITIALS }),
               },
             },
           },

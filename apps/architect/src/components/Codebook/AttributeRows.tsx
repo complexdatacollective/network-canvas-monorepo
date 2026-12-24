@@ -28,6 +28,7 @@ import type { EntityRef } from './codebookLinks';
 import {
   type AttributeRow as AttributeRowData,
   type DynamicAttributeRow as DynamicAttributeRowData,
+  type LabelRow as LabelRowData,
   stagesAmong,
 } from './codebookSections';
 import type { UsageMeta } from './helpers';
@@ -41,6 +42,12 @@ const messages = defineMessages({
     defaultMessage: 'None',
     description:
       'Shown under the heading “Validation” on the Codebook page of Architect for an attribute that has no validation rules. Read by the researcher who designs the protocol.',
+  },
+  value: {
+    id: 'architect.codebook.attributeRow.value',
+    defaultMessage: 'Value: {value}',
+    description:
+      'Says what the value of a dynamic attribute is, in its row on the Codebook page of Architect, under the heading “Validation”, because a dynamic attribute has no validation rules. value is a description in words, such as “the sum of household size and 1” or “Child, Adult or no value”. Read by the researcher who designs the protocol.',
   },
   notUsed: {
     id: 'architect.codebook.attributeRow.notUsed',
@@ -151,6 +158,11 @@ export const RowFrame = ({
   highlighted,
 }: RowFrameProps) => {
   const descriptionId = useId();
+  const matchId = useId();
+  const describedBy = [
+    ...(pill.description === undefined ? [] : [descriptionId]),
+    ...(match === undefined ? [] : [matchId]),
+  ].join(' ');
   return (
     <TableRow
       onClick={
@@ -187,11 +199,7 @@ export const RowFrame = ({
                 id={controlId}
                 type="button"
                 aria-label={controlLabel}
-                aria-describedby={
-                  pill.description === undefined && match === undefined
-                    ? undefined
-                    : descriptionId
-                }
+                aria-describedby={describedBy || undefined}
                 aria-expanded={expanded}
                 aria-controls={expanded === true ? controls : undefined}
                 disabled={disabled}
@@ -215,7 +223,7 @@ export const RowFrame = ({
         </Tooltip>
         {match !== undefined && (
           <p
-            id={descriptionId}
+            id={matchId}
             className="mt-1 ps-1 text-xs wrap-anywhere text-current/70"
           >
             {match}
@@ -265,6 +273,20 @@ export const describeUsage = (
   );
 };
 
+const describeMatchedOptions = (
+  matchedOptions: readonly string[] | undefined,
+  intl: IntlShape,
+): string | undefined =>
+  matchedOptions === undefined
+    ? undefined
+    : intl.formatMessage(messages.matchedOptions, {
+        count: matchedOptions.length,
+        options: intl.formatList(matchedOptions, {
+          type: 'unit',
+          style: 'short',
+        }),
+      });
+
 type AttributeRowProps = Readonly<{
   controlId: string;
   subject: EntityRef;
@@ -310,17 +332,7 @@ export const AttributeRow = ({
         controlId={controlId}
         controlLabel={`${readOnly ? 'View' : 'Edit'} attribute ${name}`}
         pill={{ name, kind: type }}
-        match={
-          matchedOptions === undefined
-            ? undefined
-            : intl.formatMessage(messages.matchedOptions, {
-                count: matchedOptions.length,
-                options: intl.formatList(matchedOptions, {
-                  type: 'unit',
-                  style: 'short',
-                }),
-              })
-        }
+        match={describeMatchedOptions(matchedOptions, intl)}
         columns={columns}
         onOpen={onToggle}
         expanded={expanded}
@@ -437,43 +449,40 @@ const Detail = ({
   </div>
 );
 
-type DynamicAttributeRowProps = Readonly<{
+type DefinitionRowProps = Readonly<{
   controlId: string;
-  typeName: string;
-  attribute: DynamicAttributeRowData;
   columns: readonly CodebookColumn[];
   onEdit: () => void;
   readOnly: boolean;
 }>;
 
 /**
- * A dynamic attribute, or a node type's Label. Its value is written in a
- * dialog of its own, which its row opens, so where it is used is listed in
- * the row.
+ * The Label of a node type, which is written in the editor of the type. Its
+ * row opens the editor at the Label.
  */
-export const DynamicAttributeRow = ({
+export const LabelRow = ({
   controlId,
   typeName,
-  attribute,
+  label,
   columns,
   onEdit,
   readOnly,
-}: DynamicAttributeRowProps) => {
+}: DefinitionRowProps &
+  Readonly<{
+    /** The node type's name, which names the row for a screen reader. */
+    typeName: string;
+    label: LabelRowData;
+  }>) => {
   const intl = useAppIntl();
-  const { name, isLabel, description, inUse, usage } = attribute;
   return (
     <RowFrame
       controlId={controlId}
-      controlLabel={
-        isLabel
-          ? `Edit the label of ${typeName}`
-          : `Edit dynamic attribute ${name}`
-      }
+      controlLabel={`Edit the label of ${typeName}`}
       pill={{
-        name,
-        kind: 'dynamic',
-        ...(isLabel ? { lang: intl.locale } : {}),
-        ...(description === undefined ? {} : { description }),
+        name: label.name,
+        kind: 'label',
+        lang: intl.locale,
+        description: label.description,
       }}
       columns={columns}
       onOpen={onEdit}
@@ -481,6 +490,53 @@ export const DynamicAttributeRow = ({
       highlighted={false}
       cells={{
         validation: <Nothing words="No validation" />,
+        usedIn: <UsageLinks usage={label.usage} />,
+      }}
+    />
+  );
+};
+
+/**
+ * A dynamic attribute, with what its value is in place of validation rules,
+ * which it cannot have. It is edited in the editor of its owner, which its row
+ * opens at the attribute, so where it is used is listed in the row.
+ */
+export const DynamicAttributeRow = ({
+  controlId,
+  attribute,
+  columns,
+  onEdit,
+  readOnly,
+  highlighted,
+}: DefinitionRowProps &
+  Readonly<{ attribute: DynamicAttributeRowData; highlighted: boolean }>) => {
+  const intl = useAppIntl();
+  const { name, type, description, matchedOptions, value, inUse, usage } =
+    attribute;
+  return (
+    <RowFrame
+      controlId={controlId}
+      controlLabel={`Edit dynamic attribute ${name}`}
+      pill={{
+        name,
+        kind: type,
+        dynamic: true,
+        ...(description === undefined ? {} : { description }),
+      }}
+      match={describeMatchedOptions(matchedOptions, intl)}
+      columns={columns}
+      onOpen={onEdit}
+      disabled={readOnly}
+      highlighted={highlighted}
+      cells={{
+        validation:
+          value === undefined ? (
+            <Nothing words="The value is not complete" />
+          ) : (
+            <span className="line-clamp-2 wrap-anywhere" title={value}>
+              {intl.formatMessage(messages.value, { value })}
+            </span>
+          ),
         usedIn: inUse ? <UsageLinks usage={usage} /> : describeUsage([], intl),
       }}
     />

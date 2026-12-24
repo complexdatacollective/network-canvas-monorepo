@@ -17,7 +17,7 @@ import {
 } from '@codaco/protocol-validation';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 
-import type { Entity, EntityRef } from './codebookLinks';
+import type { EntityRef, OwnerRef } from './codebookLinks';
 
 type EntitySession = CodebookEntityEditorSession &
   Readonly<{ fromLink: boolean }>;
@@ -39,11 +39,11 @@ type CodebookEditorsOptions = Readonly<{
 type CodebookEditors = Readonly<{
   /**
    * Opens the editor for a node or edge type, or for a new one, or for the
-   * participant; `focus` names the definition to open it to (a node type's
-   * Label, `LABEL_DEFINITION_KEY`, or a dynamic attribute's id).
+   * participant or the interview; `focus` names the definition to open it to
+   * (`'label'` for a node type's Label, or a dynamic attribute's id).
    */
   editEntity(
-    entity: Entity,
+    entity: OwnerRef['entity'],
     type?: string,
     options?: Readonly<{ focus?: string; fromLink?: boolean }>,
   ): void;
@@ -75,8 +75,8 @@ export function useCodebookEditors({
   const editEntity = useCallback<CodebookEditors['editEntity']>(
     (entity, type, { focus, fromLink = false } = {}) => {
       const focused = focus === undefined ? {} : { focus };
-      if (entity === 'ego') {
-        // The participant is only ever edited: its dynamic attributes.
+      if (entity === 'ego' || entity === 'interview') {
+        // These are only ever edited: their dynamic attributes.
         openEntity({ key: uuid(), entity, mode: 'edit', fromLink, ...focused });
         return;
       }
@@ -128,7 +128,8 @@ export function useCodebookEditors({
           onClose={closeEntityEditor}
           onExitComplete={entityEditor.onSessionExited}
           onCreated={(type) => {
-            if (entitySession.entity !== 'ego') {
+            // Only a node type or an edge type is created.
+            if ('typeId' in entitySession) {
               onCreated({ entity: entitySession.entity, type });
             }
           }}

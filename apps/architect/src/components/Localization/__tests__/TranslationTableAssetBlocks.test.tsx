@@ -99,7 +99,7 @@ describe('TranslationTable: files placed in the text of an Information stage', (
       stages: [
         {
           ...information,
-          content: { en: `${BLOCK}\n\nToday is {now}.`, fr: BLOCK },
+          content: { en: `${BLOCK}\n\nWelcome to {protocolName}.`, fr: BLOCK },
         },
         ...rest,
       ],

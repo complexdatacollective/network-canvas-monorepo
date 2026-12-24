@@ -5,7 +5,17 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import { renderCodebook, sectionNamed } from './renderCodebook';
 
+/** With a node type that nothing uses, and a dynamic attribute of the interview. */
 const withUnusedType = (protocol: CurrentProtocol) => {
+  protocol.codebook.interview = {
+    dynamicAttributes: {
+      '7f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b': {
+        name: 'Study',
+        type: 'number',
+        value: { number: 3 },
+      },
+    },
+  };
   const [person] = Object.values(protocol.codebook.node ?? {});
   if (person === undefined) throw new Error('No node type.');
   protocol.codebook.node = {
@@ -26,6 +36,10 @@ describe('Codebook while another tab owns the protocol', () => {
       screen.getByRole('button', { name: 'Create node type' }),
       screen.getByRole('button', { name: 'Create edge type' }),
       screen.getByRole('button', { name: 'Edit dynamic attributes of Ego' }),
+      screen.getByRole('button', {
+        name: 'Edit dynamic attributes of Interview',
+      }),
+      screen.getByRole('button', { name: 'Edit dynamic attribute Study' }),
       ...screen.getAllByRole('button', { name: /^Edit type / }),
       ...screen.getAllByRole('button', { name: 'Add attribute' }),
       ...screen.getAllByRole('button', { name: /^Edit the label of / }),
@@ -103,6 +117,7 @@ it('offers every control while the protocol can be edited', () => {
     'Create node type',
     'Create edge type',
     'Edit dynamic attributes of Ego',
+    'Edit dynamic attributes of Interview',
     'Edit type person',
     'Add attribute',
     'Add layout',

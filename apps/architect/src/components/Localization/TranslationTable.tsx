@@ -300,14 +300,13 @@ const GroupHeading = ({ group }: { group: ShownGroup }) => {
 
 /**
  * Where a row of a codebook entry's group comes: a node type's Label first,
- * then the entry's other dynamic attributes, then the wording of its
- * attributes (their options and scale ends).
+ * then the wording of the entry's attributes (their options and scale ends),
+ * then the options of its dynamic attributes, as the Codebook page lists them.
  */
 const codebookRowRank = (row: TranslationRow): number => {
   const [first] = row.field;
   if (first === 'label') return 0;
-  if (first === 'dynamicAttributes') return 1;
-  return 2;
+  return first === 'dynamicAttributes' ? 2 : 1;
 };
 
 // Set apart from the menu's other options, which a language tag could match.
@@ -323,7 +322,9 @@ const describeGroups = (
     const details = describePlace(intl, protocol, group.place);
     const { heading } = details;
     const rows =
-      group.place.kind === 'codebook' || group.place.kind === 'ego'
+      group.place.kind === 'codebook' ||
+      group.place.kind === 'ego' ||
+      group.place.kind === 'interview'
         ? group.rows.toSorted((a, b) => codebookRowRank(a) - codebookRowRank(b))
         : group.rows;
     return {

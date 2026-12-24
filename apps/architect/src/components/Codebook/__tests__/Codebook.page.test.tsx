@@ -7,8 +7,10 @@ import {
 } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { getCodebook } from '~/selectors/protocol';
+import { interviewCategoricalAttribute } from '~/templates/__tests__/categoricalDynamicAttribute';
 import {
   templateTypeId,
   templateVariableId,
@@ -28,17 +30,43 @@ const SPARE_TYPE = '5f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
 const SHORT_NAME = '6f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
 const GREETING = '7f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
 
+const AGE_GROUP = testId('dynamic/age group');
+const CHILD = testId('option/child');
+
+const ADULT = testId('option/adult');
+
+/** Gives the interview a dynamic attribute whose value is “Child” or “Adult”. */
+const withInterviewAttribute = (protocol: CurrentProtocol) => {
+  protocol.codebook.interview = interviewCategoricalAttribute({
+    id: AGE_GROUP,
+    name: 'Age group',
+    options: [
+      { id: CHILD, value: 'child', label: { en: 'Child' } },
+      { id: ADULT, value: 'adult', label: { en: 'Adult' } },
+    ],
+    nodeType: PERSON,
+  });
+};
+
 /** Gives the person type and the participant a dynamic attribute each. */
 const withDynamicAttributes = (protocol: CurrentProtocol) => {
   const person = protocol.codebook.node?.[PERSON];
   if (person === undefined) throw new Error('No person type.');
   person.dynamicAttributes = {
-    [SHORT_NAME]: { name: 'Short name', text: { en: 'Pal' } },
+    [SHORT_NAME]: {
+      name: 'Short name',
+      type: 'number',
+      value: { number: 3 },
+    },
   };
   protocol.codebook.ego = {
     ...protocol.codebook.ego,
     dynamicAttributes: {
-      [GREETING]: { name: 'Greeting', text: { en: 'Hello' } },
+      [GREETING]: {
+        name: 'Greeting',
+        type: 'number',
+        value: { number: 3 },
+      },
     },
   };
 };
@@ -73,16 +101,17 @@ describe('dynamic attributes', () => {
     renderCodebook({ prepare: withDynamicAttributes });
 
     for (const [section, name] of [
-      ['person', 'Edit the label of person'],
       ['person', 'Edit dynamic attribute Short name'],
       ['Ego', 'Edit dynamic attribute Greeting'],
     ] as const) {
       const row = rowOf(name);
       expect(sectionNamed(section)).toContainElement(row);
-      expect(within(row).getByText('(dynamic attribute)')).toHaveAttribute(
-        'lang',
-        'en',
-      );
+      expect(
+        within(row).getByText('(dynamic attribute, type: Number)'),
+      ).toHaveAttribute('lang', 'en');
+      // What the value is, in place of validation rules, which it cannot have.
+      expect(row).toHaveTextContent('Value: 3');
+      expect(within(row).queryByText('No validation')).not.toBeInTheDocument();
     }
     expect(rowOf('Edit the label of person')).toHaveTextContent(
       'Shown on every node of this type',
@@ -92,14 +121,24 @@ describe('dynamic attributes', () => {
     );
   });
 
+  it('are listed after the label, which is not one of them, and the attributes', () => {
+    renderCodebook({ prepare: withDynamicAttributes });
+
+    const rows = within(sectionNamed('person')).getAllByRole('rowheader');
+    const label = rowOf('Edit the label of person');
+    expect(label).toContainElement(rows[0] ?? null);
+    expect(within(label).getByText('(label)')).toHaveAttribute('lang', 'en');
+    expect(rows.at(-1)).toHaveTextContent(/^Short name/);
+  });
+
   it('count as attributes, and the summary says how many there are', () => {
     renderCodebook({ prepare: withDynamicAttributes });
 
-    // 23 attributes, the label and the one added.
+    // 23 attributes and the one added. The label is not an attribute.
     expect(sectionNamed('person')).toHaveTextContent(
-      '25 attributes (2 dynamic)',
+      '24 attributes (1 dynamic)',
     );
-    expect(entry(/^person/)).toHaveTextContent('25');
+    expect(entry(/^person/)).toHaveTextContent('24');
   });
 
   it('are found by the search', async () => {
@@ -112,6 +151,54 @@ describe('dynamic attributes', () => {
     expect(
       screen.queryByRole('button', { name: 'Edit the label of person' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('the interview', () => {
+  it('has a section between the edge types and the layouts, with its dynamic attributes', () => {
+    renderCodebook({ prepare: withInterviewAttribute });
+
+    const names = within(nav())
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    expect(names.slice(-2)).toEqual([
+      expect.stringMatching(/^Interview/),
+      expect.stringMatching(/^Layouts/),
+    ]);
+    const section = sectionNamed('Interview');
+    expect(section).toHaveTextContent(
+      'Values about the whole interview · 1 dynamic attribute · not used',
+    );
+    const row = rowOf('Edit dynamic attribute Age group');
+    expect(section).toContainElement(row);
+    expect(row).toHaveTextContent('Value: Child or Adult');
+  });
+
+  it('has a section when it has no dynamic attributes, and cannot be given other attributes', () => {
+    renderCodebook();
+
+    const section = sectionNamed('Interview');
+    expect(section).toHaveTextContent('0 dynamic attributes');
+    expect(section).toHaveTextContent('No dynamic attributes.');
+    // It says that nothing uses it only where there is something to use.
+    expect(section).not.toHaveTextContent(/not used/i);
+    expect(
+      within(section).queryByRole('button', { name: 'Add attribute' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(section).queryByRole('button', { name: /^Delete/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('is found by the label of an option of a dynamic attribute', async () => {
+    const { user } = renderCodebook({ prepare: withInterviewAttribute });
+
+    await user.type(search(), 'child');
+
+    expect(rowOf('Edit dynamic attribute Age group')).toHaveTextContent(
+      'Child',
+    );
+    expect(querySection('Layouts')).not.toBeInTheDocument();
   });
 });
 
@@ -712,6 +799,40 @@ describe('links to the page', () => {
       ),
     );
     expect(nameField()).toHaveValue('contactFreq_edited');
+  });
+
+  it('move to a dynamic attribute, and open the editor of its owner at it', async () => {
+    const first = renderCodebook();
+    await first.user.type(search(), 'zzz');
+    first.unmount();
+
+    renderCodebook({
+      keepView: true,
+      prepare: withInterviewAttribute,
+      link: { entity: 'interview', attribute: AGE_GROUP },
+    });
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Edit the interview',
+    });
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: /Age group/ }),
+      ).toHaveFocus(),
+    );
+    // The page behind the dialog is inert.
+    expect(screen.getByRole('searchbox', { hidden: true })).toHaveValue('');
+  });
+
+  it('move to the interview', async () => {
+    const onLinkClosed = vi.fn();
+    renderCodebook({ link: { entity: 'interview' }, onLinkClosed });
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Interview' })).toHaveFocus(),
+    );
+    expect(onLinkClosed).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('move to the participant', async () => {

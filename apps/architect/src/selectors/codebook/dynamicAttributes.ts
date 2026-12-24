@@ -1,57 +1,40 @@
 import { createSelector } from '@reduxjs/toolkit';
 
 import {
-  dynamicAttributesOf,
-  placesShowing,
+  type DynamicAttributeUse,
+  dynamicAttributeUses,
 } from '@codaco/protocol-builder/codebook/dynamicAttributeUses';
+import type { Codebook } from '@codaco/protocol-validation';
 
 import { getProtocol } from '../protocol';
 
-type DynamicAttributeUse = Readonly<{
-  id: string;
-  name: string;
-  places: ReturnType<typeof placesShowing>;
-  /** Whether anything shows it. */
-  inUse: boolean;
-}>;
+const NO_USES: ReadonlyMap<string, readonly DynamicAttributeUse[]> = new Map();
 
 /**
- * Every dynamic attribute of the codebook except the node types' Labels, by
- * id, with the places that show it. The same places refuse its deletion in
- * the editor of its type.
+ * What uses each dynamic attribute of the codebook, by its id; one that is not
+ * listed is not used. The same places refuse its deletion in the editor of its
+ * owner.
  */
 export const getDynamicAttributeUses = createSelector(
   [getProtocol],
-  (protocol): ReadonlyMap<string, DynamicAttributeUse> => {
-    if (!protocol) return new Map();
-    const { codebook, stages } = protocol;
-    const owners = [
-      ...(codebook.ego ? [['ego', codebook.ego] as const] : []),
-      ...Object.values(codebook.node ?? {}).map(
-        (definition) => ['node', definition] as const,
-      ),
-      ...Object.values(codebook.edge ?? {}).map(
-        (definition) => ['edge', definition] as const,
-      ),
-    ];
-    return new Map(
-      owners.flatMap(([entity, definition]) =>
-        dynamicAttributesOf(definition).map(({ id, name }) => {
-          const places = placesShowing(definition, entity, stages, id);
-          return [
-            id,
-            {
-              id,
-              name,
-              places,
-              inUse:
-                places.label ||
-                places.stages.length > 0 ||
-                places.dynamicAttributes.length > 0,
-            },
-          ] as const;
-        }),
-      ),
-    );
-  },
+  (protocol) => (protocol ? dynamicAttributeUses(protocol) : NO_USES),
 );
+
+/** The id and the name of every dynamic attribute of the codebook. */
+export const dynamicAttributeNames = ({
+  node,
+  edge,
+  ego,
+  interview,
+}: Codebook): readonly Readonly<{ id: string; name: string }>[] =>
+  [
+    ego,
+    ...Object.values(node ?? {}),
+    ...Object.values(edge ?? {}),
+    interview,
+  ].flatMap((owner) =>
+    Object.entries(owner?.dynamicAttributes ?? {}).map(([id, { name }]) => ({
+      id,
+      name,
+    })),
+  );

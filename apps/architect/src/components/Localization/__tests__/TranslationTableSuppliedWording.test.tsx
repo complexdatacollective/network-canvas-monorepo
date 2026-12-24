@@ -162,7 +162,7 @@ describe('a text Network Canvas words, in the translation table', () => {
 
     const header = screen
       .getAllByRole('rowheader')
-      .find((each) => each.firstElementChild?.textContent === 'label');
+      .find((each) => each.firstElementChild?.textContent === 'Label');
     const row = header?.closest('tr');
     if (!row) throw new Error('expected the label row');
     const japanese = within(row).getAllByRole('cell')[1];

@@ -93,7 +93,7 @@ const messages = defineMessages({
 });
 
 type Group = Readonly<{
-  id: 'ego' | 'node' | 'edge' | 'layouts';
+  id: 'ego' | 'node' | 'edge' | 'interview' | 'layouts';
   heading?: MessageDescriptor;
   /** Says that the codebook has none of these. */
   empty?: MessageDescriptor;
@@ -114,7 +114,8 @@ const GROUPS: readonly Group[] = [
     empty: messages.noEdgeTypesYet,
     create: { entity: 'edge', label: messages.createEdgeType },
   },
-  // The one section of layouts names itself.
+  // The section of the interview and the one of layouts name themselves.
+  { id: 'interview' },
   { id: 'layouts' },
 ];
 

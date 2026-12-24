@@ -201,82 +201,79 @@ describe('the codebook’s editors', () => {
     expect(search).toHaveValue('venue');
   });
 
-  it('lists each node type’s label first', () => {
-    renderCodebook({
-      prepare: (protocol) => {
-        const person = protocol.codebook.node?.[PERSON];
-        if (person === undefined) throw new Error('No Person node type.');
-        person.dynamicAttributes = {
-          [DYNAMIC_ATTRIBUTE]: { name: 'Short name', text: { en: 'Pal' } },
-        };
-      },
-    });
+  it.each([
+    ['the participant', 'Ego', 'Edit the participant'],
+    ['the interview', 'Interview', 'Edit the interview'],
+  ])(
+    'opens the dynamic attributes of %s for editing',
+    async (_owner, section, title) => {
+      const { user } = renderCodebook();
 
-    const rows = within(sectionNamed('person')).getAllByRole('rowheader');
-    expect(rows[0]).toHaveTextContent(/^label.*Text shown on the node$/);
-    expect(rows[1]).toHaveTextContent(/^Short name/);
-  });
+      await user.click(
+        screen.getByRole('button', {
+          name: `Edit dynamic attributes of ${section}`,
+        }),
+      );
+      const dialog = await screen.findByRole('dialog', { name: title });
+      expect(
+        within(dialog).getByRole('heading', { name: 'Dynamic attributes' }),
+      ).toBeInTheDocument();
+    },
+  );
 
-  it('opens the participant’s dynamic attributes for editing', async () => {
-    const { user } = renderCodebook();
-
-    await user.click(
-      screen.getByRole('button', { name: 'Edit dynamic attributes of Ego' }),
-    );
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Edit the participant',
-    });
-    expect(
-      within(dialog).getByRole('heading', { name: 'Dynamic attributes' }),
-    ).toBeInTheDocument();
-  });
-
-  it('opens a node type’s label from its row, in the dialog that edits a dynamic attribute', async () => {
+  it('opens a node type’s label from its row, in the editor of the node type', async () => {
     const { user } = renderCodebook();
 
     await user.click(
       screen.getByRole('button', { name: 'Edit the label of person' }),
     );
-    await screen.findByRole('dialog', { name: 'Edit this node type' });
     const dialog = await screen.findByRole('dialog', {
-      name: 'Edit this dynamic attribute',
+      name: 'Edit this node type',
     });
-    expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveValue(
-      'label',
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('textbox', { name: /^Label/ }),
+      ).toHaveFocus(),
     );
   });
 
   it.each([
-    ['a node type’s', 'Short name'],
-    ['the participant’s', 'Greeting'],
+    ['a node type’s', 'Short name', 'Edit this node type'],
+    ['the participant’s', 'Greeting', 'Edit the participant'],
+    ['the interview’s', 'Study name', 'Edit the interview'],
   ] as const)(
-    'opens %s dynamic attribute from its row, in its own dialog',
-    async (_whose, name) => {
+    'opens %s dynamic attribute from its row, in the editor of its owner',
+    async (_whose, name, title) => {
+      const owning = (called: string) => ({
+        dynamicAttributes: {
+          [DYNAMIC_ATTRIBUTE]: {
+            name: called,
+            type: 'number' as const,
+            value: { number: 3 },
+          },
+        },
+      });
       const { user } = renderCodebook({
-        prepare: (protocol) => {
-          const person = protocol.codebook.node?.[PERSON];
+        prepare: ({ codebook }) => {
+          const person = codebook.node?.[PERSON];
           if (person === undefined) throw new Error('No Person node type.');
-          person.dynamicAttributes = {
-            [DYNAMIC_ATTRIBUTE]: { name: 'Short name', text: { en: 'Pal' } },
-          };
-          protocol.codebook.ego = {
-            ...protocol.codebook.ego,
-            dynamicAttributes: {
-              [DYNAMIC_ATTRIBUTE]: { name: 'Greeting', text: { en: 'Hello' } },
-            },
-          };
+          if (name === 'Short name') Object.assign(person, owning(name));
+          if (name === 'Greeting') {
+            codebook.ego = { ...codebook.ego, ...owning(name) };
+          }
+          if (name === 'Study name') codebook.interview = owning(name);
         },
       });
 
       await user.click(
         screen.getByRole('button', { name: `Edit dynamic attribute ${name}` }),
       );
-      const dialog = await screen.findByRole('dialog', {
-        name: 'Edit this dynamic attribute',
-      });
-      expect(
-        within(dialog).getByRole('textbox', { name: /^Name/ }),
-      ).toHaveValue(name);
+      const dialog = await screen.findByRole('dialog', { name: title });
+      await waitFor(() =>
+        expect(
+          within(dialog).getByRole('button', { name: new RegExp(name) }),
+        ).toHaveFocus(),
+      );
     },
   );
 

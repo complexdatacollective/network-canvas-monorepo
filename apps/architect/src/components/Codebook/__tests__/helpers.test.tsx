@@ -388,16 +388,19 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
   });
 });
 
-// A node type's label and every entity type's dynamic attributes are codebook
-// text: an attribute that one of them shows, or chooses its wording by (through
-// one of the type's conditions or uses of a function), is in use there, and the
-// Used In cell names which one, rather than "Used elsewhere in this protocol".
+// A node type's label and the dynamic attributes read attributes, directly or
+// through a condition or a function of their owner. An attribute that one of
+// them reads is in use there, and the Used In cell names which one, rather
+// than "Used elsewhere in this protocol".
 describe('Used In names the label or dynamic attribute that uses an attribute', () => {
   const PERSON = testTypeId('person');
   const NICKNAME = testVariableId('nickname');
   const MOOD = testVariableId('mood');
   const SHY = testVariableId('shy');
   const EGO_NICKNAME = testVariableId('ego nickname');
+  const EGO_NAMED = testVariableId('ego named');
+  const IS_NAMED = testId('dynamic attribute/is named');
+  const HAS_NICKNAME = testId('condition/has nickname');
   const INITIAL = testId('dynamic attribute/initial');
   const GREETING = testId('dynamic attribute/greeting');
   const FIRST_LETTER = testId('function/first letter');
@@ -406,6 +409,8 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
 
   const nodeAttribute = (variableId: string) =>
     dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
+  const egoAttribute = (variableId: string) =>
+    dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
 
   const testState = getMockState({
     activeProtocol: {
@@ -417,13 +422,13 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
           ego: {
             variables: {
               [EGO_NICKNAME]: { name: 'ego_nickname', type: 'text' },
+              [EGO_NAMED]: { name: 'ego_named', type: 'text' },
             },
             dynamicAttributes: {
               [GREETING]: {
                 name: 'greeting',
-                text: {
-                  en: `Hello {${dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId: EGO_NICKNAME })}}`,
-                },
+                type: 'text',
+                value: { value: egoAttribute(EGO_NICKNAME) },
               },
             },
           },
@@ -467,10 +472,34 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
               dynamicAttributes: {
                 [INITIAL]: {
                   name: 'Initial',
-                  text: {
-                    en: `{${dynamicValueNameFor({ kind: 'function', id: FIRST_LETTER })}}`,
+                  type: 'text',
+                  value: {
+                    value: dynamicValueNameFor({
+                      kind: 'function',
+                      id: FIRST_LETTER,
+                    }),
                   },
                 },
+              },
+            },
+          },
+          interview: {
+            dynamicAttributes: {
+              [IS_NAMED]: {
+                name: 'is named',
+                type: 'boolean',
+                conditionId: HAS_NICKNAME,
+              },
+            },
+            conditions: {
+              [HAS_NICKNAME]: {
+                rules: [
+                  {
+                    type: 'ego',
+                    id: testId('rule/has nickname'),
+                    options: { attribute: EGO_NAMED, operator: 'EXISTS' },
+                  },
+                ],
               },
             },
           },
@@ -524,6 +553,12 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
   it('names the participant’s dynamic attribute', () => {
     expect(usageOf({ entity: 'ego' }, EGO_NICKNAME)).toEqual([
       'Used in the participant’s dynamic attribute “greeting”',
+    ]);
+  });
+
+  it('names the interview’s dynamic attribute, which reads the attribute through its rules', () => {
+    expect(usageOf({ entity: 'ego' }, EGO_NAMED)).toEqual([
+      'Used in the interview’s dynamic attribute “is named”',
     ]);
   });
 });

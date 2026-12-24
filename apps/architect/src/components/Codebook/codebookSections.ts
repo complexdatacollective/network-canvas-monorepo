@@ -1,9 +1,14 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { optionLabelText } from '@codaco/fresco-ui/OptionLabel';
 import {
+  codebookOwnerOf,
+  entryOf,
+} from '@codaco/protocol-builder/codebook/codebookOwners';
+import {
   dynamicAttributeEntries,
   nodeLabelNameMessages,
 } from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
+import { definitionSummary } from '@codaco/protocol-builder/codebook/dynamicAttributes/describeDefinition';
 import {
   getValidationLabel,
   isValidationWithListValue,
@@ -13,8 +18,9 @@ import {
 import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import {
   type ColorReference,
+  type CodebookDynamicAttribute,
   type CurrentProtocol,
-  LABEL_DEFINITION_KEY,
+  type DynamicAttributeType,
   type NodeDefinition,
   type NodeShapeReference,
   type Variable,
@@ -24,11 +30,12 @@ import { getDynamicAttributeUses } from '~/selectors/codebook/dynamicAttributes'
 import { getEdgeIndex, getNodeIndex } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 
-import type { EntityRef } from './codebookLinks';
+import type { EntityRef, OwnerRef } from './codebookLinks';
 import {
-  describeDefinition,
+  describeDynamicAttributeUses,
   egoName,
   getEntityProperties,
+  interviewName,
   type LayoutWithUsage,
   makeGetEntityWithUsage,
   makeGetLayoutsWithUsage,
@@ -64,7 +71,7 @@ const messages = defineMessages({
     id: 'architect.codebook.usage.shownOnNodes',
     defaultMessage: 'Shown on every node of this type',
     description:
-      'Says where the label of a node type is used, in the “Used in” column of the Codebook page of Architect. The label is the dynamic attribute that labels each node of the type during the interview.',
+      'Says where the label of a node type is used, in the “Used in” column of the Codebook page of Architect. The label is the text shown on each node of the type during the interview.',
   },
 });
 
@@ -83,26 +90,43 @@ export type AttributeRow = Readonly<{
 }>;
 
 export type DynamicAttributeRow = Readonly<{
-  /** The dynamic attribute's id, or `LABEL_DEFINITION_KEY`. */
   id: string;
-  isLabel: boolean;
   name: string;
+  type: DynamicAttributeType;
   description?: string;
+  /** The options of one of type Categorical, as plain strings. */
+  options: readonly string[];
+  /** The options that a search found, where it found nothing else in the row. */
+  matchedOptions?: readonly string[];
+  /** What its value is, in words, where that can be said. */
+  value?: string;
   inUse: boolean;
   usage: readonly UsageMeta[];
 }>;
 
-/** The participant, or one node type or edge type, with its attributes. */
+/** The Label of a node type, which is not one of its attributes. */
+export type LabelRow = Readonly<{
+  name: string;
+  description: string;
+  usage: readonly UsageMeta[];
+}>;
+
+/**
+ * The participant, or one node type or edge type, with its attributes; or the
+ * interview, which has only dynamic attributes.
+ */
 export type TypeSection = Readonly<{
   kind: 'type';
   key: string;
-  subject: EntityRef;
+  subject: OwnerRef;
   name: string;
   color?: ColorReference;
   shape?: NodeShapeReference;
   customShapes?: NodeDefinition['customShapes'];
   inUse: boolean;
   usage: readonly UsageMeta[];
+  /** Only a node type has one. */
+  label?: LabelRow;
   attributes: readonly AttributeRow[];
   dynamicAttributes: readonly DynamicAttributeRow[];
 }>;
@@ -117,7 +141,7 @@ export type LayoutsSection = Readonly<{
 
 export type CodebookSection = TypeSection | LayoutsSection;
 
-export const typeSectionKey = ({ entity, type }: EntityRef) =>
+export const typeSectionKey = ({ entity, type }: OwnerRef) =>
   type === undefined ? entity : `${entity}-${type}`;
 
 export const LAYOUTS_KEY = 'layouts';
@@ -151,7 +175,7 @@ const describeRule = (
 };
 
 const optionLabels = (
-  variable: Variable,
+  variable: Variable | CodebookDynamicAttribute,
   localization: CurrentProtocol['localization'],
 ): string[] =>
   'options' in variable && Array.isArray(variable.options)
@@ -178,71 +202,41 @@ const validationRules = (
       : [describeRule(rule, value, variables, intl)],
   );
 
+const labelRow = (intl: IntlShape): LabelRow => ({
+  name: intl.formatMessage(nodeLabelNameMessages.labelName),
+  description: intl.formatMessage(nodeLabelNameMessages.labelDescription),
+  usage: [{ label: intl.formatMessage(messages.labelUse) }],
+});
+
 const dynamicAttributeRows = (
   state: RootState,
-  subject: EntityRef,
-  definition: unknown,
+  { codebook, localization }: CurrentProtocol,
+  owner: OwnerRef,
   intl: IntlShape,
 ): DynamicAttributeRow[] => {
   const uses = getDynamicAttributeUses(state);
-  const entries = dynamicAttributeEntries(definition, intl.locale);
-
-  return [
-    ...(subject.entity === 'node'
-      ? [
-          {
-            id: LABEL_DEFINITION_KEY,
-            isLabel: true,
-            name: intl.formatMessage(nodeLabelNameMessages.labelName),
-            description: intl.formatMessage(
-              nodeLabelNameMessages.labelDescription,
-            ),
-            inUse: true,
-            usage: [{ label: intl.formatMessage(messages.labelUse) }],
-          },
-        ]
-      : []),
-    ...entries.map(({ id, name, description }): DynamicAttributeRow => {
-      const use = uses.get(id);
-      const places = use?.places;
-      const others = new Set(places?.dynamicAttributes);
-      return {
-        id,
-        isLabel: false,
-        name,
-        ...(description === undefined ? {} : { description }),
-        inUse: use?.inUse ?? true,
-        usage: [
-          ...(places?.stages.map(({ id: stageId, label }) => ({
-            id: stageId,
-            label,
-          })) ?? []),
-          ...(places?.label
-            ? [
-                {
-                  label: describeDefinition(
-                    subject.entity,
-                    definition,
-                    LABEL_DEFINITION_KEY,
-                    intl,
-                  ),
-                },
-              ]
-            : []),
-          ...entries
-            .filter((other) => others.has(other.name))
-            .map((other) => ({
-              label: describeDefinition(
-                subject.entity,
-                definition,
-                other.id,
-                intl,
-              ),
-            })),
-        ],
-      };
-    }),
-  ];
+  const stored = codebookOwnerOf(codebook, owner);
+  return dynamicAttributeEntries(stored, intl.locale).flatMap(
+    (entry): DynamicAttributeRow[] => {
+      const definition = entryOf(stored?.dynamicAttributes, entry.id);
+      if (definition === undefined) return [];
+      const value = definitionSummary(intl, definition, {
+        codebook,
+        owner,
+        localization,
+      });
+      const places = uses.get(entry.id) ?? [];
+      return [
+        {
+          ...entry,
+          options: optionLabels(definition, localization),
+          ...(value === undefined ? {} : { value }),
+          inUse: places.length > 0,
+          usage: describeDynamicAttributeUses(places, codebook, intl),
+        },
+      ];
+    },
+  );
 };
 
 /** The stages among `usages`, each once, in the order they are first named. */
@@ -272,7 +266,6 @@ const typeSection = (
   intl: IntlShape,
 ): TypeSection => {
   const properties = getEntityProperties(state, subject, intl);
-  const definition = properties?.definition;
   const variables = properties?.variables ?? {};
   const attributes = Object.values(variables)
     .map((variable): AttributeRow => ({
@@ -287,8 +280,8 @@ const typeSection = (
     .toSorted((a, b) => a.name.localeCompare(b.name, intl.locale));
   const dynamicAttributes = dynamicAttributeRows(
     state,
+    protocol,
     subject,
-    definition,
     intl,
   );
   return {
@@ -308,7 +301,34 @@ const typeSection = (
       placesAmong(
         [...attributes, ...dynamicAttributes].flatMap(({ usage }) => usage),
       ),
+    ...(subject.entity === 'node' ? { label: labelRow(intl) } : {}),
     attributes,
+    dynamicAttributes,
+  };
+};
+
+const INTERVIEW: OwnerRef = { entity: 'interview' };
+
+/** The interview, which every protocol has, whether or not it has any. */
+const interviewSection = (
+  state: RootState,
+  protocol: CurrentProtocol,
+  intl: IntlShape,
+): TypeSection => {
+  const dynamicAttributes = dynamicAttributeRows(
+    state,
+    protocol,
+    INTERVIEW,
+    intl,
+  );
+  return {
+    kind: 'type',
+    key: typeSectionKey(INTERVIEW),
+    subject: INTERVIEW,
+    name: interviewName(intl),
+    inUse: true,
+    usage: placesAmong(dynamicAttributes.flatMap(({ usage }) => usage)),
+    attributes: [],
     dynamicAttributes,
   };
 };
@@ -343,6 +363,7 @@ const buildCodebookSections = (
         intl,
       ),
     ),
+    interviewSection(state, protocol, intl),
     {
       kind: 'layouts',
       key: LAYOUTS_KEY,
@@ -356,8 +377,8 @@ const NO_SECTIONS: readonly CodebookSection[] = [];
 
 /**
  * Creates a selector for the Codebook page's sections, in the order that the
- * page lists them: the participant, the node types, the edge types and the
- * layouts. Worked out once for each state of the protocol.
+ * page lists them: the participant, the node types, the edge types, the
+ * interview and the layouts. Worked out once for each state of the protocol.
  */
 export const makeGetCodebookSections = (intl: IntlShape) => {
   let last:
@@ -389,9 +410,10 @@ export type CodebookFilter = Readonly<{ search: string; unusedOnly: boolean }>;
  * A search matches the name of a type or a layout, the name of an attribute
  * or a dynamic attribute, and the label of an option, ignoring case. A type
  * whose own name matches keeps all of its attributes, so that a search for a
- * type finds the type with its contents, and so does the section of layouts. "Show unused only" keeps the
- * attributes, types and layouts that nothing uses, and a type that is used
- * where one of its attributes is not.
+ * type finds the type with its contents, and so does the section of layouts.
+ * "Show unused only" keeps the attributes, types and layouts that nothing
+ * uses, and a type that is used where one of its attributes is not. The Label
+ * of a node type is always used.
  */
 export const filterCodebookSections = (
   sections: readonly CodebookSection[],
@@ -415,16 +437,31 @@ export const filterCodebookSections = (
     }
 
     const listedItself = nameMatches && !(unusedOnly && section.inUse);
-    const attributes = section.attributes.flatMap((row): AttributeRow[] => {
+    const listedRow = <T extends AttributeRow | DynamicAttributeRow>(
+      row: T,
+    ): T[] => {
       if (listed(row)) return [row];
       const matchedOptions = row.options.filter(matches);
       return matchedOptions.length === 0 || (unusedOnly && row.inUse)
         ? []
         : [{ ...row, matchedOptions }];
-    });
-    const dynamicAttributes = section.dynamicAttributes.filter(listed);
-    return listedItself || attributes.length + dynamicAttributes.length > 0
-      ? [{ ...section, attributes, dynamicAttributes }]
+    };
+    const attributes = section.attributes.flatMap(listedRow);
+    const dynamicAttributes = section.dynamicAttributes.flatMap(listedRow);
+    const { label, ...rest } = section;
+    const labelListed =
+      label !== undefined && listed({ name: label.name, inUse: true });
+    return listedItself ||
+      labelListed ||
+      attributes.length + dynamicAttributes.length > 0
+      ? [
+          {
+            ...rest,
+            ...(labelListed ? { label } : {}),
+            attributes,
+            dynamicAttributes,
+          },
+        ]
       : [];
   });
 };
@@ -435,7 +472,7 @@ export const sectionRows = (
 ): readonly Readonly<{ id: string; name: string; inUse: boolean }>[] =>
   section.kind === 'layouts'
     ? section.layouts
-    : [...section.dynamicAttributes, ...section.attributes];
+    : [...section.attributes, ...section.dynamicAttributes];
 
 /** How many of the rows of a section nothing uses. */
 export const unusedRowCount = (section: CodebookSection): number =>

@@ -11,6 +11,7 @@ import FormStoreProvider, {
 } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import {
   testId,
+  testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
 import {
@@ -218,24 +219,24 @@ const renderTableDefinitions = (
   return { definitions, form, logic, type, save, stage, cell, store };
 };
 
-const PREFERRED_NAME = testId('dynamic/preferred-name');
-const PREFERRED_NAME_TEXT = [
-  'codebook',
-  'ego',
-  'dynamicAttributes',
-  PREFERRED_NAME,
-  'text',
-];
+const PERSON = testTypeId('person');
+const NICKNAME = testVariableId('nickname');
+const PERSON_LABEL = ['codebook', 'node', PERSON, 'label'];
 
-/** The form above, and a dynamic attribute of the participant. */
-const withDynamicAttribute = {
+/** The form above, and a node type whose Label shows no values. */
+const withNodeType = {
   ...protocol,
   codebook: {
     ...protocol.codebook,
-    ego: {
-      ...protocol.codebook.ego,
-      dynamicAttributes: {
-        [PREFERRED_NAME]: { name: 'Preferred name', text: { en: 'Friend' } },
+    node: {
+      [PERSON]: {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [NICKNAME]: { name: 'nickname', type: 'text', component: 'Text' },
+        },
+        label: { en: 'Friend' },
       },
     },
   },
@@ -327,18 +328,28 @@ describe('the logic that a cell of the translation table writes', () => {
   });
 });
 
-describe('the logic that the cell of a dynamic attribute writes', () => {
-  it('belongs to the dynamic attribute’s entity type, and is saved there rather than on the stage', async () => {
-    const table = renderTableDefinitions(withDynamicAttribute, [
-      { path: PREFERRED_NAME_TEXT, locale: 'en' },
+describe('the logic that the cell of a node type’s label writes', () => {
+  it('belongs to the node type, and is saved there rather than on the stage', async () => {
+    const table = renderTableDefinitions(withNodeType, [
+      { path: PERSON_LABEL, locale: 'en' },
     ]);
+    const nicknameLetters = {
+      ...LETTERS_USE,
+      from: {
+        value: dynamicValueNameFor({
+          kind: 'attribute',
+          role: 'node',
+          variableId: NICKNAME,
+        }),
+      },
+    };
 
     act(() => {
-      table.definitions(1).functions.set({ [LETTERS]: LETTERS_USE });
+      table.definitions(1).functions.set({ [LETTERS]: nicknameLetters });
     });
-    act(() => table.type(PREFERRED_NAME_TEXT, `{${LETTERS_NAME}}`));
+    act(() => table.type(PERSON_LABEL, `{${LETTERS_NAME}}`));
     expect(table.definitions(1).functions.values).toEqual({
-      [LETTERS]: LETTERS_USE,
+      [LETTERS]: nicknameLetters,
     });
     // The stage's own cell reads only the stage's functions.
     expect(table.definitions(0).functions.values).toEqual({
@@ -349,10 +360,9 @@ describe('the logic that the cell of a dynamic attribute writes', () => {
 
     expect(result).toEqual({ success: true });
     const { codebook } = getProtocol(table.store.getState()) ?? {};
-    expect(codebook?.ego?.functions).toEqual({ [LETTERS]: LETTERS_USE });
-    expect(codebook?.ego?.dynamicAttributes?.[PREFERRED_NAME]?.text).toEqual({
-      en: `{${LETTERS_NAME}}`,
-    });
+    const person = codebook?.node?.[PERSON];
+    expect(person?.functions).toEqual({ [LETTERS]: nicknameLetters });
+    expect(person?.label).toEqual({ en: `{${LETTERS_NAME}}` });
     expect(table.stage().functions).toEqual({ [INITIALS]: INITIALS_USE });
   });
 });

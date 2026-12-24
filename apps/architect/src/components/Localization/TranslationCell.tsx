@@ -60,14 +60,13 @@ import {
 } from '@codaco/protocol-builder/sections/form-document/formDocumentValue';
 import {
   assetBlockFile,
-  codebookDefinitionValueContext,
   type ContextualBinding,
   ownerOfTextPath,
   parseDynamicValueName,
   type DynamicValueSite,
   dynamicValueContextFor,
   interfaceTextValueContext,
-  LABEL_DEFINITION_KEY,
+  labelValueContext,
   type LocaleTag,
   type LocalizedString,
   type LocalizedStringFormat,
@@ -1165,46 +1164,35 @@ const PlainTextCell = (props: TranslationCellProps) => {
 };
 
 /**
- * The codebook entity type whose own text (a node type's Label, or the text
- * of one of its dynamic attributes) is at `path`, or undefined for any other
- * text.
+ * The node type whose Label is the text at `path`, or undefined for any other
+ * text. A Label is the only text that the codebook writes with values.
  */
-const codebookEntityAt = (
-  path: TranslationRow['path'],
-):
-  | Readonly<{ entity: 'node' | 'edge'; type: string }>
-  | Readonly<{ entity: 'ego'; type?: undefined }>
-  | undefined => {
-  const owner = ownerOfTextPath(path);
-  if (owner === undefined || owner[0] !== 'codebook') return undefined;
-  const [, entity, type, ...rest] = owner;
-  if (rest.length > 0) return undefined;
-  if (entity === 'ego') return { entity };
-  return typeof type === 'string' ? { entity, type } : undefined;
+const labelledTypeAt = (path: TranslationRow['path']): string | undefined => {
+  const [root, entity, type, key] = path;
+  return root === 'codebook' &&
+    entity === 'node' &&
+    key === 'label' &&
+    typeof type === 'string'
+    ? type
+    : undefined;
 };
 
 /**
- * `codebook`, with the conditions and uses of functions of the entity type
- * `of` as the table holds them (`definitions`), or as it is when the table
+ * `codebook`, with the conditions and uses of functions of the node type
+ * `type` as the table holds them (`definitions`), or as it is when the table
  * holds none.
  */
 const codebookWithDefinitions = (
   codebook: unknown,
-  of: NonNullable<ReturnType<typeof codebookEntityAt>>,
+  type: string,
   definitions: TextDefinitions | undefined,
 ): unknown => {
   if (definitions === undefined || !isRecord(codebook)) return codebook;
-  if (of.entity === 'ego') {
-    const ego = isRecord(codebook.ego) ? codebook.ego : {};
-    return { ...codebook, ego: { ...ego, ...definitions } };
-  }
-  const held = codebook[of.entity];
-  const types = isRecord(held) ? held : {};
-  const typeDefinition = types[of.type];
-  const definition = isRecord(typeDefinition) ? typeDefinition : {};
+  const types = isRecord(codebook.node) ? codebook.node : {};
+  const definition = isRecord(types[type]) ? types[type] : {};
   return {
     ...codebook,
-    [of.entity]: { ...types, [of.type]: { ...definition, ...definitions } },
+    node: { ...types, [type]: { ...definition, ...definitions } },
   };
 };
 
@@ -1232,9 +1220,9 @@ const conditionSubjectOf = (stage: Stage): ConditionSubject => {
 /**
  * What text at `path` can show: the roles on screen where it sits and their
  * attributes, and the conditions and uses of functions that its stage
- * declares, as the table holds them. The text of a codebook entity type's
- * definitions shows what is known of its own entity instead, and the
- * conditions and functions that the type declares. A cell writes the
+ * declares, as the table holds them. A node type's Label shows what is known
+ * of its own node instead, and the conditions and functions that the type
+ * declares. A cell writes the
  * conditions as the stage editor does: its logic blocks can test new rules
  * (see `useDefinitionsInTable`). `locale` is the language of the cell whose
  * editor writes them, which keeps the change as one of its own, unsaved
@@ -1243,7 +1231,8 @@ const conditionSubjectOf = (stage: Stage): ConditionSubject => {
  *
  * Built-in wording can also show its contextual attributes (`contextual`),
  * some of which it must show. Interface text belongs to no stage: it shows
- * only those and the interview attributes, and has no owner.
+ * only those, the interview attributes and the interview's dynamic attributes, and
+ * has no owner.
  */
 const useDynamicSite = (
   path: TranslationRow['path'],
@@ -1273,7 +1262,9 @@ const useDynamicSite = (
   );
   const messageSite = useMemo((): DynamicMessageSite => {
     if (interfaceText) {
-      return { context: interfaceTextValueContext(contextual) };
+      return {
+        context: interfaceTextValueContext(contextual, protocol?.codebook),
+      };
     }
     const [root, stageIndex, ...sitePath] = stablePath;
     const stage =
@@ -1288,27 +1279,22 @@ const useDynamicSite = (
       conditions === undefined || functions === undefined
         ? undefined
         : { conditions: conditions.values, functions: functions.values };
-    // A node type's label and the text of an entity type's dynamic
-    // attributes read only their own entity, whatever stage shows them.
-    const definitionOf =
-      site === 'codebookDefinition' ? codebookEntityAt(stablePath) : undefined;
-    if (definitionOf !== undefined) {
+    // A node type's Label reads only its own node, whatever stage shows it.
+    const labelled =
+      site === 'codebookDefinition' ? labelledTypeAt(stablePath) : undefined;
+    if (labelled !== undefined) {
       return {
-        context: codebookDefinitionValueContext({
-          codebook: codebookWithDefinitions(codebook, definitionOf, held),
-          entity: definitionOf.entity,
-          type: definitionOf.type,
+        context: labelValueContext({
+          codebook: codebookWithDefinitions(codebook, labelled, held),
+          type: labelled,
         }),
         conditions: {
           values: conditionValues,
           ...setConditions,
           codebook,
-          subject:
-            definitionOf.entity === 'ego'
-              ? undefined
-              : { entity: definitionOf.entity, type: definitionOf.type },
-          // Only the participant's own text reads the participant.
-          allowEgoRules: definitionOf.entity === 'ego',
+          subject: { entity: 'node', type: labelled },
+          // Only a stage's text reads the participant.
+          allowEgoRules: false,
         },
       };
     }
@@ -1344,7 +1330,7 @@ const useDynamicSite = (
 
 /**
  * The owner of the text of a cell, for its editor (`EditorOwnerContext`): the
- * stage, or the codebook entity type whose definition the text is, with the
+ * stage, or the node type whose Label the text is, with the
  * conditions and uses of functions as the table holds them, and how the
  * cell writes them (see `useDefinitionsInTable`), each write a step of the
  * cell's undo history (`history`, see `useCellLogicHistory`). Where they are
@@ -1365,29 +1351,15 @@ const cellEditorOwner = (
     conditions: conditions.values,
     functions: functions.values,
   };
-  const entity = codebookEntityAt(path);
-  const ownerPath = ownerOfTextPath(path);
-  if (entity === undefined && ownerPath?.[0] !== 'stages') return null;
-  // The definition's key follows its owner in the path: `label`, or
-  // `dynamicAttributes` and the dynamic attribute's id.
-  const key = path[entity?.entity === 'ego' ? 2 : 3];
-  const id = path[entity?.entity === 'ego' ? 3 : 4];
-  const definition =
-    key === LABEL_DEFINITION_KEY
-      ? LABEL_DEFINITION_KEY
-      : key === 'dynamicAttributes' && typeof id === 'string'
-        ? id
-        : undefined;
+  const type = labelledTypeAt(path);
+  if (type === undefined && ownerOfTextPath(path)?.[0] !== 'stages') {
+    return null;
+  }
   return {
     owner:
-      entity === undefined
+      type === undefined
         ? { kind: 'stage' }
-        : {
-            kind: 'codebook',
-            entity: entity.entity,
-            ...(entity.type !== undefined && { type: entity.type }),
-            ...(definition !== undefined && { definition }),
-          },
+        : { kind: 'codebook', entity: 'node', type },
     definitions,
     ...(setConditions !== undefined &&
       setFunctions !== undefined && {
@@ -1834,10 +1806,10 @@ const WordingEditorFor = ({
 };
 
 /**
- * The editor of a dynamic attribute's wording, with what it can show and its
- * own definitions, only read.
+ * The editor of a Label's wording, with what it can show and the definitions
+ * of its node type, only read.
  */
-const DynamicAttributeWordingEditor = (
+const LabelWordingEditor = (
   props: Omit<
     Parameters<typeof WordingEditor>[0],
     'site' | 'owner' | 'wording'
@@ -1859,15 +1831,9 @@ const nodeTypeIn = (codebook: unknown, type: string) => {
   return isRecord(definition) ? definition : undefined;
 };
 
-/** The name of a codebook entity type, or empty for the participant. */
-const typeNameOf = (definition: unknown) =>
-  isRecord(definition) && typeof definition.name === 'string'
-    ? definition.name
-    : '';
-
 /**
- * What the Label and dynamic attribute pills in the editor of a cell in
- * `locale` open (see `CellWordingSlot`).
+ * What the Label pills in the editor of a cell in `locale` open (see
+ * `CellWordingSlot`).
  */
 const cellWordingSource =
   ({
@@ -1881,56 +1847,31 @@ const cellWordingSource =
   }>): WordingSource =>
   (valueName, entities) => {
     const parsed = parseDynamicValueName(valueName);
-    if (parsed?.kind === 'dynamicAttribute') {
-      const owner = dynamicAttributeOwnerIn(codebook, parsed.id);
-      if (owner === undefined) return undefined;
-      const target: CellAt = {
-        path: [...owner.path, 'dynamicAttributes', parsed.id, 'text'],
-        locale,
-      };
-      return {
-        kind: 'dynamicAttribute',
-        name: owner.name,
-        entity: owner.entity,
-        typeName: owner.typeName,
-        editor: (labelledBy) => (
-          <DynamicAttributeWordingEditor
-            target={target}
-            localization={localization}
-            labelledBy={labelledBy}
-          />
-        ),
-      };
-    }
-    if (parsed?.kind === 'label') {
-      const type = entities.find(
-        (entity) => entity.role === parsed.role && entity.entity === 'node',
-      )?.type;
-      const definition =
-        type === undefined ? undefined : nodeTypeIn(codebook, type);
-      if (type === undefined || definition === undefined) return undefined;
-      return {
-        kind: 'label',
-        typeName: typeNameOf(definition),
-        editor: (labelledBy) => (
-          <DynamicAttributeWordingEditor
-            target={{ path: ['codebook', 'node', type, 'label'], locale }}
-            localization={localization}
-            labelledBy={labelledBy}
-          />
-        ),
-      };
-    }
-    return undefined;
+    if (parsed?.kind !== 'label') return undefined;
+    const type = entities.find(
+      (entity) => entity.role === parsed.role && entity.entity === 'node',
+    )?.type;
+    const definition =
+      type === undefined ? undefined : nodeTypeIn(codebook, type);
+    if (type === undefined || definition === undefined) return undefined;
+    return {
+      typeName: typeof definition.name === 'string' ? definition.name : '',
+      editor: (labelledBy) => (
+        <LabelWordingEditor
+          target={{ path: ['codebook', 'node', type, 'label'], locale }}
+          localization={localization}
+          labelledBy={labelledBy}
+        />
+      ),
+    };
   };
 
 /**
- * The editor of a cell, whose Label and dynamic attribute pills open their
- * wording in the cell's language (`WordingSlot`), written into their own
- * rows of the table as changes of those rows (see `WordingEditor`). A Label
- * pill opens its node type's Label; for an end of an edge, which can be a node of
- * any type, it first asks which node type's Label to edit, naming each stage
- * in the cell's language.
+ * The editor of a cell, whose Label pills open the wording of their node
+ * type's Label in the cell's language (`WordingSlot`), written into its own
+ * row of the table as a change of that row (see `WordingEditor`). For an end
+ * of an edge, which can be a node of any type, a pill first asks which node
+ * type's Label to edit, naming each stage in the cell's language.
  */
 const CellWordingSlot = ({
   locale,
@@ -1964,53 +1905,6 @@ const CellWordingSlot = ({
       {children}
     </WordingSlot>
   );
-};
-
-/**
- * The entity type that has the dynamic attribute `id` (a dynamic attribute's
- * id is unique in the protocol): its path in the protocol, and the names of
- * the dynamic attribute and of the type.
- */
-const dynamicAttributeOwnerIn = (
-  codebook: unknown,
-  id: string,
-):
-  | Readonly<{
-      path: TranslationRow['path'];
-      entity: 'node' | 'edge' | 'ego';
-      name: string;
-      typeName: string;
-    }>
-  | undefined => {
-  const nameIn = (definition: Record<string, unknown>) => {
-    const attributes = definition.dynamicAttributes;
-    const attribute = isRecord(attributes) ? attributes[id] : undefined;
-    return isRecord(attribute) && typeof attribute.name === 'string'
-      ? attribute.name
-      : undefined;
-  };
-  if (!isRecord(codebook)) return undefined;
-  for (const entity of ['node', 'edge'] as const) {
-    const types = codebook[entity];
-    if (!isRecord(types)) continue;
-    for (const [type, definition] of Object.entries(types)) {
-      if (!isRecord(definition)) continue;
-      const name = nameIn(definition);
-      if (name !== undefined) {
-        return {
-          path: ['codebook', entity, type],
-          entity,
-          name,
-          typeName: typeNameOf(definition),
-        };
-      }
-    }
-  }
-  const ego = codebook.ego;
-  const name = isRecord(ego) ? nameIn(ego) : undefined;
-  return name === undefined
-    ? undefined
-    : { path: ['codebook', 'ego'], entity: 'ego', name, typeName: '' };
 };
 
 /**

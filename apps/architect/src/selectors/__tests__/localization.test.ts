@@ -292,7 +292,9 @@ describe('getTranslationGroups()', () => {
         ?.rows.find(({ field }) => field.at(-1) === 'hint');
 
     it('offers values in a text that names none, when another text of its stage names one', () => {
-      expect(hintRow(withForm('How old are you on {now}?'))).toMatchObject({
+      expect(
+        hintRow(withForm('How old are you, for {protocolName}?')),
+      ).toMatchObject({
         dynamicValues: 'formField',
       });
     });
