@@ -6,9 +6,8 @@ import {
   type Variable,
 } from '@codaco/protocol-validation';
 
-import { conditionReads } from '../conditions.ts';
 import { resolveTextParts } from '../entityText.ts';
-import { functionReads } from '../functions.ts';
+import { functionSubject } from '../functions.ts';
 import { evaluateFunction } from '../logicInputs.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
 import type { LogicSources } from '../sources.ts';
@@ -364,63 +363,186 @@ describe('parameters that read a value', () => {
   });
 });
 
-describe('functionReads', () => {
+describe('calculations with numbers', () => {
+  const A = testVariableId('a');
+  const B = testVariableId('b');
+  const numbers = {
+    [A]: { name: 'a', type: 'number' },
+    [B]: { name: 'b', type: 'scalar' },
+  } as Record<string, Variable>;
+  const a = { value: attributeName(A, 'node') };
+  const b = { value: attributeName(B, 'node') };
+  const given = (
+    answers: Readonly<{ a?: unknown; b?: unknown }>,
+    extra: Partial<LogicSources> = {},
+  ) =>
+    node(
+      { [A]: answers.a, [B]: answers.b },
+      { variablesFor: () => numbers, ...extra },
+    );
+
+  /** Each function of the two numbers `a` and `b`. */
+  const uses = {
+    add: { function: 'add', values: [a, b] },
+    subtract: { function: 'subtract', from: a, subtract: b },
+    multiply: { function: 'multiply', values: [a, b] },
+    divide: { function: 'divide', dividend: a, divisor: b },
+    average: { function: 'average', values: [a, b] },
+  } satisfies Record<string, FunctionUse>;
+
+  it.each([
+    ['add', 8],
+    ['subtract', 4],
+    ['multiply', 12],
+    ['divide', 3],
+    ['average', 4],
+  ] as const)('works out %s', (name, result) => {
+    expect(evaluateFunction(uses[name], given({ a: 6, b: 2 }))).toEqual({
+      missing: false,
+      value: result,
+      variable: { type: 'number' },
+    });
+  });
+
+  it.each(['add', 'subtract', 'multiply', 'divide', 'average'] as const)(
+    'has no result for %s where either number is missing or is not a number',
+    (name) => {
+      for (const answers of [{ a: 6 }, { b: 2 }, { a: 6, b: '2' }]) {
+        expect(evaluateFunction(uses[name], given(answers)).missing).toBe(true);
+      }
+    },
+  );
+
+  it('works with every value of a list, and with fixed numbers', () => {
+    const values = [a, { number: 10 }, b, { number: -1 }];
+    const sources = given({ a: 6, b: 1 });
+    expect(valueOf({ function: 'add', values }, sources)).toBe(16);
+    expect(valueOf({ function: 'average', values }, sources)).toBe(4);
+    expect(valueOf({ function: 'multiply', values }, sources)).toBe(-60);
+  });
+
+  it('keeps a result to 15 significant digits, and gives 0 no sign', () => {
+    expect(valueOf(uses.add, given({ a: 0.1, b: 0.2 }))).toBe(0.3);
+    expect(valueOf(uses.divide, given({ a: 1, b: 3 }))).toBe(0.333333333333333);
+    expect(valueOf(uses.multiply, given({ a: -1, b: 0 }))).toBe(0);
+  });
+
+  it('has no result for a division by 0, nor for one that is too large', () => {
+    expect(evaluateFunction(uses.divide, given({ a: 1, b: 0 })).missing).toBe(
+      true,
+    );
+    expect(evaluateFunction(uses.divide, given({ a: 0, b: 0 })).missing).toBe(
+      true,
+    );
+    expect(
+      evaluateFunction(uses.multiply, given({ a: 1e200, b: 1e200 })).missing,
+    ).toBe(true);
+  });
+
+  it('takes the results of other functions', () => {
+    const SUM = testId('sum');
+    const sources = given({ a: 6, b: 2 }, { functions: { [SUM]: uses.add } });
+    expect(
+      valueOf(
+        {
+          function: 'divide',
+          dividend: { value: functionName(SUM) },
+          divisor: b,
+        },
+        sources,
+      ),
+    ).toBe(4);
+  });
+});
+
+describe('Today’s date and Years since', () => {
+  const BORN = testVariableId('born');
+  const TODAY = testId('today');
+  const today: FunctionUse = { function: 'today' };
+  const sources = (born?: string, date: string | undefined = '2026-12-24') =>
+    node(
+      { [BORN]: born },
+      {
+        variablesFor: () =>
+          ({ [BORN]: { name: 'born', type: 'datetime' } }) as Record<
+            string,
+            Variable
+          >,
+        functions: { [TODAY]: today },
+        today: date,
+      },
+    );
+  const age: FunctionUse = {
+    function: 'yearsSince',
+    date: { value: attributeName(BORN, 'node') },
+  };
+
+  it('gives the date that the place supplies, which text writes in its language', () => {
+    expect(evaluateFunction(today, sources())).toEqual({
+      missing: false,
+      value: '2026-12-24',
+      variable: { type: 'datetime' },
+    });
+    expect(evaluateFunction(today, node({})).missing).toBe(true);
+    expect(
+      resolveTextParts(
+        `{${functionName(TODAY)}}`,
+        'en',
+        sources(),
+        formattersIn('en'),
+      ),
+    ).toEqual([expect.objectContaining({ text: 'December 24, 2026' })]);
+  });
+
+  it('counts the years completed since a date, a month or a year', () => {
+    expect(valueOf(age, sources('1990-12-24'))).toBe(36);
+    expect(valueOf(age, sources('1990-12-25'))).toBe(35);
+    expect(valueOf(age, sources('1990-12'))).toBe(36);
+    expect(valueOf(age, sources('1990'))).toBe(36);
+    expect(
+      valueOf(
+        { function: 'yearsSince', date: { date: '2000-01-01' } },
+        sources(),
+      ),
+    ).toBe(26);
+    expect(
+      valueOf(
+        { function: 'yearsSince', date: { value: functionName(TODAY) } },
+        sources(),
+      ),
+    ).toBe(0);
+  });
+
+  it('has no result for a date after today, no date, or no date for today', () => {
+    expect(evaluateFunction(age, sources('2026-12-25')).missing).toBe(true);
+    expect(evaluateFunction(age, sources()).missing).toBe(true);
+    expect(evaluateFunction(age, sources('1990-02-30')).missing).toBe(true);
+    expect(
+      evaluateFunction(age, { ...sources('1990'), today: undefined }).missing,
+    ).toBe(true);
+  });
+});
+
+describe('functionSubject', () => {
   const NUMBER = testId('number');
   const COUNT = testId('count');
-  const LETTERS = testId('letters');
-  const functions = {
-    [NUMBER]: { function: 'nodeNumber', about: 'node' },
-    [COUNT]: { function: 'numberOfNodes', nodeType: 'person' },
-    [LETTERS]: {
-      function: 'firstLetters',
-      from: { value: functionName(NUMBER) },
-      count: { number: 1 },
-    },
-  } as const;
-
-  it('says what a function reads of the network, through the functions it takes', () => {
-    expect(functionReads(LETTERS, functions)).toEqual({
-      nodeOrder: true,
-      counts: false,
-    });
-    expect(functionReads(COUNT, functions)).toEqual({
-      nodeOrder: false,
-      counts: true,
-    });
-    expect(functionReads(testId('undeclared'), functions)).toEqual({
-      nodeOrder: false,
-      counts: false,
-    });
+  const NESTED = testId('nested');
+  const EDGE = testId('edge');
+  const sum = (...names: string[]): FunctionUse => ({
+    function: 'add',
+    values: names.map((value) => ({ value })),
   });
 
-  it('follows every parameter, so a count read through a function counts', () => {
-    const NESTED = testId('nested');
-    expect(
-      functionReads(NESTED, {
-        ...functions,
-        [NESTED]: {
-          function: 'firstLetters',
-          from: { value: functionName(LETTERS) },
-          count: { value: functionName(COUNT) },
-        },
-      }),
-    ).toEqual({ nodeOrder: true, counts: true });
-  });
-
-  it('says what a condition reads through its function rules', () => {
-    const condition = {
-      rules: [
-        {
-          type: 'function' as const,
-          id: testId('rule'),
-          options: { function: LETTERS, operator: 'EXISTS' as const },
-        },
-      ],
-    };
-    expect(conditionReads(condition, functions)).toEqual({
-      edges: false,
-      nodeOrder: true,
-      counts: false,
-    });
+  it('is the node or the edge that a function reads, at any depth, else the whole network', () => {
+    const functions = {
+      [NUMBER]: { function: 'nodeNumber', about: 'node' },
+      [COUNT]: { function: 'numberOfNodes', nodeType: 'person' },
+      [NESTED]: sum(functionName(COUNT), functionName(NUMBER)),
+      [EDGE]: sum(attributeName(NAME_COUNT, 'edge'), functionName(COUNT)),
+    } satisfies Record<string, FunctionUse>;
+    expect(functionSubject(NUMBER, functions)).toBe('node');
+    expect(functionSubject(NESTED, functions)).toBe('node');
+    expect(functionSubject(EDGE, functions)).toBe('edge');
+    expect(functionSubject(COUNT, functions)).toBe('whole');
   });
 });

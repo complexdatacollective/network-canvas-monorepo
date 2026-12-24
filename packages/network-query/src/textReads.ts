@@ -1,43 +1,42 @@
 import type { TextRead } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
-import { conditionReads } from './conditions.ts';
-
-/** What text reads of the network besides its entities' own answers. */
-export type NetworkReads = Readonly<{
-  /** Whether a condition it reads asks about edges. */
+/** What values read of the network besides their entities' own answers. */
+type NetworkReads = Readonly<{
+  /** Whether a condition that is read asks about the edges of a node. */
   edges: boolean;
-  /** Whether it reads a node's position among the nodes of its type. */
+  /** Whether a node's position among the nodes of its type is read. */
   nodeOrder: boolean;
-  /** Whether it reads how many nodes of a type there are. */
-  counts: boolean;
+  /** The node types whose number of nodes is read, each once. */
+  countedTypes: readonly string[];
 }>;
 
 /**
  * What the values `reads` (`textReads`) read of the network: the edges that
- * the conditions among them ask about, and the node order and counts that
- * the functions among them read. `textReads` lists every function that a
- * condition compares, and every one whose result another takes, so each is
- * looked at here on its own.
+ * the conditions among them ask about, and the node order and counts that the
+ * functions among them read. `textReads` lists every condition, function and
+ * dynamic attribute that is reached, so each is looked at here on its own.
  */
 export const networkReadThrough = (
   reads: readonly TextRead[],
 ): NetworkReads => {
   let edges = false;
   let nodeOrder = false;
-  let counts = false;
+  const countedTypes = new Set<string>();
   for (const { parsed, conditions, functions } of reads) {
     if (parsed.kind === 'condition') {
       const condition = readOwnProperty(conditions, parsed.conditionId);
-      if (condition !== undefined) {
-        edges ||= conditionReads(condition, functions).edges;
-      }
+      // A condition about an edge compares that edge's own answers.
+      edges ||=
+        condition !== undefined &&
+        condition.about !== 'edge' &&
+        condition.rules.some((rule) => rule.type === 'edge');
     }
     if (parsed.kind === 'function') {
       const use = readOwnProperty(functions, parsed.id);
       nodeOrder ||= use?.function === 'nodeNumber';
-      counts ||= use?.function === 'numberOfNodes';
+      if (use?.function === 'numberOfNodes') countedTypes.add(use.nodeType);
     }
   }
-  return { edges, nodeOrder, counts };
+  return { edges, nodeOrder, countedTypes: [...countedTypes] };
 };

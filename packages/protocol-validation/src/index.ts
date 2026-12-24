@@ -420,6 +420,12 @@ export {
   type ExportedAttributesCodebook,
   type ExportedAttributesScope,
 } from './utils/exportedAttributes.ts';
+// What of a codebook the values in it are read from.
+export type {
+  ValuesCodebook,
+  ValuesOwner,
+  ValuesVariable,
+} from './schemas/9/codebook/values-codebook.ts';
 // What text reads: the one walk of the names it reads, through the
 // conditions, functions, dynamic attributes and node Labels it names.
 export {

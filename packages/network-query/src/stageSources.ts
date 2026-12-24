@@ -8,10 +8,10 @@ import {
   type ResolvedSubject,
   resolveSubjectValue,
   type Stage,
-  type TextReadsCodebook,
   type TextReadStart,
   textReads,
-  type Variable,
+  type ValuesCodebook,
+  type ValuesVariable,
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
@@ -19,28 +19,13 @@ import type { ConnectivityIndex } from './connectivity.ts';
 import type { NetworkIndex } from './networkIndex.ts';
 import type { LogicSources } from './sources.ts';
 import { networkReadThrough } from './textReads.ts';
+import type { ValueCache } from './valueCache.ts';
 
-type Variables = Readonly<Record<string, Variable>>;
-
-/**
- * What of a codebook the logic of a stage reads: the variables of the
- * participant and of each node and edge type (Find attribute looks among
- * them). A full codebook is one, and so is the structural codebook that
- * synthetic data is made from.
- */
-export type VariablesCodebook = Readonly<{
-  ego?: Readonly<{ variables?: Variables | undefined }> | undefined;
-  node?:
-    | Readonly<Record<string, Readonly<{ variables?: Variables | undefined }>>>
-    | undefined;
-  edge?:
-    | Readonly<Record<string, Readonly<{ variables?: Variables | undefined }>>>
-    | undefined;
-}>;
+type Variables = Readonly<Record<string, ValuesVariable>>;
 
 /**
  * The sources of logic on a stage, before any entity is on screen. The
- * interview values and the codebook variables are always given.
+ * interview attributes and the codebook variables are always given.
  */
 export type StageLogicSources = LogicSources &
   Readonly<{
@@ -103,12 +88,14 @@ const stageNodeTypeCount = (stage: Stage): number =>
  * is read: by the interview as it shows the stage, and by synthetic data as
  * it answers the stage's forms. Each host supplies what it knows (the
  * network's nodes in order and how they are connected, the interview
- * values, the participant's attributes), and everything else follows from
- * the stage: its conditions and functions, and the codebook variables of its
- * subject. A host that leaves the network out reads Node number and Number of
- * nodes as missing, so it may do that only for a stage that reads neither,
- * and one that leaves out how the network is connected may do that only for
- * a stage that asks about no edges (`stageNetworkReads`).
+ * attributes, today's date, the participant's attributes), and everything else
+ * follows from the stage: its conditions and functions, and the codebook
+ * variables of its subject. A host that leaves the network out reads Node
+ * number and Number of nodes as missing, so it may do that only for a stage
+ * that reads neither, and one that leaves out how the network is connected may
+ * do that only for a stage that asks about no edges (`stageNetworkReads`).
+ * `values` keeps the values of dynamic attributes between readings, for as long
+ * as the network, the codebook and the date stay the same (see `ValueCache`).
  *
  * The node roles (a form's node, the nodes a census asks about) are nodes of
  * the stage's subject type (`stageSubjectOf`); an edge's ends are nodes of
@@ -124,12 +111,16 @@ export const stageLogicSources = (
     intrinsics,
     network,
     connectivity,
+    today,
+    values,
   }: Readonly<{
-    codebook: VariablesCodebook | undefined;
+    codebook: ValuesCodebook | undefined;
     egoAttributes: Readonly<Record<string, unknown>>;
     intrinsics: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
     network: NetworkIndex | undefined;
     connectivity: ConnectivityIndex | undefined;
+    today: string | undefined;
+    values?: ValueCache | undefined;
   }>,
 ): StageLogicSources => {
   const resolved = stageSubjectOf(stage);
@@ -142,6 +133,9 @@ export const stageLogicSources = (
           : codebook?.edge?.[subject.type]?.variables) ?? {});
   return {
     intrinsics,
+    codebook,
+    today,
+    values,
     attributes: { ego: egoAttributes },
     conditions: stage.conditions,
     functions: stage.functions,
@@ -234,7 +228,7 @@ export const withLogicEntities = <S extends LogicSources>(
     node,
     labelOnlyRoles,
   }: LogicEntities,
-  codebook: VariablesCodebook | undefined,
+  codebook: ValuesCodebook | undefined,
 ): S => {
   const typesOnScreen = withRoles(sources.types ?? {}, types);
   const variablesFor =
@@ -271,14 +265,14 @@ export const withLogicEntities = <S extends LogicSources>(
  * entities' answers (`textReads`): whether a condition asks about edges
  * (`edges`), and whether a function reads the order or number of the nodes
  * (`nodes`). Its logic may read any of its conditions and functions, and its
- * text may show any dynamic attribute of any entity type that is on screen,
- * so the walk starts from all of them. It follows them through the dynamic
- * attributes and node Labels that they show. The label of each node on screen is given where the
- * stage's own text shows it, so that is not followed.
+ * text may show any dynamic attribute of any entity type that is on screen or
+ * of the interview, so the walk starts from all of them. The label of each
+ * node on screen is given where the stage's own text shows it, so that is not
+ * followed.
  */
 export const stageNetworkReads = (
   stage: Stage,
-  codebook: TextReadsCodebook | undefined,
+  codebook: ValuesCodebook | undefined,
 ): Readonly<{ edges: boolean; nodes: boolean }> => {
   const place = {
     kind: 'stage',
@@ -296,8 +290,8 @@ export const stageNetworkReads = (
     })),
     ...codebookDynamicAttributeStarts(codebook),
   ];
-  const { edges, nodeOrder, counts } = networkReadThrough(
+  const { edges, nodeOrder, countedTypes } = networkReadThrough(
     textReads(starts, codebook),
   );
-  return { edges, nodes: nodeOrder || counts };
+  return { edges, nodes: nodeOrder || countedTypes.length > 0 };
 };

@@ -6,7 +6,6 @@ import type {
   Functions,
 } from '@codaco/protocol-validation';
 
-import { conditionReads, conditionReadsNetwork } from '../conditions.ts';
 import { conditionHolds } from '../logicInputs.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
 import type { LogicSources } from '../sources.ts';
@@ -99,22 +98,5 @@ describe('function rules', () => {
     expect(
       conditionHolds(functionRule(testId('undeclared'), 'EXISTS'), sources({})),
     ).toBe(false);
-  });
-
-  it('says which rules on functions read the order of the network’s nodes', () => {
-    expect(conditionReads(functionRule(NUMBER, 'EXISTS'), functions)).toEqual({
-      edges: false,
-      nodeOrder: true,
-      counts: false,
-    });
-    expect(conditionReads(functionRule(FIND, 'EXISTS'), functions)).toEqual({
-      edges: false,
-      nodeOrder: false,
-      counts: false,
-    });
-  });
-
-  it('counts any rule on a function as reading the network where the functions are not known', () => {
-    expect(conditionReadsNetwork(functionRule(FIND, 'EXISTS'))).toBe(true);
   });
 });

@@ -1,20 +1,16 @@
 export {
-  type ConditionReads,
-  conditionReads,
-  conditionReadsNetwork,
-} from './conditions.ts';
-export {
   buildConnectivityIndex,
   type ConnectivityIndex,
   EMPTY_CONNECTIVITY,
 } from './connectivity.ts';
+export { localCalendarDate } from './dates.ts';
+export { isStoredEncrypted } from './encrypted.ts';
 export {
   type DynamicTextPart,
   type DynamicValueFormatters,
   encryptionOf,
   type ResolveTextOptions,
   resolveTextParts,
-  type TextSources,
   type ValueFormat,
 } from './entityText.ts';
 export { default as filter } from './filter.ts';
@@ -24,7 +20,6 @@ export {
   formShownFields,
   type ShownFormFields,
 } from './formShownFields.ts';
-export { type FunctionReads, functionReads } from './functions.ts';
 export {
   attributesLabelMayShow,
   evaluateNodeLabel,
@@ -60,7 +55,6 @@ export {
   type StageLogicSources,
   stageLogicSources,
   stageNetworkReads,
-  type VariablesCodebook,
   withLogicEntities,
 } from './stageSources.ts';
 export {
@@ -69,4 +63,6 @@ export {
   type DynamicValueReading,
   type EncryptedReading,
   type LogicSources,
+  type ValueDescription,
 } from './sources.ts';
+export { createValueCache, type ValueCache } from './valueCache.ts';

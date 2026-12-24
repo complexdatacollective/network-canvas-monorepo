@@ -12,5 +12,6 @@
  * every module of protocol-validation that the worker loads.
  */
 export { buildConnectivityIndex } from './connectivity.ts';
+export { isStoredEncrypted } from './encrypted.ts';
 export { evaluateNodeLabel } from './label.ts';
 export { createNetworkIndex } from './networkIndex.ts';

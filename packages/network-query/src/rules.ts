@@ -1,4 +1,4 @@
-import { type FilterRule } from '@codaco/protocol-validation';
+import type { EntityFilterRule, FilterRule } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -11,7 +11,7 @@ import {
 import predicate, { operators } from './predicate.ts';
 
 const singleEdgeRule =
-  (options: FilterRule['options']) => (node: NcNode, edges: NcEdge[]) => {
+  (options: EntityFilterRule['options']) => (node: NcNode, edges: NcEdge[]) => {
     const { type, operator, value: other } = options;
     const attribute = 'attribute' in options ? options.attribute : undefined;
 
@@ -49,35 +49,36 @@ const singleEdgeRule =
 
 export type SingleEdgeRule = typeof singleEdgeRule;
 
-const singleNodeRule = (options: FilterRule['options']) => (node: NcNode) => {
-  const { type, operator, value: other } = options;
-  const attribute = 'attribute' in options ? options.attribute : undefined;
+const singleNodeRule =
+  (options: EntityFilterRule['options']) => (node: NcNode) => {
+    const { type, operator, value: other } = options;
+    const attribute = 'attribute' in options ? options.attribute : undefined;
 
-  if (!attribute) {
-    // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check
-    switch (operator) {
-      case operators.EXISTS:
-        return node.type === type;
-      default:
-        return node.type !== type;
+    if (!attribute) {
+      // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check
+      switch (operator) {
+        case operators.EXISTS:
+          return node.type === type;
+        default:
+          return node.type !== type;
+      }
     }
-  }
 
-  return (
-    node.type === type &&
-    predicate(operator)({
-      value: node[entityAttributesProperty][attribute],
-      other,
-    })
-  );
-};
+    return (
+      node.type === type &&
+      predicate(operator)({
+        value: node[entityAttributesProperty][attribute],
+        other,
+      })
+    );
+  };
 
 type SingleNodeRule = typeof singleNodeRule;
 
 // Reduce edges to any that match the rule
 // Filter nodes by the resulting edges
 const edgeRule =
-  (options: FilterRule['options']) =>
+  (options: EntityFilterRule['options']) =>
   (nodes: NcNetwork['nodes'], edges: NcNetwork['edges']) => {
     const { operator, type, value: other } = options;
     const attribute = 'attribute' in options ? options.attribute : undefined;
@@ -147,7 +148,7 @@ type EdgeRule = typeof edgeRule;
  * ```
  */
 const nodeRule =
-  (options: FilterRule['options']) =>
+  (options: EntityFilterRule['options']) =>
   (nodes: NcNetwork['nodes'] = [], edges: NcNetwork['edges'] = []) => {
     const { operator, type, value: other } = options;
     const attribute = 'attribute' in options ? options.attribute : undefined;
@@ -197,7 +198,7 @@ type NodeRule = typeof nodeRule;
  * @param {string} options.operator What predicate to apply to the attribute
  * @param {string} options.value Value to compare the ego attribute with
  */
-const egoRule = (options: FilterRule['options']) => (ego: NcEgo) => {
+const egoRule = (options: EntityFilterRule['options']) => (ego: NcEgo) => {
   const { operator, value: other } = options;
   const attribute = 'attribute' in options ? options.attribute : undefined;
 
@@ -219,22 +220,22 @@ export type NetworkRuleRunner = ((
   edges: NcNetwork['edges'],
 ) => NetworkRuleResult) & {
   type: 'node' | 'edge';
-  options: FilterRule['options'];
+  options: EntityFilterRule['options'];
 };
 
 type EgoRuleRunner = ((ego: NcEgo) => boolean) & {
   type: 'ego';
-  options: FilterRule['options'];
+  options: EntityFilterRule['options'];
 };
 
 type SingleNodeRuleRunner = ((node: NcNode) => boolean) & {
   type: 'node';
-  options: FilterRule['options'];
+  options: EntityFilterRule['options'];
 };
 
 type SingleEdgeRuleRunner = ((node: NcNode, edges: NcEdge[]) => boolean) & {
   type: 'edge';
-  options: FilterRule['options'];
+  options: EntityFilterRule['options'];
 };
 
 export type FilterRuleRunner = NetworkRuleRunner | EgoRuleRunner;
@@ -254,8 +255,8 @@ type RuleFunction =
   | SingleEdgeRule;
 
 const createRule = (
-  type: FilterRule['type'],
-  options: FilterRule['options'],
+  type: EntityFilterRule['type'],
+  options: EntityFilterRule['options'],
   f: RuleFunction,
 ): RuleFunctionWithMetadata => {
   // Mutation-based approach: f(options) returns a runner function, then we
@@ -265,6 +266,14 @@ const createRule = (
   const rule = f(options) as unknown as RuleFunctionWithMetadata;
   rule.type = type;
   rule.options = options;
+  return rule;
+};
+
+/** The rule, refusing the kinds of rule that filters cannot test yet. */
+const entityRule = (rule: FilterRule): EntityFilterRule => {
+  if (rule.type === 'interview' || rule.type === 'function') {
+    throw new Error(`A filter cannot test a rule of the type "${rule.type}"`);
+  }
   return rule;
 };
 
@@ -281,10 +290,8 @@ const createRule = (
  * const result = rule(node, edges); // returns boolean
  * ```
  */
-export const getRuleFunction = ({
-  type,
-  options,
-}: FilterRule): FilterRuleRunner => {
+export const getRuleFunction = (rule: FilterRule): FilterRuleRunner => {
+  const { type, options } = entityRule(rule);
   // The node, edge and ego factories all return a filter runner, but
   // `createRule` returns the union with the single-entity runners.
   switch (type) {
@@ -305,10 +312,10 @@ export const getRuleFunction = ({
 };
 
 // As above, but for rules matching single array or edge
-export const getSingleRuleFunction = ({
-  type,
-  options,
-}: FilterRule): RuleFunctionWithMetadata => {
+export const getSingleRuleFunction = (
+  rule: FilterRule,
+): RuleFunctionWithMetadata => {
+  const { type, options } = entityRule(rule);
   switch (type) {
     case 'node':
       return createRule('node', options, singleNodeRule);

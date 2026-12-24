@@ -196,7 +196,7 @@ const predicate =
       // variable or a blank external-data cell), text that is empty or only
       // spaces, an empty list and NaN are no answer; 0 and false are answers.
       // Every rule reads it so: skip logic, filters, and the conditions of
-      // logic blocks, dynamic attributes and dynamic labels.
+      // conditional text, conditional sections and dynamic attributes.
       case operators.EXISTS:
         return !isUnanswered(value);
       case operators.NOT_EXISTS:
