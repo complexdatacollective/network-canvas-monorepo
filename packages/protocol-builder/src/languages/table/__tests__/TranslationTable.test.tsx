@@ -1,8 +1,9 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { isEqual } from 'es-toolkit';
 import { describe, expect, it } from 'vitest';
 
+import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
@@ -265,6 +266,20 @@ describe('TranslationTable', () => {
     // Not the names that validation messages give the same arguments.
     expect(within(row).queryByText('Question label')).toBeNull();
     expect(within(row).queryByText(/other question/)).toBeNull();
+  });
+
+  it('underlines the name in a group heading as other links are underlined', () => {
+    render(<NativeLink href="/">Another link</NativeLink>);
+    const label = screen.getByRole('link', {
+      name: 'Another link',
+    }).firstElementChild;
+    renderTable();
+
+    for (const name of ['Person', 'Welcome']) {
+      expect(
+        screen.getByRole('link', { name }).firstElementChild,
+      ).toHaveAttribute('class', label?.className);
+    }
   });
 
   it('lists a row per text under its stage, and a column per language in alphabetical order', () => {

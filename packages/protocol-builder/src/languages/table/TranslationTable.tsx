@@ -276,7 +276,11 @@ const GroupHeading = ({ group }: { group: ShownGroup }) => {
       <span className="font-semibold">{name}</span>
     ) : (
       <NativeLink
-        render={<links.Link place={target}>{name}</links.Link>}
+        render={({ className, children }) => (
+          <links.Link place={target} className={className}>
+            {children}
+          </links.Link>
+        )}
         className="font-semibold"
       >
         {name}
