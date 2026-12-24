@@ -50,8 +50,15 @@ export type MigrationPreview = Readonly<{
 
 type Refused = { status: 'refused'; refusal: MigrationRefusal };
 
-const sectionsOf = (document: CurrentProtocol) =>
-  protocolSections(withoutSuppliedWording(document));
+const sectionsOf = (
+  document: CurrentProtocol,
+): Map<ProtocolSectionId, SectionDoc> =>
+  new Map(
+    Array.from(
+      protocolSections(withoutSuppliedWording(document)),
+      ([id, section]) => [sectionId(parseSectionId(id)), section],
+    ),
+  );
 
 const resourcesOf = (tx: TransactionClient, document: CurrentProtocol) =>
   tx.asset.findMany({
@@ -244,9 +251,9 @@ export async function discardDraft(
       return { status: 'deleted' as const, name };
     }
 
-    const target: ReadonlyMap<ProtocolSectionId, SectionDoc> = document
+    const target = document
       ? sectionsOf(document)
-      : new Map();
+      : new Map<ProtocolSectionId, SectionDoc>();
     const { documents } = planContextOf(draft);
     const ids = new Set([
       ...Object.keys(documents).map((id) => sectionId(parseSectionId(id))),

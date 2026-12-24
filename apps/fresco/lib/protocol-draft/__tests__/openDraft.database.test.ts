@@ -74,26 +74,28 @@ const storeAsset = (
     },
   });
 
+type VersionData = Partial<
+  Omit<Prisma.ProtocolUncheckedCreateInput, 'interviews'>
+>;
+
 const versionRow = (
   { localization, codebook, stages, name }: CurrentProtocol,
-  data: Partial<Prisma.ProtocolUncheckedCreateInput>,
-) => ({
+  data: VersionData,
+): Prisma.ProtocolUncheckedCreateInput => ({
   hash: 'hash',
   name,
   ownName: name,
   schemaVersion: 9,
   lastModified: new Date('2026-01-02T03:04:05.678Z'),
-  stages,
+  stages: stages as Prisma.InputJsonValue,
   codebook,
   localization,
   assetManifest: {},
   ...data,
 });
 
-const storeVersion = (
-  protocol: CurrentProtocol,
-  data: Partial<Prisma.ProtocolUncheckedCreateInput> = {},
-) => prisma.protocol.create({ data: versionRow(protocol, data) });
+const storeVersion = (protocol: CurrentProtocol, data: VersionData = {}) =>
+  prisma.protocol.create({ data: versionRow(protocol, data) });
 
 const LEGACY_CODEBOOK = {
   node: {
@@ -136,9 +138,7 @@ const LEGACY_STAGES = [
 ];
 
 /** A schema 8 protocol with an image, a data file and an API key. */
-async function storeLegacyVersion(
-  data: Partial<Prisma.ProtocolUncheckedCreateInput> = {},
-) {
+async function storeLegacyVersion(data: VersionData = {}) {
   await storeAsset('map');
   await storeAsset('roster', { type: 'network', name: 'roster.csv' });
   await storeAsset('token', { type: 'apikey', value: 'secret-value' });
