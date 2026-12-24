@@ -1,0 +1,181 @@
+# Fresco Protocol Editing Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** A researcher can create, edit, version and publish a protocol inside Fresco with the capabilities of Architect.
+
+**Architecture:** Published versions are immutable `Protocol` rows joined by a lineage id. Drafts, their events and a single edit lease are separate tables. The screens of Architect move into `@codaco/protocol-builder` behind one host interface, which Architect implements over Redux and Fresco implements over an Effect RPC route, with polling.
+
+**Tech Stack:** Next 16, React 19, Prisma 7.10 on Postgres, Effect 4 RPC, `@codaco/fresco-ui`, Base UI, Motion, Vitest, Playwright.
+
+**Spec:** `docs/superpowers/specs/2026-12-24-fresco-protocol-editing-design.md`
+
+**Detailed parts.** The exact interfaces, files and test assertions of each task are in these documents. The table of decisions below takes precedence over them.
+
+| Part | Document                                              |
+| ---- | ----------------------------------------------------- |
+| DS   | `2026-12-24-fresco-protocol-editing/data-server.md`   |
+| SP   | `2026-12-24-fresco-protocol-editing/shared-parts.md`  |
+| SC   | `2026-12-24-fresco-protocol-editing/screens.md`       |
+| PE   | `2026-12-24-fresco-protocol-editing/proof-editor.md`  |
+| PR   | `2026-12-24-fresco-protocol-editing/proof-release.md` |
+
+## Global Constraints
+
+- English only. Never write, change or stamp a translation. The only exception is the script of SP section 6, which moves a translation where the English is identical.
+- Stored interviews and published versions are never rewritten. A protocol is never upgraded without confirmation.
+- No re-exports, no barrel files, no forwarding files, no `any`, no lint or type ignore rules, and no type assertion where a type can be proved.
+- `@codaco/*` dependencies use `workspace:^`. Prisma stays on 7.10. Motion stays on its current major version.
+- Relative imports inside packages that Node loads carry their `.ts` extension. Package source has no `~/` alias.
+- WCAG 2.2 AA. Logical (right-to-left) utilities only. Every action works with the keyboard.
+- Stages have no numbers. No screen says "stage 4 of 15". Screenshots are never cut off and have no coloured border.
+- The navigation bar of Fresco is identical inside and outside a protocol.
+- No "No issues" string. The Issues button is present only while there are issues.
+- The visual baselines of Architect, Interviewer and Interview must not change because of a move. A changed picture is a defect.
+- The login session's id never leaves the server. An API key value is never in a section, an event, a manifest or a log.
+- Read `node_modules/effect/AGENTS.md` completely before writing Effect code.
+
+## Decisions where the parts differ
+
+| Subject                                  | Decision                                                                                                                                                                                                                                                                                              |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Location of shared screens               | The paths in SP section 4. The `./screens/*` paths in SC section 5 are not used.                                                                                                                                                                                                                      |
+| Host interface                           | `ProtocolEditorHost` (SP section 2) is what shared screens receive. `ProtocolEditingClient` (SC section 4) is Fresco's own object. It has `host(source): ProtocolEditorHost`, `lease`, `saves` and `publish`. Its `adapter`, `history` and `timeline` members are dropped, because the host has them. |
+| Moving, duplicating a stage              | `host.edit({ type: 'moveStage' })` and `host.edit({ type: 'duplicateStage' })`. One stage at a time.                                                                                                                                                                                                  |
+| Order rules                              | `packages/protocol-builder-core/src/stages/stageGuards.ts`. The name `orderGuards` is not used.                                                                                                                                                                                                       |
+| `EditorPlace` and `Place`                | `EditorPlace` (SP) everywhere. Fresco adds only `{ page: 'overview' }` in its own `FrescoPlace` union.                                                                                                                                                                                                |
+| Lease state                              | The server returns `LeaseState` of DS task 6. `client.ts` turns it into the view type of SC section 4, which is named `LeaseView`.                                                                                                                                                                    |
+| Server and browser folders               | Server: `apps/fresco/lib/protocol-draft`. Browser and transport: `apps/fresco/lib/protocol-editing`.                                                                                                                                                                                                  |
+| Planning functions of `protocolStore.ts` | They move to `packages/protocol-builder-core/src/planning/*` in task 1.5, so that the test host and Fresco share them.                                                                                                                                                                                |
+| API keys in a review fix                 | Sections never contain the value, so `replaceProtocol` cannot erase it. The server ignores any value in the submitted document.                                                                                                                                                                       |
+| API keys in a preview                    | The preview window reads files and keys from one route that requires a signed-in user. Nothing else returns a key.                                                                                                                                                                                    |
+| Preview of a schema 8 version            | Unavailable, with the reason. Architect cannot preview one either.                                                                                                                                                                                                                                    |
+| Tab id                                   | Kept in `sessionStorage`, which a browser copies when a tab is duplicated. On start the page claims its id with the Web Locks API and takes a new id when the claim fails.                                                                                                                            |
+| Signed out while editing                 | A message with a sign-in link that opens in a new tab. The page does not navigate, so unsaved work stays.                                                                                                                                                                                             |
+
+## Review Focus
+
+These conditions are not covered by the tests in the parts. Each has a test in the task named.
+
+1. **A laptop sleeps for longer than the lease and wakes with an unsaved stage, after somebody else has edited.** The stage becomes read only, nothing is overwritten, and the text can be restored, copied or discarded. (Task 5.5)
+2. **Somebody deletes the protocol while another person is editing it.** The editor sees that the protocol was deleted, can download a copy of the draft that is in the browser, and gets no error page. (Task 5.5)
+3. **A tab is duplicated.** The two tabs have different ids, and only one can edit. (Task 3.2)
+4. **The answer to a publication is lost.** Publishing again with the same request returns the version that exists. No second version appears. (Task 2.8; the browser part in task 5.4)
+5. **A protocol with 200 stages and a codebook of 500 attributes.** The map opens, pans and saves without a pause of more than 200 ms for each action on the development machine. (Task 5.2)
+
+## How the work is run
+
+- Four lanes, each a separate worktree with its own branch, so that commit hooks and type checks of one lane never see the unfinished files of another. A finished task is merged into `claude/fresco-protocol-editing-d21320` before a task that needs it starts.
+- Each task follows the same steps. An agent marks each step here when it is done:
+  - [ ] Write the tests named for the task, and run them. They must fail for the expected reason.
+  - [ ] Implement the interfaces.
+  - [ ] Run the tests of the task. They must pass. Break the behaviour once for each negative assertion and see the test fail.
+  - [ ] Commit with a conventional commit message without attribution.
+- A reviewer who did not write the code reads each lane before its merge.
+- Tests: the named files first, then one run for the package. Whole suites and end-to-end runs belong to phase 6.
+- `package.json`, the lockfile, `src/locales/*.json`, `knip.json` and `.changeset` have one owner per phase, named in the task.
+
+## Tasks
+
+### Phase 1. Foundations (four lanes at the same time)
+
+| Task                                                                                 | Part                                                                    | Lane      | Needs      |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | --------- | ---------- |
+| 1.1 Core operations and derived functions                                            | SP F1                                                                   | shared    |            |
+| 1.2 Host interface and memory host                                                   | SP F2                                                                   | shared    | 1.1        |
+| 1.3 Architect's host                                                                 | SP F3                                                                   | shared    | 1.2        |
+| 1.4 Package set-up, display parts, `move-messages.mjs`                               | SP F4 (first, before 1.2, owns `package.json` of both builder packages) | shared    | 1.1        |
+| 1.5 Editing contract, planning functions, `fixedHostSession`, handler split          | SP F5, PE 1, DS "Needs from other parts"                                | shared    | 1.4        |
+| 1.6 Release defects A, B and C                                                       | PR 1 to 3                                                               | release   |            |
+| 1.7 Private packages as source members, closure, lockfile guards, Dockerfile, CI job | PR 4 to 8                                                               | release   | 1.6        |
+| 1.8 Canvas in `fresco-ui`                                                            | SC 1.1                                                                  | interface |            |
+| 1.9 Context menu and dragging                                                        | SC 1.2                                                                  | interface |            |
+| 1.10 `StageBadge`, `PageHeader`, `RouteFocus`, `sync-exports`                        | SC 1.3                                                                  | interface | 1.8, 1.9   |
+| 1.11 Leave guard and proof of history handling                                       | SC 0.3 (last two points) and SC 2.2                                     | interface |            |
+| 1.12 Schema, migration, database test project                                        | DS 1                                                                    | data      |            |
+| 1.13 Lineage and live version                                                        | DS 2                                                                    | data      | 1.12       |
+| 1.14 Storage reads and unreferenced files                                            | DS 3                                                                    | data      | 1.12       |
+| 1.15 Version document                                                                | DS 4                                                                    | data      | 1.13, 1.14 |
+
+If the proof in 1.11 fails, use the fallback in SC section 16, point 1, and record it here.
+
+### Phase 2. Server (lane data), while phase 3 runs
+
+| Task                                            | Part              | Needs     |
+| ----------------------------------------------- | ----------------- | --------- |
+| 2.1 Draft store, events, undo                   | DS 5              | 1.5, 1.15 |
+| 2.2 Lease                                       | DS 6              | 2.1       |
+| 2.3 Open, create, migrate, discard, copy        | DS 7              | 2.2       |
+| 2.4 Import                                      | DS 9              | 2.3       |
+| 2.5 Deletion and reset                          | DS 10             | 2.3       |
+| 2.6 Interviews, links, queries, data API        | DS 11 and 12      | 1.13      |
+| 2.7 Export                                      | DS 13             | 1.13      |
+| 2.8 Publication and live version                | DS 8              | 2.3       |
+| 2.9 Finite watch, route handler for both groups | PE 3 and 4        | 2.1, 2.2  |
+| 2.10 Activity kinds                             | DS 14, first part | 2.8       |
+
+### Phase 3. Fresco client foundation (lane interface)
+
+| Task                                                                               | Part                 | Needs      |
+| ---------------------------------------------------------------------------------- | -------------------- | ---------- |
+| 3.1 View models, paths, fake client; dependencies, styles, separate catalog source | SC 0.1 and 0.2, PE 2 | 1.5, 1.7   |
+| 3.2 Remote adapter, tab id, `client.ts`, Fresco's host                             | PE 5                 | 3.1, 2.9   |
+| 3.3 Top bar and layout                                                             | SC 2.1               | 1.10, 1.11 |
+| 3.4 Protocol workspace, menu, toolbars, status parts                               | SC 2.3, PE 6         | 3.1, 3.3   |
+
+### Phase 4. Screens leave Architect (up to four lanes)
+
+A1 to A12, then B1 and B2 (SP section 7), as tasks 4.1 to 4.14 in that order. All need 1.5. Suggested division:
+
+- lane one: A3, A4, A12
+- lane two: A1, A2, B1
+- lane three: A6, A7, A8, A9, A10
+- lane four: A11, B2, A5
+
+Then **4.15 Messages** (SP I1) and **4.16 Clean-up and proof that Architect is unchanged** (SP I2 and I3).
+
+### Phase 5. Fresco screens (up to four lanes)
+
+| Task                                                                        | Part       | Needs                 |
+| --------------------------------------------------------------------------- | ---------- | --------------------- |
+| 5.1 Pure functions of the map                                               | SC 3.1     | 1.5                   |
+| 5.2 Map                                                                     | SC 3.2     | 1.8 to 1.10, 3.4, 5.1 |
+| 5.3 Stage editor, chooser, codebook, resources, details, languages, summary | SC group 4 | phase 4               |
+| 5.4 Versions and publishing                                                 | SC group 5 | 3.4, 2.8              |
+| 5.5 Two people and issues                                                   | SC group 6 | 3.4, 2.2, 4.13        |
+| 5.6 Preview                                                                 | SC group 7 | 4.9                   |
+| 5.7 Protocol list, creation, import, first run, setup                       | SC 8.1     | 2.4, 2.5, 4.10, 4.12  |
+| 5.8 Schema upgrade                                                          | SC 8.2     | 2.3, 4.12             |
+| 5.9 Dashboard, activity, interviews, participants, settings                 | SC 8.3     | 2.6, 2.7, 2.10        |
+
+Faults of the approved mockup that must not be repeated: focus returns to the card when its menu closes with Escape; Preview, its settings and Dismiss work; on phones Issues and Preview settings open although the menu is a closed drawer; long option labels and protocol names wrap.
+
+### Phase 6. Integration
+
+| Task                                                                                                               | Part                        |
+| ------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| 6.1 End-to-end suite of Fresco                                                                                     | SC 9.1                      |
+| 6.2 Release test                                                                                                   | DS section 5 and 14, SC 9.2 |
+| 6.3 Dependency updates, minor and patch only, in one commit                                                        |                             |
+| 6.4 Documentation in English, `CLAUDE.md` files, changesets by lane                                                | SC 9.2, PR 7                |
+| 6.5 Image build and release test in Docker; Netlify deploy preview with its peak memory                            | PR 9, PE 7                  |
+| 6.6 Whole-branch review, accessibility in a real screen reader where possible, comparison with the approved mockup |                             |
+| 6.7 Pull request on top of pull request 2801                                                                       |                             |
+
+## Coverage of the design
+
+| Section of the design          | Tasks                             |
+| ------------------------------ | --------------------------------- |
+| Data model, deleting           | 1.12 to 1.15, 2.5                 |
+| Protocols that have interviews | 2.6, 2.8, 5.4                     |
+| Earlier schema versions        | 2.3, 5.8                          |
+| Two people                     | 2.2, 2.9, 5.5                     |
+| Undo                           | 2.1, 3.4, 4.7                     |
+| Publishing                     | 2.8, 5.4                          |
+| Import, download               | 2.4, 4.12, 5.7                    |
+| Export, links, data API        | 2.6, 2.7, 5.9                     |
+| First run                      | 5.7                               |
+| Editor structure, stages       | 1.8 to 1.10, 3.3, 3.4, 5.1 to 5.3 |
+| Shared packages                | 1.1 to 1.5, phase 4               |
+| Transport and files            | 1.14, 2.9, 3.2                    |
+| Release path                   | 1.6, 1.7, 6.5                     |
