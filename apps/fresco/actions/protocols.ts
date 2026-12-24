@@ -10,7 +10,7 @@ import { safeUpdateTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import { displayNameOf, groupByLineage } from '~/lib/protocol/lineage';
-import { lockProtocolHash } from '~/lib/protocol/lineageLock';
+import { lockLineages, lockProtocolHash } from '~/lib/protocol/lineageLock';
 import { StoredManifestSchema } from '~/lib/protocol/storedManifest';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import {
@@ -86,8 +86,8 @@ export async function getNewAssetIds(assetIds: string[]) {
 }
 
 /**
- * Deletes every version of the protocols, and the resources that no other
- * version and no draft uses. Their files are released in the same transaction
+ * Deletes every version and the draft of the protocols, and the resources that
+ * no other version and no other draft uses. Their files are released in the same transaction
  * and deleted by a sweep, so a file that storage cannot delete now is tried
  * again later.
  */
@@ -98,6 +98,7 @@ export async function deleteProtocols(lineageIds: string[]) {
     const { protocolsToBeDeleted, deletedProtocols } =
       await prisma.$transaction(
         async (tx) => {
+          await lockLineages(tx, lineageIds);
           const selected = await tx.protocol.findMany({
             // The id of a later version selects nothing: one version is never
             // deleted without the others.
@@ -117,6 +118,9 @@ export async function deleteProtocols(lineageIds: string[]) {
               ownName: true,
               originalFileKey: true,
             },
+          });
+          await tx.protocolDraft.deleteMany({
+            where: { lineageId: { in: lineageIds } },
           });
           const deleted = await tx.protocol.deleteMany({
             where: { id: { in: selected.map(({ id }) => id) } },

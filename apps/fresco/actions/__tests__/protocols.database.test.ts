@@ -15,7 +15,7 @@ import {
 import { addEvents } from '~/lib/activityFeed';
 import { prisma } from '~/lib/db';
 import { type Prisma } from '~/lib/db/generated/client';
-import { lockProtocolHash } from '~/lib/protocol/lineageLock';
+import { lockProtocolHash, withLineageLock } from '~/lib/protocol/lineageLock';
 import {
   recordUpload,
   sweepAfterResponse,
@@ -83,6 +83,7 @@ beforeEach(async () => {
   await prisma.protocol.deleteMany();
   await prisma.asset.deleteMany();
   await prisma.unreferencedFile.deleteMany();
+  await prisma.user.deleteMany();
 });
 
 describe('importing a protocol', () => {
@@ -285,6 +286,86 @@ describe('deleting protocols', () => {
     expect(vi.mocked(addEvents).mock.calls).toMatchObject([
       [[{ localization: { values: { protocol: 'Published name' } } }]],
     ]);
+  });
+
+  it('deletes the draft of the protocol, and no other draft', async () => {
+    await storeAsset('own-draft');
+    await storeAsset('other-draft');
+    const { id } = await storeProtocol('deleted', []);
+    const editor = await prisma.user.create({
+      data: { id: 'editor', username: 'editor' },
+    });
+    for (const [lineageId, key] of [
+      [id, 'own-draft'],
+      ['other', 'other-draft'],
+    ] as const) {
+      await prisma.protocolDraft.create({
+        data: {
+          lineageId,
+          sections: {},
+          assets: { connect: { key } },
+          events: {
+            create: {
+              sequence: 1,
+              operation: 'open',
+              requestId: 'request',
+              changes: [],
+              result: {},
+              authorName: editor.username,
+            },
+          },
+          lease: {
+            create: {
+              userId: editor.id,
+              username: editor.username,
+              tabId: 'tab',
+              expiresAt: new Date(),
+              lastActivityAt: new Date(),
+            },
+          },
+        },
+      });
+    }
+
+    expect(await deleteProtocols([id])).toMatchObject({ error: null });
+
+    const kept = [{ lineageId: 'other' }];
+    expect(await prisma.protocolDraft.findMany()).toMatchObject(kept);
+    expect(await prisma.protocolDraftEvent.findMany()).toMatchObject(kept);
+    expect(await prisma.protocolEditLease.findMany()).toMatchObject(kept);
+    expect(await prisma.asset.findMany()).toMatchObject([
+      { key: 'other-draft' },
+    ]);
+    expect(await releasedKeys()).toEqual(['deleted.netcanvas', 'own-draft']);
+  });
+
+  it('waits for a version that is being published, and deletes it too', async () => {
+    const root = await storeProtocol('first', []);
+    let deletion: ReturnType<typeof deleteProtocols> | undefined;
+
+    await withLineageLock(root.id, async (tx) => {
+      deletion = deleteProtocols([root.id]);
+      // Long enough for a deletion that does not wait to finish.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await tx.protocol.create({
+        data: {
+          hash: 'second',
+          name: 'second',
+          schemaVersion: 9,
+          lastModified: new Date(),
+          stages: [],
+          codebook: {},
+          lineageId: root.id,
+          versionNumber: 2,
+        },
+      });
+    });
+
+    expect(await deletion).toEqual({
+      error: null,
+      deletedProtocols: { count: 2 },
+    });
+    expect(await prisma.protocol.count()).toBe(0);
   });
 
   it('does not delete one version of a protocol by its own id', async () => {

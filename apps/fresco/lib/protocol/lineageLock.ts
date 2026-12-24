@@ -1,6 +1,20 @@
 import { prisma, type TransactionClient } from '~/lib/db';
 
 /**
+ * Makes other transactions of these lineages wait for this one. The locks are
+ * taken in one order, so two transactions with several lineages cannot each
+ * wait for the other.
+ */
+export async function lockLineages(
+  tx: TransactionClient,
+  lineageIds: string[],
+): Promise<void> {
+  for (const lineageId of [...new Set(lineageIds)].toSorted()) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`fresco:lineage:${lineageId}`}, 0))`;
+  }
+}
+
+/**
  * Runs `run` in a transaction that no other transaction of the same lineage
  * overlaps. The lock ends with the transaction, so it also works through a
  * connection pooler, which may give each transaction another connection.
@@ -11,7 +25,7 @@ export function withLineageLock<T>(
 ): Promise<T> {
   return prisma.$transaction(
     async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`fresco:lineage:${lineageId}`}, 0))`;
+      await lockLineages(tx, [lineageId]);
       return run(tx);
     },
     { maxWait: 10_000, timeout: 20_000 },
