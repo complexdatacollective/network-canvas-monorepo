@@ -253,6 +253,15 @@ describe('a fix', () => {
     expect(session.getSnapshot().findings[0]?.status).toBe('undecided');
   });
 
+  it('is offered again when the host’s Undo takes it back at once', async () => {
+    const { host, session } = await reviewed();
+    await session.decide(problemIn(session), 'fix');
+    // The check that follows the fix is ending when the protocol changes.
+    void host.history.undo();
+    await fixIsChecked(session);
+    expect(session.getSnapshot().findings[0]?.canFix).toBe(true);
+  });
+
   it('is planned again over a protocol that changed before it was saved, and keeps that change', async () => {
     const { host, session } = await reviewed();
     const { edit } = host;

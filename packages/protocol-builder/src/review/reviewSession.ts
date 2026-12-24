@@ -878,17 +878,19 @@ export function createReviewSession(
       return;
     }
     checking = (async () => {
-      do {
-        checkAgain = false;
-        // oxlint-disable-next-line no-await-in-loop -- passes run one after another by design
-        await runChecks();
-      } while (checkAgain);
+      try {
+        do {
+          checkAgain = false;
+          // oxlint-disable-next-line no-await-in-loop -- passes run one after another by design
+          await runChecks();
+        } while (checkAgain);
+      } finally {
+        // In the same step that ends the loop: a call between the two would
+        // ask for another pass that nobody runs.
+        checking = null;
+      }
     })();
-    try {
-      await checking;
-    } finally {
-      checking = null;
-    }
+    await checking;
   };
 
   /**
