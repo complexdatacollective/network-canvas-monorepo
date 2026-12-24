@@ -35,7 +35,7 @@ import { TextAttributes } from '../pageobjects/text-attributes.js';
  * Attributes in the text that participants read, authored in Architect:
  * the menu that inserts an attribute, what a text may refer to, what the
  * editor refuses, and what the protocol stores. Stored text is an ICU
- * message that names each value directly (`ego_<attribute id>`, `now`).
+ * message that names each value directly (`ego_<attribute id>`).
  */
 const PAGE_TEXT = 'Create or edit content';
 
@@ -46,7 +46,7 @@ const FIRST_NAME = egoName(EGO_FIRST_NAME_ID);
 
 /** What the stage editor and the translation table say about `{ghost}`. */
 const GHOST_PROBLEM =
-  /This wording cannot use "ghost": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition, an interview attribute or today’s date\./;
+  /This wording cannot use "ghost": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition or an interview attribute\./;
 
 type Stage = CurrentProtocol['stages'][number];
 
@@ -113,9 +113,18 @@ test.describe('the Attribute menu', () => {
     );
     await expectNames(
       attributes.menuGroup('Interview, Functions').getByRole('option'),
-      ['Number of nodes (node type)', 'Today’s date'],
+      [
+        'Number of nodes (node type)',
+        'Add (value, value)',
+        'Subtract (subtract from, value to subtract)',
+        'Multiply (value, value)',
+        'Divide (value to divide, divide by)',
+        'Average (value, value)',
+        'Years since (date)',
+        'Today’s date',
+      ],
     );
-    await expect(attributes.menuOptions()).toHaveCount(11);
+    await expect(attributes.menuOptions()).toHaveCount(17);
     await expect(
       attributes.menu().getByRole('option', { name: /nickname/ }),
     ).toHaveCount(0);
@@ -141,8 +150,17 @@ test.describe('the Attribute menu', () => {
       JSON.stringify(saved).includes(FIRST_NAME),
     );
     const content = contentIn(stage, 'en');
+    // Today's date is a function, which the stage defines beside its text.
+    const [today, ...others] = Object.entries(stage.functions ?? {});
+    expect(others).toEqual([]);
+    if (today === undefined) throw new Error('the stage has no function');
+    const [todayId, definition] = today;
+    expect(definition).toEqual({ function: 'today' });
+    const todayName = dynamicValueNameFor({ kind: 'function', id: todayId });
     // A value with no answer shows nothing: the text chooses nothing itself.
-    expect(content).toBe(`Welcome to the study on {now} for {${FIRST_NAME}}`);
+    expect(content).toBe(
+      `Welcome to the study on {${todayName}} for {${FIRST_NAME}}`,
+    );
     expect(switchesIn(content)).toEqual([]);
   });
 
