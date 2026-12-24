@@ -159,7 +159,7 @@ const calculated = (
   if (known.length < numbers.length) return MISSING;
   const result = calculate(known);
   return Number.isFinite(result)
-    ? present(Number(result.toPrecision(15)) + 0)
+    ? present(Number(result.toPrecision(15)))
     : MISSING;
 };
 

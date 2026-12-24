@@ -36,6 +36,7 @@ import {
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
 const KNOWS = testTypeId('knows');
+const OTHER_TIE = testTypeId('other tie');
 
 const NAME = testVariableId('name');
 const NICKNAME = testVariableId('nickname');
@@ -399,6 +400,39 @@ describe('what a dynamic attribute can read', () => {
     ).toBeUndefined();
   });
 
+  it('is the edges of its node', () => {
+    const IS_TIED = testId('condition is tied');
+    const codebook = codebookWith(
+      { [RESULT]: { name: 'x', type: 'boolean', conditionId: IS_TIED } },
+      {
+        conditions: {
+          [IS_TIED]: {
+            about: 'node',
+            rules: [
+              {
+                type: 'edge',
+                id: testId('rule tied'),
+                options: { type: KNOWS, operator: 'EXISTS' },
+              },
+            ],
+          },
+        },
+      },
+    );
+    const connectivity = buildConnectivityIndex(NODES, [
+      { _uid: 'e', type: KNOWS, from: 'b', to: 'c', attributes: {} },
+    ]);
+    const tied = (node: string) =>
+      valueOf(
+        readDynamicValue(
+          { kind: 'dynamicAttribute', role: 'node', id: RESULT },
+          onScreen(codebook, {}, { connectivity, entityIds: { node } }),
+        ),
+      );
+    expect(tied('b')).toBe(true);
+    expect(tied('a')).toBe(false);
+  });
+
   it('is its node’s number, whether the host or the network gives it', () => {
     const NUMBER = testId('function number');
     const codebook = codebookWith(
@@ -440,6 +474,7 @@ describe('rules about dynamic attributes', () => {
   const NAMED_ADULT = testId('condition is an adult');
   const LONG = testId('dynamic long');
   const IS_LONG = testId('condition is long');
+  const YEARS = testId('dynamic years');
   const EGO_ADULT = testId('dynamic ego adult');
   const EGO_NAMED = testId('condition ego has a name');
   const SIZE = testId('dynamic size');
@@ -494,6 +529,11 @@ describe('rules about dynamic attributes', () => {
         },
         dynamicAttributes: {
           [LONG]: { name: 'long', type: 'boolean', conditionId: IS_LONG },
+          [YEARS]: {
+            name: 'years',
+            type: 'number',
+            value: named(attributeName(SINCE, 'edge')),
+          },
         },
       },
     },
@@ -576,7 +616,7 @@ describe('rules about dynamic attributes', () => {
     expect(conditionHolds(isLong('edge'), onEdge(11))).toBe(true);
     expect(conditionHolds(isLong('edge'), onEdge(10))).toBe(false);
 
-    const joinedBy = (...since: number[]) =>
+    const joinedByType = (type: string, ...since: number[]) =>
       onScreen(
         codebook,
         {},
@@ -585,7 +625,7 @@ describe('rules about dynamic attributes', () => {
             NODES,
             since.map((years, index) => ({
               _uid: `e${index}`,
-              type: KNOWS,
+              type,
               from: 'a',
               to: 'b',
               attributes: { [SINCE]: years },
@@ -596,9 +636,32 @@ describe('rules about dynamic attributes', () => {
           readAttribute: () => ({ kind: 'value', value: 1 }),
         },
       );
+    const joinedBy = (...since: number[]) => joinedByType(KNOWS, ...since);
     expect(conditionHolds(isLong('node'), joinedBy(3, 20))).toBe(true);
     expect(conditionHolds(isLong('node'), joinedBy(3, 4))).toBe(false);
     expect(conditionHolds(isLong('node'), joinedBy())).toBe(false);
+
+    const years = (operator: FilterOperator, value?: number): Condition => ({
+      about: 'node',
+      rules: [
+        {
+          type: 'edge',
+          id: testId(`rule years ${operator}`),
+          options: {
+            type: KNOWS,
+            attribute: asEntityAttributeReference(YEARS),
+            operator,
+            ...(value !== undefined && { value }),
+          },
+        },
+      ],
+    });
+    expect(conditionHolds(years('EXACTLY', 20), joinedBy(3, 20))).toBe(true);
+    expect(conditionHolds(years('EXACTLY', 1), joinedBy(3, 20))).toBe(false);
+    // An edge of another type has no such attribute, and is not asked.
+    expect(
+      conditionHolds(years('NOT_EXISTS'), joinedByType(OTHER_TIE, 3)),
+    ).toBe(false);
   });
 
   it('compares that of the interview', () => {
@@ -798,6 +861,17 @@ describe('working out a value once', () => {
     const numberOf = (node: string) =>
       read(RESULT, onScreen(numbered, none, { values, entityIds: { node } }));
     expect([numberOf('a'), numberOf('b')]).toEqual([1, 2]);
+    // Two nodes that are not in the network yet.
+    const givenNumber = (number: number) =>
+      read(
+        RESULT,
+        onScreen(numbered, none, {
+          values,
+          entityIds: {},
+          nodeNumbers: { node: number },
+        }),
+      );
+    expect([givenNumber(7), givenNumber(8)]).toEqual([7, 8]);
   });
 
   it('does not keep an encrypted answer, which may be decrypted later', () => {
@@ -847,6 +921,19 @@ describe('a dynamic attribute over an encrypted answer', () => {
         formattersIn(),
       ),
     ).toEqual([expect.objectContaining({ text: 'Encrypted' })]);
+  });
+
+  it('gives nothing but text a value', () => {
+    const number = codebookWith({
+      [RESULT]: {
+        name: 'x',
+        type: 'number',
+        value: named(attributeName(SECRET, 'node')),
+      },
+    });
+    expect(
+      readDynamicValue(path, onScreen(number, { [SECRET]: [1, 2, 3] })).missing,
+    ).toBe(true);
   });
 
   it('is read as it is stored where the answer was written in the clear', () => {

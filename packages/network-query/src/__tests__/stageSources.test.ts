@@ -8,8 +8,17 @@ import {
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 
-import { stageNetworkReads } from '../stageSources.ts';
-import { testId, testTypeId } from './textFixtures.ts';
+import { readDynamicValue } from '../logicInputs.ts';
+import { createNetworkIndex } from '../networkIndex.ts';
+import { stageLogicSources, stageNetworkReads } from '../stageSources.ts';
+import { createValueCache } from '../valueCache.ts';
+import {
+  attributeName,
+  functionName,
+  testId,
+  testTypeId,
+  testVariableId,
+} from './textFixtures.ts';
 
 const PERSON = testTypeId('person');
 const REGARDING = testId('dynamic regarding');
@@ -109,6 +118,30 @@ describe('stageNetworkReads', () => {
     });
   });
 
+  it('does not read the edges of a node for a rule about the edge that a form describes', () => {
+    const FRIEND = testTypeId('friend');
+    expect(
+      stageNetworkReads(
+        {
+          ...STAGE,
+          conditions: {
+            [HAS_FRIEND]: {
+              about: 'edge',
+              rules: [
+                {
+                  type: 'edge',
+                  id: testId('rule'),
+                  options: { type: FRIEND, operator: 'EXISTS' },
+                },
+              ],
+            },
+          },
+        },
+        undefined,
+      ).edges,
+    ).toBe(false);
+  });
+
   it('reads what the stage’s own functions read', () => {
     expect(
       stageNetworkReads(
@@ -121,5 +154,69 @@ describe('stageNetworkReads', () => {
         personWith({}),
       ).nodes,
     ).toBe(true);
+  });
+});
+
+describe('stageLogicSources', () => {
+  it('gives what the dynamic attributes of the participant and of the interview read', () => {
+    const AGE = testId('dynamic age');
+    const YEARS = testId('function years');
+    const BORN = testVariableId('born');
+    const codebook: ValuesCodebook = {
+      ego: {
+        variables: { [BORN]: { name: 'born', type: 'datetime' } },
+        functions: {
+          [YEARS]: {
+            function: 'yearsSince',
+            date: { value: attributeName(BORN, 'ego') },
+          },
+        },
+        dynamicAttributes: {
+          [AGE]: {
+            name: 'age',
+            type: 'number',
+            value: { value: functionName(YEARS) },
+          },
+        },
+      },
+      interview: {
+        functions: {
+          [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+        },
+        dynamicAttributes: {
+          [REGARDING]: {
+            name: 'size',
+            type: 'number',
+            value: { value: functionName(COUNT) },
+          },
+        },
+      },
+    };
+    const values = createValueCache();
+    const sources = stageLogicSources(STAGE, {
+      codebook,
+      egoAttributes: { [BORN]: '1990-12-25' },
+      intrinsics: {},
+      network: createNetworkIndex([
+        { _uid: 'a', type: PERSON, attributes: {} },
+      ]),
+      connectivity: undefined,
+      today: '2026-12-24',
+      values,
+    });
+    expect(
+      readDynamicValue(
+        { kind: 'dynamicAttribute', role: 'ego', id: AGE },
+        sources,
+      ),
+    ).toMatchObject({ value: 35 });
+    expect(
+      readDynamicValue(
+        { kind: 'interviewDynamicAttribute', id: REGARDING },
+        sources,
+      ),
+    ).toMatchObject({ value: 1 });
+    // The value is kept in the cache that the caller gives.
+    expect(values.interview.get(REGARDING)).toMatchObject({ value: 1 });
   });
 });
