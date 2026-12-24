@@ -51,7 +51,8 @@ const SectionHeader = ({
   const controlId = sectionControlId(section.key);
   // Mixed with the surface, because the rows pass under the name line.
   const highlight =
-    highlighted && 'bg-[color-mix(in_oklab,var(--warning)_35%,var(--surface))]';
+    highlighted &&
+    'bg-[color-mix(in_oklab,var(--selected)_35%,var(--surface))]';
 
   // How tall the name line is, for the rows that are scrolled clear of it.
   const nameLine = useRef<HTMLTableCellElement>(null);

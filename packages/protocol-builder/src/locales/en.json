@@ -2147,6 +2147,26 @@
     "defaultMessage": "Who is the participant",
     "description": "Name of a contextual attribute with several cases: which of the family members in a piece of wording is the participant. Wording can be different in each case."
   },
+  "protocolBuilder.createLayoutDialog.nameHint": {
+    "defaultMessage": "The columns for node positions in exported data are named after the layout.",
+    "description": "Hint under the field for the name of a new layout, in the dialog that adds a layout to the codebook. The export is the file that a researcher analyzes after the interviews."
+  },
+  "protocolBuilder.createLayoutDialog.nameLabel": {
+    "defaultMessage": "Layout name",
+    "description": "Label of the field for the name of a new layout, in the dialog that adds a layout to the codebook. A layout is a named set of positions that participants place nodes in on a canvas."
+  },
+  "protocolBuilder.createLayoutDialog.nameRefused": {
+    "defaultMessage": "A layout cannot be named “{name}”: {reason}.",
+    "description": "Problem shown under the field for the name of a new layout. name is what the researcher typed and is not translated. reason is a translated clause, such as “the codebook already has a layout called that”."
+  },
+  "protocolBuilder.createLayoutDialog.nameRequired": {
+    "defaultMessage": "Enter a name for the layout.",
+    "description": "Problem shown under the field for the name of a new layout when it was saved empty."
+  },
+  "protocolBuilder.createLayoutDialog.title": {
+    "defaultMessage": "Create layout",
+    "description": "Title of the dialog in which the researcher adds a layout to the codebook, and the label of the button that saves it. A layout is a named set of positions that participants place nodes in on a canvas. Create is a verb."
+  },
   "protocolBuilder.customShapes.ignoredContent": {
     "defaultMessage": "Some content in this image cannot be used in a node shape and will not be drawn: {removed}.",
     "description": "Notice shown under a custom node shape made from an SVG image already stored in the protocol. The image is kept as it is, but the listed content is skipped when a node is drawn. removed is a list of the kinds of content, such as \"scripts, embedded images and filters\"."

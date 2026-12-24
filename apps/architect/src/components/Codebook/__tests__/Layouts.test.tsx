@@ -1,15 +1,21 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { testId } from '@codaco/protocol-builder/testing/testId';
-import { asEntityAttributeReference } from '@codaco/protocol-validation';
+import {
+  asEntityAttributeReference,
+  validateProtocol,
+} from '@codaco/protocol-validation';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
+import { timelineActions } from '~/ducks/middleware/timeline';
 import { deleteLayoutAsync } from '~/ducks/modules/protocol/codebook';
 import { getProtocol } from '~/selectors/protocol';
 
@@ -196,13 +202,20 @@ describe('the layouts on the Codebook page', () => {
     });
   });
 
-  it('has no section when the protocol has no layouts', () => {
+  it('has its section when the protocol has no layouts, unless a filter is on', () => {
     const protocol = structuredClone(FIXTURE);
     protocol.codebook.layouts = {};
     renderCodebook({ protocol });
 
+    const section = within(sectionNamed('Layouts'));
+    expect(section.getByText('No layouts yet.')).toBeInTheDocument();
+    expect(section.getByRole('button', { name: 'Add layout' })).toBeEnabled();
+    expect(
+      sidebar().getByRole('button', { name: /^Layouts\s*0\s*layouts$/ }),
+    ).toBeInTheDocument();
+
+    showUnusedOnly();
     expect(querySection('Layouts')).not.toBeInTheDocument();
-    expect(sidebar().queryByRole('button', { name: /^Layouts/ })).toBeNull();
   });
 
   it('is one section at the end, with a row for each layout', () => {
@@ -228,7 +241,7 @@ describe('the layouts on the Codebook page', () => {
     expect(closeness).toHaveTextContent('3 stages');
     // What a heading of a type has, and the layouts say for themselves.
     expect(
-      section.queryByRole('button', { name: /^(Edit|Add|Delete|used)/ }),
+      section.queryByRole('button', { name: /^(Edit|Delete|used)/ }),
     ).not.toBeInTheDocument();
 
     fireEvent.click(section.getByRole('button', { name: 'Layouts' }));
@@ -330,5 +343,85 @@ describe('the layouts on the Codebook page', () => {
     ]) {
       expect(queryRow(name)).not.toBeInTheDocument();
     }
+  });
+
+  describe('adding one', () => {
+    const add = async (name: string) => {
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Add layout' }));
+      const dialog = within(
+        await screen.findByRole('dialog', { name: 'Create layout' }),
+      );
+      const field = dialog.getByRole('textbox', { name: /^Layout name/ });
+      const save = async (value: string) => {
+        await user.clear(field);
+        if (value !== '') await user.type(field, value);
+        await user.click(dialog.getByRole('button', { name: 'Create layout' }));
+      };
+      await save(name);
+      return { dialog, save };
+    };
+
+    it('has the rules that a stage has for the name of a layout', async () => {
+      const { store } = renderCodebook({ protocol: FIXTURE });
+      const before = getProtocol(store.getState())?.codebook.layouts;
+
+      const { dialog, save } = await add('');
+      expect(
+        dialog.getByText('Enter a name for the layout.'),
+      ).toBeInTheDocument();
+      await save('closenessLayout');
+      expect(
+        dialog.getByText(/already has a layout called that/),
+      ).toBeInTheDocument();
+      await save('contactFreq');
+      expect(
+        dialog.getByText(/“person” already has an attribute called that/),
+      ).toBeInTheDocument();
+      expect(getProtocol(store.getState())?.codebook.layouts).toBe(before);
+    });
+
+    it('moves to its row, past a search, and Undo and Redo take it away and bring it back', async () => {
+      const { store } = renderCodebook({ protocol: FIXTURE });
+      search('closeness');
+
+      await add('seating');
+
+      const added = await screen.findByRole('button', {
+        name: 'View layout seating',
+      });
+      await waitFor(() => expect(added).toHaveFocus());
+      expect(row('seating')).toHaveTextContent('Not used');
+
+      const stored = () => getProtocol(store.getState())?.codebook.layouts;
+      const [id] =
+        Object.entries(stored() ?? {}).find(
+          ([, { name }]) => name === 'seating',
+        ) ?? [];
+      if (id === undefined) throw new Error('The layout was not stored.');
+      // Nothing uses it, which the schema allows.
+      const result = await validateProtocol(getProtocol(store.getState()));
+      expect(result.success).toBe(true);
+
+      act(() => void store.dispatch(timelineActions.undo()));
+      expect(stored()).not.toHaveProperty(id);
+      expect(queryRow('seating')).not.toBeInTheDocument();
+      act(() => void store.dispatch(timelineActions.redo()));
+      expect(stored()).toHaveProperty(id, { name: 'seating' });
+    });
+
+    it('needs no node types', async () => {
+      const protocol = structuredClone(FIXTURE);
+      protocol.stages = protocol.stages.filter(
+        ({ type }) => type === 'Information',
+      );
+      protocol.codebook = {};
+      const { store } = renderCodebook({ protocol });
+
+      await add('seating');
+
+      await waitFor(() => expect(row('seating')).toBeInTheDocument());
+      expect(getProtocol(store.getState())?.codebook.node).toBeUndefined();
+    });
   });
 });

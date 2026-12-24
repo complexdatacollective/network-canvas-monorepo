@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 
 import {
@@ -8,7 +8,7 @@ import {
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
-import { TableBody } from '@codaco/fresco-ui/Table';
+import { TableBody, TableCell, TableRow } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import { describeUsage, Nothing, RowDetails, RowFrame } from './AttributeRows';
@@ -36,6 +36,18 @@ const messages = defineMessages({
     defaultMessage: '{count, plural, one {# layout} other {# layouts}}',
     description:
       'How many layouts the protocol has, after the name of the section “Layouts” on the Codebook page of Architect. A layout is a named set of node positions. Read by the researcher who designs the protocol.',
+  },
+  add: {
+    id: 'architect.codebook.layouts.add',
+    defaultMessage: 'Add layout',
+    description:
+      'Button in the heading of the section “Layouts” on the Codebook page of Architect that opens a window for adding a layout. A layout is a named set of node positions. Add is a verb. Read by the researcher who designs the protocol.',
+  },
+  none: {
+    id: 'architect.codebook.layouts.none',
+    defaultMessage: 'No layouts yet.',
+    description:
+      'Shown in place of the rows of the section “Layouts” on the Codebook page of Architect when the protocol has no layouts. A layout is a named set of node positions. Read by the researcher who designs the protocol.',
   },
   appliedTo: {
     id: 'architect.codebook.section.appliedTo',
@@ -82,6 +94,7 @@ type LayoutsSectionRowsProps = SectionRowsProps &
     openLayoutId: string | undefined;
     onToggleLayout: (id: string) => void;
     onDeleteLayout: (layout: LayoutWithUsage) => void;
+    onAddLayout: () => void;
     onGoToSection: (sectionKey: string) => void;
   }>;
 
@@ -97,6 +110,7 @@ const LayoutsSectionRows = ({
   openLayoutId,
   onToggleLayout,
   onDeleteLayout,
+  onAddLayout,
   onGoToSection,
 }: LayoutsSectionRowsProps) => {
   const intl = useAppIntl();
@@ -115,7 +129,30 @@ const LayoutsSectionRows = ({
         summary={[
           intl.formatMessage(messages.count, { count: section.layouts.length }),
         ]}
+        actions={
+          <Button
+            variant="text"
+            size="sm"
+            icon={<Plus aria-hidden />}
+            disabled={readOnly}
+            onClick={onAddLayout}
+          >
+            {intl.formatMessage(messages.add)}
+          </Button>
+        }
       />
+      {expanded && section.layouts.length === 0 && (
+        <TableRow className="h-auto transition-none hover:bg-transparent!">
+          <TableCell
+            colSpan={columns.length}
+            className="w-auto px-4 py-4 text-sm whitespace-normal"
+          >
+            <Paragraph emphasis="muted" margin="none">
+              {intl.formatMessage(messages.none)}
+            </Paragraph>
+          </TableCell>
+        </TableRow>
+      )}
       {expanded &&
         section.layouts.map((layout) => (
           <LayoutRow
@@ -128,6 +165,7 @@ const LayoutsSectionRows = ({
             onDelete={() => onDeleteLayout(layout)}
             onGoToSection={onGoToSection}
             readOnly={readOnly}
+            highlighted={highlighted === rowControlId(section.key, layout.id)}
           />
         ))}
     </TableBody>
@@ -147,6 +185,7 @@ const LayoutRow = ({
   onDelete,
   onGoToSection,
   readOnly,
+  highlighted,
 }: Readonly<{
   controlId: string;
   layout: LayoutWithUsage;
@@ -156,6 +195,7 @@ const LayoutRow = ({
   onDelete: () => void;
   onGoToSection: (sectionKey: string) => void;
   readOnly: boolean;
+  highlighted: boolean;
 }>) => {
   const intl = useAppIntl();
   const detailsId = useId();
@@ -182,7 +222,7 @@ const LayoutRow = ({
         onOpen={onToggle}
         expanded={expanded}
         controls={detailsId}
-        highlighted={false}
+        highlighted={highlighted}
         cells={{
           validation: <Nothing words="No validation" />,
           usedIn: describeUsage(

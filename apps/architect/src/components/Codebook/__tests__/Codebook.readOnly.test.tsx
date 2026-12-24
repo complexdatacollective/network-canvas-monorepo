@@ -105,6 +105,7 @@ it('offers every control while the protocol can be edited', () => {
     'Edit dynamic attributes of Ego',
     'Edit type person',
     'Add attribute',
+    'Add layout',
     'Delete type Unused',
   ]) {
     const buttons = screen.getAllByRole('button', { name });

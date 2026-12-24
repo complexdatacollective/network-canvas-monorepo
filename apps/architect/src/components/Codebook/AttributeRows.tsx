@@ -162,8 +162,8 @@ export const RowFrame = ({
       className={cx(
         'h-12 transition-none',
         !disabled && 'cursor-pointer',
-        expanded === true && 'bg-warning/15 hover:bg-warning/15! border-b-0',
-        highlighted && 'bg-warning/35 hover:bg-warning/35!',
+        expanded === true && 'bg-selected/15 hover:bg-selected/15! border-b-0',
+        highlighted && 'bg-selected/35 hover:bg-selected/35!',
       )}
     >
       <TableHead
@@ -407,7 +407,7 @@ export const RowDetails = ({
   columnCount,
   children,
 }: Readonly<{ id: string; columnCount: number; children: ReactNode }>) => (
-  <TableRow className="bg-warning/15 hover:bg-warning/15! h-auto transition-none">
+  <TableRow className="bg-selected/15 hover:bg-selected/15! h-auto transition-none">
     <TableCell
       id={id}
       colSpan={columnCount}

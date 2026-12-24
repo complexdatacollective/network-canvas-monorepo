@@ -8,6 +8,9 @@ import CodebookEntityEditorDialog, {
 import CreateCodebookVariableDialog, {
   type CreateCodebookVariableSession,
 } from '@codaco/protocol-builder/codebook/components/CreateCodebookVariableDialog';
+import CreateLayoutDialog, {
+  type CreateLayoutSession,
+} from '@codaco/protocol-builder/codebook/components/CreateLayoutDialog';
 import {
   createEntityTypeId,
   createVariableId,
@@ -22,6 +25,8 @@ type EntitySession = CodebookEntityEditorSession &
 type CodebookEditorsOptions = Readonly<{
   /** Told of a new type or attribute, so that the page can move to it. */
   onCreated: (created: EntityRef & Readonly<{ attribute?: string }>) => void;
+  /** Told of a new layout, for the same reason. */
+  onLayoutCreated: (layoutId: string) => void;
   /** Told when an editor that a link opened is closed. */
   onLinkClosed: () => void;
   /**
@@ -44,6 +49,8 @@ type CodebookEditors = Readonly<{
   ): void;
   /** Opens the editor for a new attribute of a type, or of the ego. */
   addVariable(subject: EntityRef): void;
+  /** Opens the dialog for a new layout. */
+  addLayout(): void;
   /** The open dialogs, rendered once by whoever owns the triggers. */
   dialogs: ReactNode;
 }>;
@@ -54,12 +61,14 @@ type CodebookEditors = Readonly<{
  */
 export function useCodebookEditors({
   onCreated,
+  onLayoutCreated,
   onLinkClosed,
   focusAfterClose,
 }: CodebookEditorsOptions): CodebookEditors {
   const readOnly = useProtocolReadOnly();
   const entityEditor = useDialogSession<EntitySession>();
   const variableEditor = useDialogSession<CreateCodebookVariableSession>();
+  const layoutEditor = useDialogSession<CreateLayoutSession>();
   const openEntity = entityEditor.openSession;
   const openVariable = variableEditor.openSession;
 
@@ -97,6 +106,13 @@ export function useCodebookEditors({
     [openVariable],
   );
 
+  const openLayout = layoutEditor.openSession;
+  const addLayout = useCallback(
+    () => openLayout({ key: uuid() }),
+    [openLayout],
+  );
+
+  const layoutSession = layoutEditor.session;
   const entitySession = entityEditor.session;
   const variableSession = variableEditor.session;
   const closeEntityEditor = () => {
@@ -132,8 +148,18 @@ export function useCodebookEditors({
           finalFocus={focusAfterClose}
         />
       )}
+      {layoutSession !== null && (
+        <CreateLayoutDialog
+          session={layoutSession}
+          onClose={layoutEditor.closeSession}
+          onExitComplete={layoutEditor.onSessionExited}
+          onCreated={onLayoutCreated}
+          readOnly={readOnly}
+          finalFocus={focusAfterClose}
+        />
+      )}
     </>
   );
 
-  return { editEntity, addVariable, dialogs };
+  return { editEntity, addVariable, addLayout, dialogs };
 }

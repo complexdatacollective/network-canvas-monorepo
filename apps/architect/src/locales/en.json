@@ -479,6 +479,10 @@
     "defaultMessage": "This node type is used in the allowed connections of the edge type \"{edgeType}\" and cannot be deleted. Remove it from those connections first.",
     "description": "Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a node type that an edge type lists in its allowed connections (the pairs of node types that edges of that type may connect). edgeType is the name of that edge type, as the researcher typed it."
   },
+  "architect.codebook.layouts.add": {
+    "defaultMessage": "Add layout",
+    "description": "Button in the heading of the section “Layouts” on the Codebook page of Architect that opens a window for adding a layout. A layout is a named set of node positions. Add is a verb. Read by the researcher who designs the protocol."
+  },
   "architect.codebook.layouts.confirmDelete": {
     "defaultMessage": "Are you sure you want to delete the layout “{name}”? You can restore it with Undo while this protocol remains open.",
     "description": "Text of the dialog that asks the researcher in Architect to confirm deleting a layout from the codebook. name is the name of the layout, shown in quotation marks."
@@ -506,6 +510,10 @@
   "architect.codebook.layouts.nodeTypes": {
     "defaultMessage": "Applied to",
     "description": "Label beside the list of node types, with no colon, on the entry for a layout on the Codebook page of Architect. The layout is applied to nodes of these types: a stage gives them positions in the layout. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.layouts.none": {
+    "defaultMessage": "No layouts yet.",
+    "description": "Shown in place of the rows of the section “Layouts” on the Codebook page of Architect when the protocol has no layouts. A layout is a named set of node positions. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.readBy": {
     "defaultMessage": "Shown on",

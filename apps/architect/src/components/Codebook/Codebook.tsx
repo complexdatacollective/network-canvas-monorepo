@@ -41,6 +41,7 @@ import type { CodebookLink } from './codebookLinks';
 import {
   type CodebookSection,
   filterCodebookSections,
+  LAYOUTS_KEY,
   makeGetCodebookSections,
   sectionRows,
   typeSectionKey,
@@ -398,7 +399,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
   };
 
   const { deleteAttribute, deleteType, deleteLayout } = useCodebookDeletion();
-  const { editEntity, addVariable, dialogs } = useCodebookEditors({
+  const { editEntity, addVariable, addLayout, dialogs } = useCodebookEditors({
     onCreated: (created) =>
       goTo(typeSectionKey(created), {
         ...(created.attribute === undefined
@@ -406,6 +407,8 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
           : { attributeId: created.attribute }),
         highlight: true,
       }),
+    onLayoutCreated: (layoutId) =>
+      goTo(LAYOUTS_KEY, { attributeId: layoutId, highlight: true }),
     onLinkClosed: () => onLinkClosed?.(),
     focusAfterClose: () => {
       const id = movedTo.current;
@@ -538,7 +541,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                     key={column}
                     ref={index === 0 ? headingRef : undefined}
                     scope="col"
-                    className="bg-surface text-surface-contrast font-heading sticky top-(--architect-nav-height) z-3 w-auto px-4 text-lg font-bold whitespace-normal after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-current/20"
+                    className="bg-surface text-surface-contrast font-heading sticky top-(--architect-nav-height) z-3 w-auto px-4 text-sm font-bold whitespace-normal after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-current/20"
                   >
                     {intl.formatMessage(COLUMN_HEADINGS[column])}
                   </TableHead>
@@ -577,6 +580,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                     onDeleteLayout={(layout) =>
                       deleteLayout(layout, focusAfterDeletion)
                     }
+                    onAddLayout={addLayout}
                     onGoToSection={(key) => goTo(key)}
                   />
                 );

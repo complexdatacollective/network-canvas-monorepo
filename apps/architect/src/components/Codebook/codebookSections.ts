@@ -120,7 +120,7 @@ export type CodebookSection = TypeSection | LayoutsSection;
 export const typeSectionKey = ({ entity, type }: EntityRef) =>
   type === undefined ? entity : `${entity}-${type}`;
 
-const LAYOUTS_KEY = 'layouts';
+export const LAYOUTS_KEY = 'layouts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -343,16 +343,12 @@ const buildCodebookSections = (
         intl,
       ),
     ),
-    ...(layouts.length === 0
-      ? []
-      : [
-          {
-            kind: 'layouts',
-            key: LAYOUTS_KEY,
-            name: intl.formatMessage(messages.layouts),
-            layouts,
-          } satisfies LayoutsSection,
-        ]),
+    {
+      kind: 'layouts',
+      key: LAYOUTS_KEY,
+      name: intl.formatMessage(messages.layouts),
+      layouts,
+    },
   ];
 };
 
@@ -413,7 +409,9 @@ export const filterCodebookSections = (
       !(unusedOnly && row.inUse) && (nameMatches || matches(row.name));
     if (section.kind === 'layouts') {
       const layouts = section.layouts.filter(listed);
-      return layouts.length > 0 ? [{ ...section, layouts }] : [];
+      return layouts.length > 0 || (nameMatches && !unusedOnly)
+        ? [{ ...section, layouts }]
+        : [];
     }
 
     const listedItself = nameMatches && !(unusedOnly && section.inUse);
