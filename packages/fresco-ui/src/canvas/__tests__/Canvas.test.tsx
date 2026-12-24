@@ -160,7 +160,7 @@ describe('a canvas that can take the focus', () => {
     );
   };
 
-  it('is not a stop for the Tab key', () => {
+  test('is not a stop for the Tab key', () => {
     render(<Canvas isFocusable />);
     const region = screen.getByRole('region', { name: 'Stages' });
     region.focus();
@@ -168,7 +168,7 @@ describe('a canvas that can take the focus', () => {
     expect(region.tabIndex).toBe(-1);
   });
 
-  it('takes the focus only when it is asked to', () => {
+  test('takes the focus only when it is asked to', () => {
     render(<Canvas />);
     expect(screen.getByRole('region', { name: 'Stages' })).not.toHaveAttribute(
       'tabindex',
