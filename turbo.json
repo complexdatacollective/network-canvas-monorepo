@@ -995,6 +995,7 @@
         "scripts/**",
         "types/**",
         "utils/**",
+        "Dockerfile",
         "env.js",
         "fresco.config.ts",
         "*.config.ts",
