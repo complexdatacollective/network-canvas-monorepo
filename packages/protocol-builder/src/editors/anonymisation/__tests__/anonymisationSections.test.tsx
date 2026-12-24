@@ -15,6 +15,7 @@ import {
   attributeField,
   chooseAttributeById,
 } from '../../../testing/attributePicker.ts';
+import { enIntl } from '../../../testing/i18n.ts';
 import {
   fixtureLayoutId,
   fixtureStageId,
@@ -28,6 +29,7 @@ import {
 } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import { anonymisationStageEditor } from '../AnonymisationStageEditor.ts';
+import { anonymisationMessages } from '../sections/anonymisationMessages.ts';
 import EncryptedAttributesSection from '../sections/EncryptedAttributesSection.tsx';
 import {
   alreadyProtecting,
@@ -942,6 +944,84 @@ describe('the attributes a passphrase protects', () => {
         ).toBeInTheDocument();
         expect(attributeCheckbox('person', 'name')).not.toBeChecked();
       });
+
+      it.each([
+        [
+          'edge',
+          1,
+          'a rule in the dynamic attributes of the "knows" edge type compares',
+        ],
+        [
+          'ego',
+          2,
+          '2 rules in the dynamic attributes of the participant compare',
+        ],
+        [
+          'interview',
+          1,
+          'a rule in the dynamic attributes of the interview compares',
+        ],
+      ])(
+        'says where in the codebook another owner compares it (%s)',
+        (entity, ruleCount, phrase) => {
+          expect(
+            enIntl.formatMessage(
+              anonymisationMessages.attributeUsedByOwnerRule,
+              {
+                attributeName: 'name',
+                entity,
+                ruleCount,
+                typeName: 'knows',
+              },
+            ),
+          ).toContain(
+            `"name" cannot be encrypted while ${phrase} its answers.`,
+          );
+        },
+      );
+
+      it('refuses to encrypt it while a function uses it to choose what it reads', async () => {
+        await tickNameWithType({
+          functions: {
+            [FUNCTION]: {
+              function: 'findAttribute',
+              about: 'node',
+              search: {
+                value: dynamicValueNameFor({
+                  kind: 'attribute',
+                  role: 'node',
+                  variableId: NAME,
+                }),
+              },
+            },
+          },
+        });
+        expect(
+          await screen.findByText(
+            '"name" cannot be encrypted while a function in the label or dynamic attributes of the "person" node type uses its answers to decide which attribute to read. An encrypted answer cannot be read without the participant’s passphrase, so the result of the function would not be known. Choose another value for the function first.',
+          ),
+        ).toBeInTheDocument();
+        expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+      });
+
+      it.each([
+        [1, 'the dynamic attribute "A" uses its answers'],
+        [2, 'the dynamic attributes "A" and "B" use its answers'],
+      ])(
+        'says which %i dynamic attributes of another type than Text use it',
+        (count, phrase) => {
+          expect(
+            enIntl.formatMessage(
+              anonymisationMessages.attributeReadByDynamicAttribute,
+              {
+                attributeName: 'name',
+                count,
+                dynamicAttributeNames: count === 1 ? '"A"' : '"A" and "B"',
+              },
+            ),
+          ).toContain(`"name" cannot be encrypted while ${phrase}, because`);
+        },
+      );
 
       it('encrypts it when the type’s rules only ask whether it is answered', async () => {
         const harness = await tickNameWithType({

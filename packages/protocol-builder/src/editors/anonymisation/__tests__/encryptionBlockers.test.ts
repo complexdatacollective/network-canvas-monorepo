@@ -71,7 +71,7 @@ const codebookWith = ({
     },
     ...(ego !== undefined && { ego }),
     ...(interview !== undefined && { interview }),
-    // The parts that a test gives are those that the schema accepts.
+    // A test gives only what it is about, not a whole valid codebook.
   }) as Codebook;
 
 const nodeRule = (
@@ -111,7 +111,7 @@ const stageWith = (fields: Part): Stage =>
     form: { fields: [] },
     prompts: [{ id: testId('prompt'), text: { en: 'Who?' } }],
     ...fields,
-    // The fields that a test gives are those that the schema accepts.
+    // A test gives only what it is about, not a whole valid stage.
   }) as unknown as Stage;
 
 const NOTHING = {
@@ -227,6 +227,9 @@ describe('what keeps an attribute from being encrypted', () => {
     expect(blockersOf({ stage }).stageRules).toEqual([{ stage, count: 2 }]);
   });
 
+  // The schema lets the conditions of an owner test only that owner and the
+  // interview, and refuses these rules in the others for that reason too. The
+  // count does not rely on that.
   it.each([
     [
       'a node type',
