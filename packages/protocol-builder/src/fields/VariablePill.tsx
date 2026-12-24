@@ -71,6 +71,12 @@ export type VariablePillProps = Readonly<{
    */
   dashed?: boolean;
   /**
+   * Shows the whole of a long name, on as many lines as it takes, where a name
+   * that does not fit is otherwise cut short with an ellipsis. Not for an
+   * `inline` pill, which is part of a line of text.
+   */
+  wrap?: boolean;
+  /**
    * Adds a visually hidden statement of the kind, in English, for screen
    * readers, where nothing else says it (an inline pill in text). Leave it off
    * where the pill names a list row: that row's name has to be the attribute's
@@ -256,10 +262,11 @@ const variablePillClassNames = ({
   missing = false,
   size = 'lg',
   dashed = false,
+  wrap = false,
   className,
 }: Pick<
   VariablePillProps,
-  'kind' | 'missing' | 'size' | 'dashed' | 'className'
+  'kind' | 'missing' | 'size' | 'dashed' | 'wrap' | 'className'
 >): VariablePillClassNames => {
   const inline = size === 'inline';
   const glows = kind === 'dynamic' && !missing && !dashed;
@@ -286,6 +293,11 @@ const variablePillClassNames = ({
       size === 'lg' && 'h-12 p-0.5 text-base',
       size === 'md' && 'h-9 p-0.5 text-base',
       size === 'sm' && 'h-6.5 p-px align-middle text-sm',
+      // Corners as round as those of a pill of one line, however many it has.
+      wrap && 'h-auto',
+      wrap && size === 'lg' && 'min-h-12 rounded-[1.5rem]',
+      wrap && size === 'md' && 'min-h-9 rounded-[1.125rem]',
+      wrap && size === 'sm' && 'min-h-6.5 rounded-[0.8125rem]',
       // In a line of text: no height of its own, line-height 1 and the
       // baseline of its name, so the line it sits in keeps its height.
       inline && 'items-baseline p-px align-baseline text-[0.86em] leading-none',
@@ -332,6 +344,7 @@ const variablePillClassNames = ({
       size === 'md' && 'px-4',
       size === 'sm' && 'px-2.5',
       inline && 'px-[0.5em] py-[0.12em]',
+      wrap && 'py-1 leading-tight wrap-anywhere whitespace-normal',
     ),
   };
 };
