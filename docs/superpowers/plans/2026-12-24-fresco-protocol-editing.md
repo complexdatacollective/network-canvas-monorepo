@@ -176,12 +176,17 @@ Faults of the approved mockup that must not be repeated: focus returns to the ca
 
 #### Checks that are still open
 
-Neither check can be done on the build machine. Do not make a release until both have passed and their results are recorded here.
+Neither check has been run. The rules for the lanes forbid end-to-end suites and pushes, and Docker was not running on the build machine. Both can be done there after Docker is started, in the Playwright container that the end-to-end scripts use, because its image contains the matching browsers. The image must be downloaded if it is not already present. Do not make a release until both checks have passed and their results are recorded here.
 
 1. **The leave guard in Firefox (from 1.11, done in 6.1).** Run the `leave` specs of the end-to-end suite in Firefox, in CI or on a machine that has the Firefox build of the installed Playwright version. They must cover these cases of Back: one question for each departure, "Keep editing" keeps the typed text, "Discard changes and leave" arrives at the page before, a second Back while the question is open, and one Back without a question after saving. If one fails and cannot be corrected, use the fallback in SC section 16, point 1.
 2. **The pictures of the pedigree (from 1.8, done in 6.7).** Compare the FamilyPedigree and NarrativePedigree captures with the committed Linux baselines in Chromium, Firefox and WebKit. A changed picture is a defect of the move of the canvas. Do not accept it as a new baseline.
    - CI does not run for a pull request whose base is the branch of pull request 2801, because the `pull_request` trigger covers only `main`, `integration/**` and `schema-*`. The comparison in Chromium runs when the base becomes `main`, which must happen before the merge.
    - The `interview-e2e` job compares Firefox and WebKit only on generated release pull requests. To check them earlier, run the `Regenerate E2E Visual Snapshots` workflow on the branch with the suite `interview` and the update mode `changed`. It must produce no changed picture of a pedigree.
+   - To compare only these pictures on a machine where Docker is running, without rewriting any of them, run this command. It selects 8 tests for each browser:
+
+     ```sh
+     ./packages/interview/e2e/scripts/run.sh --project=chromium-visual --project=firefox-visual --project=webkit-visual --update-snapshots=none -g 'visual (FamilyPedigree|NarrativePedigree):'
+     ```
 
 ## Coverage of the design
 
