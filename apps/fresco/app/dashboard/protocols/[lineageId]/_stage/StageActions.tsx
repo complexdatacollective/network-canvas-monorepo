@@ -136,12 +136,16 @@ export default function StageActions({
   }, [access, check, intl, protocol]);
   usePreviewSource(
     useMemo(
-      () => ({
-        label: intl.formatMessage(messages.preview),
-        startStageId: identity.id,
-        read,
-      }),
-      [identity.id, intl, read],
+      () =>
+        // A preview cannot start at a stage that the protocol does not contain.
+        isRemoved
+          ? null
+          : {
+              label: intl.formatMessage(messages.preview),
+              startStageId: identity.id,
+              read,
+            },
+      [identity.id, intl, isRemoved, read],
     ),
   );
   return null;

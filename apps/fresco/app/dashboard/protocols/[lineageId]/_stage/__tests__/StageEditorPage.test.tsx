@@ -553,12 +553,15 @@ describe('a stage that cannot be edited', () => {
 });
 
 describe('a stage that another person removes', () => {
-  const remove = (client: ReturnType<typeof createFakeClient>) =>
+  const remove = (
+    client: ReturnType<typeof createFakeClient>,
+    removedId = stageId,
+  ) =>
     act(() => {
       const { protocol } = client.host('draft').protocol.getSnapshot();
       client.setDraft({
         ...protocol,
-        stages: protocol.stages.filter(({ id }) => id !== stageId),
+        stages: protocol.stages.filter(({ id }) => id !== removedId),
       });
     });
 
@@ -619,6 +622,93 @@ describe('a stage that another person removes', () => {
       screen.queryByRole('button', { name: 'Finished Editing' }),
     ).not.toBeInTheDocument();
     Reflect.deleteProperty(navigator, 'clipboard');
+  });
+
+  it('leaves Preview to the protocol, which starts at its first stage', async () => {
+    const client = open({ stageId });
+    fireEvent.change(await nameField(), { target: { value: 'Welcome back' } });
+    await screen.findByRole('button', { name: 'Preview this stage' });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Finished Editing' }),
+      ).not.toHaveAttribute('aria-disabled'),
+    );
+    act(() => client.setLease(following));
+    remove(client);
+    await screen.findByRole('alert', {
+      name: 'Another person removed this stage',
+    });
+
+    const openPreview = vi.spyOn(client.host('draft').preview, 'open');
+    fireEvent.click(await screen.findByRole('button', { name: 'Preview' }));
+    expect(openPreview).toHaveBeenCalledOnce();
+    const shown = await openPreview.mock.calls[0]?.[0];
+    expect(shown?.startStage).toBe(0);
+    expect(shown?.protocol.stages.map(({ id }) => id)).not.toContain(stageId);
+  });
+
+  it('keeps a string in an open dialog, and asks before it is lost', async () => {
+    const sociogram = fixtureStageId('sociogram-1');
+    const client = open({ stageId: sociogram });
+    await nameField();
+    fireEvent.click(await screen.findByRole('button', { name: 'Create new' }));
+    const dialog = await screen.findByRole('dialog');
+    const typeName = await within(dialog).findByRole('textbox', {
+      name: /name/i,
+    });
+    fireEvent.change(typeName, { target: { value: 'Clinic' } });
+    act(() => client.setLease(following));
+    remove(client, sociogram);
+
+    await screen.findByText('Another person removed this stage');
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(typeName).toBeInTheDocument();
+    expect(typeName).toHaveValue('Clinic');
+
+    act(() => client.setLease({ status: 'editing', request: null }));
+    expect(typeName).toBeInTheDocument();
+    expect(typeName).toHaveValue('Clinic');
+    // The page behind the dialog is hidden from the accessibility tree.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Close the stage', hidden: true }),
+    );
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Discard unsaved stage changes?',
+      }),
+    ).toBeVisible();
+    expect(destinations()).toEqual([]);
+  });
+
+  it('keeps an open prompt, which can no longer be saved', async () => {
+    const sociogram = fixtureStageId('sociogram-1');
+    const client = open({ stageId: sociogram });
+    await nameField();
+    const [edit] = await screen.findAllByRole('button', {
+      name: 'Edit prompt',
+    });
+    if (edit === undefined) throw new Error('The stage has no prompt');
+    fireEvent.click(edit);
+    const dialog = await screen.findByRole('dialog');
+    const [option] = await within(dialog).findAllByRole('switch');
+    if (option === undefined) throw new Error('The prompt has no option');
+    const changed = String(option.getAttribute('aria-checked') !== 'true');
+    fireEvent.click(option);
+    await waitFor(() =>
+      expect(option).toHaveAttribute('aria-checked', changed),
+    );
+
+    act(() => client.setLease(following));
+    remove(client, sociogram);
+    await screen.findByText('Another person removed this stage');
+    // Editing again does not bring the stage back.
+    act(() => client.setLease({ status: 'editing', request: null }));
+
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'));
+    expect(save).toHaveAccessibleDescription(/This stage is read-only/);
+    expect(option).toBeInTheDocument();
+    expect(option).toHaveAttribute('aria-checked', changed);
   });
 });
 

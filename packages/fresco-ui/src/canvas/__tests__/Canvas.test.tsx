@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useRef } from 'react';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
@@ -155,24 +156,24 @@ describe('a canvas that can take the focus', () => {
         label="Stages"
         isFocusable={isFocusable}
       >
-        <div />
+        <div data-testid="drawing" />
       </CanvasViewport>
     );
   };
 
-  test('is not a stop for the Tab key', () => {
+  test('takes the focus from a press, and is not a stop for the Tab key', async () => {
     render(<Canvas isFocusable />);
     const region = screen.getByRole('region', { name: 'Stages' });
-    region.focus();
+    await userEvent.tab();
+    expect(region).not.toHaveFocus();
+    await userEvent.click(screen.getByTestId('drawing'));
     expect(region).toHaveFocus();
-    expect(region.tabIndex).toBe(-1);
   });
 
-  test('takes the focus only when it is asked to', () => {
+  test('takes the focus only when it is asked to', async () => {
     render(<Canvas />);
-    expect(screen.getByRole('region', { name: 'Stages' })).not.toHaveAttribute(
-      'tabindex',
-    );
+    await userEvent.click(screen.getByTestId('drawing'));
+    expect(screen.getByRole('region', { name: 'Stages' })).not.toHaveFocus();
   });
 });
 
