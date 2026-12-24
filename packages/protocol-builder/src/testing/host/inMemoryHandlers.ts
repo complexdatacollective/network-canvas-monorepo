@@ -30,7 +30,7 @@ import {
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
 
-import { WriteLedger } from '../../host/writeLedger.ts';
+import { type WriteKey, WriteLedger } from '../../host/writeLedger.ts';
 import type {
   HostPrincipal,
   InMemoryProtocolStore,
@@ -40,6 +40,8 @@ import type {
 import type { EditScope, InMemoryResourceStore } from './resourceStore.ts';
 
 export type InMemoryHandlers = ReturnType<typeof buildHandlers>;
+
+type Refactored = Extract<RefactorOutcome, { status: 'applied' }>;
 
 const callerPrincipal = Effect.gen(function* () {
   const caller = yield* HostCaller;
@@ -57,18 +59,18 @@ function eventOf(entry: LoggedEvent): ProtocolEvent {
     : { ...entry.event, cursor: entry.cursor };
 }
 
-function refactorAnswer(outcome: RefactorOutcome) {
+const refactorAnswer = Effect.fnUntraced(function* (outcome: RefactorOutcome) {
   if (outcome.status === 'blocked') {
-    return Effect.fail(new SectionsLocked({ blocked: outcome.blocked }));
+    return yield* new SectionsLocked({ blocked: outcome.blocked });
   }
   if (outcome.status === 'notFound') {
-    return Effect.fail(new SectionNotFound({ sectionId: outcome.sectionId }));
+    return yield* new SectionNotFound({ sectionId: outcome.sectionId });
   }
   if (outcome.status === 'referenced') {
-    return Effect.fail(new ReferencesRemain({ remaining: outcome.remaining }));
+    return yield* new ReferencesRemain({ remaining: outcome.remaining });
   }
-  return Effect.succeed(outcome);
-}
+  return outcome;
+});
 
 // Staging belongs to an edit in a session: the edit says which of a
 // researcher's open editors imported the file, the session says whose.
@@ -84,6 +86,22 @@ export function buildHandlers(
   resources: InMemoryResourceStore,
   ledger: WriteLedger,
 ) {
+  const refactored = new WriteLedger<Refactored>();
+  /** Makes a change once for its request id, when it has one. */
+  const once = Effect.fnUntraced(function* <E, R>(
+    operation: WriteKey['operation'],
+    requestId: string | undefined,
+    change: Effect.Effect<Refactored, E, R>,
+  ) {
+    if (requestId === undefined) return yield* change;
+    const { sessionId } = yield* callerPrincipal;
+    const key = { sessionId, operation, requestId };
+    const already = refactored.completed(key);
+    if (already !== undefined) return already;
+    const result = yield* change;
+    refactored.record(key, result);
+    return result;
+  });
   const assets = (): SectionDoc => store.read(ASSETS_SECTION).document;
   // Resources are scoped by protocol like everything else here: this host's
   // staged files and its asset manifest belong to one protocol, so a caller
@@ -315,62 +333,80 @@ export function buildHandlers(
 
     Delete: Effect.fnUntraced(function* (input) {
       yield* inProtocol(input);
-      yield* inSection(input.sectionId);
       const ref = parseSectionId(input.sectionId);
-      if (ref.kind === 'codebookLayout') {
-        return yield* refactorAnswer(
-          store.deleteLayout(ref.layoutId, yield* callerPrincipal),
-        );
-      }
-      if (ref.kind !== 'stage') {
-        return yield* new SectionNotFound({ sectionId: input.sectionId });
-      }
-      return yield* refactorAnswer(
-        store.deleteStage(ref.stageId, yield* callerPrincipal),
+      return yield* once(
+        'delete',
+        input.requestId,
+        Effect.gen(function* () {
+          yield* inSection(input.sectionId);
+          const principal = yield* callerPrincipal;
+          if (ref.kind === 'codebookLayout') {
+            return yield* refactorAnswer(
+              store.deleteLayout(ref.layoutId, principal),
+            );
+          }
+          if (ref.kind !== 'stage') {
+            return yield* new SectionNotFound({ sectionId: input.sectionId });
+          }
+          return yield* refactorAnswer(
+            store.deleteStage(ref.stageId, principal),
+          );
+        }),
       );
     }),
 
     RefactorDeleteVariable: Effect.fnUntraced(function* (input) {
       yield* inProtocol(input);
-      return yield* refactorAnswer(
-        store.deleteVariable(
-          input.subject,
-          input.variableId,
-          yield* callerPrincipal,
+      return yield* once(
+        'deleteVariable',
+        input.requestId,
+        Effect.flatMap(callerPrincipal, (principal) =>
+          refactorAnswer(
+            store.deleteVariable(input.subject, input.variableId, principal),
+          ),
         ),
       );
     }),
 
     RefactorDeleteEntityType: Effect.fnUntraced(function* (input) {
       yield* inProtocol(input);
-      return yield* refactorAnswer(
-        store.deleteEntityType(
-          input.entity,
-          input.typeId,
-          yield* callerPrincipal,
+      return yield* once(
+        'deleteEntityType',
+        input.requestId,
+        Effect.flatMap(callerPrincipal, (principal) =>
+          refactorAnswer(
+            store.deleteEntityType(input.entity, input.typeId, principal),
+          ),
         ),
       );
     }),
 
     RefactorSetEdgeTypeDirection: Effect.fnUntraced(function* (input) {
       yield* inProtocol(input);
-      const { protocolId: _protocolId, properties, ...change } = input;
-      const outcome = store.setEdgeTypeDirection(
-        {
-          ...change,
-          ...(properties === undefined
-            ? {}
-            : { properties: Redacted.value(properties) }),
-        },
-        yield* callerPrincipal,
+      const { edgeTypeId, directed, properties } = input;
+      return yield* once(
+        'setEdgeTypeDirection',
+        input.requestId,
+        Effect.gen(function* () {
+          const outcome = store.setEdgeTypeDirection(
+            {
+              edgeTypeId,
+              directed,
+              ...(properties === undefined
+                ? {}
+                : { properties: Redacted.value(properties) }),
+            },
+            yield* callerPrincipal,
+          );
+          if (outcome.status === 'invalidShape') {
+            return yield* new InvalidShape({
+              sectionId: outcome.sectionId,
+              issues: outcome.issues,
+            });
+          }
+          return yield* refactorAnswer(outcome);
+        }),
       );
-      if (outcome.status === 'invalidShape') {
-        return yield* new InvalidShape({
-          sectionId: outcome.sectionId,
-          issues: outcome.issues,
-        });
-      }
-      return yield* refactorAnswer(outcome);
     }),
 
     ResourcesList: Effect.fnUntraced(function* (input) {

@@ -19,14 +19,23 @@ export type WriteKey = Readonly<{
    * clients. A host with a single session leaves it out.
    */
   sessionId?: string;
-  operation: 'submit' | 'create' | 'apply' | 'undo' | 'redo';
+  operation:
+    | 'submit'
+    | 'create'
+    | 'delete'
+    | 'deleteVariable'
+    | 'deleteEntityType'
+    | 'setEdgeTypeDirection'
+    | 'apply'
+    | 'undo'
+    | 'redo';
   requestId: string;
 }>;
 
 /**
  * The writes each request id has already made.
  *
- * `submit` and `create` carry a `requestId` that is stable across an uncertain
+ * Every write can carry a `requestId` that is stable across an uncertain
  * retry, so a client whose answer was lost calls again with the same one and
  * is told what that attempt wrote. Answering it is the whole of the retry: a
  * create that minted an id again would leave the protocol holding the stage
