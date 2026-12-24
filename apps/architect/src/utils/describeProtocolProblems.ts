@@ -356,17 +356,19 @@ const messages = defineMessages({
 });
 
 /** Lists whose entries the researcher knows by their position. */
-const LISTS: ReadonlyMap<string, MessageDescriptor> = new Map([
-  ['prompts', messages.prompt],
-  ['fields', messages.field],
-  ['panels', messages.panel],
-  ['presets', messages.preset],
-  ['rules', messages.rule],
-  ['options', messages.option],
-  ['items', messages.item],
-  ['diseases', messages.disease],
-  ['endpointRules', messages.connectionRule],
-]);
+const LISTS: ReadonlyMap<string, MessageDescriptor> = new Map(
+  Object.entries({
+    prompts: messages.prompt,
+    fields: messages.field,
+    panels: messages.panel,
+    presets: messages.preset,
+    rules: messages.rule,
+    options: messages.option,
+    items: messages.item,
+    diseases: messages.disease,
+    endpointRules: messages.connectionRule,
+  }),
+);
 
 const SETTINGS: ReadonlyMap<string, MessageDescriptor> = new Map([
   ['form', messages.form],

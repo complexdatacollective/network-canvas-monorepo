@@ -3,6 +3,7 @@ import { Fragment, type ReactNode, useId, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { RefusedContentProblem } from '@codaco/protocol-validation';
@@ -63,11 +64,14 @@ const messages = defineMessages({
     defaultMessage:
       'If you need help, copy the technical details and post them on our <ExternalLink>community website</ExternalLink>.',
     description:
-      'Small print in the dialog titled Protocol Validation Failed. The <ExternalLink> tag wraps the words that link to the Network Canvas community website. “Copy technical details” is a button below this sentence.',
+      'Small print in the dialog titled Protocol Validation Failed. The <ExternalLink> tag wraps the words that link to the Network Canvas community website. “Copy technical details” is a button in the same dialog.',
   },
 });
 
 export const protocolValidationFailedTitle = messages.title;
+
+/** For the dialog's content: the list of problems shrinks to fit the window. */
+export const protocolValidationFailedContentClass = 'flex flex-col';
 
 const renderForumLink = (chunks: ReactNode[]) => (
   <ExternalLink href={COMMUNITY_FORUM_URL}>{chunks}</ExternalLink>
@@ -76,60 +80,74 @@ const renderForumLink = (chunks: ReactNode[]) => (
 const ProblemList = ({
   places,
   namesInEnglish,
+  copyButton,
 }: {
   places: readonly DescribedPlace[];
   /** The names of the places are the validator's own, not Architect's. */
   namesInEnglish: boolean;
+  copyButton: ReactNode;
 }) => {
   const id = useId();
   return (
-    <ul className="bg-surface-1 text-surface-1-contrast publish-colors m-0 mb-4 flex list-none flex-col gap-5 rounded-sm px-5 py-4">
-      {places.map((place, index) => (
-        <li key={place.key} className="m-0 p-0">
-          <Heading
-            id={`${id}-${index}`}
-            level="h3"
-            margin="none"
-            dir="auto"
-            lang={namesInEnglish ? 'en' : undefined}
-            className="text-match-parent text-lg"
-          >
-            {place.name}
-          </Heading>
-          <ul
-            aria-labelledby={`${id}-${index}`}
-            className="mt-2 mb-0 flex list-disc flex-col gap-2 ps-5"
-          >
-            {place.problems.map((problem) => (
-              <li key={problem.key} className="m-0 p-0">
-                {problem.steps.length > 0 && (
-                  <span className="flex flex-wrap items-center gap-1 text-sm font-semibold">
-                    {problem.steps.map((step, position) => (
-                      <Fragment key={`${position}-${step}`}>
-                        {position > 0 && (
-                          <ChevronRight
-                            aria-hidden="true"
-                            className="size-3.5 shrink-0 rtl:-scale-x-100"
-                          />
-                        )}
-                        <bdi>{step}</bdi>
-                      </Fragment>
-                    ))}
-                  </span>
-                )}
-                <span
-                  dir="auto"
-                  lang={problem.inEnglish ? 'en' : undefined}
-                  className="text-match-parent block"
-                >
-                  {problem.sentence}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </li>
-      ))}
-    </ul>
+    <div className="bg-surface-1 text-surface-1-contrast publish-colors mb-4 flex min-h-32 flex-col rounded-sm">
+      <ScrollArea
+        aria-label="Problems found in the protocol"
+        nameWhenScrollableOnly
+        className="h-auto max-h-80 flex-initial"
+        viewportClassName="rounded-t-sm px-5 py-4 [scrollbar-color:color-mix(in_oklab,currentColor_40%,transparent)_transparent]"
+      >
+        <ul className="m-0 flex list-none flex-col gap-5 p-0">
+          {places.map((place, index) => (
+            <li key={place.key} className="m-0 p-0">
+              <Heading
+                id={`${id}-${index}`}
+                level="h3"
+                margin="none"
+                dir="auto"
+                lang={namesInEnglish ? 'en' : undefined}
+                className="text-match-parent text-lg"
+              >
+                {place.name}
+              </Heading>
+              <ul
+                aria-labelledby={`${id}-${index}`}
+                className="mt-2 mb-0 flex list-disc flex-col gap-2 ps-5"
+              >
+                {place.problems.map((problem) => (
+                  <li key={problem.key} className="m-0 p-0">
+                    {problem.steps.length > 0 && (
+                      <span className="flex flex-wrap items-center gap-1 text-sm font-semibold">
+                        {problem.steps.map((step, position) => (
+                          <Fragment key={`${position}-${step}`}>
+                            {position > 0 && (
+                              <ChevronRight
+                                aria-hidden="true"
+                                className="size-3.5 shrink-0 rtl:-scale-x-100"
+                              />
+                            )}
+                            <bdi>{step}</bdi>
+                          </Fragment>
+                        ))}
+                      </span>
+                    )}
+                    <span
+                      dir="auto"
+                      lang={problem.inEnglish ? 'en' : undefined}
+                      className="text-match-parent block"
+                    >
+                      {problem.sentence}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </ScrollArea>
+      <div className="border-outline flex shrink-0 justify-end border-t px-2 py-1.5">
+        {copyButton}
+      </div>
+    </div>
   );
 };
 
@@ -210,6 +228,8 @@ export default function ProtocolValidationFailedDetails({
     return '';
   };
 
+  const copyLabel = intl.formatMessage(messages.copyTechnicalDetails);
+
   return (
     <>
       <Paragraph>{explanation()}</Paragraph>
@@ -217,6 +237,14 @@ export default function ProtocolValidationFailedDetails({
         <ProblemList
           places={places}
           namesInEnglish={failure.reason === 'refused-content'}
+          copyButton={
+            <CopyButton
+              size="sm"
+              variant="text"
+              value={technicalDetails}
+              label={copyLabel}
+            />
+          }
         />
       )}
       <Paragraph intent="smallText">
@@ -224,11 +252,11 @@ export default function ProtocolValidationFailedDetails({
           ExternalLink: renderForumLink,
         })}
       </Paragraph>
-      <CopyButton
-        size="sm"
-        value={technicalDetails}
-        label={intl.formatMessage(messages.copyTechnicalDetails)}
-      />
+      {places.length === 0 && (
+        <div>
+          <CopyButton size="sm" value={technicalDetails} label={copyLabel} />
+        </div>
+      )}
     </>
   );
 }

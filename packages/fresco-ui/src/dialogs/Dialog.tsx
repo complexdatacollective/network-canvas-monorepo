@@ -45,6 +45,13 @@ export type DialogProps = {
   /** Supplementary controls rendered below the title in the fixed header. */
   header?: ReactNode;
   className?: string;
+  /**
+   * Classes for the scrolling element that contains the description and the
+   * children. A dialog with a scrolling region of its own passes
+   * `flex flex-col`, so that the region shrinks to the space that the rest of
+   * the content leaves, and the rest stays in view.
+   */
+  contentClassName?: string;
   style?: React.CSSProperties;
   layoutId?: string;
   /**
@@ -105,6 +112,7 @@ export default function Dialog({
   open = false,
   onExitComplete,
   className,
+  contentClassName,
   size = 'readable',
   dismissible = true,
   finalFocus,
@@ -159,7 +167,10 @@ export default function Dialog({
           </div>
           {dismissible && <BaseDialog.Close render={<CloseButton />} />}
         </DialogHeader>
-        <DialogContent labelledBy={title ? titleId : undefined}>
+        <DialogContent
+          labelledBy={title ? titleId : undefined}
+          className={contentClassName}
+        >
           {description && (
             <BaseDialog.Description
               render={<Paragraph className="max-w-[75ch]" />}
@@ -206,9 +217,11 @@ const DialogHeader = ({ children }: { children: React.ReactNode }) => {
 const DialogContent = ({
   children,
   labelledBy,
+  className,
 }: {
   children: React.ReactNode;
   labelledBy?: string;
+  className?: string;
 }) => {
   return (
     <ScrollArea
@@ -216,7 +229,7 @@ const DialogContent = ({
       nameWhenScrollableOnly
       viewportClassName={surfaceSpacingVariants({
         section: 'content',
-        className: 'py-2!',
+        className: cx('py-2!', className),
       })}
     >
       {children}

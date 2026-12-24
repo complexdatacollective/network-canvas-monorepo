@@ -77,7 +77,7 @@ describe('describeProtocolProblems', () => {
         ],
       },
       {
-        name: 'Person in the codebook',
+        name: 'Node type “Person” in the codebook',
         problems: ['Attribute “age” | Option 2 | This option has no value.'],
       },
     ]);

@@ -9543,17 +9543,21 @@
     "defaultMessage": "The ego in the codebook",
     "description": "Names the ego’s part of the codebook in a list of problems that the open stage’s unsaved changes cause. Ego is the glossary term for the participant at the centre of the network."
   },
-  "protocolBuilder.stageCheck.placeCodebookType": {
-    "defaultMessage": "{typeName} in the codebook",
-    "description": "Names a node type or edge type in the codebook, in a list of problems that the open stage’s unsaved changes cause. typeName is the researcher’s name for the type."
+  "protocolBuilder.stageCheck.placeEdgeType": {
+    "defaultMessage": "Edge type “{typeName}” in the codebook",
+    "description": "Names an edge type in the codebook, as the heading of the problems that were found in it. typeName is the researcher’s name for the edge type."
   },
   "protocolBuilder.stageCheck.placeEdgeTypeUnnamed": {
     "defaultMessage": "An edge type without a name in the codebook",
-    "description": "As placeCodebookType, for an edge type in the codebook that has no name."
+    "description": "As placeEdgeType, for an edge type in the codebook that has no name."
+  },
+  "protocolBuilder.stageCheck.placeNodeType": {
+    "defaultMessage": "Node type “{typeName}” in the codebook",
+    "description": "Names a node type in the codebook, as the heading of the problems that were found in it. typeName is the researcher’s name for the node type."
   },
   "protocolBuilder.stageCheck.placeNodeTypeUnnamed": {
     "defaultMessage": "A node type without a name in the codebook",
-    "description": "As placeCodebookType, for a node type in the codebook that has no name."
+    "description": "As placeNodeType, for a node type in the codebook that has no name."
   },
   "protocolBuilder.stageCheck.placeResources": {
     "defaultMessage": "Resources",

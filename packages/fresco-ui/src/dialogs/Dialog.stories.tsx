@@ -13,6 +13,7 @@ import ComboboxField from '../form/fields/Combobox/Combobox';
 import SelectField from '../form/fields/Select/Styled';
 import { Popover, PopoverContent, PopoverTrigger } from '../Popover';
 import { PortalContainerProvider } from '../PortalContainer';
+import { ScrollArea } from '../ScrollArea';
 import Paragraph from '../typography/Paragraph';
 import Dialog, { type DialogProps, STATE_VARIANTS } from './Dialog';
 import { DIALOG_SIZES } from './DialogPopup';
@@ -163,6 +164,43 @@ export const Info: Story = {
     accent: 'info',
   },
   render: (args) => <DialogTemplate {...args} />,
+};
+
+/**
+ * A dialog with a scrolling region of its own. `contentClassName` lays the
+ * content out as a column, so the list shrinks to the space that is left and
+ * the paragraphs around it stay in view.
+ */
+export const ScrollingRegion: Story = {
+  args: {
+    title: 'Import participants',
+    description: 'The following participants will be added to the study:',
+    contentClassName: 'flex flex-col',
+  },
+  render: (args) => (
+    <Dialog
+      {...args}
+      open
+      footer={<Button onClick={args.closeDialog}>Cancel</Button>}
+    >
+      <ScrollArea
+        aria-label="Participants"
+        className="bg-surface-1 mb-4 h-auto max-h-80 min-h-24 flex-initial rounded-sm"
+        viewportClassName="px-5"
+      >
+        <ul>
+          {Array.from({ length: 40 }, (_, index) => (
+            <li key={index}>Participant {index + 1}</li>
+          ))}
+        </ul>
+      </ScrollArea>
+      <Paragraph>Participants who are already in the study are kept.</Paragraph>
+    </Dialog>
+  ),
+  play: async () => {
+    const list = await screen.findByRole('region', { name: 'Participants' });
+    await expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+  },
 };
 
 function DialogWithinADialogExample() {

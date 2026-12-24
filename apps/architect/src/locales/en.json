@@ -3837,7 +3837,7 @@
   },
   "architect.protocolValidationFailed.support": {
     "defaultMessage": "If you need help, copy the technical details and post them on our <ExternalLink>community website</ExternalLink>.",
-    "description": "Small print in the dialog titled Protocol Validation Failed. The <ExternalLink> tag wraps the words that link to the Network Canvas community website. “Copy technical details” is a button below this sentence."
+    "description": "Small print in the dialog titled Protocol Validation Failed. The <ExternalLink> tag wraps the words that link to the Network Canvas community website. “Copy technical details” is a button in the same dialog."
   },
   "architect.query.sentence.join": {
     "defaultMessage": "{join, select, AND {and} OR {or} other {}}",
