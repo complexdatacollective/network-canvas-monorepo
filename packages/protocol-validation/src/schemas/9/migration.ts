@@ -412,6 +412,44 @@ const mergedOptionValuesOf = (codebook: unknown): MergedOptionValues[] => {
   return merged;
 };
 
+/** A value of an option that the migration to schema 9 replaces. */
+export type OptionValueChange = Readonly<{
+  /** The name of the node or edge type, or `null` for the ego. */
+  owner: string | null;
+  /** The name of the attribute. */
+  attribute: string;
+  from: OptionValue;
+  to: OptionValue;
+}>;
+
+/**
+ * The option values of a schema 8 protocol that the migration to schema 9
+ * replaces, so that a host can show them before the protocol is migrated.
+ */
+export const optionValueChanges = (protocol: {
+  codebook: unknown;
+}): OptionValueChange[] => {
+  const nameOf = (container: unknown, key: string) => {
+    const entry = isRecord(container) ? container[key] : undefined;
+    return isRecord(entry) && typeof entry.name === 'string' ? entry.name : key;
+  };
+  const codebook = isRecord(protocol.codebook) ? protocol.codebook : {};
+  return mergedOptionValuesOf(codebook).flatMap(
+    ({ entity, type, attribute, kept }) => {
+      const types = codebook[entity];
+      const definition =
+        type === undefined || !isRecord(types) ? types : types[type];
+      const variables = isRecord(definition) ? definition.variables : undefined;
+      return Array.from(kept, ([from, to]) => ({
+        owner: type === undefined ? null : nameOf(types, type),
+        attribute: nameOf(variables, attribute),
+        from,
+        to,
+      }));
+    },
+  );
+};
+
 /**
  * An answer or rule value with each removed value replaced by the value
  * kept. A categorical answer that held both keeps the value once.

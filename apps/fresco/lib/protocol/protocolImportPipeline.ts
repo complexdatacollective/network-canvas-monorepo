@@ -1,12 +1,7 @@
-import { hashProtocol as hashLegacyProtocol } from 'fresco-schema-8/protocol-validation';
-
 import {
-  CURRENT_SCHEMA_VERSION,
   createNetcanvasReader,
-  type CurrentProtocol,
   type ExtractedAsset,
   getProtocolFileErrorKind,
-  hashProtocol,
   isProtocolFileFault,
   loadNetcanvasArchive,
   missingAssetsError,
@@ -15,10 +10,7 @@ import {
 } from '@codaco/protocol-validation';
 import { describeProtocolFileErrorMessage } from '@codaco/protocol-validation/messages';
 import { validateImportedProtocol } from '~/lib/protocol/validateImportedProtocol';
-import {
-  type LegacyProtocol,
-  validateImportedLegacyProtocol,
-} from '~/lib/schema-8/validateImportedProtocol';
+import { validateImportedLegacyProtocol } from '~/lib/schema-8/validateImportedProtocol';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 
 export async function readProtocolArchive(fileArrayBuffer: ArrayBuffer) {
@@ -39,14 +31,6 @@ export function validateProtocolForImport(
   return protocolJson.schemaVersion <= LEGACY_SCHEMA_VERSION
     ? validateImportedLegacyProtocol(protocolJson, { name: protocolName })
     : validateImportedProtocol(protocolJson);
-}
-
-export function hashImportedProtocol(
-  protocol: CurrentProtocol | LegacyProtocol,
-) {
-  return protocol.schemaVersion === CURRENT_SCHEMA_VERSION
-    ? hashProtocol(protocol)
-    : hashLegacyProtocol(protocol);
 }
 
 export async function readProtocolAssets(

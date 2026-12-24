@@ -13,7 +13,7 @@ type VersionFile =
   | { status: 'missing' }
   | { status: 'unreadable'; reason: string };
 
-const readStoredFile = async (key: string) => {
+export const readStoredFile = async (key: string) => {
   const storageLayer = await getStorageLayer();
   const bytes = await Effect.gen(function* () {
     const assetStorage = yield* AssetStorage;

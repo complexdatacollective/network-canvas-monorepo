@@ -6,7 +6,7 @@ import {
   type CurrentProtocol,
   describeProtocolFileError,
 } from '@codaco/protocol-validation';
-import { partitionProtocolAssets } from '~/utils/protocolImport';
+import { protocolFiles } from '~/utils/protocolImport';
 
 const protocolWith = (
   assetManifest: CurrentProtocol['assetManifest'],
@@ -71,36 +71,21 @@ describe('bounded protocol archive read failures', () => {
   });
 });
 
-describe('partitionProtocolAssets', () => {
-  it('names a file asset by the manifest source and keeps apikeys out of the uploads', () => {
+describe('protocolFiles', () => {
+  it('names a file by the manifest source, and leaves out API keys', () => {
     const protocol = protocolWith({
       photo: { type: 'image', name: 'Portrait', source: 'photo.png' },
       token: { type: 'apikey', name: 'Map token', value: 'pk.secret' },
     });
 
-    const { fileAssets, apikeyAssets } = partitionProtocolAssets(protocol, [
+    const files = protocolFiles(protocol, [
       { id: 'photo', name: 'Portrait', data: new Blob(['bytes']) },
       { id: 'token', name: 'Map token', data: 'pk.secret' },
     ]);
 
-    expect(fileAssets).toHaveLength(1);
-    expect(fileAssets[0]).toMatchObject({
-      assetId: 'photo',
-      name: 'photo.png',
-      type: 'image',
-    });
-    expect(fileAssets[0]?.file.name).toBe('photo.png');
-
-    expect(apikeyAssets).toEqual([
-      {
-        assetId: 'token',
-        key: 'token',
-        name: 'Map token',
-        type: 'apikey',
-        size: 0,
-        value: 'pk.secret',
-      },
-    ]);
+    expect(files).toHaveLength(1);
+    expect(files[0]?.assetId).toBe('photo');
+    expect(files[0]?.file.name).toBe('photo.png');
   });
 
   it('drops extracted bytes the validated manifest no longer lists', () => {
@@ -108,11 +93,11 @@ describe('partitionProtocolAssets', () => {
       photo: { type: 'image', name: 'Portrait', source: 'photo.png' },
     });
 
-    const { fileAssets } = partitionProtocolAssets(protocol, [
+    const files = protocolFiles(protocol, [
       { id: 'photo', name: 'Portrait', data: new Blob(['bytes']) },
       { id: 'removed-by-upgrade', name: 'Gone', data: new Blob(['bytes']) },
     ]);
 
-    expect(fileAssets.map((asset) => asset.assetId)).toEqual(['photo']);
+    expect(files.map((asset) => asset.assetId)).toEqual(['photo']);
   });
 });

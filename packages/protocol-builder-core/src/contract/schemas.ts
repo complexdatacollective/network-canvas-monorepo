@@ -548,20 +548,30 @@ export const CodebookSubjectSchema = Schema.Union([
 
 export type CodebookSubject = typeof CodebookSubjectSchema.Type;
 
+/**
+ * A host that is reached over a network needs an id for a change that takes no
+ * lock too, so that it makes a repeated change once. A host in the same process
+ * answers every call, so an editor for it leaves the id out.
+ */
+const repeatable = { requestId: Schema.optionalKey(RequestIdSchema) };
+
 export const DeleteVariableInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
+  ...repeatable,
   subject: CodebookSubjectSchema,
   variableId: NonEmptyString,
 });
 
 export const DeleteEntityTypeInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
+  ...repeatable,
   entity: Schema.Literals(['node', 'edge']),
   typeId: NonEmptyString,
 });
 
 export const SetEdgeTypeDirectionInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
+  ...repeatable,
   edgeTypeId: NonEmptyString,
   directed: Schema.Boolean,
   /**
@@ -590,6 +600,7 @@ export const DeletableSectionIdSchema = SectionIdSchema.check(
 
 export const DeleteSectionInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
+  ...repeatable,
   sectionId: DeletableSectionIdSchema,
 });
 

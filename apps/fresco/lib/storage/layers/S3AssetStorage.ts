@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import {
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Effect, Layer } from 'effect';
 
@@ -82,6 +86,24 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
         new AssetStorageError({
           cause: error,
           userMessage: 'Failed to read a file from storage.',
+        }),
+    }),
+
+  confirmAsset: (key) =>
+    Effect.tryPromise({
+      try: async (abortSignal) => {
+        const [client, bucket] = await Promise.all([
+          getS3ServerClient(),
+          getS3Bucket(),
+        ]);
+        await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }), {
+          abortSignal,
+        });
+      },
+      catch: (error) =>
+        new AssetStorageError({
+          cause: error,
+          userMessage: 'Failed to find a file in storage.',
         }),
     }),
 

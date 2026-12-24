@@ -449,7 +449,7 @@ Each task ends with its own tests. Database tests need a real Postgres, because 
 
 ### Task 3. Storage reads and files without references
 
-- Change `lib/storage/services/AssetStorage.ts` and both layers: `readAsset(key: string): Effect<Uint8Array, AssetStorageError>` (S3 `GetObjectCommand`; UploadThing a signed URL).
+- Change `lib/storage/services/AssetStorage.ts` and both layers: `readAsset(key: string): Effect<Uint8Array, AssetStorageError>` (S3 `GetObjectCommand`; UploadThing a signed URL). `confirmAsset(key)` fails when the file cannot be read, without reading its contents. A review and a publication call it for every file.
 - Create `lib/storage/unreferencedFiles.ts`: `recordUpload(keys: string[]): Promise<void>`, `claimUploads(tx, keys): Promise<{ status: 'ok' } | { status: 'expired'; keys: string[] }>`, `releaseFiles(tx, keys): Promise<void>`, `sweepUnreferencedFiles(): Promise<number>`.
 - Change `app/api/storage/presign/route.ts` and `onUploadComplete` in `app/api/uploadthing/core.ts` to record uploads. `app/api/assets/[key]/route.ts` also serves a recorded upload to a signed-in user.
 - `cleanupUploadedFiles` becomes `releaseFiles` plus the sweep; delete `selectUnreferencedKeys.ts`.
@@ -497,7 +497,7 @@ Each task ends with its own tests. Database tests need a real Postgres, because 
 
 - Create `lib/protocol-draft/publish.ts`: `reviewDraft(lineageId): Promise<PublishReview>` and `publishDraft({ lineageId, editor, requestId, reviewedSequence, note }): Promise<{ status: 'published' | 'repeated'; versionId; versionNumber } | { status: 'unchanged' } | { status: 'invalid'; issues } | { status: 'missingFiles'; assets } | { status: 'changed'; sequence } | { status: 'leaseLost'; lease }>`.
 - Create `lib/protocol/shapeChanges.ts`: `shapeChanges(from: Codebook, to: Codebook): ShapeChange[]` (type, attribute or option removed; attribute type changed), by id.
-- Create `actions/protocolVersions.ts`: `makeVersionLive({ lineageId, versionId })`.
+- Create `actions/protocolVersions.ts`: `makeVersionLive({ lineageId, versionId })`, and the entry points that the browser calls, with the sign-in check, the activity record, the cache tags and the sweep: `reviewPublication(lineageId)` and `publishProtocol({ lineageId, tabId, fence, requestId, reviewedSequence, note })`.
 - Validate the assembled draft at `reviewedSequence` before the transaction. Inside it, fill in the root, take the greatest number plus one, and use the lineage id as the row id for version 1.
 - Tests: the publication cases of `proof.ts`; a changed description publishes although the hash is equal; unchanged gives `unchanged`; an unreadable file blocks; an interview started before stays on its version.
 

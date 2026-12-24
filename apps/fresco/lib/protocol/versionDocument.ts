@@ -57,7 +57,7 @@ const manifestFromAssets = (assets: Asset[]) =>
     ]),
   );
 
-const withKeyValues = (
+export const withKeyValues = (
   manifest: Record<string, { type: string }>,
   assets: Asset[],
 ) => {

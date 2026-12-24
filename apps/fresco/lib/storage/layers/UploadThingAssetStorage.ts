@@ -5,6 +5,16 @@ import { AssetStorageError } from '~/lib/storage/errors';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { getUTApi } from '~/lib/uploadthing/server-helpers';
 
+async function openFile(key: string, signal: AbortSignal) {
+  const utapi = await getUTApi();
+  const { ufsUrl } = await utapi.generateSignedURL(key);
+  const response = await fetch(ufsUrl, { signal });
+  if (!response.ok) {
+    throw new Error(`UploadThing answered ${response.status}`);
+  }
+  return response;
+}
+
 export const UploadThingAssetStorage = Layer.succeed(AssetStorage, {
   // UploadThing's ingest protocol is not a plain presigned-PUT; clients must
   // use the UploadThing SDK's uploader directly (which hits /api/uploadthing).
@@ -22,18 +32,26 @@ export const UploadThingAssetStorage = Layer.succeed(AssetStorage, {
   readAsset: (key) =>
     Effect.tryPromise({
       try: async (signal) => {
-        const utapi = await getUTApi();
-        const { ufsUrl } = await utapi.generateSignedURL(key);
-        const response = await fetch(ufsUrl, { signal });
-        if (!response.ok) {
-          throw new Error(`UploadThing answered ${response.status}`);
-        }
+        const response = await openFile(key, signal);
         return new Uint8Array(await response.arrayBuffer());
       },
       catch: (error) =>
         new AssetStorageError({
           cause: error,
           userMessage: 'Failed to read a file from storage.',
+        }),
+    }),
+
+  confirmAsset: (key) =>
+    Effect.tryPromise({
+      try: async (signal) => {
+        const { body } = await openFile(key, signal);
+        await body?.cancel();
+      },
+      catch: (error) =>
+        new AssetStorageError({
+          cause: error,
+          userMessage: 'Failed to find a file in storage.',
         }),
     }),
 

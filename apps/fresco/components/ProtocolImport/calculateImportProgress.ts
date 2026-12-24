@@ -1,8 +1,8 @@
 export type ImportPhase =
   | 'parsing'
   | 'validating'
-  | 'checking-duplicates'
   | 'extracting-assets'
+  | 'checking-duplicates'
   | 'uploading-protocol'
   | 'uploading-assets'
   | 'saving'
@@ -12,8 +12,8 @@ export type ImportPhase =
 const PHASES: ImportPhase[] = [
   'parsing',
   'validating',
-  'checking-duplicates',
   'extracting-assets',
+  'checking-duplicates',
   'uploading-protocol',
   'uploading-assets',
   'saving',

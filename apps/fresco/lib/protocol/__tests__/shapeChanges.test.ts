@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+
+import { type CodebookShape, shapeChanges } from '../shapeChanges';
+
+const base: CodebookShape = {
+  node: {
+    person: {
+      name: 'Person',
+      variables: {
+        age: { name: 'age', type: 'number' },
+        close: {
+          name: 'close',
+          type: 'ordinal',
+          options: [{ value: 1 }, { value: 2 }],
+        },
+        place: { name: 'place', type: 'layout' },
+      },
+    },
+    venue: { name: 'Venue', variables: { size: { name: 's', type: 'text' } } },
+  },
+  edge: { friend: { name: 'Friend' } },
+  ego: { variables: { consent: { name: 'consent', type: 'boolean' } } },
+};
+
+describe('shapeChanges', () => {
+  it('reports nothing for additions, new names and another order', () => {
+    const person = base.node?.person;
+    expect(
+      shapeChanges(base, {
+        layouts: { circle: {} },
+        ego: base.ego,
+        edge: { ...base.edge, foe: { name: 'Foe' } },
+        node: {
+          venue: { ...base.node?.venue, name: 'Place' },
+          person: {
+            name: 'Someone',
+            variables: {
+              place: { name: 'place', type: 'layout' },
+              close: {
+                name: 'closeness',
+                type: 'ordinal',
+                options: [{ value: 3 }, { value: 2 }, { value: 1 }],
+              },
+              age: { ...person?.variables?.age, name: 'years', type: 'number' },
+            },
+          },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('reports each type, attribute and option that is gone, by its id', () => {
+    expect(
+      shapeChanges(base, {
+        node: {
+          person: {
+            name: 'Person',
+            variables: {
+              // The same name under another id is another attribute.
+              other: { name: 'age', type: 'number' },
+              close: {
+                name: 'close',
+                type: 'ordinal',
+                options: [{ value: '1' }, { value: 2 }],
+              },
+              place: { name: 'place', type: 'layout' },
+            },
+          },
+        },
+        ego: { variables: { consent: { name: 'consent', type: 'text' } } },
+      }),
+    ).toEqual([
+      {
+        kind: 'attributeRemoved',
+        entity: 'node',
+        typeId: 'person',
+        typeName: 'Person',
+        attributeId: 'age',
+        attributeName: 'age',
+      },
+      {
+        kind: 'optionRemoved',
+        entity: 'node',
+        typeId: 'person',
+        typeName: 'Person',
+        attributeId: 'close',
+        attributeName: 'close',
+        value: 1,
+      },
+      {
+        kind: 'typeRemoved',
+        entity: 'node',
+        typeId: 'venue',
+        typeName: 'Venue',
+      },
+      {
+        kind: 'typeRemoved',
+        entity: 'edge',
+        typeId: 'friend',
+        typeName: 'Friend',
+      },
+      {
+        kind: 'attributeTypeChanged',
+        entity: 'ego',
+        attributeId: 'consent',
+        attributeName: 'consent',
+        from: 'boolean',
+        to: 'text',
+      },
+    ]);
+  });
+
+  it('does not report a layout attribute that the migration moved', () => {
+    const { place: _, ...variables } = base.node?.person?.variables ?? {};
+    const node = { ...base.node, person: { name: 'Person', variables } };
+
+    expect(
+      shapeChanges(base, { ...base, node, layouts: { place: {} } }),
+    ).toEqual([]);
+    expect(shapeChanges(base, { ...base, node })).toMatchObject([
+      { kind: 'attributeRemoved', attributeId: 'place' },
+    ]);
+  });
+});

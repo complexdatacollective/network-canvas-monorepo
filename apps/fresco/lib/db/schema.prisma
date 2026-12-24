@@ -24,6 +24,7 @@ model User {
   draftEvents         ProtocolDraftEvent[]
   editLeases          ProtocolEditLease[]  @relation("EditLeaseHolder")
   editRequests        ProtocolEditLease[]  @relation("EditLeaseRequester")
+  stagedResources     StagedResource[]
 }
 
 model Session {
@@ -136,6 +137,7 @@ model ProtocolDraft {
   assets        Asset[]
   events        ProtocolDraftEvent[]
   lease         ProtocolEditLease?
+  staged        StagedResource[]
 
   @@index([baseVersionId])
 }
@@ -184,6 +186,35 @@ model ProtocolEditLease {
 
   @@index([userId])
   @@index([requestedById])
+}
+
+// A file or an API key that an editor chose in a dialog which is still open. It
+// becomes an Asset in the write that uses it. A sweep deletes it after 24 hours.
+model StagedResource {
+  id          String        @id
+  lineageId   String
+  draft       ProtocolDraft @relation(fields: [lineageId], references: [lineageId], onDelete: Cascade)
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tabId       String
+  editId      String
+  requestId   String
+  type        String
+  name        String
+  createdAt   DateTime      @default(now())
+  // For a file only.
+  key         String?       @unique
+  url         String?
+  source      String?
+  contentType String?
+  size        Int?
+  sha256      String?
+  // For an API key only.
+  value       String?
+
+  @@unique([lineageId, userId, tabId, editId, type, requestId])
+  @@index([userId])
+  @@index([createdAt])
 }
 
 // Files in storage that nothing refers to: an upload that is not used yet, or a

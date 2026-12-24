@@ -47,6 +47,33 @@ const activityDetailMessages = defineMessages({
     description:
       'A protocol was removed; protocol is its original file/name. User-controlled values are literal data, not translated copy.',
   },
+  protocolCreated: {
+    id: 'fresco.activity.detail.protocolCreated',
+    defaultMessage: 'User {username} created protocol “{protocol}”.',
+    description:
+      'A new protocol was created in Fresco; protocol is its name. User-controlled values are literal data, not translated copy.',
+  },
+  protocolPublished: {
+    id: 'fresco.activity.detail.protocolPublished',
+    defaultMessage:
+      'User {username} published version {version, number} of protocol “{protocol}”.',
+    description:
+      'The changes to a protocol were published as a new version; protocol is its name and version is the number of the new version. User-controlled values are literal data, not translated copy.',
+  },
+  protocolVersionMadeLive: {
+    id: 'fresco.activity.detail.protocolVersionMadeLive',
+    defaultMessage:
+      'User {username} made version {version, number} of protocol “{protocol}” the live version.',
+    description:
+      'A version of a protocol was made the live version, which is the version used by new interviews; protocol is its name. User-controlled values are literal data, not translated copy.',
+  },
+  protocolDraftDiscarded: {
+    id: 'fresco.activity.detail.protocolDraftDiscarded',
+    defaultMessage:
+      'User {username} discarded the draft of protocol “{protocol}”.',
+    description:
+      'The unpublished changes to a protocol were discarded; protocol is its name. User-controlled values are literal data, not translated copy.',
+  },
   interviewCompleted: {
     id: 'fresco.activity.detail.interviewCompleted',
     defaultMessage: 'Participant “{participant}” completed an interview.',
@@ -214,6 +241,24 @@ const activityValueSchemas = {
     protocol: z.string(),
   }),
   protocolUninstalled: z.strictObject({
+    username: z.string(),
+    protocol: z.string(),
+  }),
+  protocolCreated: z.strictObject({
+    username: z.string(),
+    protocol: z.string(),
+  }),
+  protocolPublished: z.strictObject({
+    username: z.string(),
+    protocol: z.string(),
+    version: z.number(),
+  }),
+  protocolVersionMadeLive: z.strictObject({
+    username: z.string(),
+    protocol: z.string(),
+    version: z.number(),
+  }),
+  protocolDraftDiscarded: z.strictObject({
     username: z.string(),
     protocol: z.string(),
   }),

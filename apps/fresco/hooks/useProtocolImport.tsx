@@ -13,12 +13,8 @@ import { AppErrorMessage, AppMessage } from '@codaco/app-i18n/react';
 import Spinner from '@codaco/fresco-ui/Spinner';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import { ensureError } from '@codaco/shared-consts';
-import {
-  cleanupUploadedFiles,
-  getNewAssetIds,
-  getProtocolByHash,
-  insertProtocol,
-} from '~/actions/protocols';
+import { importProtocol, inspectImport } from '~/actions/importProtocol';
+import { cleanupUploadedFiles } from '~/actions/protocols';
 import {
   calculateImportProgress,
   type ImportPhase,
@@ -31,11 +27,11 @@ import {
   captureClientException,
 } from '~/lib/posthog-client';
 import { type ProtocolValidationError } from '~/lib/protocol/validateImportedProtocol';
-import { type AssetInsertType } from '~/schemas/protocol';
-import { DatabaseError } from '~/utils/databaseError';
+import type { ImportFile } from '~/schemas/protocol';
 import {
   fileAsArrayBuffer,
-  partitionProtocolAssets,
+  protocolFiles,
+  sha256Of,
 } from '~/utils/protocolImport';
 import { getProtocolSizeError } from '~/utils/protocolSize';
 
@@ -53,13 +49,6 @@ const messages = defineMessages({
       'The uploaded protocol file did not match the requested file.',
     description:
       'Error in the protocol import toast when the file reported back by storage after upload has a different name from the protocol file the researcher chose.',
-  },
-
-  checkAssets: {
-    id: 'fresco.protocolImport.checkAssets',
-    defaultMessage: 'Could not check for existing assets.',
-    description:
-      "Error in the protocol import toast when asking the server which of the protocol's media files (assets) are already stored fails.",
   },
 
   importedName: {
@@ -305,6 +294,14 @@ export const useProtocolImport = () => {
     // cleaned up on a best-effort basis if the import fails partway through.
     const uploadedKeys: string[] = [];
 
+    const showThatItExists = () =>
+      updateToastPhase(toastId, 'error', {
+        error: createMessageError(
+          messages.protocolAlreadyExistsDeleteTheExistingProtocol,
+        ),
+        onRetry: retryThisFile,
+      });
+
     try {
       // Phase: Parsing
       updateToastPhase(toastId, 'parsing');
@@ -330,71 +327,41 @@ export const useProtocolImport = () => {
 
       const validatedProtocol = validationResult.protocol;
 
-      // Phase: Checking duplicates
-      updateToastPhase(toastId, 'checking-duplicates');
-      const protocolHash = pipeline.hashImportedProtocol(validatedProtocol);
-      const exists = await getProtocolByHash(protocolHash);
-      if (exists) {
-        updateToastPhase(toastId, 'error', {
-          error: createMessageError(
-            messages.protocolAlreadyExistsDeleteTheExistingProtocol,
-          ),
-          onRetry: retryThisFile,
-        });
-        return;
-      }
-
       // Phase: Extracting assets
-      //
-      // Deliberately after the duplicate check: re-importing a protocol that
-      // is already installed should cost the researcher the hash, not the
-      // inflation of every video in it.
       //
       // The archive's own manifest resolves the media, because its `source`
       // values are the only ones that describe entries in this zip; the
       // validated document supplies what gets stored against them.
       updateToastPhase(toastId, 'extracting-assets');
       const extractedAssets = await pipeline.readProtocolAssets(reader);
-
-      const { fileAssets, apikeyAssets } = partitionProtocolAssets(
-        validatedProtocol,
-        extractedAssets,
-      );
-
-      const newAssets: typeof fileAssets = [];
-      const existingAssetIds: string[] = [];
-      let newAssetsWithCombinedMetadata: AssetInsertType[] = [];
-      const newApikeyAssets: typeof apikeyAssets = [];
-
-      try {
-        const newFileAssetIds = await getNewAssetIds(
-          fileAssets.map((asset) => asset.assetId),
-        );
-
-        fileAssets.forEach((asset) => {
-          if (newFileAssetIds.includes(asset.assetId)) {
-            newAssets.push(asset);
-          } else {
-            existingAssetIds.push(asset.assetId);
-          }
-        });
-
-        const newApikeyAssetIds = await getNewAssetIds(
-          apikeyAssets.map((apiKey) => apiKey.assetId),
-        );
-
-        apikeyAssets.forEach((apiKey) => {
-          if (newApikeyAssetIds.includes(apiKey.assetId)) {
-            newApikeyAssets.push(apiKey);
-          } else {
-            existingAssetIds.push(apiKey.assetId);
-          }
-        });
-      } catch (_e) {
-        throw new Error(createMessageError(messages.checkAssets), {
-          cause: _e,
-        });
+      const hashedFiles: (ReturnType<typeof protocolFiles>[number] & {
+        sha256: string | null;
+      })[] = [];
+      // One at a time, because each is wholly in memory while it is hashed.
+      for (const each of protocolFiles(validatedProtocol, extractedAssets)) {
+        hashedFiles.push({ ...each, sha256: await sha256Of(each.file) });
       }
+
+      // Phase: Checking duplicates
+      updateToastPhase(toastId, 'checking-duplicates');
+      const inspection = await inspectImport({
+        protocol: validatedProtocol,
+        files: hashedFiles.map(({ assetId, sha256 }) => ({ assetId, sha256 })),
+      });
+      if (
+        inspection.status === 'alreadyHere' ||
+        (inspection.status === 'resembles' && !inspection.canBeSeparate)
+      ) {
+        showThatItExists();
+        return;
+      }
+      if (inspection.status !== 'new' && inspection.status !== 'resembles') {
+        throw new Error(`The protocol was refused: ${inspection.status}`);
+      }
+      const { filesToUpload } = inspection;
+      const newFiles = hashedFiles.filter(({ assetId }) =>
+        filesToUpload.includes(assetId),
+      );
 
       // Phase: Uploading protocol
       updateToastPhase(toastId, 'uploading-protocol');
@@ -416,9 +383,9 @@ export const useProtocolImport = () => {
       // Phase: Uploading assets
       updateToastPhase(toastId, 'uploading-assets');
 
-      const uploadedAssetFiles = newAssets.length
+      const uploadedAssetFiles = newFiles.length
         ? await uploadAssets(
-            newAssets.map((asset) => asset.file),
+            newFiles.map(({ file: newFile }) => newFile),
             (progress) => {
               updateToastPhase(toastId, 'uploading-assets', {
                 phaseProgress: progress,
@@ -431,36 +398,39 @@ export const useProtocolImport = () => {
         ...uploadedAssetFiles.map((uploadedFile) => uploadedFile.key),
       );
 
-      newAssetsWithCombinedMetadata = newAssets.map((asset) => {
+      const files = hashedFiles.map((each): ImportFile => {
+        const { assetId, sha256 } = each;
+        // Fresco recognises a file by its hash, so it asks for one without.
+        if (sha256 !== null && !filesToUpload.includes(assetId)) {
+          return { source: 'stored', assetId, sha256 };
+        }
         const uploadedAsset = uploadedAssetFiles.find(
-          (uploadedFile) => uploadedFile.name === asset.name,
+          (uploadedFile) => uploadedFile.name === each.file.name,
         );
-
         if (!uploadedAsset) {
           throw new Error(createMessageError(messages.copyAssetUploadFailed));
         }
-
-        return {
-          key: uploadedAsset.key,
-          assetId: asset.assetId,
-          name: asset.name,
-          type: asset.type,
-          size: uploadedAsset.size,
-        };
+        const { key, size } = uploadedAsset;
+        return { source: 'uploaded', assetId, key, size };
       });
 
       // Phase: Saving
       updateToastPhase(toastId, 'saving');
-      const result = await insertProtocol({
+      const outcome = await importProtocol({
         protocol: validatedProtocol,
-        protocolName: fileName,
-        newAssets: [...newAssetsWithCombinedMetadata, ...newApikeyAssets],
-        existingAssetIds: existingAssetIds,
-        originalFile: { key: uploadedOriginalFile.key },
+        files,
+        target: {
+          kind: 'separate',
+          originalFileKey: uploadedOriginalFile.key,
+        },
       });
-
-      if (result.error) {
-        throw new DatabaseError(result.error, result.errorDetails);
+      if (outcome.status === 'alreadyHere' || outcome.status === 'hashTaken') {
+        void cleanupUploadedFiles(uploadedKeys);
+        showThatItExists();
+        return;
+      }
+      if (outcome.status !== 'imported') {
+        throw new Error(`The protocol was refused: ${outcome.status}`);
       }
 
       // Phase: Complete

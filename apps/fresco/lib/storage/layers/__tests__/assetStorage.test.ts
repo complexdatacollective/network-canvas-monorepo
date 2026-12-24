@@ -2,6 +2,7 @@ import {
   DeleteObjectsCommand,
   type DeleteObjectsCommandOutput,
   GetObjectCommand,
+  HeadObjectCommand,
 } from '@aws-sdk/client-s3';
 import { Effect, type Layer } from 'effect';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,6 +30,11 @@ const bytes = new Uint8Array([1, 2, 3]);
 const read = (layer: Layer.Layer<AssetStorage>) =>
   Effect.gen(function* () {
     return yield* (yield* AssetStorage).readAsset('a.png');
+  }).pipe(Effect.provide(layer), Effect.runPromise);
+
+const confirm = (layer: Layer.Layer<AssetStorage>) =>
+  Effect.gen(function* () {
+    yield* (yield* AssetStorage).confirmAsset('a.png');
   }).pipe(Effect.provide(layer), Effect.runPromise);
 
 const remove = (keys: string[]) =>
@@ -83,6 +89,37 @@ describe('reading a file from UploadThing', () => {
       vi.fn().mockResolvedValue(new Response('no', { status: 404 })),
     );
     await expect(read(UploadThingAssetStorage)).rejects.toMatchObject({
+      _tag: 'AssetStorageError',
+    });
+  });
+});
+
+describe('confirming that a file is there', () => {
+  it('asks S3 without reading the file', async () => {
+    send.mockResolvedValueOnce({});
+    await expect(confirm(S3AssetStorage)).resolves.toBeUndefined();
+    const command: unknown = send.mock.calls[0]?.[0];
+    expect(command).toBeInstanceOf(HeadObjectCommand);
+    expect(command).toHaveProperty('input', { Bucket: 'assets', Key: 'a.png' });
+
+    send.mockRejectedValueOnce(new Error('NotFound'));
+    await expect(confirm(S3AssetStorage)).rejects.toMatchObject({
+      _tag: 'AssetStorageError',
+    });
+  });
+
+  it('asks UploadThing without reading the file', async () => {
+    generateSignedURL.mockResolvedValue({ ufsUrl: 'https://signed.test/a' });
+    const cancel = vi.fn();
+    const fetchFile = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(new ReadableStream({ cancel })))
+      .mockResolvedValueOnce(new Response('no', { status: 404 }));
+    vi.stubGlobal('fetch', fetchFile);
+
+    await expect(confirm(UploadThingAssetStorage)).resolves.toBeUndefined();
+    expect(cancel).toHaveBeenCalledOnce();
+    await expect(confirm(UploadThingAssetStorage)).rejects.toMatchObject({
       _tag: 'AssetStorageError',
     });
   });

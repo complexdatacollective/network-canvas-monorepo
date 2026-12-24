@@ -1,39 +1,71 @@
 import 'server-only';
-import { type CurrentProtocol as LegacyProtocol } from 'fresco-schema-8/protocol-validation';
 import { z } from 'zod';
 
-import { type CurrentProtocol } from '@codaco/protocol-validation';
+/** Only looked at far enough to choose the schema that validates it. */
+const documentSchema = z.looseObject({ schemaVersion: z.number() });
 
-const assetInsertSchema = z.object({
-  key: z.string().min(1),
-  assetId: z.string().min(1),
-  name: z.string(),
-  type: z.string(),
-  size: z.number().int().nonnegative(),
-  value: z.string().optional(),
+const assetIdSchema = z.string().min(1);
+
+/** What the browser says about each resource of the protocol that is a file. */
+const inspectedFileSchema = z.union([
+  z.object({
+    assetId: assetIdSchema,
+    /** `null` when the browser cannot compute it. */
+    sha256: z.string().nullable(),
+  }),
+  /** The protocol file does not contain it. */
+  z.object({ assetId: assetIdSchema, missing: z.literal(true) }),
+]);
+
+export const inspectImportSchema = z.object({
+  protocol: documentSchema,
+  files: z.array(inspectedFileSchema),
 });
 
-export type AssetInsertType = z.infer<typeof assetInsertSchema>;
+export type InspectImportRequest = z.input<typeof inspectImportSchema>;
 
-/**
- * Everything that `insertProtocol` is given. The protocol itself is only
- * looked at far enough to choose the schema that validates it.
- */
-export const protocolInsertSchema = z.object({
-  protocol: z.looseObject({ schemaVersion: z.number() }),
-  protocolName: z.string().min(1),
-  newAssets: z.array(assetInsertSchema),
-  existingAssetIds: z.array(z.string().min(1)),
-  originalFile: z.object({ key: z.string().min(1) }),
+const importFileSchema = z.discriminatedUnion('source', [
+  z.object({
+    source: z.literal('uploaded'),
+    assetId: assetIdSchema,
+    key: z.string().min(1),
+    size: z.number().int().nonnegative(),
+  }),
+  /** `inspectImport` did not ask for it, because Fresco has it already. */
+  z.object({
+    source: z.literal('stored'),
+    assetId: assetIdSchema,
+    sha256: z.string(),
+  }),
+  /** The protocol file does not contain it. */
+  z.object({ source: z.literal('missing'), assetId: assetIdSchema }),
+]);
+
+export type ImportFile = z.infer<typeof importFileSchema>;
+
+const importTargetSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('separate'),
+    /** Not needed for a protocol that can only be a draft. */
+    originalFileKey: z.string().min(1).optional(),
+  }),
+  /** Replaces the draft, for which the person must have the lease. */
+  z.object({
+    kind: z.literal('nextVersion'),
+    lineageId: z.string().min(1),
+    tabId: z.string().min(1),
+    fence: z.bigint(),
+    /** Identifies the import, so that a repeat of it changes nothing. */
+    requestId: z.string().min(1),
+    /** The language of the text of a schema 8 protocol, which is migrated. */
+    authoringLocale: z.string().min(1).optional(),
+  }),
+]);
+
+export const importProtocolSchema = z.object({
+  protocol: documentSchema,
+  files: z.array(importFileSchema),
+  target: importTargetSchema,
 });
 
-/**
- * What `insertProtocol` stores: a protocol at the current schema, or one the
- * researcher chose to keep at schema 8 when importing it.
- */
-export type ProtocolInsert = Omit<
-  z.infer<typeof protocolInsertSchema>,
-  'protocol'
-> & {
-  protocol: CurrentProtocol | LegacyProtocol;
-};
+export type ImportProtocolRequest = z.input<typeof importProtocolSchema>;
