@@ -867,7 +867,11 @@ describe('a node type save', () => {
     const kept = {
       label: { en: '*Someone*' },
       dynamicAttributes: {
-        [testId('nickname')]: { name: 'Nickname', text: { en: 'Pal' } },
+        [testId('nickname')]: {
+          name: 'Nickname',
+          type: 'number',
+          value: { number: 1 },
+        },
       },
       conditions: { [own]: condition },
       functions: { [own]: use },

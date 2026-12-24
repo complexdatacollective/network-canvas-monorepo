@@ -46,6 +46,7 @@ const PERSON = fixtureTypeId('node', 'person');
 const NICKNAME = testId('dynamic/nickname');
 const TIE = testId('dynamic/tie');
 const GREETING = testId('dynamic/greeting');
+const SIZE_GROUP = testId('dynamic/size group');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const CONTACT_TYPE = fixtureVariableId(
@@ -132,6 +133,58 @@ const panel = (name: string) => ({
 });
 
 /**
+ * What gives the codebook owner at `owner` the Categorical dynamic attribute
+ * `id`, whose options have labels to translate, with the condition that it
+ * reads, about a function that every owner can use.
+ */
+const withCategorical = (
+  owner: Path,
+  id: string,
+  name: string,
+): (readonly [Path, unknown])[] => {
+  const often = testId(`dynamic/${name}/often`);
+  const conditionId = testId(`dynamic/${name}/condition`);
+  const functionId = testId(`dynamic/${name}/function`);
+  return [
+    [
+      [...owner, 'dynamicAttributes'],
+      {
+        [id]: {
+          name,
+          type: 'categorical',
+          options: [
+            { id: often, label: en('Often'), value: 'often' },
+            {
+              id: testId(`dynamic/${name}/never`),
+              label: en('Never'),
+              value: 'never',
+            },
+          ],
+          value: {
+            cases: [{ conditionId, when: 'met', value: { option: often } }],
+          },
+        },
+      },
+    ],
+    [
+      [...owner, 'conditions'],
+      {
+        [conditionId]: {
+          rules: [
+            {
+              id: testId(`dynamic/${name}/rule`),
+              type: 'function',
+              options: { function: functionId, operator: 'EXISTS' },
+            },
+          ],
+        },
+      },
+    ],
+    [[...owner, 'functions'], { [functionId]: { function: 'today' } }],
+  ];
+};
+
+/**
  * Every localized field the all-interfaces fixture leaves empty, filled, so
  * that each one the schema declares appears at least once. Two variables are
  * renamed so that a label shows it reads the codebook name, not the id.
@@ -146,18 +199,11 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
     'Flag for follow-up',
   ],
   [['codebook', 'node', PERSON, 'label'], en('*Someone*')],
-  [
-    ['codebook', 'node', PERSON, 'dynamicAttributes'],
-    { [NICKNAME]: { name: 'Nickname', text: en('Pal') } },
-  ],
-  [
-    ['codebook', 'edge', KNOWS, 'dynamicAttributes'],
-    { [TIE]: { name: 'Tie', text: en('Acquaintance') } },
-  ],
-  [
-    ['codebook', 'ego', 'dynamicAttributes'],
-    { [GREETING]: { name: 'Greeting', text: en('Hello') } },
-  ],
+  ...withCategorical(['codebook', 'node', PERSON], NICKNAME, 'Nickname'),
+  ...withCategorical(['codebook', 'edge', KNOWS], TIE, 'Tie'),
+  ...withCategorical(['codebook', 'ego'], GREETING, 'Greeting'),
+  [['codebook', 'interview'], {}],
+  ...withCategorical(['codebook', 'interview'], SIZE_GROUP, 'Size group'),
   [
     ['codebook', 'node', PERSON, 'variables', CONTACT_TYPE, 'name'],
     'Contact type',
@@ -624,19 +670,16 @@ const patternOf = (path: Path): string => {
 };
 
 // A label that repeats a segment of its own schema path, holds an unformatted
-// placeholder, or is a bare number is the schema showing through. A node type's
-// label is the exception: it is a dynamic attribute whose name is "label".
+// placeholder, or is a bare number is the schema showing through.
 const looksRaw = (label: string, pattern: string): boolean =>
-  !(pattern === 'codebook.node.*.label' && label === 'label') &&
-  (label.trim() === '' ||
-    label.includes('{') ||
-    /^\d+$/u.test(label) ||
-    pattern
-      .split('.')
-      .some(
-        (segment) =>
-          segment !== POSITION && segment !== KEY && segment === label,
-      ));
+  label.trim() === '' ||
+  label.includes('{') ||
+  /^\d+$/u.test(label) ||
+  pattern
+    .split('.')
+    .some(
+      (segment) => segment !== POSITION && segment !== KEY && segment === label,
+    );
 
 const name = (path: Path) => nameLocalizedText(enIntl, protocol, path);
 
@@ -675,9 +718,9 @@ describe('nameLocalizedText', () => {
     expect(unnamed).toEqual([]);
   });
 
-  it('names the label of a node type by the name of that dynamic attribute', () => {
+  it('names the label of a node type as the node type editor does', () => {
     expect(name(['codebook', 'node', PERSON, 'label'])).toEqual([
-      { key: '["label"]', label: 'label' },
+      { key: '["label"]', label: 'Label' },
     ]);
   });
 
@@ -697,21 +740,30 @@ describe('nameLocalizedText', () => {
       ['codebook', 'ego', 'dynamicAttributes', GREETING],
       'Greeting',
     ],
+    [
+      'the interview',
+      ['codebook', 'interview', 'dynamicAttributes', SIZE_GROUP],
+      'Size group',
+    ],
   ])(
-    'names the text of a dynamic attribute of %s by its name',
+    'names the label of an option of a dynamic attribute of %s by its name and the option',
     (_entity, at, dynamicAttributeName) => {
       const id = at.at(-1);
-      expect(name([...at, 'text'])).toEqual([
+      expect(name([...at, 'options', 0, 'label'])).toEqual([
         { key: '["dynamicAttributes"]', label: 'Dynamic attribute' },
         {
           key: JSON.stringify(['dynamicAttributes', id]),
           label: dynamicAttributeName,
         },
+        {
+          key: JSON.stringify(['dynamicAttributes', id, 'options', 0, 'label']),
+          label: 'Option 1 label',
+        },
       ]);
     },
   );
 
-  it('names the text of a dynamic attribute that has no name as untitled', () => {
+  it('names a dynamic attribute that has no name as untitled', () => {
     const unnamed = structuredClone(protocol);
     const nickname =
       unnamed.codebook.node?.[PERSON]?.dynamicAttributes?.[NICKNAME];
@@ -719,10 +771,10 @@ describe('nameLocalizedText', () => {
     nickname.name = ' ';
     const at = ['codebook', 'node', PERSON, 'dynamicAttributes', NICKNAME];
     expect(
-      nameLocalizedText(enIntl, unnamed, [...at, 'text'])?.map(
+      nameLocalizedText(enIntl, unnamed, [...at, 'options', 0, 'label'])?.map(
         ({ label }) => label,
       ),
-    ).toEqual(['Dynamic attribute', 'Untitled']);
+    ).toEqual(['Dynamic attribute', 'Untitled', 'Option 1 label']);
   });
 
   it('gives no name to a stage’s own name, which is not localized', () => {

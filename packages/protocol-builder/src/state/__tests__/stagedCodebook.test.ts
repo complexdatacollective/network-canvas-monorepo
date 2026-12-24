@@ -838,9 +838,8 @@ describe('the interview, whose section is absent while it is empty', () => {
 
   it('is added to the codebook by a staged dynamic attribute, and removed with the last', () => {
     expect(
-      codebookWithStaged({}, { [INTERVIEW]: { base: null, edited: total } })
-        .interview,
-    ).toEqual(total);
+      codebookWithStaged({}, { [INTERVIEW]: { base: null, edited: total } }),
+    ).toHaveProperty('interview', total);
     expect(
       codebookWithStaged(
         { interview: total },

@@ -1,9 +1,13 @@
 import { useCallback, useMemo } from 'react';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
-import type { Label, LocalizedString } from '@codaco/protocol-validation';
+import type {
+  CodebookDynamicAttribute,
+  Label,
+} from '@codaco/protocol-validation';
 import { normalizeCodebookName } from '@codaco/shared-consts';
 
+import { recordOf } from '../codebook/codebookOwners.ts';
 import {
   documentWithEntityProperties,
   entityDocumentAsSaved,
@@ -17,47 +21,44 @@ import type { CodebookSubject } from '../protocol-context.ts';
 import { useProtocolLocalization } from './ProtocolLocalization.tsx';
 
 /**
- * A dynamic attribute as it is written: its name, its description, if it has
- * one, and its text.
+ * A dynamic attribute to be saved, with the conditions and functions that its
+ * value reads, which its owner declares beside it.
  */
-export type DynamicAttributeDraft = Readonly<{
-  name: string;
-  description?: string;
-  text: LocalizedString;
-}>;
+export type DynamicAttributeResult = Readonly<{
+  attribute: CodebookDynamicAttribute;
+}> &
+  TextDefinitions;
 
 /**
  * A dynamic attribute as it is stored: its name normalized, and its
  * description without surrounding space, left out when it is empty.
  */
-export const dynamicAttributeAsSaved = ({
-  name,
+const dynamicAttributeAsSaved = ({
   description,
-  text,
-}: DynamicAttributeDraft): DynamicAttributeDraft => {
+  ...attribute
+}: CodebookDynamicAttribute): CodebookDynamicAttribute => {
   const described = description?.trim() ?? '';
   return {
-    name: normalizeCodebookName(name),
+    ...attribute,
+    name: normalizeCodebookName(attribute.name),
     ...(described !== '' && { description: described }),
-    text,
   };
 };
 
 export type CodebookDynamicAttributeWrites = Readonly<{
   /**
-   * Writes the dynamic attribute `id` of `subject` (creating it, when the
-   * entity type has none with that id), with the conditions and functions
-   * that its text reads.
+   * Writes the dynamic attribute `id` of `owner` (creating it, when the owner
+   * has none with that id), with the conditions and functions that it reads.
+   * The first of the interview's creates the interview's section.
    */
   saveDynamicAttribute: (
-    subject: CodebookSubject,
+    owner: CodebookSubject,
     id: string,
-    dynamicAttribute: DynamicAttributeDraft,
-    definitions: TextDefinitions,
+    result: DynamicAttributeResult,
   ) => Promise<CodebookWriteOutcome>;
   /**
-   * Writes the Label of the node type `type`: `'default'`, or the
-   * researcher's own text with the conditions and functions that it reads.
+   * Writes the Label of the node type `type`, with the conditions and
+   * functions that it reads.
    */
   saveLabel: (
     type: string,
@@ -66,20 +67,12 @@ export type CodebookDynamicAttributeWrites = Readonly<{
   ) => Promise<CodebookWriteOutcome>;
 }>;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
-  isRecord(value) ? value : {};
-
 /**
- * The codebook writes of the editors of a codebook entity type's
- * definitions that are opened outside the entity type's own editor: the
- * dialog that creates a dynamic attribute from a text's Attribute menu, and
- * the popovers that a Label's or a dynamic attribute's pill opens. Each
+ * The codebook writes of the editors of a codebook owner's definitions that
+ * are opened outside the owner's own editor, such as from a pill in text. Each
  * write is laid over the section as the host holds it when the lock is
- * taken, adds the conditions and functions that the text reads, and leaves
- * out those that nothing reads any more (`entityDocumentAsSaved`).
+ * taken, adds the conditions and functions that the definition reads, and
+ * leaves out those that nothing reads any more (`entityDocumentAsSaved`).
  *
  * Inside a stage editor each write is kept with the stage (see
  * `StagedCodebookStore`): Save stage writes it with the stage, and Cancel
@@ -121,18 +114,17 @@ export function useCodebookDynamicAttributes(): CodebookDynamicAttributeWrites {
 
   const saveDynamicAttribute = useCallback(
     (
-      subject: CodebookSubject,
+      owner: CodebookSubject,
       id: string,
-      dynamicAttribute: DynamicAttributeDraft,
-      definitions: TextDefinitions,
+      { attribute, ...definitions }: DynamicAttributeResult,
     ) =>
       writeDefinition(
-        subject,
+        owner,
         (document) => ({
           ...document,
           dynamicAttributes: {
             ...recordOf(document.dynamicAttributes),
-            [id]: dynamicAttributeAsSaved(dynamicAttribute),
+            [id]: dynamicAttributeAsSaved(attribute),
           },
         }),
         definitions,

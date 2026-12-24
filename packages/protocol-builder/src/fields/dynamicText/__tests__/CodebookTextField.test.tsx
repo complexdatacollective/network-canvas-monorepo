@@ -5,118 +5,79 @@ import { describe, expect, it } from 'vitest';
 
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import {
+  codebookTextOf,
   dynamicValueNameFor,
-  LABEL_DEFINITION_KEY,
   type LocalizedString,
 } from '@codaco/protocol-validation';
 
 import { CodebookEditorHost } from '../../../codebook/__tests__/codebookEditorHost.tsx';
+import { recordOf } from '../../../codebook/codebookOwners.ts';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
-import { testId, testVariableId } from '../../../testing/testId.ts';
+import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { CodebookTextField } from '../CodebookTextField.tsx';
-import type { TextDefinitions } from '../editorEnvironment.ts';
 
-const PERSON = { entity: 'node', type: 'person' } as const;
+const PERSON = testTypeId('person');
 const NAME = testVariableId('name');
-const EDITED = testId('dynamic attribute/edited');
-const SHOWS_EDITED = testId('dynamic attribute/shows edited');
-const UNRELATED = testId('dynamic attribute/unrelated');
-const edited = dynamicValueNameFor({
-  kind: 'dynamicAttribute',
+const NICKNAME = testId('dynamic attribute/nickname');
+
+const label = dynamicValueNameFor({ kind: 'label', role: 'node' });
+const attribute = dynamicValueNameFor({
+  kind: 'attribute',
   role: 'node',
-  id: EDITED,
+  variableId: NAME,
 });
 
 type Held = { current: Readonly<Record<string, unknown>> };
 
-/**
- * The field editing the dynamic attribute “Edited”, whose text is `text`, or
- * the Label where `editing` says so; `label` is the type's Label.
- */
+/** The Label of a Person, whose text is `text`, as the type's editor has it. */
 const renderField = (
   text: LocalizedString,
-  {
-    label = 'default',
-    editing = EDITED,
-    conditions,
-  }: Readonly<{
-    label?: unknown;
-    editing?: string;
-    /** The type's conditions, which the text's logic tests. */
-    conditions?: Readonly<Record<string, unknown>>;
-  }> = {},
+  conditions: Readonly<Record<string, unknown>> = {},
 ) => {
   const held: Held = { current: {} };
   function Host() {
-    const [entityDefinition, setEntityDefinition] = useState<
+    const [definition, setDefinition] = useState<
       Readonly<Record<string, unknown>>
     >({
       name: 'Person',
-      label,
+      color: 'node-color-seq-1',
+      icon: 'add-a-person',
+      shape: { default: 'circle' },
+      label: text,
       variables: { [NAME]: { name: 'name', type: 'text' } },
       dynamicAttributes: {
-        [EDITED]: { name: 'Edited', text },
-        [SHOWS_EDITED]: { name: 'Shows edited', text: { en: `{${edited}}` } },
-        [UNRELATED]: { name: 'Unrelated', text: { en: 'Hello' } },
+        [NICKNAME]: {
+          name: 'Nickname',
+          type: 'text',
+          value: { value: attribute },
+        },
       },
-      // A type whose rules are described, as a node type has them.
-      ...(conditions !== undefined && {
-        conditions,
-        color: 'node-color-seq-1',
-        shape: { default: 'circle' },
-      }),
+      conditions,
     });
     useEffect(() => {
-      held.current = entityDefinition;
+      held.current = definition;
     });
-    const current = entityDefinition.dynamicAttributes as Record<
-      string,
-      { name: string; text: LocalizedString }
-    >;
     return (
       <CodebookTextField
         id="value"
         name="value"
-        ariaLabelledBy="value-label"
-        subject={PERSON}
-        definitionKey={editing}
-        entityDefinition={entityDefinition}
+        aria-labelledby="value-label"
+        nodeType={PERSON}
+        ownerDefinition={definition}
         codebook={undefined}
-        text={
-          editing === LABEL_DEFINITION_KEY
-            ? (entityDefinition.label as LocalizedString)
-            : current[EDITED]?.text
+        value={codebookTextOf(definition.label)}
+        onChange={(next) =>
+          setDefinition((current) => ({ ...current, label: next }))
         }
-        onTextChange={(next) =>
-          setEntityDefinition((definition) =>
-            editing === LABEL_DEFINITION_KEY
-              ? { ...definition, label: next }
-              : {
-                  ...definition,
-                  dynamicAttributes: {
-                    ...current,
-                    [EDITED]: { name: 'Edited', text: next },
-                  },
-                },
-          )
-        }
-        onDefinitionsChange={(
-          update: (definitions: TextDefinitions) => TextDefinitions,
-        ) =>
-          setEntityDefinition((definition) => {
-            const next = update({
-              conditions: (definition.conditions ?? {}) as Record<
-                string,
-                unknown
-              >,
-              functions: (definition.functions ?? {}) as Record<
-                string,
-                unknown
-              >,
-            });
-            return { ...definition, ...next };
-          })
+        onDefinitionsChange={(update) =>
+          setDefinition((current) => ({
+            ...current,
+            ...update({
+              conditions: recordOf(current.conditions),
+              functions: recordOf(current.functions),
+            }),
+          }))
         }
       />
     );
@@ -127,7 +88,7 @@ const renderField = (
       <ProtocolLocalizationProvider
         localization={{ defaultLocale: 'en', locales: ['en'] }}
       >
-        <span id="value-label">Value</span>
+        <span id="value-label">Label</span>
         <Host />
       </ProtocolLocalizationProvider>
     </CodebookEditorHost>,
@@ -135,94 +96,51 @@ const renderField = (
   return { user, held };
 };
 
-const openAttributeMenu = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole('textbox', { name: 'Value' }));
-  await chooseFromInsertMenu(user, /^Attribute/);
-  return screen.findByRole('listbox');
-};
-
 describe('CodebookTextField', () => {
-  it('offers its own entity’s attributes and the dynamic attributes that do not show it, and creates none', async () => {
+  it('offers the node’s attributes and dynamic attributes, but not the label, and creates none', async () => {
     const { user } = renderField({ en: 'Pal' });
-    const list = await openAttributeMenu(user);
+    await user.click(await screen.findByRole('textbox', { name: 'Label' }));
+    await chooseFromInsertMenu(user, /^Attribute/);
+    const list = await screen.findByRole('listbox');
 
     expect(within(list).getByRole('option', { name: /^name/ })).toBeVisible();
     expect(
-      within(list).getByRole('option', { name: /^Unrelated/ }),
+      within(list).getByRole('option', { name: /^Nickname/ }),
     ).toBeVisible();
-    // It would show itself through the other.
-    expect(
-      within(list).queryByRole('option', { name: /^Shows edited/ }),
-    ).toBeNull();
-    expect(within(list).queryByRole('option', { name: /^Edited/ })).toBeNull();
+    expect(within(list).queryByRole('option', { name: /^label/i })).toBeNull();
     expect(screen.queryByText('Create dynamic attribute')).toBeNull();
   });
 
-  it('writes the text that the researcher types into the definition', async () => {
+  it('writes the text that the researcher types', async () => {
     const { user, held } = renderField({ en: 'Pal' });
-    await user.click(await screen.findByRole('textbox', { name: 'Value' }));
+    await user.click(await screen.findByRole('textbox', { name: 'Label' }));
     await user.keyboard(' Joe');
 
     await waitFor(() =>
-      expect(held.current.dynamicAttributes).toMatchObject({
-        [EDITED]: { text: { en: expect.stringContaining('Joe') } },
+      expect(held.current.label).toEqual({
+        en: expect.stringContaining('Joe'),
       }),
     );
   });
 
-  it('says so when its text shows itself', async () => {
-    renderField({
-      en: `{${dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id: SHOWS_EDITED })}}`,
-    });
+  it('says so when the label shows itself', async () => {
+    renderField({ en: `{${label}}` });
 
     expect(
-      await screen.findByText(
-        'A dynamic attribute cannot show itself, either directly or through another dynamic attribute.',
-      ),
+      await screen.findByText('The label cannot show itself.'),
     ).toBeInTheDocument();
-  });
-
-  it('does not offer the label to the label’s own text', async () => {
-    const { user } = renderField(
-      { en: 'Pal' },
-      { label: { en: 'Pal' }, editing: LABEL_DEFINITION_KEY },
+    expect(screen.getByRole('textbox', { name: 'Label' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
     );
-    const list = await openAttributeMenu(user);
-
-    expect(
-      within(list).getByRole('option', { name: /^name/ }),
-    ).toBeInTheDocument();
-    expect(within(list).queryByRole('option', { name: /^label/ })).toBeNull();
   });
 
-  it('does not offer the label to a dynamic attribute that the label shows', async () => {
-    const { user } = renderField(
-      { en: 'Pal' },
-      { label: { en: `{${edited}}` } },
-    );
-    const list = await openAttributeMenu(user);
-
-    expect(
-      within(list).getByRole('option', { name: /^Unrelated/ }),
-    ).toBeInTheDocument();
-    expect(within(list).queryByRole('option', { name: /^label/ })).toBeNull();
-  });
-
-  it('offers the label to a dynamic attribute that the label does not show', async () => {
-    const { user } = renderField({ en: 'Pal' });
-    const list = await openAttributeMenu(user);
-
-    expect(
-      within(list).getByRole('option', { name: /^label/ }),
-    ).toBeInTheDocument();
-  });
-
-  it('takes back a rule changed in the settings of its logic with the keys for undo, and makes it again with those for redo', async () => {
+  it('takes back a rule changed in the settings of its conditional text with the keys for undo, and makes it again with those for redo', async () => {
     const NAMED = testId('condition/named');
     const rule = (key: string, operator: string) => ({
       id: testId(`rule/${key}`),
       type: 'node',
-      options: { type: 'person', attribute: NAME, operator },
+      options: { type: PERSON, attribute: NAME, operator },
     });
     const HAS_NAME = rule('has-name', 'EXISTS');
     const HAS_NO_NAME = rule('has-no-name', 'NOT_EXISTS');
@@ -232,32 +150,27 @@ describe('CodebookTextField', () => {
     });
     const { user, held } = renderField(
       { en: `{${named}, select, true {Pal} other {Friend}}` },
-      {
-        conditions: {
-          [NAMED]: { join: 'OR', rules: [HAS_NAME, HAS_NO_NAME] },
-        },
-      },
+      { [NAMED]: { join: 'OR', rules: [HAS_NAME, HAS_NO_NAME] } },
     );
     const rulesHeld = () =>
       (held.current.conditions as Record<string, { rules: unknown[] }>)[NAMED]
         ?.rules;
-    const editor = await screen.findByRole('textbox', { name: 'Value' });
-    const logic = await waitFor(() => {
+    const editor = await screen.findByRole('textbox', { name: 'Label' });
+    const conditional = await waitFor(() => {
       const found = editor.querySelector<HTMLElement>('[data-versions-pill]');
-      if (found === null) throw new Error('The text shows no inline logic.');
+      if (found === null) throw new Error('There is no conditional text.');
       return found;
     });
-    await user.click(logic);
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
-    const [, second] = within(settings).getAllByRole('button', {
+    await user.click(conditional);
+    const [, second] = await screen.findAllByRole('button', {
       name: /^Delete rule:/,
     });
-    if (second === undefined) throw new Error('The logic has one rule.');
+    if (second === undefined) throw new Error('There is only one rule.');
     // Without asking first, as it can be undone.
     await user.click(second);
     await waitFor(() => expect(rulesHeld()).toEqual([HAS_NAME]));
     expect(screen.queryByRole('dialog', { name: 'Are you sure?' })).toBeNull();
-    if (screen.queryByRole('dialog', { name: 'Logic' }) !== null) {
+    if (screen.queryAllByRole('dialog').length > 0) {
       await user.keyboard('{Escape}');
     }
 

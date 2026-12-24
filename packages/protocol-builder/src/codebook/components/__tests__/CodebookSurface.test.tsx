@@ -2,7 +2,6 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { LABEL_DEFINITION_KEY } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type { ProtocolBuilderProtocolContext } from '../../../protocol-context.ts';
@@ -171,7 +170,7 @@ describe('CodebookSurface', () => {
     expect(onCreateEntity).toHaveBeenCalledWith('ego');
   });
 
-  it('lists the dynamic attributes of each entity type, with a node type’s label first', () => {
+  it('lists the dynamic attributes of each owner with what their values are, and a node type’s label on its own above the attributes', () => {
     const PLACE = testTypeId('place');
     render(
       <CodebookSurface
@@ -184,11 +183,13 @@ describe('CodebookSurface', () => {
                 dynamicAttributes: {
                   [testId('dynamic-attribute/zest')]: {
                     name: 'Zest',
-                    text: { en: 'Lively' },
+                    type: 'number',
+                    value: { number: 3 },
                   },
                   [testId('dynamic-attribute/mood')]: {
                     name: 'Mood',
-                    text: { en: 'Happy' },
+                    type: 'datetime',
+                    value: { date: '2020-05-01' },
                   },
                 },
               }),
@@ -204,7 +205,17 @@ describe('CodebookSurface', () => {
               dynamicAttributes: {
                 [testId('dynamic-attribute/greeting')]: {
                   name: 'Greeting',
-                  text: { en: 'Hello' },
+                  type: 'number',
+                  value: { number: 1 },
+                },
+              },
+            },
+            interview: {
+              dynamicAttributes: {
+                [testId('dynamic-attribute/size')]: {
+                  name: 'Size',
+                  type: 'number',
+                  value: { number: 2 },
                 },
               },
             },
@@ -218,19 +229,55 @@ describe('CodebookSurface', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent);
     expect(items('Person dynamic attributes')).toEqual([
-      // The label's description is on its row, under its pill.
-      'labelText shown on the node',
-      'Mood',
-      'Zest',
+      'Mood (dynamic attribute, type: Date)May 1, 2020',
+      'Zest (dynamic attribute, type: Number)3',
     ]);
-    expect(items('Place dynamic attributes')).toEqual([
-      'labelText shown on the node',
+    expect(items('Ego dynamic attributes')).toEqual([
+      'Greeting (dynamic attribute, type: Number)1',
     ]);
-    expect(items('Ego dynamic attributes')).toEqual(['Greeting']);
-    // An edge type with none has no list.
+    expect(items('Interview dynamic attributes')).toEqual([
+      'Size (dynamic attribute, type: Number)2',
+    ]);
+    // A node or edge type with none has no list.
+    for (const name of ['Place', 'Knows']) {
+      expect(
+        screen.queryByRole('list', { name: `${name} dynamic attributes` }),
+      ).toBeNull();
+    }
+    for (const name of ['Person', 'Place']) {
+      const card = screen.getByRole('article', { name: `Node type: ${name}` });
+      const label = within(card).getByText('Text shown on the node');
+      const attributes = within(card).getByRole('heading', {
+        name: 'Attributes',
+      });
+      expect(
+        label.compareDocumentPosition(attributes) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(screen.getAllByText('Text shown on the node')).toHaveLength(2);
+  });
+
+  it('shows the interview’s card also when it has no dynamic attributes', () => {
+    render(<CodebookSurface context={context} />);
+    const card = screen.getByRole('article', { name: 'Interview' });
+    expect(card).toHaveTextContent(
+      'Values about the whole interview, such as the number of people that the participant has named.',
+    );
+    expect(card).toHaveTextContent('No dynamic attributes are defined.');
+    // It has no attributes of its own to list or create.
     expect(
-      screen.queryByRole('list', { name: 'Knows dynamic attributes' }),
+      within(card).queryByRole('heading', { name: 'Attributes' }),
     ).toBeNull();
+  });
+
+  it('orders the participant, the node types, the edge types and the interview', () => {
+    render(<CodebookSurface context={context} />);
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['Codebook', 'Ego', 'Node types', 'Edge types', 'Interview']);
   });
 
   it('opens the editor to the label or the dynamic attribute that a row names', async () => {
@@ -238,6 +285,7 @@ describe('CodebookSurface', () => {
     const onEditEntity = vi.fn();
     const MOOD = testId('dynamic-attribute/mood');
     const GREETING = testId('dynamic-attribute/greeting');
+    const SIZE = testId('dynamic-attribute/size');
     render(
       <CodebookSurface
         context={{
@@ -248,13 +296,26 @@ describe('CodebookSurface', () => {
               [PERSON]: nodeTypeFixture({
                 name: 'Person',
                 dynamicAttributes: {
-                  [MOOD]: { name: 'Mood', text: { en: 'Happy' } },
+                  [MOOD]: {
+                    name: 'Mood',
+                    type: 'number',
+                    value: { number: 1 },
+                  },
                 },
               }),
             },
             ego: {
               dynamicAttributes: {
-                [GREETING]: { name: 'Greeting', text: { en: 'Hello' } },
+                [GREETING]: {
+                  name: 'Greeting',
+                  type: 'number',
+                  value: { number: 1 },
+                },
+              },
+            },
+            interview: {
+              dynamicAttributes: {
+                [SIZE]: { name: 'Size', type: 'number', value: { number: 2 } },
               },
             },
           },
@@ -268,20 +329,27 @@ describe('CodebookSurface', () => {
     );
     expect(onEditEntity).toHaveBeenLastCalledWith(
       { entity: 'node', type: PERSON },
-      LABEL_DEFINITION_KEY,
+      'label',
     );
 
     await user.click(
-      screen.getByRole('button', { name: 'Edit dynamic attribute Mood' }),
+      // The whole summary is in its name, however much of it is visible.
+      screen.getByRole('button', {
+        name: /^Edit Mood ?\(dynamic attribute, type: Number\) 1$/,
+      }),
     );
     expect(onEditEntity).toHaveBeenLastCalledWith(
       { entity: 'node', type: PERSON },
       MOOD,
     );
 
-    await user.click(
-      screen.getByRole('button', { name: 'Edit dynamic attribute Greeting' }),
-    );
+    await user.click(screen.getByRole('button', { name: /^Edit Greeting/ }));
     expect(onEditEntity).toHaveBeenLastCalledWith({ entity: 'ego' }, GREETING);
+
+    await user.click(screen.getByRole('button', { name: /^Edit Size/ }));
+    expect(onEditEntity).toHaveBeenLastCalledWith(
+      { entity: 'interview' },
+      SIZE,
+    );
   });
 });

@@ -26,7 +26,7 @@ const sections = (): Record<string, SectionDoc> => {
     [EGO]: {
       ...all[EGO],
       dynamicAttributes: {
-        [GREETING]: { name: 'greeting', text: { 'en-US': 'Hello' } },
+        [GREETING]: { name: 'greeting', type: 'number', value: { number: 1 } },
       },
     },
   };
@@ -62,7 +62,7 @@ describe('the participant’s editor, opened before the protocol has been read',
     const dialog = await screen.findByRole('dialog');
     expect(
       await within(dialog).findByRole('button', {
-        name: 'Edit dynamic attribute greeting',
+        name: 'Delete dynamic attribute greeting',
       }),
     ).toBeVisible();
     expect(

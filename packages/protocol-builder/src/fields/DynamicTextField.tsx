@@ -167,7 +167,12 @@ export default function DynamicTextField({
     fieldPath,
   );
   const site: DynamicMessageSite = interfaceText
-    ? { context: interfaceTextValueContext(contextualValues) }
+    ? {
+        context: interfaceTextValueContext(
+          contextualValues,
+          siteState.conditions?.codebook,
+        ),
+      }
     : {
         context:
           contextualValues === undefined

@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  dynamicValueNameFor,
-  LABEL_DEFINITION_KEY,
   defaultNodeLabel,
+  dynamicValueNameFor,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 
@@ -11,195 +10,211 @@ import {
   codebookDefinitionProblems,
   namedCodebookDefinitionProblem,
 } from '../../localization/dynamicAttributeProblems.ts';
+import type { CodebookSubject } from '../../protocol-context.ts';
 import { readMessage } from '../../testing/i18n.ts';
-import { testId } from '../../testing/testId.ts';
+import { testId, testTypeId } from '../../testing/testId.ts';
 
 const NICKNAME = testId('dynamic attribute/nickname');
 const GREETING = testId('dynamic attribute/greeting');
-const nickname = dynamicValueNameFor({
-  kind: 'dynamicAttribute',
-  role: 'node',
-  id: NICKNAME,
-});
-const greeting = dynamicValueNameFor({
-  kind: 'dynamicAttribute',
-  role: 'node',
-  id: GREETING,
-});
+const CONDITION = testId('condition');
+const FUNCTION = testId('function');
+const GONE = testId('gone');
+const PERSON = { entity: 'node', type: testTypeId('person') } as const;
+
+const own = (id: string) =>
+  dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id });
 const label = dynamicValueNameFor({ kind: 'label', role: 'node' });
-const PERSON = { entity: 'node', type: 'person' } as const;
+
+const problemsOf = (
+  definition: Readonly<Record<string, unknown>>,
+  subject: CodebookSubject = PERSON,
+) =>
+  codebookDefinitionProblems(subject, definition, undefined).map(
+    ({ definition: id, message }) => [id, readMessage(message)],
+  );
+
+const text = (value: string) => ({
+  name: 'Nickname',
+  type: 'text',
+  value: { value },
+});
 
 describe('codebookDefinitionProblems', () => {
-  it('finds a dynamic attribute that shows itself, directly or through another, by its id and language', () => {
-    const problems = codebookDefinitionProblems(PERSON, {
-      ...defaultNodeLabel(englishNodeLabelWording()),
-      dynamicAttributes: {
-        [NICKNAME]: { name: 'Nickname', text: { en: `{${greeting}}` } },
-        [GREETING]: { name: 'Greeting', text: { en: `Hi {${nickname}}` } },
-      },
-    });
-
-    expect(problems.map(({ key, locale }) => [key, locale])).toEqual([
-      [NICKNAME, 'en'],
-      [GREETING, 'en'],
-    ]);
-    expect(readMessage(problems[0]?.message ?? '')).toBe(
-      'A dynamic attribute cannot show itself, either directly or through another dynamic attribute.',
-    );
+  it('finds nothing wrong with the starting label', () => {
+    expect(problemsOf(defaultNodeLabel(englishNodeLabelWording()))).toEqual([]);
   });
 
-  it('finds a label that shows itself, and nothing wrong with the starting label', () => {
+  it('finds a label with no wording in any language', () => {
+    expect(problemsOf({ label: { en: ' ', fr: '' } })).toEqual([
+      ['label', 'Enter the label.'],
+    ]);
+    expect(problemsOf({ label: { en: ' ', fr: 'Salut' } })).toEqual([]);
+  });
+
+  it('finds a label that shows itself', () => {
+    expect(problemsOf({ label: { fr: `{${label}}` } })).toEqual([
+      ['label', 'The label cannot show itself.'],
+    ]);
+  });
+
+  it('finds a label that has an “If” with no rules', () => {
+    const name = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: CONDITION,
+    });
+    const definition = {
+      label: { en: 'Hi', fr: `{${name}, select, true {A} other {B}}` },
+    };
+    const rules = [
+      {
+        type: 'node',
+        id: testId('rule/exists'),
+        options: { type: PERSON.type, operator: 'EXISTS' },
+      },
+    ];
     expect(
-      codebookDefinitionProblems(PERSON, { label: { fr: `{${label}}` } }),
+      problemsOf({
+        ...definition,
+        conditions: { [CONDITION]: { about: 'node', rules: [] } },
+      }),
     ).toEqual([
-      expect.objectContaining({ key: LABEL_DEFINITION_KEY, locale: 'fr' }),
+      [
+        'label',
+        'Each “If” in the conditional text needs at least one rule. Select the conditional text to open its settings, then add a rule or delete the conditional text.',
+      ],
     ]);
     expect(
-      codebookDefinitionProblems(
-        PERSON,
-        defaultNodeLabel(englishNodeLabelWording()),
-      ),
+      problemsOf({
+        ...definition,
+        conditions: { [CONDITION]: { about: 'node', rules } },
+      }),
     ).toEqual([]);
   });
 
-  it('finds a dynamic attribute and a label of its own that have no wording in any language, under no language', () => {
-    const problems = codebookDefinitionProblems(PERSON, {
-      label: {},
-      dynamicAttributes: {
-        [NICKNAME]: { name: 'Nickname', text: { en: ' ' } },
-        [GREETING]: { name: 'Greeting', text: { fr: 'Salut' } },
-      },
-    });
-
+  it('finds the dynamic attributes that read each other', () => {
+    const cycle =
+      'It cannot use itself, either directly or through another dynamic attribute.';
     expect(
-      problems.map(({ key, locale, message }) => [
-        key,
-        locale,
-        readMessage(message),
-      ]),
-    ).toEqual([
-      [NICKNAME, undefined, 'Enter a value.'],
-      [LABEL_DEFINITION_KEY, undefined, 'Enter the label.'],
-    ]);
-  });
-
-  it('finds a label and a dynamic attribute whose text has an “If” with no rules, under no language', () => {
-    const RULELESS = testId('condition/ruleless');
-    const COMPLETE = testId('condition/complete');
-    const ifOf = (conditionId: string) =>
-      `{${dynamicValueNameFor({ kind: 'condition', conditionId })}, select, true {A} other {B}}`;
-    const problems = codebookDefinitionProblems(PERSON, {
-      label: { en: 'Hi', fr: ifOf(RULELESS) },
-      dynamicAttributes: {
-        [NICKNAME]: { name: 'Nickname', text: { en: ifOf(RULELESS) } },
-        [GREETING]: { name: 'Greeting', text: { en: ifOf(COMPLETE) } },
-      },
-      conditions: {
-        [RULELESS]: { about: 'node', rules: [] },
-        [COMPLETE]: {
-          about: 'node',
-          rules: [
-            {
-              type: 'node',
-              id: testId('rule/exists'),
-              options: { type: 'person', operator: 'EXISTS' },
-            },
-          ],
+      problemsOf({
+        dynamicAttributes: {
+          [NICKNAME]: text(own(GREETING)),
+          [GREETING]: text(own(NICKNAME)),
         },
-      },
-    });
-
-    expect(
-      problems.map(({ key, locale, message }) => [
-        key,
-        locale,
-        readMessage(message),
-      ]),
+      }),
     ).toEqual([
-      [
-        NICKNAME,
-        undefined,
-        'Each “If” needs at least one rule. Select the logic to open its settings, then add a rule or delete the logic.',
-      ],
-      [
-        LABEL_DEFINITION_KEY,
-        undefined,
-        'Each “If” needs at least one rule. Select the logic to open its settings, then add a rule or delete the logic.',
-      ],
+      [NICKNAME, cycle],
+      [GREETING, cycle],
     ]);
   });
 
-  it('finds the problems of the participant’s dynamic attributes', () => {
-    const own = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      role: 'ego',
-      id: NICKNAME,
-    });
-    expect(
-      codebookDefinitionProblems(
-        { entity: 'ego' },
-        {
-          dynamicAttributes: {
-            [NICKNAME]: { name: 'Nickname', text: { en: `{${own}}` } },
+  it.each<[string, Readonly<Record<string, unknown>>, string]>([
+    [
+      'a value that no longer exists',
+      { dynamicAttributes: { [NICKNAME]: text(own(GONE)) } },
+      'It uses an attribute or a function that no longer exists.',
+    ],
+    [
+      'a value of another type',
+      {
+        dynamicAttributes: {
+          [NICKNAME]: {
+            name: 'Nickname',
+            type: 'text',
+            value: {
+              value: dynamicValueNameFor({ kind: 'function', id: FUNCTION }),
+            },
           },
         },
+        functions: { [FUNCTION]: { function: 'today' } },
+      },
+      'It uses a value of the wrong type.',
+    ],
+    [
+      'the label',
+      { dynamicAttributes: { [NICKNAME]: text(label) } },
+      'It uses a label, which a dynamic attribute cannot use.',
+    ],
+    [
+      'a condition that no longer exists',
+      {
+        dynamicAttributes: {
+          [NICKNAME]: {
+            name: 'Nickname',
+            type: 'boolean',
+            conditionId: CONDITION,
+          },
+        },
+      },
+      'It uses rules that no longer exist.',
+    ],
+  ])('finds a dynamic attribute that uses %s', (_what, definition, message) => {
+    expect(problemsOf(definition)).toContainEqual([NICKNAME, message]);
+  });
+
+  it('finds the problems of the interview’s dynamic attributes', () => {
+    expect(
+      problemsOf(
+        {
+          dynamicAttributes: {
+            [NICKNAME]: text(
+              dynamicValueNameFor({
+                kind: 'interviewDynamicAttribute',
+                id: GONE,
+              }),
+            ),
+          },
+        },
+        { entity: 'interview' },
       ),
-    ).toEqual([expect.objectContaining({ key: NICKNAME, locale: 'en' })]);
+    ).toEqual([
+      [NICKNAME, 'It uses an attribute or a function that no longer exists.'],
+    ]);
   });
 });
 
 describe('namedCodebookDefinitionProblem', () => {
-  const entityDefinition = {
-    dynamicAttributes: {
-      [NICKNAME]: { name: 'Nickname', text: { en: `{${nickname}}` } },
-    },
+  const ownerDefinition = {
+    label: {},
+    dynamicAttributes: { [NICKNAME]: text(own(GONE)) },
   };
-  const [problem] = codebookDefinitionProblems(PERSON, entityDefinition);
+  const [labelProblem, attributeProblem] = codebookDefinitionProblems(
+    PERSON,
+    ownerDefinition,
+    undefined,
+  );
 
-  it('names a dynamic attribute’s problem by its name under its entity type', () => {
-    if (problem === undefined) throw new Error('expected a problem');
+  it.each<[CodebookSubject, string]>([
+    [PERSON, 'of Person nodes'],
+    [{ entity: 'edge', type: PERSON.type }, 'of Person edges'],
+    [{ entity: 'ego' }, 'of the participant'],
+    [{ entity: 'interview' }, 'of the interview'],
+  ])('names a dynamic attribute of %o by its name and owner', (subject, of) => {
+    if (attributeProblem === undefined) throw new Error('expected a problem');
     expect(
       readMessage(
         namedCodebookDefinitionProblem({
-          subject: PERSON,
+          subject,
           typeName: 'Person',
-          entityDefinition,
-          problem,
+          ownerDefinition,
+          problem: attributeProblem,
         }),
       ),
     ).toBe(
-      'Dynamic attribute “Nickname” of Person nodes: A dynamic attribute cannot show itself, either directly or through another dynamic attribute.',
-    );
-    expect(
-      readMessage(
-        namedCodebookDefinitionProblem({
-          subject: { entity: 'ego' },
-          typeName: '',
-          entityDefinition,
-          problem,
-        }),
-      ),
-    ).toBe(
-      'Dynamic attribute “Nickname” of the participant: A dynamic attribute cannot show itself, either directly or through another dynamic attribute.',
+      `Dynamic attribute “Nickname” ${of}: It uses an attribute or a function that no longer exists.`,
     );
   });
 
   it('names a label’s problem by its node type', () => {
+    if (labelProblem === undefined) throw new Error('expected a problem');
     expect(
       readMessage(
         namedCodebookDefinitionProblem({
           subject: PERSON,
           typeName: 'Person',
-          entityDefinition: {},
-          problem: {
-            key: LABEL_DEFINITION_KEY,
-            locale: 'en',
-            message: problem?.message ?? '',
-          },
+          ownerDefinition,
+          problem: labelProblem,
         }),
       ),
-    ).toBe(
-      'Label of Person nodes: A dynamic attribute cannot show itself, either directly or through another dynamic attribute.',
-    );
+    ).toBe('Label of Person nodes: Enter the label.');
   });
 });

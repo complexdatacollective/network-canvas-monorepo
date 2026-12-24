@@ -127,13 +127,20 @@ const dialogTitles = defineMessages({
     description:
       'Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the participant (the person being interviewed).',
   },
+  editInterview: {
+    id: 'protocolBuilder.entityEditorDialog.interviewEditTitle',
+    defaultMessage: 'Edit the interview',
+    description:
+      'Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the interview as a whole.',
+  },
 });
 
 const dialogTitle = (
-  entity: RuleEntityTarget | 'ego',
+  entity: CodebookSubject['entity'],
   mode: 'create' | 'edit',
 ): MessageDescriptor => {
   if (entity === 'ego') return dialogTitles.editEgo;
+  if (entity === 'interview') return dialogTitles.editInterview;
   if (entity === 'node') {
     return mode === 'create' ? dialogTitles.createNode : dialogTitles.editNode;
   }
@@ -198,14 +205,14 @@ export type CodebookEntityEditorSession = Readonly<
       }
     | {
         key: string;
-        /** The participant, who is only ever edited. */
-        entity: 'ego';
+        /** The participant or the interview, which are only ever edited. */
+        entity: 'ego' | 'interview';
         mode: 'edit';
       }
   ) & {
     /**
-     * The definition to open the editor to: `LABEL_DEFINITION_KEY` for a
-     * node type's Label, or the id of a dynamic attribute.
+     * The definition to open the editor to: `'label'` for a node type's
+     * Label, or the id of a dynamic attribute.
      */
     focus?: string;
   }
@@ -266,9 +273,12 @@ function EntityEditorDialog({
   const partOfStageEdit = useStagedCodebookStore() !== undefined;
   const stageEdit = useContext(StageEditorFormContext);
   const { entity, mode } = session;
-  const typeId = session.entity === 'ego' ? '' : session.typeId;
+  const typeId = 'typeId' in session ? session.typeId : '';
   const subject: CodebookSubject = useMemo(
-    () => (entity === 'ego' ? { entity } : { entity, type: typeId }),
+    () =>
+      entity === 'ego' || entity === 'interview'
+        ? { entity }
+        : { entity, type: typeId },
     [entity, typeId],
   );
 

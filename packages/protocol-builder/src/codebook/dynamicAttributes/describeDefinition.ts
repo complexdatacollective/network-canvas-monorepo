@@ -1,0 +1,375 @@
+import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import {
+  type Codebook,
+  type CodebookDynamicAttribute,
+  type DynamicAttributeValue,
+  FUNCTION_RESULT_TYPES,
+  type FunctionUse,
+  isValueCases,
+  type LocaleTag,
+  type OptionValue,
+  parseDynamicValueName,
+} from '@codaco/protocol-validation';
+
+import { dateText } from '../../fields/dynamicText/functionCatalog.ts';
+import {
+  type ProtocolLocalization,
+  resolveTranslation,
+} from '../../localization/localizedText.ts';
+import type { CodebookSubject } from '../../protocol-context.ts';
+import type { FunctionRuleReading } from '../../rules/ruleDescription.ts';
+import { shortRuleSentence } from '../../rules/shortRuleSentence.ts';
+import { codebookOwnerOf, entryOf } from '../codebookOwners.ts';
+
+const messages = defineMessages({
+  boolean: {
+    id: 'protocolBuilder.dynamicAttribute.booleanSummary',
+    defaultMessage: 'True when {rules}',
+    description:
+      'Says briefly when a Boolean dynamic attribute is true, beside its name in a list. rules is the rules in words, such as “age is at least 18 and closeness is at least 4”.',
+  },
+  noValue: {
+    id: 'protocolBuilder.dynamicAttribute.noValue',
+    defaultMessage: 'no value',
+    description:
+      'One of the values that a dynamic attribute can have, at the end of a list of them such as “Child, Adult or no value”: the dynamic attribute then has no value.',
+  },
+  add: {
+    id: 'protocolBuilder.dynamicAttribute.sumPhrase',
+    defaultMessage: 'the sum of {values}',
+    description:
+      'The value of a dynamic attribute in words, such as “the sum of household size and 2”. values is a list of two or more values in words.',
+  },
+  subtract: {
+    id: 'protocolBuilder.dynamicAttribute.differencePhrase',
+    defaultMessage: '{first} minus {second}',
+    description:
+      'The value of a dynamic attribute in words, such as “household size minus 1”. first and second are values in words.',
+  },
+  multiply: {
+    id: 'protocolBuilder.dynamicAttribute.productPhrase',
+    defaultMessage: 'the product of {values}',
+    description:
+      'The value of a dynamic attribute in words, such as “the product of hours worked and 52”. values is a list of two or more values in words, which are multiplied.',
+  },
+  divide: {
+    id: 'protocolBuilder.dynamicAttribute.quotientPhrase',
+    defaultMessage: '{first} divided by {second}',
+    description:
+      'The value of a dynamic attribute in words, such as “household size divided by 2”. first and second are values in words.',
+  },
+  average: {
+    id: 'protocolBuilder.dynamicAttribute.averagePhrase',
+    defaultMessage: 'the average of {values}',
+    description:
+      'The value of a dynamic attribute in words, such as “the average of closeness and trust”. values is a list of two or more values in words.',
+  },
+  numberOfNodes: {
+    id: 'protocolBuilder.dynamicAttribute.countPhrase',
+    defaultMessage: 'the number of {type} nodes',
+    description:
+      'The value of a dynamic attribute in words, such as “the number of Friend nodes”. type is the name of a node type.',
+  },
+  nodeNumber: {
+    id: 'protocolBuilder.dynamicAttribute.nodeNumberPhrase',
+    defaultMessage:
+      'the position of the node among the nodes of its type, in the order in which they were added',
+    description:
+      'The value of a dynamic attribute in words: the result of the function Node number, which is 1 for the first node of a type that was added to the interview, 2 for the second, and so on.',
+  },
+  yearsSince: {
+    id: 'protocolBuilder.dynamicAttribute.yearsPhrase',
+    defaultMessage: 'the number of whole years since {date}',
+    description:
+      'The value of a dynamic attribute in words, such as “the number of whole years since date of birth”. date is the name of a date attribute, or a date in words.',
+  },
+  today: {
+    id: 'protocolBuilder.dynamicAttribute.todayPhrase',
+    defaultMessage: 'the date of the interview',
+    description:
+      'The value of a dynamic attribute in words: the result of the function Today’s date.',
+  },
+  firstLetters: {
+    id: 'protocolBuilder.dynamicAttribute.firstLettersPhrase',
+    defaultMessage:
+      '{count, plural, =0 {the first letters of {text}} one {the first letter of {text}} other {the first # letters of {text}}}',
+    description:
+      'The value of a dynamic attribute in words, such as “the first 2 letters of nickname”. text is a value in words, such as the name of an attribute. count is how many letters are taken; it is 0 where the number is itself worked out during the interview.',
+  },
+  initials: {
+    id: 'protocolBuilder.dynamicAttribute.initialsPhrase',
+    defaultMessage: 'the initials of {text}',
+    description:
+      'The value of a dynamic attribute in words, such as “the initials of name”. text is a value in words, such as the name of an attribute.',
+  },
+  findAttribute: {
+    id: 'protocolBuilder.dynamicAttribute.findPhrase',
+    defaultMessage:
+      'the answer to the Text attribute with “{text}” in its name',
+    description:
+      'The value of a dynamic attribute in words, such as “the answer to the Text attribute with “name” in its name”. text is what the function Find attribute looks for in the names of the attributes of the node. “Text” is the name of a type of attribute.',
+  },
+  grouped: {
+    id: 'protocolBuilder.dynamicAttribute.groupedPhrase',
+    defaultMessage: '({phrase})',
+    description:
+      'A value in words inside a longer one, in parentheses, so that it is clear which values are calculated first: “(the sum of a and b) divided by 2”.',
+  },
+});
+
+/** What a definition is described from. */
+export type DescribeDefinitionContext = Readonly<{
+  /** The codebook, with the owner as it is being edited. */
+  codebook: Readonly<Codebook>;
+  owner: CodebookSubject;
+  localization?: ProtocolLocalization | undefined;
+  locale?: LocaleTag | undefined;
+}>;
+
+const ownerOf = ({ codebook, owner }: DescribeDefinitionContext) =>
+  codebookOwnerOf(codebook, owner);
+
+/** The functions that calculate with two or more values. */
+const ARITHMETIC: ReadonlySet<FunctionUse['function']> = new Set([
+  'add',
+  'subtract',
+  'multiply',
+  'divide',
+  'average',
+] as const);
+
+/**
+ * A definition's values in words. `within` is the functions that are being
+ * described: a function that reads itself, which the schema refuses, is
+ * described as a value that is missing.
+ */
+class Describer {
+  readonly #intl: IntlShape;
+  readonly #context: DescribeDefinitionContext;
+
+  constructor(intl: IntlShape, context: DescribeDefinitionContext) {
+    this.#intl = intl;
+    this.#context = context;
+  }
+
+  #use(id: string): FunctionUse | undefined {
+    return entryOf(ownerOf(this.#context)?.functions, id);
+  }
+
+  #isArithmetic(value: DynamicAttributeValue): boolean {
+    if (!('value' in value)) return false;
+    const parsed = parseDynamicValueName(value.value);
+    const use = parsed?.kind === 'function' ? this.#use(parsed.id) : undefined;
+    return use !== undefined && ARITHMETIC.has(use.function);
+  }
+
+  #named(name: string, within: readonly string[]): string | undefined {
+    const parsed = parseDynamicValueName(name);
+    const owner = ownerOf(this.#context);
+    switch (parsed?.kind) {
+      case 'attribute':
+        return entryOf(owner?.variables, parsed.variableId)?.name;
+      case 'dynamicAttribute':
+        return entryOf(owner?.dynamicAttributes, parsed.id)?.name;
+      case 'interviewDynamicAttribute':
+        return entryOf(
+          this.#context.codebook.interview?.dynamicAttributes,
+          parsed.id,
+        )?.name;
+      case 'function':
+        return this.functionPhrase(parsed.id, within);
+      case 'condition':
+      case 'label':
+      case 'intrinsic':
+      case 'contextual':
+      case undefined:
+      default:
+        return undefined;
+    }
+  }
+
+  value(
+    value: DynamicAttributeValue,
+    within: readonly string[] = [],
+  ): string | undefined {
+    if ('number' in value) return this.#intl.formatNumber(value.number);
+    if ('date' in value) return dateText(this.#intl, value.date);
+    return this.#named(value.value, within);
+  }
+
+  /** Every one of `values` in words, or undefined while one has none. */
+  #values(
+    values: readonly DynamicAttributeValue[],
+    within: readonly string[],
+  ): readonly string[] | undefined {
+    const phrases = values.flatMap((value) => {
+      const phrase = this.value(value, within);
+      if (phrase === undefined) return [];
+      return this.#isArithmetic(value)
+        ? [this.#intl.formatMessage(messages.grouped, { phrase })]
+        : [phrase];
+    });
+    return phrases.length === values.length ? phrases : undefined;
+  }
+
+  #pair(
+    message: typeof messages.subtract | typeof messages.divide,
+    pair: readonly DynamicAttributeValue[],
+    within: readonly string[],
+  ): string | undefined {
+    const [first, second] = this.#values(pair, within) ?? [];
+    return first === undefined || second === undefined
+      ? undefined
+      : this.#intl.formatMessage(message, { first, second });
+  }
+
+  /** What the owner's use `id` of a function gives, in words. */
+  functionPhrase(
+    id: string,
+    outer: readonly string[] = [],
+  ): string | undefined {
+    const use = this.#use(id);
+    if (use === undefined || outer.includes(id)) return undefined;
+    const within = [...outer, id];
+    const intl = this.#intl;
+    switch (use.function) {
+      case 'add':
+      case 'multiply':
+      case 'average': {
+        const values = this.#values(use.values, within);
+        return values === undefined
+          ? undefined
+          : intl.formatMessage(messages[use.function], {
+              values: intl.formatList(values),
+            });
+      }
+      case 'subtract':
+        return this.#pair(messages.subtract, [use.from, use.subtract], within);
+      case 'divide':
+        return this.#pair(messages.divide, [use.dividend, use.divisor], within);
+      case 'yearsSince': {
+        const date = this.value(use.date, within);
+        return date === undefined
+          ? undefined
+          : intl.formatMessage(messages.yearsSince, { date });
+      }
+      case 'firstLetters': {
+        const text = this.value(use.from, within);
+        return text === undefined
+          ? undefined
+          : intl.formatMessage(messages.firstLetters, {
+              text,
+              count: 'number' in use.count ? use.count.number : 0,
+            });
+      }
+      case 'initials': {
+        const text = this.value(use.from, within);
+        return text === undefined
+          ? undefined
+          : intl.formatMessage(messages.initials, { text });
+      }
+      case 'findAttribute': {
+        const { search } = use;
+        const text =
+          'value' in search
+            ? this.#named(search.value, within)
+            : 'pattern' in search
+              ? `/${search.pattern}/`
+              : search.text;
+        return text === undefined
+          ? undefined
+          : intl.formatMessage(messages.findAttribute, { text });
+      }
+      case 'numberOfNodes': {
+        const type = entryOf(this.#context.codebook.node, use.nodeType)?.name;
+        return type === undefined
+          ? undefined
+          : intl.formatMessage(messages.numberOfNodes, { type });
+      }
+      case 'nodeNumber':
+        return intl.formatMessage(messages.nodeNumber);
+      case 'today':
+        return intl.formatMessage(messages.today);
+    }
+    return use satisfies never;
+  }
+
+  /** The rules of the owner's condition `id`, joined as it combines them. */
+  rules(id: string): string | undefined {
+    const condition = entryOf(ownerOf(this.#context)?.conditions, id);
+    if (condition === undefined || condition.rules.length === 0) {
+      return undefined;
+    }
+    const { codebook, owner, localization, locale } = this.#context;
+    const functions: FunctionRuleReading = {
+      label: (functionId) => this.functionPhrase(functionId),
+      resultType: (functionId) => {
+        const use = this.#use(functionId);
+        return use === undefined
+          ? undefined
+          : FUNCTION_RESULT_TYPES[use.function];
+      },
+    };
+    return this.#intl.formatList(
+      condition.rules.map((rule) =>
+        shortRuleSentence(this.#intl, rule, {
+          codebook,
+          functions,
+          aboutEdge: owner.entity === 'edge',
+          ...(localization !== undefined && { localization }),
+          ...(locale !== undefined && { locale }),
+        }),
+      ),
+      { type: condition.join === 'OR' ? 'disjunction' : 'conjunction' },
+    );
+  }
+}
+
+/**
+ * What a dynamic attribute's value is, briefly, for a list of them: “the sum
+ * of age and 1”; for a Boolean, when it is true (“True when age is greater
+ * than 17”); and for one whose value depends on rules, the values that it can
+ * have (“Child, Adult or no value”). Undefined while part of the value has not
+ * been chosen, or names something that no longer exists.
+ */
+export const definitionSummary = (
+  intl: IntlShape,
+  definition: CodebookDynamicAttribute,
+  context: DescribeDefinitionContext,
+): string | undefined => {
+  const describer = new Describer(intl, context);
+  if (definition.type === 'boolean') {
+    const rules = describer.rules(definition.conditionId);
+    return rules === undefined
+      ? undefined
+      : intl.formatMessage(messages.boolean, { rules });
+  }
+  const options = definition.type === 'categorical' ? definition.options : [];
+  const outcomeOf = (
+    value: DynamicAttributeValue | OptionValue,
+  ): string | undefined => {
+    if (!('option' in value)) return describer.value(value);
+    const option = options.find(({ id }) => id === value.option);
+    if (option === undefined) return undefined;
+    const { text } = resolveTranslation(
+      option.label,
+      context.localization,
+      context.locale,
+    );
+    return text === '' ? String(option.value) : text;
+  };
+  const { value } = definition;
+  if (!isValueCases<DynamicAttributeValue | OptionValue>(value)) {
+    return outcomeOf(value);
+  }
+  const outcomes = [
+    ...value.cases.map((each) => outcomeOf(each.value)),
+    value.otherwise === undefined
+      ? intl.formatMessage(messages.noValue)
+      : outcomeOf(value.otherwise),
+  ];
+  const complete = outcomes.filter((outcome) => outcome !== undefined);
+  return complete.length < outcomes.length
+    ? undefined
+    : intl.formatList([...new Set(complete)], { type: 'disjunction' });
+};

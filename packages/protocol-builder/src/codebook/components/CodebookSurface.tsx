@@ -12,34 +12,33 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import type {
+  AttributeSubject,
   CodebookSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
-import DynamicAttributeList, {
-  matchingDynamicAttributes,
-} from './DynamicAttributeList.tsx';
+import DynamicAttributeList, { NodeLabelRow } from './DynamicAttributeList.tsx';
 
-type EntityKind = CodebookSubject['entity'];
+type EntityKind = AttributeSubject['entity'];
 
 export type CodebookSurfaceProps = Readonly<{
   context: ProtocolBuilderProtocolContext;
   onCreateEntity?(entity: EntityKind): void;
   /**
-   * Opens the editor of an entity type, or of the participant; `focus` names
-   * the definition to open it to (`LABEL_DEFINITION_KEY` for a node type's
-   * Label, or a dynamic attribute's id), as `CodebookEntityEditor` takes it.
+   * Opens the editor of an entity type, of the participant or of the
+   * interview; `focus` names the definition to open it to (`'label'` for a
+   * node type's Label, or a dynamic attribute's id), as `CodebookEntityEditor`
+   * takes it.
    */
   onEditEntity?(subject: CodebookSubject, focus?: string): void;
-  onCreateVariable?(subject: CodebookSubject): void;
-  onEditVariable?(subject: CodebookSubject, variableId: string): void;
+  onCreateVariable?(subject: AttributeSubject): void;
+  onEditVariable?(subject: AttributeSubject, variableId: string): void;
 }>;
 
 type EntityCardProps = Readonly<{
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   name: string;
   variables: Readonly<Record<string, Readonly<{ name: string }>>>;
-  /** The entity type's own definitions: its Label and dynamic attributes. */
-  definition: unknown;
+  codebook: ProtocolBuilderProtocolContext['codebook'];
   onEditEntity?: CodebookSurfaceProps['onEditEntity'];
   onCreateVariable?: CodebookSurfaceProps['onCreateVariable'];
   onEditVariable?: CodebookSurfaceProps['onEditVariable'];
@@ -164,6 +163,19 @@ const messages = defineMessages({
     description:
       'The word for the interview participant themselves, used both as the heading over their section of the codebook and as the name of their card.',
   },
+  interview: {
+    id: 'protocolBuilder.codebookEntity.interview',
+    defaultMessage: 'Interview',
+    description:
+      'Heading of the part of the codebook that lists the dynamic attributes of the interview as a whole, and the name of the card in it.',
+  },
+  interviewDescription: {
+    id: 'protocolBuilder.codebookEntity.interviewDescription',
+    defaultMessage:
+      'Values about the whole interview, such as the number of people that the participant has named.',
+    description:
+      'Says what the card of the interview in the codebook is for. The card lists the dynamic attributes that belong to the interview, and not to a node, an edge or the participant.',
+  },
   noEgoDefinition: {
     id: 'protocolBuilder.codebookEntity.noEgoDefinition',
     defaultMessage: 'No valid ego definition is available.',
@@ -173,7 +185,7 @@ const messages = defineMessages({
 });
 
 const subjectDescription = (
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   name: string,
   intl: IntlShape,
 ): string =>
@@ -187,7 +199,7 @@ const subjectDescription = (
  * stays English in every language, so this is a plain string rather than a
  * message.
  */
-const subjectPhrase = (subject: CodebookSubject, name: string): string => {
+const subjectPhrase = (subject: AttributeSubject, name: string): string => {
   if (subject.entity === 'node') return `Node type: ${name}`;
   if (subject.entity === 'edge') return `Edge type: ${name}`;
   return 'Ego attributes';
@@ -197,7 +209,7 @@ function EntityCard({
   subject,
   name,
   variables,
-  definition,
+  codebook,
   onEditEntity,
   onCreateVariable,
   onEditVariable,
@@ -238,6 +250,15 @@ function EntityCard({
               </Button>
             )}
           </div>
+
+          {subject.entity === 'node' && (
+            <NodeLabelRow
+              name={name}
+              {...(onEditEntity !== undefined && {
+                onEdit: () => onEditEntity(subject, 'label'),
+              })}
+            />
+          )}
 
           <div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -294,15 +315,51 @@ function EntityCard({
 
           <DynamicAttributeList
             name={name}
-            matches={matchingDynamicAttributes(definition, {
-              entity: subject.entity,
-              search: '',
-              unusedOnly: false,
-              intl,
+            owner={subject}
+            codebook={codebook}
+            {...(onEditEntity !== undefined && {
+              onEdit: (id) => onEditEntity(subject, id),
             })}
-            {...(onEditEntity === undefined
-              ? {}
-              : { onEdit: (key: string) => onEditEntity(subject, key) })}
+          />
+        </div>
+      </Surface>
+    </article>
+  );
+}
+
+const INTERVIEW: CodebookSubject = { entity: 'interview' };
+
+/**
+ * The interview's card, which is always shown, because every protocol has an
+ * interview: the interview has no attributes, so it lists only its dynamic
+ * attributes.
+ */
+function InterviewCard({
+  codebook,
+  onEditEntity,
+}: Pick<EntityCardProps, 'codebook' | 'onEditEntity'>) {
+  const intl = useAppIntl();
+  const name = intl.formatMessage(messages.interview);
+  return (
+    <article aria-label={name}>
+      <Surface spacing="sm" shadow="sm" noContainer>
+        <div className="flex flex-col gap-4">
+          <div className="min-w-0">
+            <Heading level="h3" margin="none">
+              {name}
+            </Heading>
+            <Paragraph intent="smallText" emphasis="muted" margin="none">
+              {intl.formatMessage(messages.interviewDescription)}
+            </Paragraph>
+          </div>
+          <DynamicAttributeList
+            name={name}
+            owner={INTERVIEW}
+            codebook={codebook}
+            showsEmpty
+            {...(onEditEntity !== undefined && {
+              onEdit: (id) => onEditEntity(INTERVIEW, id),
+            })}
           />
         </div>
       </Surface>
@@ -323,6 +380,7 @@ export default function CodebookSurface({
   const nodeTypesId = useId();
   const edgeTypesId = useId();
   const egoId = useId();
+  const interviewId = useId();
   const nodeEntries = Object.entries(context.codebook.node ?? {}).toSorted(
     ([firstId, first], [secondId, second]) =>
       first.name.localeCompare(second.name) || firstId.localeCompare(secondId),
@@ -415,6 +473,27 @@ export default function CodebookSurface({
           </Alert>
         )}
 
+        <div className="flex flex-col gap-5" aria-labelledby={egoId}>
+          <Heading id={egoId} level="h2" margin="none">
+            {intl.formatMessage(messages.ego)}
+          </Heading>
+          {ego === undefined ? (
+            <Paragraph emphasis="muted" margin="none">
+              {intl.formatMessage(messages.noEgoDefinition)}
+            </Paragraph>
+          ) : (
+            <EntityCard
+              subject={{ entity: 'ego' }}
+              name={intl.formatMessage(messages.ego)}
+              variables={ego.variables ?? {}}
+              codebook={context.codebook}
+              onEditEntity={onEditEntity}
+              onCreateVariable={onCreateVariable}
+              onEditVariable={onEditVariable}
+            />
+          )}
+        </div>
+
         <div className="flex flex-col gap-5" aria-labelledby={nodeTypesId}>
           <Heading id={nodeTypesId} level="h2" margin="none">
             {intl.formatMessage(messages.nodeTypesHeading)}
@@ -430,7 +509,7 @@ export default function CodebookSurface({
                 subject={{ entity: 'node', type }}
                 name={definition.name}
                 variables={definition.variables ?? {}}
-                definition={definition}
+                codebook={context.codebook}
                 onEditEntity={onEditEntity}
                 onCreateVariable={onCreateVariable}
                 onEditVariable={onEditVariable}
@@ -454,7 +533,7 @@ export default function CodebookSurface({
                 subject={{ entity: 'edge', type }}
                 name={definition.name}
                 variables={definition.variables ?? {}}
-                definition={definition}
+                codebook={context.codebook}
                 onEditEntity={onEditEntity}
                 onCreateVariable={onCreateVariable}
                 onEditVariable={onEditVariable}
@@ -463,25 +542,14 @@ export default function CodebookSurface({
           )}
         </div>
 
-        <div className="flex flex-col gap-5" aria-labelledby={egoId}>
-          <Heading id={egoId} level="h2" margin="none">
-            {intl.formatMessage(messages.ego)}
+        <div className="flex flex-col gap-5" aria-labelledby={interviewId}>
+          <Heading id={interviewId} level="h2" margin="none">
+            {intl.formatMessage(messages.interview)}
           </Heading>
-          {ego === undefined ? (
-            <Paragraph emphasis="muted" margin="none">
-              {intl.formatMessage(messages.noEgoDefinition)}
-            </Paragraph>
-          ) : (
-            <EntityCard
-              subject={{ entity: 'ego' }}
-              name={intl.formatMessage(messages.ego)}
-              variables={ego.variables ?? {}}
-              definition={ego}
-              onEditEntity={onEditEntity}
-              onCreateVariable={onCreateVariable}
-              onEditVariable={onEditVariable}
-            />
-          )}
+          <InterviewCard
+            codebook={context.codebook}
+            onEditEntity={onEditEntity}
+          />
         </div>
       </section>
     </EnclosingHeadingLevel>

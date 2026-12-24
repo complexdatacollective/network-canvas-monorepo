@@ -643,10 +643,10 @@ const TEXT_DEFINITION_PROPERTIES = [
 ] as const;
 
 /**
- * An entity type's document as a save writes it: without the conditions and
- * functions that no text of its Label and dynamic attributes uses any more
- * (`withoutUnusedTextDefinitions`), and without a record of dynamic
- * attributes that is empty. `unsetProperties` names the properties that are
+ * The document of a codebook owner as a save writes it: without the conditions
+ * and functions that neither its Label nor its dynamic attributes use any more
+ * (`withoutUnusedTextDefinitions`), and without a record of definitions that is
+ * empty. `unsetProperties` names the properties that are
  * then absent, for an update to take out of the stored document.
  */
 export function entityDocumentAsSaved(
@@ -656,11 +656,11 @@ export function entityDocumentAsSaved(
   const kept = cloneDocument(
     withoutUnusedTextDefinitions(document, localization),
   );
-  if (
-    isRecord(kept.dynamicAttributes) &&
-    Object.keys(kept.dynamicAttributes).length === 0
-  ) {
-    delete kept.dynamicAttributes;
+  for (const key of TEXT_DEFINITION_PROPERTIES) {
+    const definitions = kept[key];
+    if (isRecord(definitions) && Object.keys(definitions).length === 0) {
+      delete kept[key];
+    }
   }
   return {
     document: kept,

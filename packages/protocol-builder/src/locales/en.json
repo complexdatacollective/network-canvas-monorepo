@@ -155,17 +155,33 @@
     "defaultMessage": "These limits cover the whole stage",
     "description": "Warning heading shown when the stage asks several questions, because the cap is counted across all of them rather than per question. A stage is one step of an interview."
   },
+  "protocolBuilder.anonymisation.attributeDecidesOwnerFunction": {
+    "defaultMessage": "{entity, select, node {\"{attributeName}\" cannot be encrypted while a function in the label or dynamic attributes of the \"{typeName}\" node type uses its answers to decide which attribute to read or how many letters to take.} edge {\"{attributeName}\" cannot be encrypted while a function in the dynamic attributes of the \"{typeName}\" edge type uses its answers to decide which attribute to read or how many letters to take.} ego {\"{attributeName}\" cannot be encrypted while a function in the dynamic attributes of the participant uses its answers to decide which attribute to read or how many letters to take.} other {\"{attributeName}\" cannot be encrypted while a function in the dynamic attributes of the interview uses its answers to decide which attribute to read or how many letters to take.}} An encrypted answer cannot be read without the participant’s passphrase, so the result of the function would not be known. Choose another value for the function first.",
+    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a function in the codebook uses to decide what it reads, and the tick is refused. A function is a calculation that Network Canvas provides, such as First letters. entity is node, edge, ego (the participant) or interview; attributeName is the researcher’s own name for the attribute; typeName is the researcher’s own name for the node or edge type."
+  },
+  "protocolBuilder.anonymisation.attributeDecidesStageFunction": {
+    "defaultMessage": "\"{attributeName}\" cannot be encrypted while a function in {stageNames} uses its answers to decide which attribute to read or how many letters to take. An encrypted answer cannot be read without the participant’s passphrase, so the result of the function would not be known. Choose another value for the function first.",
+    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a function uses to decide what it reads, and the tick is refused. A function is a calculation that Network Canvas provides, such as First letters. attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages that contain such a function, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview."
+  },
   "protocolBuilder.anonymisation.attributeMappedFromDataFile": {
     "defaultMessage": "\"{attributeName}\" cannot be encrypted while a column of a data file in {stageNames} is mapped to it. Data files are stored in the protocol without encryption, so their columns cannot be mapped to encrypted attributes. To encrypt this attribute, first map the column to another attribute, or leave the column unmapped.",
     "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute to which a column of a data file is mapped, and the tick is refused. A data file is a file of people that a roster stage or a side panel lists; each of its columns can be mapped to an attribute in that stage’s settings. attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages that map a column to it, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview."
   },
+  "protocolBuilder.anonymisation.attributeReadByDynamicAttribute": {
+    "defaultMessage": "{count, plural, one {\"{attributeName}\" cannot be encrypted while the dynamic attribute {dynamicAttributeNames} uses its answers, because only a dynamic attribute of type Text can use the answers to an encrypted attribute. Change the value of the dynamic attribute first.} other {\"{attributeName}\" cannot be encrypted while the dynamic attributes {dynamicAttributeNames} use its answers, because only a dynamic attribute of type Text can use the answers to an encrypted attribute. Change the values of those dynamic attributes first.}}",
+    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers are used by a dynamic attribute of another type than Text, and the tick is refused. A dynamic attribute is an attribute whose value is calculated from other values. count is how many such dynamic attributes there are; attributeName is the researcher’s own name for the attribute; dynamicAttributeNames is the names of the dynamic attributes, each in quotation marks, already joined into one phrase in the reader’s language. “Text” is the name of a type of attribute."
+  },
+  "protocolBuilder.anonymisation.attributeUsedByOwnerRule": {
+    "defaultMessage": "{entity, select, edge {{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the dynamic attributes of the \"{typeName}\" edge type compares its answers.} other {\"{attributeName}\" cannot be encrypted while # rules in the dynamic attributes of the \"{typeName}\" edge type compare its answers.}}} ego {{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the dynamic attributes of the participant compares its answers.} other {\"{attributeName}\" cannot be encrypted while # rules in the dynamic attributes of the participant compare its answers.}}} other {{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the dynamic attributes of the interview compares its answers.} other {\"{attributeName}\" cannot be encrypted while # rules in the dynamic attributes of the interview compare its answers.}}}} Rules are checked without the participant’s passphrase, so they cannot read encrypted answers. {ruleCount, plural, one {Remove the rule, or change it to check only whether the attribute is answered.} other {Remove those rules, or change them to check only whether the attribute is answered.}}",
+    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares in a dynamic attribute of an edge type, of the participant or of the interview, and the tick is refused. A dynamic attribute is an attribute whose value is calculated from other values. entity is edge, ego (the participant) or interview; ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; typeName is the researcher’s own name for the edge type."
+  },
   "protocolBuilder.anonymisation.attributeUsedByRule": {
     "defaultMessage": "{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in {stageNames} compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.} other {\"{attributeName}\" cannot be encrypted while # rules in {stageNames} compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.}}",
-    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares (for example, \"the name is Alice\") — in a stage’s skip logic, a stage’s filter, or the filter of a side panel — and the tick is refused. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages that contain those rules, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview."
+    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares (for example, \"the name is Alice\") — in a stage’s skip logic, a stage’s filter, or the filter of a side panel or of a preset, or conditional text — and the tick is refused. The rule may compare them through a dynamic attribute or a function that uses them. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages that contain those rules, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview."
   },
   "protocolBuilder.anonymisation.attributeUsedByTypeRule": {
     "defaultMessage": "{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the label or dynamic attributes of the \"{typeName}\" node type compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.} other {\"{attributeName}\" cannot be encrypted while # rules in the label or dynamic attributes of the \"{typeName}\" node type compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.}}",
-    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares (for example, \"the name is Alice\") in the logic of the label or of a dynamic attribute of the attribute’s own node type, and the tick is refused. The label is the name shown on each node of the type; a dynamic attribute is a phrase that the type defines for use in other wording. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; typeName is the researcher’s own name for the node type, such as \"person\"."
+    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares (for example, \"the name is Alice\") in the label or in a dynamic attribute of the attribute’s own node type, and the tick is refused. The label is the name shown on each node of the type; a dynamic attribute is an attribute whose value is calculated from other values. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; typeName is the researcher’s own name for the node type, such as \"person\"."
   },
   "protocolBuilder.anonymisation.clearTypeConfirmDescription": {
     "defaultMessage": "This will deselect all encrypted attributes for the {typeName} node type. Do you want to continue?",
@@ -1191,6 +1207,10 @@
     "defaultMessage": "This attribute cannot be collected with that input control.",
     "description": "Refusal shown on the input-control dropdown when the control chosen cannot collect the kind of answer this attribute holds."
   },
+  "protocolBuilder.codebookEditing.variableNameTakenByDynamicAttribute": {
+    "defaultMessage": "A dynamic attribute with the name \"{name}\" already exists",
+    "description": "Refusal shown when a researcher names an attribute (a codebook variable) what a dynamic attribute that is exported with it is already called: one of the same node or edge type or, for an attribute of the participant, one of the participant or of the interview. A dynamic attribute is a value that the codebook defines from other values. name is what they typed."
+  },
   "protocolBuilder.codebookEditing.variableNameTakenByLayout": {
     "defaultMessage": "The codebook already has a layout called \"{name}\"",
     "description": "Refusal shown when a researcher names a node attribute (a codebook variable) what a layout in the codebook is already called. A layout is a named set of positions that a researcher places nodes in on a canvas. name is what they typed."
@@ -1313,7 +1333,7 @@
   },
   "protocolBuilder.codebookEntity.dynamicAttributesHeading": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading over one entity’s dynamic attributes on its card: values, such as a name or a short phrase, that the codebook defines for it and that can be shown in the text of any stage. A node type’s label is listed first."
+    "description": "Heading over the dynamic attributes of one entity, or of the interview, on its card in the codebook: attributes whose values are calculated from other values during the interview."
   },
   "protocolBuilder.codebookEntity.edgeTypesHeading": {
     "defaultMessage": "Edge types",
@@ -1363,13 +1383,21 @@
     "defaultMessage": "An image added to this node type is no longer available. Delete the shape that uses it, then add the shape again.",
     "description": "Refusal shown under the shape field of the node type editor when saving fails because an SVG image added for a custom shape can no longer be kept with the protocol, and the shape that uses it cannot be identified."
   },
+  "protocolBuilder.codebookEntity.interview": {
+    "defaultMessage": "Interview",
+    "description": "Heading of the part of the codebook that lists the dynamic attributes of the interview as a whole, and the name of the card in it."
+  },
+  "protocolBuilder.codebookEntity.interviewDescription": {
+    "defaultMessage": "Values about the whole interview, such as the number of people that the participant has named.",
+    "description": "Says what the card of the interview in the codebook is for. The card lists the dynamic attributes that belong to the interview, and not to a node, an edge or the participant."
+  },
   "protocolBuilder.codebookEntity.issuesTitle": {
     "defaultMessage": "Some codebook data could not be displayed",
     "description": "Heading of the warning listing parts of the stored codebook this page could not read."
   },
   "protocolBuilder.codebookEntity.labelName": {
     "defaultMessage": "label",
-    "description": "The name of the dynamic attribute that every node type has, which labels each node: in the list of a node type’s dynamic attributes on its card, in the node type editor, and in the dialog that edits it. Written in lowercase, like the names that researchers give to dynamic attributes."
+    "description": "The name of the label that every node type has, which labels each node: on the card of a node type in the codebook, and in the list of what can be inserted into text. Written in lowercase, like the names that researchers give to attributes."
   },
   "protocolBuilder.codebookEntity.manageEgoAttributes": {
     "defaultMessage": "Manage attributes",
@@ -1402,6 +1430,10 @@
   "protocolBuilder.codebookEntity.noAttributes": {
     "defaultMessage": "No attributes are defined.",
     "description": "Shown on an entity’s card in place of its attribute list when the entity records none yet."
+  },
+  "protocolBuilder.codebookEntity.noDynamicAttributes": {
+    "defaultMessage": "No dynamic attributes are defined.",
+    "description": "Shown on the card of the interview in the codebook in place of the list of its dynamic attributes when it has none."
   },
   "protocolBuilder.codebookEntity.noEdgeTypes": {
     "defaultMessage": "No valid edge types are available.",
@@ -1786,6 +1818,10 @@
   "protocolBuilder.compoundFailure.heldBySomeoneUnnamed": {
     "defaultMessage": "A section needed for this change is currently being edited.",
     "description": "Refusal shown in a codebook editor when part of the protocol the change needs is being edited by somebody the host would not name."
+  },
+  "protocolBuilder.compoundFailure.interviewSectionCreatedElsewhere": {
+    "defaultMessage": "Somebody else has just added the first dynamic attribute of the interview, so nothing was saved. Try again to add yours to theirs.",
+    "description": "Refusal shown when the researcher added the first dynamic attribute of the interview at the same moment as a collaborator, so the protocol already contained the part of the codebook that this change would have created. A dynamic attribute is a value that the codebook defines from other values; one of the interview is about the whole interview."
   },
   "protocolBuilder.compoundFailure.invalidShape": {
     "defaultMessage": "This change is not something the codebook can hold, so nothing was saved. Check what you entered and try again.",
@@ -2243,73 +2279,65 @@
     "defaultMessage": "Keep editing",
     "description": "Button that dismisses the discard confirmation and leaves the editing dialog open with its unsaved work intact."
   },
-  "protocolBuilder.dynamicAttributeDialog.addedTo": {
-    "defaultMessage": "{entity, select, node {The new dynamic attribute is added to the {type} node type, and you can use it in any stage.} edge {The new dynamic attribute is added to the {type} edge type, and you can use it in any stage.} other {The new dynamic attribute is added to the participant, and you can use it in any stage.}}",
-    "description": "Says where a new dynamic attribute is created. entity is node, edge or ego (the participant, the person being interviewed). type is the name of the node or edge type, such as “Person” or “Friends”. A stage is one screen of the interview."
+  "protocolBuilder.dynamicAttribute.averagePhrase": {
+    "defaultMessage": "the average of {values}",
+    "description": "The value of a dynamic attribute in words, such as “the average of closeness and trust”. values is a list of two or more values in words."
   },
-  "protocolBuilder.dynamicAttributeDialog.create": {
-    "defaultMessage": "Create",
-    "description": "Button that adds the new dynamic attribute to the node type, edge type or participant being edited."
+  "protocolBuilder.dynamicAttribute.booleanSummary": {
+    "defaultMessage": "True when {rules}",
+    "description": "Says briefly when a Boolean dynamic attribute is true, beside its name in a list. rules is the rules in words, such as “age is at least 18 and closeness is at least 4”."
   },
-  "protocolBuilder.dynamicAttributeDialog.createAndInsert": {
-    "defaultMessage": "Create and insert",
-    "description": "Button that creates the dynamic attribute and puts it into the text that the researcher was writing."
+  "protocolBuilder.dynamicAttribute.countPhrase": {
+    "defaultMessage": "the number of {type} nodes",
+    "description": "The value of a dynamic attribute in words, such as “the number of Friend nodes”. type is the name of a node type."
   },
-  "protocolBuilder.dynamicAttributeDialog.createTitle": {
-    "defaultMessage": "Create a dynamic attribute",
-    "description": "Title of the dialog that creates a dynamic attribute: a value, such as a name or a short phrase, that the codebook defines for a node type, an edge type or the participant, and that can be shown in the text of any stage."
+  "protocolBuilder.dynamicAttribute.differencePhrase": {
+    "defaultMessage": "{first} minus {second}",
+    "description": "The value of a dynamic attribute in words, such as “household size minus 1”. first and second are values in words."
   },
-  "protocolBuilder.dynamicAttributeDialog.descriptionHint": {
-    "defaultMessage": "Explain what this dynamic attribute shows. The description helps anyone who edits the protocol, and is shown under the name of the dynamic attribute. Participants never see it.",
-    "description": "Guidance under the field for the description of a dynamic attribute. The description is optional."
+  "protocolBuilder.dynamicAttribute.findPhrase": {
+    "defaultMessage": "the answer to the Text attribute with “{text}” in its name",
+    "description": "The value of a dynamic attribute in words, such as “the answer to the Text attribute with “name” in its name”. text is what the function Find attribute looks for in the names of the attributes of the node. “Text” is the name of a type of attribute."
   },
-  "protocolBuilder.dynamicAttributeDialog.descriptionLabel": {
-    "defaultMessage": "Description",
-    "description": "Label of the field for the description of a dynamic attribute, which may be left empty."
+  "protocolBuilder.dynamicAttribute.firstLettersPhrase": {
+    "defaultMessage": "{count, plural, =0 {the first letters of {text}} one {the first letter of {text}} other {the first # letters of {text}}}",
+    "description": "The value of a dynamic attribute in words, such as “the first 2 letters of nickname”. text is a value in words, such as the name of an attribute. count is how many letters are taken; it is 0 where the number is itself worked out during the interview."
   },
-  "protocolBuilder.dynamicAttributeDialog.editTitle": {
-    "defaultMessage": "Edit this dynamic attribute",
-    "description": "Title of the dialog that changes the name and the value of a dynamic attribute of a node type, an edge type or the participant."
+  "protocolBuilder.dynamicAttribute.groupedPhrase": {
+    "defaultMessage": "({phrase})",
+    "description": "A value in words inside a longer one, in parentheses, so that it is clear which values are calculated first: “(the sum of a and b) divided by 2”."
   },
-  "protocolBuilder.dynamicAttributeDialog.labelNameHint": {
-    "defaultMessage": "Every node type has this dynamic attribute. It is shown as the label of each node of the type, on the node and in lists of nodes. It cannot be renamed or deleted.",
-    "description": "Guidance under the name of a node type’s label, in the dialog that edits it. The label is a dynamic attribute that every node type has, so its name is shown but cannot be changed."
+  "protocolBuilder.dynamicAttribute.initialsPhrase": {
+    "defaultMessage": "the initials of {text}",
+    "description": "The value of a dynamic attribute in words, such as “the initials of name”. text is a value in words, such as the name of an attribute."
   },
-  "protocolBuilder.dynamicAttributeDialog.nameInvalid": {
-    "defaultMessage": "A name cannot contain line breaks, tabs or other control characters.",
-    "description": "Shown under the name field of a dynamic attribute when the name contains a character that cannot be stored in a name, such as a line break or a tab."
+  "protocolBuilder.dynamicAttribute.noValue": {
+    "defaultMessage": "no value",
+    "description": "One of the values that a dynamic attribute can have, at the end of a list of them such as “Child, Adult or no value”: the dynamic attribute then has no value."
   },
-  "protocolBuilder.dynamicAttributeDialog.nameLabel": {
-    "defaultMessage": "Name",
-    "description": "Label of the field for the name of a dynamic attribute. The name is shown on the pill that stands for the dynamic attribute in a text editor."
+  "protocolBuilder.dynamicAttribute.nodeNumberPhrase": {
+    "defaultMessage": "the position of the node among the nodes of its type, in the order in which they were added",
+    "description": "The value of a dynamic attribute in words: the result of the function Node number, which is 1 for the first node of a type that was added to the interview, 2 for the second, and so on."
   },
-  "protocolBuilder.dynamicAttributeDialog.nameRequired": {
-    "defaultMessage": "Enter a name.",
-    "description": "Shown under the name field of a dynamic attribute when it is empty."
+  "protocolBuilder.dynamicAttribute.productPhrase": {
+    "defaultMessage": "the product of {values}",
+    "description": "The value of a dynamic attribute in words, such as “the product of hours worked and 52”. values is a list of two or more values in words, which are multiplied."
   },
-  "protocolBuilder.dynamicAttributeDialog.nameReserved": {
-    "defaultMessage": "The name “label” is reserved for the label that every node type has. Choose another name.",
-    "description": "Shown under the name field of a dynamic attribute of a node type when the researcher names it “label”. Every node type has a dynamic attribute with that name, which is its label. The name that is refused is the English word “label”, whatever language the interface is in, so keep “label” in English; you may add the name under which the label is shown in your language."
+  "protocolBuilder.dynamicAttribute.quotientPhrase": {
+    "defaultMessage": "{first} divided by {second}",
+    "description": "The value of a dynamic attribute in words, such as “household size divided by 2”. first and second are values in words."
   },
-  "protocolBuilder.dynamicAttributeDialog.nameTaken": {
-    "defaultMessage": "An attribute or a dynamic attribute named “{name}” already exists.",
-    "description": "Shown under the name field of a dynamic attribute when an attribute or another dynamic attribute of the same node type, edge type or participant already has that name. name is what the researcher typed."
+  "protocolBuilder.dynamicAttribute.sumPhrase": {
+    "defaultMessage": "the sum of {values}",
+    "description": "The value of a dynamic attribute in words, such as “the sum of household size and 2”. values is a list of two or more values in words."
   },
-  "protocolBuilder.dynamicAttributeDialog.save": {
-    "defaultMessage": "Save",
-    "description": "Button that keeps the changes to a dynamic attribute of the node type, edge type or participant being edited."
+  "protocolBuilder.dynamicAttribute.todayPhrase": {
+    "defaultMessage": "the date of the interview",
+    "description": "The value of a dynamic attribute in words: the result of the function Today’s date."
   },
-  "protocolBuilder.dynamicAttributeDialog.valueHint": {
-    "defaultMessage": "Use a dynamic attribute for a value that stands on its own, such as a name or a short phrase. If the wording of a sentence depends on an answer, add logic to the sentence instead.",
-    "description": "Guidance under the value of a dynamic attribute. Logic is an item in the Insert menu of a text editor, which chooses between versions of the wording according to the participant’s answers."
-  },
-  "protocolBuilder.dynamicAttributeDialog.valueLabel": {
-    "defaultMessage": "Value",
-    "description": "Label of the editor of what a dynamic attribute shows: words, attributes, functions and logic, in one line."
-  },
-  "protocolBuilder.dynamicAttributeDialog.valuePlaceholder": {
-    "defaultMessage": "Write the value, or insert attributes and logic from the toolbar…",
-    "description": "Placeholder in the empty editor of a dynamic attribute’s value. The toolbar above the editor has an Insert button, whose menu contains Attribute and Logic."
+  "protocolBuilder.dynamicAttribute.yearsPhrase": {
+    "defaultMessage": "the number of whole years since {date}",
+    "description": "The value of a dynamic attribute in words, such as “the number of whole years since date of birth”. date is the name of a date attribute, or a date in words."
   },
   "protocolBuilder.dynamicAttributePopover.appliesEverywhere": {
     "defaultMessage": "Changes apply everywhere that this dynamic attribute is used.",
@@ -2319,9 +2347,21 @@
     "defaultMessage": "{entity, select, node {Dynamic attribute of {type} nodes} edge {Dynamic attribute of {type} edges} other {Dynamic attribute of the participant}}",
     "description": "Second line of the heading of the settings of a dynamic attribute, which open when the researcher selects its pill in a text editor. It says what the dynamic attribute belongs to. entity is node, edge or ego (the participant); type is the name of the node or edge type, such as “Person” or “Knows”."
   },
-  "protocolBuilder.dynamicAttributeProblem.dynamicAttributeProblem": {
-    "defaultMessage": "{entity, select, node {Dynamic attribute “{name}” of {type} nodes: {problem}} edge {Dynamic attribute “{name}” of {type} edges: {problem}} other {Dynamic attribute “{name}” of the participant: {problem}}}",
-    "description": "Names a problem with one dynamic attribute, in the list of problems of the codebook editor. entity is node, edge or ego (the participant). name is the dynamic attribute’s name; type is the name of the node or edge type, such as “Person” or “Friends”. problem is a whole sentence saying what is wrong."
+  "protocolBuilder.dynamicAttributeProblem.conditionUnknown": {
+    "defaultMessage": "It uses rules that no longer exist.",
+    "description": "Says what is wrong with a dynamic attribute, after its name."
+  },
+  "protocolBuilder.dynamicAttributeProblem.cycle": {
+    "defaultMessage": "It cannot use itself, either directly or through another dynamic attribute.",
+    "description": "Says what is wrong with a dynamic attribute, after its name: its value depends on its own value."
+  },
+  "protocolBuilder.dynamicAttributeProblem.encryptedControl": {
+    "defaultMessage": "One of its functions uses an encrypted attribute to decide what it reads.",
+    "description": "Says what is wrong with a dynamic attribute, after its name: an encrypted attribute can be a value that a function reads, but it cannot be a parameter that decides what the function reads, such as the number of letters to take."
+  },
+  "protocolBuilder.dynamicAttributeProblem.functionInvalid": {
+    "defaultMessage": "One of its functions is incomplete or not valid.",
+    "description": "Says what is wrong with a dynamic attribute, after its name."
   },
   "protocolBuilder.dynamicAttributeProblem.labelProblem": {
     "defaultMessage": "Label of {type} nodes: {problem}",
@@ -2329,51 +2369,83 @@
   },
   "protocolBuilder.dynamicAttributeProblem.labelRequired": {
     "defaultMessage": "Enter the label.",
-    "description": "Shown under the editor of a node type’s label when it is empty in every language."
+    "description": "Shown under the label of a node type in the node type editor when it is empty in every language."
   },
-  "protocolBuilder.dynamicAttributeProblem.rulesRequired": {
-    "defaultMessage": "Each “If” needs at least one rule. Select the logic to open its settings, then add a rule or delete the logic.",
-    "description": "Shown under the value of a dynamic attribute, or of a node type’s label, that contains logic with an “If” that has no rules. Logic is wording that changes with the participant’s answers; selecting it opens its settings, where rules are added. “Delete logic” is a button in those settings."
+  "protocolBuilder.dynamicAttributeProblem.labelRulesRequired": {
+    "defaultMessage": "Each “If” in the conditional text needs at least one rule. Select the conditional text to open its settings, then add a rule or delete the conditional text.",
+    "description": "Shown under the label of a node type when it contains conditional text with an “If” that has no rules. Conditional text is wording that changes with the participant’s answers; selecting it opens its settings, where rules are added."
   },
-  "protocolBuilder.dynamicAttributeProblem.showsItself": {
-    "defaultMessage": "A dynamic attribute cannot show itself, either directly or through another dynamic attribute.",
-    "description": "Shown under the value of a dynamic attribute, or of a node type’s label, whose wording shows that same dynamic attribute, either directly or through the wording of another dynamic attribute that shows it. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant; every node type has one called label."
+  "protocolBuilder.dynamicAttributeProblem.labelShowsItself": {
+    "defaultMessage": "The label cannot show itself.",
+    "description": "Shown under the label of a node type in the node type editor when the wording of the label shows that same label."
   },
-  "protocolBuilder.dynamicAttributeProblem.valueRequired": {
-    "defaultMessage": "Enter a value.",
-    "description": "Shown under the value of a dynamic attribute when it is empty in every language."
+  "protocolBuilder.dynamicAttributeProblem.optionUnknown": {
+    "defaultMessage": "It uses an option that no longer exists.",
+    "description": "Says what is wrong with a Categorical dynamic attribute, after its name: one of the values that it can have is an option that has been deleted."
   },
-  "protocolBuilder.dynamicAttributesSection.create": {
-    "defaultMessage": "Create dynamic attribute",
-    "description": "Button that opens the dialog that creates a dynamic attribute."
+  "protocolBuilder.dynamicAttributeProblem.ownedProblem": {
+    "defaultMessage": "{entity, select, node {Dynamic attribute “{name}” of {type} nodes: {problem}} edge {Dynamic attribute “{name}” of {type} edges: {problem}} ego {Dynamic attribute “{name}” of the participant: {problem}} other {Dynamic attribute “{name}” of the interview: {problem}}}",
+    "description": "Names a problem with one dynamic attribute, in the list of problems of the codebook editor. entity is node, edge, ego (the participant) or interview. name is the dynamic attribute’s name; type is the name of the node or edge type, such as “Person” or “Friends”. problem is a whole sentence saying what is wrong."
+  },
+  "protocolBuilder.dynamicAttributeProblem.ruleInvalid": {
+    "defaultMessage": "One of its rules is incomplete or not valid.",
+    "description": "Says what is wrong with a dynamic attribute, after its name."
+  },
+  "protocolBuilder.dynamicAttributeProblem.valueIsLabel": {
+    "defaultMessage": "It uses a label, which a dynamic attribute cannot use.",
+    "description": "Says what is wrong with a dynamic attribute, after its name. A label is what a node shows during the interview."
+  },
+  "protocolBuilder.dynamicAttributeProblem.valueMissing": {
+    "defaultMessage": "Part of its value has not been chosen.",
+    "description": "Says what is wrong with a dynamic attribute, after its name: its value, or one of the values that it can have, is empty."
+  },
+  "protocolBuilder.dynamicAttributeProblem.valueOutOfScope": {
+    "defaultMessage": "It uses an attribute that is not available to it.",
+    "description": "Says what is wrong with a dynamic attribute, after its name: it reads an attribute of something other than its own node, edge or participant, or of the interview."
+  },
+  "protocolBuilder.dynamicAttributeProblem.valueType": {
+    "defaultMessage": "It uses a value of the wrong type.",
+    "description": "Says what is wrong with a dynamic attribute, after its name: for example, its type is Number and its value is a Text attribute."
+  },
+  "protocolBuilder.dynamicAttributeProblem.valueUnknown": {
+    "defaultMessage": "It uses an attribute or a function that no longer exists.",
+    "description": "Says what is wrong with a dynamic attribute, after its name."
+  },
+  "protocolBuilder.dynamicAttributesSection.cannotDelete": {
+    "defaultMessage": "“{name}” cannot be deleted, because it is used by {places}. Remove it from there first.",
+    "description": "Shown beside a dynamic attribute when the researcher tries to delete it while something still uses it. name is the dynamic attribute’s name. places is a list of what uses it, such as: the stage “Who knows whom”, the label of this node type, and the dynamic attribute “Nickname”."
   },
   "protocolBuilder.dynamicAttributesSection.delete": {
     "defaultMessage": "Delete",
     "description": "Button beside one dynamic attribute in the list, which deletes it."
   },
-  "protocolBuilder.dynamicAttributesSection.edit": {
-    "defaultMessage": "Edit",
-    "description": "Button beside one dynamic attribute in the list, which opens a dialog where its name and value can be changed."
-  },
-  "protocolBuilder.dynamicAttributesSection.explanation": {
-    "defaultMessage": "These special attributes act as placeholders for values that are dynamically recalculated as interview data changes. They can contain conditional logic, and use functions as well as other attributes to show a value based on any conditions you define. For more information, see the <docs>documentation article about dynamic attributes</docs>.",
-    "description": "Explains the dynamic attributes section of a node type, an edge type or the participant in the codebook. The docs tag wraps the link text that opens the documentation article about dynamic attributes in a new tab."
-  },
   "protocolBuilder.dynamicAttributesSection.inDynamicAttribute": {
     "defaultMessage": "the dynamic attribute “{name}”",
-    "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: another dynamic attribute of the same type, whose value shows it. name is that dynamic attribute’s name."
+    "description": "One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted: another dynamic attribute of the same node type, edge type, participant or interview. name is that dynamic attribute’s name."
+  },
+  "protocolBuilder.dynamicAttributesSection.inInterfaceText": {
+    "defaultMessage": "the built-in wording of the protocol",
+    "description": "One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted: the wording of buttons and messages that Network Canvas supplies and that the researcher can change for the whole protocol."
   },
   "protocolBuilder.dynamicAttributesSection.inLabel": {
     "defaultMessage": "the label of this node type",
-    "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the label of the node type that it belongs to."
+    "description": "One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted: the label of the node type that it belongs to."
+  },
+  "protocolBuilder.dynamicAttributesSection.inOtherDynamicAttribute": {
+    "defaultMessage": "{entity, select, node {the dynamic attribute “{name}” of the node type “{type}”} edge {the dynamic attribute “{name}” of the edge type “{type}”} ego {the dynamic attribute “{name}” of the participant} other {the dynamic attribute “{name}” of the interview}}",
+    "description": "One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted: a dynamic attribute of something else in the codebook. entity is node, edge, ego (the participant) or interview. name is that dynamic attribute’s name; type is the name of the node or edge type."
+  },
+  "protocolBuilder.dynamicAttributesSection.inOtherLabel": {
+    "defaultMessage": "the label of the node type “{type}”",
+    "description": "One of the places that use a dynamic attribute of the interview, in the sentence that says why it cannot be deleted: the label of a node type. type is the name of the node type."
   },
   "protocolBuilder.dynamicAttributesSection.inStage": {
     "defaultMessage": "the stage “{name}”",
-    "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted. name is the name of a stage, one screen of the interview."
+    "description": "One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted. name is the name of a stage, one screen of the interview."
   },
-  "protocolBuilder.dynamicAttributesSection.inUse": {
-    "defaultMessage": "“{name}” cannot be deleted, because it is shown by {places}. Remove it from there first.",
-    "description": "Shown beside a dynamic attribute when the researcher tries to delete it while text still shows it. name is the dynamic attribute’s name. places is a list of where it is shown, such as: the stage “Who knows whom”, the label, and the dynamic attribute “Nickname”."
+  "protocolBuilder.dynamicAttributesSection.introduction": {
+    "defaultMessage": "The value of a dynamic attribute is calculated from other attributes, and is updated during the interview when they change. It can be calculated by a function, and it can depend on rules. For more information, see the <docs>documentation article about dynamic attributes</docs>.",
+    "description": "Explains the dynamic attributes section of a node type, an edge type, the participant or the interview in the codebook. The docs tag wraps the link text that opens the documentation article about dynamic attributes in a new tab."
   },
   "protocolBuilder.dynamicAttributesSection.none": {
     "defaultMessage": "There are no dynamic attributes.",
@@ -2381,7 +2453,7 @@
   },
   "protocolBuilder.dynamicAttributesSection.title": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading of the section of the node type, edge type or participant editor that lists its dynamic attributes: values, such as a name or a short phrase, that the codebook defines and that can be shown in the text of any stage."
+    "description": "Heading of the section of the editor of a node type, an edge type, the participant or the interview that lists its dynamic attributes: attributes whose values are calculated from other values during the interview."
   },
   "protocolBuilder.dynamicText.addElseIf": {
     "defaultMessage": "Add else if",
@@ -2495,10 +2567,6 @@
     "defaultMessage": "Remove this case",
     "description": "Button that removes one “Else if” (its rules and its version) from a dynamic attribute or a logic block."
   },
-  "protocolBuilder.dynamicText.today": {
-    "defaultMessage": "Today’s date",
-    "description": "A value that a researcher can insert into text that a participant reads: the date of the day on which the participant reads it. Presented as a function, a calculation that Network Canvas provides."
-  },
   "protocolBuilder.dynamicText.unreadable": {
     "defaultMessage": "This wording cannot be edited here, because the editor does not support the way it is written. It is shown below as it is stored.",
     "description": "Shown in place of a text editor when the stored text cannot be opened, such as text in an imported or hand-written protocol that chooses between versions inside a sentence in a way that the editor does not recognise."
@@ -2579,6 +2647,10 @@
     "defaultMessage": "Edit this edge type",
     "description": "Title of the dialog in which the researcher edits an existing edge type, for example its name and color. An edge type is a kind of relationship between two network members, such as a friendship."
   },
+  "protocolBuilder.entityEditorDialog.interviewEditTitle": {
+    "defaultMessage": "Edit the interview",
+    "description": "Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the interview as a whole."
+  },
   "protocolBuilder.entityEditorDialog.nodeCreateTitle": {
     "defaultMessage": "Create new node type",
     "description": "Title of the dialog in which the researcher creates a node type. A node type is a kind of network member that the study records, such as a person or a place."
@@ -2637,7 +2709,7 @@
   },
   "protocolBuilder.entityGroups.labelDescription": {
     "defaultMessage": "Text shown on the node",
-    "description": "Second line of the label entry, the first of a node’s dynamic attributes, in the codebook, in the node type editor, in the printable protocol summary, and in the list of what can be inserted into text. The label is the text shown on the node during the interview."
+    "description": "Second line of the label entry in the codebook, in the printable protocol summary, and in the list of what can be inserted into text. The label is the text shown on the node during the interview."
   },
   "protocolBuilder.entityGroups.labelDescriptionPlaced": {
     "defaultMessage": "Text shown on the node being placed",
@@ -3291,6 +3363,14 @@
     "defaultMessage": "The selected input control will cause this attribute to be defined as type <strong>{variableType}</strong>. Once set, this cannot be changed (although you may change the input control within this type).",
     "description": "Shown while the field is inventing an attribute, saying which kind the chosen input control will make it. variableType is that kind, already translated."
   },
+  "protocolBuilder.functions.addDescription": {
+    "defaultMessage": "Adds two or more numbers together.",
+    "description": "Explains the function Add above its parameters, and under its name in lists of attributes and functions."
+  },
+  "protocolBuilder.functions.averageDescription": {
+    "defaultMessage": "Gives the average (mean) of two or more numbers.",
+    "description": "Explains the function Average above its parameters, and under its name in lists of attributes and functions."
+  },
   "protocolBuilder.functions.chooseValue": {
     "defaultMessage": "Choose a value",
     "description": "Button for a parameter of a function that can only be a value, such as the attribute whose first letters First letters takes. It opens a list of values of the right type."
@@ -3298,6 +3378,10 @@
   "protocolBuilder.functions.countInvalid": {
     "defaultMessage": "Enter a whole number from {min} to {max}.",
     "description": "Shown under the field for the number of letters that the function First letters keeps, when what is entered is not a whole number in the range that the protocol allows. min and max are the smallest and largest numbers allowed, such as 1 and 100."
+  },
+  "protocolBuilder.functions.divideDescription": {
+    "defaultMessage": "Divides one number by another.",
+    "description": "Explains the function Divide above its parameters, and under its name in lists of attributes and functions."
   },
   "protocolBuilder.functions.encryptedControl": {
     "defaultMessage": "An encrypted attribute cannot be used for this parameter.",
@@ -3354,6 +3438,10 @@
   "protocolBuilder.functions.matchesNow": {
     "defaultMessage": "Attributes that the Find attribute function currently finds for {nodeType} nodes",
     "description": "Heading above the attributes that the function Find attribute would look at today, in the order in which it looks at them. “Find attribute” is the name of the function. nodeType is the name of the node type, such as “Person”."
+  },
+  "protocolBuilder.functions.multiplyDescription": {
+    "defaultMessage": "Multiplies two or more numbers.",
+    "description": "Explains the function Multiply above its parameters, and under its name in lists of attributes and functions."
   },
   "protocolBuilder.functions.noMatches": {
     "defaultMessage": "{search, select, pattern {No Text attribute of {nodeType} nodes has a name that matches the regular expression in “Text to look for”.} other {No Text attribute of {nodeType} nodes has a name that contains the text in “Text to look for”.}}",
@@ -3431,6 +3519,10 @@
     "defaultMessage": "The text can be at most {maxLength, plural, one {# character} other {# characters}} long.",
     "description": "Shown under the text that the function Find attribute looks for, when the text is longer than the protocol allows. maxLength is the largest number of characters allowed, such as 100."
   },
+  "protocolBuilder.functions.subtractDescription": {
+    "defaultMessage": "Subtracts one number from another.",
+    "description": "Explains the function Subtract above its parameters, and under its name in lists of attributes and functions."
+  },
   "protocolBuilder.functions.todayDescription": {
     "defaultMessage": "The date on the day of the interview, written in the way that is usual in the participant’s language.",
     "description": "Explains the function Today’s date in the popover that its pill opens, and under its name in lists of attributes and functions."
@@ -3446,6 +3538,10 @@
   "protocolBuilder.functions.valueSearch": {
     "defaultMessage": "Looks for a Text attribute whose name contains the answer to {value}, among the attributes of {nodeType} nodes. That answer is known only during the interview, so the attributes that the function finds cannot be listed here.",
     "description": "Shown under the parameter of the function Find attribute, in place of the list of attributes that it finds, when the text that it looks for in the names of the attributes is the answer to another value. The function finds an attribute whose name contains that answer. value is the name of that value, such as “nickname”; nodeType is the name of the node type, such as “Person”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation."
+  },
+  "protocolBuilder.functions.yearsSinceDescription": {
+    "defaultMessage": "Counts the whole years from a date to the day of the interview, such as an age from a date of birth.",
+    "description": "Explains the function Years since above its parameters, and under its name in lists of attributes and functions."
   },
   "protocolBuilder.geospatial.accessDescription": {
     "defaultMessage": "Provide the Mapbox API key required to display the map.",
@@ -3951,6 +4047,14 @@
     "defaultMessage": "Label of {type} nodes",
     "description": "Heading of the settings of a node type’s label, which open when the researcher selects a label pill in a text editor. type is the name of the node type, such as “Person”."
   },
+  "protocolBuilder.labelSection.hint": {
+    "defaultMessage": "Shown on each node of this type during the interview. The label can be different in each language.",
+    "description": "Guidance for the field of the node type editor in which the researcher writes the label of the node type."
+  },
+  "protocolBuilder.labelSection.label": {
+    "defaultMessage": "Label",
+    "description": "Heading and name of the field of the node type editor in which the researcher writes the label of the node type: the text shown on each of its nodes during the interview."
+  },
   "protocolBuilder.labelSection.placeholder": {
     "defaultMessage": "Write the label, or insert attributes and logic from the toolbar…",
     "description": "Placeholder in the empty editor of a node type’s label. The toolbar above the editor has an Insert button, whose menu contains Attribute and Logic."
@@ -4273,7 +4377,7 @@
   },
   "protocolBuilder.localizedTextNames.dynamicAttribute": {
     "defaultMessage": "Dynamic attribute",
-    "description": "Begins the name of a dynamic attribute’s translatable string where it is listed without its translation, such as in the translation table. The dynamic attribute’s name follows it, as in “Dynamic attribute › Preferred name”. A dynamic attribute is a value of a node type, an edge type or the participant that is worked out for each node, edge or participant, such as a preferred name."
+    "description": "Begins the name of the label of an option of a dynamic attribute where it is listed without its translation, such as in the translation table. The dynamic attribute’s name and the option follow it, as in “Dynamic attribute › Age group › Option 1 label”. A dynamic attribute is an attribute whose value is calculated from other values."
   },
   "protocolBuilder.localizedTextNames.fieldPosition": {
     "defaultMessage": "Field {position, number}",
@@ -4476,8 +4580,8 @@
     "description": "Names one entry of a list in a stage — a block of page content, a row of a table — where a text is listed without its translation. position is the entry’s place in its list, counting from one."
   },
   "protocolBuilder.localizedTextNames.nodeTypeLabel": {
-    "defaultMessage": "label",
-    "description": "Names the label of a node type where its translatable string is listed without its translation, such as in the translation table. The label is what is shown on every node of the type during the interview, such as the person’s name. Written in lowercase, like the names that researchers give to dynamic attributes."
+    "defaultMessage": "Label",
+    "description": "Names the label of a node type where it is listed without its translation, such as in the translation table. The label is what is shown on every node of the type during the interview, such as the person’s name."
   },
   "protocolBuilder.localizedTextNames.panelPosition": {
     "defaultMessage": "Panel {position, number}",
@@ -4493,7 +4597,7 @@
   },
   "protocolBuilder.localizedTextNames.untitledDynamicAttribute": {
     "defaultMessage": "Untitled",
-    "description": "Shown in place of the name of a dynamic attribute that has no name, where its translatable string is listed without its translation, such as in the translation table. It follows “Dynamic attribute”, as in “Dynamic attribute › Untitled”."
+    "description": "Shown in place of the name of a dynamic attribute that has no name, where the label of one of its options is listed without its translation, such as in the translation table. It follows “Dynamic attribute”, as in “Dynamic attribute › Untitled”."
   },
   "protocolBuilder.logic.answersContent": {
     "defaultMessage": "Different content for each answer",
@@ -9263,6 +9367,38 @@
     "defaultMessage": "This stage could not be opened. It may have been deleted while you were away. Go back to the interview and choose another one.",
     "description": "Shown in place of a stage editor when the protocol would not open the stage at all — it has been deleted, or the application could not be reached. A stage is one step of an interview."
   },
+  "protocolBuilder.shortRule.atLeast": {
+    "defaultMessage": "{attribute} is at least {value}",
+    "description": "One rule, written briefly, such as “age is at least 18”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
+  },
+  "protocolBuilder.shortRule.atMost": {
+    "defaultMessage": "{attribute} is at most {value}",
+    "description": "One rule, written briefly, such as “age is at most 18”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
+  },
+  "protocolBuilder.shortRule.exactly": {
+    "defaultMessage": "{attribute} is {value}",
+    "description": "One rule, written briefly, such as “employed is Yes”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
+  },
+  "protocolBuilder.shortRule.greaterThan": {
+    "defaultMessage": "{attribute} is greater than {value}",
+    "description": "One rule, written briefly, such as “age is greater than 18”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
+  },
+  "protocolBuilder.shortRule.hasAnswer": {
+    "defaultMessage": "{attribute} has an answer",
+    "description": "One rule, written briefly, such as “nickname has an answer”. attribute is the name of an attribute, or a function in words."
+  },
+  "protocolBuilder.shortRule.hasNoAnswer": {
+    "defaultMessage": "{attribute} has no answer",
+    "description": "One rule, written briefly, such as “nickname has no answer”. attribute is the name of an attribute, or a function in words."
+  },
+  "protocolBuilder.shortRule.lessThan": {
+    "defaultMessage": "{attribute} is less than {value}",
+    "description": "One rule, written briefly, such as “age is less than 18”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
+  },
+  "protocolBuilder.shortRule.not": {
+    "defaultMessage": "{attribute} is not {value}",
+    "description": "One rule, written briefly, such as “employed is not Yes”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
+  },
   "protocolBuilder.skipLogic.actionHint": {
     "defaultMessage": "What should happen when the rules match?",
     "description": "Guidance under the control where a researcher says what skip logic does when its rules match."
@@ -9562,6 +9698,10 @@
   "protocolBuilder.stageCheck.placeCodebookEgo": {
     "defaultMessage": "The ego in the codebook",
     "description": "Names the ego’s part of the codebook in a list of problems that the open stage’s unsaved changes cause. Ego is the glossary term for the participant at the centre of the network."
+  },
+  "protocolBuilder.stageCheck.placeCodebookInterview": {
+    "defaultMessage": "The interview in the codebook",
+    "description": "Names the interview’s part of the codebook, which contains its dynamic attributes, as the heading of the problems that were found in it."
   },
   "protocolBuilder.stageCheck.placeEdgeType": {
     "defaultMessage": "Edge type “{typeName}” in the codebook",
@@ -9994,6 +10134,10 @@
   "protocolBuilder.variablePicker.nameTaken": {
     "defaultMessage": "this type already has an attribute called that",
     "description": "Reason given on the switched-off create row of the attribute list, on the line under “An attribute cannot be named “age””. Written as a clause rather than a sentence."
+  },
+  "protocolBuilder.variablePicker.nameTakenByDynamicAttribute": {
+    "defaultMessage": "the codebook already has a dynamic attribute called that",
+    "description": "Reason given on the switched-off create row of the attribute list, on the line under “An attribute cannot be named “total””, when a dynamic attribute that is exported with the attributes in the list has the name typed. A dynamic attribute is a value that the codebook defines from other values. Written as a clause rather than a sentence."
   },
   "protocolBuilder.variablePicker.nameTakenByLayout": {
     "defaultMessage": "the codebook already has a layout called that",

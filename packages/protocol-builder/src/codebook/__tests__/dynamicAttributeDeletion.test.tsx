@@ -17,6 +17,7 @@ import {
   fixtureProtocolSections,
   fixtureStageId,
   fixtureTypeId,
+  fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { testId } from '../../testing/testId.ts';
 import DynamicAttributesSection from '../DynamicAttributesSection.tsx';
@@ -44,6 +45,18 @@ const SURNAME_INITIALS = testId('function/surname initials');
 const nodeValue = (id: string) =>
   dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id });
 
+/** An attribute of the fixture's person. */
+const label = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'node',
+  variableId: fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name'),
+});
+const textAttribute = (name: string, value: string) => ({
+  name,
+  type: 'text',
+  value: { value },
+});
+
 const sections = (): Record<string, SectionDoc> => {
   const all = fixtureProtocolSections();
   const person = all[PERSON_SECTION] ?? {};
@@ -55,22 +68,18 @@ const sections = (): Record<string, SectionDoc> => {
     [PERSON_SECTION]: {
       ...person,
       dynamicAttributes: {
-        [MOOD]: { name: 'Mood', text: { 'en-US': 'Calm' } },
-        [TITLE]: { name: 'Title', text: { 'en-US': 'Doctor' } },
-        [SPARE]: { name: 'Spare', text: { 'en-US': 'Unused' } },
-        [SURNAME]: { name: 'Surname', text: { 'en-US': 'Lovelace' } },
-        [MONOGRAM]: {
-          name: 'Monogram',
-          text: {
-            'en-US': `{${dynamicValueNameFor({ kind: 'function', id: SURNAME_INITIALS })}}`,
-          },
-        },
-        [GREETING]: {
-          name: 'Greeting',
-          text: {
-            'en-US': `Hi {${dynamicValueNameFor({ kind: 'function', id: FIRST_LETTERS })}}`,
-          },
-        },
+        [MOOD]: textAttribute('Mood', label),
+        [TITLE]: textAttribute('Title', label),
+        [SPARE]: textAttribute('Spare', label),
+        [SURNAME]: textAttribute('Surname', label),
+        [MONOGRAM]: textAttribute(
+          'Monogram',
+          dynamicValueNameFor({ kind: 'function', id: SURNAME_INITIALS }),
+        ),
+        [GREETING]: textAttribute(
+          'Greeting',
+          dynamicValueNameFor({ kind: 'function', id: FIRST_LETTERS }),
+        ),
       },
       functions: {
         [FIRST_LETTERS]: {
@@ -147,7 +156,7 @@ describe('deleting a dynamic attribute', () => {
     const user = renderSection();
     await remove(user, 'Mood');
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /^“Mood” cannot be deleted, because it is shown by the stage “.+”\. Remove it from there first\.$/,
+      /^“Mood” cannot be deleted, because it is used by the stage “.+”\. Remove it from there first\.$/,
     );
     expect(screen.getByText('Mood')).toBeInTheDocument();
   });
@@ -156,7 +165,7 @@ describe('deleting a dynamic attribute', () => {
     const user = renderSection();
     await remove(user, 'Title');
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '“Title” cannot be deleted, because it is shown by the dynamic attribute “Greeting”. Remove it from there first.',
+      '“Title” cannot be deleted, because it is used by the dynamic attribute “Greeting”. Remove it from there first.',
     );
   });
 
@@ -164,7 +173,7 @@ describe('deleting a dynamic attribute', () => {
     const user = renderSection();
     await remove(user, 'Surname');
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '“Surname” cannot be deleted, because it is shown by the dynamic attribute “Monogram”. Remove it from there first.',
+      '“Surname” cannot be deleted, because it is used by the dynamic attribute “Monogram”. Remove it from there first.',
     );
   });
 

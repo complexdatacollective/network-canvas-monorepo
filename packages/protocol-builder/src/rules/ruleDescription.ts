@@ -9,6 +9,7 @@ import {
   type ColorReference,
   type EdgeCountComparison,
   type FilterOperator,
+  type FunctionValueType,
   inlineMarkdownText,
   type LocaleTag,
   resolveNodeShapeReference,
@@ -288,7 +289,7 @@ export type FunctionRuleReading = Readonly<{
    */
   label: (id: string) => string | undefined;
   /** What the use gives, or undefined for one that the owner does not declare. */
-  resultType: (id: string) => 'text' | 'number' | undefined;
+  resultType: (id: string) => FunctionValueType | undefined;
   /**
    * Whether the use's result may come from an encrypted attribute, so that a
    * rule can only check whether it has an answer. Absent, no use does.
