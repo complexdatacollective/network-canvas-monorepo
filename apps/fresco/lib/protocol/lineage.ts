@@ -14,3 +14,63 @@ export const versionNumberOf = (row: { versionNumber: number | null }) =>
 export const lineageWhere = (lineageId: string): Prisma.ProtocolWhereInput => ({
   OR: [{ id: lineageId }, { lineageId }],
 });
+
+/**
+ * The name that screens show. `name` is the name of the imported file in a row
+ * that was stored before versions existed, and the exports keep it.
+ */
+export const displayNameOf = (row: { ownName: string | null; name: string }) =>
+  row.ownName ?? row.name;
+
+/**
+ * The versions of one lineage, the live one first. The order is the one that
+ * `resolveLiveVersion` uses.
+ */
+const liveVersionFirst = <
+  Version extends {
+    liveSince: Date | null;
+    importedAt: Date;
+    versionNumber: number | null;
+  },
+>(
+  versions: Version[],
+) =>
+  versions.toSorted(
+    (a, b) =>
+      (b.liveSince ?? b.importedAt).getTime() -
+        (a.liveSince ?? a.importedAt).getTime() ||
+      versionNumberOf(b) - versionNumberOf(a),
+  );
+
+/** One entry for each lineage: its id, its live version and all its versions. */
+export const groupByLineage = <
+  Version extends {
+    id: string;
+    lineageId: string | null;
+    liveSince: Date | null;
+    importedAt: Date;
+    versionNumber: number | null;
+  },
+>(
+  rows: Version[],
+) => {
+  const lineages = new Map<string, Version[]>();
+  for (const row of rows) {
+    const lineageId = lineageIdOf(row);
+    lineages.set(lineageId, [...(lineages.get(lineageId) ?? []), row]);
+  }
+
+  return [...lineages].flatMap(([lineageId, group]) => {
+    const [live] = liveVersionFirst(group);
+    if (!live) return [];
+    return [
+      {
+        lineageId,
+        live,
+        versions: group.toSorted(
+          (a, b) => versionNumberOf(b) - versionNumberOf(a),
+        ),
+      },
+    ];
+  });
+};

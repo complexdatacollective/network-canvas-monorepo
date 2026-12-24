@@ -68,16 +68,7 @@ function makeSource(
       localization: { defaultLocale: 'en', locales: ['en'] },
       interfaceText: null,
       experiments: {},
-      originalFileKey: null,
-      originalFileUrl: null,
       lineageId: null,
-      versionNumber: null,
-      publishedAt: null,
-      publishedById: null,
-      versionNote: null,
-      liveSince: null,
-      ownName: null,
-      assetManifest: null,
       assets: [],
       ...storedProtocol,
     },
@@ -119,14 +110,11 @@ describe('mapInterviewPayload', () => {
     const source = makeSource(COMPATIBLE_PROTOCOL_SCHEMA_VERSION);
     source.protocol.assets = [
       {
-        key: 'asset-key-1',
         assetId: '__proto__',
         name: 'Photo',
         type: 'image',
         url: 'https://files.example/photo.jpg',
-        size: 10,
         value: null,
-        sha256: null,
       },
     ];
 
@@ -419,6 +407,14 @@ describe('mapInterviewPayload', () => {
 const FINISH_STAGE_ID = 'a3f6c2d1-8e4b-4c7a-9f2e-1d5b7c9e0a48';
 const OTHER_FINISH_STAGE_ID = 'd7b1e9a4-2c6f-4e8d-a3b5-6f0c8e2d4a17';
 
+// The original upload, which the asset route serves without authentication. The
+// query does not select it, and no view may carry where it is stored if a row
+// has it all the same.
+const ORIGINAL_FILE = {
+  originalFileKey: 'ORIGINAL_FILE_KEY_SECRET',
+  originalFileUrl: 'https://files.example/ORIGINAL_FILE_URL_SECRET.netcanvas',
+};
+
 function makeFinishedSource(): NonNullable<GetInterviewByIdQuery> {
   const source = makeSource(COMPATIBLE_PROTOCOL_SCHEMA_VERSION);
   return {
@@ -427,31 +423,21 @@ function makeFinishedSource(): NonNullable<GetInterviewByIdQuery> {
     // key's value, and the URL that opens a file.
     protocol: {
       ...source.protocol,
-      // The original upload, which the asset route serves without
-      // authentication: no view may carry where it is stored.
-      originalFileKey: 'ORIGINAL_FILE_KEY_SECRET',
-      originalFileUrl:
-        'https://files.example/ORIGINAL_FILE_URL_SECRET.netcanvas',
+      ...ORIGINAL_FILE,
       assets: [
         {
-          key: 'asset-key-1',
           assetId: 'mapbox',
           name: 'Mapbox key',
           type: 'apikey',
           url: '',
-          size: 0,
           value: 'APIKEY_SECRET',
-          sha256: null,
         },
         {
-          key: 'asset-key-2',
           assetId: 'roster',
           name: 'Roster',
           type: 'network',
           url: 'https://files.example/ASSET_URL_SECRET.csv',
-          size: 10,
           value: null,
-          sha256: null,
         },
       ],
     },

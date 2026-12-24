@@ -40,7 +40,7 @@ export const searchParamsParsers = {
   sort: parseAsStringLiteral(sortOrder).withDefault('none'),
   sortField: parseAsStringLiteral(sortableFields).withDefault('lastUpdated'),
   q: parseAsString,
-  protocol: parseAsArrayOf(parseAsString),
+  protocol: parseAsArrayOf(parseAsString), // lineage ids
   started: parseAsString, // "fromISO..toISO"
   updated: parseAsString, // "fromISO..toISO"
   progress: parseAsString, // "min..max"

@@ -16,7 +16,10 @@ export async function getSummaryStatistics() {
 
   const [interviewCount, protocolCount, participantCount] = await Promise.all([
     prisma.interview.count(),
-    prisma.protocol.count(),
+    // The first version of each protocol, so that a protocol counts once.
+    prisma.protocol.count({
+      where: { OR: [{ lineageId: null }, { versionNumber: 1 }] },
+    }),
     prisma.participant.count(),
   ]);
 

@@ -7,6 +7,14 @@ import { mapLegacyInterviewPayload } from '../mapInterviewPayload';
 type Source = NonNullable<GetInterviewByIdQuery>;
 
 /** A schema 8 interview row shaped as `getInterviewById` returns it. */
+// The original upload, which the asset route serves without authentication. The
+// query does not select it, and the payload must not say where it is if a row
+// has it all the same.
+const ORIGINAL_FILE = {
+  originalFileKey: 'ORIGINAL_FILE_KEY_SECRET',
+  originalFileUrl: 'https://files.example/ORIGINAL_FILE_URL_SECRET.netcanvas',
+};
+
 function makeSource(): Source {
   return {
     id: 'interview-1',
@@ -39,19 +47,8 @@ function makeSource(): Source {
       localization: null,
       interfaceText: null,
       experiments: {},
-      // The original upload, which the asset route serves without
-      // authentication: the participant's payload must not say where it is.
-      originalFileKey: 'ORIGINAL_FILE_KEY_SECRET',
-      originalFileUrl:
-        'https://files.example/ORIGINAL_FILE_URL_SECRET.netcanvas',
+      ...ORIGINAL_FILE,
       lineageId: null,
-      versionNumber: null,
-      publishedAt: null,
-      publishedById: null,
-      versionNote: null,
-      liveSince: null,
-      ownName: null,
-      assetManifest: null,
       assets: [],
     },
   };
@@ -90,14 +87,11 @@ describe('mapLegacyInterviewPayload', () => {
     const source = makeSource();
     source.protocol.assets = [
       {
-        key: 'asset-key-1',
         assetId: '__proto__',
         name: 'Photo',
         type: 'image',
         url: 'https://files.example/photo.jpg',
-        size: 10,
         value: null,
-        sha256: null,
       },
     ];
 

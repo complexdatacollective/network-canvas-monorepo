@@ -12,6 +12,11 @@ vi.mock('~/lib/db', () => ({
   prisma: { interview: { findFirst: mockFindFirst } },
 }));
 
+vi.mock('~/lib/protocol/liveVersion', () => ({
+  resolveLiveVersion: (id: string) =>
+    Promise.resolve({ id, lineageId: id, versionNumber: 1 }),
+}));
+
 vi.mock('~/actions/interviews', () => ({
   createInterview: vi.fn(),
 }));
@@ -215,7 +220,7 @@ describe('Onboard Route Handler', () => {
       expect(mockFindFirst).toHaveBeenCalledWith({
         where: {
           id: 'finished-interview',
-          protocolId,
+          protocol: { OR: [{ id: protocolId }, { lineageId: protocolId }] },
           finishTime: { not: null },
         },
         select: { id: true },
@@ -260,7 +265,7 @@ describe('Onboard Route Handler', () => {
 
         expect(mockFindFirst).toHaveBeenCalledWith(
           expect.objectContaining({
-            where: expect.objectContaining({ id: value, protocolId }),
+            where: expect.objectContaining({ id: value }),
           }),
         );
         expect(mockCreateInterview).toHaveBeenCalled();

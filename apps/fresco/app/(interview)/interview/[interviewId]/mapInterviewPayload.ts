@@ -262,10 +262,10 @@ export function mapInterviewPayload(
         getLocaleMetadata(locale),
       ),
     },
-    // Named field by field rather than spread from the row: the row also holds
-    // the original upload's storage key and URL, which the asset route serves
-    // without authentication, so spreading it would hand every holder of an
-    // interview link the original .netcanvas archive.
+    // Named field by field rather than spread from the row. The stored version
+    // also has the original upload's storage key and URL, which the asset route
+    // serves without authentication, and a note and a publisher. The query does
+    // not select them, and no holder of an interview link may receive them.
     protocol: {
       ...storedProtocol.data,
       id: protocol.id,

@@ -14,28 +14,37 @@ vi.mock('~/actions/protocols', () => ({ deleteProtocols }));
 
 const protocol: ProtocolWithInterviews = {
   id: 'protocol-1',
-  hash: 'hash-1',
+  liveVersionId: 'protocol-1',
+  versionNumber: 1,
   name: 'My Protocol.netcanvas',
   schemaVersion: 9,
   description: null,
   importedAt: new Date(0),
   lastModified: new Date(0),
-  stages: [],
-  codebook: {},
-  localization: { defaultLocale: 'en', locales: ['en'] },
-  interfaceText: null,
-  experiments: null,
-  originalFileKey: null,
   originalFileUrl: null,
-  lineageId: null,
-  versionNumber: null,
-  publishedAt: null,
-  publishedById: null,
-  versionNote: null,
-  liveSince: null,
-  ownName: null,
-  assetManifest: null,
   interviews: [],
+  versions: [
+    {
+      id: 'protocol-2',
+      versionNumber: 2,
+      hash: 'hash-2',
+      name: 'My Protocol',
+      schemaVersion: 9,
+      importedAt: new Date(0),
+      publishedAt: new Date(0),
+      interviews: [],
+    },
+    {
+      id: 'protocol-1',
+      versionNumber: 1,
+      hash: 'hash-1',
+      name: 'My Protocol.netcanvas',
+      schemaVersion: 9,
+      importedAt: new Date(0),
+      publishedAt: null,
+      interviews: [],
+    },
+  ],
 };
 
 describe('DeleteProtocolsDialog', () => {
@@ -72,6 +81,6 @@ describe('DeleteProtocolsDialog', () => {
 
     deletion.resolve();
     await waitFor(() => expect(setOpen).toHaveBeenCalledWith(false));
-    expect(deleteProtocols).toHaveBeenCalledWith(['hash-1']);
+    expect(deleteProtocols).toHaveBeenCalledWith(['hash-2', 'hash-1']);
   });
 });
