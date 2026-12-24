@@ -9,7 +9,7 @@ import type {
   DynamicValueSiteContext,
 } from '@codaco/protocol-validation';
 
-import type { ValuePopoverProps } from '../fields/dynamicText/codebookDefinitionSlot.ts';
+import type { ValueEditorProps } from '../fields/dynamicText/codebookDefinitionSlot.ts';
 import { DynamicTextEnvironmentContext } from '../fields/dynamicText/editorEnvironment.ts';
 import { useEditorEnvironment } from '../fields/dynamicText/useEditorEnvironment.ts';
 import { ProtocolLocalizationProvider } from '../localization/ProtocolLocalization.tsx';
@@ -78,22 +78,22 @@ function StoredPerson() {
 
 /**
  * A pill of the text of a stage about the entities `roles` (of the types
- * that `types` gives), which opens `Popover` for `valueName`, as the text
+ * that `types` gives), which opens `Editor` for `valueName`, as the text
  * editor does; and whether “Remove from this wording” took it out. In text
- * that is `readOnly`, as the text editor does, the pill opens its popover
+ * that is `readOnly`, as the text editor does, the pill opens its editor
  * and offers no “Remove from this wording”.
  */
 export function PillHarness({
   roles,
   types,
   valueName,
-  Popover,
+  Editor,
   readOnly = false,
 }: Readonly<{
   roles: readonly DynamicValueRole[];
   types: Readonly<Partial<Record<DynamicValueRole, string>>>;
   valueName: string;
-  Popover: ComponentType<ValuePopoverProps>;
+  Editor: ComponentType<ValueEditorProps>;
   readOnly?: boolean;
 }>) {
   const { codebook } = useProtocolContext();
@@ -122,19 +122,31 @@ export function PillHarness({
   });
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
+  // As the text editor does, each opening starts afresh.
+  const [opening, setOpening] = useState(0);
   const [removed, setRemoved] = useState(false);
   return (
     <DynamicTextEnvironmentContext value={environment}>
-      <Button ref={setAnchor} data-testid="pill" onClick={() => setOpen(true)}>
+      <Button
+        ref={setAnchor}
+        data-testid="pill"
+        onClick={() => {
+          setOpen(true);
+          setOpening((count) => count + 1);
+        }}
+      >
         {environment.naming.pillFor(valueName).name}
       </Button>
-      <Popover
-        anchor={anchor}
-        open={open}
-        onOpenChange={setOpen}
-        valueName={valueName}
-        {...(!readOnly && { onRemove: () => setRemoved(true) })}
-      />
+      {opening > 0 && (
+        <Editor
+          key={opening}
+          anchor={anchor}
+          open={open}
+          onOpenChange={setOpen}
+          valueName={valueName}
+          {...(!readOnly && { onRemove: () => setRemoved(true) })}
+        />
+      )}
       <output data-testid="removed" className="ms-4">
         {removed ? 'removed' : 'kept'}
       </output>

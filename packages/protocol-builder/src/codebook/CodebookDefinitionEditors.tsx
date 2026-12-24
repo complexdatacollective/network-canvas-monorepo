@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react';
 
+import {
+  type CodebookDefinitionSlot,
+  CodebookDefinitionSlotContext,
+} from '../fields/dynamicText/codebookDefinitionSlot.ts';
 import DynamicAttributesSection from './DynamicAttributesSection.tsx';
+import { LabelDialog } from './LabelDialog.tsx';
 import LabelSection from './LabelSection.tsx';
 import {
   type CodebookDefinitionSections,
@@ -13,10 +18,16 @@ const DEFINITION_SECTIONS: CodebookDefinitionSections = {
   DynamicAttributesSection,
 };
 
+/** What the pills of the codebook's definitions open in text. */
+const DEFINITION_EDITORS: CodebookDefinitionSlot = {
+  LabelEditor: LabelDialog,
+};
+
 /**
  * The editors of the codebook's definitions, for everything beneath that
- * cannot import them (see `CodebookDefinitionSections`): the Label and the
- * dynamic attributes sections of the editor of a codebook owner.
+ * cannot import them: the Label and the dynamic attributes sections of the
+ * editor of a codebook owner (see `CodebookDefinitionSections`), and the
+ * dialog that a Label pill in text opens (see `CodebookDefinitionSlot`).
  *
  * The root of the builder (`ProtocolBuilder`) mounts them for everything
  * outside a stage editor. A stage editor mounts them again inside its codebook
@@ -29,7 +40,9 @@ export function CodebookDefinitionEditors({
 }: Readonly<{ children?: ReactNode }>) {
   return (
     <CodebookDefinitionSectionsContext value={DEFINITION_SECTIONS}>
-      {children}
+      <CodebookDefinitionSlotContext value={DEFINITION_EDITORS}>
+        {children}
+      </CodebookDefinitionSlotContext>
     </CodebookDefinitionSectionsContext>
   );
 }

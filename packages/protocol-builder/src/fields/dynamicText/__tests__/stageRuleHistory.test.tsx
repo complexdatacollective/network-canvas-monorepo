@@ -1,15 +1,18 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
+import { LabelDialog } from '../../../codebook/LabelDialog.tsx';
 import { mountedAs } from '../../../editors/__tests__/formEditorHarness.tsx';
 import { finishSessionStageEditor } from '../../../editors/finish-session/FinishSessionStageEditor.ts';
 import PageContentSection from '../../../sections/page-content/PageContentSection.tsx';
 import {
   fixtureProtocolSections,
+  fixtureTypeId,
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import {
@@ -17,6 +20,14 @@ import {
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
+import {
+  CodebookDefinitionSlotContext,
+  type ValueEditorProps,
+} from '../codebookDefinitionSlot.ts';
+import {
+  DynamicTextEnvironmentContext,
+  useDynamicTextEnvironment,
+} from '../editorEnvironment.ts';
 
 const NAMED = testId('condition/named');
 const NAMED_VALUE = dynamicValueNameFor({
@@ -33,14 +44,6 @@ const rule = (key: string, operator: string) => ({
   options: { attribute: NAME, operator },
 });
 const HAS_NAME = rule('has-name', 'EXISTS');
-// A dynamic attribute of the participant, whose pill opens a popover with an
-// editor of its own.
-const NICKNAME = testId('dynamic/nickname');
-const NICKNAME_VALUE = dynamicValueNameFor({
-  kind: 'dynamicAttribute',
-  role: 'ego',
-  id: NICKNAME,
-});
 const HAS_NO_NAME = rule('has-no-name', 'NOT_EXISTS');
 
 /** Whether the participant has a name, or has none: two rules. */
@@ -52,6 +55,7 @@ const CONDITION = { join: 'OR', rules: [HAS_NAME, HAS_NO_NAME] };
  */
 const openPage = (
   content = `Hello {${NAMED_VALUE}, select, true {friend} other {stranger}} there`,
+  sections: ReactNode = <PageContentSection />,
 ) =>
   renderStageEditor({
     stage: {
@@ -62,38 +66,94 @@ const openPage = (
         conditions: { [NAMED]: CONDITION },
       },
     },
-    sections: <PageContentSection />,
+    sections,
   });
 
-// A condition of the participant's own, which the nickname's text tests.
-const NICKNAMED = testId('condition/nicknamed');
-const NICKNAMED_VALUE = dynamicValueNameFor({
-  kind: 'condition',
-  conditionId: NICKNAMED,
+// A dynamic attribute of the participant, whose pill the page shows.
+const NICKNAME = testId('dynamic/nickname');
+const NICKNAME_VALUE = dynamicValueNameFor({
+  kind: 'dynamicAttribute',
+  role: 'ego',
+  id: NICKNAME,
 });
-const HAS_NICKNAME = rule('has-nickname', 'EXISTS');
-const HAS_NO_NICKNAME = rule('has-no-nickname', 'NOT_EXISTS');
+
+// A condition of the Person node type's own, which its Label tests.
+const PERSON = fixtureTypeId('node', 'person');
+const LABELED = testId('condition/labeled');
+const LABELED_VALUE = dynamicValueNameFor({
+  kind: 'condition',
+  conditionId: LABELED,
+});
+const personRule = (key: string, operator: string) => ({
+  id: testId(`rule/${key}`),
+  type: 'node',
+  options: {
+    type: PERSON,
+    attribute: fixtureVariableId(
+      { entity: 'node', typeName: 'person' },
+      'name',
+    ),
+    operator,
+  },
+});
+const PERSON_HAS_NAME = personRule('person-has-name', 'EXISTS');
+const PERSON_HAS_NO_NAME = personRule('person-has-no-name', 'NOT_EXISTS');
 
 /**
- * The page, with the participant's nickname shown after the greeting: one
- * word or another by a condition of the participant's own.
+ * What a pill of the page opens: the dialog of the Person node type's Label.
+ * No text of the page itself is about a node, so the pill stands in for one of
+ * a Label.
  */
-const openPageWithNickname = () => {
+function PersonLabelDialog(props: ValueEditorProps) {
+  const environment = useDynamicTextEnvironment();
+  return (
+    <DynamicTextEnvironmentContext
+      value={{
+        ...environment,
+        entities: [{ role: 'node', entity: 'node', type: PERSON }],
+      }}
+    >
+      <LabelDialog
+        {...props}
+        valueName={dynamicValueNameFor({ kind: 'label', role: 'node' })}
+      />
+    </DynamicTextEnvironmentContext>
+  );
+}
+
+/**
+ * The page, with a pill after the greeting that opens the Label of the Person
+ * node type: one word or another by a condition of the node type's own.
+ */
+const openPageWithLabel = () => {
   const harness = openPage(
     `Hello {${NAMED_VALUE}, select, true {friend} other {stranger}}, {${NICKNAME_VALUE}}`,
+    <CodebookDefinitionSlotContext
+      value={{ DynamicAttributeEditor: PersonLabelDialog }}
+    >
+      <PageContentSection />
+    </CodebookDefinitionSlotContext>,
   );
-  const ego = fixtureProtocolSections()[sectionId({ kind: 'codebookEgo' })];
+  const sections = fixtureProtocolSections();
+  const person = sections[sectionId({ kind: 'codebookNode', typeId: PERSON })];
   harness.receiveCodebookUpdate({
     ego: {
-      ...ego,
-      conditions: {
-        [NICKNAMED]: { join: 'OR', rules: [HAS_NICKNAME, HAS_NO_NICKNAME] },
-      },
+      ...sections[sectionId({ kind: 'codebookEgo' })],
       dynamicAttributes: {
-        [NICKNAME]: {
-          name: 'Nickname',
-          text: {
-            'en-US': `{${NICKNAMED_VALUE}, select, true {Pal} other {Mate}}`,
+        [NICKNAME]: { name: 'nickname', type: 'text', value: { text: 'Pal' } },
+      },
+    },
+    node: {
+      [PERSON]: {
+        ...person,
+        label: {
+          'en-US': `{${LABELED_VALUE}, select, true {Pal} other {Mate}}`,
+        },
+        conditions: {
+          [LABELED]: {
+            about: 'node',
+            join: 'OR',
+            rules: [PERSON_HAS_NAME, PERSON_HAS_NO_NAME],
           },
         },
       },
@@ -102,12 +162,12 @@ const openPageWithNickname = () => {
   return harness;
 };
 
-/** The rules of the participant's own condition, as the editor has them. */
-const nicknameRules = (harness: StageEditorHarness) => {
-  const conditions = harness.editorCodebook().ego?.conditions as
+/** The rules of the node type's own condition, as the editor has them. */
+const labelRules = (harness: StageEditorHarness) => {
+  const conditions = harness.editorCodebook().node?.[PERSON]?.conditions as
     | Record<string, { rules: unknown[] }>
     | undefined;
-  return conditions?.[NICKNAMED]?.rules;
+  return conditions?.[LABELED]?.rules;
 };
 
 // A second condition, which a second text of the stage tests.
@@ -380,38 +440,40 @@ describe('a rule changed from the settings of logic in a stage’s text', () => 
     });
   });
 
-  it('is kept apart from a rule changed in the editor of a popover that the text opens', async () => {
+  it('is kept apart from a rule changed in the dialog that a pill in the text opens', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     onTestFinished(() => {
       vi.useRealTimers();
     });
-    const harness = openPageWithNickname();
+    const harness = openPageWithLabel();
     const editor = await pageEditor();
 
-    // A rule of the nickname, changed in the editor of its popover, is no
-    // step of the page's history.
+    // A rule of the Label, changed in the text of its dialog, is no step of
+    // the page's history.
     const pill = await waitFor(() => {
       const found = editor.querySelector<HTMLElement>(
         `[data-inline-value="${NICKNAME_VALUE}"]`,
       );
-      if (found === null) throw new Error('The page shows no nickname.');
+      if (found === null) throw new Error('The page shows no pill.');
       return found;
     });
     await clickPill(harness, pill);
-    const popover = await screen.findByRole('dialog', { name: 'Nickname' });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Label of person nodes',
+    });
     await deleteSecondRule(
       harness,
-      within(popover).getByRole('textbox', { name: 'Value' }),
+      within(dialog).getByRole('textbox', { name: 'Label' }),
     );
-    await harness.user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Nickname' })).toBeNull(),
+    await harness.user.click(
+      within(dialog).getByRole('button', { name: 'Save' }),
     );
-    await waitFor(() => expect(nicknameRules(harness)).toEqual([HAS_NICKNAME]));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await waitFor(() => expect(labelRules(harness)).toEqual([PERSON_HAS_NAME]));
     expect(historyButton('Undo')).toHaveAttribute('aria-disabled', 'true');
 
-    // The page's history still records a rule of its own once the popover's
-    // editor has gone, and its Undo takes back that rule alone.
+    // The page's history still records a rule of its own once the dialog
+    // has gone, and its Undo takes back that rule alone.
     laterPress();
     await deleteSecondRule(harness, editor);
     await waitFor(() =>
@@ -419,6 +481,6 @@ describe('a rule changed from the settings of logic in a stage’s text', () => 
     );
     await harness.user.click(historyButton('Undo'));
     expect(await savedRules(harness)).toEqual([HAS_NAME, HAS_NO_NAME]);
-    expect(nicknameRules(harness)).toEqual([HAS_NICKNAME]);
+    expect(labelRules(harness)).toEqual([PERSON_HAS_NAME]);
   });
 });

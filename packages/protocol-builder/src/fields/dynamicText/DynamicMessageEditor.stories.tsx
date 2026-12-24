@@ -10,6 +10,7 @@ import {
   pageContentField,
   seedPageWithLogic,
   SHOWN_WHEN_MET,
+  TODAY_VALUE,
 } from '../../testing/dynamicTextStories.tsx';
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 
@@ -49,7 +50,7 @@ export const ValuesAndLogic: Story = {
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await waitFor(async () => {
       await expect(
-        editor.querySelector('[data-inline-value="now"]'),
+        editor.querySelector(`[data-inline-value="${TODAY_VALUE}"]`),
       ).not.toBeNull();
     });
     await expect(
@@ -83,7 +84,7 @@ export const EditingAroundTheValues: Story = {
       await expect(status).toHaveTextContent('Hello');
     });
     await expect(status).toHaveTextContent(`{${EGO_NAME_VALUE}}`);
-    await expect(status).toHaveTextContent('{now}');
+    await expect(status).toHaveTextContent(`{${TODAY_VALUE}}`);
     await expect(status).toHaveTextContent(SHOWN_WHEN_MET);
   },
 };

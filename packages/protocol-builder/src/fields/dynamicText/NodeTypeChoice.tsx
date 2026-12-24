@@ -12,7 +12,7 @@ import { edgeEndNodeTypes } from './edgeEndNodeTypes.ts';
 import { PillPopoverHeading } from './PillPopoverContent.tsx';
 import { RemoveFromWordingButton } from './RemoveFromWordingButton.tsx';
 
-const messages = defineMessages({
+export const nodeTypeChoiceMessages = defineMessages({
   chooseTitle: {
     id: 'protocolBuilder.labelPopover.chooseTitle',
     defaultMessage: 'Which node type’s label do you want to edit?',
@@ -39,7 +39,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The definition of the node type `type`, if the codebook has it. */
-export const nodeTypeOf = (
+const nodeTypeOf = (
   codebook: Readonly<Codebook> | undefined,
   type: string,
 ): Readonly<Record<string, unknown>> | undefined => {
@@ -48,15 +48,12 @@ export const nodeTypeOf = (
 };
 
 /** A node type's colour as a CSS colour, for the dot beside its name. */
-export const colorOf = (
-  codebook: Readonly<Codebook> | undefined,
-  type: string,
-) => {
+const colorOf = (codebook: Readonly<Codebook> | undefined, type: string) => {
   const color = codebook?.node?.[type]?.color;
   return color === undefined ? undefined : protocolColor(color);
 };
 
-export function TypeDot({ color }: Readonly<{ color: string | undefined }>) {
+function TypeDot({ color }: Readonly<{ color: string | undefined }>) {
   return (
     <span
       aria-hidden
@@ -76,26 +73,54 @@ export type NodeTypeChoiceSource = Readonly<{
   stageName: (stageId: string) => string;
 }>;
 
-/**
- * The first step of a Label pill for an end of an edge, whose node can be of
- * any type: the node types whose Label can be edited, each with the stages
- * that connect its nodes with the edge type at that end
- * (`edgeEndNodeTypes`), or every node type where no stage does. The stage editor's Label popover and the
- * translation table's wording popover both ask it.
- */
-export function NodeTypeChoice({
-  end,
-  edgeType,
-  source,
-  onChoose,
-  onRemove,
-}: Readonly<{
+type NodeTypeChoicesProps = Readonly<{
   end: 'first' | 'second';
   edgeType: string | undefined;
   source: NodeTypeChoiceSource;
   onChoose: (type: string) => void;
-  onRemove?: () => void;
-}>) {
+}>;
+
+/**
+ * The first step of a Label pill for an end of an edge in a popover, whose
+ * node can be of any type: the question, as the popover's heading, its
+ * answers (`NodeTypeChoices`) and “Remove from this wording”.
+ */
+export function NodeTypeChoice({
+  onRemove,
+  ...choices
+}: NodeTypeChoicesProps & Readonly<{ onRemove?: () => void }>) {
+  const intl = useAppIntl();
+  return (
+    <div data-label-type-choice="">
+      <PillPopoverHeading>
+        <Heading level="h4" margin="none">
+          {intl.formatMessage(nodeTypeChoiceMessages.chooseTitle)}
+        </Heading>
+      </PillPopoverHeading>
+      <NodeTypeChoices {...choices} />
+      {onRemove !== undefined && (
+        <div className="border-outline mt-4 flex justify-end border-t pt-3">
+          <RemoveFromWordingButton onRemove={onRemove} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The node types whose Label can be edited from a Label pill for an end of an
+ * edge, each with the stages that connect its nodes with the edge type at that
+ * end (`edgeEndNodeTypes`), or every node type where no stage does. Drawn
+ * under the question that they answer (`nodeTypeChoiceMessages.chooseTitle`),
+ * in the translation table's popover (`NodeTypeChoice`) and in the dialog of
+ * the Label (`LabelDialog`).
+ */
+export function NodeTypeChoices({
+  end,
+  edgeType,
+  source,
+  onChoose,
+}: NodeTypeChoicesProps) {
   const intl = useAppIntl();
   const { codebook, stages: orderedStages, stageName } = source;
   const edgeDefinition: unknown =
@@ -117,19 +142,14 @@ export function NodeTypeChoice({
           stages: [],
         }));
   return (
-    <div data-label-type-choice="">
-      <PillPopoverHeading>
-        <Heading level="h4" margin="none">
-          {intl.formatMessage(messages.chooseTitle)}
-        </Heading>
-      </PillPopoverHeading>
+    <>
       <Paragraph emphasis="muted">
-        {intl.formatMessage(messages.chooseDescription, {
+        {intl.formatMessage(nodeTypeChoiceMessages.chooseDescription, {
           end,
           edge: edgeName,
         })}
       </Paragraph>
-      <ul className="mb-4">
+      <ul>
         {choices.map(({ nodeType, stages }) => {
           const definition = nodeTypeOf(codebook, nodeType);
           const name =
@@ -146,7 +166,7 @@ export function NodeTypeChoice({
                   <span className="block font-semibold">{name}</span>
                   {stages.length > 0 && (
                     <span className="block text-sm text-current/70">
-                      {intl.formatMessage(messages.connectedOn, {
+                      {intl.formatMessage(nodeTypeChoiceMessages.connectedOn, {
                         count: stages.length,
                         edge: edgeName,
                         stages: quotedNameList(
@@ -166,11 +186,6 @@ export function NodeTypeChoice({
           );
         })}
       </ul>
-      {onRemove !== undefined && (
-        <div className="border-outline flex justify-end border-t pt-3">
-          <RemoveFromWordingButton onRemove={onRemove} />
-        </div>
-      )}
-    </div>
+    </>
   );
 }

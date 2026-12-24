@@ -62,7 +62,7 @@ import { AttributeMenu } from './AttributeMenu.tsx';
 import {
   type CodebookDefinitionSlot,
   useCodebookDefinitionSlot,
-  type ValuePopoverProps,
+  type ValueEditorProps,
 } from './codebookDefinitionSlot.ts';
 import { DynamicTextEnvironmentContext } from './editorEnvironment.ts';
 import { FunctionPopover } from './FunctionPopover.tsx';
@@ -91,9 +91,6 @@ import type { DynamicMessageSite } from './messageSite.ts';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
 import { useFunctionPills } from './useFunctionPills.tsx';
 import { inlineLogicLabels } from './versionLabels.ts';
-
-// What a host that edits only wording (the translation table) gives the
-// Label and dynamic attribute pills of this editor to open: their wording.
 
 const messages = defineMessages({
   logicBlock: {
@@ -220,35 +217,38 @@ type DynamicMessageEditorProps = Readonly<{
 }>;
 
 /**
- * Whether the pill of the value `valueName` opens a popover: a function's
- * parameters, and the Label or a dynamic attribute where the codebook's
- * editors provide them (`CodebookDefinitionSlot`). An attribute's opens none.
+ * What the pill of the value `valueName` opens: a function's parameters, in a
+ * popover, and the editor of the Label or of a dynamic attribute (one of an
+ * entity's type or of the interview) where the slot around the text has one
+ * (`CodebookDefinitionSlot`). Undefined where it opens nothing, as an
+ * attribute's pill does.
  */
-const opensPopover = (
+const valueEditorOf = (
   valueName: string,
   slot: CodebookDefinitionSlot,
-): boolean => {
-  const parsed = parseDynamicValueName(valueName);
-  switch (parsed?.kind) {
+): 'function' | 'label' | 'dynamicAttribute' | undefined => {
+  switch (parseDynamicValueName(valueName)?.kind) {
     case 'function':
-      return true;
-    case 'intrinsic':
-      return parsed.name === 'now';
+      return 'function';
     case 'label':
-      return slot.LabelPopover !== undefined;
+      return slot.LabelEditor === undefined ? undefined : 'label';
     case 'dynamicAttribute':
-      return slot.DynamicAttributePopover !== undefined;
+    case 'interviewDynamicAttribute':
+      return slot.DynamicAttributeEditor === undefined
+        ? undefined
+        : 'dynamicAttribute';
     case 'attribute':
     case 'condition':
     case 'contextual':
+    case 'intrinsic':
     case undefined:
     default:
-      return false;
+      return undefined;
   }
 };
 
 /**
- * A value whose popover is open, the pill it opened from, and where its
+ * A value whose editor opens, the pill it opens from, and where its
  * “Remove from this wording” takes it out: the text, or the version of inline
  * logic whose Show field the pill is in.
  */
@@ -259,6 +259,13 @@ type OpenValue = Readonly<{
   /** The pill, whose data a function's popover shows and changes. */
   handle: RichTextInlineValueHandle;
 }>;
+
+/**
+ * The value whose editor was opened last, whether it is still open, and which
+ * opening it is: each opening starts afresh.
+ */
+type OpenedValue = OpenValue & Readonly<{ open: boolean; opening: number }>;
+
 /**
  * Inline logic that Logic in the Insert menu has just put in, and the words that it
  * wrapped (`RichTextVersionsInsert.wrapSelection`), until its settings close.
@@ -279,14 +286,14 @@ const EMPTY_DOCUMENT: RichTextContent = {
  * button, or typing `{`) offers what this place can show. A function's
  * parameters are written in the slots of its pill (`useFunctionPills`), or
  * in the popover that its pill opens; a Label's or a dynamic attribute's
- * pill opens its own, where the codebook's editors provide them. Inline logic (Logic in the Insert menu)
+ * pill opens its own editor, where the slot around the text has one
+ * (`CodebookDefinitionSlot`). Inline logic (Logic in the Insert menu)
  * chooses the wording of part of a line by rules, an answer or a number; its
  * pill opens its settings (`InlineLogicPopover`). Text of several lines can
  * also contain logic blocks: content shown only in some cases.
  *
  * The conditions that its logic creates are written to the owner of the
- * text (`EditorOwner`): the stage, or the codebook entity type whose Label
- * or dynamic attribute the text is.
+ * text (`EditorOwner`): the stage, or the node type whose Label the text is.
  */
 export function DynamicMessageEditor({
   id,
@@ -334,8 +341,8 @@ export function DynamicMessageEditor({
 
   const logicBlocks = useLogicBlocks();
   const slot = useCodebookDefinitionSlot();
-  // The inline logic whose settings are open, and the value whose popover
-  // is open.
+  // The inline logic whose settings are open, and the value whose editor is
+  // open.
   const [openLogic, setOpenLogic] = useState<RichTextVersionsHandle | null>(
     null,
   );
@@ -343,7 +350,13 @@ export function DynamicMessageEditor({
   // whose settings then open (`versions.onActivate`).
   const puttingInLogic = useRef(false);
   const [putInLogic, setPutInLogic] = useState<PutInLogic | null>(null);
-  const [openValue, setOpenValue] = useState<OpenValue | null>(null);
+  const [openValue, setOpenValue] = useState<OpenedValue | null>(null);
+  const openValueFrom = (value: OpenValue) =>
+    setOpenValue((last) => ({
+      ...value,
+      open: true,
+      opening: (last?.opening ?? 0) + 1,
+    }));
   // What a close takes out of the text is part of what put it there, for the
   // stage's Undo, not a deletion.
   const join = useJoinStageStep();
@@ -391,15 +404,15 @@ export function DynamicMessageEditor({
       .map((choice) => ({ id: choice.name, text: `{${choice.name}}` })),
     ...(functionPills.slots !== undefined && { slots: functionPills.slots }),
     onActivate: (valueName, anchor, handle) => {
-      if (!opensPopover(valueName, slot)) return;
+      if (valueEditorOf(valueName, slot) === undefined) return;
       // A pill in a Show field is in a version of the open inline logic.
       const versionKey = anchor
         .closest('[data-version-field]')
         ?.getAttribute('data-version-field');
       if (versionKey === null || versionKey === undefined) {
-        setOpenValue({ valueName, anchor, placedIn: 'text', handle });
+        openValueFrom({ valueName, anchor, placedIn: 'text', handle });
       } else if (openLogic !== null) {
-        setOpenValue({
+        openValueFrom({
           valueName,
           anchor,
           placedIn: { logic: openLogic, key: versionKey },
@@ -489,7 +502,7 @@ export function DynamicMessageEditor({
     setPendingLogicBlock(element);
   };
 
-  // Takes the value whose popover is open out of the wording that it is in.
+  // Takes the value whose editor is open out of the wording that it is in.
   const removeOpenValue = ({ valueName, placedIn }: OpenValue) => {
     if (placedIn === 'text') {
       commands.current?.removeInlineValues(valueName);
@@ -684,11 +697,14 @@ export function DynamicMessageEditor({
         )}
         {functionPills.controlsFor(opened.content)}
         {openValue !== null && (
-          <ValuePopover
+          <ValueEditor
+            key={openValue.opening}
             {...openValue}
             slot={slot}
             onClose={(takeOut) => {
-              setOpenValue(null);
+              // Stays mounted until another pill is opened, so that a dialog
+              // is drawn as it closes and then returns the keyboard.
+              setOpenValue({ ...openValue, open: false });
               // A function's parameters that the popover left incomplete
               // are taken back or put back, as when a slot is left, once the
               // press that closed it has landed (`takeOutOnClose`): the
@@ -710,24 +726,25 @@ export function DynamicMessageEditor({
   );
 }
 
-/** The popover of the value whose pill was activated (`opensPopover`). */
-function ValuePopover({
+/** The editor of the value whose pill was activated (`valueEditorOf`). */
+function ValueEditor({
   valueName,
   anchor,
   handle,
+  open,
   slot,
   onClose,
   onRemove,
-}: OpenValue &
+}: OpenedValue &
   Readonly<{
     slot: CodebookDefinitionSlot;
-    /** The popover closed: `takeOut` takes out what the close takes out. */
+    /** The editor closed: `takeOut` takes out what the close takes out. */
     onClose: (takeOut: TakeOut) => void;
     onRemove?: () => void;
   }>) {
-  const props: ValuePopoverProps = {
+  const props: ValueEditorProps = {
     anchor,
-    open: true,
+    open,
     onOpenChange: (next, closing) => {
       if (!next) {
         onClose(
@@ -740,17 +757,18 @@ function ValuePopover({
     valueName,
     ...(onRemove !== undefined && { onRemove }),
   };
-  const parsed = parseDynamicValueName(valueName);
-  if (parsed?.kind === 'label' && slot.LabelPopover !== undefined) {
-    return <slot.LabelPopover {...props} />;
+  const editor = valueEditorOf(valueName, slot);
+  if (editor === 'function') {
+    return <FunctionPopover {...props} handle={handle} />;
+  }
+  if (editor === 'label' && slot.LabelEditor !== undefined) {
+    return <slot.LabelEditor {...props} />;
   }
   if (
-    parsed?.kind === 'dynamicAttribute' &&
-    slot.DynamicAttributePopover !== undefined
+    editor === 'dynamicAttribute' &&
+    slot.DynamicAttributeEditor !== undefined
   ) {
-    return <slot.DynamicAttributePopover {...props} />;
+    return <slot.DynamicAttributeEditor {...props} />;
   }
-  return opensPopover(valueName, slot) ? (
-    <FunctionPopover {...props} handle={handle} />
-  ) : null;
+  return null;
 }

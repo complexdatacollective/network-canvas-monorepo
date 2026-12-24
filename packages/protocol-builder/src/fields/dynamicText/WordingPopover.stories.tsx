@@ -34,14 +34,14 @@ function SlotPill({
   types: Readonly<Partial<Record<DynamicValueRole, string>>>;
   valueName: string;
 }>) {
-  const { LabelPopover } = useCodebookDefinitionSlot();
-  if (LabelPopover === undefined) return null;
+  const { LabelEditor } = useCodebookDefinitionSlot();
+  if (LabelEditor === undefined) return null;
   return (
     <PillHarness
       roles={roles}
       types={types}
       valueName={valueName}
-      Popover={LabelPopover}
+      Editor={LabelEditor}
     />
   );
 }
@@ -66,7 +66,6 @@ const labelWordingSource =
     const type = entities.find((entity) => entity.role === parsed.role)?.type;
     if (type === undefined) return undefined;
     return {
-      kind: 'label',
       typeName: codebook.node?.[type]?.name ?? type,
       editor: (labelledBy) => (
         <textarea
@@ -133,7 +132,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'What a label pill or a dynamic attribute’s pill opens where only wording is edited, as in a cell of the translation table: what the wording belongs to, a note that a change applies wherever it is shown, the editor of its wording in the language being edited, and “Remove from this wording”. A Label pill for one end of an edge first asks which node type’s label to edit.',
+          'What a label pill opens where only wording is edited, as in a cell of the translation table: the node type that the label belongs to, a note that a change applies wherever it is shown, the editor of its wording in the language being edited, and “Remove from this wording”. A Label pill for one end of an edge first asks which node type’s label to edit.',
       },
     },
   },

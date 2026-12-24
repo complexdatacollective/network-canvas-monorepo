@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useLayoutEffect, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useState } from 'react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
@@ -8,6 +8,7 @@ import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import {
   dynamicValueNameFor,
   type ContextualBinding,
+  type Functions,
   type LocaleTag,
   optionCaseKey,
 } from '@codaco/protocol-validation';
@@ -21,6 +22,7 @@ import { testId, testVariableId } from '../../../testing/testId.ts';
 import {
   type CodebookDefinitionSlot,
   CodebookDefinitionSlotContext,
+  type ValueEditorProps,
 } from '../codebookDefinitionSlot.ts';
 import { DynamicMessageEditor } from '../DynamicMessageEditor.tsx';
 import {
@@ -28,7 +30,9 @@ import {
   EditorOwnerContext,
   type TextDefinitions,
 } from '../editorEnvironment.ts';
+import { functionsOf } from '../functionCatalog.ts';
 import type { DynamicMessageSite } from '../messageSite.ts';
+import { type WordingSource, WordingSlot } from '../WordingPopover.tsx';
 
 /**
  * Holds the clock still, so that each edit is undone on its own only where
@@ -80,7 +84,26 @@ const NICKNAME = dynamicValueNameFor({
   role: 'ego',
   id: NICKNAME_ID,
 });
-const EGO_DYNAMIC_ATTRIBUTES = { [NICKNAME_ID]: { name: 'Nickname' } };
+const EGO_DYNAMIC_ATTRIBUTES = {
+  [NICKNAME_ID]: { name: 'Nickname', type: 'text' },
+} as const;
+
+/** A dynamic attribute of the interview. */
+const TOTAL_ID = testId('dynamic/total');
+const TOTAL = dynamicValueNameFor({
+  kind: 'interviewDynamicAttribute',
+  id: TOTAL_ID,
+});
+
+/** The stage's use of Today's date. */
+const TODAY_ID = testId('function/today');
+const TODAY = dynamicValueNameFor({ kind: 'function', id: TODAY_ID });
+const TODAY_USE = { [TODAY_ID]: { function: 'today' } } as const;
+/** Text that shows Today's date, on the stage that declares it. */
+const SHOWS_TODAY = {
+  owner: { kind: 'stage' },
+  functions: TODAY_USE,
+} as const;
 
 type Held = {
   message: string;
@@ -106,10 +129,14 @@ type HostOptions = Readonly<{
    * here, and written through `writeDefinitions`.
    */
   owner?: EditorOwner['owner'];
+  /** The uses of functions that this owner declares. */
+  functions?: Functions;
   /** Whether that owner's definitions can only be read. */
   definitionsOnlyRead?: boolean;
   /** For built-in wording: its contextual attributes. */
   contextual?: ContextualBinding;
+  /** What is drawn around the text's editor, such as another slot. */
+  wrap?: (editor: ReactNode) => ReactNode;
 }>;
 
 /**
@@ -127,8 +154,10 @@ const renderHost = ({
   allowEgoRules = false,
   slot = {},
   owner,
+  functions = {},
   definitionsOnlyRead = false,
   contextual,
+  wrap = (editor) => editor,
 }: HostOptions) => {
   const held: { current: Held } = {
     current: { message, conditions: {}, setConditions: () => undefined },
@@ -142,7 +171,7 @@ const renderHost = ({
     >({});
     const [definitions, setDefinitions] = useState<TextDefinitions>({
       conditions: {},
-      functions: {},
+      functions,
     });
     // Handed to the test whole, as the stage's own conditions are written.
     const [writeConditions] = useState(
@@ -164,6 +193,10 @@ const renderHost = ({
             role === 'ego' ? EGO_DYNAMIC_ATTRIBUTES : undefined,
         }),
         ...(contextual !== undefined && { contextual }),
+        interviewDynamicAttributes: {
+          [TOTAL_ID]: { name: 'Total', type: 'number' },
+        },
+        functions: functionsOf(definitions.functions),
       },
       conditions: {
         values: conditions,
@@ -173,7 +206,7 @@ const renderHost = ({
         allowEgoRules,
       },
     };
-    const editor = (
+    const editor = wrap(
       <DynamicMessageEditor
         id="text"
         name="text"
@@ -188,7 +221,7 @@ const renderHost = ({
         }}
         locale={locale}
         site={site}
-      />
+      />,
     );
     return (
       <CodebookDefinitionSlotContext value={slot}>
@@ -291,14 +324,14 @@ describe('the values of a text', () => {
   });
 
   it('reads a value named in the interface’s words in the interface’s language, and an attribute’s name in its own', async () => {
-    renderHost({ message: `On {now}, {${MOOD}}` });
+    renderHost({ message: `On {${TODAY}}, {${MOOD}}`, ...SHOWS_TODAY });
     const editor = await screen.findByRole('textbox');
     const nameOf = (value: string) =>
       pillIn(editor, value)?.querySelector('data [dir]') ?? null;
     await waitFor(() =>
-      expect(nameOf('now')).toHaveTextContent('Today’s date'),
+      expect(nameOf(TODAY)).toHaveTextContent('Today’s date'),
     );
-    expect(nameOf('now')).toHaveAttribute('lang', 'en');
+    expect(nameOf(TODAY)).toHaveAttribute('lang', 'en');
     expect(nameOf(MOOD)).toHaveTextContent('mood');
     expect(nameOf(MOOD)).not.toHaveAttribute('lang');
     expect(nameOf(MOOD)).toHaveAttribute('dir', 'auto');
@@ -341,9 +374,17 @@ describe('the Attribute menu', () => {
       name: 'Insert an attribute',
     });
     expect(within(menu).getByText('Participant')).toBeInTheDocument();
-    // The participant has no dynamic attributes to offer.
-    expect(within(menu).queryByText('Dynamic attributes')).toBeNull();
-    expect(within(menu).getByText('Interview')).toBeInTheDocument();
+    // The participant has no dynamic attributes to offer; the interview has.
+    expect(
+      within(menu).queryByRole('group', {
+        name: 'Participant, Dynamic attributes',
+      }),
+    ).toBeNull();
+    expect(
+      within(menu).getByRole('group', {
+        name: 'Interview, Dynamic attributes',
+      }),
+    ).toBeInTheDocument();
 
     await user.click(within(menu).getByRole('option', { name: /^mood/ }));
     await waitFor(() => expect(held.current.message).toContain(`{${MOOD}}`));
@@ -1198,14 +1239,17 @@ describe('inline logic', () => {
 });
 
 /** Today's date in the text, and in both versions of its inline logic. */
-const NOW_TWICE = `Hi {now} {${CONDITION}, select, true {On {now}} other {Off {now}}}`;
+const TODAY_TWICE = `Hi {${TODAY}} {${CONDITION}, select, true {On {${TODAY}}} other {Off {${TODAY}}}}`;
 
 describe('a pill that opens settings of its own', () => {
   it('opens the parameters of a function', async () => {
-    const { user } = renderHost({ message: 'On {now}' });
+    const { user } = renderHost({
+      message: `On {${TODAY}}`,
+      ...SHOWS_TODAY,
+    });
     const editor = await screen.findByRole('textbox');
     const pill = await waitFor(() => {
-      const found = pillIn(editor, 'now');
+      const found = pillIn(editor, TODAY);
       expect(found).not.toBeNull();
       return found as HTMLElement;
     });
@@ -1217,12 +1261,13 @@ describe('a pill that opens settings of its own', () => {
 
   it('removes a value whose pill is in the text from the text only, not from its inline logic', async () => {
     const { user, held } = renderHost({
-      message: NOW_TWICE,
+      message: TODAY_TWICE,
+      ...SHOWS_TODAY,
       allowEgoRules: true,
     });
     const editor = await screen.findByRole('textbox');
     const pill = await waitFor(() => {
-      const found = pillIn(editor, 'now');
+      const found = pillIn(editor, TODAY);
       expect(found).not.toBeNull();
       return found as HTMLElement;
     });
@@ -1238,14 +1283,15 @@ describe('a pill that opens settings of its own', () => {
     await user.click(remove);
     await waitFor(() =>
       expect(held.current.message).toBe(
-        `Hi  {${CONDITION}, select, true {On {now}} other {Off {now}}}`,
+        `Hi  {${CONDITION}, select, true {On {${TODAY}}} other {Off {${TODAY}}}}`,
       ),
     );
   });
 
   it('removes a value whose pill is in a Show field from that version only', async () => {
     const { user, held } = renderHost({
-      message: NOW_TWICE,
+      message: TODAY_TWICE,
+      ...SHOWS_TODAY,
       allowEgoRules: true,
     });
     const editor = await screen.findByRole('textbox');
@@ -1253,7 +1299,7 @@ describe('a pill that opens settings of its own', () => {
     const settings = await screen.findByRole('dialog', { name: 'Logic' });
     const show = within(settings).getByRole('textbox', { name: 'Show: If' });
     const pill = await waitFor(() => {
-      const found = pillIn(show, 'now');
+      const found = pillIn(show, TODAY);
       expect(found).not.toBeNull();
       return found as HTMLElement;
     });
@@ -1265,35 +1311,86 @@ describe('a pill that opens settings of its own', () => {
     // The text's own use and the other version's stay.
     await waitFor(() =>
       expect(held.current.message).toBe(
-        `Hi {now} {${CONDITION}, select, true {On } other {Off {now}}}`,
+        `Hi {${TODAY}} {${CONDITION}, select, true {On } other {Off {${TODAY}}}}`,
       ),
     );
-    expect(pillIn(show, 'now')).toBeNull();
+    await waitFor(() => expect(pillIn(show, TODAY)).toBeNull());
     expect(screen.getByRole('dialog', { name: 'Logic' })).toBeInTheDocument();
   });
 
-  it('opens the popover that the codebook’s editors give for a dynamic attribute', async () => {
-    const DynamicAttributePopover = vi.fn(
-      ({ valueName }: { valueName: string }) => (
-        <div role="dialog" aria-label="Dynamic attribute">
-          {valueName}
-        </div>
-      ),
-    );
+  it.each([
+    ['of the participant', NICKNAME],
+    ['of the interview', TOTAL],
+  ])(
+    'opens the editor that the slot has for a dynamic attribute %s, and closes it',
+    async (_owner, value) => {
+      holdTheClock();
+      const DynamicAttributeEditor = ({
+        valueName,
+        open,
+        onOpenChange,
+      }: ValueEditorProps) =>
+        open && (
+          <div role="dialog" aria-label="Dynamic attribute">
+            {valueName}
+            <button type="button" onClick={() => onOpenChange(false)}>
+              Cancel
+            </button>
+          </div>
+        );
+      const { user } = renderHost({
+        message: `Hello {${value}}`,
+        egoDynamicAttributes: true,
+        slot: { DynamicAttributeEditor },
+      });
+      const editor = await screen.findByRole('textbox');
+      const pill = await waitFor(() => {
+        const found = pillIn(editor, value);
+        expect(found).not.toBeNull();
+        return found as HTMLElement;
+      });
+      await clickPill(user, pill);
+      expect(
+        await screen.findByRole('dialog', { name: 'Dynamic attribute' }),
+      ).toHaveTextContent(value);
+
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      // The same pill opens it again. Two clicks close together are one
+      // double click, which opens nothing.
+      separateInHistory();
+      await clickPill(user, pill);
+      expect(
+        await screen.findByRole('dialog', { name: 'Dynamic attribute' }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('opens nothing for a dynamic attribute in a cell of the translation table', async () => {
+    const source = vi.fn<WordingSource>(() => undefined);
     const { user } = renderHost({
-      message: `Hello {${NICKNAME}}`,
+      message: `Hello {${NICKNAME}}, {${TOTAL}}`,
       egoDynamicAttributes: true,
-      slot: { DynamicAttributePopover },
+      ...SHOWS_TODAY,
+      wrap: (editor) => (
+        <WordingSlot
+          source={source}
+          nodeTypes={{ codebook: undefined, stages: [], stageName: () => '' }}
+        >
+          {editor}
+        </WordingSlot>
+      ),
     });
     const editor = await screen.findByRole('textbox');
-    const pill = await waitFor(() => {
-      const found = pillIn(editor, NICKNAME);
-      expect(found).not.toBeNull();
-      return found as HTMLElement;
-    });
-    await clickPill(user, pill);
-    expect(
-      await screen.findByRole('dialog', { name: 'Dynamic attribute' }),
-    ).toHaveTextContent(NICKNAME);
+    for (const value of [NICKNAME, TOTAL]) {
+      const pill = await waitFor(() => {
+        const found = pillIn(editor, value);
+        expect(found).not.toBeNull();
+        return found as HTMLElement;
+      });
+      await clickPill(user, pill);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
+    expect(source).not.toHaveBeenCalled();
   });
 });
