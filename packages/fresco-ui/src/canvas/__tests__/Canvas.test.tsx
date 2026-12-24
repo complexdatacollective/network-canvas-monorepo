@@ -97,10 +97,15 @@ const setup = (initial: Options = {}, onCardClick = vi.fn()) => {
 
 /** Presses on an element, moves by the given distance in steps, and lets go,
  * which a browser follows with a click. */
-const drag = (element: HTMLElement, dx: number, dy: number, steps = 5) => {
+const drag = (
+  element: HTMLElement,
+  dx: number,
+  dy: number,
+  { steps = 5, pointerType = 'mouse' } = {},
+) => {
   const at = (step: number) => ({
     pointerId: 1,
-    pointerType: 'mouse',
+    pointerType,
     isPrimary: true,
     clientX: 100 + (dx * step) / steps,
     clientY: 100 + (dy * step) / steps,
@@ -216,7 +221,7 @@ describe('a press that moves', () => {
 
   test('a little neither pans nor activates what it started on', () => {
     const { card, at, onCardClick } = setup();
-    drag(card, 4, 0, 1);
+    drag(card, 4, 0, { steps: 1 });
     expect(at()).toEqual({ x: 0, y: 0 });
     expect(onCardClick).not.toHaveBeenCalled();
   });
@@ -231,6 +236,18 @@ describe('a press that moves', () => {
     expect(onCardClick).toHaveBeenCalledOnce();
     drag(viewport, 60, 40);
     expect(at().x).toBeGreaterThan(40);
+  });
+
+  test('can refuse a mouse where a finger pans', () => {
+    const { card, at, onCardClick } = setup({
+      startsPan: (_target, pointerType) => pointerType === 'touch',
+    });
+    drag(card, 60, 40);
+    expect(at()).toEqual({ x: 0, y: 0 });
+    expect(onCardClick).toHaveBeenCalledOnce();
+    drag(card, 60, 40, { pointerType: 'touch' });
+    expect(at().x).toBeGreaterThan(40);
+    expect(onCardClick).toHaveBeenCalledOnce();
   });
 });
 

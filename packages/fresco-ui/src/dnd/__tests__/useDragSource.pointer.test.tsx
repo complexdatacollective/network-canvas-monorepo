@@ -133,6 +133,7 @@ const pointer = (
   act(() => {
     target.dispatchEvent(event);
   });
+  return event;
 };
 
 const touchMove = () => {
@@ -638,6 +639,7 @@ describe('dragging a drag source by pointer', () => {
       onDragMove,
       onDragEnd,
       withPayload = true,
+      touch,
     }: {
       onDragMove?: (event: PointerEvent) => void;
       onDragEnd?: (result: {
@@ -645,11 +647,13 @@ describe('dragging a drag source by pointer', () => {
         droppedOnTarget: boolean;
       }) => void;
       withPayload?: boolean;
+      touch?: boolean;
     }) {
       const { dragProps } = useDragSource({
         payload: withPayload ? () => ada : undefined,
         sourceMoves: true,
         scrollAware: false,
+        touch,
         onDragMove,
         onDragEnd,
       });
@@ -668,6 +672,22 @@ describe('dragging a drag source by pointer', () => {
       pointer('pointermove', document, { y: -40 });
       expect(dragState()).toBe('dragging');
       expect(touchMove().defaultPrevented).toBe(true);
+    });
+
+    it.each([
+      ['touch', 0],
+      ['pen', 1],
+      ['mouse', 1],
+    ])('without touch, drags for a %s %i times', (pointerType, times) => {
+      const onDragMove = vi.fn();
+      renderWith(<Moved touch={false} onDragMove={onDragMove} />);
+
+      const press = pointer('pointerdown', source(), { pointerType });
+      pointer('pointermove', document, { y: -40, pointerType });
+      pointer('pointerup', document, { y: -40, pointerType });
+
+      expect(onDragMove).toHaveBeenCalledTimes(times);
+      expect(press.defaultPrevented).toBe(times > 0);
     });
 
     it('is neither copied nor hidden while it is dragged', () => {
