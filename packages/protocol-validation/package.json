@@ -21,6 +21,7 @@
     "./locales": "./src/locales/catalogs.ts",
     "./schema-version": "./src/schemaVersion.ts",
     "./edge-type-rules": "./src/utils/edgeTypeRules.ts",
+    "./exported-attributes": "./src/utils/exportedAttributes.ts",
     "./label-reading": "./src/labelReading.ts",
     "./testing": "./src/testing/fixtures.ts",
     "./testing/information-pages": "./src/testing/informationPages.ts"
@@ -48,6 +49,10 @@
       "./edge-type-rules": {
         "types": "./dist/edge-type-rules.d.ts",
         "import": "./dist/edge-type-rules.js"
+      },
+      "./exported-attributes": {
+        "types": "./dist/exported-attributes.d.ts",
+        "import": "./dist/exported-attributes.js"
       },
       "./label-reading": {
         "types": "./dist/label-reading.d.ts",
