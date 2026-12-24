@@ -511,6 +511,8 @@ Each task ends with its own tests. Database tests need a real Postgres, because 
 
 ### Task 10. Deletion and reset
 
+Done with tasks 1 to 3: `deleteProtocols` takes lineage ids, locks the lineages and deletes their drafts; the collection of files; the changes to `resetDatabase.ts` and `reset.ts`; the lineage ids in `DeleteProtocolsDialog.tsx`. Left for this task: `getDeletionSummary`, and `expected` with its `changed` result. Both must be finished before task 8 can be used from a screen.
+
 - `actions/protocols.ts`: `getDeletionSummary(lineageIds)` (per version: interviews, not exported, in progress; editor; unpublished changes) and `deleteProtocols({ lineageIds, expected })`, where `expected` contains the interview counts and draft sequences that the dialog showed; a difference returns `changed`.
 - Collect the files in the transaction: assets with no version and no draft left, plus original files. Delete rows, then `releaseFiles`, then sweep after the commit.
 - `lib/db/resetDatabase.ts`: add `protocolDraft` (events and leases cascade) and `unreferencedFile`. `actions/reset.ts`: collect their keys too, and send S3 deletions in groups of at most 1000 keys.
