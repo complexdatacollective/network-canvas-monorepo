@@ -585,7 +585,7 @@ test.describe('a dynamic attribute', () => {
 });
 
 test.describe('a label pill', () => {
-  test('opens the node type’s label, which the stage writes to the codebook when it is saved', async ({
+  test('opens the node type’s label in a dialog, which the stage writes to the codebook when it is saved', async ({
     architectPage: page,
     seed,
   }) => {
@@ -600,28 +600,21 @@ test.describe('a label pill', () => {
     await expectPillNames(prompt, ['First node: label', 'Second node: label']);
 
     await prompt.locator('[data-inline-value]').first().click();
-    const popover = page.getByRole('dialog', { name: 'Label of a node type' });
-    await expect(popover).toBeVisible();
-    await expect(
-      popover.getByRole('heading', { name: 'Label of Person nodes' }),
-    ).toBeVisible();
-    // The Label, which applies to every Person node.
-    await expect(
-      popover.getByText(/This is the label of every Person node\./),
-    ).toBeVisible();
-    await expect(
-      popover.getByText(
-        'Your changes are saved to the codebook when you save this stage.',
-      ),
-    ).toBeVisible();
-    // An edit changes the starting Label.
-    const label = popover.getByRole('textbox', {
+    const labelDialog = page.getByRole('dialog', {
       name: 'Label of Person nodes',
     });
-    await placeCaretAtEnd(label);
+    await expect(labelDialog).toBeVisible();
+    // The Label, which applies to every Person node.
+    await expect(
+      labelDialog.getByText(/This is the label of every Person node\./),
+    ).toBeVisible();
+    // An edit changes the starting Label.
+    await placeCaretAtEnd(labelDialog.getByRole('textbox', { name: 'Label' }));
     await page.keyboard.type(' ⭐');
-    await page.keyboard.press('Escape');
-    await expect(popover).toBeHidden();
+    await labelDialog
+      .getByRole('button', { name: 'Save', exact: true })
+      .click();
+    await expect(labelDialog).toBeHidden();
 
     // Saving the prompt keeps the edit in the stage being edited.
     const promptDialog = page.getByRole('dialog').filter({ has: prompt });
@@ -630,8 +623,8 @@ test.describe('a label pill', () => {
       .click();
     await expect(promptDialog).toBeHidden();
 
-    // Nothing is written until the stage is saved. Read after the popover and
-    // the prompt's dialog have both closed, so that a write made when either
+    // Nothing is written until the stage is saved. Read after the label's and
+    // the prompt's dialogs have both closed, so that a write made when either
     // closed would already be in the protocol.
     expect(
       (await readProtocolJson(page)).codebook.node?.[PERSON_TYPE]?.label,
