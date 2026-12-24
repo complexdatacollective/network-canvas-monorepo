@@ -69,11 +69,11 @@ export type LogicSources = ConditionSubjects &
      */
     contextual?: ContextualValues;
     /**
-     * The label that the host shows for a node on screen in place of its
-     * codebook Label, by role: the Family Pedigree's person form names a
-     * person who is not added yet, and the participant as "You". Only the
-     * text and logic of the place that shows the node read it; the codebook's
-     * definitions never do (`sourcesOfOwner`).
+     * The Label of a node on screen as the host has already read it, by role:
+     * decrypted where the node is, and with the answers of a form, or the words
+     * that a Family Pedigree gives someone without a name, that are not saved
+     * yet. Only the text and logic of the place that shows the node read it; the
+     * codebook's definitions never do (`sourcesOfOwner`).
      */
     labelOverrides?: Readonly<Partial<Record<DynamicValueRole, string>>>;
     /** The conditions that logic can choose by, by id. */

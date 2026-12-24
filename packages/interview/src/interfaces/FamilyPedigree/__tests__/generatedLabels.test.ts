@@ -8,27 +8,39 @@ import { resolveInterviewIntl } from '../../../i18n/resolveIntl';
 import { contentFormatFor } from '../../../localization/contentFormat';
 import {
   distinctNames,
-  generateLabels,
-  labelEveryone,
   labelWrites,
-  participantLabel,
+  wordsForUnnamed,
+  wordsToSave,
 } from '../generatedLabels';
-import { nameFingerprint, readFamily, type PedigreeConfig } from '../model';
+import {
+  type Family,
+  nameFingerprint,
+  readFamily,
+  type PedigreeConfig,
+} from '../model';
 import { config, configWithoutGenderIdentity, link, person } from './fixtures';
 import { pedigreeWordsIn } from './pedigreeWords';
 
 const intl = resolveInterviewIntl();
 const words = pedigreeWordsIn();
 
-/** The generated labels as English text, keyed by person id. */
+/** The words that leaving saves as names, by person id. */
+const saving = (
+  family: Family,
+  framing: FramingId = 'gendered',
+  format: Parameters<typeof wordsForUnnamed>[2] = intl,
+) => wordsToSave(family, wordsForUnnamed(family, framing, format, words));
+
+/** The words saved for the participant's relatives, keyed by person id. */
 function labelsOf(
   nodes: NcNode[],
   edges: NcEdge[],
   framing: FramingId = 'gendered',
   stageConfig: PedigreeConfig = config,
 ) {
+  const family = readFamily(nodes, edges, stageConfig);
   return Object.fromEntries(
-    generateLabels(readFamily(nodes, edges, stageConfig), framing, intl, words),
+    [...saving(family, framing)].filter(([id]) => id !== family.egoId),
   );
 }
 
@@ -50,7 +62,7 @@ const siblingLinks = (id: string) => [
   link('dad', id, 'biological'),
 ];
 
-describe('generateLabels', () => {
+describe('wordsToSave', () => {
   test('people with a kinship word of their own are given it unchanged, without the canvas’s soft hyphens', () => {
     const labels = labelsOf(
       [
@@ -396,7 +408,7 @@ describe('generateLabels', () => {
     // In Turkish the capital of "i" is "İ", so "SİSTER" is "Sister" in
     // capitals; in English it lowercases to an "i" with a combining dot.
     const turkish = createAppIntl({ locale: 'tr' });
-    const labels = generateLabels(
+    const labels = saving(
       readFamily(
         [...parents, woman('sis'), person('friend', { name: 'SİSTER' })],
         [
@@ -408,7 +420,6 @@ describe('generateLabels', () => {
       ),
       'gendered',
       turkish,
-      words,
     );
     expect(labels.get('sis')).toBe('Sister (your sibling)');
   });
@@ -578,7 +589,7 @@ describe('generateLabels', () => {
   });
 });
 
-describe('labelEveryone', () => {
+describe('wordsForUnnamed', () => {
   const nodes = [
     person('ego', { isEgo: true, name: 'Ari' }),
     person('mum', { sex: ['female'] }),
@@ -603,35 +614,32 @@ describe('labelEveryone', () => {
     link('ego', 'kid2', 'biological'),
   ];
 
-  test('shows each unnamed person by the label saved for them, the participant as “You” and named people by name', () => {
+  test('gives each person without a name the words saved for them, and no one who has a name', () => {
     const family = readFamily(nodes, edges, config);
     for (const framing of ['gendered', 'gamete'] as const) {
-      const shown = labelEveryone(family, framing, intl, words);
-      const saved = generateLabels(family, framing, intl, words);
+      const shown = wordsForUnnamed(family, framing, intl, words);
+      const saved = saving(family, framing);
+      expect(saved.size).toBe(6);
       for (const [id, label] of saved) {
         // The canvas keeps only the soft hyphens a long word may break at.
         expect(shown.get(id)?.replace(/\u00AD/g, '')).toBe(label);
       }
-      expect(shown.get('ego')).toBe('You');
-      expect(shown.get('tom')).toBe('Tom');
-      expect(shown.size).toBe(nodes.length);
+      // The participant, Tom and Sam have names.
+      expect([...shown.keys()]).toEqual([...saved.keys()]);
     }
     expect(
-      Object.fromEntries(labelEveryone(family, 'gendered', intl, words)),
+      Object.fromEntries(wordsForUnnamed(family, 'gendered', intl, words)),
     ).toEqual({
-      ego: 'You',
       mum: 'Bio\u00ADlogical mother',
       dad: 'Father',
       sis1: 'Sister (partner of Tom)',
       sis2: 'Sister (partner of Sam)',
-      tom: 'Tom',
-      sam: 'Sam',
       kid1: 'Child 1',
       kid2: 'Child 2',
     });
   });
 
-  test('someone holding a name the stage cannot read is shown by a label but never given one to save', () => {
+  test('someone who has a name the stage cannot read is given words, but none to save', () => {
     const family = readFamily(
       [
         person('ego', { isEgo: true }),
@@ -652,25 +660,27 @@ describe('labelEveryone', () => {
       ],
       config,
     );
-    const saved = generateLabels(family, 'gendered', intl, words);
+    const saved = saving(family);
     expect(saved.has('sis1')).toBe(false);
     expect(saved.get('sis2')).toBe('Sister (partner of Tom)');
-    expect(labelEveryone(family, 'gendered', intl, words).get('sis1')).toBe(
+    expect(wordsForUnnamed(family, 'gendered', intl, words).get('sis1')).toBe(
       'Sister (partner of Sam)',
     );
   });
 });
 
 // The Family Pedigree saves "You" as the name of the participant's node
-// (Josh, 1 Dec 2026), as it saves a label for each unnamed relative.
-describe('participantLabel', () => {
+// (Josh, 1 Dec 2026), as it saves words for each unnamed relative.
+describe('the words for the participant', () => {
   test('saves "You" for the participant when their node holds no name', () => {
     const family = readFamily(parents, parentLinks, config);
-    const labels = participantLabel(family, words);
-    expect(Object.fromEntries(labels)).toEqual({ ego: 'You' });
-    expect([
-      ...labelWrites(family, labels, config.nameAttribute, new Map()).toWrite,
-    ]).toEqual([['ego', 'You']]);
+    const labels = saving(family);
+    expect(labels.get('ego')).toBe('You');
+    expect(
+      labelWrites(family, labels, config.nameAttribute, new Map()).toWrite.get(
+        'ego',
+      ),
+    ).toBe('You');
   });
 
   test('keeps a name that the participant’s node already holds', () => {
@@ -679,7 +689,7 @@ describe('participantLabel', () => {
       parentLinks,
       config,
     );
-    expect(participantLabel(family, words).size).toBe(0);
+    expect([...saving(family).keys()]).toEqual(['mum', 'dad']);
   });
 
   test('saves "You" again over a label that it saved on an earlier visit, and keeps one that is still current', () => {
@@ -689,8 +699,8 @@ describe('participantLabel', () => {
       config,
       { ego: nameFingerprint('You') },
     );
-    const labels = participantLabel(family, words);
-    expect(Object.fromEntries(labels)).toEqual({ ego: 'You' });
+    const labels = saving(family);
+    expect(labels.get('ego')).toBe('You');
     expect(
       Object.fromEntries(
         labelWrites(family, labels, config.nameAttribute, new Map()).held,
@@ -698,7 +708,7 @@ describe('participantLabel', () => {
     ).toEqual({ ego: 'You' });
   });
 
-  test('gives no label for a name that the stage cannot read', () => {
+  test('shows "You" for a name that the stage cannot read, and saves nothing over it', () => {
     const family = readFamily(
       [
         person('ego', { isEgo: true, name: [1, 22, 9, 240, 77, 3] }),
@@ -708,14 +718,17 @@ describe('participantLabel', () => {
       parentLinks,
       config,
     );
-    expect(participantLabel(family, words).size).toBe(0);
+    expect([...saving(family).keys()]).toEqual(['mum', 'dad']);
+    expect(wordsForUnnamed(family, 'gendered', intl, words).get('ego')).toBe(
+      'You',
+    );
   });
 });
 
 describe('encrypted names', () => {
   const ciphertext = (seed: number) => [seed, 22, 9, 240, 77, 3];
 
-  test('a decrypted typed name is shown, and no label repeats it', () => {
+  test('a decrypted typed name is a name, and no one’s words repeat it', () => {
     const family = readFamily(
       [
         person('ego', { isEgo: true }),
@@ -736,12 +749,10 @@ describe('encrypted names', () => {
       {},
       new Map([['sis1', 'Sister']]),
     );
-    expect(labelEveryone(family, 'gendered', intl, words).get('sis1')).toBe(
-      'Sister',
+    expect(wordsForUnnamed(family, 'gendered', intl, words).has('sis1')).toBe(
+      false,
     );
-    expect(generateLabels(family, 'gendered', intl, words).get('sis2')).toBe(
-      'Sister (partner of Tom)',
-    );
+    expect(saving(family).get('sis2')).toBe('Sister (partner of Tom)');
   });
 
   test('a label already held, read through decryption, is kept rather than written again', () => {
@@ -759,8 +770,9 @@ describe('encrypted names', () => {
         dad: nameFingerprint(ciphertext(2)),
       },
     );
-    const labels = generateLabels(family, 'gendered', intl, words);
+    const labels = saving(family);
     expect(Object.fromEntries(labels)).toEqual({
+      ego: 'You',
       mum: 'Mother',
       dad: 'Father',
       sis: 'Sister',
@@ -779,6 +791,7 @@ describe('encrypted names', () => {
     );
     expect(Object.fromEntries(held)).toEqual({ mum: ciphertext(1) });
     expect(Object.fromEntries(toWrite)).toEqual({
+      ego: 'You',
       dad: 'Father',
       sis: 'Sister',
     });
@@ -790,7 +803,7 @@ describe('encrypted names', () => {
         config.nameAttribute,
         new Map(),
       ).toWrite.keys(),
-    ]).toEqual(['mum', 'dad', 'sis']);
+    ]).toEqual(['ego', 'mum', 'dad', 'sis']);
   });
 
   test('a label held as text is kept', () => {
@@ -800,7 +813,7 @@ describe('encrypted names', () => {
       config,
       { mum: nameFingerprint('Mother') },
     );
-    const labels = generateLabels(family, 'gendered', intl, words);
+    const labels = saving(family);
     expect(
       Object.fromEntries(
         labelWrites(family, labels, config.nameAttribute, new Map()).held,
@@ -833,8 +846,8 @@ describe('soft hyphens', () => {
       ],
       config,
     );
-    const shown = labelEveryone(family, 'gendered', intl, words);
-    const saved = generateLabels(family, 'gendered', intl, words);
+    const shown = wordsForUnnamed(family, 'gendered', intl, words);
+    const saved = saving(family);
     // The canvas breaks long kinship words at their soft hyphens.
     expect(shown.get('nan')).toBe('Maternal grand­mother');
     expect(shown.get('sd1')).toBe('Step­daughter (partner of Tom)');
@@ -851,12 +864,26 @@ describe('soft hyphens', () => {
 });
 
 describe('distinctNames', () => {
-  const namesOf = (nodes: NcNode[], edges: NcEdge[]) => {
+  /**
+   * The names of a family whose Label shows the name attribute, with
+   * `labels` in place of what the Label shows for the people it lists.
+   */
+  const namesOf = (
+    nodes: NcNode[],
+    edges: NcEdge[],
+    labels: Readonly<Record<string, string>> = {},
+  ) => {
     const family = readFamily(nodes, edges, config);
+    const unnamed = wordsForUnnamed(family, 'gendered', intl, words);
     return Object.fromEntries(
       distinctNames(
         family,
-        labelEveryone(family, 'gendered', intl, words),
+        new Map(
+          family.people.map(({ id, name }) => [
+            id,
+            labels[id] ?? name ?? unnamed.get(id) ?? '',
+          ]),
+        ),
         intl,
         words,
       ),
@@ -899,6 +926,56 @@ describe('distinctNames', () => {
       mum: 'Maria',
       spaced: '  Tom ',
     });
+  });
+
+  /** Two named sisters, one of whom has a partner who is named. */
+  const sisters = (first: string, second: string) => [
+    ...parents,
+    woman('sis1', { name: first }),
+    woman('sis2', { name: second }),
+    man('tom', { name: 'Tom' }),
+  ];
+  const sisterLinks = [
+    ...parentLinks,
+    ...siblingLinks('sis1'),
+    ...siblingLinks('sis2'),
+    link('sis1', 'tom', 'partner'),
+  ];
+
+  test('tells apart named people whose Labels read the same but not as their names do', () => {
+    // A Label that shows initials.
+    const names = namesOf(sisters('Ann Bell', 'Amy Boyd'), sisterLinks, {
+      sis1: 'A.B.',
+      sis2: 'A.B.',
+    });
+    expect(names).toMatchObject({ sis1: 'A.B. 1', sis2: 'A.B. 2' });
+  });
+
+  test('keeps two equal typed names as typed, whatever isolates or spaces the Label shows them with', () => {
+    const names = namesOf(sisters('سارة', ' سارة'), sisterLinks, {
+      sis1: '\u2068سارة\u2069',
+      sis2: '\u2068سارة\u2069',
+    });
+    expect(names).toMatchObject({
+      sis1: '\u2068سارة\u2069',
+      sis2: '\u2068سارة\u2069',
+    });
+  });
+
+  test('tells apart from a typed name someone else whose Label reads the same, and leaves the typed name', () => {
+    const names = namesOf(sisters('Ann Bell', 'AB'), sisterLinks, {
+      sis1: 'AB',
+    });
+    expect(names).toMatchObject({ sis1: 'AB (partner of Tom)', sis2: 'AB' });
+  });
+
+  test('the participant is always "You", and no one else is called so', () => {
+    const names = namesOf(
+      [person('ego', { isEgo: true, name: 'Ari' }), woman('mum')],
+      [link('mum', 'ego', 'biological')],
+      { ego: 'Ari', mum: 'You' },
+    );
+    expect(names).toEqual({ ego: 'You', mum: 'You (your parent)' });
   });
 
   test('tells apart unnamed people whose labels match', () => {
@@ -946,13 +1023,9 @@ test('numbers a label in the language of the words it is made from', () => {
     ],
     config,
   );
-  const labels = generateLabels(
-    family,
-    'gendered',
-    contentFormatFor('ar-EG'),
-    words,
-  );
+  const labels = saving(family, 'gendered', contentFormatFor('ar-EG'));
   expect(Object.fromEntries(labels)).toEqual({
+    ego: 'You',
     ex1: 'Former partner ١',
     ex2: 'Former partner ٢',
   });

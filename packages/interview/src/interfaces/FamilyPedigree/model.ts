@@ -260,7 +260,7 @@ function wordsFromSexAssignedAtBirth(
 export const nameFingerprint = (value: VariableValue): string => hash(value);
 
 /**
- * Whether the person still holds the label the stage generated for them: they
+ * Whether the person's name is still the words the stage saved for them: they
  * are recorded in `generatedLabels`, and their name attribute holds the very
  * value the stage wrote. A name written since, by the participant here or on
  * another stage, is theirs.
@@ -279,9 +279,9 @@ export function holdsGeneratedLabel(
 
 /**
  * The family as recorded. `generatedLabels` records, by person id, the
- * fingerprint of each label the stage saved as the name of someone the
- * participant left unnamed: someone who still holds that label is read as
- * unnamed, so their label is worked out afresh from the family as it stands.
+ * fingerprint of the words the stage saved as the name of each person the
+ * participant left unnamed: someone whose name is still those words is read as
+ * unnamed, so their words are worked out afresh from the family as it stands.
  * `decryptedNames` holds, by person id, the text of each encrypted name the
  * stage has decrypted; any other encrypted name cannot be read. `standIns`
  * holds the ids of the stand-ins the stage generated (its metadata's

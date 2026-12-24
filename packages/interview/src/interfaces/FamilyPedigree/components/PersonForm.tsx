@@ -43,7 +43,7 @@ import {
 } from '@codaco/shared-consts';
 
 import PassphraseEntry from '../../../components/PassphraseEntry';
-import type { LabelNode } from '../../../dynamicValues/FormDynamicValues';
+import type { CompleteForLabel } from '../../../dynamicValues/FormDynamicValues';
 import { LockedAnswerField } from '../../../forms/ProtocolFormField';
 import QuestionFlow from '../../../forms/QuestionFlow';
 import { useFormDocument } from '../../../forms/useFormDocument';
@@ -296,19 +296,18 @@ type PersonFormProps = {
   optionLabels: OwnedOptionLabels;
   /** The researcher's form, asked after the built-in questions, if any. */
   form: TitlelessForm | undefined;
-  /** The stage's record of who holds a label it saved as their name, by
-   * person id. Labels are given afresh, so a typed name may repeat one. */
+  /** The stage's record of whose name is words that it saved for them, by
+   * person id. The words are given afresh, so a typed name may repeat them. */
   generatedLabels: Readonly<Record<string, string>>;
   displayName: (personId: string) => string;
   /** The stage's question asking the person's name, and its hint. */
   nameField: NameFieldText;
   /** Edit only: ask whether the person has siblings, and children. */
   askAbout?: AskAbout;
-  /** What the researcher's questions call the relative, or the participant,
-   * where they show the node's label: the words the pedigree names them by,
-   * as the panel's answers leave them. Without it, the codebook's label
-   * rules name them. */
-  labelNode?: LabelNode;
+  /** The answers that the stage works out for the person, for the Label that
+   * the researcher's questions show: the words that stand in for a name, and
+   * the relationship to the participant, as the panel's answers leave them. */
+  completeForLabel?: CompleteForLabel;
   /** Add only: called with the person being added whenever the answers
    * that decide how they are drawn change. */
   onDraftChange?: (draft: PersonDraft) => void;
@@ -381,7 +380,7 @@ export default function PersonForm({
   displayName,
   nameField,
   askAbout,
-  labelNode,
+  completeForLabel,
   onDraftChange,
   onSubmit,
   stepNavigation,
@@ -422,8 +421,9 @@ export default function PersonForm({
   } = useProtectedFormValues(personNode, nameFields, stageVariables);
 
   const isEgo = person?.isEgo ?? false;
-  // The participant is never asked their own name: they are shown as "You",
-  // and only what the family tree needs is asked about them. Nor is anyone
+  // The participant is never asked their own name: "You" stands in for it
+  // where their node has none, and only what the family tree needs is asked
+  // about them. Nor is anyone
   // whose name can never be read, which the form would otherwise show as
   // blank and clear.
   const asksName = !isEgo && !unavailable.includes(config.nameAttribute);
@@ -508,7 +508,7 @@ export default function PersonForm({
     currentEntityId: person?.id,
     precedingVariables: builtInVariables,
     lockedPrecedingVariables: lockedBuiltInVariables,
-    labelNode,
+    completeForLabel,
   });
 
   // The name's rules compare as the researcher's fields' rules do: a rule
@@ -541,9 +541,9 @@ export default function PersonForm({
       stageSubject,
     } = baseValidationContext;
     if (!stageSubject) return undefined;
-    // A label the stage saved is read as it is stored, so the people holding
-    // one are found in the stored network, whatever the name's rules compare
-    // with.
+    // Words that the stage saved as a name are read as they are stored, so the
+    // people who have them are found in the stored network, whatever the name's
+    // rules compare with.
     const savedLabelIds = new Set(
       storedNetwork.nodes.flatMap((node) =>
         holdsGeneratedLabel(

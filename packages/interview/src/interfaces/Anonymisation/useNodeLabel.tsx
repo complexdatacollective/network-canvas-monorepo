@@ -6,13 +6,19 @@ import { useSelector } from 'react-redux';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
+  buildConnectivityIndex,
   type ConnectivityIndex,
+  createNetworkIndex,
   createValueCache,
   EMPTY_CONNECTIVITY,
   labelPlan,
   type NetworkIndex,
 } from '@codaco/network-query';
-import type { NcNode } from '@codaco/shared-consts';
+import {
+  entityPrimaryKeyProperty,
+  type NcEdge,
+  type NcNode,
+} from '@codaco/shared-consts';
 
 import { runtimeMessages } from '../../i18n/runtimeMessages';
 import { useTextFormatting } from '../../localization/ProtocolLocalizationProvider';
@@ -71,6 +77,33 @@ const getAnyLabelReadsEdges = createSelector(getCodebook, (codebook) =>
 
 const NO_OUTCOMES: OutcomeOf = () => undefined;
 
+const NO_LABELS: readonly NodeLabelOutcome[] = [];
+
+/**
+ * Does what showing these Labels still needs: decrypts the encrypted answers
+ * that they show, asks for the passphrase if none is in force, and reports each
+ * answer that can never be read.
+ */
+function useSettleLabels(outcomes: readonly NodeLabelOutcome[]): void {
+  const scope = useDecryptionScope();
+  const { requirePassphrase } = usePassphrase();
+  const reportUnreadable = useReportUnreadable();
+
+  // Runs again when an outcome is recorded, since that replaces the scope.
+  useEffect(() => {
+    for (const { unreadable } of outcomes) {
+      for (const reason of unreadable) reportUnreadable(reason);
+    }
+    const pending = outcomes.flatMap((outcome) => outcome.pending);
+    if (pending.length === 0) return;
+    if (!scope) {
+      requirePassphrase();
+      return;
+    }
+    for (const value of pending) void decryptInScope(scope, value);
+  }, [outcomes, scope, requirePassphrase, reportUnreadable]);
+}
+
 /**
  * What one node's Label reads of the network, kept until that changes: the
  * network as it was when it last changed what the Label reads, and that
@@ -114,8 +147,6 @@ export function useNodeLabel(
 ): string | undefined {
   const base = useLabelBase();
   const scope = useDecryptionScope();
-  const { requirePassphrase } = usePassphrase();
-  const reportUnreadable = useReportUnreadable();
 
   const view = useSelector((state: RootState): NetworkView => {
     if (node === undefined) return NO_VIEW;
@@ -155,19 +186,60 @@ export function useNodeLabel(
     );
   }, [node, base, view, scope, nodeNumber]);
 
-  // Runs again when an outcome is recorded, since that replaces the scope.
-  useEffect(() => {
-    if (outcome === undefined) return;
-    for (const reason of outcome.unreadable) reportUnreadable(reason);
-    if (outcome.pending.length === 0) return;
-    if (!scope) {
-      requirePassphrase();
-      return;
-    }
-    for (const value of outcome.pending) void decryptInScope(scope, value);
-  }, [outcome, scope, requirePassphrase, reportUnreadable]);
+  useSettleLabels(
+    useMemo(() => (outcome === undefined ? NO_LABELS : [outcome]), [outcome]),
+  );
 
   return outcome?.text;
+}
+
+/**
+ * The label that each of `nodes` shows (`useNodeLabel`), by id, read against
+ * `network` instead of the interview's own: for a stage that draws people
+ * before they are saved. Node numbers, counts of nodes, edges and the
+ * interview's dynamic attributes are all read from `network`, which must
+ * therefore be the whole network.
+ */
+export function useNodeLabelsIn(
+  nodes: readonly NcNode[],
+  network: Readonly<{ nodes: readonly NcNode[]; edges: readonly NcEdge[] }>,
+): ReadonlyMap<string, string> {
+  const base = useLabelBase();
+  const scope = useDecryptionScope();
+  const readsEdges = useSelector(getAnyLabelReadsEdges);
+  const { nodes: allNodes, edges: allEdges } = network;
+  const index = useMemo(() => createNetworkIndex(allNodes), [allNodes]);
+  const connectivity = useMemo(
+    () =>
+      readsEdges
+        ? buildConnectivityIndex(allNodes, allEdges)
+        : EMPTY_CONNECTIVITY,
+    [readsEdges, allNodes, allEdges],
+  );
+
+  const outcomes = useMemo(() => {
+    const context: NodeLabelContext = {
+      ...base,
+      network: index,
+      connectivity,
+      values: createValueCache(),
+      outcomeOf: (value) =>
+        scope ? readCachedOutcome(scope, value) : undefined,
+    };
+    return nodes.map((node) => readNodeLabel(node, context));
+  }, [nodes, base, index, connectivity, scope]);
+  useSettleLabels(outcomes);
+
+  return useMemo(
+    () =>
+      new Map(
+        nodes.map((node, at) => [
+          node[entityPrimaryKeyProperty],
+          outcomes[at]?.text ?? '',
+        ]),
+      ),
+    [nodes, outcomes],
+  );
 }
 
 type ReadLabel = (

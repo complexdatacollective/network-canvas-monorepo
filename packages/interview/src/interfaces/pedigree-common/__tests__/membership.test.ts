@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { FramingId } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -18,9 +19,9 @@ import {
 import { pedigreeWordsIn } from '../../FamilyPedigree/__tests__/pedigreeWords';
 import { evaluateCompleteness } from '../../FamilyPedigree/completeness';
 import {
-  generateLabels,
-  labelEveryone,
   labelWrites,
+  wordsForUnnamed,
+  wordsToSave,
 } from '../../FamilyPedigree/generatedLabels';
 import { planAddRelative, readFamily } from '../../FamilyPedigree/model';
 import {
@@ -141,9 +142,12 @@ describe('the Family Pedigree and people who are not family', () => {
   const nodes = [...family, colleague];
   const edges = [...familyLinks, friendship('ego', 'colleague')];
 
-  it('gives no label to someone who is not family, and writes none as their name', () => {
+  it('gives no words to someone who is not family, and writes none as their name', () => {
     const drawn = familyOf(nodes, edges);
-    const labels = generateLabels(drawn, 'gendered', intl, words);
+    const labels = wordsToSave(
+      drawn,
+      wordsForUnnamed(drawn, 'gendered', intl, words),
+    );
     expect(labels.has('colleague')).toBe(false);
     const { toWrite } = labelWrites(drawn, labels, 'name', new Map());
     expect(toWrite.has('colleague')).toBe(false);
@@ -317,62 +321,51 @@ describe('planRemovePerson', () => {
   });
 });
 
-describe('labels after the Family Pedigree', () => {
-  it('shows the participant as "You" and everyone else by the name saved for them', () => {
-    // The Family Pedigree saves a label as the name of anyone left unnamed.
+describe('names after the Family Pedigree', () => {
+  const read = (...args: Parameters<typeof readParticipantsFamily>) => {
+    const people = readParticipantsFamily(...args);
+    return {
+      nameOf: (id: string) => people.byId.get(id)?.name,
+      wordsFor: (id: string, framing: FramingId = 'gendered') =>
+        wordsForUnnamed(people, framing, intl, words).get(id),
+    };
+  };
+
+  it('reads the words saved for someone left unnamed as their name', () => {
     const saved = person('dad', { name: 'Father', sex: ['male'] });
-    const labels = labelEveryone(
-      readParticipantsFamily([ego, mum, saved], familyLinks, labelConfig),
-      'gendered',
-      intl,
-      words,
+    const { nameOf, wordsFor } = read(
+      [ego, mum, saved],
+      familyLinks,
+      labelConfig,
     );
-    expect(labels.get('ego')).toBe('You');
-    expect(labels.get('mum')).toBe('Rose');
-    expect(labels.get('dad')).toBe('Father');
+    expect(nameOf('mum')).toBe('Rose');
+    expect(nameOf('dad')).toBe('Father');
+    expect(wordsFor('dad')).toBeUndefined();
+    expect(wordsFor('ego')).toBe('You');
   });
 
   it('describes someone still without a name by how they are related, in the framing’s words', () => {
-    const labels = labelEveryone(
-      readParticipantsFamily(family, familyLinks, labelConfig),
-      'gendered',
-      intl,
-      words,
-    );
-    expect(labels.get('dad')).toBe('Father');
-    const gamete = labelEveryone(
-      readParticipantsFamily(family, familyLinks, labelConfig),
-      'gamete',
-      intl,
-      words,
-    );
-    expect(gamete.get('dad')).toBe('Sperm parent');
+    const { wordsFor } = read(family, familyLinks, labelConfig);
+    expect(wordsFor('dad')).toBe('Father');
+    expect(wordsFor('dad', 'gamete')).toBe('Sperm parent');
   });
 
-  it('shows someone whose name is encrypted by it once decrypted, and by a kinship label until then', async () => {
+  it('reads an encrypted name once it is decrypted, and gives kinship words until then', async () => {
     const encryptedDad = await encryptedPerson('dad', 'David', 'secret', {
       sex: ['male'],
     });
     const nodes = [ego, mum, encryptedDad];
-    const locked = labelEveryone(
-      readParticipantsFamily(nodes, familyLinks, labelConfig),
-      'gendered',
-      intl,
-      words,
+    const locked = read(nodes, familyLinks, labelConfig);
+    expect(locked.nameOf('dad')).toBeUndefined();
+    expect(locked.wordsFor('dad')).toBe('Father');
+    const unlocked = read(
+      nodes,
+      familyLinks,
+      labelConfig,
+      new Map([['dad', 'David']]),
     );
-    expect(locked.get('dad')).toBe('Father');
-    const unlocked = labelEveryone(
-      readParticipantsFamily(
-        nodes,
-        familyLinks,
-        labelConfig,
-        new Map([['dad', 'David']]),
-      ),
-      'gendered',
-      intl,
-      words,
-    );
-    expect(unlocked.get('dad')).toBe('David');
+    expect(unlocked.nameOf('dad')).toBe('David');
+    expect(unlocked.wordsFor('dad')).toBeUndefined();
   });
 });
 

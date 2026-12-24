@@ -208,7 +208,7 @@ function friendship(from: string, to: string): NcEdge {
 const nodes: NcNode[] = [
   person('mother', 'female', { [NAME_VAR]: 'Mother', [DISEASE_A_VAR]: true }),
   person('father', 'male', { [NAME_VAR]: 'Father' }),
-  person('ego', 'male', { [NAME_VAR]: 'Ego', [EGO_VAR]: true }),
+  person('ego', 'male', { [EGO_VAR]: true }),
   person('partner', 'female', { [NAME_VAR]: 'Partner' }),
   person('child', 'female', { [NAME_VAR]: 'Child' }),
   person('colleague', 'female', { [NAME_VAR]: 'Colleague' }),
@@ -312,15 +312,13 @@ function makeCodebook(encryptNames = false, customShape = false) {
               },
             }
           : { shape: { default: 'square' } }),
-        variables: encryptNames
-          ? {
-              [NAME_VAR]: {
-                type: 'text',
-                name: 'name',
-                encrypted: true,
-              },
-            }
-          : {},
+        variables: {
+          [NAME_VAR]: {
+            type: 'text',
+            name: 'name',
+            ...(encryptNames && { encrypted: true }),
+          },
+        },
       }),
     },
     edge: {

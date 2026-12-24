@@ -376,10 +376,8 @@ export type DynamicValueEntities = Readonly<{
   /**
    * The label each node on screen shows (`useNodeLabel`), which the
    * stage's own text shows as its Label, so that the text names a node as
-   * the node shows itself, decrypted where the node is. A node an interface
-   * shows by a label of its own (the Family Pedigree's person form) is given
-   * that. Codebook text (a node type's dynamic attributes) never reads it,
-   * and shows the node type's own Label on every stage.
+   * the node shows itself, decrypted where the node is. No text of the codebook
+   * reads it.
    */
   labels?: RoleValues<string>;
   /**

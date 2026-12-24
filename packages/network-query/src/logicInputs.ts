@@ -177,9 +177,9 @@ const readValue = (
       return isUnanswered(value) ? MISSING : { missing: false, value };
     }
     case 'label': {
-      // A label that the host shows in place of the codebook Label, shown as
-      // the host shows it, even when that is only spaces. Text reads the
-      // codebook Label itself (`resolveTextParts`).
+      // The Label as the host has already read it, shown as the host shows it,
+      // even when that is only spaces. Text reads the codebook Label itself
+      // (`resolveTextParts`).
       const label = sources.labelOverrides?.[parsed.role];
       return label === undefined ? MISSING : { missing: false, value: label };
     }

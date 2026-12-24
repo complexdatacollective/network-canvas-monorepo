@@ -265,8 +265,8 @@ export function planRemovePerson(
 /**
  * The participant's family (`participantsFamily`) as a stage after the
  * Family Pedigree reads it from the interview network. Every name is read as
- * given: when the participant leaves the Family Pedigree, it saves a label as
- * the name of everyone they left unnamed, so those labels are names here.
+ * given: when the participant leaves the Family Pedigree, it saves words as
+ * the name of everyone they left unnamed, so those words are names here.
  * `decryptedNames` holds, by person id, the text of each encrypted name
  * decrypted so far; any other encrypted name cannot be read yet.
  */

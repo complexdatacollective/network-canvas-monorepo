@@ -261,8 +261,8 @@ type LabelDefinition = Readonly<{
  * The Label of the node in `role`, as its type's Label is
  * (`nodeLabelDefinition`), which reads what every definition of the node type
  * can (`sourcesOfOwner`). Undefined for a role that is not a node, where the
- * sources say nothing of the node's type, and where the host shows a label in
- * its place (`labelOverrides`), which text reads as logic does.
+ * sources say nothing of the node's type, and where the host has already read the
+ * Label (`labelOverrides`), which text reads as logic does.
  */
 const labelDefinition = (
   role: DynamicValueRole,

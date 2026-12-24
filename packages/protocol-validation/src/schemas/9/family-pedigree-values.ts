@@ -316,9 +316,10 @@ export type PedigreeCompletenessScope =
  *   female nor male), and every other relative by a neutral word
  *   (grandparent, parent's sibling, sibling's child).
  *
- * The framing changes only what is shown, and nothing it produces is
- * exported. When the participant chooses the framing, the choice is kept in
- * the session's stage metadata so they are asked only once.
+ * The framing changes the words that are shown for people without a name, and
+ * saved as their names when the participant leaves the stage, so they are in
+ * the exported data. When the participant chooses the framing, the choice is
+ * kept in the session's stage metadata so they are asked only once.
  */
 export const FRAMING_IDS = ['gendered', 'gamete'] as const;
 

@@ -42,8 +42,8 @@ import {
   useStageShowsDynamicValues,
 } from '../dynamicValues/DynamicValueScope';
 import {
+  type CompleteForLabel,
   FormDynamicValues,
-  type LabelNode,
 } from '../dynamicValues/FormDynamicValues';
 import { useStageSelector } from '../hooks/useStageSelector';
 import { readEncryptedAttribute } from '../interfaces/Anonymisation/decryptionScope';
@@ -392,12 +392,11 @@ function ProtocolFormDocument({
  *                    entity is being created, and which the fields' rules
  *                    compare with, as a quick-add field's do
  *                    (`QuickNodeForm`).
- * @param labelNode - How the interface names the node the form describes,
- *                    when it shows its nodes by labels of its own (Family
- *                    Pedigree's), given the node's attributes as the form's
- *                    answers leave them. The form's text and validation messages naming
- *                    a field then show the node's label as the interface
- *                    shows it, in place of the codebook's label rules.
+ * @param completeForLabel - The answers that the interface works out for the
+ *                    node the form describes and saves besides the form's own
+ *                    (the words a Family Pedigree gives someone without a
+ *                    name), given the node's attributes as the form's answers
+ *                    leave them. Only the node's Label reads them.
  * @param describesOwnNode - Whether a node form's fields can show its own node
  *                    although that node is not of the stage's subject (a
  *                    Network Composer node entry's form).
@@ -414,7 +413,7 @@ export default function useProtocolForm({
   precedingVariables = NO_VARIABLES,
   lockedPrecedingVariables = NO_VARIABLES,
   newEntityAttributes,
-  labelNode,
+  completeForLabel,
   describesOwnNode,
 }: (
   | {
@@ -448,7 +447,7 @@ export default function useProtocolForm({
   newEntityAttributes?: Readonly<
     NonNullable<ValidationContext['currentEntityAttributes']>
   >;
-  labelNode?: LabelNode;
+  completeForLabel?: CompleteForLabel;
   describesOwnNode?: boolean;
 }) {
   const stageValidationContext = useStageSelector(getValidationContext);
@@ -871,7 +870,7 @@ export default function useProtocolForm({
         initialValues={formInitialValues}
         variables={formVariables}
         {...(newEntityAttributes !== undefined && { newEntityAttributes })}
-        {...(labelNode !== undefined && { labelNode })}
+        {...(completeForLabel !== undefined && { completeForLabel })}
         {...(settledDocument !== undefined && {
           document: settledDocument.reading,
         })}

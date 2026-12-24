@@ -3,12 +3,7 @@ import type { VariableValue } from '@codaco/shared-consts';
 import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { ContentFormat } from '../../localization/contentFormat';
-import {
-  formatPersonLabel,
-  formatRelativeTerm,
-  labelFamily,
-  type PersonLabel,
-} from './kinship';
+import { formatPersonLabel, labelFamily, type PersonLabel } from './kinship';
 import {
   partnersOf,
   primaryParentsOf,
@@ -19,8 +14,8 @@ import {
 import type { PedigreeWords } from './pedigreeWords';
 
 /**
- * How a label's number is written and labels are compared: in the language
- * of the wording the labels are made from, which is the protocol's.
+ * How a number among the words is written and how words are compared: in the
+ * language of the wording they are made from, which is the protocol's.
  */
 type LabelFormat = Pick<ContentFormat, 'locale' | 'formatNumber'>;
 
@@ -82,15 +77,15 @@ const NO_KIND_TERMS = {
 } as const;
 
 /**
- * The label of a parent, child or sibling being added whose kind is not yet
+ * The words for a parent, child or sibling being added whose kind is not yet
  * chosen: the word for the relation, naming no kind, as the participant's
  * own ("Parent"), or else as the relative of the person they are added to
- * ("Mother's parent").
+ * ("Mother's parent"), whom `anchorText` names: their name, or their words.
  */
 export function labelOfNoKind(
   relation: keyof typeof NO_KIND_TERMS,
   anchor: Person,
-  anchorLabel: string,
+  anchorText: string,
   words: PedigreeWords,
 ): string {
   const term = NO_KIND_TERMS[relation];
@@ -102,7 +97,7 @@ export function labelOfNoKind(
           anchors: [
             {
               ownerId: anchor.id,
-              owner: { type: 'name', name: anchorLabel },
+              owner: { type: 'name', name: anchorText },
               term,
             },
           ],
@@ -119,94 +114,65 @@ const SOFT_HYPHEN = /\u00AD/g;
 export const withoutSoftHyphens = (text: string) =>
   text.replace(SOFT_HYPHEN, '');
 
-/** Labels are compared as a participant would read them, without case in
+/** Words are compared as a participant would read them, without case in
  * the language they are written in rather than the device's. */
 const comparableIn = (locale: string) => (text: string) =>
   withoutSoftHyphens(text).trim().toLocaleLowerCase(locale);
 
 /**
- * How everyone in the family is shown on the canvas and named in the rest of
- * the stage: the participant as "You", a named person by their name, and
- * everyone else by the label `generateLabels` saves for them, keeping the
- * soft hyphens where a long kinship word may break inside a symbol. Without
- * those, each label is exactly the text saved when the participant leaves.
- * Someone holding a name the stage cannot read is shown by a label too,
- * though none is saved for them.
+ * The words that stand in for a name, by person id, for everyone whose name
+ * the stage cannot read: "You" (`words.you`) for the participant, and a kinship
+ * word for anyone else. They have soft hyphens where a long word may break
+ * inside a symbol. Someone who has a name that is locked, or that can never be
+ * read, is given words too, though none are saved for them (`wordsToSave`).
+ *
+ * Each kinship word is in the framing's words. The words are distinct from one
+ * another and from every typed name, compared without case or surrounding
+ * space. Where several people would share a word, or a word matches a typed
+ * name, each is told apart by one relative (as in "Aunt (partner of Tom)"):
+ * their partner, then a child, then a parent, then a sibling, the first that
+ * separates the whole group. Named relatives and the participant are tried
+ * before any relative known only by a kinship word, and a relative is used only
+ * when no one else in the group shares them. When no relative separates them,
+ * they are numbered in the order they were added ("Sister 1", "Sister 2").
  */
-export function labelEveryone(
+export function wordsForUnnamed(
   family: Family,
   framing: FramingId,
   format: LabelFormat,
-  words: PedigreeWords,
-): Map<string, string> {
-  const generated = buildLabels(family, framing, format, words);
-  return new Map(
-    family.people.map((person) => [
-      person.id,
-      person.isEgo
-        ? words.you
-        : (person.name ??
-          generated.get(person.id) ??
-          formatRelativeTerm('other', words)),
-    ]),
-  );
-}
-
-/**
- * The label to save as the name of the participant's own node, keyed by
- * their person id: "You" (`words.you`, without soft hyphens), as the canvas
- * shows them. Empty when their node already holds a name, from this stage
- * or elsewhere in the interview, which is kept as it is, and when it holds a
- * name the stage cannot read. A label saved here on an earlier visit is not a
- * name (`generatedLabels`), so it is saved again in the participant's
- * current language.
- */
-export function participantLabel(
-  family: Family,
   words: PedigreeWords,
 ): Map<string, string> {
   const participant = family.people.find((person) => person.isEgo);
-  return participant === undefined ||
-    participant.name !== undefined ||
-    participant.hasUnreadableName
-    ? new Map()
-    : new Map([[participant.id, withoutSoftHyphens(words.you)]]);
+  return new Map([
+    ...(participant !== undefined && participant.name === undefined
+      ? [[participant.id, words.you] as const]
+      : []),
+    ...buildLabels(family, framing, format, words),
+  ]);
 }
 
 /**
- * The label to save as the name of everyone else the participant has not
- * named, keyed by person id. The participant's own label is
- * `participantLabel`'s, and no one holding a name the stage cannot read is
- * given one.
- *
- * Each label starts from the person's kinship word, in the framing's words.
- * Labels are distinct from one another and from every typed name, compared
- * without case or surrounding space. Where several people would share a word,
- * or a word matches a typed name, each is told apart by one relative (as in
- * "Aunt (partner of Tom)"): their partner, then a child, then a parent, then
- * a sibling, the first that separates the whole group. Named relatives and
- * the participant are tried before any relative known only by a kinship
- * word, and a relative is used only when no one else in the group shares
- * them. When no relative separates them, they are numbered in the order they
- * were added ("Sister 1", "Sister 2"). The canvas shows the same labels.
+ * Of `unnamed` (`wordsForUnnamed`), the words that leaving the stage saves as
+ * names, without soft hyphens: none for someone who has a name that the stage
+ * cannot read, which is kept as it is. Words that were saved on an earlier
+ * visit are not a name (the stage's `generatedLabels` record), so they are
+ * saved again as they are now.
  */
-export function generateLabels(
+export function wordsToSave(
   family: Family,
-  framing: FramingId,
-  format: LabelFormat,
-  words: PedigreeWords,
+  unnamed: ReadonlyMap<string, string>,
 ): Map<string, string> {
   return new Map(
-    [...buildLabels(family, framing, format, words)]
+    [...unnamed]
       .filter(([id]) => family.byId.get(id)?.hasUnreadableName !== true)
-      .map(([id, label]) => [id, withoutSoftHyphens(label)]),
+      .map(([id, text]) => [id, withoutSoftHyphens(text)]),
   );
 }
 
 /**
- * Which of the labels to save each person already holds, and which must be
- * written. Someone already holds their label when their name attribute reads
- * as its very text: as stored, or as decrypted (`decryptedNames`, by person
+ * Which of the words to save (`wordsToSave`) each person already has as
+ * their name, and which must be written. Someone already has theirs when their
+ * name attribute reads as the very same text: as stored, or as decrypted (`decryptedNames`, by person
  * id) when it is encrypted. Their stored value is kept as it is, so that it
  * is not written, and encrypted, again.
  */
@@ -230,8 +196,8 @@ export function labelWrites(
   return { held, toWrite };
 }
 
-/** The generated labels, with the kinship words' soft hyphens, for everyone
- * without a name the stage can read. */
+/** The kinship words, with their soft hyphens, of every relative without a
+ * name the stage can read. */
 function buildLabels(
   family: Family,
   framing: FramingId,
@@ -284,8 +250,8 @@ function buildLabels(
   return labels;
 }
 
-/** Labels for the unnamed people, distinct from each other and from every
- * typed name, from their kinship labels and those labels' texts. */
+/** The words for the unnamed people, distinct from each other and from every
+ * typed name, from their kinship words and those words' texts. */
 function resolveLabels(
   family: Family,
   unnamed: readonly Person[],
@@ -466,38 +432,59 @@ function resolveLabels(
   return result;
 }
 
+/** What isolates a value in text of the other direction, which no one typed. */
+const ISOLATES = /[\u2066-\u2069]/g;
+
+/** A name as text shows it: without isolates, its spaces closed up. */
+const asShown = (text: string) =>
+  text.replace(ISOLATES, '').replace(/\s+/g, ' ').trim();
+
 /**
  * The words that name each person, by person id, for wherever only words
  * can tell people apart: what a screen reader reads out for their symbol,
  * and the panel titles, connect hints and confirmations that name them.
- * Each starts from their label (`labels`, as `labelEveryone` gives them).
+ * The participant is "You". Everyone else starts from `spoken`: their node
+ * type's Label, or where that is blank their name or the words that stand in
+ * for it (`usePedigreeLabels`).
  *
- * A name the participant typed is never altered or added to, even when two
- * relatives were given the same one: it is shown exactly as typed. Only
- * people without a typed name whose labels match (as a relative being
- * added, labelled by the relation chosen, can match someone else) are told
- * apart as generated labels are: by one relative of the same kind for each
+ * A name that is spoken exactly as the participant typed it is never altered
+ * or added to, even when two relatives were given the same one. Everyone else
+ * who shares their text with someone (two people whose Label shows only
+ * initials, or a relative being added, called by the relation chosen) is told
+ * apart as unnamed people are: by one relative of the same kind for each
  * (their partner, then a child, then a parent, then a sibling, named by
- * that relative's own label), the first kind that separates them all, or
- * else by number in the order they were added. A label no one else shares
+ * that relative's own text), the first kind that separates them all, or
+ * else by number in the order they were added. A text that no one else shares
  * is kept as it is. Nothing here is saved.
  */
 export function distinctNames(
   family: Family,
-  labels: ReadonlyMap<string, string>,
+  spoken: ReadonlyMap<string, string>,
   format: LabelFormat,
   words: PedigreeWords,
 ): Map<string, string> {
-  const comparable = comparableIn(format.locale);
+  const comparable = (text: string) =>
+    comparableIn(format.locale)(text.replace(ISOLATES, ''));
+  const labels = new Map(spoken);
+  for (const person of family.people) {
+    if (person.isEgo) labels.set(person.id, words.you);
+  }
   const result = new Map(labels);
   const used = new Set([...labels.values()].map(comparable));
+  // The texts that stay as they are, whoever else shares them.
+  const kept = new Set<string>();
   const groups = new Map<string, Person[]>();
   for (const person of family.people) {
     const label = labels.get(person.id);
-    if (label === undefined || person.isEgo || person.name !== undefined) {
+    if (label === undefined) continue;
+    const key = comparable(label);
+    if (
+      person.isEgo ||
+      (person.name !== undefined && asShown(label) === asShown(person.name))
+    ) {
+      kept.add(key);
       continue;
     }
-    const key = comparable(label);
     groups.set(key, [...(groups.get(key) ?? []), person]);
   }
 
@@ -517,7 +504,7 @@ export function distinctNames(
     for (const member of members) {
       // A relative tells this member apart only when no one else in the
       // group has them in the same way. Named relatives come first, then the
-      // participant, then relatives known by a label.
+      // participant, then relatives without a name.
       const rank = (id: string) => {
         const relative = family.byId.get(id);
         return relative?.name !== undefined ? 0 : relative?.isEgo ? 1 : 2;
@@ -563,8 +550,8 @@ export function distinctNames(
     return told;
   };
 
-  for (const members of groups.values()) {
-    if (members.length < 2) continue;
+  for (const [key, members] of groups) {
+    if (members.length < 2 && !kept.has(key)) continue;
     const told =
       QUALIFIERS.map((qualifier) => throughRelatives(members, qualifier)).find(
         (candidate) => candidate !== undefined,

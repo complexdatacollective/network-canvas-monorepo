@@ -111,7 +111,7 @@ const stageShowing = (prompt: string) =>
 function renderForm(
   options: Pick<
     Parameters<typeof useProtocolForm>[0],
-    'precedingVariables' | 'newEntityAttributes' | 'labelNode'
+    'precedingVariables' | 'newEntityAttributes' | 'completeForLabel'
   >,
   prompt: string,
   /** The node type's own Label, where the test gives it one. */
@@ -261,43 +261,47 @@ describe('useProtocolForm dynamic values', () => {
     expect(screen.queryByText('Node 1', { selector: 'bdi' })).toBeNull();
   });
 
-  it('names the node by the interface’s own label in place of its type’s Label, from every answer as it is given', () => {
-    const labelNode = vi.fn((attributes: Readonly<Record<string, unknown>>) => {
-      const kinds = attributes[KINDS];
-      return Array.isArray(kinds) && kinds.length > 0
-        ? `Their ${kinds.join(' and ')}`
-        : 'Their relative';
-    });
-    renderForm(
-      { precedingVariables: [NAME, KINDS], labelNode },
-      `How old is {${NAMES.label}}?`,
+  it('shows the answers the interface works out for the node in its Label alone, following every answer as it is given', () => {
+    const completeForLabel = vi.fn(
+      (attributes: Readonly<Record<string, unknown>>) => {
+        if (typeof attributes[NAME] === 'string') return attributes;
+        const kinds = attributes[KINDS];
+        return {
+          ...attributes,
+          [NAME]:
+            Array.isArray(kinds) && kinds.length > 0
+              ? `Their ${kinds.join(' and ')}`
+              : 'Their relative',
+        };
+      },
     );
-    const shownLabel = () =>
-      screen
-        .getByText(/^How old is/)
-        .closest('label')
-        ?.querySelector('[data-dynamic-value] bdi')?.textContent;
-    // Not the number its type's Label gives a node with no name.
-    expect(shownLabel()).toBe('Their relative');
-    expect(screen.queryByText('Node 1', { selector: 'bdi' })).toBeNull();
-
-    // Nor its name, which its type's Label would show.
-    fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
-      target: { value: 'Ada' },
-    });
-    expect(shownLabel()).toBe('Their relative');
-    // With which of the form's questions hold an answer, so that one typed
-    // to match a stored value can be told from it.
-    expect(labelNode).toHaveBeenLastCalledWith(
-      expect.objectContaining({ [NAME]: 'Ada' }),
-      expect.objectContaining({ [NAME]: true }),
+    renderForm(
+      { precedingVariables: [NAME, KINDS], completeForLabel },
+      `How old is {${NAMES.label}}{${NAMES.name}, select, missing { (unnamed)} other { (named)}}?`,
+    );
+    const question = () => screen.getByText(/^How old is/).closest('label');
+    // The Label finds the name filled in, not the number it gives a node with
+    // no name. The form's own text and logic find no name.
+    expect(question()).toHaveTextContent(
+      /^How old is Their relative \(unnamed\)/,
     );
 
     // A categorical answer reaches it as it is given, as the array it is
     // stored as.
     fireEvent.click(screen.getByRole('checkbox', { name: 'Aunt' }));
-    expect(shownLabel()).toBe('Their aunt');
-    expect(labelNode).toHaveBeenLastCalledWith(
+    expect(question()).toHaveTextContent(/^How old is Their aunt \(unnamed\)/);
+    expect(completeForLabel).toHaveBeenLastCalledWith(
+      expect.objectContaining({ [KINDS]: ['aunt'] }),
+      expect.objectContaining({ [KINDS]: true }),
+    );
+
+    // With which of the form's questions hold an answer, so that one typed
+    // to match a stored value can be told from it.
+    fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
+      target: { value: 'Ada' },
+    });
+    expect(question()).toHaveTextContent(/^How old is Ada \(named\)/);
+    expect(completeForLabel).toHaveBeenLastCalledWith(
       expect.objectContaining({ [NAME]: 'Ada', [KINDS]: ['aunt'] }),
       expect.objectContaining({ [NAME]: true, [KINDS]: true }),
     );
@@ -573,7 +577,7 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
    */
   function renderHidingForm({
     ownLabel,
-    labelNode,
+    completeForLabel,
     storedName,
     showsName,
     stageLogic,
@@ -583,7 +587,9 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
       NodeDefinition,
       'label' | 'dynamicAttributes' | 'conditions'
     >;
-    labelNode?: Parameters<typeof useProtocolForm>[0]['labelNode'];
+    completeForLabel?: Parameters<
+      typeof useProtocolForm
+    >[0]['completeForLabel'];
     /** Edits a stored node with this name, in place of adding one. */
     storedName?: string;
     /** The logic that shows the name's question, in place of "Aunt". */
@@ -683,7 +689,7 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
       const { formContent } = useProtocolForm({
         form,
         precedingVariables: [KINDS],
-        ...(labelNode !== undefined && { labelNode }),
+        ...(completeForLabel !== undefined && { completeForLabel }),
         ...(storedName !== undefined && { currentEntityId: 'stored' }),
       });
       return (
@@ -776,21 +782,26 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
     nameThenHide('someone named', 'someone unnamed');
   });
 
-  it('gives the interface’s own label the answers as the form shows them, with a hidden question’s answer as none', () => {
-    const labelNode = vi.fn(
+  /** As a Family Pedigree does: an unanswered name is the stored one. */
+  const fillInName = () =>
+    vi.fn(
       (
         attributes: Readonly<Record<string, unknown>>,
         answered: Readonly<Record<string, boolean>>,
       ) => {
-        const name = attributes[NAME];
-        // Answered, so a name that is stored is not shown in its place.
-        if (!answered[NAME]) return 'Stored name';
-        return typeof name === 'string' ? name : 'Their relative';
+        if (typeof attributes[NAME] === 'string') return attributes;
+        return {
+          ...attributes,
+          [NAME]: answered[NAME] ? 'Their relative' : 'Stored name',
+        };
       },
     );
-    renderHidingForm({ labelNode });
+
+  it('gives what the interface fills in the answers as the form shows them, with a hidden question’s answer as none', () => {
+    const completeForLabel = fillInName();
+    renderHidingForm({ completeForLabel });
     nameThenHide('Ada', 'Their relative');
-    expect(labelNode).toHaveBeenLastCalledWith(
+    expect(completeForLabel).toHaveBeenLastCalledWith(
       expect.not.objectContaining({ [NAME]: expect.anything() }),
       expect.objectContaining({ [NAME]: true }),
     );
@@ -811,18 +822,7 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
   });
 
   it('labels a stored node without its stored answer to a question that logic hides', () => {
-    const labelNode = vi.fn(
-      (
-        attributes: Readonly<Record<string, unknown>>,
-        answered: Readonly<Record<string, boolean>>,
-      ) => {
-        // As a Family Pedigree does: an unanswered name is the stored one.
-        if (!answered[NAME]) return 'Stored name';
-        const name = attributes[NAME];
-        return typeof name === 'string' ? name : 'Their relative';
-      },
-    );
-    renderHidingForm({ labelNode, storedName: 'Ada' });
+    renderHidingForm({ completeForLabel: fillInName(), storedName: 'Ada' });
     expect(screen.queryByRole('textbox', { name: 'Their name' })).toBeNull();
     expect(question()).toHaveTextContent('How old is Their relative?');
   });
@@ -868,14 +868,11 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
       expect(question()).toHaveTextContent('How old is AdaAda?');
     });
 
-    it('shows that question for a node being added that the interface labels itself', () => {
+    it('shows that question for a node being added whose name the interface fills in', () => {
       renderHidingForm({
         stageLogic,
         showsName,
-        labelNode: (attributes) => {
-          const name = attributes[NAME];
-          return typeof name === 'string' ? name : 'Their relative';
-        },
+        completeForLabel: fillInName(),
       });
       fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
         target: { value: 'Ada' },

@@ -428,7 +428,7 @@ describe('labelFamily', () => {
     expect(labels.cousinsSon).toBe('Cousin’s son');
   });
 
-  test('unnamed people may share a kinship word, which generateLabels tells apart', () => {
+  test('unnamed people may share a kinship word, which wordsForUnnamed tells apart', () => {
     const labels = labelsOf(
       [person('ego', { isEgo: true }), person('a'), person('b'), woman('c')],
       [
