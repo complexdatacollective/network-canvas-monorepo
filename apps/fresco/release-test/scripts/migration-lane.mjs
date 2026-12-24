@@ -134,8 +134,8 @@ const PEDIGREE = 'family';
 /**
  * The protocols the researcher imports after the upgrade, by the schema each
  * is made for (make-fixtures.mjs builds them): a relabelled copy of this
- * lane's schema 8 fixture, and one of the schema 7 sample protocol. Fresco
- * names a protocol after its file.
+ * lane's schema 8 fixture, and one of the schema 7 sample protocol. Each
+ * has the same name as its file.
  */
 const IMPORTS = {
   schema8: 'release-test-kept-schema-8',

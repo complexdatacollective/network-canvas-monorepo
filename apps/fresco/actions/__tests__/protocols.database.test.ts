@@ -7,7 +7,11 @@ import {
   CurrentProtocolSchema,
   hashProtocol,
 } from '@codaco/protocol-validation';
-import { cleanupUploadedFiles, insertProtocol } from '~/actions/protocols';
+import {
+  cleanupUploadedFiles,
+  deleteProtocols,
+  insertProtocol,
+} from '~/actions/protocols';
 import { prisma } from '~/lib/db';
 import { lockProtocolHash } from '~/lib/protocol/lineageLock';
 import {
@@ -73,6 +77,7 @@ const image = {
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  await prisma.protocolDraft.deleteMany();
   await prisma.protocol.deleteMany();
   await prisma.asset.deleteMany();
   await prisma.unreferencedFile.deleteMany();
@@ -138,6 +143,160 @@ describe('importing a protocol', () => {
     expect(await second).toMatchObject({ success: false });
     expect(await prisma.protocol.findMany()).toMatchObject([{ name: 'First' }]);
     expect(await prisma.unreferencedFile.count()).toBe(1);
+  });
+});
+
+describe('the names that an import stores', () => {
+  const imageEntry = {
+    id: 'image',
+    type: 'image' as const,
+    name: 'Family photo',
+    source: 'image.png',
+  };
+
+  it("are the protocol's own, and those of its resources without a key's value", async () => {
+    await recordUpload(['a.netcanvas', 'image.png']);
+
+    expect(
+      await insertProtocol({
+        protocol: {
+          ...protocol,
+          assetManifest: {
+            image: imageEntry,
+            token: {
+              id: 'token',
+              type: 'apikey',
+              name: 'Map key',
+              value: 'example-value',
+            },
+          },
+        },
+        protocolName: 'renamed-file.netcanvas',
+        newAssets: [image],
+        existingAssetIds: [],
+        originalFile: { key: 'a.netcanvas', url: '/api/assets/a.netcanvas' },
+      }),
+    ).toMatchObject({ success: true });
+
+    const row = await prisma.protocol.findFirstOrThrow();
+    expect(row).toMatchObject({ name: 'Fixture', ownName: 'Fixture' });
+    expect(row.assetManifest).toEqual({
+      image: imageEntry,
+      token: { id: 'token', type: 'apikey', name: 'Map key' },
+    });
+  });
+
+  it('are complete for a protocol without resources', async () => {
+    await recordUpload(['a.netcanvas']);
+    await importWith('a.netcanvas');
+    expect(await prisma.protocol.findFirstOrThrow()).toMatchObject({
+      ownName: 'Fixture',
+      assetManifest: {},
+    });
+  });
+});
+
+describe('deleting protocols', () => {
+  const storeAsset = (key: string, type = 'image') =>
+    prisma.asset.create({
+      data: { key, assetId: key, name: key, type, url: '', size: 1 },
+    });
+  const storeProtocol = (hash: string, assets: string[]) =>
+    prisma.protocol.create({
+      data: {
+        hash,
+        name: hash,
+        schemaVersion: 9,
+        lastModified: new Date(),
+        stages: [],
+        codebook: {},
+        originalFileKey: `${hash}.netcanvas`,
+        assets: { connect: assets.map((key) => ({ key })) },
+      },
+    });
+  const releasedKeys = async () =>
+    (await prisma.unreferencedFile.findMany({ orderBy: { key: 'asc' } })).map(
+      ({ key }) => key,
+    );
+
+  it('releases the files that nothing else uses, and then sweeps', async () => {
+    await storeAsset('own');
+    await storeAsset('shared');
+    await storeAsset('drafted');
+    await storeAsset('token', 'apikey');
+    await storeProtocol('deleted', ['own', 'shared', 'drafted', 'token']);
+    await storeProtocol('kept', ['shared']);
+    await prisma.protocolDraft.create({
+      data: { lineageId: 'l', assets: { connect: { key: 'drafted' } } },
+    });
+
+    expect(await deleteProtocols(['deleted'])).toEqual({
+      error: null,
+      deletedProtocols: { count: 1 },
+    });
+
+    expect(await prisma.protocol.findMany()).toMatchObject([{ hash: 'kept' }]);
+    const assets = await prisma.asset.findMany({ orderBy: { key: 'asc' } });
+    expect(assets.map(({ key }) => key)).toEqual(['drafted', 'shared']);
+    expect(await releasedKeys()).toEqual(['deleted.netcanvas', 'own']);
+    expect(sweepAfterResponse).toHaveBeenCalledOnce();
+  });
+
+  it('changes nothing when the protocol cannot be deleted', async () => {
+    await storeAsset('own');
+    const root = await storeProtocol('first', ['own']);
+    await prisma.protocol.create({
+      data: {
+        hash: 'second',
+        name: 'second',
+        schemaVersion: 9,
+        lastModified: new Date(),
+        stages: [],
+        codebook: {},
+        lineageId: root.id,
+        versionNumber: 2,
+      },
+    });
+
+    // A later version refers to the first one.
+    expect(await deleteProtocols(['first'])).toMatchObject({
+      error: expect.any(String),
+      deletedProtocols: null,
+    });
+
+    expect(await prisma.protocol.count()).toBe(2);
+    expect(await prisma.asset.count()).toBe(1);
+    expect(await releasedKeys()).toEqual([]);
+    expect(sweepAfterResponse).not.toHaveBeenCalled();
+  });
+
+  it('keeps a file that an import takes into use at the same time', async () => {
+    await storeAsset('own');
+    await storeProtocol('deleted', ['own']);
+    let deletion: ReturnType<typeof deleteProtocols> | undefined;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.protocol.create({
+        data: {
+          hash: 'imported',
+          name: 'imported',
+          schemaVersion: 9,
+          lastModified: new Date(),
+          stages: [],
+          codebook: {},
+          assets: { connect: { key: 'own' } },
+        },
+      });
+      deletion = deleteProtocols(['deleted']);
+      // Long enough for a deletion that does not wait to finish.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+
+    expect(await deletion).toMatchObject({ error: null });
+    expect(
+      await prisma.protocol.findFirstOrThrow({ include: { assets: true } }),
+    ).toMatchObject({ hash: 'imported', assets: [{ key: 'own' }] });
+    expect(await releasedKeys()).toEqual(['deleted.netcanvas']);
   });
 });
 

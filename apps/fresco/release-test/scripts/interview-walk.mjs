@@ -175,8 +175,8 @@ export async function startInterview(page, baseUrl, protocolId, identifier) {
 /**
  * Imports a protocol file from the dashboard and returns the id it was stored
  * under, waited for in the database rather than by the toast — the toast is
- * also how a FAILED import reports itself. Fresco names a protocol after its
- * file, which is what `fileStem` matches.
+ * also how a FAILED import reports itself. The protocol has the same name as its
+ * file (make-fixtures.mjs), and `fileStem` matches both.
  */
 export async function importProtocol(
   page,

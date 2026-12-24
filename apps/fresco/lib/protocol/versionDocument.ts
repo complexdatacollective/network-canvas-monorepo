@@ -9,6 +9,10 @@ import {
 } from '@codaco/protocol-validation';
 import { prisma } from '~/lib/db';
 import { type Asset, Prisma } from '~/lib/db/generated/client';
+import {
+  type StoredManifest,
+  StoredManifestSchema,
+} from '~/lib/protocol/storedManifest';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
@@ -23,27 +27,6 @@ type VersionDocument =
       namesRecovered: boolean;
     }
   | { status: 'unreadable'; reason: string };
-
-// `z.object` drops every field that is not listed, which removes the value of
-// an API key.
-const StoredManifestSchema = z.record(
-  z.string(),
-  z.discriminatedUnion('type', [
-    z.object({
-      id: z.optional(z.string()),
-      name: z.string(),
-      type: z.literal('apikey'),
-    }),
-    z.object({
-      id: z.optional(z.string()),
-      name: z.string(),
-      type: z.enum(['image', 'video', 'audio', 'network', 'geojson']),
-      source: z.string(),
-    }),
-  ]),
-);
-
-type StoredManifest = z.infer<typeof StoredManifestSchema>;
 
 const OriginalProtocolSchema = z.object({
   name: z.optional(z.string()),
@@ -104,7 +87,7 @@ export async function readVersionDocument(
   if (!row)
     return { status: 'unreadable', reason: 'The version does not exist' };
 
-  // Imports store the name of the file as the name of the protocol.
+  // `name` is the name of the imported file in a row without its own name.
   let name = row.ownName ?? row.name.replace(/\.netcanvas$/i, '');
   let manifest: StoredManifest | null = null;
 

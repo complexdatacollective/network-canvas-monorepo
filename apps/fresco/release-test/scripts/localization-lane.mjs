@@ -307,7 +307,7 @@ try {
         // only a protocol written in Spanish as well as English can show
         // whether the browser's Spanish chose the interview's language. The
         // release-test protocol is English only and always runs in English.
-        `select id from "Protocol" where name = 'fresco-release-test-v9.netcanvas' order by "importedAt" desc limit 1;`,
+        `select id from "Protocol" where name in ('fresco-release-test-v9', 'fresco-release-test-v9.netcanvas') order by "importedAt" desc limit 1;`,
       );
       if (!protocolId)
         return {
