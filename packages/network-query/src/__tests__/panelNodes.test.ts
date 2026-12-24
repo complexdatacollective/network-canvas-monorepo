@@ -107,6 +107,15 @@ describe('networkPanelNodes', () => {
 
     expect(listed({ nodes, edges }, 'p1', withFriend)).toEqual(['b', 'c']);
     expect(listed({ nodes, edges: [] }, 'p1', withFriend)).toEqual([]);
+    // Only the edges that the panel is given, not every edge of the interview.
+    expect(
+      networkPanelNodes(
+        { nodes, edges: [] },
+        'p1',
+        withFriend,
+        readsOf({ nodes, edges, ego: noAnswers }),
+      ),
+    ).toEqual([]);
   });
 
   it('reads the participant', () => {

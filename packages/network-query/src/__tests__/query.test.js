@@ -254,6 +254,20 @@ describe('query', () => {
         expect(failingQuery(readsOf(network))).toEqual(true);
       });
 
+      it('an edge does not NOT_EXIST when only some nodes have none', () => {
+        const query = getQuery({
+          rules: [
+            generateRuleConfig('edge', {
+              type: 'friend',
+              operator: 'NOT_EXISTS',
+            }),
+          ],
+        });
+
+        // Phone Box has no friend, but others do.
+        expect(query(readsOf(network))).toEqual(false);
+      });
+
       it('AND edge rules mean a SINGLE NODE must match BOTH edge rules (example pass)', () => {
         const andQuery = getQuery({
           join: 'AND',
@@ -302,6 +316,23 @@ describe('query', () => {
         });
 
         expect(successfulQuery(readsOf(network))).toEqual(false);
+      });
+
+      it('a node rule and an edge rule joined by AND may be matched by different nodes', () => {
+        const query = getQuery({
+          join: 'AND',
+          rules: [
+            generateRuleConfig('node', {
+              type: 'person',
+              attribute: 'name',
+              operator: 'EXACTLY',
+              value: 'Phone Box',
+            }),
+            trueEdgeRule,
+          ],
+        });
+
+        expect(query(readsOf(network))).toEqual(true);
       });
 
       it('when ego and alter/edge rules are joined by OR, they are combined with their own group before those results are then combined again (example pass)', () => {

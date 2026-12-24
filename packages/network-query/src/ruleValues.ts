@@ -93,7 +93,6 @@ const sourcesOfSubject = (
     },
     entityIds: ofEntity((known) => known[entityPrimaryKeyProperty]),
     types: ofEntity((known) => known.type),
-    nodeType: subject.entity === 'node' ? subject.node.type : undefined,
     variablesFor,
     readAttribute: (role, variableId): AttributeReading => {
       const stored = inRole(role);

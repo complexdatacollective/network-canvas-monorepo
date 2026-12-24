@@ -5176,6 +5176,10 @@ describe('SyntheticInterview dynamic attributes', () => {
 
   it('keeps them on a node type that has its own Label', () => {
     const { synth, person, ofNode } = build();
+    const read = synth.addFunction(
+      { entity: 'node', type: person.id },
+      { function: 'today' },
+    );
     person.setLabel({
       text: 'Someone',
       conditions: {
@@ -5204,6 +5208,22 @@ describe('SyntheticInterview dynamic attributes', () => {
     expect(type).toHaveProperty('conditions');
     const { conditions } = type as { conditions: Record<string, unknown> };
     expect(Object.keys(conditions)).toHaveLength(2);
+    expect(type).toHaveProperty('functions', {
+      [read.id]: { function: 'today' },
+      '6b7c8d9e-0f1a-4b2c-9d4e-5f6a7b8c9d0e': {
+        function: 'nodeNumber',
+        about: 'node',
+      },
+    });
+  });
+
+  it('writes those of a participant who has no attributes', () => {
+    const synth = new SyntheticInterview();
+    const { id } = synth.addFunction({ entity: 'ego' }, { function: 'today' });
+    expect(synth.getProtocol().codebook.ego).toEqual({
+      variables: {},
+      functions: { [id]: { function: 'today' } },
+    });
   });
 
   it('gives the same ids for the same calls, and leaves out an interview without any', () => {
@@ -5220,6 +5240,12 @@ describe('SyntheticInterview dynamic attributes', () => {
         { function: 'today' },
       ),
     ).toThrow('Node type "missing" not found');
+    expect(() =>
+      new SyntheticInterview().addFunction(
+        { entity: 'edge', type: 'missing' },
+        { function: 'today' },
+      ),
+    ).toThrow('Edge type "missing" not found');
   });
 });
 

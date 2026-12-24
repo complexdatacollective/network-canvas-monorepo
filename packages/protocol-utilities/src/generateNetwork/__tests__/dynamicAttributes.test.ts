@@ -23,6 +23,7 @@ const LANGUAGES = ['en', 'es'] as const;
 const PEOPLE_ADDED = 6;
 
 const PERSON = 'person';
+const KNOWS = 'knows';
 
 const NAME = testId('name');
 const CLOSE = testId('close');
@@ -96,7 +97,7 @@ const codebook = {
       },
     },
   },
-  edge: {},
+  edge: { [KNOWS]: { name: 'knows', color: 'edge-color-seq-1' } },
   interview: {
     functions: { [COUNT]: { function: 'numberOfNodes', nodeType: PERSON } },
     dynamicAttributes: {
@@ -169,7 +170,11 @@ const run = (
   {
     formLanguage = 'en',
     ...config
-  }: { formLanguage?: string; today?: string } = {},
+  }: {
+    formLanguage?: string;
+    today?: string;
+    censusEdgeProbability?: { min: number; max: number };
+  } = {},
 ) =>
   generateNetwork({
     codebook,
@@ -334,6 +339,74 @@ describe('generateNetwork with rules about dynamic attributes', () => {
     expect(nodes.map((node) => answers(node)[HOW_OFTEN] !== undefined)).toEqual(
       [false, false, false, true, true, true],
     );
+  });
+});
+
+describe('generateNetwork with rules about edges', () => {
+  const census = stageWith('census', {
+    type: 'DyadCensus',
+    prompts: [
+      {
+        id: testId('census-prompt'),
+        text: inBothLanguages('Do they know each other?'),
+        createEdge: KNOWS,
+        nodeTypes: [PERSON],
+      },
+    ],
+  });
+  const knowsSomeone = rule('edge', { type: KNOWS, operator: 'EXISTS' });
+
+  it('reads them in skip logic, as the network is at the stage', () => {
+    const age = egoForm('age', [AGE], {
+      skipLogic: { action: 'SHOW', filter: knowsSomeone },
+    });
+    const ageAfter = (stages: Stage[]) =>
+      run([...stages, age], 1, { censusEdgeProbability: { min: 1, max: 1 } })
+        .ego[entityAttributesProperty][AGE];
+    expect(ageAfter([nameGenerator()])).toBeUndefined();
+    expect(ageAfter([nameGenerator(), census])).toBeTypeOf('number');
+  });
+
+  it('reads the edges of each person in the logic of a form', () => {
+    const condition = testId('condition/knows-someone');
+    const whenKnowsSomeone: ContentNodes = [
+      {
+        kind: 'logic',
+        logic: {
+          kind: 'conditions',
+          versions: [
+            {
+              conditionId: condition,
+              when: 'met',
+              content: [field(HOW_OFTEN)],
+            },
+          ],
+          otherwise: [],
+        },
+      },
+    ];
+    const outcomes = SEEDS.flatMap((seed) => {
+      const { nodes, edges } = run(
+        [
+          nameGenerator(),
+          census,
+          alterForm({
+            form: form([HOW_OFTEN], whenKnowsSomeone),
+            conditions: { [condition]: { about: 'node', ...knowsSomeone } },
+          }),
+        ],
+        seed,
+        { censusEdgeProbability: { min: 0.2, max: 0.2 } },
+      );
+      return nodes.map((node) => {
+        const matches = edges.some(
+          ({ from, to }) => from === node._uid || to === node._uid,
+        );
+        expect(answers(node)[HOW_OFTEN] !== undefined).toBe(matches);
+        return matches;
+      });
+    });
+    expect(new Set(outcomes)).toEqual(new Set([true, false]));
   });
 });
 
