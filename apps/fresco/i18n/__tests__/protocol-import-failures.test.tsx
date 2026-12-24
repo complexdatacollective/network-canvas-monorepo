@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
+
 import { Toast } from '@base-ui/react/toast';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import JSZip from 'jszip';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { Toaster } from '@codaco/fresco-ui/Toast';
@@ -18,25 +20,15 @@ import {
 } from '~/lib/posthog-client';
 import { frescoCatalogSource } from '~/src/locales/catalogs';
 
-const {
-  getProtocolByHash,
-  getNewAssetIds,
-  insertProtocol,
-  uploadAssets,
-  cleanupUploadedFiles,
-} = vi.hoisted(() => ({
-  getProtocolByHash: vi.fn(),
-  getNewAssetIds: vi.fn(),
-  insertProtocol: vi.fn(),
-  uploadAssets: vi.fn(),
-  cleanupUploadedFiles: vi.fn(),
-}));
-vi.mock('~/actions/protocols', () => ({
-  getProtocolByHash,
-  getNewAssetIds,
-  insertProtocol,
-  cleanupUploadedFiles,
-}));
+const { inspectImport, importProtocol, uploadAssets, cleanupUploadedFiles } =
+  vi.hoisted(() => ({
+    inspectImport: vi.fn(),
+    importProtocol: vi.fn(),
+    uploadAssets: vi.fn(),
+    cleanupUploadedFiles: vi.fn(),
+  }));
+vi.mock('~/actions/importProtocol', () => ({ inspectImport, importProtocol }));
+vi.mock('~/actions/protocols', () => ({ cleanupUploadedFiles }));
 vi.mock('~/hooks/useUploadAssets', () => ({
   useUploadAssets: () => ({ uploadAssets }),
 }));
@@ -66,17 +58,23 @@ const view = (locale: string, file: File | File[]) => (
   </AppI18nProvider>
 );
 
-async function archiveFile(contents: string, fileName = 'fixture.netcanvas') {
+async function archiveFile(
+  contents: string,
+  fileName = 'fixture.netcanvas',
+  files: Record<string, string> = {},
+) {
   const zip = new JSZip();
   zip.file('protocol.json', contents);
+  for (const [name, fileContents] of Object.entries(files)) {
+    zip.file(`assets/${name}`, fileContents);
+  }
   return new File([await zip.generateAsync({ type: 'arraybuffer' })], fileName);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  getProtocolByHash.mockResolvedValue(null);
-  getNewAssetIds.mockResolvedValue([]);
-  insertProtocol.mockResolvedValue({ error: null });
+  inspectImport.mockResolvedValue({ status: 'new', filesToUpload: [] });
+  importProtocol.mockResolvedValue({ status: 'imported' });
   uploadAssets.mockResolvedValue([
     {
       name: 'fixture.netcanvas',
@@ -110,10 +108,10 @@ describe('truthful protocol import failure messages', () => {
       );
       const failing =
         operation === 'lookup'
-          ? getProtocolByHash
+          ? inspectImport
           : operation === 'upload'
             ? uploadAssets
-            : insertProtocol;
+            : importProtocol;
       failing.mockRejectedValueOnce(new Error('Network request failed'));
       const { rerender } = render(view('en', file));
       fireEvent.click(screen.getByRole('button', { name: 'Start import' }));
@@ -161,7 +159,7 @@ describe('truthful protocol import failure messages', () => {
       render(view('en', await fileFactory()));
       fireEvent.click(screen.getByRole('button', { name: 'Start import' }));
       expect(await screen.findByText(message)).toBeVisible();
-      expect(getProtocolByHash).not.toHaveBeenCalled();
+      expect(inspectImport).not.toHaveBeenCalled();
       expect(uploadAssets).not.toHaveBeenCalled();
     },
   );
@@ -215,8 +213,8 @@ describe('truthful protocol import failure messages', () => {
     render(view('en', await schema8Protocol()));
     fireEvent.click(screen.getByRole('button', { name: 'Start import' }));
 
-    await waitFor(() => expect(insertProtocol).toHaveBeenCalledTimes(1));
-    const [{ protocol }] = insertProtocol.mock.calls[0] as [
+    await waitFor(() => expect(importProtocol).toHaveBeenCalledTimes(1));
+    const [{ protocol }] = importProtocol.mock.calls[0] as [
       { protocol: { schemaVersion: number; stages: { id: string }[] } },
     ];
     expect(protocol.schemaVersion).toBe(8);
@@ -230,8 +228,8 @@ describe('truthful protocol import failure messages', () => {
     render(view('en', file));
     fireEvent.click(screen.getByRole('button', { name: 'Start import' }));
 
-    await waitFor(() => expect(insertProtocol).toHaveBeenCalledTimes(1));
-    const [{ protocol }] = insertProtocol.mock.calls[0] as [
+    await waitFor(() => expect(importProtocol).toHaveBeenCalledTimes(1));
+    const [{ protocol }] = importProtocol.mock.calls[0] as [
       { protocol: { schemaVersion: number; name: string } },
     ];
     expect(protocol.schemaVersion).toBe(8);
@@ -258,8 +256,8 @@ describe('truthful protocol import failure messages', () => {
         'Protocol version not supported. Fresco supports versions 7, 8, and 9.',
       ),
     ).toBeVisible();
-    expect(getProtocolByHash).not.toHaveBeenCalled();
-    expect(insertProtocol).not.toHaveBeenCalled();
+    expect(inspectImport).not.toHaveBeenCalled();
+    expect(importProtocol).not.toHaveBeenCalled();
   });
 
   it('imports a protocol at the current schema as it is', async () => {
@@ -284,10 +282,164 @@ describe('truthful protocol import failure messages', () => {
     render(view('en', file));
     fireEvent.click(screen.getByRole('button', { name: 'Start import' }));
 
-    await waitFor(() => expect(insertProtocol).toHaveBeenCalledTimes(1));
-    const [{ protocol }] = insertProtocol.mock.calls[0] as [
+    await waitFor(() => expect(importProtocol).toHaveBeenCalledTimes(1));
+    const [{ protocol }] = importProtocol.mock.calls[0] as [
       { protocol: { schemaVersion: number } },
     ];
     expect(protocol.schemaVersion).toBe(9);
+  });
+});
+
+describe('importing a protocol with files', () => {
+  const image = (id: string) => ({
+    id,
+    type: 'image',
+    name: id,
+    source: `${id}.png`,
+  });
+  const fileWithImages = () =>
+    archiveFile(
+      JSON.stringify(
+        withInterfaceText({
+          schemaVersion: 9,
+          name: 'Fixture',
+          lastModified: '2026-09-05T00:00:00.000Z',
+          stages: [
+            createDefaultFinishSessionStage({
+              id: createProtocolObjectId(),
+              localization: { defaultLocale: 'en', locales: ['en'] },
+            }),
+          ],
+          codebook: { node: {}, edge: {}, ego: {} },
+          localization: { defaultLocale: 'en', locales: ['en'] },
+          assetManifest: {
+            fresh: image('fresh'),
+            stored: image('stored'),
+            token: { id: 'token', type: 'apikey', name: 'Key', value: 'value' },
+          },
+        }),
+      ),
+      'fixture.netcanvas',
+      { 'fresh.png': 'fresh', 'stored.png': 'stored' },
+    );
+  const sha256 = (contents: string) =>
+    createHash('sha256').update(contents).digest('hex');
+  const start = async () => {
+    render(view('en', await fileWithImages()));
+    fireEvent.click(screen.getByRole('button', { name: 'Start import' }));
+  };
+  const uploadedNames: string[][] = [];
+  const EXISTS =
+    'Protocol already exists. Delete the existing protocol first before importing again.';
+
+  beforeEach(() => {
+    vi.stubGlobal('isSecureContext', true);
+    uploadedNames.length = 0;
+    uploadAssets.mockImplementation((files: File[]) => {
+      uploadedNames.push(files.map(({ name }) => name));
+      return Promise.resolve(
+        files.map(({ name }) => ({ name, key: `key of ${name}`, size: 5 })),
+      );
+    });
+    cleanupUploadedFiles.mockResolvedValue({ error: null });
+    inspectImport.mockResolvedValue({
+      status: 'resembles',
+      candidates: [],
+      canBeSeparate: true,
+      filesToUpload: ['fresh'],
+    });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('uploads only the files that Fresco does not have', async () => {
+    await start();
+    expect(
+      await screen.findByText('Protocol imported successfully'),
+    ).toBeVisible();
+
+    const protocol = expect.objectContaining({ name: 'Fixture' });
+    expect(inspectImport).toHaveBeenCalledExactlyOnceWith({
+      protocol,
+      files: [
+        { assetId: 'fresh', sha256: sha256('fresh') },
+        { assetId: 'stored', sha256: sha256('stored') },
+      ],
+    });
+    expect(uploadedNames).toEqual([['fixture.netcanvas'], ['fresh.png']]);
+    expect(importProtocol).toHaveBeenCalledExactlyOnceWith({
+      protocol,
+      files: [
+        {
+          source: 'uploaded',
+          assetId: 'fresh',
+          key: 'key of fresh.png',
+          size: 5,
+        },
+        { source: 'stored', assetId: 'stored', sha256: sha256('stored') },
+      ],
+      target: {
+        kind: 'separate',
+        originalFileKey: 'key of fixture.netcanvas',
+      },
+    });
+    expect(cleanupUploadedFiles).not.toHaveBeenCalled();
+  });
+
+  it('says nothing about the contents where the browser cannot hash', async () => {
+    vi.stubGlobal('isSecureContext', false);
+    inspectImport.mockResolvedValue({
+      status: 'new',
+      filesToUpload: ['fresh', 'stored'],
+    });
+    await start();
+    expect(
+      await screen.findByText('Protocol imported successfully'),
+    ).toBeVisible();
+    expect(inspectImport).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        files: [
+          { assetId: 'fresh', sha256: null },
+          { assetId: 'stored', sha256: null },
+        ],
+      }),
+    );
+  });
+
+  it.each([
+    { status: 'alreadyHere' },
+    { status: 'resembles', canBeSeparate: false },
+  ])('uploads nothing for a protocol that is here: %o', async (inspection) => {
+    inspectImport.mockResolvedValue(inspection);
+    await start();
+    expect(await screen.findByText(EXISTS)).toBeVisible();
+    expect(uploadAssets).not.toHaveBeenCalled();
+    expect(importProtocol).not.toHaveBeenCalled();
+  });
+
+  it.each(['alreadyHere', 'hashTaken'])(
+    'deletes its uploads when somebody else was faster: %s',
+    async (status) => {
+      importProtocol.mockResolvedValue({ status });
+      await start();
+      expect(await screen.findByText(EXISTS)).toBeVisible();
+      expect(cleanupUploadedFiles).toHaveBeenCalledExactlyOnceWith([
+        'key of fixture.netcanvas',
+        'key of fresh.png',
+      ]);
+      expect(captureClientException).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not say that a protocol was imported when it was not', async () => {
+    importProtocol.mockResolvedValue({ status: 'filesGone' });
+    await start();
+    expect(
+      await screen.findByText(
+        'The protocol could not be imported. Check your connection and storage configuration, then try again.',
+      ),
+    ).toBeVisible();
+    expect(cleanupUploadedFiles).toHaveBeenCalledOnce();
+    expect(captureClientException).toHaveBeenCalledOnce();
   });
 });

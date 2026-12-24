@@ -18,16 +18,13 @@ import {
   type WriteRequest,
   writeOnce,
 } from '~/lib/protocol-draft/draftStore';
-import { sectionsOf } from '~/lib/protocol-draft/openDraft';
+import { isSameAsVersion } from '~/lib/protocol-draft/isSameAsVersion';
+import type { MissingFile } from '~/lib/protocol-import/resolveResources';
 import { ensureAssetHashes } from '~/lib/protocol/assetHash';
 import { insertVersion } from '~/lib/protocol/insertVersion';
 import { lineageWhere, versionNumberOf } from '~/lib/protocol/lineage';
 import { fillInRoot } from '~/lib/protocol/lineageLock';
 import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
-import {
-  type ProtocolWithAssets,
-  sameProtocol,
-} from '~/lib/protocol/sameProtocol';
 import { type ShapeChange, shapeChanges } from '~/lib/protocol/shapeChanges';
 import { StoredManifestSchema } from '~/lib/protocol/storedManifest';
 import {
@@ -35,9 +32,6 @@ import {
   withKeyValues,
 } from '~/lib/protocol/versionDocument';
 import { hasFile } from '~/lib/storage/storedFile';
-
-/** A resource whose file, or whose API key, is not there. */
-type MissingFile = Readonly<{ assetId: string; name: string; type: string }>;
 
 export type PublishReview = Readonly<{
   /** What `publishDraft` is given, so that nothing else is published. */
@@ -72,29 +66,6 @@ type Prepared = Readonly<{
   issues: readonly ProtocolValidationIssue[];
   missingFiles: readonly MissingFile[];
 }>;
-
-const asInDraft = ({ document, assets }: ProtocolWithAssets) =>
-  document.schemaVersion === 9
-    ? {
-        document: assembledCurrentProtocol(
-          Object.fromEntries(sectionsOf(document)),
-        ),
-        assets,
-      }
-    : null;
-
-/** Whether the draft is the same as the version, in everything it contains. */
-async function isSameAsVersion(
-  draft: ProtocolWithAssets,
-  versionId: string,
-): Promise<boolean> {
-  const version = await readVersionDocument(versionId);
-  if (version.status !== 'ok') return false;
-  const [before, after] = [asInDraft(version), asInDraft(draft)];
-  if (!before || !after) return false;
-  const assets = await ensureAssetHashes(version.assets);
-  return sameProtocol({ ...before, assets }, after);
-}
 
 async function prepare(draft: Draft): Promise<Prepared> {
   const { lineageId, sequence, baseVersionId } = draft;

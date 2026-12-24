@@ -10,11 +10,11 @@ import {
   createProtocolObjectId,
   CurrentProtocolSchema,
 } from '@codaco/protocol-validation';
+import { importProtocol } from '~/actions/importProtocol';
 import {
   cleanupUploadedFiles,
   deleteProtocols,
   getDeletionSummary,
-  insertProtocol,
 } from '~/actions/protocols';
 import { resetAppSettings } from '~/actions/reset';
 import { prisma } from '~/lib/db';
@@ -50,6 +50,10 @@ vi.mock('next/server', () => ({
 }));
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
+vi.mock('~/i18n/server', async () => {
+  const { createAppIntl } = await import('@codaco/app-i18n/messages');
+  return { getServerIntl: async () => createAppIntl({ locale: 'en' }) };
+});
 vi.mock('~/lib/cache', () => ({
   CacheTags: [],
   safeCacheTag: vi.fn(),
@@ -102,6 +106,11 @@ beforeEach(async () => {
   await prisma.protocol.deleteMany();
   await prisma.asset.deleteMany();
   await prisma.unreferencedFile.deleteMany();
+  await prisma.user.upsert({
+    where: { id: 'u' },
+    create: { id: 'u', username: 'ada' },
+    update: {},
+  });
 });
 
 const paths: Record<string, { run: () => Promise<void>; deletes: string[] }> = {
@@ -145,14 +154,12 @@ const paths: Record<string, { run: () => Promise<void>; deletes: string[] }> = {
       await storeDueFile();
       await recordUpload(['original']);
       expect(
-        await insertProtocol({
+        await importProtocol({
           protocol,
-          protocolName: 'Fixture',
-          newAssets: [],
-          existingAssetIds: [],
-          originalFile: { key: 'original' },
+          files: [],
+          target: { kind: 'separate', originalFileKey: 'original' },
         }),
-      ).toMatchObject({ success: true });
+      ).toMatchObject({ status: 'imported' });
       for (const task of afterResponse) await task();
     },
     deletes: ['due'],

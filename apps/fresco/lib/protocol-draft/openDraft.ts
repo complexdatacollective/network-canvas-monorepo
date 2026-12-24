@@ -21,6 +21,7 @@ import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
 import { prisma, type TransactionClient } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import {
+  type Draft,
   type NotWritten,
   planContextOf,
   readDraft,
@@ -73,7 +74,7 @@ const resourcesOf = (tx: TransactionClient, document: CurrentProtocol) =>
  * there without an event, so a tab that still shows that draft reads this one
  * as a whole.
  */
-async function createDraft(
+export async function createDraft(
   tx: TransactionClient,
   lineageId: string,
   document: CurrentProtocol,
@@ -221,6 +222,32 @@ export async function confirmMigration({
   return opened;
 }
 
+/** The writes that make a draft equal to `document`, or empty. */
+export function writesToReplace(
+  draft: Draft,
+  document: CurrentProtocol | null,
+): SectionWrite[] {
+  const target = document
+    ? sectionsOf(document)
+    : new Map<ProtocolSectionId, SectionDoc>();
+  const { documents } = planContextOf(draft);
+  const ids = new Set([
+    ...Object.keys(documents).map((id) => sectionId(parseSectionId(id))),
+    ...target.keys(),
+  ]);
+  return [...ids]
+    .map((id): SectionWrite => {
+      const section = target.get(id);
+      return [id, section && sectionToStore(id, section)];
+    })
+    .filter(([id, section]) => {
+      const before = documents[id];
+      return (
+        !section || !before || contentHash(section) !== contentHash(before)
+      );
+    });
+}
+
 /** The live version, when a draft can be made from it without a migration. */
 async function readLiveDocument(lineageId: string) {
   const live = await resolveLiveVersion(lineageId);
@@ -261,28 +288,9 @@ export async function discardDraft(
       return { status: 'deleted' as const, name };
     }
 
-    const target = document
-      ? sectionsOf(document)
-      : new Map<ProtocolSectionId, SectionDoc>();
-    const { documents } = planContextOf(draft);
-    const ids = new Set([
-      ...Object.keys(documents).map((id) => sectionId(parseSectionId(id))),
-      ...target.keys(),
-    ]);
-    const writes = [...ids]
-      .map((id): SectionWrite => {
-        const section = target.get(id);
-        return [id, section && sectionToStore(id, section)];
-      })
-      .filter(([id, section]) => {
-        const before = documents[id];
-        return (
-          !section || !before || contentHash(section) !== contentHash(before)
-        );
-      });
     const result = await store(tx, draft, request, {
       operation: 'discard',
-      writes,
+      writes: writesToReplace(draft, document),
       assets: document
         ? (await resourcesOf(tx, document)).map(({ key }) => key)
         : [],
@@ -304,6 +312,23 @@ export async function discardDraft(
     : outcome;
 }
 
+/** Copies a draft to a new protocol without a version, and gives its id. */
+export async function storeCopy(
+  tx: TransactionClient,
+  draft: Draft,
+  name: string,
+): Promise<string> {
+  const document = assembledCurrentProtocol(planContextOf(draft).documents);
+  const copyId = createId();
+  await createDraft(
+    tx,
+    copyId,
+    { ...document, name: stripXmlIllegalCharacters(name) },
+    null,
+  );
+  return copyId;
+}
+
 /** A new protocol without a version, which starts as a copy of the draft. */
 export function copyDraft({
   lineageId,
@@ -315,14 +340,6 @@ export function copyDraft({
   return withLineageLock(lineageId, async (tx) => {
     const draft = await readDraft(lineageId, tx);
     if (!draft) return { status: 'noDraft' };
-    const document = assembledCurrentProtocol(planContextOf(draft).documents);
-    const copyId = createId();
-    await createDraft(
-      tx,
-      copyId,
-      { ...document, name: stripXmlIllegalCharacters(name) },
-      null,
-    );
-    return { status: 'copied', lineageId: copyId };
+    return { status: 'copied', lineageId: await storeCopy(tx, draft, name) };
   });
 }
