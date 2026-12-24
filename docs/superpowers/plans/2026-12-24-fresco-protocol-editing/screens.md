@@ -585,7 +585,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
 - Specs and their main assertions:
   1. `first-run`: setup to a created protocol, then the dashboard.
   2. `edit-and-publish`: add, move, duplicate and delete stages by pointer and by keyboard; publish; the participant link opens version 2; an interview that was in progress resumes on version 1.
-  3. `leave`: link, Back, reload and sign out with an unsaved stage.
+  3. `leave`: link, Back, reload and sign out with an unsaved stage. Run this spec in Chromium, Firefox and WebKit. Task 1.11 did not prove Back in Firefox; the plan lists the cases under "Checks that are still open".
   4. `undo`: undo after a reload; not after hand-over.
   5. `two-people`: follow, request, hand over, expiry, second tab.
   6. `upgrade`: schema 8 to a draft, and one refusal of each form.

@@ -99,7 +99,7 @@ These conditions are not covered by the tests in the parts. Each has a test in t
 
 If the proof in 1.11 fails, use the fallback in SC section 16, point 1, and record it here.
 
-Result of the proof (24 December 2026): it passed in Chromium 156 and in WebKit 27.2, so the leave guard is implemented and the fallback is not used. The proof was a throwaway page in a production build of Fresco (Next 16.4.6 with `cacheComponents`), driven by Playwright. **Firefox is not proven**: Playwright 1.64.1 expects build 1555 (Firefox 157), which is not installed on the build machine. The builds that are installed (137, 151 and 153) hang at launch without a visible window. Build 153 also hangs with a visible window, and with other settings for graphics and process isolation, and it does not open its port for WebDriver BiDi. Check Back in Firefox before the release.
+Result of the proof (24 December 2026): it passed in Chromium 156 and in WebKit 27.2, so the leave guard is implemented and the fallback is not used. The proof was a throwaway page in a production build of Fresco (Next 16.4.6 with `cacheComponents`), driven by Playwright. **Firefox is not proven**: Playwright 1.64.1 expects build 1555 (Firefox 157), which is not installed on the build machine. The builds that are installed (137, 151 and 153) hang at launch without a visible window. Build 153 also hangs with a visible window, and with other settings for graphics and process isolation, and it does not open its port for WebDriver BiDi. The three installed builds were tried again without a visible window, with the same result. This check is still open: see "Checks that are still open" in phase 6.
 
 - A copy of the history entry can be pushed, and pushed again after Back, without a change to the address, the page or the text that was typed. `history.go(-2)` from the copy arrives at the page before.
 - `router.replace` on the copy leaves one entry for the page. `router.refresh()` on the copy keeps the text and the entries.
@@ -173,6 +173,15 @@ Faults of the approved mockup that must not be repeated: focus returns to the ca
 | 6.5 Image build and release test in Docker; Netlify deploy preview with its peak memory                            | PR 9, PE 7                  |
 | 6.6 Whole-branch review, accessibility in a real screen reader where possible, comparison with the approved mockup |                             |
 | 6.7 Pull request on top of pull request 2801                                                                       |                             |
+
+#### Checks that are still open
+
+Neither check can be done on the build machine. Do not make a release until both have passed and their results are recorded here.
+
+1. **The leave guard in Firefox (from 1.11, done in 6.1).** Run the `leave` specs of the end-to-end suite in Firefox, in CI or on a machine that has the Firefox build of the installed Playwright version. They must cover these cases of Back: one question for each departure, "Keep editing" keeps the typed text, "Discard changes and leave" arrives at the page before, a second Back while the question is open, and one Back without a question after saving. If one fails and cannot be corrected, use the fallback in SC section 16, point 1.
+2. **The pictures of the pedigree (from 1.8, done in 6.7).** Compare the FamilyPedigree and NarrativePedigree captures with the committed Linux baselines in Chromium, Firefox and WebKit. A changed picture is a defect of the move of the canvas. Do not accept it as a new baseline.
+   - CI does not run for a pull request whose base is the branch of pull request 2801, because the `pull_request` trigger covers only `main`, `integration/**` and `schema-*`. The comparison in Chromium runs when the base becomes `main`, which must happen before the merge.
+   - The `interview-e2e` job compares Firefox and WebKit only on generated release pull requests. To check them earlier, run the `Regenerate E2E Visual Snapshots` workflow on the branch with the suite `interview` and the update mode `changed`. It must produce no changed picture of a pedigree.
 
 ## Coverage of the design
 
