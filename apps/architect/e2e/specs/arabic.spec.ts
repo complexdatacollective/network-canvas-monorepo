@@ -66,9 +66,8 @@ const PAGES: PageCase[] = [
     open: async (page) => {
       await page.goto('/protocol/codebook');
       for (const type of Object.values(protocol.codebook.node ?? {})) {
-        // Each node type's section is headed by a sentence naming it.
         await expect(
-          page.getByRole('heading', { level: 3, name: type.name }),
+          page.getByRole('heading', { level: 2, name: type.name, exact: true }),
         ).toBeVisible();
       }
     },

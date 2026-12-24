@@ -666,6 +666,40 @@ for (const viewport of VIEWPORTS) {
     expect(form.left).toBeLessThan(outline.right);
   });
 
+  test(`the codebook fits a ${viewport.name} viewport, with an attribute open`, async ({
+    architectPage,
+    seed,
+  }) => {
+    const { protocol, assets } = loadAllInterfacesFixture();
+    await seed(protocol, { name: 'All Interfaces', assets });
+    await architectPage.setViewportSize({
+      width: viewport.width,
+      height: viewport.height,
+    });
+    await architectPage.goto('/protocol/codebook');
+
+    const sections = architectPage.getByRole('navigation', {
+      name: 'Codebook sections',
+    });
+    const table = architectPage.getByRole('table', { name: 'Codebook' });
+    await expect(table).toBeVisible();
+    expectNoHorizontalOverflow(await readScrollMetrics(architectPage));
+    // The list of sections is above the table rather than beside it.
+    const list = await sections.boundingBox();
+    const rows = await table.boundingBox();
+    if (!list || !rows) throw new Error('the codebook has no boxes');
+    expect(list.y + list.height).toBeLessThanOrEqual(rows.y);
+
+    await sections.getByRole('button', { name: /^person/ }).click();
+    await table
+      .getByRole('button', { name: 'Edit attribute contactFreq', exact: true })
+      .click();
+    await expect(
+      table.getByRole('textbox', { name: 'Attribute name' }),
+    ).toBeVisible();
+    expectNoHorizontalOverflow(await readScrollMetrics(architectPage));
+  });
+
   test(`the actions toolbar stays inside a ${viewport.name} viewport`, async ({
     architectPage,
     seed,

@@ -308,13 +308,12 @@ test('leaving a stage editor does not swallow later codebook edits', async ({
   await architectPage.waitForURL(/\/protocol\/codebook$/);
 
   await architectPage
-    .getByRole('button', { name: 'Edit attribute name: age' })
-    .first()
-    .dblclick();
+    .getByRole('button', { name: 'Edit attribute age', exact: true })
+    .click();
   await architectPage
     .getByRole('textbox', { name: 'Attribute name' })
     .fill('ageAfterLeaving');
-  await architectPage.getByRole('button', { name: 'Save Changes' }).click();
+  await architectPage.getByRole('button', { name: 'Save changes' }).click();
 
   const after = await readProtocolJson(architectPage, (protocol) =>
     Object.values(protocol.codebook.ego?.variables ?? {}).some(

@@ -178,8 +178,8 @@ test('rules in a node type’s label compare a function and never ask whether th
   await seed(protocolWithCensus());
   await page.goto('/protocol/codebook');
   await page
-    .getByRole('region', { name: 'Person node type' })
-    .getByRole('button', { name: 'Edit entity' })
+    .getByRole('rowgroup', { name: 'Person', exact: true })
+    .getByRole('button', { name: 'Edit type' })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
   await dialog.getByRole('button', { name: 'Edit the label' }).click();
@@ -268,8 +268,8 @@ test('rules in a node type’s dynamic attribute never ask whether the node is t
   await seed(protocolWithCensus());
   await page.goto('/protocol/codebook');
   await page
-    .getByRole('region', { name: 'Person node type' })
-    .getByRole('button', { name: 'Edit entity' })
+    .getByRole('rowgroup', { name: 'Person', exact: true })
+    .getByRole('button', { name: 'Edit type' })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
   await dialog

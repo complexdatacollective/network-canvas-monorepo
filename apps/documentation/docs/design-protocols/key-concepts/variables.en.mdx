@@ -297,13 +297,13 @@ Use the [Codebook](/en/design-protocols/key-concepts/codebook) in Architect:
 
 <AppOnly app="current">
 
-You can change the input control (if compatible with variable type), validation rules, options for categorical variables, and the attribute's name. You cannot change the variable type, because it is set when the attribute is created.
+You can change the input control (if compatible with variable type), validation rules, options for categorical variables, and the attribute's name. You can change the type of an attribute in the codebook, but only while nothing uses the attribute.
 
-To rename an attribute, open the [Codebook](/en/design-protocols/key-concepts/codebook) and click the attribute's name in the list of attributes, or focus it and press Enter or Space. Attributes can't be renamed from a stage editor. A box opens containing the current name; type the new name and click **Save Changes**. The new name follows the same rules as any other name: see [What a name can contain](#what-a-name-can-contain) and [Names that would clash in exported data](#names-that-would-clash-in-exported-data). Cancelling, pressing Escape, or clicking away keeps the old name. Stages that use the attribute keep using it under its new name, but remember that the name becomes the column name in exported data.
+To rename an attribute, open the [Codebook](/en/design-protocols/key-concepts/codebook) and click the attribute's row in the table, or move to the attribute's name with the keyboard and press Enter or Space. Attributes can't be renamed from a stage editor. The row opens to show the settings of the attribute; type the new name and click **Save changes**. The new name follows the same rules as any other name: see [What a name can contain](#what-a-name-can-contain) and [Names that would clash in exported data](#names-that-would-clash-in-exported-data). **Cancel** keeps the old name. If you close the row in another way, such as by opening another one, Architect asks whether to discard your changes. Stages that use the attribute keep using it under its new name, but remember that the name becomes the column name in exported data.
 
 Changes that you make to the codebook while a stage is open, such as creating an attribute or editing its options or validation rules, are saved to the codebook when you save the stage. If you cancel your changes to the stage, these changes are discarded too. Once they are saved, they apply to every stage that uses the attribute, because an attribute belongs to every stage that uses it rather than to the stage that you are editing.
 
-To change the variable type, create a new variable with the desired settings, replace the old variable with the new one on all stages, and delete the old variable from the codebook.
+To change the type of a variable that is in use, create a new variable with the desired settings, replace the old variable with the new one on all stages, and delete the old variable from the codebook.
 
 </AppOnly>
 
@@ -320,7 +320,7 @@ To change immutable properties, create a new variable with the desired settings,
 You can only delete unused variables:
 
 1. Open the Codebook
-2. Find variables marked "not in use"
+2. Find variables marked <AppOnly app="classic">"not in use"</AppOnly><AppOnly app="current">**Not used**</AppOnly>
 3. Delete unused variables
 
 **Note:** Variables in use cannot be deleted—remove them from all stages first.
@@ -418,14 +418,14 @@ support_frequency: Ordinal (Radio Button Group)
 
 ### Can't change variable type
 
-**Cause:** Variable type is set when first created
+**Cause:** The type of a variable can't be changed while the variable is in use
 **Solution:** Create new variable with desired type, replace old one
 
 <AppOnly app="current">
 
 ### Need to rename a variable
 
-**Solution:** In the Codebook, click the attribute's name and type the new name. See [Modifying variables](#modifying-variables).
+**Solution:** In the Codebook, click the attribute's row, type the new name and click **Save changes**. See [Modifying variables](#modifying-variables).
 
 ### Architect won't accept a variable name
 
@@ -434,10 +434,10 @@ support_frequency: Ordinal (Radio Button Group)
 
 </AppOnly>
 
-### Variable shows "not in use" but can't delete
+### A variable can't be deleted
 
-**Cause:** Variable is used somewhere in protocol
-**Solution:** Check all stages, remove all uses before deleting
+**Cause:** The variable is used somewhere in the protocol
+**Solution:** Remove the variable from everything that is listed as using it in the codebook, and then delete it
 
 ### Variable values not in export
 

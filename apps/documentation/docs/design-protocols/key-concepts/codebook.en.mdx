@@ -24,9 +24,32 @@ Architect automatically constructs the codebook as you create variables in your 
 
 ## Entity types
 
-The codebook organizes entities by entity type -- ego, node, and edge, and organizes variables by entity. You can edit node and edge types from the codebook using the **Edit Entity** button. Each node and edge type lists the stages where they are used, and you can navigate to those stages by clicking on one of the "used in" stage names.
+The codebook organizes entities by entity type -- ego, node, and edge, and organizes variables by entity.
+
+<AppOnly app="classic">
+
+You can edit node and edge types from the codebook using the **Edit Entity** button. Each node and edge type lists the stages where they are used, and you can navigate to those stages by clicking on one of the "used in" stage names.
+
+</AppOnly>
+
+<AppOnly app="current">
+
+The Codebook page is one table with a section for the participant (ego), each node type, each edge type and each layout. The list beside the table contains the same sections:
+
+- Click an entry to move to its section. On a narrow screen, the list is above the table.
+- Type in the search box to find node types, edge types, layouts, attributes and the options of attributes by name.
+- Check **Show unused only** to list only what your protocol doesn't use. The number beside it says how many attributes are not used.
+- Click the plus button beside **Node types** or **Edge types** to create a type.
+
+Click **Edit type** in the heading of a section to change the type. Below its attributes, each node type and edge type lists the stages where it is used, and you can open a stage by clicking its name. A type can be deleted, with **Delete type**, only when nothing uses it. Otherwise, the section says what to remove first.
+
+</AppOnly>
+
+<AppOnly app="classic">
 
 ![A view of the codebook in Architect](/assets/img/key-concepts/codebook/codebook.png)
+
+</AppOnly>
 
 In both versions of Architect you can customize an entity type's name and color. Architect goes further for node types, letting you also set the shape and icon used to represent the node across interfaces.
 
@@ -105,17 +128,33 @@ The stages that create edges use the allowed connections to decide which nodes c
 
 ## Variables
 
+<AppOnly app="classic">
+
 Each variable lists the name, type, [input control](/en/design-protocols/key-concepts/input-controls), and where it is used. You can navigate to any of the stages in which a variable is used by clicking on one of the "used in" stage names just like the entity types.
 
 ![Entity types and variables both indicate which stages they are used in.](/assets/img/key-concepts/codebook/used-in.png)
 
-In Architect, you rename an attribute here, rather than in a stage editor: click its name, type the new name, and click **Save Changes**. See [Modifying variables](/en/design-protocols/key-concepts/variables#modifying-variables).
+</AppOnly>
+
+<AppOnly app="current">
+
+Each row of the table is an attribute. It shows the attribute's name, its type, its options, its validation rules, and where it is used.
+
+Click a row to edit the attribute there. You can change its name, options and other settings, see all of its validation rules, open the stages that use it, and delete it if nothing uses it. Click **Save changes** to save your changes. You can change the type of an attribute only while nothing uses it. See [Modifying variables](/en/design-protocols/key-concepts/variables#modifying-variables).
+
+The dynamic attributes of the participant and of each type are also rows of the table, and are marked **Dynamic**. The first row of every node type is its [label](/en/design-protocols/key-concepts/node-labelling), which is a dynamic attribute too. Click one of these rows to edit the dynamic attribute.
+
+</AppOnly>
 
 In Architect, changes that you make to the codebook from inside a stage editor, such as creating an attribute or changing its options or validation rules, are saved to the codebook when you save the stage. If you cancel your changes to the stage, these changes are discarded too. Once they are saved, they apply to every stage that uses the attribute.
 
-If a variable is defined but later becomes obsolete, you can see this as an unused variable within the codebook, marked **not in use**. Only variables that are unused can be deleted from the codebook. Entity types can also only be deleted if they are unused in the protocol.
+If a variable is defined but later becomes obsolete, you can see this as an unused variable within the codebook, marked <AppOnly app="classic">**not in use**</AppOnly><AppOnly app="current">**Not used**</AppOnly>. Only variables that are unused can be deleted from the codebook. Entity types can also only be deleted if they are unused in the protocol.
+
+<AppOnly app="classic">
 
 ![Variables marked 'not in use' and unused entity types can be deleted in the codebook view.](/assets/img/key-concepts/codebook/unused-variables.png)
+
+</AppOnly>
 
 <AppOnly app="current">
 
@@ -123,14 +162,14 @@ If a variable is defined but later becomes obsolete, you can see this as an unus
 
 In a schema 9 protocol, node positions are stored in **layouts**. A layout is a named set of node positions. A Sociogram or a Network Composer stage places nodes in the layout that it names, and a later Sociogram, Network Composer or Narrative preset that names the same layout shows the nodes where they were placed. A node can have positions in several layouts. You create a layout by typing a new name in the layout picker of a Sociogram or Network Composer stage. Each layout needs a name that no other layout and no node variable has. Exported data names columns after each layout, such as `<name>_x` and `<name>_y`, so Architect also refuses a layout name that would give one of these columns the same name as a column of another layout or of a node variable.
 
-The **Layouts** section of the codebook lists each layout with:
+Each layout has a section of its own at the end of the codebook, which lists:
 
 - **Created on**: the Sociogram and Network Composer stages that place nodes in it;
 - **Shown on**: the stages that show its positions, such as Narrative presets;
 - **Applied to**: the node types that have positions in it;
 - **Stages with rules that name it**: the stages with a filter, skip logic or a condition that names the layout. Such rules come from protocols upgraded from an earlier schema version. See [Network Filtering](/en/design-protocols/key-concepts/network-filtering#filters-on-stages-with-several-node-types).
 
-A layout that no stage and no rule uses is marked **not in use**, and can be deleted with **Delete layout**. Each node type also lists the layouts that have positions for that type.
+A layout that no stage and no rule uses is marked **not used**, and can be deleted with **Delete layout**. Each node type also lists the layouts that have positions for that type.
 
 If a stage shows positions from a layout in which no stage places nodes of some of its node types, Architect shows the warning "No stage places some nodes in a layout" on the timeline. Those nodes are shown only if a roster gives them positions in the layout.
 
@@ -140,9 +179,19 @@ When a protocol is upgraded to schema 9, each layout variable becomes a layout w
 
 ## Network assets
 
+<AppOnly app="classic">
+
 Codebooks also contain a summary of network assets when [external network data](/en/design-protocols/key-concepts/resources/#network) has been included in a protocol. The heading row of network data will be used as the variable names, and the codebook lists these variable names as a summary for each external network asset.
 
 ![A summary of the variables from an external network file.](/assets/img/key-concepts/codebook/network-data.png)
+
+</AppOnly>
+
+<AppOnly app="current">
+
+The files that contain [external network data](/en/design-protocols/key-concepts/resources/#network) are not part of the codebook. To see the columns of a network file, open the **Resources** page and choose **Preview** from the menu of the file.
+
+</AppOnly>
 
 ## Related concepts
 

@@ -48,7 +48,8 @@ const SectionHeader = ({
         className={cx(
           'w-auto px-3 py-2 whitespace-normal',
           pinned &&
-            'sticky top-[calc(var(--architect-nav-height)+2.75rem)] z-2',
+            // Not in a window too short to leave room for rows under it.
+            '[@media(min-height:38rem)]:sticky [@media(min-height:38rem)]:top-[calc(var(--architect-nav-height)+2.75rem)] [@media(min-height:38rem)]:z-2',
           current
             ? 'bg-surface-3 text-surface-3-contrast'
             : 'bg-surface-1 text-surface-1-contrast',
@@ -80,7 +81,12 @@ const SectionHeader = ({
                 />
               )}
               <SectionIcon section={section} />
-              <bdi className="min-w-0 wrap-anywhere">{section.name}</bdi>
+              <span
+                dir="auto"
+                className="text-match-parent min-w-0 wrap-anywhere"
+              >
+                {section.name}
+              </span>
             </button>
           </Heading>
           <p className="min-w-0 flex-[1_1_16rem] text-sm text-current/70">

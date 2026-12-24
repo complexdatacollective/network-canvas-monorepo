@@ -600,9 +600,14 @@ include it.
 1. "seed": Create your protocol and add one Name Generator stage, creating a
    node type through the stage editor. Save the stage.
 2. "codebook": Open the protocol's codebook view via its user-facing
-   navigation control (e.g. "Manage codebook"). Do NOT type the route — a
+   navigation control (the "Codebook" link). Do NOT type the route — a
    missing or broken control fails this check; this smoke test guards the
-   path a person actually uses. Confirm the node type you created is listed.
+   path a person actually uses. Confirm the node type you created is listed
+   both in the list of sections and as a section of the table, that the first
+   row of its section is its label, marked "Dynamic", and that its entry in
+   the list of sections moves to the section. Open the row of one of its
+   attributes, change the name, press "Save changes" and confirm that the
+   row shows the new name.
 3. "summary": Open the protocol summary via its user-facing control (again,
    never by typing the route) and confirm a printable summary renders with
    the protocol name and your stage.
@@ -968,10 +973,10 @@ into the field first. The menu's "Dynamic attributes" group has a "Create
 dynamic attribute" row: a dynamic attribute is a word or phrase with
 versions, and its logic decides which version is shown.
 1. "seed": Create your protocol. Open the "Codebook" page through its link in
-   the project navigation. In the "Ego attributes" section press "Add
-   attribute"; in the "Create New Attribute" dialog set "Attribute name" to
-   "nickname", choose "Text" in the "Attribute type" box, and press "Save and
-   Close". Confirm "nickname" is listed under the ego attributes, then return
+   the project navigation. In the header of the "Ego" section press "Add
+   attribute"; in the "Create attribute" dialog set "Attribute name" to
+   "nickname", choose "Text" in the "Attribute type" box, and press "Create
+   attribute". Confirm "nickname" is a row of the "Ego" section, then return
    to the stages.
 2. "attribute-menu": Use "Add new stage" and choose "Information". Name the
    stage "Values". Click into the page's text editor (its text box is named

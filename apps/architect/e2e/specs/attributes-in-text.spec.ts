@@ -270,26 +270,32 @@ test.describe('deleting an attribute that stage text shows', () => {
   }) => {
     await seed(protocolWithNickname({ shown: true }));
     await page.goto('/protocol/codebook');
-    const row = page.getByRole('row', {
-      name: /Edit attribute name: ego_nickname/,
-    });
+    await page
+      .getByRole('button', { name: 'Edit attribute ego_nickname', exact: true })
+      .click();
+    const ego = page.getByRole('rowgroup', { name: 'Ego', exact: true });
 
-    await expect(row.getByRole('link', { name: 'Welcome' })).toHaveAttribute(
+    // Only its use in the stage's text holds it: no form collects it.
+    await expect(ego.getByRole('link')).toHaveCount(1);
+    await expect(ego.getByRole('link', { name: 'Welcome' })).toHaveAttribute(
       'href',
       `/protocol/stage/${INFO_STAGE_ID}`,
     );
-    const remove = row.getByRole('button', {
-      name: 'In use — cannot be deleted',
-    });
-    await expect(remove).toBeDisabled();
-    // Only its use in the stage's text holds it: no form collects it.
-    await expect(row.getByRole('link')).toHaveCount(1);
+    await expect(
+      ego.getByText(
+        'To delete this attribute, first remove it from the stages listed under “Used in”.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Delete attribute' }),
+    ).toHaveCount(0);
 
     // The same codebook offers the delete where nothing uses the attribute.
+    await page
+      .getByRole('button', { name: 'Edit attribute nickname', exact: true })
+      .click();
     await expect(
-      page
-        .getByRole('row', { name: /Edit attribute name: nickname/ })
-        .getByRole('button', { name: 'Delete attribute' }),
+      page.getByRole('button', { name: 'Delete attribute' }),
     ).toBeEnabled();
 
     const stored = await readProtocolJson(page);
@@ -302,12 +308,18 @@ test.describe('deleting an attribute that stage text shows', () => {
   }) => {
     await seed(protocolWithNickname({ shown: false }));
     await page.goto('/protocol/codebook');
-    const row = page.getByRole('row', {
-      name: /Edit attribute name: ego_nickname/,
+    const row = page.getByRole('button', {
+      name: 'Edit attribute ego_nickname',
+      exact: true,
     });
 
-    await expect(row.getByRole('link')).toHaveCount(0);
-    await row.getByRole('button', { name: 'Delete attribute' }).click();
+    await row.click();
+    await expect(
+      page
+        .getByRole('rowgroup', { name: 'Ego', exact: true })
+        .getByRole('link'),
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Delete attribute' }).click();
     await page
       .getByRole('dialog', { name: 'Delete attribute', exact: true })
       .getByRole('button', { name: 'Delete attribute', exact: true })

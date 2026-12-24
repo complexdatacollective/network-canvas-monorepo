@@ -567,3 +567,12 @@ include:
 - Translating your protocol:
   `architect/localization/editor-missing-translation.png` and
   `architect/localization/editor-language-menu.png`.
+
+## One table on the Codebook page (December 2026)
+
+The Codebook page of Architect is now one table with a list of its sections
+beside it. An attribute is edited in its own row, dynamic attributes are rows
+of the table, and network files are no longer on the page.
+
+Outstanding: `architect/codebook-web.png` (Codebook), and every other Architect
+capture that shows the Codebook page.

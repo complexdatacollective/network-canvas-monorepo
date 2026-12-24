@@ -219,9 +219,9 @@ const describeUsage = (
   }
   if (usage.length === 1) {
     return (
-      <bdi className="text-match-parent line-clamp-2 wrap-anywhere">
+      <span dir="auto" className="text-match-parent line-clamp-2 wrap-anywhere">
         {only.label}
-      </bdi>
+      </span>
     );
   }
   return intl.formatMessage(

@@ -98,6 +98,8 @@ type Role = Parameters<Page['getByRole']>[0];
 type ViewControl = {
   role: Role;
   name: RegExp;
+  // For a control that opens and closes something: only while it is open.
+  expanded?: boolean;
   // For controls named by protocol content: allowed only inside this landmark.
   within?: { role: Role; name: RegExp };
 };
@@ -119,8 +121,6 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
   // Its Download and Send to Interviewer items read the saved copy; neither
   // writes anything here.
   { role: 'button', name: /^export$/i },
-  // The Codebook's network resources each offer a Download button.
-  { role: 'button', name: /^download$/i },
   { role: 'button', name: /^print$/i },
   // The browser's own storage warning, offering to install the app.
   {
@@ -137,7 +137,19 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
   { role: 'button', name: /^how to get a mapbox token$/i },
   { role: 'searchbox', name: /^search the codebook/i },
   { role: 'checkbox', name: /^show unused only$/i },
-  { role: 'button', name: /^(name|used in)$/i },
+  // Codebook: move between sections, open and close them, read an attribute.
+  {
+    role: 'button',
+    name: /^(?!create )/i,
+    within: { role: 'navigation', name: /^codebook sections$/i },
+  },
+  {
+    role: 'button',
+    name: /./,
+    expanded: true,
+    within: { role: 'table', name: /^codebook$/i },
+  },
+  { role: 'button', name: /^view attribute /i },
   { role: 'button', name: /^preview$/i },
   {
     role: 'button',
@@ -181,13 +193,18 @@ async function editingControls(page: Page): Promise<string[]> {
       element.removeAttribute(mark);
     }
   }, VIEW_MARK);
-  for (const { role, name, within } of VIEW_CONTROLS) {
+  for (const { role, name, expanded, within } of VIEW_CONTROLS) {
     const scope = within
       ? page.getByRole(within.role, { name: within.name })
       : page.locator('body');
-    await scope.getByRole(role, { name }).evaluateAll((elements, mark) => {
-      for (const element of elements) element.setAttribute(mark, '');
-    }, VIEW_MARK);
+    await scope
+      .getByRole(role, {
+        name,
+        ...(expanded === undefined ? {} : { expanded }),
+      })
+      .evaluateAll((elements, mark) => {
+        for (const element of elements) element.setAttribute(mark, '');
+      }, VIEW_MARK);
   }
 
   const describe = (elements: Element[], mark: string) =>

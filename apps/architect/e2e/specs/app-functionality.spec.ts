@@ -518,22 +518,17 @@ test('applies one history operation per activation for a codebook change', async
   await expect(architectPage).toHaveURL(/\/protocol\/codebook$/);
 
   // Rename a variable through the codebook's own editor, so the timeline
-  // records the locus at /protocol/codebook (VariablePill.tsx).
+  // records the locus at /protocol/codebook.
   await architectPage
     .getByRole('button', {
-      name: 'Edit attribute name: sexAssignedAtBirth',
+      name: 'Edit attribute sexAssignedAtBirth',
       exact: true,
     })
     .click();
-  // VariablePill.tsx labels the editor dialog "Edit variable name" and its
-  // input "Variable name".
-  const variableEditor = architectPage.getByRole('dialog', {
-    name: 'Edit attribute name',
-  });
-  await variableEditor
+  await architectPage
     .getByRole('textbox', { name: 'Attribute name' })
     .fill('sexAssignedAtBirthRenamed');
-  await variableEditor.getByRole('button', { name: 'Save Changes' }).click();
+  await architectPage.getByRole('button', { name: 'Save changes' }).click();
   await readProtocolJson(architectPage, (current) =>
     JSON.stringify(current.codebook).includes('sexAssignedAtBirthRenamed'),
   );

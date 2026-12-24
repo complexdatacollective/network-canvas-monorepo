@@ -175,7 +175,7 @@ const CodebookSidebar = ({
         noContainer
         spacing="none"
         shadow="sm"
-        className="p-4 @min-[60rem]:max-h-[calc(var(--architect-route-height,100dvh)-var(--architect-nav-height)-6rem)] @min-[60rem]:overflow-y-auto"
+        className="flex flex-col p-4 @min-[60rem]:max-h-[calc(var(--architect-route-height,100dvh)-var(--architect-nav-height)-6rem)]"
       >
         <search className="flex flex-wrap items-center gap-x-6 gap-y-3 @min-[60rem]:flex-col @min-[60rem]:items-stretch">
           <div className="min-w-60 flex-1">
@@ -217,7 +217,7 @@ const CodebookSidebar = ({
 
         <nav
           aria-label="Codebook sections"
-          className="mt-4 flex gap-6 overflow-x-auto @min-[60rem]:flex-col @min-[60rem]:gap-5 @min-[60rem]:overflow-visible"
+          className="mt-4 flex gap-6 overflow-x-auto @min-[60rem]:min-h-0 @min-[60rem]:flex-col @min-[60rem]:gap-5 @min-[60rem]:overflow-x-hidden @min-[60rem]:overflow-y-auto"
         >
           {GROUPS.map((group) => {
             const entries = sections.filter(
@@ -338,9 +338,12 @@ const SidebarEntry = ({
       )}
     >
       <SectionIcon section={section} />
-      <bdi className="text-match-parent max-w-60 min-w-0 flex-1 truncate">
+      <span
+        dir="auto"
+        className="text-match-parent max-w-60 min-w-0 flex-1 truncate"
+      >
         {section.name}
-      </bdi>
+      </span>
       {unused > 0 && (
         <Badge tone="warning" className="shrink-0">
           {intl.formatMessage(messages.unused, { count: unused })}

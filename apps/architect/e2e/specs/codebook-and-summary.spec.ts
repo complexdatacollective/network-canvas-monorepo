@@ -306,22 +306,17 @@ test(
     await architectPage.clock.setFixedTime(FIXED_CLOCK);
     await architectPage.goto('/protocol/codebook');
 
-    // EntityType renders the protocol-defined name and entity kind as the
-    // shared Section heading beneath Codebook's "Node Types" h2.
     await expect(
       architectPage.getByRole('heading', {
-        level: 3,
-        name: 'person node type',
+        level: 2,
+        name: 'person',
         exact: true,
       }),
     ).toBeVisible();
-    // Each variable renders as an editable ConnectedVariablePill button whose
-    // accessible name identifies the variable and the edit action
-    // (VariablePill.tsx);
     // `contactFreq` is unique to the `person` node type in the fixture.
     await expect(
       architectPage.getByRole('button', {
-        name: 'Edit attribute name: contactFreq',
+        name: 'Edit attribute contactFreq',
         exact: true,
       }),
     ).toBeVisible();
@@ -331,12 +326,12 @@ test(
   },
 );
 
-// #1392: the Codebook's "Used In" column disagreed with its own delete gate.
+// #1392: the Codebook's "Used in" column disagreed with its own delete gate.
 // The usage index it derives both from missed every reference that reaches a
 // variable through a data-source column or a sort key, so a variable could be
 // undeletable with nothing to show for it — or, worse, deletable while a stage
 // still read it.
-test('lists roster data-source references in Used In', async ({
+test('lists roster data-source references under Used in', async ({
   architectPage,
   seed,
 }) => {
@@ -348,30 +343,19 @@ test('lists roster data-source references in Used In', async ({
   // sortOptions and searchOptions, and names it nowhere else — no prompt, no
   // form field. Before the fix this cell listed every OTHER stage and omitted
   // the roster entirely.
-  const ageRow = architectPage.locator('tr', {
-    has: architectPage.getByRole('button', {
-      name: 'Edit attribute name: age',
-      exact: true,
-    }),
-  });
-  await expect(ageRow).toHaveCount(1);
+  await architectPage
+    .getByRole('button', { name: 'Edit attribute age', exact: true })
+    .click();
   await expect(
-    ageRow.getByRole('link', { name: 'Name Generator Roster' }),
+    architectPage.getByRole('link', { name: 'Name Generator Roster' }).first(),
   ).toBeVisible();
-
-  // The invariant behind the two symptoms, asserted across the whole table:
-  // a row whose delete is disabled as in-use must say where.
-  const disabledWithNothingToShow = await architectPage.evaluate(() => {
-    const rows = [...document.querySelectorAll('table tbody tr')];
-    return rows
-      .filter((row) => {
-        const control = row.querySelector('button[aria-label^="In use"]');
-        const usage = row.querySelectorAll('td')[1];
-        return control !== null && (usage?.textContent ?? '').trim() === '';
-      })
-      .map((row) => row.textContent?.trim().slice(0, 60) ?? '');
-  });
-  expect(disabledWithNothingToShow).toEqual([]);
+  // In use, so it says what to remove first and offers no deletion.
+  await expect(
+    architectPage.getByText(/^To delete this attribute, first remove it from/),
+  ).toBeVisible();
+  await expect(
+    architectPage.getByRole('button', { name: 'Delete attribute' }),
+  ).toHaveCount(0);
 });
 
 // The same references reach the printable Summary's own "Used In" column,
@@ -637,13 +621,10 @@ test('deletes a very long variable from a dialog that stays inside its box', asy
   await seed(withLongVariable, { name: 'All Interfaces', assets });
   await architectPage.goto('/protocol/codebook');
 
-  const row = architectPage.locator('tr', {
-    has: architectPage.getByRole('button', {
-      name: `Edit attribute name: ${LONG_NAME}`,
-      exact: true,
-    }),
-  });
-  await row.getByRole('button', { name: 'Delete attribute' }).click();
+  await architectPage
+    .getByRole('button', { name: `Edit attribute ${LONG_NAME}`, exact: true })
+    .click();
+  await architectPage.getByRole('button', { name: 'Delete attribute' }).click();
 
   const dialog = architectPage.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -692,6 +673,74 @@ test('deletes a very long variable from a dialog that stays inside its box', asy
   ).toBeUndefined();
 });
 
+test('edits an attribute in its row, beside the dynamic attributes of its type', async ({
+  architectPage: page,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  await seed(protocol, { name: 'All Interfaces', assets });
+  const personTypeId = typeIdNamed(protocol, 'node', 'person');
+  await page.goto('/protocol/codebook');
+
+  // The list of sections leads to the type, whose heading is then in view.
+  await page
+    .getByRole('navigation', { name: 'Codebook sections' })
+    .getByRole('button', { name: /^person/ })
+    .click();
+  const person = page.getByRole('rowgroup', { name: 'person', exact: true });
+  await expect(
+    person.getByRole('button', { name: 'person', exact: true }),
+  ).toBeFocused();
+
+  // Its Label is a dynamic attribute, listed with the others.
+  const label = person.getByRole('row', { name: /Edit the label of person/ });
+  await expect(label).toContainText('Dynamic');
+  await label.getByRole('button').click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Edit this dynamic attribute',
+  });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await page
+    .getByRole('dialog', { name: 'Edit this node type' })
+    .getByRole('button', { name: 'Cancel' })
+    .click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await person
+    .getByRole('button', { name: 'Edit attribute contactFreq', exact: true })
+    .click();
+  const name = person.getByRole('textbox', { name: 'Attribute name' });
+  await name.fill('contact_frequency');
+
+  // Another row would replace this one, so it asks first.
+  await person
+    .getByRole('button', { name: 'Edit attribute age', exact: true })
+    .click();
+  const question = page.getByRole('dialog', { name: 'Discard your changes?' });
+  await question.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(name).toHaveValue('contact_frequency');
+
+  // A search does not take the unsaved change off the page.
+  const search = page.getByRole('searchbox', { name: 'Search the codebook' });
+  await search.fill('zzz');
+  await expect(name).toHaveValue('contact_frequency');
+  await search.fill('');
+
+  await person.getByRole('button', { name: 'Save changes' }).click();
+  await expect(
+    person.getByRole('button', {
+      name: 'Edit attribute contact_frequency',
+      exact: true,
+    }),
+  ).toBeFocused();
+  await readProtocolJson(page, (current) =>
+    Object.values(current.codebook.node?.[personTypeId]?.variables ?? {}).some(
+      (variable) => variable.name === 'contact_frequency',
+    ),
+  );
+});
+
 for (const attributeType of ['Categorical', 'Ordinal']) {
   test(`brings a new ${attributeType.toLowerCase()} attribute's values into view below its type`, async ({
     architectPage,
@@ -732,8 +781,8 @@ for (const attributeType of ['Categorical', 'Ordinal']) {
 async function editPersonType(page: Page) {
   await page.goto('/protocol/codebook');
   await page
-    .getByRole('region', { name: 'Person node type' })
-    .getByRole('button', { name: 'Edit entity' })
+    .getByRole('rowgroup', { name: 'Person', exact: true })
+    .getByRole('button', { name: 'Edit type' })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
   await expect(dialog).toBeVisible();
