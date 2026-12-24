@@ -7,11 +7,13 @@ import { ProtocolStructureSchema } from '../schemas/9/protocol-structure.ts';
 import { registeredStageReferenceSites } from '../schemas/9/stage-reference.ts';
 import {
   type AssetReferenceHit,
+  type DynamicAttributeReferenceHit,
   type EntityAttributeReferenceHit,
   type EntityTypeReferenceHit,
   type LayoutReferenceHit,
   isAssetHit,
   isAttributeHit,
+  isDynamicAttributeHit,
   isLayoutHit,
   isStageHit,
   isTypeHit,
@@ -31,6 +33,20 @@ export const collectEntityAttributeReferences = (
   protocol: unknown,
 ): EntityAttributeReferenceHit[] =>
   collectEntityAttributeReferencesFromSchema(ProtocolStructureSchema, protocol);
+
+/**
+ * Every use of a dynamic attribute in a protocol: in a rule, in text, as a
+ * parameter of a function, and as a value of another dynamic attribute. An
+ * attribute's uses (`collectEntityAttributeReferences`) never include them.
+ */
+export const collectDynamicAttributeReferences = (
+  protocol: unknown,
+): DynamicAttributeReferenceHit[] =>
+  walkSchemaReferences(ProtocolStructureSchema, protocol, {
+    readAssetBlocks: false,
+  })
+    .filter(isDynamicAttributeHit)
+    .map(({ kind: _kind, ...hit }) => hit);
 
 /**
  * Every codebook node/edge TYPE referenced by a protocol, discovered from the

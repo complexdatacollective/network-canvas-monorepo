@@ -1,18 +1,14 @@
-import type { StructuralCodebook } from './codebook/codebook.ts';
+import type {
+  ValuesCodebook,
+  ValuesOption,
+  ValuesOwner,
+} from './codebook/values-codebook.ts';
 import type { FilterRule } from './filters/filter.ts';
-import type { LocalizedString } from './localized-string.ts';
 import type { VariableType } from './variables/types.ts';
 
 // What the attribute that a rule names is. `definition-graph.ts` imports this
 // module, so this module must not import that one: whether the attribute can be
 // compared because it is encrypted is `ruleAttributeEncrypted`, there.
-
-type RuleAttributeOption = Readonly<{
-  /** Absent for an option of a Boolean attribute. */
-  id?: string;
-  label: LocalizedString;
-  value: string | number | boolean;
-}>;
 
 /** The attribute, layout or dynamic attribute that a rule compares. */
 export type RuleAttribute = Readonly<{
@@ -25,7 +21,7 @@ export type RuleAttribute = Readonly<{
    * check for being there or being the same.
    */
   type: VariableType;
-  options?: readonly RuleAttributeOption[];
+  options?: readonly ValuesOption[];
 }>;
 
 const entryOf = <T>(
@@ -36,26 +32,10 @@ const entryOf = <T>(
     ? record[key]
     : undefined;
 
-type RuleOwner = Readonly<{
-  variables?: Readonly<
-    Record<
-      string,
-      Readonly<{
-        name: string;
-        type: VariableType;
-        options?: readonly RuleAttributeOption[] | undefined;
-      }>
-    >
-  >;
-  dynamicAttributes?: NonNullable<
-    StructuralCodebook['interview']
-  >['dynamicAttributes'];
-}>;
-
 const ownerOf = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   rule: Pick<FilterRule, 'type' | 'options'>,
-): RuleOwner | undefined => {
+): ValuesOwner | undefined => {
   const entityType = 'type' in rule.options ? rule.options.type : undefined;
   switch (rule.type) {
     case 'node':
@@ -80,7 +60,7 @@ const ownerOf = (
  * Undefined for a rule that names no attribute, or one that does not exist.
  */
 export const resolveRuleAttribute = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   rule: Pick<FilterRule, 'type' | 'options'>,
 ): RuleAttribute | undefined => {
   const id = 'attribute' in rule.options ? rule.options.attribute : undefined;

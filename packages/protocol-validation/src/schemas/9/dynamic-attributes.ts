@@ -1,9 +1,7 @@
 import { z } from 'zod';
 
-import { CodebookNameSchema, isRecord } from '@codaco/shared-consts';
+import { CodebookNameSchema } from '@codaco/shared-consts';
 
-import { dynamicValueNamesIn } from '../../localization/dynamicValueMessages.ts';
-import { codebookTextOf } from './codebook/label.ts';
 import { dynamicValueNameReference } from './dynamic-value-names.ts';
 import {
   createProtocolObjectId,
@@ -208,46 +206,3 @@ export const CodebookDynamicAttributesSchema: z.ZodType<CodebookDynamicAttribute
 /** A new, random dynamic attribute id, for a dynamic attribute being created. */
 export const createDynamicAttributeId = (): ProtocolObjectId =>
   createProtocolObjectId();
-
-/**
- * Every value name that a node type's Label uses, in any language, each once:
- * attributes, dynamic attributes, functions, conditions and the rest, its
- * conditional text included. `definition` is read leniently, as a Label that
- * is still being written has it.
- */
-export const dynamicAttributeValueNames = (
-  definition: unknown,
-): readonly string[] => {
-  const names = new Set<string>();
-  for (const message of Object.values(codebookTextOf(definition))) {
-    for (const name of dynamicValueNamesIn(message)) names.add(name);
-  }
-  return [...names];
-};
-
-/**
- * The definitions of one owner, by id, read leniently. A node type's include
- * its Label under `LABEL_DEFINITION_KEY` (`codebookDefinitionsOf`).
- */
-type Definitions = Readonly<Record<string, unknown>>;
-
-/**
- * The key of a node type's Label among its definitions: no dynamic
- * attribute's id is this word, because every id is a UUID.
- */
-export const LABEL_DEFINITION_KEY = 'label';
-
-/**
- * A codebook entity type's definitions, by key (see `Definitions`): its
- * dynamic attributes and, for a node type, its Label. Read leniently.
- */
-export const codebookDefinitionsOf = (
-  entityDefinition: unknown,
-): Definitions => {
-  if (!isRecord(entityDefinition)) return {};
-  const { dynamicAttributes, label } = entityDefinition;
-  return {
-    ...(isRecord(dynamicAttributes) ? dynamicAttributes : {}),
-    ...(label === undefined ? {} : { [LABEL_DEFINITION_KEY]: label }),
-  };
-};

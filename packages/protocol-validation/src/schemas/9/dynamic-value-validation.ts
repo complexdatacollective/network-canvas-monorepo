@@ -14,7 +14,6 @@ import {
   findMissingContextualValue,
 } from './contextual-values.ts';
 import {
-  codebookDefinitionValueContext,
   conditionsContextOf,
   type DynamicValueForm,
   type DynamicValueRole,
@@ -30,6 +29,8 @@ import {
   dynamicValueWithheldRolesAt,
   functionsContextOf,
   interfaceTextValueContext,
+  interviewDynamicAttributesOf,
+  labelValueContext,
   parseDynamicValueName,
   namedDefinitionsIn,
 } from './dynamic-values.ts';
@@ -128,11 +129,7 @@ const variablesOf = (
   );
 };
 
-/**
- * The dynamic attributes of a codebook entity type (its `dynamicAttributes`,
- * not its Label), by id, each with its name and its description, read
- * leniently.
- */
+/** The dynamic attributes of a codebook entity type, by id, read leniently. */
 const dynamicAttributesOf = (
   codebook: unknown,
   subject: ResolvedSubject | undefined,
@@ -245,6 +242,7 @@ export const dynamicValueContextFor = ({
     ...withFunctions(
       functionsContextOf(isRecord(stage) ? stage.functions : undefined),
     ),
+    ...interviewDynamicAttributesOf(codebook),
     dynamicAttributesFor: (role) =>
       dynamicAttributesOf(codebook, roleSubjectOf(role, stageSubject, form)),
     entityTypeOf: (role) => {
@@ -323,7 +321,8 @@ export const stageDynamicValueContext = ({
   };
 };
 
-type SiteHit = Readonly<{
+/** A localized string of a protocol, as the checks of its text read it. */
+export type SiteHit = Readonly<{
   path: Path;
   value: Readonly<Record<string, string>>;
   dynamicValues?: DynamicValueSite;
@@ -436,10 +435,8 @@ export const findSiteMessageProblem = (
 
 /**
  * What the text at `path` (from the protocol's root) can show: a stage's
- * text, as its site says (`dynamicValueContextFor`); the text of a codebook
- * entity type's dynamic attribute or of a node type's Label
- * (`codebookDefinitionValueContext`); or interface text
- * (`interfaceTextValueContext`). Built-in wording can also show the
+ * text, as its site says (`dynamicValueContextFor`); a node type's Label
+ * (`labelValueContext`); or interface text (`interfaceTextValueContext`). Built-in wording can also show the
  * contextual values of its binding (`contextual`). Undefined for text that
  * is none of these.
  */
@@ -462,7 +459,7 @@ const ownSiteContextOf = (
 ): DynamicValueSiteContext | undefined => {
   const [root, second, third] = path;
   if (root === 'interfaceText' && site === 'interfaceText') {
-    return interfaceTextValueContext(undefined);
+    return interfaceTextValueContext(undefined, protocol.codebook);
   }
   if (root === 'stages' && typeof second === 'number') {
     const stage = protocol.stages[second];
@@ -474,27 +471,18 @@ const ownSiteContextOf = (
       site,
     });
   }
-  if (root !== 'codebook' || site !== 'codebookDefinition') return undefined;
-  if (second === 'ego') {
-    return codebookDefinitionValueContext({
-      codebook: protocol.codebook,
-      entity: 'ego',
-    });
-  }
-  if ((second === 'node' || second === 'edge') && typeof third === 'string') {
-    return codebookDefinitionValueContext({
-      codebook: protocol.codebook,
-      entity: second,
-      type: third,
-    });
-  }
-  return undefined;
+  return root === 'codebook' &&
+    second === 'node' &&
+    typeof third === 'string' &&
+    site === 'codebookDefinition'
+    ? labelValueContext({ codebook: protocol.codebook, type: third })
+    : undefined;
 };
 
 /**
- * Every problem with the dynamic values a protocol's stages show, that the
- * text of its codebook entity types' dynamic attributes and node types' own
- * Labels shows, and that its interface text shows: at each site, in each language, a name that refers to nothing (no
+ * Every problem with the dynamic values that a protocol's stages, the Labels of
+ * its node types and its interface text show: at each site, in each language, a
+ * name that refers to nothing (no
  * such attribute, condition, function, dynamic attribute or role), a value
  * that site cannot show, a version for a case the value does not have, and
  * any misuse `findDynamicValueProblem` finds.

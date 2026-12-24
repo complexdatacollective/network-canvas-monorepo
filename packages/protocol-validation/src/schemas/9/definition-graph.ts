@@ -1,29 +1,19 @@
 import { isRecord } from '@codaco/shared-consts';
 
 import { dynamicValueNamesIn } from '../../localization/dynamicValueMessages.ts';
-import type { StructuralCodebook } from './codebook/codebook.ts';
-import type { Label } from './codebook/label.ts';
+import type {
+  ValuesCodebook,
+  ValuesOwner,
+} from './codebook/values-codebook.ts';
 import type { ResolvedSubject } from './common/subjects.ts';
-import {
-  type ConditionRule,
-  type Conditions,
-  isEdgeCountRule,
-} from './conditions.ts';
-import {
-  type CodebookDynamicAttribute,
-  type CodebookDynamicAttributes,
-  DYNAMIC_ATTRIBUTE_TYPES,
-} from './dynamic-attributes.ts';
+import { type ConditionRule, isEdgeCountRule } from './conditions.ts';
+import { DYNAMIC_ATTRIBUTE_TYPES } from './dynamic-attributes.ts';
 import {
   dynamicValueNameFor,
   parseDynamicValueName,
 } from './dynamic-value-names.ts';
 import { type FilterRule, TypeLevelOperators } from './filters/filter.ts';
-import {
-  findAttributeCandidates,
-  functionInputs,
-  type Functions,
-} from './functions.ts';
+import { findAttributeCandidates, functionInputs } from './functions.ts';
 import { heldTranslations } from './localized-string.ts';
 import { resolveRuleAttribute } from './rule-attributes.ts';
 
@@ -85,33 +75,29 @@ export type DefinitionRead = Readonly<{ path: Path; presenceOnly: boolean }> &
     | Readonly<{ kind: 'today' }>
   );
 
-/** What an owner has that this walk reads. */
-type OwnerDefinition = Readonly<{
-  label?: Label | undefined;
-  dynamicAttributes?: CodebookDynamicAttributes | undefined;
-  conditions?: Conditions | undefined;
-  functions?: Functions | undefined;
-}>;
-
 const entryOf = <T>(
   record: Readonly<Record<string, T>> | undefined,
   key: string,
 ): T | undefined =>
   record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
 
-const ownerPath = (owner: DefinitionOwner): Path =>
+/** Where an owner is in the codebook. */
+export const ownerPath = (owner: DefinitionOwner): Path =>
   'type' in owner ? [owner.entity, owner.type] : [owner.entity];
 
-const ownerDefinitionOf = (
-  codebook: StructuralCodebook,
+/** What the codebook has of an owner, or undefined where it has none. */
+export const ownerDefinitionOf = (
+  codebook: ValuesCodebook,
   owner: DefinitionOwner,
-): OwnerDefinition | undefined =>
+): ValuesOwner | undefined =>
   'type' in owner
-    ? entryOf<OwnerDefinition>(codebook[owner.entity], owner.type)
+    ? entryOf<ValuesOwner>(codebook[owner.entity], owner.type)
     : codebook[owner.entity];
 
 /** Every owner that the codebook declares: node types, edge types, the participant, the interview. */
-const ownersOf = (codebook: StructuralCodebook): DefinitionOwner[] => [
+export const definitionOwnersOf = (
+  codebook: ValuesCodebook,
+): DefinitionOwner[] => [
   ...(['node', 'edge'] as const).flatMap((entity) =>
     Object.keys(codebook[entity] ?? {}).map((type) => ({ entity, type })),
   ),
@@ -175,13 +161,12 @@ const writtenNames = (definition: unknown): WrittenName[] => {
 };
 
 /**
- * The names that one stored definition writes, each once: the names of values,
+ * The names that one stored definition (a `CodebookDynamicAttribute` or a
+ * `Label`) writes, each once: the names of values,
  * and `condition_<id>` for each condition that decides a case or a version.
  * Read leniently, as a definition that is still being edited has it.
  */
-export const valueNamesIn = (
-  definition: CodebookDynamicAttribute | Label,
-): readonly string[] => [
+export const valueNamesIn = (definition: unknown): readonly string[] => [
   ...new Set(writtenNames(definition).map(({ name }) => name)),
 ];
 
@@ -204,7 +189,7 @@ const ruleOwnerOf = (rule: FilterRule): DefinitionOwner | undefined => {
 
 /** What one rule of a condition of `owner` reads, at `path`. */
 const ruleReads = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   owner: DefinitionOwner,
   rule: ConditionRule,
   path: Path,
@@ -273,7 +258,7 @@ const subjectOf = (owner: DefinitionOwner): ResolvedSubject | undefined => {
  * it is refused where the definition is checked.
  */
 const nameReads = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   owner: DefinitionOwner,
   name: string,
   path: Path,
@@ -342,7 +327,7 @@ const nameReads = (
 
 /** What the use of a function `id` of `owner` reads. */
 const functionReads = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   owner: DefinitionOwner,
   id: string,
 ): DefinitionRead[] => {
@@ -404,7 +389,7 @@ const functionReads = (
  * compare. A definition that does not exist reads nothing.
  */
 export const definitionReads = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   { owner, kind, id }: DefinitionRef,
 ): readonly DefinitionRead[] => {
   if (kind === 'function') return functionReads(codebook, owner, id);
@@ -455,7 +440,7 @@ const readKey = (read: DefinitionRead): string => {
  * ways is listed as one read that is not.
  */
 export const readsReachedFrom = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   start: readonly DefinitionRead[],
 ): readonly DefinitionRead[] => {
   const reached = new Map<string, DefinitionRead>();
@@ -479,11 +464,11 @@ export const readsReachedFrom = (
 };
 
 /** Everything that a definition reads, directly or through others. */
-const readsOf = (codebook: StructuralCodebook, ref: DefinitionRef) =>
+const readsOf = (codebook: ValuesCodebook, ref: DefinitionRef) =>
   readsReachedFrom(codebook, definitionReads(codebook, ref));
 
 const reachesDefinition = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   from: DefinitionRef,
   to: DefinitionRef,
 ): boolean => {
@@ -498,15 +483,15 @@ const reachesDefinition = (
  * not `from`, and does not read it, directly or through others.
  */
 export const definitionMayRead = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   from: DefinitionRef,
   to: DefinitionRef,
 ): boolean =>
   refKey(from) !== refKey(to) && !reachesDefinition(codebook, to, from);
 
 /** Every dynamic attribute, in the order of the codebook's owners. */
-const dynamicAttributesOf = (codebook: StructuralCodebook) =>
-  ownersOf(codebook).flatMap((owner) =>
+const dynamicAttributesOf = (codebook: ValuesCodebook) =>
+  definitionOwnersOf(codebook).flatMap((owner) =>
     Object.entries(
       ownerDefinitionOf(codebook, owner)?.dynamicAttributes ?? {},
     ).map(([id, { name }]) => ({ owner, id, name })),
@@ -517,7 +502,7 @@ const dynamicAttributesOf = (codebook: StructuralCodebook) =>
  * or through others.
  */
 export const dynamicAttributesReading = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   reads: (read: DefinitionRead) => boolean,
 ): readonly Readonly<{ owner: DefinitionOwner; id: string; name: string }>[] =>
   dynamicAttributesOf(codebook).filter(({ owner, id }) =>
@@ -525,23 +510,16 @@ export const dynamicAttributesReading = (
   );
 
 const isEncryptedAttribute = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   subject: ResolvedSubject,
   id: string,
 ): boolean => {
   const owner =
     subject.entity === 'ego'
       ? codebook.ego
-      : entryOf<Pick<NonNullable<StructuralCodebook['ego']>, 'variables'>>(
-          codebook[subject.entity],
-          subject.type,
-        );
+      : entryOf<ValuesOwner>(codebook[subject.entity], subject.type);
   const variable = entryOf(owner?.variables, id);
-  return (
-    variable !== undefined &&
-    'encrypted' in variable &&
-    variable.encrypted === true
-  );
+  return variable?.encrypted === true;
 };
 
 /**
@@ -550,7 +528,7 @@ const isEncryptedAttribute = (
  * the answer.
  */
 export const dynamicAttributeReadsEncrypted = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   ref: DefinitionRef,
 ): boolean =>
   readsOf(codebook, ref).some(
@@ -566,7 +544,7 @@ export const dynamicAttributeReadsEncrypted = (
  * one. A rule can then only test whether it has an answer.
  */
 export const ruleAttributeEncrypted = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   rule: Pick<FilterRule, 'type' | 'options'>,
 ): boolean => {
   const attribute = resolveRuleAttribute(codebook, rule);
@@ -593,30 +571,74 @@ export const ruleAttributeEncrypted = (
 };
 
 /**
- * The definitions through which `ref` reads itself, by one of the shortest
- * ways, from the first that it reads to the last; undefined when it does not
- * read itself.
+ * How `ref` reads itself, by one of the shortest ways: the definitions through
+ * which it does, from the first that it reads to the last, and where it reads
+ * the first of them (`at`). Undefined when it does not read itself.
  */
 const wayBackTo = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
   ref: DefinitionRef,
-): readonly DefinitionRef[] | undefined => {
+): Readonly<{ at: Path; way: readonly DefinitionRef[] }> | undefined => {
   const target = refKey(ref);
   const visited = new Set<string>();
-  const pending: { at: DefinitionRef; way: readonly DefinitionRef[] }[] = [
-    { at: ref, way: [] },
-  ];
+  const pending: {
+    from: DefinitionRef;
+    at?: Path;
+    way: readonly DefinitionRef[];
+  }[] = [{ from: ref, way: [] }];
   for (let next = pending.shift(); next; next = pending.shift()) {
-    for (const read of definitionReads(codebook, next.at)) {
+    for (const read of definitionReads(codebook, next.from)) {
       if (read.kind !== 'definition') continue;
       const key = refKey(read.ref);
-      if (key === target) return next.way;
+      const at = next.at ?? read.path;
+      if (key === target) return { at, way: next.way };
       if (visited.has(key)) continue;
       visited.add(key);
-      pending.push({ at: read.ref, way: [...next.way, read.ref] });
+      pending.push({ from: read.ref, at, way: [...next.way, read.ref] });
     }
   }
   return undefined;
+};
+
+/** What a cycle calls each dynamic attribute and Label; a function has no name. */
+const calledInCycle = (
+  codebook: ValuesCodebook,
+  { owner, kind, id }: DefinitionRef,
+): string | undefined => {
+  const definition = ownerDefinitionOf(codebook, owner);
+  if (kind === 'label') {
+    return `the label of the node type "${definition?.name ?? ('type' in owner ? owner.type : '')}"`;
+  }
+  const name =
+    kind === 'dynamicAttribute'
+      ? entryOf(definition?.dynamicAttributes, id)?.name
+      : undefined;
+  return name === undefined ? undefined : `"${name}"`;
+};
+
+/**
+ * The cycle through which a dynamic attribute or a Label reads itself, directly
+ * or through others: the message, and where the definition reads the first of
+ * them (`at`, from the codebook). Undefined when it does not read itself.
+ */
+export const definitionCycleOf = (
+  codebook: ValuesCodebook,
+  ref: DefinitionRef,
+): Readonly<{ at: Path; message: string }> | undefined => {
+  const found = wayBackTo(codebook, ref);
+  if (found === undefined) return undefined;
+  const name = calledInCycle(codebook, ref) ?? '';
+  const through = found.way
+    .map((each) => calledInCycle(codebook, each))
+    .find((each) => each !== undefined);
+  return {
+    at: found.at,
+    message: `${
+      ref.kind === 'label'
+        ? `T${name.slice(1)}`
+        : `The dynamic attribute ${name}`
+    } reads itself${through === undefined ? '' : ` through ${through}`}.`,
+  };
 };
 
 /**
@@ -627,30 +649,21 @@ const wayBackTo = (
  * here: they are problems of those functions.
  */
 export const findDefinitionCycles = (
-  codebook: StructuralCodebook,
+  codebook: ValuesCodebook,
 ): readonly Readonly<{ path: Path; message: string }>[] => {
-  /** What each is called, as another reads itself through it. */
-  const names = new Map<string, string>();
-  const refs: DefinitionRef[] = [];
-  for (const { owner, id, name } of dynamicAttributesOf(codebook)) {
-    const ref = { owner, kind: 'dynamicAttribute', id } as const;
-    refs.push(ref);
-    names.set(refKey(ref), `"${name}"`);
-  }
-  for (const [type, definition] of Object.entries(codebook.node ?? {})) {
-    if (definition.label === undefined) continue;
-    const ref = labelRef(type);
-    refs.push(ref);
-    names.set(
-      refKey(ref),
-      `the label of the node type "${definition.name ?? type}"`,
-    );
-  }
+  const refs: DefinitionRef[] = [
+    ...dynamicAttributesOf(codebook).map(
+      ({ owner, id }) => ({ owner, kind: 'dynamicAttribute', id }) as const,
+    ),
+    ...Object.entries(codebook.node ?? {}).flatMap(([type, definition]) =>
+      definition.label === undefined ? [] : [labelRef(type)],
+    ),
+  ];
   const reported: DefinitionRef[] = [];
   return refs.flatMap((ref) => {
-    const way = wayBackTo(codebook, ref);
+    const cycle = definitionCycleOf(codebook, ref);
     if (
-      way === undefined ||
+      cycle === undefined ||
       reported.some(
         (other) =>
           reachesDefinition(codebook, ref, other) &&
@@ -660,21 +673,13 @@ export const findDefinitionCycles = (
       return [];
     }
     reported.push(ref);
-    const name = names.get(refKey(ref)) ?? '';
-    const through = way
-      .map((each) => names.get(refKey(each)))
-      .find((each) => each !== undefined);
     return [
       {
         path: [
           ...ownerPath(ref.owner),
           ...(ref.kind === 'label' ? ['label'] : ['dynamicAttributes', ref.id]),
         ],
-        message: `${
-          ref.kind === 'label'
-            ? `T${name.slice(1)}`
-            : `The dynamic attribute ${name}`
-        } reads itself${through === undefined ? '' : ` through ${through}`}.`,
+        message: cycle.message,
       },
     ];
   });

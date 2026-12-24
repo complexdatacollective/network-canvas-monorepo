@@ -195,6 +195,29 @@ export type ParsedDynamicValuePath =
       variableId: string;
     }>;
 
+/**
+ * The id of the attribute or dynamic attribute that a name names, of anyone on
+ * screen or of the interview: what a case key of a select on it is an option of.
+ */
+export const attributeIdNamed = (
+  parsed: ParsedDynamicValuePath,
+): string | undefined => {
+  switch (parsed.kind) {
+    case 'attribute':
+      return parsed.variableId;
+    case 'dynamicAttribute':
+    case 'interviewDynamicAttribute':
+      return parsed.id;
+    case 'intrinsic':
+    case 'contextual':
+    case 'label':
+    case 'condition':
+    case 'function':
+    default:
+      return undefined;
+  }
+};
+
 /** The name of a value, as `dynamicValueNameFor` describes it. */
 const nameOf = (value: ParsedDynamicValuePath): string => {
   switch (value.kind) {

@@ -17,6 +17,9 @@ const INITIALS = testId('initials');
 const LETTERS = testId('letters');
 const PEOPLE = testId('people');
 const TITLE = testId('title');
+const GROUP = testId('group');
+const ADULT = testId('adult');
+const SUM = testId('sum');
 
 const nodeValue = (variableId: string) =>
   dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
@@ -25,8 +28,8 @@ const nodeValue = (variableId: string) =>
 const renamedId = (id: string) => testId(`renamed ${id}`);
 
 /**
- * A protocol whose person type has a Label of its own with inline logic, a
- * dynamic attribute, and a function that reads the person's name, and whose
+ * A protocol whose person type has a Label of its own with conditional text,
+ * a dynamic attribute with a value and one with cases, and a function that reads the person's name, and whose
  * one stage counts the people.
  */
 const protocol = () => ({
@@ -46,7 +49,47 @@ const protocol = () => ({
           fr: `{${nodeValue(NAME)}}`,
         },
         dynamicAttributes: {
-          [TITLE]: { name: 'Title', text: { en: `Dr {${nodeValue(NAME)}}` } },
+          [TITLE]: {
+            name: 'Title',
+            type: 'text',
+            value: { value: nodeValue(NAME) },
+          },
+          [GROUP]: {
+            name: 'Group',
+            type: 'text',
+            value: {
+              cases: [
+                {
+                  conditionId: ADULT,
+                  when: 'met',
+                  value: { value: nodeValue(CATEGORY) },
+                },
+              ],
+              otherwise: { value: nodeValue(NAME) },
+            },
+          },
+        },
+        conditions: {
+          [ADULT]: {
+            about: 'node',
+            rules: [
+              {
+                type: 'node',
+                id: testId('age-rule'),
+                options: {
+                  type: PERSON,
+                  attribute: AGE,
+                  operator: 'GREATER_THAN',
+                  value: 17,
+                },
+              },
+              {
+                type: 'node',
+                id: testId('title-rule'),
+                options: { type: PERSON, attribute: TITLE, operator: 'EXISTS' },
+              },
+            ],
+          },
         },
         functions: {
           [INITIALS]: {
@@ -57,6 +100,10 @@ const protocol = () => ({
             function: 'firstLetters',
             from: { value: nodeValue(NAME) },
             count: { value: nodeValue(AGE) },
+          },
+          [SUM]: {
+            function: 'add',
+            values: [{ number: 1 }, { value: nodeValue(AGE) }],
           },
         },
       },
@@ -75,7 +122,7 @@ const protocol = () => ({
 });
 
 describe('rewriteCodebookIds and a codebook entity type’s definitions', () => {
-  it('finds the attributes that the label and a dynamic attribute show, and that a function reads', () => {
+  it('finds the attributes that the label shows and a dynamic attribute reads, and that a function reads', () => {
     const hits = [
       ...walkSchemaReferences(ProtocolStructureSchema, protocol()),
     ].filter(isAttributeHit);
@@ -86,7 +133,19 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
         [`codebook.node.${PERSON}.label.en`, CATEGORY],
         [`codebook.node.${PERSON}.label.en`, NAME],
         [`codebook.node.${PERSON}.label.fr`, NAME],
-        [`codebook.node.${PERSON}.dynamicAttributes.${TITLE}.text.en`, NAME],
+        [
+          `codebook.node.${PERSON}.dynamicAttributes.${TITLE}.value.value`,
+          NAME,
+        ],
+        [
+          `codebook.node.${PERSON}.dynamicAttributes.${GROUP}.value.cases.0.value.value`,
+          CATEGORY,
+        ],
+        [
+          `codebook.node.${PERSON}.dynamicAttributes.${GROUP}.value.otherwise.value`,
+          NAME,
+        ],
+        [`codebook.node.${PERSON}.functions.${SUM}.values.1.value`, AGE],
         [`codebook.node.${PERSON}.functions.${INITIALS}.from.value`, NAME],
         [`codebook.node.${PERSON}.functions.${LETTERS}.from.value`, NAME],
         [`codebook.node.${PERSON}.functions.${LETTERS}.count.value`, AGE],
@@ -94,7 +153,7 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
     );
   });
 
-  it('renames the attributes that the label and a dynamic attribute show, the attribute that a function reads, and the node type that a function counts', () => {
+  it('renames the attributes that the label shows and a dynamic attribute reads, the attribute that a function reads, and the node type that a function counts', () => {
     const copy = protocol();
     rewriteCodebookIds(ProtocolStructureSchema, copy, {
       typeId: renamedId,
@@ -111,7 +170,35 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
       fr: `{${name}}`,
     });
     expect(person?.dynamicAttributes).toEqual({
-      [TITLE]: { name: 'Title', text: { en: `Dr {${name}}` } },
+      [TITLE]: { name: 'Title', type: 'text', value: { value: name } },
+      [GROUP]: {
+        name: 'Group',
+        type: 'text',
+        value: {
+          cases: [
+            {
+              conditionId: ADULT,
+              when: 'met',
+              value: { value: nodeValue(renamedId(CATEGORY)) },
+            },
+          ],
+          otherwise: { value: name },
+        },
+      },
+    });
+    // A rule keeps the id of the dynamic attribute that it names.
+    expect(person?.conditions).toMatchObject({
+      [ADULT]: {
+        rules: [
+          {
+            options: {
+              type: renamedId(PERSON),
+              attribute: renamedId(AGE),
+            },
+          },
+          { options: { type: renamedId(PERSON), attribute: TITLE } },
+        ],
+      },
     });
     expect(person?.functions).toEqual({
       [INITIALS]: { function: 'initials', from: { value: name } },
@@ -119,6 +206,10 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
         function: 'firstLetters',
         from: { value: name },
         count: { value: nodeValue(renamedId(AGE)) },
+      },
+      [SUM]: {
+        function: 'add',
+        values: [{ number: 1 }, { value: nodeValue(renamedId(AGE)) }],
       },
     });
     expect(renamed.stages[0]?.functions).toEqual({

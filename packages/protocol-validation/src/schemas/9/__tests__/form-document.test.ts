@@ -445,6 +445,38 @@ describe('logic blocks that read a field through a function', () => {
     ).toEqual([]);
   });
 
+  it('follows a dynamic attribute to the field that its value, or a test of its presence, depends on', () => {
+    const GREETING = testId('greeting');
+    const greeting = dynamicValueNameFor({
+      kind: 'dynamicAttribute',
+      role: 'ego',
+      id: GREETING,
+    });
+    const problemsReading = (inside: string, before: string) => {
+      const protocol = protocolWith(
+        egoForm(
+          localized(
+            `${field(before)}\n\n{${greeting}, select, missing {} other {${field(inside)}}}`,
+          ),
+        ),
+      );
+      Object.assign(protocol.codebook.ego, {
+        dynamicAttributes: {
+          [GREETING]: {
+            name: 'Greeting',
+            type: 'text',
+            value: { value: egoValue('egoName') },
+          },
+        },
+      });
+      return problemsOf(protocol).map(({ message }) => message);
+    };
+    expect(problemsReading(NAME_FIELD, AGE_FIELD)).toEqual([
+      FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+    ]);
+    expect(problemsReading(AGE_FIELD, NAME_FIELD)).toEqual([]);
+  });
+
   it('follows a function through the functions that it reads', () => {
     expect(
       problemsOf(

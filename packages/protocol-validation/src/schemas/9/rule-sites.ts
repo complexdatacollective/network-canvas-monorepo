@@ -1,3 +1,8 @@
+import { isRecord, valueAtPath } from '@codaco/shared-consts';
+
+import type { FilterRule } from './filters/filter.ts';
+import type { Stage } from './stages/index.ts';
+
 /**
  * The places outside a condition that contain rules:
  * - `skipLogic`, the skip logic of a stage;
@@ -83,3 +88,49 @@ export const RULE_SITES: Readonly<Record<RuleSite, RuleSiteDefinition>> = {
     function: 'none',
   },
 };
+
+/** The rules at one site of a stage, with where they are, from the stage. */
+export type StageRules<Rule> = Readonly<{
+  site: RuleSite;
+  path: readonly (string | number)[];
+  rules: readonly Rule[];
+}>;
+
+/**
+ * The rules of a stage outside its conditions, by where they are: its skip
+ * logic, its filter, the filter of each preset and that of each side panel. A
+ * stage that is still being written is read leniently.
+ */
+export function stageRulesOf(stage: Stage): StageRules<FilterRule>[];
+export function stageRulesOf(stage: unknown): StageRules<unknown>[];
+export function stageRulesOf(stage: unknown): StageRules<unknown>[] {
+  const at = (
+    site: RuleSite,
+    path: readonly (string | number)[],
+  ): StageRules<unknown>[] => {
+    const rulesPath = [...path, 'filter', 'rules'];
+    const rules = valueAtPath(stage, rulesPath);
+    return Array.isArray(rules) ? [{ site, path: rulesPath, rules }] : [];
+  };
+  const listed = (
+    key: 'presets' | 'panels',
+    siteOf: (entry: unknown) => RuleSite,
+  ) => {
+    const entries = valueAtPath(stage, [key]);
+    return Array.isArray(entries)
+      ? entries.flatMap((entry: unknown, index) =>
+          at(siteOf(entry), [key, index]),
+        )
+      : [];
+  };
+  return [
+    ...at('skipLogic', ['skipLogic']),
+    ...at('stageFilter', []),
+    ...listed('presets', () => 'presetFilter'),
+    ...listed('panels', (panel) =>
+      isRecord(panel) && panel.dataSource === 'existing'
+        ? 'panelNetwork'
+        : 'panelDataFile',
+    ),
+  ];
+}

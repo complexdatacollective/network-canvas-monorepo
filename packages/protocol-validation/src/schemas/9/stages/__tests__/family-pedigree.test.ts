@@ -307,7 +307,7 @@ describe('familyPedigreeStage', () => {
     const problemOf = (message: string, locale = 'en') =>
       findSiteMessageProblem(
         message,
-        interfaceTextValueContext(PEDIGREE_PERSON_BINDING),
+        interfaceTextValueContext(PEDIGREE_PERSON_BINDING, {}),
         locale,
       );
 
@@ -919,7 +919,9 @@ describe('the conditions of a Family Pedigree stage', () => {
     ).toEqual([
       {
         path: 'stages.0.prompt.en',
-        message: expect.stringContaining('has logic whose rules are about'),
+        message: expect.stringContaining(
+          'has conditional text whose rules are about',
+        ),
       },
     ]);
   });

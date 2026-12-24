@@ -7,13 +7,10 @@ import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.
 import { CodebookTextSchema, codebookTextOf } from '../codebook/label.ts';
 import {
   CodebookDynamicAttributeSchema,
-  codebookDefinitionsOf,
   CodebookDynamicAttributesSchema,
   createDynamicAttributeId,
   DYNAMIC_ATTRIBUTE_TYPES,
-  dynamicAttributeValueNames,
   isValueCases,
-  LABEL_DEFINITION_KEY,
 } from '../dynamic-attributes.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import {
@@ -79,31 +76,6 @@ describe('a node type’s label', () => {
     expect(codebookTextOf({ en: 'Someone' })).toEqual({ en: 'Someone' });
     expect(codebookTextOf({ en: 3 })).toEqual({});
     expect(codebookTextOf(undefined)).toEqual({});
-  });
-
-  it('uses each name once, in every language, its conditional text included', () => {
-    expect(
-      dynamicAttributeValueNames({
-        en: `{${known}, select, true {{${NICKNAME}}} other {Someone}}`,
-        fr: `{${NICKNAME}}`,
-      }),
-    ).toEqual([known, NICKNAME]);
-  });
-
-  it('is one of the definitions of its type, with the dynamic attributes', () => {
-    const label = { en: 'Someone' };
-    const nickname = {
-      name: 'Nickname',
-      type: 'text',
-      value: { value: NICKNAME },
-    };
-    expect(
-      codebookDefinitionsOf({
-        label,
-        dynamicAttributes: { [KNOWN]: nickname },
-      }),
-    ).toEqual({ [KNOWN]: nickname, [LABEL_DEFINITION_KEY]: label });
-    expect(codebookDefinitionsOf(undefined)).toEqual({});
   });
 });
 

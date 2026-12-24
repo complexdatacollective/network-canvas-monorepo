@@ -9,18 +9,21 @@ import { ProtocolSchemaV9 } from '../schema.ts';
  * protocol, whose person type has the starting Label (or `person.label`), with
  * `person`, `knows`
  * and `ego` written over its person type, its "knows" edge type and the
- * participant, and with `stages` in place of its stages.
+ * participant, with `interview` as its interview's definitions, and with
+ * `stages` in place of its stages.
  */
 export const protocolWithDefinitions = ({
   person = {},
   knows = {},
   ego = {},
+  interview,
   stages,
   locales = ['en'],
 }: Readonly<{
   person?: Readonly<Record<string, unknown>>;
   knows?: Readonly<Record<string, unknown>>;
   ego?: Readonly<Record<string, unknown>>;
+  interview?: Readonly<Record<string, unknown>> | undefined;
   stages?: readonly unknown[];
   locales?: readonly string[];
 }> = {}) => {
@@ -48,6 +51,7 @@ export const protocolWithDefinitions = ({
           knows: { ...base.codebook.edge.knows, ...knows },
         },
         ego: { ...base.codebook.ego, ...ego },
+        ...(interview !== undefined && { interview }),
       },
       stages: stages ?? base.stages,
     }),

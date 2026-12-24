@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { dynamicAttributeReference } from '../dynamic-attribute-reference.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { entityTypeReference } from '../entity-type-reference.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
@@ -199,7 +200,7 @@ export const InterviewRuleSchema = z.strictObject({
   id: protocolObjectId('rule'),
   options: z.strictObject({
     /** The id of a dynamic attribute of the interview. */
-    attribute: z.uuid(),
+    attribute: dynamicAttributeReference(),
     operator: AllOperators,
     value: filterValueSchema,
   }),

@@ -177,6 +177,23 @@ describe('readContentDocument', () => {
     expect(texts(block.logic.other)).toEqual(['Someone.']);
   });
 
+  it('reads a choice by a dynamic attribute as one by an attribute: by its options, and by its number', () => {
+    const kindOf = (message: string) => {
+      const { nodes, problems } = readContentDocument(message);
+      expect(problems).toEqual([]);
+      const [block] = nodes;
+      return block?.kind === 'logic' ? block.logic.kind : undefined;
+    };
+    expect(
+      kindOf(`{${DYNAMIC}, select, missing {x} ${FRIEND} {z} other {y}}`),
+    ).toBe('answers');
+    expect(
+      kindOf(
+        `{${DYNAMIC}, select, missing {x} other {{${DYNAMIC}, plural, one {#} other {#}}}}`,
+      ),
+    ).toBe('number');
+  });
+
   it('reads a number block, with a version for no number and each plural category', () => {
     const message = `{${COUNT}, select, missing {No children.} other {{${COUNT}, plural, one {# child} other {# children}}}}`;
     const [block] = readContentDocument(message).nodes;
@@ -331,20 +348,15 @@ describe('readContentDocument', () => {
         'a plural that is not inside a select',
         `{${COUNT}, plural, one {#} other {#}}`,
       ],
-      [
-        'a dynamic attribute, with versions for no answer and any answer',
-        `{${DYNAMIC}, select, missing {x} other {y}}`,
-      ],
-      [
-        'the number of a dynamic attribute',
-        `{${DYNAMIC}, select, missing {x} other {{${DYNAMIC}, plural, one {#} other {#}}}}`,
-      ],
-    ])('reports %s as a choice that is not a logic block', (_, message) => {
-      const { nodes, problems } = readContentDocument(message);
-      expect(problems.map(({ kind }) => kind)).toEqual(['unrecognisedLogic']);
-      // The text is kept, so that nothing is lost.
-      expect(printContentDocument(nodes)).toBe(message);
-    });
+    ])(
+      'reports %s as a choice that is not a conditional section',
+      (_, message) => {
+        const { nodes, problems } = readContentDocument(message);
+        expect(problems.map(({ kind }) => kind)).toEqual(['unrecognisedLogic']);
+        // The text is kept, so that nothing is lost.
+        expect(printContentDocument(nodes)).toBe(message);
+      },
+    );
 
     it('reports a problem inside a version at its version', () => {
       expect(
@@ -594,10 +606,6 @@ describe('readInlineLogic', () => {
       `{${KIND}, select, ${FRIEND} {x} other {y}}`,
     ],
     ['a plural that is not inside a select', `{${COUNT}, plural, other {#}}`],
-    [
-      'a dynamic attribute, which has no answers',
-      `{${DYNAMIC}, select, missing {x} other {y}}`,
-    ],
     [
       'logic inside a version that is not inline logic',
       `{${A}, select, true {{${B}, select, yes {x} other {z}}} other {y}}`,

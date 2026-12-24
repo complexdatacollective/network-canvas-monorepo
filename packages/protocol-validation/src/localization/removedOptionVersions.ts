@@ -1,4 +1,5 @@
 import {
+  attributeIdNamed,
   optionIdFromCaseKey,
   parseDynamicValueName,
 } from '../schemas/9/dynamic-values.ts';
@@ -8,6 +9,7 @@ import { ProtocolStructureSchema } from '../schemas/9/protocol-structure.ts';
 import { setValueAt, valueAt } from '../utils/protocolObjectIdRewrite.ts';
 import {
   isAttributeHit,
+  isDynamicAttributeHit,
   walkSchemaReferences,
 } from '../utils/schemaReferenceWalk.ts';
 import {
@@ -17,8 +19,8 @@ import {
 } from './messageStructure.ts';
 
 /**
- * `nodes` without the versions that a select on `variableId` (shown for any
- * role) gives an option in `optionIds`, at any depth.
+ * `nodes` without the versions that a select on the attribute or dynamic
+ * attribute `variableId` (shown for any role) gives an option in `optionIds`, at any depth.
  */
 const withoutOptionVersions = (
   nodes: readonly MessageNode[],
@@ -30,8 +32,8 @@ const withoutOptionVersions = (
     const parsed = parseDynamicValueName(node.argument);
     const onVariable =
       node.type === 'select' &&
-      parsed?.kind === 'attribute' &&
-      parsed.variableId === variableId;
+      parsed !== undefined &&
+      attributeIdNamed(parsed) === variableId;
     return {
       ...node,
       versions: node.versions
@@ -51,9 +53,25 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * The ids of each variable's options, by variable id, across `owners`: the
- * records that hold variables (the participant's, a node or edge type's),
- * read loosely. Variable ids are unique across a codebook. Option rows
+ * The records of `codebook` that contain attributes or dynamic attributes with
+ * options: the participant, every node and edge type, and the interview. What
+ * `withoutVersionsForRemovedOptions` compares of a codebook before and after a
+ * change.
+ */
+export const codebookOptionOwners = (codebook: unknown): unknown[] => {
+  if (!isRecord(codebook)) return [];
+  return [
+    codebook.ego,
+    ...Object.values(isRecord(codebook.node) ? codebook.node : {}),
+    ...Object.values(isRecord(codebook.edge) ? codebook.edge : {}),
+    codebook.interview,
+  ];
+};
+
+/**
+ * The ids of the options of each attribute and dynamic attribute, by its id,
+ * across `owners` (`codebookOptionOwners`), read loosely. The ids of attributes
+ * and dynamic attributes are unique across a codebook. Option rows
  * without an id (a yes/no variable's) are left out: text chooses those by
  * `true` and `false`, never by an option id.
  */
@@ -62,9 +80,11 @@ const optionIdsByVariable = (
 ): Map<string, Set<string>> => {
   const byVariable = new Map<string, Set<string>>();
   for (const owner of owners) {
-    const variables = isRecord(owner) ? owner.variables : undefined;
-    if (!isRecord(variables)) continue;
-    for (const [variableId, variable] of Object.entries(variables)) {
+    if (!isRecord(owner)) continue;
+    for (const [variableId, variable] of [
+      owner.variables,
+      owner.dynamicAttributes,
+    ].flatMap((record) => Object.entries(isRecord(record) ? record : {}))) {
       const options =
         isRecord(variable) && Array.isArray(variable.options)
           ? variable.options
@@ -85,11 +105,11 @@ const optionIdsByVariable = (
 };
 
 /**
- * The options that each variable had in `before` and no longer has in
- * `after`, by variable id, where both are lists of the records that hold
- * variables (the participant's, a node or edge type's). A variable with no
- * option removed is left out, and so is a variable that `after` no longer
- * has at all: a variable that text uses cannot be deleted.
+ * The options that each attribute or dynamic attribute had in `before` and no
+ * longer has in `after`, by its id, where both are lists of the owners of
+ * options (`codebookOptionOwners`). One with no option removed is left out, and
+ * so is one that `after` no longer has at all: an attribute that text uses
+ * cannot be deleted.
  */
 export const removedOptionIds = (
   before: Iterable<unknown>,
@@ -108,10 +128,10 @@ export const removedOptionIds = (
 
 /**
  * `protocol` without the versions that its text writes for options that the
- * variable `variableId` no longer has (`optionIds`): in every translation of
- * every string that can show values, wherever it is (a stage's text, a form
- * field's question, a panel's title, a node type's Label or dynamic
- * attribute), including the versions of its logic blocks.
+ * attribute or dynamic attribute `variableId` no longer has (`optionIds`): in
+ * every translation of every string that can show values, wherever it is (a
+ * stage's text, a form field's question, a panel's title, a node type's Label,
+ * interface text), including the versions of its logic blocks.
  *
  * A version is written for an option by its id (`optionCaseKey`), so once
  * the option is deleted nothing could ever choose it, and validation refuses
@@ -138,9 +158,12 @@ export const withoutRemovedOptionVersions = <T>(
   for (const hit of walkSchemaReferences(ProtocolStructureSchema, protocol, {
     readAssetBlocks: false,
   })) {
+    const names = isAttributeHit(hit)
+      ? hit.variableId === variableId
+      : isDynamicAttributeHit(hit) && hit.dynamicAttributeId === variableId;
     if (
-      isAttributeHit(hit) &&
-      hit.variableId === variableId &&
+      names &&
+      'inMessage' in hit &&
       hit.inMessage?.optionIds.some((optionId) => removed.has(optionId)) ===
         true
     ) {
@@ -168,10 +191,10 @@ export const withoutRemovedOptionVersions = <T>(
 
 /**
  * `protocol` without the versions that its text writes for the options that
- * a variable had in `before` and no longer has in `after`
- * (`removedOptionIds`), wherever that text is (`withoutRemovedOptionVersions`).
- * `before` and `after` are lists of the records that contain variables (the
- * participant's, a node or edge type's), read loosely.
+ * an attribute or a dynamic attribute had in `before` and no longer has in
+ * `after` (`removedOptionIds`), wherever that text is
+ * (`withoutRemovedOptionVersions`). `before` and `after` are lists of the owners
+ * of options (`codebookOptionOwners`), read loosely.
  *
  * Every tool that stores a codebook change stores it this way, so that
  * deleting an option never leaves a version for it that validation would

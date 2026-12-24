@@ -22,13 +22,11 @@ import {
   functionRolesRead,
   type FunctionUse,
   FunctionUseSchema,
-  functionReadsDynamicAttribute,
   type Functions,
   functionUseSchemaOf,
   FunctionsSchema,
   valueReadsFunction,
   valueTypeFits,
-  attributesReadByFunction,
 } from '../functions.ts';
 
 const NAME = dynamicValueNameFor({
@@ -796,136 +794,7 @@ describe('functionRolesRead', () => {
 });
 
 describe('what a use of a function reads', () => {
-  const TEXT_A = testVariableId('read-text-a');
-  const TEXT_B = testVariableId('read-text-b');
-  const AGE = testVariableId('read-age');
-  const EGO_TEXT = testVariableId('read-ego-text');
-  const nodeVariables = {
-    [TEXT_A]: { name: 'name', type: 'text' },
-    [TEXT_B]: { name: 'nickname', type: 'text' },
-    [AGE]: { name: 'age', type: 'number' },
-  } as const;
-  const egoVariables = { [EGO_TEXT]: { name: 'which', type: 'text' } } as const;
-  const variablesFor = (
-    role: string,
-  ): readonly Readonly<Record<string, { name: string; type: string }>>[] =>
-    role === 'node' ? [nodeVariables] : role === 'ego' ? [egoVariables] : [];
-  const SEARCH = testId('read-search');
   const LETTERS = testId('read-letters');
-  const COUNTED = testId('read-counted');
-
-  it('reads every text attribute, not certainly, when the search is taken from an answer, and the answer itself certainly', () => {
-    const functions: Functions = {
-      [SEARCH]: {
-        function: 'findAttribute',
-        about: 'node',
-        search: {
-          value: dynamicValueNameFor({
-            kind: 'attribute',
-            role: 'ego',
-            variableId: EGO_TEXT,
-          }),
-        },
-      },
-    };
-    expect(attributesReadByFunction(SEARCH, functions, variablesFor)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          role: 'node',
-          variableId: TEXT_A,
-          certain: false,
-        }),
-        expect.objectContaining({
-          role: 'node',
-          variableId: TEXT_B,
-          certain: false,
-        }),
-        expect.objectContaining({
-          role: 'ego',
-          variableId: EGO_TEXT,
-          certain: true,
-        }),
-      ]),
-    );
-    expect(
-      attributesReadByFunction(SEARCH, functions, variablesFor).map(
-        ({ variableId }) => variableId,
-      ),
-    ).not.toContain(AGE);
-  });
-
-  it('follows every parameter: the attribute that a count reads, and the functions that it reads', () => {
-    const functions: Functions = {
-      [LETTERS]: {
-        function: 'firstLetters',
-        from: {
-          value: dynamicValueNameFor({
-            kind: 'attribute',
-            role: 'node',
-            variableId: TEXT_A,
-          }),
-        },
-        count: {
-          value: dynamicValueNameFor({ kind: 'function', id: COUNTED }),
-        },
-      },
-      [COUNTED]: {
-        function: 'firstLetters',
-        from: {
-          value: dynamicValueNameFor({
-            kind: 'attribute',
-            role: 'node',
-            variableId: TEXT_B,
-          }),
-        },
-        count: {
-          value: dynamicValueNameFor({
-            kind: 'attribute',
-            role: 'node',
-            variableId: AGE,
-          }),
-        },
-      },
-    };
-    expect(
-      attributesReadByFunction(LETTERS, functions, variablesFor).map(
-        ({ variableId, certain }) => [variableId, certain],
-      ),
-    ).toEqual([
-      [TEXT_A, true],
-      [TEXT_B, true],
-      [AGE, true],
-    ]);
-  });
-
-  it('reads a label or a dynamic attribute when only a count reads one', () => {
-    const functions: Functions = {
-      [LETTERS]: {
-        function: 'firstLetters',
-        from: {
-          value: dynamicValueNameFor({
-            kind: 'attribute',
-            role: 'node',
-            variableId: TEXT_A,
-          }),
-        },
-        count: {
-          value: dynamicValueNameFor({ kind: 'function', id: COUNTED }),
-        },
-      },
-      [COUNTED]: {
-        function: 'initials',
-        from: { value: dynamicValueNameFor({ kind: 'label', role: 'node' }) },
-      },
-    };
-    expect(functionReadsDynamicAttribute(LETTERS, functions)).toBe(true);
-    expect(
-      functionReadsDynamicAttribute(LETTERS, {
-        ...functions,
-        [COUNTED]: { function: 'numberOfNodes', nodeType: testTypeId('p') },
-      }),
-    ).toBe(false);
-  });
 
   it('finds a function among the values that a value reads, through every parameter and the text of definitions', () => {
     const functions: Functions = {

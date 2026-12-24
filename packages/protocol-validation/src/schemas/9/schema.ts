@@ -19,46 +19,30 @@ import { variableNameFor } from '../../utils/referenceSubjects.ts';
 import { validateReferences } from '../../utils/validateEntityAttributeReferences.ts';
 import {
   entityExists,
-  filterRuleAttributeExists,
-  filterRuleEntityExists,
-  getFilterRuleVariable,
-  getFilterRuleVariableType,
   getVariablesForSubject,
   variableExists,
 } from '../../utils/validation-helpers.ts';
 import { findAssetBlockProblems } from './asset-block-validation.ts';
 import { findColumnMappingProblems } from './common/data-file-columns.ts';
 import {
-  type ConditionRole,
-  type Conditions,
-  isEdgeCountRule,
-} from './conditions.ts';
-import type { DynamicValueRole } from './dynamic-value-names.ts';
+  definitionOwnersOf,
+  findDefinitionCycles,
+  ownerDefinitionOf,
+  ownerPath,
+} from './definition-graph.ts';
+import { findDynamicAttributeValueProblems } from './dynamic-attribute-checks.ts';
 import {
   findDynamicValueProblems,
   stageRolesOf,
 } from './dynamic-value-validation.ts';
-import { stageRoleName } from './dynamic-values.ts';
-import {
-  FilterOperandKinds,
-  LAYOUT_RULE_OPERATORS,
-  OperatorsByVariableType,
-  TypeLevelOperators,
-  type FilterRule,
-  type FunctionRule,
-  isEntityFilterRule,
-} from './filters/index.ts';
 import { findFormDocumentProblems } from './form-document-validation.ts';
+import { findFunctionProblems } from './function-validation.ts';
+import { stageRulesOf } from './rule-sites.ts';
 import {
-  encryptedAttributeReadBy,
-  findFunctionProblems,
-} from './function-validation.ts';
-import {
-  describeFunction,
-  FUNCTION_RESULT_TYPES,
-  functionReadsDynamicAttribute,
-  type Functions,
-} from './functions.ts';
+  type IssueReporter,
+  validateConditions,
+  validateRules,
+} from './rule-validation.ts';
 
 // Re-export all the split schemas
 export * from './assets/index.ts';
@@ -122,471 +106,6 @@ import {
   findValidationContradictions,
   type ValidationContradiction,
 } from './variables/validation-contradictions.ts';
-
-type IssueReporter = (issue: {
-  message: string;
-  path: (string | number)[];
-}) => void;
-
-/**
- * Validate a set of filter rules against the CODEBOOK: entity and attribute
- * existence, that a rule on an encrypted attribute only checks whether it is
- * answered, and operator validity for the attribute's variable type. Shared
- * between an inline stage.filter, skipLogic.filter and panel filters.
- *
- * What shape a rule's operand may have needs no codebook, so it is not asked
- * here: `filterRuleSchema` holds every rule's value to its operator's operand
- * kind (`FilterOperandKinds`) as the rule is parsed, which is what lets a host
- * validating a bare filter reach the same verdict as one validating a whole
- * protocol.
- *
- * `allowEgoRules` is false for stage NODE/EDGE filters, where an ego rule has no
- * meaning as a node/edge filter, and for a side panel that lists the rows of a
- * data file, which has no participant to test. `egoRuleRefusal` is the
- * message for an ego rule there, when it is not a stage filter's.
- *
- * No rule set may compare an encrypted attribute's answers. A side panel that
- * lists the rows of a data file is no exception: no column of the file can be
- * mapped to an encrypted attribute (`findColumnMappingProblems`), so its rows
- * never carry one.
- *
- * `allowLayoutRules` is false for the conditions of a codebook entity type
- * (a node type's Label and dynamic attributes). Deleting a layout looks for
- * the rules naming it in stages only, and schema 8 had no codebook conditions
- * that a migrated layout rule could be in.
- */
-const validateFilterRules = (
-  rules: FilterRule[],
-  codebook: Codebook,
-  basePath: (string | number)[],
-  addIssue: IssueReporter,
-  {
-    allowEgoRules,
-    egoRuleRefusal = 'A filter of the nodes or edges of a stage cannot use a rule about the ego. Use a rule about a node or an edge.',
-    allowLayoutRules,
-  }: {
-    allowEgoRules: boolean;
-    egoRuleRefusal?: string;
-    allowLayoutRules: boolean;
-  },
-) => {
-  rules.forEach((rule, ruleIndex) => {
-    const rulePath = [...basePath, ruleIndex];
-    if (!isEntityFilterRule(rule)) return;
-
-    // An ego rule inside a node/edge filter is degenerate.
-    if (rule.type === 'ego' && !allowEgoRules) {
-      addIssue({
-        message: egoRuleRefusal,
-        path: [...rulePath, 'type'],
-      });
-      return;
-    }
-
-    const hasAttribute = 'attribute' in rule.options && rule.options.attribute;
-
-    // A type-level ego rule (no attribute) is degenerate: the ego entity always
-    // exists, so EXISTS/NOT_EXISTS against it has no meaning.
-    if (rule.type === 'ego' && !hasAttribute) {
-      addIssue({
-        message: 'A rule about the ego must name one of its attributes.',
-        path: [...rulePath, 'options', 'attribute'],
-      });
-      return;
-    }
-
-    // Check entity exists
-    if (!filterRuleEntityExists(rule, codebook)) {
-      addIssue({
-        message:
-          rule.type === 'ego'
-            ? 'This rule is about the ego, but the codebook does not define the ego.'
-            : `This rule is about ${rule.type === 'edge' ? 'an edge' : 'a node'} type that is not in the codebook.`,
-        path: [...rulePath, 'options', 'type'],
-      });
-    }
-
-    // A node rule may name a layout, as it named a layout variable in schema
-    // 8: positions are stored on nodes under the layout's id. Whether a stage
-    // sets the layout for the rule's type is not asked, so a migrated rule
-    // stays valid when no stage does.
-    const layoutAttribute =
-      rule.type === 'node' &&
-      'attribute' in rule.options &&
-      rule.options.attribute !== undefined &&
-      Object.hasOwn(codebook.layouts ?? {}, rule.options.attribute);
-    if (layoutAttribute) {
-      if (!allowLayoutRules) {
-        addIssue({
-          message:
-            'A condition of a node type’s label or dynamic attributes cannot check a layout. Only the rules of a stage can check where a node is placed.',
-          path: [...rulePath, 'options', 'attribute'],
-        });
-        return;
-      }
-      const operators: readonly string[] = LAYOUT_RULE_OPERATORS;
-      if (!operators.includes(rule.options.operator)) {
-        addIssue({
-          message: `Operator "${rule.options.operator}" is not valid for a layout. Valid operators: ${LAYOUT_RULE_OPERATORS.join(', ')}`,
-          path: [...rulePath, 'options', 'operator'],
-        });
-      }
-      return;
-    }
-
-    // Check attribute exists
-    const attributeExists =
-      !hasAttribute || filterRuleAttributeExists(rule, codebook);
-    if (!attributeExists && hasAttribute && 'attribute' in rule.options) {
-      addIssue({
-        message: 'This rule is about an attribute that is not in the codebook.',
-        path: [...rulePath, 'options', 'attribute'],
-      });
-    }
-
-    // An encrypted answer is stored as ciphertext that only the participant's
-    // passphrase opens. Rules are evaluated without it, so a rule comparing
-    // one would compare the ciphertext, and could reveal the answer through
-    // what it skips or lists. Whether it was answered at all survives
-    // encryption: an answer is encrypted into another string, and an
-    // unanswered attribute is stored as no value.
-    const variable = hasAttribute
-      ? getFilterRuleVariable(rule, codebook)
-      : undefined;
-    if (
-      variable?.encrypted &&
-      !TypeLevelOperators.safeParse(rule.options.operator).success
-    ) {
-      addIssue({
-        message: `The attribute "${variable.name}" is encrypted, so a rule can only check whether it has an answer. Rules are checked without the participant's passphrase, so they cannot compare its answers.`,
-        path: [...rulePath, 'options', 'operator'],
-      });
-    }
-
-    // Validate operator based on variable type (only if attribute exists and is valid)
-    if (hasAttribute && attributeExists) {
-      const variableType = getFilterRuleVariableType(rule, codebook);
-      if (variableType) {
-        const validOperators = OperatorsByVariableType[variableType];
-        const shouldAddIssue =
-          validOperators && !validOperators.includes(rule.options.operator);
-        if (shouldAddIssue) {
-          addIssue({
-            message: `This rule compares the answer in a way that ${attributeOfType(variableType)} cannot be compared. Choose another comparison.`,
-            path: [...rulePath, 'options', 'operator'],
-          });
-        }
-      }
-    }
-  });
-};
-
-// A node rule in a condition about an edge is refused before these apply.
-const SEVERAL_TYPES_NODE_RULE_MESSAGES: Record<
-  Exclude<ConditionRole, 'edge'>,
-  string
-> = {
-  node: 'A condition about a node cannot test its attributes when the stage has several node types.',
-  dyadSource:
-    'A condition about a node of a census pair cannot test its attributes when the stage has several node types.',
-  dyadTarget:
-    'A condition about a node of a census pair cannot test its attributes when the stage has several node types.',
-  focal:
-    'A condition about the focal node cannot test its attributes when the stage has several node types.',
-};
-
-/**
- * The problems with a rule that compares the result of a function (see
- * `FunctionRuleSchema`), at `rulePath`: the function is one of the owner's
- * (`functions`), the operator compares a result of its type, the value is
- * one that the operator compares with, and the function reads no dynamic
- * attribute or Label, which a rule cannot read. A function whose result may
- * come from an encrypted attribute (`variablesFor` gives the variables that
- * each role's entity may have) can only be checked for whether it gives a
- * result, as a rule on the attribute itself can only check whether it is
- * answered (see `validateFilterRules`).
- */
-const validateFunctionRule = (
-  rule: FunctionRule,
-  rulePath: (string | number)[],
-  functions: Functions,
-  variablesFor: (
-    role: DynamicValueRole,
-  ) => readonly Readonly<Record<string, Variable>>[],
-  addIssue: IssueReporter,
-) => {
-  const optionsPath = [...rulePath, 'options'];
-  const { function: functionId, operator, value } = rule.options;
-  const use = Object.hasOwn(functions, functionId)
-    ? functions[functionId]
-    : undefined;
-  if (use === undefined) {
-    addIssue({
-      message: 'This rule uses a function that no longer exists.',
-      path: [...optionsPath, 'function'],
-    });
-    return;
-  }
-  if (functionReadsDynamicAttribute(functionId, functions)) {
-    addIssue({
-      message: `Rules cannot read a dynamic attribute or a label, so this rule cannot use ${describeFunction(use)}, which reads one.`,
-      path: [...optionsPath, 'function'],
-    });
-    return;
-  }
-  const resultType = FUNCTION_RESULT_TYPES[use.function];
-  const validOperators = OperatorsByVariableType[resultType] ?? [];
-  if (!validOperators.includes(operator)) {
-    addIssue({
-      message: `This rule compares the result of ${describeFunction(use)}, which is ${resultType === 'number' ? 'a number' : 'text'}, in a way that ${resultType === 'number' ? 'a number' : 'text'} cannot be compared. Choose another comparison.`,
-      path: [...optionsPath, 'operator'],
-    });
-    return;
-  }
-  const encrypted = encryptedAttributeReadBy(
-    functionId,
-    functions,
-    variablesFor,
-  );
-  if (
-    encrypted !== undefined &&
-    !TypeLevelOperators.safeParse(operator).success
-  ) {
-    addIssue({
-      message: `The attribute "${encrypted.name}" is encrypted, and ${describeFunction(use)} ${encrypted.certain ? 'reads' : 'may read'} it, so a rule can only check whether the function gives a result. Rules are checked without the participant's passphrase, so they cannot compare its answers.`,
-      path: [...optionsPath, 'operator'],
-    });
-    return;
-  }
-  if (value === undefined) return;
-  const kind = FilterOperandKinds[operator];
-  const expected =
-    kind === 'none'
-      ? undefined
-      : kind === 'string' || (kind === 'attribute' && resultType === 'text')
-        ? 'string'
-        : 'number';
-  if (expected !== undefined && typeof value !== expected) {
-    addIssue({
-      message: `This rule compares the result of ${describeFunction(use)} with ${expected === 'string' ? 'text' : 'a number'}, so the value that it compares with must be ${expected === 'string' ? 'text' : 'a number'}.`,
-      path: [...optionsPath, 'value'],
-    });
-  }
-};
-
-/**
- * Who declares a set of conditions, which decides what their rules may ask:
- * - `stage`, a stage, whose rules are asked of its subject (`subject`) and
- *   of the participant. A condition may be about only a role that some text
- *   on the stage refers to (`roles`, `stageRolesOf`).
- * - `codebook`, a codebook entity type, whose rules are asked of the entity
- *   itself (`subject`, absent for the participant, whose conditions have
- *   only rules about the participant's own attributes).
- */
-type ConditionsSubject =
-  | { entity: 'node'; types: readonly string[] }
-  | { entity: 'edge'; type: string }
-  | undefined;
-
-type ConditionsOwner =
-  | Readonly<{
-      kind: 'stage';
-      subject: ConditionsSubject;
-      roles: ReadonlySet<DynamicValueRole>;
-    }>
-  | Readonly<{
-      kind: 'codebook';
-      subject: ConditionsSubject;
-    }>;
-
-/**
- * The variables of each entity type that the entity of `role` may be of, in
- * the conditions of `owner`. A codebook entity type's conditions read only
- * the entity itself. A stage's read the participant, and its subject by the
- * roles of one node or one edge; the two ends of an edge can be nodes of any
- * type.
- */
-const conditionVariablesFor =
-  (codebook: Codebook, owner: ConditionsOwner) =>
-  (role: DynamicValueRole): readonly Readonly<Record<string, Variable>>[] => {
-    const { subject } = owner;
-    // The variables of each type the subject may be of: a stage that shows
-    // several node types has a node of any of them.
-    const subjectVariables =
-      subject === undefined
-        ? []
-        : subject.entity === 'node'
-          ? subject.types.map((type) => codebook.node?.[type]?.variables ?? {})
-          : [codebook.edge?.[subject.type]?.variables ?? {}];
-    if (owner.kind === 'codebook') {
-      if (subject === undefined) {
-        return role === 'ego' ? [codebook.ego?.variables ?? {}] : [];
-      }
-      return role === subject.entity ? subjectVariables : [];
-    }
-    if (role === 'ego') return [codebook.ego?.variables ?? {}];
-    if (role === 'edgeFrom' || role === 'edgeTo') {
-      return Object.values(codebook.node ?? {}).map(
-        (definition) => definition.variables ?? {},
-      );
-    }
-    const entity = role === 'edge' ? 'edge' : 'node';
-    return subject?.entity === entity ? subjectVariables : [];
-  };
-
-/**
- * Checks the rules of `conditions`, which sit at `basePath`, against the
- * codebook, the entity (`owner.subject`) their node and edge rules are asked
- * of, and the owner's `functions`. A node rule is about a node of the
- * subject's type; an edge rule asks about that node's edges, or, where the
- * subject is an edge, about that edge itself; a rule that counts edges needs
- * a node to count for. A function rule compares one of the owner's
- * functions. A codebook entity type's conditions are about the entity itself.
- */
-const validateConditions = (
-  conditions: Conditions | undefined,
-  basePath: (string | number)[],
-  codebook: Codebook,
-  owner: ConditionsOwner,
-  {
-    allowEgoRules,
-    allowLayoutRules,
-  }: { allowEgoRules: boolean; allowLayoutRules: boolean },
-  addIssue: IssueReporter,
-  functions: Functions = {},
-) => {
-  const { subject } = owner;
-  const variablesFor = conditionVariablesFor(codebook, owner);
-  for (const [conditionId, condition] of Object.entries(conditions ?? {})) {
-    const conditionPath = [...basePath, conditionId];
-    const rulesPath = [...conditionPath, 'rules'];
-    const aboutEdge = condition.about === 'edge';
-    if (
-      condition.about !== undefined &&
-      subject?.entity !== (aboutEdge ? 'edge' : 'node')
-    ) {
-      addIssue({
-        message: aboutEdge
-          ? 'This condition is about an edge, but the wording that uses it does not refer to an edge.'
-          : 'This condition is about a node, but the wording that uses it does not refer to a node.',
-        path: [...conditionPath, 'about'],
-      });
-      continue;
-    }
-    // A stage's condition is about a role that some text on the stage
-    // refers to; any other could never be used during the interview.
-    if (
-      owner.kind === 'stage' &&
-      condition.about !== undefined &&
-      !owner.roles.has(condition.about)
-    ) {
-      addIssue({
-        message: `This condition is about ${stageRoleName(condition.about)}, but no wording on this stage refers to that ${condition.about === 'edge' ? 'edge' : 'node'}.`,
-        path: [...conditionPath, 'about'],
-      });
-      continue;
-    }
-    // A codebook entity type's definitions read only the entity itself.
-    if (
-      owner.kind === 'codebook' &&
-      condition.about !== undefined &&
-      condition.about !== 'node' &&
-      condition.about !== 'edge'
-    ) {
-      addIssue({
-        message:
-          'This condition must be about the node that the label or dynamic attribute describes.',
-        path: [...conditionPath, 'about'],
-      });
-      continue;
-    }
-    condition.rules.forEach((rule, ruleIndex) => {
-      const rulePath = [...rulesPath, ruleIndex];
-      if (rule.type === 'function') {
-        validateFunctionRule(rule, rulePath, functions, variablesFor, addIssue);
-        return;
-      }
-      // A node or an edge type's definitions read only the entity itself,
-      // never the participant; a stage filter's message would name a stage
-      // that is not there.
-      if (rule.type === 'ego' && owner.kind === 'codebook' && !allowEgoRules) {
-        addIssue({
-          message:
-            subject?.entity === 'edge'
-              ? 'An edge type’s dynamic attributes can test only the edge itself, so they cannot use a rule about the participant. Remove this rule.'
-              : 'A node type’s label and dynamic attributes can test only the node itself, so they cannot use a rule about the participant. Remove this rule.',
-          path: [...rulePath, 'type'],
-        });
-        return;
-      }
-      if (isEdgeCountRule(rule)) {
-        if (aboutEdge) {
-          addIssue({
-            message:
-              'Edges are counted for a node, so a condition about an edge cannot count them.',
-            path: [...rulePath, 'options', 'count'],
-          });
-        }
-        const edgeType = rule.options.type;
-        if (edgeType !== undefined && !codebook.edge?.[edgeType]) {
-          addIssue({
-            message:
-              'This rule counts the edges of a type that is not in the codebook.',
-            path: [...rulePath, 'options', 'type'],
-          });
-        }
-        return;
-      }
-      if (rule.type === 'node') {
-        if (condition.about === 'edge' || subject === undefined) {
-          addIssue({
-            message: 'A node rule needs a condition that is about a node.',
-            path: [...rulePath, 'type'],
-          });
-          return;
-        }
-        // A node of a stage that shows several node types can be of any of
-        // them, so a node rule could name attributes it does not have.
-        if (subject.entity === 'node' && subject.types.length > 1) {
-          addIssue({
-            message:
-              SEVERAL_TYPES_NODE_RULE_MESSAGES[condition.about ?? 'node'],
-            path: [...rulePath, 'type'],
-          });
-          return;
-        }
-      }
-      if (!isEntityFilterRule(rule)) return;
-      const subjectType =
-        subject?.entity === 'node' ? subject.types[0] : subject?.type;
-      if (
-        subject !== undefined &&
-        ((rule.type === 'node' && rule.options.type !== subjectType) ||
-          (rule.type === 'edge' &&
-            aboutEdge &&
-            rule.options.type !== subjectType))
-      ) {
-        addIssue({
-          message:
-            'This rule is about the node or edge that the wording refers to, so it must name the type of that node or edge.',
-          path: [...rulePath, 'options', 'type'],
-        });
-      }
-      // The same checks a filter's rules get, reported at this rule.
-      validateFilterRules(
-        [rule],
-        codebook,
-        rulesPath,
-        (issue) =>
-          addIssue({
-            ...issue,
-            path: [...rulePath, ...issue.path.slice(rulePath.length)],
-          }),
-        { allowEgoRules, allowLayoutRules },
-      );
-    });
-  }
-};
 
 const validateFormFieldVariable = (
   codebook: Codebook,
@@ -1214,13 +733,23 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     ctx.addIssue({ code: 'custom' as const, ...problem });
   }
 
-  // The uses of functions of the stages and codebook entity types: each one
-  // usable by its owner, reading text that it can read, and never itself.
+  const reportIssue = (issue: {
+    message: string;
+    path: readonly (string | number)[];
+  }) =>
+    ctx.addIssue({
+      code: 'custom' as const,
+      message: issue.message,
+      path: [...issue.path],
+    });
+
+  // The uses of functions of the stages and of the owners in the codebook: each
+  // one usable by its owner, reading values that it can read, and never itself.
   for (const problem of findFunctionProblems(
     { codebook: protocol.codebook, stages: protocol.stages },
     localizedStrings,
   )) {
-    ctx.addIssue({ code: 'custom' as const, ...problem });
+    reportIssue(problem);
   }
 
   // The column mappings of the stages and panels that add nodes from a data
@@ -1232,52 +761,40 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     ctx.addIssue({ code: 'custom' as const, ...problem });
   }
 
-  // The rules of the conditions text chooses its wording by. A codebook
-  // entity type's are asked of the entity itself, and never of the
-  // participant unless the entity is the participant: its definitions are
-  // shown on every stage. A stage's are asked of its subject and of the
-  // participant, and only about a role that some text on the stage refers
-  // to.
+  // The definitions of the codebook's owners: the values of their dynamic
+  // attributes, and the rules of the conditions that those and Labels choose
+  // by, which are asked of the owner's own entity and of the interview.
+  for (const owner of definitionOwnersOf(protocol.codebook)) {
+    const definition = ownerDefinitionOf(protocol.codebook, owner);
+    const path = ['codebook', ...ownerPath(owner)];
+    validateConditions(definition?.conditions, {
+      codebook: protocol.codebook,
+      owner: { kind: 'codebook', owner },
+      functions: definition?.functions,
+      path: [...path, 'conditions'],
+      addIssue: reportIssue,
+    });
+    for (const id of Object.keys(definition?.dynamicAttributes ?? {})) {
+      for (const problem of findDynamicAttributeValueProblems(
+        protocol.codebook,
+        owner,
+        id,
+      )) {
+        reportIssue({ ...problem, path: [...path, ...problem.path] });
+      }
+    }
+  }
+  for (const cycle of findDefinitionCycles(protocol.codebook)) {
+    reportIssue({ ...cycle, path: ['codebook', ...cycle.path] });
+  }
+
+  // The rules of the stages: those of the conditions that text chooses its
+  // wording by, which are asked of the stage's subject, of the participant and
+  // of the interview, and only about a role that some text on the stage refers
+  // to; and those of its skip logic and filters (`RULE_SITES`).
   const stageRoles = stageRolesOf(
     { codebook: protocol.codebook, stages: protocol.stages },
     localizedStrings,
-  );
-  const reportIssue: IssueReporter = (issue) =>
-    ctx.addIssue({ code: 'custom' as const, ...issue });
-  for (const [nodeType, definition] of Object.entries(
-    protocol.codebook.node ?? {},
-  )) {
-    validateConditions(
-      definition.conditions,
-      ['codebook', 'node', nodeType, 'conditions'],
-      protocol.codebook,
-      { kind: 'codebook', subject: { entity: 'node', types: [nodeType] } },
-      { allowEgoRules: false, allowLayoutRules: false },
-      reportIssue,
-      definition.functions,
-    );
-  }
-  for (const [edgeType, definition] of Object.entries(
-    protocol.codebook.edge ?? {},
-  )) {
-    validateConditions(
-      definition.conditions,
-      ['codebook', 'edge', edgeType, 'conditions'],
-      protocol.codebook,
-      { kind: 'codebook', subject: { entity: 'edge', type: edgeType } },
-      { allowEgoRules: false, allowLayoutRules: false },
-      reportIssue,
-      definition.functions,
-    );
-  }
-  validateConditions(
-    protocol.codebook.ego?.conditions,
-    ['codebook', 'ego', 'conditions'],
-    protocol.codebook,
-    { kind: 'codebook', subject: undefined },
-    { allowEgoRules: true, allowLayoutRules: false },
-    reportIssue,
-    protocol.codebook.ego?.functions,
   );
   protocol.stages.forEach((stage, stageIndex) => {
     const nodeTypes = getStageNodeTypes(stage);
@@ -1287,15 +804,22 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         : 'subject' in stage && stage.subject.entity === 'edge'
           ? stage.subject
           : undefined;
-    validateConditions(
-      stage.conditions,
-      ['stages', stageIndex, 'conditions'],
-      protocol.codebook,
-      { kind: 'stage', subject, roles: stageRoles(stageIndex) },
-      { allowEgoRules: true, allowLayoutRules: true },
-      reportIssue,
-      stage.functions,
-    );
+    validateConditions(stage.conditions, {
+      codebook: protocol.codebook,
+      owner: { kind: 'stage', subject, roles: stageRoles(stageIndex) },
+      functions: stage.functions,
+      path: ['stages', stageIndex, 'conditions'],
+      addIssue: reportIssue,
+    });
+    for (const { site, path, rules } of stageRulesOf(stage)) {
+      validateRules(rules, {
+        codebook: protocol.codebook,
+        site,
+        functions: stage.functions,
+        path: ['stages', stageIndex, ...path],
+        addIssue: reportIssue,
+      });
+    }
   });
 
   // Interface-owned structural slots: an interface that DERIVES an
@@ -2283,71 +1807,6 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
               });
             }
           }
-        }
-      });
-    }
-
-    // Filter rules validation (comprehensive)
-    if ('filter' in stage && stage.filter?.rules) {
-      // A stage NODE/EDGE filter cannot use ego rules (degenerate at
-      // runtime); ego rules remain valid in skip logic and in the filters
-      // of side panels that list the interview's own network.
-      validateFilterRules(
-        stage.filter.rules,
-        protocol.codebook,
-        ['stages', stageIndex, 'filter', 'rules'],
-        (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-        { allowEgoRules: false, allowLayoutRules: true },
-      );
-    }
-
-    // 3g.i.b. Narrative presets[].filter rules — a preset's filter narrows
-    // the nodes and edges the preset shows, as a stage filter does.
-    if (stage.type === 'Narrative') {
-      stage.presets.forEach((preset, presetIndex) => {
-        if (preset.filter?.rules) {
-          validateFilterRules(
-            preset.filter.rules,
-            protocol.codebook,
-            ['stages', stageIndex, 'presets', presetIndex, 'filter', 'rules'],
-            (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-            { allowEgoRules: false, allowLayoutRules: true },
-          );
-        }
-      });
-    }
-
-    // 3g.ii. skipLogic.filter rules — operator/value and ego-attribute
-    // validation (ego rules allowed here, unlike a stage node/edge filter).
-    if (stage.skipLogic?.filter?.rules) {
-      validateFilterRules(
-        stage.skipLogic.filter.rules,
-        protocol.codebook,
-        ['stages', stageIndex, 'skipLogic', 'filter', 'rules'],
-        (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-        { allowEgoRules: true, allowLayoutRules: true },
-      );
-    }
-
-    // 3g.iii. panels[].filter rules — same validation per panel. A panel
-    // that lists the interview's network can test the participant, who is
-    // there while it is shown; one that lists the rows of a data file has
-    // no participant to test.
-    if ('panels' in stage && stage.panels) {
-      stage.panels.forEach((panel, panelIndex) => {
-        if (panel.filter?.rules) {
-          validateFilterRules(
-            panel.filter.rules,
-            protocol.codebook,
-            ['stages', stageIndex, 'panels', panelIndex, 'filter', 'rules'],
-            (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-            {
-              allowEgoRules: panel.dataSource === 'existing',
-              egoRuleRefusal:
-                'A side panel that lists the rows of a data file cannot filter them by a rule about the participant. Remove this rule.',
-              allowLayoutRules: true,
-            },
-          );
         }
       });
     }

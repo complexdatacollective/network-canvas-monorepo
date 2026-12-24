@@ -21,7 +21,6 @@ import {
 } from '../dynamic-value-validation.ts';
 import {
   type AttributeDynamicValueRole,
-  codebookDefinitionValueContext,
   dynamicValueArgumentsAt,
   dynamicValueNameFor,
   dynamicValuePlacedRoleAt,
@@ -32,6 +31,7 @@ import {
   dynamicValueWithheldRolesAt,
   interfaceTextValueContext,
   type LabelledDynamicValueRole,
+  labelValueContext,
   optionCaseKey,
   type ParsedDynamicValuePath,
 } from '../dynamic-values.ts';
@@ -164,7 +164,7 @@ describe('dynamic values in stage text', () => {
     expect(issuesOf(protocol)).toEqual([]);
   });
 
-  it('refuses a choice by answer without a missing version, which is no logic block', () => {
+  it('refuses a choice by answer without a missing version, which is no conditional section', () => {
     const protocol = editing('information', (stage) => {
       stage.content = {
         en: `{${EGO_NAME}, select, other {Hi {${EGO_NAME}}}}`,
@@ -172,7 +172,7 @@ describe('dynamic values in stage text', () => {
     });
     expect(issuesOf(protocol)).toEqual([
       expect.objectContaining({
-        message: expect.stringContaining('is not a logic block'),
+        message: expect.stringContaining('is not a conditional section'),
       }),
     ]);
   });
@@ -234,7 +234,8 @@ describe('dynamic values in stage text', () => {
     });
     expect(issuesOf(protocol)).toEqual([
       expect.objectContaining({
-        message: 'This wording has logic whose rules no longer exist.',
+        message:
+          'This wording has conditional text whose rules no longer exist.',
       }),
     ]);
   });
@@ -803,7 +804,7 @@ describe('dynamic values in stage text', () => {
         ]);
       });
 
-      it('accepts inline logic inside a sentence', () => {
+      it('accepts conditional text inside a sentence', () => {
         const protocol = editing('dyadCensus', (stage) => {
           (stage.prompts as Stage[])[0]!.text = {
             en: `Do they know {${FIRST_LABEL}, select, missing {} other {{${FIRST_LABEL}}}}?`,
@@ -812,7 +813,7 @@ describe('dynamic values in stage text', () => {
         expect(issuesOf(protocol)).toEqual([]);
       });
 
-      it('refuses inline logic with a line break in a version', () => {
+      it('refuses conditional text with a line break in a version', () => {
         const protocol = editing('dyadCensus', (stage) => {
           (stage.prompts as Stage[])[0]!.text = {
             en: `Do they know {${FIRST_LABEL}, select, missing {} other {each\nother}}?`,
@@ -925,7 +926,7 @@ describe('dynamic values in stage text', () => {
     });
 
     it('still checks each translation on its own', () => {
-      // Inline logic with a line break in a version.
+      // Conditional text with a line break in a version.
       expect(
         contentIssues({
           en: guarded(EGO_NAME),
@@ -953,6 +954,7 @@ describe('dynamic values in stage text', () => {
       contextualBinding({
         name: { value: 'personName', required: EVERY_VERSION },
       }),
+      {},
     );
     const problemIn = (message: string, locale = 'en') =>
       findSiteMessageProblem(message, context, locale);
@@ -1154,12 +1156,13 @@ const schemaDynamicValueSites = (): string[] => {
   return [...found].toSorted();
 };
 
-describe('what the definitions of a codebook entity type can show', () => {
+describe('what a node type’s label can show', () => {
   const PERSON = testTypeId('person');
   const KNOWS = testTypeId('knows');
   const NICKNAME_ID = testVariableId('nickname');
   const AGE = testVariableId('age');
   const PRONOUN = testId('pronoun');
+  const WAVE = testId('wave');
   const NODE_NUMBER = testId('node-number');
   const PAIR_NUMBER = testId('pair-number');
   const INITIALS = testId('initials');
@@ -1177,7 +1180,10 @@ describe('what the definitions of a codebook entity type can show', () => {
         dynamicAttributes: {
           [PRONOUN]: {
             name: 'Pronoun',
-            text: { en: 'they' },
+            type: 'categorical',
+            options: [
+              { id: testId('they'), value: 'they', label: { en: 'they' } },
+            ],
           },
         },
         functions: {
@@ -1219,19 +1225,18 @@ describe('what the definitions of a codebook entity type can show', () => {
     },
     edge: { [KNOWS]: { name: 'Knows' } },
     ego: { variables: { [AGE]: { name: 'Age', type: 'number' } } },
-  };
-  const context = codebookDefinitionValueContext({
-    codebook,
-    entity: 'node',
-    type: PERSON,
-  });
+    interview: {
+      dynamicAttributes: { [WAVE]: { name: 'Wave', type: 'number' } },
+    },
+  } as const;
+  const context = labelValueContext({ codebook, type: PERSON });
   const statusOf = (
     value: ParsedDynamicValuePath,
     at: DynamicValueSiteContext = context,
     caseKeys: readonly string[] = [],
   ) => dynamicValueStatus(value, at, caseKeys);
 
-  it('is about the node that the definition is on', () => {
+  it('is about the node that the label is on', () => {
     expect([...context.roles]).toEqual(['node']);
     expect(context.entityTypeOf?.('node')).toBe(PERSON);
     expect(
@@ -1251,12 +1256,12 @@ describe('what the definitions of a codebook entity type can show', () => {
     ).toEqual({
       status: 'unavailable',
       problem:
-        'cannot use an attribute of the participant, because this wording can show only the values of the node that this node type’s label and dynamic attributes describe',
+        'cannot use an attribute of the participant, because this wording can show only the values of the node that the label describes and the dynamic attributes of the interview',
     });
     expect(statusOf({ kind: 'intrinsic', name: 'protocolName' })).toEqual({
       status: 'unavailable',
       problem:
-        'cannot use the protocol’s name: a dynamic attribute, including the label, cannot show an interview attribute',
+        'cannot use the protocol’s name: a label cannot show an interview attribute',
     });
     expect(statusOf({ kind: 'intrinsic', name: 'interviewId' }).status).toBe(
       'unavailable',
@@ -1286,14 +1291,30 @@ describe('what the definitions of a codebook entity type can show', () => {
       statusOf({ kind: 'dynamicAttribute', role: 'dyadSource', id: PRONOUN })
         .status,
     ).toBe('unavailable');
-    // A dynamic attribute cannot choose between versions.
-    expect(
+    // It chooses between versions by its own options only.
+    const choosing = (caseKey: string) =>
       statusOf(
         { kind: 'dynamicAttribute', role: 'node', id: PRONOUN },
         context,
-        ['true'],
-      ).status,
-    ).toBe('unknown');
+        [caseKey],
+      ).status;
+    expect(choosing(optionCaseKey(testId('they')))).toBe('available');
+    expect(choosing(optionCaseKey(testId('gone')))).not.toBe('available');
+  });
+
+  it('shows the dynamic attributes of the interview', () => {
+    expect(
+      statusOf({ kind: 'interviewDynamicAttribute', id: WAVE }),
+    ).toMatchObject({
+      status: 'available',
+      argument: { numeric: true, optional: true },
+    });
+    expect(
+      statusOf({ kind: 'interviewDynamicAttribute', id: testId('gone') }),
+    ).toEqual({
+      status: 'unknown',
+      problem: 'refers to a dynamic attribute that no longer exists',
+    });
   });
 
   it('shows the node type’s own functions: numbers, and text that may be missing', () => {
@@ -1328,12 +1349,12 @@ describe('what the definitions of a codebook entity type can show', () => {
     expect(statusOf({ kind: 'function', id: PAIR_NUMBER })).toEqual({
       status: 'unavailable',
       problem:
-        'has a function that is about another node, but this wording can show only the values of the node that this node type’s label and dynamic attributes describe',
+        'has a function that is about another node, but this wording can show only the values of the node that the label describes and the dynamic attributes of the interview',
     });
     expect(statusOf({ kind: 'function', id: EGO_INITIALS })).toEqual({
       status: 'unavailable',
       problem:
-        'has a function that cannot use an attribute of the participant, because this wording can show only the values of the node that this node type’s label and dynamic attributes describe',
+        'has a function that cannot use an attribute of the participant, because this wording can show only the values of the node that the label describes and the dynamic attributes of the interview',
     });
     // Through any number of other functions.
     expect(statusOf({ kind: 'function', id: CHAINED }).status).toBe(
@@ -1341,71 +1362,42 @@ describe('what the definitions of a codebook entity type can show', () => {
     );
   });
 
-  // Codebook text belongs to no stage, so a value of another entity is
-  // refused for that reason, never described by a stage's role.
+  // A label belongs to no stage, so a value of another entity is refused for
+  // that reason, never described by a stage's role.
   it('names another entity’s value without a stage’s roles', () => {
-    const edge = codebookDefinitionValueContext({
-      codebook,
-      entity: 'edge',
-      type: KNOWS,
-    });
-    const ego = codebookDefinitionValueContext({ codebook, entity: 'ego' });
-    const cases: readonly [
-      DynamicValueSiteContext,
-      ParsedDynamicValuePath,
-      string,
-    ][] = [
+    const cases: readonly [ParsedDynamicValuePath, string][] = [
+      [{ kind: 'label', role: 'focal' }, 'the label of another node'],
       [
-        ego,
-        { kind: 'label', role: 'node' },
-        'cannot use the label of another node, because this wording can show only the values of the participant',
-      ],
-      [
-        context,
-        { kind: 'label', role: 'focal' },
-        'cannot use the label of another node, because this wording can show only the values of the node that this node type’s label and dynamic attributes describe',
-      ],
-      [
-        context,
         { kind: 'dynamicAttribute', role: 'dyadSource', id: PRONOUN },
-        'cannot use a dynamic attribute of another node, because this wording can show only the values of the node that this node type’s label and dynamic attributes describe',
+        'a dynamic attribute of another node',
       ],
       [
-        edge,
-        { kind: 'label', role: 'edgeFrom' },
-        'cannot use the label of another node, because this wording can show only the values of the edge that this edge type’s dynamic attributes describe',
-      ],
-      [
-        ego,
         { kind: 'attribute', role: 'edge', variableId: AGE },
-        'cannot use an attribute of another edge, because this wording can show only the values of the participant',
+        'an attribute of another edge',
       ],
     ];
-    for (const [at, value, problem] of cases) {
-      const status = dynamicValueStatus(value, at);
-      expect(status).toEqual({ status: 'unavailable', problem });
+    for (const [value, what] of cases) {
+      const status = statusOf(value);
+      expect(status).toEqual({
+        status: 'unavailable',
+        problem: `cannot use ${what}, because this wording can show only the values of the node that the label describes and the dynamic attributes of the interview`,
+      });
       expect(JSON.stringify(status)).not.toMatch(
         /this stage|of the pair|being asked about/,
       );
     }
-    // Logic about another node.
-    const about = codebookDefinitionValueContext({
+    // Conditional text about another node.
+    const about = labelValueContext({
       codebook: {
-        ...codebook,
-        edge: {
-          [KNOWS]: {
-            name: 'Knows',
+        node: {
+          [PERSON]: {
             conditions: {
-              [testId('about-node')]: {
-                about: 'dyadSource',
-                rules: [],
-              },
+              [testId('about-node')]: { about: 'dyadSource', rules: [] },
             },
           },
         },
       },
-      entity: 'edge',
-      type: KNOWS,
+      type: PERSON,
     });
     expect(
       dynamicValueStatus(
@@ -1416,28 +1408,8 @@ describe('what the definitions of a codebook entity type can show', () => {
     ).toEqual({
       status: 'unavailable',
       problem:
-        'has logic whose rules are about another node, but this wording can show only the values of the edge that this edge type’s dynamic attributes describe',
+        'has conditional text whose rules are about another node, but this wording can show only the values of the node that the label describes and the dynamic attributes of the interview',
     });
-  });
-
-  it('reads an edge type’s and the participant’s own definitions by their roles', () => {
-    const edge = codebookDefinitionValueContext({
-      codebook,
-      entity: 'edge',
-      type: KNOWS,
-    });
-    expect([...edge.roles]).toEqual(['edge']);
-    const ego = codebookDefinitionValueContext({ codebook, entity: 'ego' });
-    expect(
-      dynamicValueStatus(
-        { kind: 'attribute', role: 'ego', variableId: AGE },
-        ego,
-      ),
-    ).toMatchObject({
-      status: 'available',
-      argument: { description: 'the "Age" attribute of the participant' },
-    });
-    expect(ego.entityTypeOf?.('ego')).toBeUndefined();
   });
 });
 
@@ -1455,7 +1427,7 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
     },
     dynamicAttributesFor: (role) =>
       role === 'dyadSource' || role === 'dyadTarget'
-        ? { [testId('pronoun')]: { name: 'Pronoun' } }
+        ? { [testId('pronoun')]: { name: 'Pronoun', type: 'text' } }
         : undefined,
   };
 
@@ -1567,8 +1539,11 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
         [NUMBER]: { function: 'nodeNumber', about: 'node' },
       },
       dynamicAttributesFor: () => ({
-        [testId('pronoun')]: { name: 'Pronoun' },
+        [testId('pronoun')]: { name: 'Pronoun', type: 'datetime' },
       }),
+      interviewDynamicAttributes: {
+        [testId('wave')]: { name: 'Wave', type: 'number' },
+      },
       conditions: new Map([[RULES, {}]]),
     };
     const typeOf = (parsed: ParsedDynamicValuePath) =>
@@ -1579,7 +1554,10 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
     expect(typeOf({ kind: 'label', role: 'node' })).toBe('text');
     expect(
       typeOf({ kind: 'dynamicAttribute', role: 'node', id: testId('pronoun') }),
-    ).toBe('text');
+    ).toBe('datetime');
+    expect(
+      typeOf({ kind: 'interviewDynamicAttribute', id: testId('wave') }),
+    ).toBe('number');
     expect(typeOf({ kind: 'function', id: FIND_NAME })).toBe('text');
     expect(typeOf({ kind: 'function', id: NUMBER })).toBe('number');
     expect(typeOf({ kind: 'intrinsic', name: 'interviewLanguage' })).toBe(
@@ -1623,7 +1601,7 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
     });
   });
 
-  it('refuses a logic block whose function rules read a node that the wording does not refer to', () => {
+  it('refuses conditional text whose function rules read a node that the wording does not refer to', () => {
     const ABOUT_SOURCE = testId('about-source');
     const ABOUT_TARGET = testId('about-target');
     const CHAINED = testId('chained-letters');
@@ -1641,7 +1619,7 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
       [CHAINED_RULES, { functions: [CHAINED] }],
     ]);
     // Read from stored conditions, which need no `about` of their own.
-    const stored = codebookDefinitionValueContext({
+    const stored = labelValueContext({
       codebook: {
         node: {
           [testTypeId('person')]: {
@@ -1651,7 +1629,6 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
           },
         },
       },
-      entity: 'node',
       type: testTypeId('person'),
     }).conditions;
     expect(stored?.get(SOURCE_RULES)).toEqual({ functions: [ABOUT_SOURCE] });
@@ -1684,7 +1661,7 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
     ).toEqual({
       status: 'unavailable',
       problem:
-        'has logic whose rules use a function that is about the first node of the pair, which this wording does not refer to',
+        'has conditional text whose rules use a function that is about the first node of the pair, which this wording does not refer to',
     });
     expect(
       dynamicValueStatus({ kind: 'condition', conditionId: CHAINED_RULES }, at)
@@ -1703,7 +1680,7 @@ describe('the conditions that a site reads', () => {
     [CONDITION]: { about: 'nowhere', rules: [] },
   };
 
-  // A stage's text and a codebook entity type's definitions read the same
+  // A stage's text and a node type's Label read the same
   // conditions in the same way: an `about` that names no role is left out,
   // and reported where the condition is declared.
   it('leaves out an `about` that is not a role, on a stage and in the codebook', () => {
@@ -1713,9 +1690,8 @@ describe('the conditions that a site reads', () => {
       sitePath: [],
       site: 'prompt',
     });
-    const definitions = codebookDefinitionValueContext({
+    const definitions = labelValueContext({
       codebook: { node: { [testTypeId('person')]: { conditions } } },
-      entity: 'node',
       type: testTypeId('person'),
     });
     expect(stage.conditions?.get(CONDITION)).toEqual({});

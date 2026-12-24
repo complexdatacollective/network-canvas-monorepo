@@ -1,6 +1,7 @@
 // A leaf module: `common/subjects.ts` imports it at runtime, and every stage
 // module imports that, so nothing here may import a module that reaches the
 // stage schemas. Only types come from the schema tree.
+import type { DynamicValueRole } from './dynamic-value-names.ts';
 import type { Stage } from './stages/index.ts';
 
 // Spelled out rather than extracted from `StageType`: the stage schemas build
@@ -101,3 +102,25 @@ export const getSingleStageNodeType = (stage: Stage): string | undefined => {
   const types = getStageNodeTypes(stage);
   return types.length === 1 ? types[0] : undefined;
 };
+
+/**
+ * The entity types that the entity in `role` may be of where the text and
+ * conditions of `stage` are read: the stage's node types for a role that is one
+ * of its nodes, and its edge type for `edge`. Undefined where the stage names
+ * no type for the role, as for the two ends of an edge, which can be nodes of
+ * any type (`TextReadPlace.typesOf`).
+ */
+export const stageRoleTypes =
+  (stage: Stage) =>
+  (role: DynamicValueRole): readonly string[] | undefined => {
+    if (role === 'ego' || role === 'edgeFrom' || role === 'edgeTo') {
+      return undefined;
+    }
+    if (role === 'edge') {
+      return 'subject' in stage && stage.subject.entity === 'edge'
+        ? [stage.subject.type]
+        : undefined;
+    }
+    const types = getStageNodeTypes(stage);
+    return types.length > 0 ? types : undefined;
+  };

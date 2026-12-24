@@ -27,7 +27,8 @@ import { markdownTree } from './markdownTree.ts';
 export type DynamicValueArgument = Readonly<{
   /**
    * The value as a researcher knows it, for the problems that concern it:
-   * `the "Age" attribute of the participant`, `the protocol’s name`, `logic`.
+   * `the "Age" attribute of the participant`, `the protocol’s name`,
+   * `conditional text`.
    * Never the name the message uses for it.
    */
   description: string;
@@ -47,11 +48,6 @@ export type DynamicValueArgument = Readonly<{
    */
   multiple?: boolean;
   unshowable?: string;
-  /**
-   * Why the text cannot choose between versions by the value, though it may
-   * show it: a complete sentence.
-   */
-  unchoosable?: string;
 }>;
 
 /** The values a site's text may show, by argument name. */
@@ -474,7 +470,6 @@ const findElementsProblem = (
         const name = element.value;
         const value = argumentOf(name);
         if (typeof value === 'string') return value;
-        if (value.unchoosable !== undefined) return value.unchoosable;
         for (const [key, option] of Object.entries(element.options)) {
           if (
             key !== 'other' &&

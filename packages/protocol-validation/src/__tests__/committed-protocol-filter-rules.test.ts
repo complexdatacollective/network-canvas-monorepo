@@ -6,7 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { migrateProtocol } from '../migration/migrate-protocol.ts';
 import { ConditionRuleSchema } from '../schemas/9/conditions.ts';
 import { filterRuleSchema } from '../schemas/9/filters/filter.ts';
-import { CURRENT_SCHEMA_VERSION } from '../schemas/index.ts';
+import {
+  CURRENT_SCHEMA_VERSION,
+  CurrentProtocolSchema,
+} from '../schemas/index.ts';
 import { collectMigrationResources } from '../utils/dataFileColumns.ts';
 import { extractProtocol } from '../utils/extractProtocol.ts';
 
@@ -198,4 +201,47 @@ describe('filter rules in committed protocols', () => {
     }
     expect(rules.length).toBeGreaterThan(50);
   }, 30_000);
+});
+
+/**
+ * The protocols that this repository keeps as `protocol.json`, which its apps,
+ * templates and release tests are built from.
+ */
+const sourceFiles = readdirSync(path.join(repoRoot, 'packages/protocols'), {
+  recursive: true,
+})
+  .filter((entry): entry is string => typeof entry === 'string')
+  .filter(
+    (entry) =>
+      path.basename(entry) === 'protocol.json' &&
+      !entry.includes('node_modules'),
+  )
+  .map((entry) => path.join('packages/protocols', entry))
+  .filter((file) => {
+    const protocol: unknown = JSON.parse(
+      readFileSync(path.join(repoRoot, file), 'utf8'),
+    );
+    return (
+      typeof protocol === 'object' &&
+      protocol !== null &&
+      'schemaVersion' in protocol &&
+      protocol.schemaVersion === CURRENT_SCHEMA_VERSION
+    );
+  })
+  .toSorted();
+
+describe('committed protocols of the current schema', () => {
+  it('are found', () => {
+    expect(sourceFiles.length).toBeGreaterThan(10);
+  });
+
+  it.each(sourceFiles)(
+    '%s is valid, and shows no value named "now"',
+    (file) => {
+      const text = readFileSync(path.join(repoRoot, file), 'utf8');
+      const result = CurrentProtocolSchema.safeParse(JSON.parse(text));
+      expect(result.error?.issues ?? []).toEqual([]);
+      expect(text).not.toContain('{now}');
+    },
+  );
 });

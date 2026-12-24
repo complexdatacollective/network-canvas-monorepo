@@ -19,8 +19,7 @@ import {
 /**
  * The starting Label: the text that every new node type, and every node type
  * that the 8→9 migration creates, is given as its Label, which the researcher
- * then edits as any other dynamic attribute. It is one line of text with
- * inline logic:
+ * can then edit. It is one line of text with conditional text in it:
  *
  * > If Find attribute (name) has an answer, show it; else if Find attribute
  * > (label) has an answer, show it; otherwise `Node {Node number}`.

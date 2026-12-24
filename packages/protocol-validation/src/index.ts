@@ -2,6 +2,7 @@ import { asEntityAttributeReference } from './schemas/9/entity-attribute-referen
 import { getAssetMimeType } from './utils/asset-mime-type.ts';
 import {
   collectAssetReferences,
+  collectDynamicAttributeReferences,
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectEntityTypeReferencesFromSchema,
@@ -36,6 +37,7 @@ import {
 import { toReportableProtocolError } from './utils/reportableProtocolError.ts';
 import type {
   AssetReferenceHit,
+  DynamicAttributeReferenceHit,
   EntityAttributeReferenceHit,
   EntityTypeReferenceHit,
   StageReferenceHit,
@@ -309,8 +311,8 @@ export {
   DYNAMIC_VALUE_ROLES,
   DYNAMIC_VALUE_VARIABLE_TYPES,
   type AttributeDynamicValueRole,
-  codebookDefinitionValueContext,
   conditionsContextOf,
+  type DynamicValueDynamicAttribute,
   type DynamicValueForm,
   type DynamicValueName,
   type DynamicValueReference,
@@ -336,6 +338,7 @@ export {
   isAttributeDynamicValueRole,
   isLabelledDynamicValueRole,
   type LabelledDynamicValueRole,
+  labelValueContext,
   optionCaseKey,
   optionIdFromCaseKey,
   type ParsedDynamicValuePath,
@@ -356,15 +359,12 @@ export {
   type CodebookDynamicAttributes,
   CodebookDynamicAttributeSchema,
   CodebookDynamicAttributesSchema,
-  codebookDefinitionsOf,
   createDynamicAttributeId,
   type DateValue,
   DYNAMIC_ATTRIBUTE_TYPES,
   type DynamicAttributeType,
   type DynamicAttributeValue,
-  dynamicAttributeValueNames,
   isValueCases,
-  LABEL_DEFINITION_KEY,
   type NamedValue,
   type NumberValue,
   type OptionValue,
@@ -387,6 +387,13 @@ export {
   ruleAttributeEncrypted,
   valueNamesIn,
 } from './schemas/9/definition-graph.ts';
+// Every problem with one dynamic attribute, as the schema and its editor both
+// report them.
+export {
+  type DynamicAttributeProblem,
+  type DynamicAttributeProblemCode,
+  findDynamicAttributeProblems,
+} from './schemas/9/dynamic-attribute-checks.ts';
 // What the attribute that a rule names is, and which rules each place that
 // contains them can have.
 export {
@@ -397,7 +404,14 @@ export {
   RULE_SITES,
   type RuleSite,
   type RuleSiteDefinition,
+  type StageRules,
+  stageRulesOf,
 } from './schemas/9/rule-sites.ts';
+export {
+  type ConditionsOwner,
+  validateConditions,
+  validateRules,
+} from './schemas/9/rule-validation.ts';
 // The attributes that are written to one export file. Also its own subpath,
 // `./exported-attributes`.
 export {
@@ -409,6 +423,8 @@ export {
 // What text reads: the one walk of the names it reads, through the
 // conditions, functions, dynamic attributes and node Labels it names.
 export {
+  type AttributeRead,
+  attributesReadBy,
   codebookDynamicAttributeStarts,
   type TextRead,
   type TextReadPlace,
@@ -420,7 +436,6 @@ export {
 // Functions: calculations that Network Canvas provides, each use stored by
 // id beside its owner's conditions.
 export {
-  attributesReadByFunction,
   createFunctionId,
   type FindAttributeSearch,
   findAttributeCandidates,
@@ -441,7 +456,6 @@ export {
   type FunctionValueType,
   FunctionNodeRoleSchema,
   type Functions,
-  functionReadsDynamicAttribute,
   functionRolesRead,
   FunctionsSchema,
   type FunctionUse,
@@ -449,7 +463,10 @@ export {
   valueReadsFunction,
   valueTypeFits,
 } from './schemas/9/functions.ts';
-export { encryptedAttributeReadBy } from './schemas/9/function-validation.ts';
+export {
+  findOwnerFunctionProblems,
+  type FunctionProblem,
+} from './schemas/9/function-validation.ts';
 // The starting Label: Network Canvas's wording for a node's Label, which
 // every node type is created with; and the one lookup of a node type's Label.
 export {
@@ -470,6 +487,7 @@ export {
 // shows.
 export { inlineMarkdownText } from './localization/inlineMarkdownText.ts';
 export {
+  codebookOptionOwners,
   removedOptionIds,
   withoutRemovedOptionVersions,
   withoutVersionsForRemovedOptions,
@@ -744,6 +762,7 @@ export {
   getSingleStageNodeType,
   getStageNodeTypes,
   nodeTypeCapabilityOf,
+  stageRoleTypes,
 } from './schemas/9/stage-capabilities.ts';
 export {
   type ResolvedSubject,
@@ -767,6 +786,7 @@ export {
   asEntityAttributeReference,
   type AssetReferenceHit,
   collectAssetReferences,
+  collectDynamicAttributeReferences,
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectEntityTypeReferencesFromSchema,
@@ -775,6 +795,7 @@ export {
   createNetcanvasReader,
   declaredStageReferenceSites,
   describeProtocolFileError,
+  type DynamicAttributeReferenceHit,
   type EntityAttributeReferenceHit,
   type EntityTypeReferenceHit,
   type ExtractedAsset,

@@ -1,6 +1,6 @@
 /**
  * The `./label-reading` subpath: what reading a node's Label needs at run
- * time, which is its dynamic values, functions and inline logic.
+ * time, which is its dynamic values, functions and conditional text.
  *
  * Interviewer makes an export in a Web Worker, which labels each GraphML node
  * (`@codaco/network-exporters`, through `@codaco/network-query/label-reading`).

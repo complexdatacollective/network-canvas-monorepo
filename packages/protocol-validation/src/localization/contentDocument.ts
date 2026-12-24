@@ -402,12 +402,9 @@ const logicOf = <C>(
     return { kind: 'conditions', versions: [first], otherwise };
   }
 
-  // A dynamic attribute has neither answers nor a number, and is never
-  // missing: logic that chose by one would always show the same version.
   // Logic by anything else but a contextual value has a `missing` version.
   const hasMissing = versionOf(node, MISSING_CASE) !== undefined;
   if (
-    parsed?.kind === 'dynamicAttribute' ||
     (!hasMissing && !contextual) ||
     versionOf(node, OTHER_CASE) === undefined
   ) {

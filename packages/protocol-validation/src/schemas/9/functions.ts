@@ -14,7 +14,6 @@ import {
 } from './protocol-object-id.ts';
 import { isIsoDate } from './variables/date-resolution.ts';
 import type { VariableType } from './variables/types.ts';
-import type { Variable } from './variables/variable.ts';
 
 /**
  * Functions: calculations that Network Canvas provides, which text shows,
@@ -925,32 +924,11 @@ export const functionRolesRead = (
 };
 
 /**
- * Whether the use of a function `id` of `functions` reads a dynamic attribute
- * or a Label through any of its parameters, directly or through the
- * functions that it reads, at any depth. Neither a rule nor logic can choose
- * by such a function's result: a dynamic attribute's value is words in the
- * participant's language, which a rule reads only through the attributes and
- * functions that it is built from, and which the interview works out from the
- * answers that logic shows.
- */
-export const functionReadsDynamicAttribute = (
-  id: string,
-  functions: Readonly<Record<string, FunctionUse>>,
-): boolean =>
-  usesReachedFrom(id, functions).some(({ use }) =>
-    functionInputs(use).some(({ name }) => {
-      const parsed = parseDynamicValueName(name);
-      return parsed?.kind === 'dynamicAttribute' || parsed?.kind === 'label';
-    }),
-  );
-
-/**
  * Whether the value `name` reads the result of the use of a function `id`
  * of `functions`: it is that use, or a use that reads it through its
- * parameters at any depth, or a definition whose text reads it
- * (`definitionReads` gives the names that a Label's or dynamic attribute's
- * text reads, or nothing). One walk of what a value reads, for the editor
- * and validation alike.
+ * parameters at any depth, or a dynamic attribute whose definition reads it
+ * (`definitionReads` gives the names that the definition writes, or nothing).
+ * One walk of what a value reads, for the editor and validation alike.
  */
 export const valueReadsFunction = (
   name: string,
@@ -978,104 +956,4 @@ export const valueReadsFunction = (
     pending.push(...definitionReads(next));
   }
   return false;
-};
-
-/**
- * An attribute that the result of a use of a function may come from
- * (`attributesReadByFunction`).
- */
-export type FunctionAttributeRead<V extends NamedVariable = Variable> =
-  Readonly<{
-    role: DynamicValueRole;
-    variableId: string;
-    /**
-     * The attribute's variable, in one of the entity types that the role's
-     * entity may be of; absent where none of them has it.
-     */
-    variable?: V;
-    /**
-     * False for an attribute that Find attribute looks at, whose result
-     * comes from it only when it is the first of the attributes that it
-     * looks at to have an answer.
-     */
-    certain: boolean;
-  }>;
-
-/**
- * Every attribute that the result of the use of a function `id` of
- * `functions` may come from or depends on, through every parameter of every
- * use that it reaches, at any depth:
- * - each attribute that a parameter reads (First letters' `from` and
- *   `count`, Initials' `from`, a search taken from an answer), `certain`;
- * - each attribute that Find attribute looks at, in each entity type that
- *   its node may be of, not `certain`: for text or a regular expression, the
- *   ones that it finds (`findAttributeCandidates`); for a search taken from
- *   an answer, every text attribute, because the answer decides which.
- * `variablesFor` gives the variables of each entity type that a role's
- * entity may be of.
- *
- * A parameter that reads a Label or a dynamic attribute reads no attribute
- * here: neither a rule nor logic can choose by one (`function-validation.ts`,
- * `dynamic-values.ts`). Number of nodes and Node number read none.
- *
- * Every check of what a rule or logic depends on follows a function this
- * way: whether a form's logic reads its own fields, and whether a rule reads
- * an encrypted attribute.
- */
-export const attributesReadByFunction = <V extends NamedVariable>(
-  id: string,
-  functions: Readonly<Record<string, FunctionUse>>,
-  variablesFor: (
-    role: DynamicValueRole,
-  ) => readonly Readonly<Record<string, V>>[],
-): FunctionAttributeRead<V>[] => {
-  const reads = new Map<string, FunctionAttributeRead<V>>();
-  const add = (read: FunctionAttributeRead<V>) => {
-    const key = `${read.role}\u0000${read.variableId}`;
-    const known = reads.get(key);
-    if (known === undefined || (read.certain && !known.certain)) {
-      reads.set(key, read);
-    }
-  };
-  for (const { use } of usesReachedFrom(id, functions)) {
-    if (use.function === 'findAttribute') {
-      const role = use.about;
-      const { search } = use;
-      for (const variables of variablesFor(role)) {
-        const looked =
-          'value' in search
-            ? Object.keys(variables).filter(
-                (variableId) => variables[variableId]?.type === 'text',
-              )
-            : findAttributeCandidates(search, variables);
-        for (const variableId of looked) {
-          const variable = Object.hasOwn(variables, variableId)
-            ? variables[variableId]
-            : undefined;
-          add({
-            role,
-            variableId,
-            ...(variable !== undefined && { variable }),
-            certain: false,
-          });
-        }
-      }
-    }
-    for (const { name } of functionInputs(use)) {
-      const parsed = parseDynamicValueName(name);
-      if (parsed?.kind !== 'attribute') continue;
-      const { role, variableId } = parsed;
-      const found = variablesFor(role).flatMap((variables) => {
-        const variable = Object.hasOwn(variables, variableId)
-          ? variables[variableId]
-          : undefined;
-        return variable === undefined ? [] : [variable];
-      });
-      if (found.length === 0) add({ role, variableId, certain: true });
-      for (const variable of found) {
-        add({ role, variableId, variable, certain: true });
-      }
-    }
-  }
-  return [...reads.values()];
 };

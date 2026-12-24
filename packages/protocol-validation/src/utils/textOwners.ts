@@ -1,31 +1,46 @@
 import { isRecord } from '@codaco/shared-consts';
 
 /**
- * Where a codebook entity type sits in a protocol: a node type
- * (`['codebook', 'node', type]`), an edge type (`['codebook', 'edge', type]`)
- * or the participant (`['codebook', 'ego']`). The text of its definitions (a
- * node type's own Label, its dynamic attributes) reads the conditions and
- * functions that it declares beside them.
+ * Where an owner of definitions sits in the codebook: a node type
+ * (`['codebook', 'node', type]`), an edge type (`['codebook', 'edge', type]`),
+ * the participant (`['codebook', 'ego']`) or the interview
+ * (`['codebook', 'interview']`). Its definitions (a node type's Label, and its
+ * dynamic attributes) read the conditions and functions that it declares
+ * beside them.
  */
 export type CodebookOwnerPath =
   | readonly ['codebook', 'node' | 'edge', string]
-  | readonly ['codebook', 'ego'];
+  | readonly ['codebook', 'ego' | 'interview'];
 
 /**
- * Where an owner of text sits in a protocol: a stage (`['stages', 2]`), or a
- * codebook entity type (`CodebookOwnerPath`), whose text is the text of
- * its own Label and of its dynamic attributes. An owner declares the conditions and
- * functions that its text uses, beside that text.
+ * Where an owner of conditions and functions sits in a protocol: a stage
+ * (`['stages', 2]`), or an owner in the codebook (`CodebookOwnerPath`). It
+ * declares the conditions and functions that its text and its definitions use,
+ * beside them.
  */
 export type TextOwnerPath = readonly ['stages', number] | CodebookOwnerPath;
 
-/** The keys of a codebook entity type that contain its definitions. */
-const CODEBOOK_DEFINITION_KEYS: ReadonlySet<unknown> = new Set([
-  'label',
+/** The keys of a codebook owner that contain its definitions. */
+const DEFINITION_KEYS: ReadonlySet<unknown> = new Set([
   'dynamicAttributes',
   'conditions',
   'functions',
 ]);
+
+/**
+ * Whether the path `[key, id, within]` in the codebook owner `entity` is in one
+ * of its definitions. Only a node type has a Label. The options of a dynamic
+ * attribute are not among them: their labels cannot name a condition or a
+ * function.
+ */
+const isInDefinition = (
+  entity: 'node' | 'edge' | 'ego' | 'interview',
+  [key, _id, within]: readonly (string | number)[],
+): boolean =>
+  key === 'label'
+    ? entity === 'node'
+    : DEFINITION_KEYS.has(key) &&
+      !(key === 'dynamicAttributes' && within === 'options');
 
 /**
  * The owner of the conditions, functions and dynamic attributes that the
@@ -35,42 +50,24 @@ const CODEBOOK_DEFINITION_KEYS: ReadonlySet<unknown> = new Set([
 export const ownerOfTextPath = (
   path: readonly (string | number)[],
 ): TextOwnerPath | undefined => {
-  const [root, second, third, fourth] = path;
+  const [root, second, third] = path;
   if (root === 'stages' && typeof second === 'number') return [root, second];
   if (root !== 'codebook') return undefined;
-  if (second === 'ego') {
-    return CODEBOOK_DEFINITION_KEYS.has(third) ? [root, second] : undefined;
+  if (second === 'ego' || second === 'interview') {
+    return isInDefinition(second, path.slice(2)) ? [root, second] : undefined;
   }
   if ((second !== 'node' && second !== 'edge') || typeof third !== 'string') {
     return undefined;
   }
-  // Only a node type has a Label.
-  if (second === 'edge' && fourth === 'label') return undefined;
-  return CODEBOOK_DEFINITION_KEYS.has(fourth)
+  return isInDefinition(second, path.slice(3))
     ? [root, second, third]
     : undefined;
-};
-
-/** The codebook entity type that an owner is, or undefined for a stage. */
-export const codebookOwnerOf = (
-  owner: readonly (string | number)[],
-):
-  | Readonly<{ entity: 'node' | 'edge'; type: string }>
-  | Readonly<{ entity: 'ego'; type?: undefined }>
-  | undefined => {
-  const [root, entity, type, ...rest] = owner;
-  if (root !== 'codebook' || rest.length > 0) return undefined;
-  if (entity === 'ego' && type === undefined) return { entity };
-  if ((entity === 'node' || entity === 'edge') && typeof type === 'string') {
-    return { entity, type };
-  }
-  return undefined;
 };
 
 /**
  * Every owner of text in `protocol` that can declare conditions and
  * functions: each stage, each node type (every one has a Label), each edge
- * type, and the participant.
+ * type, the participant and the interview.
  */
 export const textOwnersOf = (protocol: unknown): TextOwnerPath[] => {
   if (!isRecord(protocol)) return [];
@@ -89,5 +86,8 @@ export const textOwnersOf = (protocol: unknown): TextOwnerPath[] => {
         isRecord(definition) ? [['codebook', 'edge', type]] : [],
     ),
     ...(isRecord(codebook.ego) ? [['codebook', 'ego'] as const] : []),
+    ...(isRecord(codebook.interview)
+      ? [['codebook', 'interview'] as const]
+      : []),
   ];
 };
