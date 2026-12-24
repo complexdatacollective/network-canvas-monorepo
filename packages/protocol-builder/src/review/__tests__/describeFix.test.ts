@@ -6,19 +6,16 @@ import {
   normalizeOperations,
   recordFix,
 } from '@codaco/protocol-builder-core/review/protocolFix';
-import {
-  testOptionId,
-  testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
 import { STAGE_LABEL_MAX_LENGTH } from '@codaco/protocol-validation';
 
+import { testOptionId, testVariableId } from '../../testing/testId.ts';
 import {
   applyFixEdits,
   describeFixTextEdits,
   placeholdersReplaceable,
   resolveFindingLocation,
   resolveFixPlace,
-} from '../describeFix';
+} from '../describeFix.ts';
 import {
   makeFinding,
   makeProtocol,
@@ -29,7 +26,7 @@ import {
   FINISH_STAGE_ID,
   FREQ,
   PERSON,
-} from './fixtures';
+} from './fixtures.ts';
 
 /** JSON nested deeper than a recursive walk of it can go. */
 const DEEP = `${'['.repeat(100_000)}${']'.repeat(100_000)}`;
@@ -473,7 +470,7 @@ describe('resolveFixPlace', () => {
   it('sends a fix that adds or removes a stage to the Stages screen', () => {
     expect(placeOf(op('remove', `/stages/${WELCOME_STAGE_ID}`))).toEqual({
       kind: 'stages',
-      href: '/protocol',
+      place: { page: 'stages' },
     });
     expect(
       placeOf(
@@ -563,7 +560,7 @@ describe('resolveFindingLocation', () => {
       stageId: NAMES_STAGE_ID,
       position: 2,
       label: 'Names',
-      href: `/protocol/stage/${NAMES_STAGE_ID}`,
+      place: { page: 'stage', stageId: NAMES_STAGE_ID },
     });
   });
 
@@ -581,7 +578,7 @@ describe('resolveFindingLocation', () => {
       entity: 'node',
       typeId: PERSON,
       typeName: 'Person',
-      href: `/protocol/codebook?entity=node&type=${PERSON}`,
+      place: { page: 'codebook', link: { entity: 'node', type: PERSON } },
     });
   });
 
@@ -599,7 +596,7 @@ describe('resolveFindingLocation', () => {
       entity: 'edge',
       typeId: null,
       typeName: null,
-      href: '/protocol/codebook',
+      place: { page: 'codebook' },
     });
     expect(
       resolveFindingLocation(
@@ -609,7 +606,7 @@ describe('resolveFindingLocation', () => {
     ).toMatchObject({
       kind: 'codebook',
       entity: 'ego',
-      href: '/protocol/codebook?entity=ego',
+      place: { page: 'codebook', link: { entity: 'ego' } },
     });
     expect(resolveFindingLocation(protocol, makeFinding('f', []))).toEqual({
       kind: 'protocol',

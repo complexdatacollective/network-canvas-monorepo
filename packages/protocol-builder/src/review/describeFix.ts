@@ -11,7 +11,6 @@ import {
   writesPlaceholder,
 } from '@codaco/protocol-builder-core/review/protocolFix';
 import type { StoredOperation } from '@codaco/protocol-builder-core/review/record';
-import { isValidationWithNumberValue } from '@codaco/protocol-builder/codebook/variableValidation';
 import {
   collectLocalizedStrings,
   type CurrentProtocol,
@@ -19,7 +18,9 @@ import {
   isBlankText,
   messageText,
 } from '@codaco/protocol-validation';
-import { placeToPath } from '~/protocolBuilder/editorPlaces';
+
+import { isValidationWithNumberValue } from '../codebook/variableValidation.ts';
+import type { EditorPlace } from '../host/editorHost.ts';
 
 /**
  * What a fix and a finding mean on screen, as data: the UI turns it into
@@ -36,7 +37,7 @@ type FixEditCommon = {
   locale: string | null;
   /**
    * The text's translations in the protocol's other languages, which the fix
-   * keeps as they are (as Architect's own editors do), sorted. They may no
+   * keeps as they are (as the app's own editors do), sorted. They may no
    * longer say the same thing.
    */
   otherTranslations: string[];
@@ -395,7 +396,7 @@ export type FindingLocation =
       position: number;
       label: string;
       /** The stage editor. */
-      href: string;
+      place: EditorPlace;
     }
   | {
       kind: 'codebook';
@@ -403,7 +404,7 @@ export type FindingLocation =
       /** Null for ego, or when the type no longer exists. */
       typeId: string | null;
       typeName: string | null;
-      href: string;
+      place: EditorPlace;
     }
   | { kind: 'protocol' };
 
@@ -427,7 +428,7 @@ export const resolveFindingLocation = (
         stageId: stage.id,
         position: index + 1,
         label: stage.label,
-        href: `/protocol/stage/${encodeURIComponent(stage.id)}`,
+        place: { page: 'stage', stageId: stage.id },
       };
     }
   }
@@ -438,7 +439,7 @@ export const resolveFindingLocation = (
       entity,
       typeId: null,
       typeName: null,
-      href: placeToPath({ page: 'codebook', link: { entity } }),
+      place: { page: 'codebook', link: { entity } },
     };
   }
   if (entity === 'node' || entity === 'edge') {
@@ -452,17 +453,14 @@ export const resolveFindingLocation = (
           entity,
           typeId,
           typeName: type.name,
-          href: placeToPath({
-            page: 'codebook',
-            link: { entity, type: typeId },
-          }),
+          place: { page: 'codebook', link: { entity, type: typeId } },
         }
       : {
           kind: 'codebook',
           entity,
           typeId: null,
           typeName: null,
-          href: placeToPath({ page: 'codebook' }),
+          place: { page: 'codebook' },
         };
   }
   return { kind: 'protocol' };
@@ -472,9 +470,9 @@ export const resolveFindingLocation = (
  * Where the researcher makes a fix themselves: a finding's location, or the
  * Stages screen, where stages are added, removed and reordered.
  */
-export type FixPlace = FindingLocation | { kind: 'stages'; href: string };
+export type FixPlace = FindingLocation | { kind: 'stages'; place: EditorPlace };
 
-const STAGES_HREF = '/protocol';
+const STAGES: FixPlace = { kind: 'stages', place: { page: 'stages' } };
 
 const isCodebookEntity = (value: unknown): value is 'node' | 'edge' | 'ego' =>
   value === 'node' || value === 'edge' || value === 'ego';
@@ -537,7 +535,7 @@ export const resolveFixPlace = (
       });
       if (stage.kind === 'stage') return stage;
     }
-    return { kind: 'stages', href: STAGES_HREF };
+    return STAGES;
   }
 
   const stageIds = new Set(
@@ -547,7 +545,7 @@ export const resolveFixPlace = (
         : [],
     ),
   );
-  if (stageIds.size > 1) return { kind: 'stages', href: STAGES_HREF };
+  if (stageIds.size > 1) return STAGES;
   const [stageId] = stageIds;
   if (stageId !== undefined) {
     const stage = resolveFindingLocation(protocol, {
@@ -570,7 +568,7 @@ export const resolveFixPlace = (
       entity: 'node',
       typeId: null,
       typeName: null,
-      href: placeToPath({ page: 'codebook' }),
+      place: { page: 'codebook' },
     };
   }
   const types = new Set(paths.map(({ segments }) => segments[2]));

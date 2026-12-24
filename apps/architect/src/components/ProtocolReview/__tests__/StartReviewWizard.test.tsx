@@ -4,13 +4,15 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { setProtocolLockState } from '~/ducks/modules/app';
 import {
-  cancelReview,
-  chooseReviewProvider,
-  getProtocolReviewRun,
-  getShareReviewsChoice,
-} from '~/ducks/modules/protocolReview';
+  makeReviewStore,
+  openProtocol,
+  type ReviewStore,
+  sessionOf,
+  stateOf,
+  stopReview,
+} from '~/ducks/modules/__tests__/protocolReviewStore';
+import { setProtocolLockState } from '~/ducks/modules/app';
 import {
   makeProtocol,
   STUDY_CONTEXT,
@@ -19,15 +21,12 @@ import { getProtocolReviewStudyContext } from '~/selectors/protocol';
 
 import {
   gatedOutcome,
-  makeStore,
-  openProtocol,
   openRequestDialogAt,
   pressNext,
   requestDialog,
   requestStep,
   renderToolbar,
   reviewButton,
-  type TestStore,
 } from './reviewTestHarness';
 
 vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
@@ -92,10 +91,10 @@ const fillToQuestions = async () => {
   await requestStep('What are your research questions?');
 };
 
-let store: TestStore;
+let store: ReviewStore;
 
 beforeEach(() => {
-  store = makeStore();
+  store = makeReviewStore();
   localStorage.clear();
   client.requestReview.mockReset();
   client.requestReview.mockReturnValue(gatedOutcome().promise);
@@ -107,8 +106,15 @@ beforeEach(() => {
   ownClient.testOwnModel.mockResolvedValue({ ok: true });
 });
 
-afterEach(() => {
-  store.dispatch(cancelReview());
+afterEach(async () => {
+  stopReview(store);
+  // What the service said is known for as long as the page is open, so the
+  // next test starts from every provider having budget.
+  client.requestProviderStatus.mockResolvedValue([
+    { provider: 'anthropic', available: true, retryAt: null },
+    { provider: 'openai', available: true, retryAt: null },
+  ]);
+  await sessionOf(store).refreshProviders();
   vi.restoreAllMocks();
 });
 
@@ -208,9 +214,7 @@ describe('asking for a first review', () => {
     await requestStep('Choose a model');
     await pressNext('Start review');
 
-    await waitFor(() =>
-      expect(getProtocolReviewRun(store.getState()).status).toBe('running'),
-    );
+    await waitFor(() => expect(stateOf(store).run.status).toBe('running'));
     const details = {
       synopsis: 'An online survey.',
       population: 'Carers of older adults',
@@ -314,8 +318,8 @@ describe('asking for a first review', () => {
     );
     expect(store.getState().activeProtocol.present).toBe(before);
     expect(getProtocolReviewStudyContext(store.getState())).toBeUndefined();
-    expect(getShareReviewsChoice(store.getState())).toBeNull();
-    expect(getProtocolReviewRun(store.getState())).toEqual({ status: 'idle' });
+    expect(stateOf(store).shareReviews).toBeNull();
+    expect(stateOf(store).run).toEqual({ status: 'idle' });
     expect(client.requestReview).not.toHaveBeenCalled();
     expect(
       screen.queryByRole('dialog', { name: 'Protocol review' }),
@@ -332,9 +336,7 @@ describe('asking for a first review', () => {
 
     await pressNext('Start review');
 
-    await waitFor(() =>
-      expect(getProtocolReviewRun(store.getState()).status).toBe('running'),
-    );
+    await waitFor(() => expect(stateOf(store).run.status).toBe('running'));
     const details = {
       synopsis: 'An online survey.',
       population: 'Carers of older adults',
@@ -342,8 +344,8 @@ describe('asking for a first review', () => {
       researchQuestions: ['Who helps whom?'],
     };
     expect(getProtocolReviewStudyContext(store.getState())).toEqual(details);
-    expect(getShareReviewsChoice(store.getState())).toBe(true);
-    expect(store.getState().protocolReview.provider).toBe('openai');
+    expect(stateOf(store).shareReviews).toBe(true);
+    expect(stateOf(store).writer).toBe('openai');
     expect(client.requestReview).toHaveBeenCalledTimes(1);
     expect(lastRequest()).toMatchObject({
       request: { share: true, provider: 'openai', studyContext: details },
@@ -425,9 +427,7 @@ describe('asking again, for a protocol that has study details', () => {
     await requestStep('Choose a model');
     await pressNext('Start review');
 
-    await waitFor(() =>
-      expect(getProtocolReviewRun(store.getState()).status).toBe('running'),
-    );
+    await waitFor(() => expect(stateOf(store).run.status).toBe('running'));
     // Nothing to undo: asking for a review left no step in the history.
     expect(store.getState().activeProtocol.present).toBe(before);
     expect(store.getState().activeProtocol.past).toHaveLength(pastSteps);
@@ -482,11 +482,9 @@ describe('asking again, for a protocol that has study details', () => {
       await requestStep(step);
     }
     await pressNext('Start review');
-    await waitFor(() =>
-      expect(getProtocolReviewRun(store.getState()).status).toBe('running'),
-    );
+    await waitFor(() => expect(stateOf(store).run.status).toBe('running'));
     expect(lastRequest()).toMatchObject({ request: { share: false } });
-    expect(getShareReviewsChoice(store.getState())).toBe(false);
+    expect(stateOf(store).shareReviews).toBe(false);
 
     // The review is cancelled, and asked for again.
     const panel = await screen.findByRole('dialog', {
@@ -566,7 +564,7 @@ describe('choosing the model', () => {
 
   it('moves the choice off a model the service says has no budget, though its answer comes after the step opened', async () => {
     await openProtocol(store);
-    store.dispatch(chooseReviewProvider('openai'));
+    sessionOf(store).chooseWriter('openai');
     // The service is asked as soon as the button is on screen, and answers
     // only once the step is: until then nothing is known to be spent, and
     // the model chosen last time is shown.
@@ -662,7 +660,7 @@ describe('choosing the model', () => {
       expect(screen.queryByTestId('wizard-next')).not.toBeInTheDocument(),
     );
     expect(client.requestReview).not.toHaveBeenCalled();
-    expect(getProtocolReviewRun(store.getState()).status).toBe('idle');
+    expect(stateOf(store).run.status).toBe('idle');
   });
 
   it('cannot start while offline, and does not ask the service', async () => {

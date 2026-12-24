@@ -19,52 +19,49 @@ import {
   type FeedbackRating,
   type FeedbackReason,
 } from '@codaco/protocol-builder-core/review/reviewFeedback';
-import { useAppDispatch } from '~/ducks/hooks';
-import {
-  type DecisionRefusal,
-  rateFinding,
-  type ReviewFindingView,
-} from '~/ducks/modules/protocolReview';
+
+import type { ReviewFindingView } from './reviewFindings.ts';
+import type { DecisionRefusal, ReviewSession } from './reviewSession.ts';
 
 const messages = defineMessages({
   ratingQuestion: {
-    id: 'architect.protocolReview.problem.ratingQuestion',
+    id: 'protocolBuilder.review.problem.ratingQuestion',
     defaultMessage: 'Was this useful?',
     description:
       'Question under a problem found by the automated protocol review, asking whether being told about the problem was useful. Two icon buttons, a thumbs up named Useful and a thumbs down named Not useful, answer it.',
   },
   ratingUseful: {
-    id: 'architect.protocolReview.problem.ratingUseful',
+    id: 'protocolBuilder.review.problem.ratingUseful',
     defaultMessage: 'Useful',
     description:
       'Name and tooltip of the thumbs-up icon button that rates a problem found by the automated protocol review as useful. Pressing it again takes the rating back.',
   },
   ratingNotUseful: {
-    id: 'architect.protocolReview.problem.ratingNotUseful',
+    id: 'protocolBuilder.review.problem.ratingNotUseful',
     defaultMessage: 'Not useful',
     description:
       'Name and tooltip of the thumbs-down icon button that rates a problem found by the automated protocol review as not useful. Pressing it again takes the rating back.',
   },
   ratingReason: {
-    id: 'architect.protocolReview.problem.ratingReason',
+    id: 'protocolBuilder.review.problem.ratingReason',
     defaultMessage: 'Why not? (optional)',
     description:
       'Label of the choices shown after the researcher rates a problem as not useful, asking why it was not useful. Answering is optional.',
   },
   reasonWrong: {
-    id: 'architect.protocolReview.problem.reasonWrong',
+    id: 'protocolBuilder.review.problem.reasonWrong',
     defaultMessage: 'It is wrong about my protocol',
     description:
       'A reason a problem found by the automated protocol review was not useful: what it says about the protocol is not true.',
   },
   reasonNotRelevant: {
-    id: 'architect.protocolReview.problem.reasonNotRelevant',
+    id: 'protocolBuilder.review.problem.reasonNotRelevant',
     defaultMessage: 'It does not matter for my study',
     description:
       'A reason a problem found by the automated protocol review was not useful: it may be true, but it is not relevant to this study.',
   },
   reasonFixWouldNotWork: {
-    id: 'architect.protocolReview.problem.reasonFixWouldNotWork',
+    id: 'protocolBuilder.review.problem.reasonFixWouldNotWork',
     defaultMessage: 'The suggested fix would not work',
     description:
       'A reason a problem found by the automated protocol review was not useful: the problem may be real, but the fix suggested for it would not solve it.',
@@ -94,6 +91,7 @@ const reasonMessages: Record<FeedbackReason, MessageDescriptor> = {
 };
 
 type ReviewProblemRatingProps = {
+  session: ReviewSession;
   finding: Pick<ReviewFindingView, 'id' | 'rating' | 'ratingReason'>;
   /** Told why a rating was refused, and null as the next one is tried. */
   onRefusal: (reason: DecisionRefusal | null) => void;
@@ -105,12 +103,12 @@ type ReviewProblemRatingProps = {
  * was not. Pressing the rating a problem already has takes it back.
  */
 const ReviewProblemRating = ({
+  session,
   finding,
   onRefusal,
   announce,
 }: ReviewProblemRatingProps) => {
   const intl = useAppIntl();
-  const dispatch = useAppDispatch();
   const ratingId = useId();
   const reasonId = useId();
 
@@ -120,7 +118,7 @@ const ReviewProblemRating = ({
     announcement: string,
   ) => {
     onRefusal(null);
-    const result = await dispatch(rateFinding(finding.id, rating, reason));
+    const result = await session.rate(finding.id, rating, reason);
     if (!result.ok) {
       onRefusal(result.reason);
       return;

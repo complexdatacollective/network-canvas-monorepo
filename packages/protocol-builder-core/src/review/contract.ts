@@ -145,6 +145,20 @@ export const ReviewQuotaSchema = z.strictObject({
 
 export type ReviewQuota = z.infer<typeof ReviewQuotaSchema>;
 
+/**
+ * The quota as it stands at `now`: one whose `resetsAt` has passed reads as
+ * full, because the service has started counting again.
+ */
+export const effectiveQuota = (
+  quota: ReviewQuota | null,
+  now: number,
+): ReviewQuota | null => {
+  if (quota === null) return null;
+  return Date.parse(quota.resetsAt) <= now
+    ? { ...quota, remaining: quota.limit }
+    : quota;
+};
+
 export const ReviewResultSchema = z.strictObject({
   reviewId: z.uuid(),
   /** Most serious first. */

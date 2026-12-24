@@ -6,12 +6,14 @@ import {
   type IntlShape,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import type {
   FindingCategory,
   FindingSeverity,
 } from '@codaco/protocol-builder-core/review/contract';
-import type { FindingLocation, FixPlace } from '~/protocolReview/describeFix';
-import { cx } from '~/utils/cva';
+
+import type { EditorPlace } from '../host/editorHost.ts';
+import type { FindingLocation, FixPlace } from './describeFix.ts';
 
 /**
  * Words and small pieces shared by every part of the protocol review: the
@@ -20,19 +22,19 @@ import { cx } from '~/utils/cva';
 
 const severityMessages = defineMessages({
   serious: {
-    id: 'architect.protocolReview.severity.serious',
+    id: 'protocolBuilder.review.severity.serious',
     defaultMessage: 'Serious',
     description:
       'How serious a problem the automated protocol review found is: the most serious of three levels. Shown beside the problem’s title in the review results.',
   },
   worth_fixing: {
-    id: 'architect.protocolReview.severity.worthFixing',
+    id: 'protocolBuilder.review.severity.worthFixing',
     defaultMessage: 'Worth fixing',
     description:
       'How serious a problem the automated protocol review found is: the middle of three levels. Shown beside the problem’s title in the review results.',
   },
   suggestion: {
-    id: 'architect.protocolReview.severity.suggestion',
+    id: 'protocolBuilder.review.severity.suggestion',
     defaultMessage: 'Suggestion',
     description:
       'How serious a problem the automated protocol review found is: the least serious of three levels, an idea rather than a fault. Shown beside the problem’s title in the review results.',
@@ -44,43 +46,43 @@ export const severityMessage = (severity: FindingSeverity): MessageDescriptor =>
 
 const categoryMessages = defineMessages({
   research_fit: {
-    id: 'architect.protocolReview.category.researchFit',
+    id: 'protocolBuilder.review.category.researchFit',
     defaultMessage: 'Research questions',
     description:
       'Which part of the study design a problem found by the automated protocol review is about: whether the interview answers the researcher’s research questions. Shown as a label on one problem.',
   },
   structure: {
-    id: 'architect.protocolReview.category.structure',
+    id: 'protocolBuilder.review.category.structure',
     defaultMessage: 'Structure',
     description:
       'Which part of the study design a problem found by the automated protocol review is about: the order and kinds of stages in the interview. Shown as a label on one problem.',
   },
   entities: {
-    id: 'architect.protocolReview.category.entities',
+    id: 'protocolBuilder.review.category.entities',
     defaultMessage: 'Node and edge types',
     description:
       'Which part of the study design a problem found by the automated protocol review is about: the node and edge types of the codebook. "Node" and "edge" are Network Canvas terms for people (or things) and the connections between them, as Architect names them elsewhere. Shown as a label on one problem.',
   },
   attributes_and_forms: {
-    id: 'architect.protocolReview.category.attributesAndForms',
+    id: 'protocolBuilder.review.category.attributesAndForms',
     defaultMessage: 'Attributes and forms',
     description:
       'Which part of the study design a problem found by the automated protocol review is about: the variables recorded and the forms that ask for them. Shown as a label on one problem.',
   },
   skip_logic: {
-    id: 'architect.protocolReview.category.skipLogic',
+    id: 'protocolBuilder.review.category.skipLogic',
     defaultMessage: 'Skip logic and filters',
     description:
       'Which part of the study design a problem found by the automated protocol review is about: rules that skip stages or filter who appears on them. Shown as a label on one problem.',
   },
-  wording: {
-    id: 'architect.protocolReview.category.wording',
+  promptWording: {
+    id: 'protocolBuilder.review.category.wording',
     defaultMessage: 'Wording',
     description:
       'Which part of the study design a problem found by the automated protocol review is about: how prompts and instructions are worded. Shown as a label on one problem.',
   },
   burden: {
-    id: 'architect.protocolReview.category.burden',
+    id: 'protocolBuilder.review.category.burden',
     defaultMessage: 'Participant burden',
     description:
       'Which part of the study design a problem found by the automated protocol review is about: how long or tiring the interview is for participants. Shown as a label on one problem.',
@@ -88,53 +90,53 @@ const categoryMessages = defineMessages({
 });
 
 export const categoryMessage = (category: FindingCategory): MessageDescriptor =>
-  categoryMessages[category];
+  categoryMessages[category === 'wording' ? 'promptWording' : category];
 
 const locationMessages = defineMessages({
   stage: {
-    id: 'architect.protocolReview.location.stage',
+    id: 'protocolBuilder.review.location.stage',
     defaultMessage: 'Stage {position, number} · {label}',
     description:
       'Where in the protocol a problem found by the automated protocol review is: one stage. {position} is the stage’s number on the Stages screen; {label} is the stage’s name as the researcher wrote it. The dot is a separator.',
   },
   codebookType: {
-    id: 'architect.protocolReview.location.codebookType',
+    id: 'protocolBuilder.review.location.codebookType',
     defaultMessage: 'Codebook · {typeName}',
     description:
       'Where in the protocol a problem found by the automated protocol review is: one node or edge type in the codebook. {typeName} is the type’s name as the researcher wrote it. "Codebook" is the name of a page in Architect. The dot is a separator.',
   },
   codebookEgo: {
-    id: 'architect.protocolReview.location.codebookEgo',
+    id: 'protocolBuilder.review.location.codebookEgo',
     defaultMessage: 'Codebook · Ego',
     description:
       'Where in the protocol a problem found by the automated protocol review is: the variables about the participant themselves ("Ego", as the Codebook page names them). "Codebook" is the name of a page in Architect. The dot is a separator.',
   },
   codebook: {
-    id: 'architect.protocolReview.location.codebook',
+    id: 'protocolBuilder.review.location.codebook',
     defaultMessage: 'Codebook',
     description:
       'Where in the protocol a problem found by the automated protocol review is: the codebook as a whole. "Codebook" is the name of a page in Architect.',
   },
   protocol: {
-    id: 'architect.protocolReview.location.protocol',
+    id: 'protocolBuilder.review.location.protocol',
     defaultMessage: 'Whole protocol',
     description:
       'Where in the protocol a problem found by the automated protocol review is: no one stage or type, but the protocol as a whole.',
   },
   openStage: {
-    id: 'architect.protocolReview.location.openStage',
+    id: 'protocolBuilder.review.location.openStage',
     defaultMessage: 'Open stage {position, number}',
     description:
       'Link from a problem found by the automated protocol review to the stage it is about, which the researcher will fix themselves. {position} is the stage’s number on the Stages screen.',
   },
   openStages: {
-    id: 'architect.protocolReview.location.openStages',
+    id: 'protocolBuilder.review.location.openStages',
     defaultMessage: 'Open stages',
     description:
       'Link from a problem found by the automated protocol review to the Stages screen, where the researcher will add, remove or reorder stages to fix it themselves. "Stages" is the name of that screen in Architect.',
   },
   openCodebook: {
-    id: 'architect.protocolReview.location.openCodebook',
+    id: 'protocolBuilder.review.location.openCodebook',
     defaultMessage: 'Open codebook',
     description:
       'Link from a problem found by the automated protocol review to the Codebook page, where the researcher will fix it themselves.',
@@ -174,16 +176,16 @@ export const formatLocation = (
 export const formatLocationLink = (
   intl: IntlShape,
   location: FixPlace,
-): { href: string; label: string } | null => {
+): { place: EditorPlace; label: string } | null => {
   if (location.kind === 'stages') {
     return {
-      href: location.href,
+      place: location.place,
       label: intl.formatMessage(locationMessages.openStages),
     };
   }
   if (location.kind === 'stage') {
     return {
-      href: location.href,
+      place: location.place,
       label: intl.formatMessage(locationMessages.openStage, {
         position: location.position,
       }),
@@ -191,7 +193,7 @@ export const formatLocationLink = (
   }
   if (location.kind === 'codebook') {
     return {
-      href: location.href,
+      place: location.place,
       label: intl.formatMessage(locationMessages.openCodebook),
     };
   }
@@ -280,7 +282,7 @@ const calendarDay = (time: number, now: number): CalendarDay => {
 
 const whenMessages = defineMessages({
   when: {
-    id: 'architect.protocolReview.when',
+    id: 'protocolBuilder.review.when',
     defaultMessage:
       '{day, select, today {today at {time}} yesterday {yesterday at {time}} tomorrow {tomorrow at {time}} other {{date} at {time}}}',
     description:

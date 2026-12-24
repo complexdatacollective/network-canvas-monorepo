@@ -668,18 +668,3 @@ export const editProtocol = async (
         written: plan.written,
       };
 };
-
-/**
- * The payload for `updateProtocol` that turns `from` into `to`. That action
- * merges, so a top-level key the edit removed is sent as `undefined`.
- */
-export const protocolReplacement = (
-  from: CurrentProtocol,
-  to: CurrentProtocol,
-): Partial<CurrentProtocol> => {
-  const removed = Object.keys(from).filter((key) => !Object.hasOwn(to, key));
-  return {
-    ...Object.fromEntries(removed.map((key) => [key, undefined])),
-    ...to,
-  };
-};

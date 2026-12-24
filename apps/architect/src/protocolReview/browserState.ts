@@ -64,22 +64,8 @@ export const writeStoredQuota = (quota: ReviewQuota): void => {
   }
 };
 
-/**
- * The quota as it stands at `now`: one whose `resetsAt` has passed reads as
- * full, because the service has started counting again.
- */
-export const effectiveQuota = (
-  quota: ReviewQuota | null,
-  now: number,
-): ReviewQuota | null => {
-  if (quota === null) return null;
-  return Date.parse(quota.resetsAt) <= now
-    ? { ...quota, remaining: quota.limit }
-    : quota;
-};
-
 /** The provider chosen until the researcher chooses another. */
-export const DEFAULT_REVIEW_PROVIDER: ReviewProvider = REVIEW_PROVIDERS[0];
+const DEFAULT_REVIEW_PROVIDER: ReviewProvider = REVIEW_PROVIDERS[0];
 
 /** Who this browser last chose to write its reviews. */
 export const readStoredProvider = (): ReviewWriter => {

@@ -10,73 +10,73 @@ import {
   markdownElementsFor,
   RenderMarkdown,
 } from '@codaco/fresco-ui/RenderMarkdown';
-import { getValidationLabel } from '@codaco/protocol-builder/codebook/variableValidation';
-import { LineInParagraph } from '@codaco/protocol-builder/display/LineInParagraph';
-import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
-import { nameLocalizedText } from '@codaco/protocol-builder/localization/localizedTextNames';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { useAppSelector } from '~/ducks/hooks';
-import type { FixTextEdit } from '~/protocolReview/describeFix';
-import { getProtocol } from '~/selectors/protocol';
-import { cx } from '~/utils/cva';
+
+import { getValidationLabel } from '../codebook/variableValidation.ts';
+import { LineInParagraph } from '../display/LineInParagraph.tsx';
+import { useLanguageName } from '../display/useLanguageName.ts';
+import { useEditorProtocol } from '../host/EditorHostProvider.tsx';
+import { nameLocalizedText } from '../localization/localizedTextNames.ts';
+import type { FixTextEdit } from './describeFix.ts';
 
 export const fixEditMessages = defineMessages({
   notSet: {
-    id: 'architect.protocolReview.problem.notSet',
+    id: 'protocolBuilder.review.problem.notSet',
     defaultMessage: 'Not set',
     description:
       'Shown in the Now box for a number setting, such as a limit on answers, that the protocol does not have yet.',
   },
   numberSetting: {
-    id: 'architect.protocolReview.problem.numberSetting',
+    id: 'protocolBuilder.review.problem.numberSetting',
     defaultMessage: '{setting} · {name}',
     description:
       'Names a number a fix changes, above its Now and After the fix boxes. {setting} is the setting, such as "Maximum selected"; {name} is the attribute or stage it belongs to. The dot is a separator.',
   },
   textInLanguage: {
-    id: 'architect.protocolReview.problem.textInLanguage',
+    id: 'protocolBuilder.review.problem.textInLanguage',
     defaultMessage: '{name} · {language}',
     description:
       'Names a text a fix changes, above its Now and After the fix boxes, when the fix changes it in several languages. {name} is where the stage or codebook editor shows the text, such as "Prompt collection › Prompt 1 › Prompt text"; {language} is the language’s name. The dot is a separator.',
   },
   minNodes: {
-    id: 'architect.protocolReview.problem.minNodes',
+    id: 'protocolBuilder.review.problem.minNodes',
     defaultMessage: 'Minimum nodes on stage',
     description:
       'Names the number setting for the fewest nodes a participant must add on a stage, above a fix that changes it.',
   },
   maxNodes: {
-    id: 'architect.protocolReview.problem.maxNodes',
+    id: 'protocolBuilder.review.problem.maxNodes',
     defaultMessage: 'Maximum nodes on stage',
     description:
       'Names the number setting for the most nodes a participant may add on a stage, above a fix that changes it.',
   },
   concentricCircles: {
-    id: 'architect.protocolReview.problem.concentricCircles',
+    id: 'protocolBuilder.review.problem.concentricCircles',
     defaultMessage: 'Number of concentric circles',
     description:
       'Names the number setting for how many circles a sociogram background shows, above a fix that changes it.',
   },
   now: {
-    id: 'architect.protocolReview.problem.now',
+    id: 'protocolBuilder.review.problem.now',
     defaultMessage: 'Now',
     description:
       'Label over a piece of text as it is in the protocol now, shown beside the same text as the suggested fix would change it.',
   },
   afterFix: {
-    id: 'architect.protocolReview.problem.afterFix',
+    id: 'protocolBuilder.review.problem.afterFix',
     defaultMessage: 'After the fix',
     description:
       'Label over a piece of text as the suggested fix would change it.',
   },
   nowIn: {
-    id: 'architect.protocolReview.problem.nowIn',
+    id: 'protocolBuilder.review.problem.nowIn',
     defaultMessage: 'Now · {language}',
     description:
       'Label over a piece of text as it is in the protocol now, when the protocol also has that text in other languages. {language} is the name of the language the text shown is in. The dot is a separator.',
   },
   afterFixIn: {
-    id: 'architect.protocolReview.problem.afterFixIn',
+    id: 'protocolBuilder.review.problem.afterFixIn',
     defaultMessage: 'After the fix · {language}',
     description:
       'Label over a piece of text as the suggested fix would change it, when the protocol also has that text in other languages. {language} is the name of the language the text shown is in. The dot is a separator.',
@@ -164,6 +164,8 @@ export const headingsNameLanguage = (
   textEdits: readonly FixTextEdit[],
 ): boolean => new Set(textEdits.map((edit) => edit.locale)).size > 1;
 
+const wholeProtocol = (protocol: CurrentProtocol) => protocol;
+
 /**
  * What each of a fix's edits is, by its path: where the editor shows a text
  * (with its language when the fix changes several), or a number's setting
@@ -173,7 +175,7 @@ export const useFixEditContexts = (
   textEdits: readonly FixTextEdit[],
 ): Readonly<Record<string, string | null>> => {
   const intl = useAppIntl();
-  const protocol = useAppSelector(getProtocol);
+  const protocol = useEditorProtocol(wholeProtocol);
   const languageName = useLanguageName();
   const severalLanguages = headingsNameLanguage(textEdits);
   return Object.fromEntries(

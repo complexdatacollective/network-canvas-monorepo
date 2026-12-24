@@ -6,7 +6,7 @@ import {
   RenderMarkdown,
 } from '@codaco/fresco-ui/RenderMarkdown';
 
-import { FixText } from '../fixEditText';
+import { FixText } from '../fixEditText.tsx';
 
 afterEach(cleanup);
 

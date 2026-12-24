@@ -1,10 +1,9 @@
 import {
   type ProviderAvailability,
-  type ReviewErrorCode,
   type ReviewRequest,
-  type ReviewResult,
 } from '@codaco/protocol-builder-core/review/contract';
 import { readEventStream } from '@codaco/protocol-builder-core/review/eventStream';
+import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewSession';
 import {
   PROTOCOL_REVIEW_SERVICE_URL,
   PROVIDERS_PATH,
@@ -30,11 +29,6 @@ export const reviewServiceUrl = (path: string = REVIEW_PATH): string => {
       : PROTOCOL_REVIEW_SERVICE_URL;
   return new URL(path, base).toString();
 };
-
-export type ReviewOutcome =
-  | { kind: 'result'; result: ReviewResult }
-  | { kind: 'error'; code: ReviewErrorCode; retryAt: string | null }
-  | { kind: 'aborted' };
 
 const UNAVAILABLE: ReviewOutcome = {
   kind: 'error',

@@ -26,6 +26,8 @@ const SHOWN_AS_WELL: Record<string, string> = {
     'the same text is the search field placeholder',
   'resources/components/ResourceBrowserDialog.tsx: messages.libraryTitle':
     'the same words are the visible title of the library section the region is named after',
+  'review/ReviewProblemRating.tsx: control.name':
+    'each rating icon button shows its name as a tooltip',
   'stageChooser/StageChooserDialog.tsx: messages.clearSearch':
     'the same text is the button title and tooltip',
   'walkthrough/StageWalkthrough.tsx: messages.collapse':

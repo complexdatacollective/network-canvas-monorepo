@@ -186,11 +186,22 @@ export type EditorPreferences = Readonly<{
   dismissLanguageChooserNote: () => void;
 }>;
 
+/**
+ * Where reviews are kept: with the researcher, never on a server and never in
+ * the protocol. A host whose browser more than one account uses keeps each
+ * account's records and settings apart, because a record quotes the protocol
+ * and the settings contain the key of the researcher's own model.
+ */
 export type EditorReviewStorage = Readonly<{
   read: (protocolId: string) => Promise<StoredReviewRecord>;
   write: (record: StoredReviewRecord) => Promise<void>;
   readSettings: () => ReviewBrowserSettings;
   writeSettings: (settings: ReviewBrowserSettings) => void;
+  /**
+   * Changes whenever every record is cleared, for a host that can do that. A
+   * review that finishes afterwards is not saved.
+   */
+  clearCount?: () => number;
 }>;
 
 export type EditorReview = Readonly<{

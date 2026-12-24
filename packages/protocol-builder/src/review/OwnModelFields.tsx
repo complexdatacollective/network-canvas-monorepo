@@ -19,88 +19,87 @@ import {
   type OwnModelSettings,
 } from '@codaco/protocol-builder-core/review/ownModel';
 import { testOwnModel } from '@codaco/protocol-builder-core/review/ownModelClient';
-import { useAppSelector } from '~/ducks/hooks';
 
-import { formatOwnModelFailure } from './ownModelText';
-import { textOf, useFocusFirstErrorOnRefusal } from './wizardFields';
+import { formatOwnModelFailure } from './ownModelText.ts';
+import { textOf, useFocusFirstErrorOnRefusal } from './wizardFields.ts';
 
 const messages = defineMessages({
   privacy: {
-    id: 'architect.protocolReview.ownModel.privacy',
+    id: 'protocolBuilder.review.ownModel.privacy',
     defaultMessage:
       'Your protocol and study details are sent straight from this browser to the address you give here, and nowhere else. They do not pass through the Network Canvas service, and this review is not shared with the Network Canvas team. The address, model name and API key are kept in this browser only.',
     description:
       'Note shown when the researcher chooses to have their own model write the automated protocol review. "Network Canvas" is a product name and is not translated. An API key is a credential.',
   },
   addressLabel: {
-    id: 'architect.protocolReview.ownModel.addressLabel',
+    id: 'protocolBuilder.review.ownModel.addressLabel',
     defaultMessage: 'Endpoint address',
     description:
       'Label of the text box for the web address of the researcher’s own model server. An endpoint is the web address a model server answers at.',
   },
   addressHint: {
-    id: 'architect.protocolReview.ownModel.addressHint',
+    id: 'protocolBuilder.review.ownModel.addressHint',
     defaultMessage:
       'The base address of an OpenAI-compatible API, such as {ollama} for Ollama or {lmStudio} for LM Studio.',
     description:
       'Hint under the Endpoint address label. "OpenAI-compatible API" is a technical term; "OpenAI" is a company name and is not translated. "Ollama" and "LM Studio" are names of programs and are not translated. {ollama} and {lmStudio} are example web addresses.',
   },
   addressRequired: {
-    id: 'architect.protocolReview.ownModel.addressRequired',
+    id: 'protocolBuilder.review.ownModel.addressRequired',
     defaultMessage: 'Enter the address of your endpoint.',
     description:
       'Error under an empty Endpoint address box when the researcher tries to continue.',
   },
   addressInvalid: {
-    id: 'architect.protocolReview.ownModel.addressInvalid',
+    id: 'protocolBuilder.review.ownModel.addressInvalid',
     defaultMessage:
       'Enter an address that starts with {https}, or with {localhost} for a model on this computer.',
     description:
       'Error under the Endpoint address box when what was typed is not an address Architect can call. {https} is "https://" and {localhost} is "http://localhost".',
   },
   nameLabel: {
-    id: 'architect.protocolReview.ownModel.nameLabel',
+    id: 'protocolBuilder.review.ownModel.nameLabel',
     defaultMessage: 'Model name',
     description:
       'Label of the text box for the name of the model on the researcher’s own model server.',
   },
   nameHint: {
-    id: 'architect.protocolReview.ownModel.nameHint',
+    id: 'protocolBuilder.review.ownModel.nameHint',
     defaultMessage: 'The name of the model, exactly as your endpoint lists it.',
     description: 'Hint under the Model name label.',
   },
   nameRequired: {
-    id: 'architect.protocolReview.ownModel.nameRequired',
+    id: 'protocolBuilder.review.ownModel.nameRequired',
     defaultMessage: 'Enter the name of the model.',
     description:
       'Error under an empty Model name box when the researcher tries to continue.',
   },
   keyLabel: {
-    id: 'architect.protocolReview.ownModel.keyLabel',
+    id: 'protocolBuilder.review.ownModel.keyLabel',
     defaultMessage: 'API key (optional)',
     description:
       'Label of the text box for the API key of the researcher’s own model server. An API key is a credential; many model servers need none.',
   },
   keyHint: {
-    id: 'architect.protocolReview.ownModel.keyHint',
+    id: 'protocolBuilder.review.ownModel.keyHint',
     defaultMessage:
       'Only if your endpoint needs one. A model running on your own computer usually does not.',
     description: 'Hint under the API key label.',
   },
   test: {
-    id: 'architect.protocolReview.ownModel.test',
+    id: 'protocolBuilder.review.ownModel.test',
     defaultMessage: 'Test connection',
     description:
       'Button that checks whether Architect can reach the researcher’s own model server with the address, model name and API key entered.',
   },
   testing: {
-    id: 'architect.protocolReview.ownModel.testing',
+    id: 'protocolBuilder.review.ownModel.testing',
     defaultMessage: 'Testing the connection…',
     description:
       'Status shown while Architect checks whether it can reach the researcher’s own model server.',
   },
   testOk: {
-    id: 'architect.protocolReview.ownModel.testOk',
+    id: 'protocolBuilder.review.ownModel.testOk',
     defaultMessage: 'Connected. The model answered.',
     description:
       'Status shown when the connection test reached the researcher’s own model server and the model answered.',
@@ -139,10 +138,16 @@ type ConnectionTest =
  * if it needs one, with a test that asks it for one word. Shown while "Your
  * own model" is the choice, so its fields are required only then.
  */
-export default function OwnModelFields() {
+export default function OwnModelFields({
+  saved,
+  appName,
+}: Readonly<{
+  /** The settings that this browser keeps, to start from. */
+  saved: OwnModelSettings | null;
+  appName: string;
+}>) {
   const intl = useAppIntl();
   const { data } = useWizard();
-  const saved = useAppSelector((state) => state.protocolReview.ownModel);
   const root = useRef<HTMLDivElement>(null);
   useFocusFirstErrorOnRefusal(root);
 
@@ -189,7 +194,9 @@ export default function OwnModelFields() {
   };
 
   const failure =
-    test.status === 'failed' ? formatOwnModelFailure(intl, test.code) : null;
+    test.status === 'failed'
+      ? formatOwnModelFailure(intl, test.code, appName)
+      : null;
 
   return (
     <div ref={root}>

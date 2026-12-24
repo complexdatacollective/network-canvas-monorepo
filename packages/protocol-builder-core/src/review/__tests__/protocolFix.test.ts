@@ -11,7 +11,6 @@ import {
   editProtocol,
   fixStaysInBounds,
   normalizeOperations,
-  protocolReplacement,
   recordFix,
   writesPlaceholder,
 } from '../protocolFix.ts';
@@ -555,16 +554,5 @@ describe('editProtocol', () => {
     expect(
       await editProtocol(makeProtocol(), [op('remove', '/stages/zzz')]),
     ).toEqual({ ok: false, reason: 'changed' });
-  });
-});
-
-describe('protocolReplacement', () => {
-  it('sends a removed top-level key as undefined, because the update merges', () => {
-    const from = makeProtocol({ description: 'About' });
-    const { description: _removed, ...to } = from;
-    const payload = protocolReplacement(from, to);
-    expect(Object.hasOwn(payload, 'description')).toBe(true);
-    expect(payload.description).toBeUndefined();
-    expect({ ...from, ...payload }.description).toBeUndefined();
   });
 });

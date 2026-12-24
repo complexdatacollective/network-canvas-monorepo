@@ -16,324 +16,320 @@ import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import SegmentedSwitcher from '@codaco/fresco-ui/SegmentedSwitcher';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import {
-  type ReviewErrorCode,
-  type ReviewProvider,
+import type {
+  ReviewErrorCode,
+  ReviewProvider,
 } from '@codaco/protocol-builder-core/review/contract';
 import {
   OWN_MODEL,
   type OwnModelErrorCode,
 } from '@codaco/protocol-builder-core/review/ownModel';
-import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
-import { REVIEW_PROVIDER_NAMES } from '@codaco/protocol-review-worker/contract';
-import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
-import {
-  cancelReview,
-  decideFinding,
-  dismissReview,
-  dismissReviewFailure,
-  type FindingDisplayStatus,
-  getProtocolReviewCounts,
-  getProtocolReviewFindings,
-  getProtocolReviewPhase,
-  getProtocolReviewProgress,
-  getProtocolReviewRun,
-  getProtocolReviewSummary,
-  refreshReviewProviders,
-  type ReviewFindingView,
-  type ReviewRun,
-  undoFix,
-} from '~/ducks/modules/protocolReview';
-import { isFixedAt, type ReviewPlace } from '~/protocolReview/reviewPlace';
-import { getProtocol } from '~/selectors/protocol';
 
-import { formatOwnModelFailure } from './ownModelText';
-import ReviewComment from './ReviewComment';
-import { GuardedButton, ProtocolPlaceLink } from './reviewControls';
-import ReviewProblemView from './ReviewProblemView';
+import { useLanguageName } from '../display/useLanguageName.ts';
+import type { EditorPlace } from '../host/editorHost.ts';
+import {
+  useEditorHost,
+  useEditorProtocol,
+} from '../host/EditorHostProvider.tsx';
+import type { FixPlace } from './describeFix.ts';
+import { formatOwnModelFailure } from './ownModelText.ts';
+import ReviewComment from './ReviewComment.tsx';
+import {
+  GuardedButton,
+  ProtocolPlaceLink,
+  ReadOnlyRefusal,
+} from './reviewControls.tsx';
+import type {
+  FindingDisplayStatus,
+  ReviewFindingView,
+} from './reviewFindings.ts';
+import ReviewProblemView from './ReviewProblemView.tsx';
+import { reviewProgressFraction, type ReviewRun } from './reviewRun.ts';
+import type { ReviewSession } from './reviewSession.ts';
 import {
   formatLocation,
   formatLocationLink,
   formatWhen,
   severityMessage,
   SeverityIcon,
-} from './reviewText';
-import { useReviewAvailability } from './useReviewAvailability';
+} from './reviewText.tsx';
+import { useReviewAvailability } from './useReviewAvailability.ts';
+import { useReviewSessionState } from './useReviewSessionState.ts';
 
 const messages = defineMessages({
   title: {
-    id: 'architect.protocolReview.popover.title',
+    id: 'protocolBuilder.review.popover.title',
     defaultMessage: 'Protocol review',
     description:
       'Heading of the panel that opens from the Review protocol toolbar button, showing the automated protocol review.',
   },
   notReviewed: {
-    id: 'architect.protocolReview.popover.notReviewed',
+    id: 'protocolBuilder.review.popover.notReviewed',
     defaultMessage: 'Not reviewed yet',
     description:
       'Line under the Protocol review heading before the protocol has ever been reviewed.',
   },
   ready: {
-    id: 'architect.protocolReview.popover.ready',
+    id: 'protocolBuilder.review.popover.ready',
     defaultMessage:
       'A review lists the problems it finds in your protocol, most serious first. Nothing in your protocol changes until you choose to fix a problem.',
     description:
       'Shown in the review panel while the protocol has no review: what a review gives the researcher.',
   },
   startReview: {
-    id: 'architect.protocolReview.popover.startReview',
+    id: 'protocolBuilder.review.popover.startReview',
     defaultMessage: 'Start review',
     description:
       'Button in the review panel that opens the dialog a researcher goes through to start an automated review of the protocol.',
   },
   started: {
-    id: 'architect.protocolReview.popover.started',
+    id: 'protocolBuilder.review.popover.started',
     defaultMessage: 'Started at {time}',
     description:
       'Line under the Protocol review heading while a review runs. {time} is a time of day, already formatted.',
   },
   runningHeading: {
-    id: 'architect.protocolReview.popover.runningHeading',
+    id: 'protocolBuilder.review.popover.runningHeading',
     defaultMessage:
       'Reviewing {count, plural, one {# stage} other {# stages}} against your study details',
     description:
       'Heading while an automated review runs. {count} is how many stages the protocol has.',
   },
   runningBody: {
-    id: 'architect.protocolReview.popover.runningBody',
+    id: 'protocolBuilder.review.popover.runningBody',
     defaultMessage:
       'This can take a few minutes. You can close this panel and keep working. While the panel is closed, the button shows how far the review has got, then a count of the problems found.',
     description:
       'Text while an automated review runs. "The button" is the Review protocol toolbar button.',
   },
   phaseThinking: {
-    id: 'architect.protocolReview.popover.phaseThinking',
+    id: 'protocolBuilder.review.popover.phaseThinking',
     defaultMessage:
       'The reviewer is reading your protocol and thinking it through.',
     description:
       'Line under the progress bar during the first part of an automated review, before the reviewer (an AI model) has begun writing its answer.',
   },
   phaseWriting: {
-    id: 'architect.protocolReview.popover.phaseWriting',
+    id: 'protocolBuilder.review.popover.phaseWriting',
     defaultMessage: 'The reviewer is writing up what it found.',
     description:
       'Line under the progress bar during the second part of an automated review, while the reviewer (an AI model) writes its answer.',
   },
   cancelReview: {
-    id: 'architect.protocolReview.popover.cancelReview',
+    id: 'protocolBuilder.review.popover.cancelReview',
     defaultMessage: 'Cancel review',
     description:
       'Button that stops the review in progress. Nothing is saved and it does not count towards the hourly limit.',
   },
   runningCaption: {
-    id: 'architect.protocolReview.popover.runningCaption',
+    id: 'protocolBuilder.review.popover.runningCaption',
     defaultMessage: 'Review {current, number} of {limit, number} this hour',
     description:
       'Caption while a review runs: which of the researcher’s reviews allowed this hour it is.',
   },
   resultsIntro: {
-    id: 'architect.protocolReview.popover.resultsIntro',
+    id: 'protocolBuilder.review.popover.resultsIntro',
     defaultMessage:
       'The results of your review are shown below in order of importance.',
     description:
       'Line under the Protocol review heading, above the list of problems the review found.',
   },
   defaultLanguageOnly: {
-    id: 'architect.protocolReview.popover.defaultLanguageOnly',
+    id: 'protocolBuilder.review.popover.defaultLanguageOnly',
     defaultMessage:
       'Fixes change the {language} text only. After a fix, check your other translations on the <page>Languages</page> page.',
     description:
       'Small note above the list of problems an automated review found, shown only when the protocol has more than one language. {language} is the name of the protocol’s default language, the only one a suggested fix rewords. The tag around "Languages" makes it a link to the page of that name, where translations are edited; keep the tag around that word, which must match the name of the page.',
   },
   noProblems: {
-    id: 'architect.protocolReview.popover.noProblems',
+    id: 'protocolBuilder.review.popover.noProblems',
     defaultMessage: 'The review found no problems.',
     description: 'Shown in place of the list when a review found nothing.',
   },
   meta: {
-    id: 'architect.protocolReview.popover.meta',
+    id: 'protocolBuilder.review.popover.meta',
     defaultMessage: '{severity} · {location}',
     description:
       'A problem’s severity and where it is, under its title in the list. {severity} is a word such as "Serious"; {location} is a place such as "Stage 10 · Who knows whom". The dot is a separator.',
   },
   fixed: {
-    id: 'architect.protocolReview.popover.fixed',
+    id: 'protocolBuilder.review.popover.fixed',
     defaultMessage: 'Fixed for you',
     description:
       'Status of a problem whose suggested fix was made in the protocol by Architect.',
   },
   mine: {
-    id: 'architect.protocolReview.popover.mine',
+    id: 'protocolBuilder.review.popover.mine',
     defaultMessage: 'For you to fix',
     description:
       'Status of a problem the researcher chose to fix themselves ("I will fix this").',
   },
   done: {
-    id: 'architect.protocolReview.popover.done',
+    id: 'protocolBuilder.review.popover.done',
     defaultMessage: 'Fixed by you',
     description:
       'Status of a problem the researcher chose to fix themselves and then marked Done.',
   },
   dismissed: {
-    id: 'architect.protocolReview.popover.dismissed',
+    id: 'protocolBuilder.review.popover.dismissed',
     defaultMessage: 'Dismissed',
     description: 'Status of a problem the researcher dismissed.',
   },
   undo: {
-    id: 'architect.protocolReview.popover.undo',
+    id: 'protocolBuilder.review.popover.undo',
     defaultMessage: 'Undo',
     description:
       'Button beside "Fixed for you" that takes the fix back out of the protocol.',
   },
   undoDismiss: {
-    id: 'architect.protocolReview.popover.undoDismiss',
+    id: 'protocolBuilder.review.popover.undoDismiss',
     defaultMessage: 'Undo dismiss',
     description:
       'Button beside a dismissed problem in the review list that returns it to the problems still to decide.',
   },
   filterAll: {
-    id: 'architect.protocolReview.popover.filterAll',
+    id: 'protocolBuilder.review.popover.filterAll',
     defaultMessage: 'All problems',
     description:
       'Option of the switch above the list of problems: show every problem the review found.',
   },
   filterMine: {
-    id: 'architect.protocolReview.popover.filterMine',
+    id: 'protocolBuilder.review.popover.filterMine',
     defaultMessage: 'For you to fix',
     description:
       'Option of the switch above the list of problems: show only those the researcher chose to fix themselves.',
   },
   filterMineHere: {
-    id: 'architect.protocolReview.popover.filterMineHere',
+    id: 'protocolBuilder.review.popover.filterMineHere',
     defaultMessage: 'For you to fix here',
     description:
       'Option of the switch above the list of problems, when the review is opened from a stage or the Codebook page: show only the problems the researcher chose to fix themselves on that screen.',
   },
   nothingMineHere: {
-    id: 'architect.protocolReview.popover.nothingMineHere',
+    id: 'protocolBuilder.review.popover.nothingMineHere',
     defaultMessage: 'Nothing here is waiting for you to fix.',
     description:
       'Shown in place of the list of problems when it shows only those the researcher chose to fix themselves on this screen, and there are none.',
   },
   goThrough: {
-    id: 'architect.protocolReview.popover.goThrough',
+    id: 'protocolBuilder.review.popover.goThrough',
     defaultMessage:
       'Go through {count, plural, one {# problem} other {# problems}}',
     description:
       'Button that opens the problems still to decide one at a time. {count} is how many there are.',
   },
   dismissReview: {
-    id: 'architect.protocolReview.popover.dismissReview',
+    id: 'protocolBuilder.review.popover.dismissReview',
     defaultMessage: 'Dismiss review',
     description:
       'Button under the list of problems that removes the review. The protocol is then as if it had not been reviewed, and a new review can be started.',
   },
   dismissRefused: {
-    id: 'architect.protocolReview.popover.dismissRefused',
+    id: 'protocolBuilder.review.popover.dismissRefused',
     defaultMessage:
       'The review could not be dismissed, because this protocol is open for editing in another tab. Dismiss it in that tab.',
     description:
       'Notice when Dismiss review was refused because another browser tab holds this protocol for editing.',
   },
   tryAgain: {
-    id: 'architect.protocolReview.popover.tryAgain',
+    id: 'protocolBuilder.review.popover.tryAgain',
     defaultMessage: 'Try again',
     description:
       'Button that sends the same review again after the review service was not available.',
   },
   quota: {
-    id: 'architect.protocolReview.popover.quota',
+    id: 'protocolBuilder.review.popover.quota',
     defaultMessage:
       '{remaining, number} of {limit, number} reviews left this hour',
     description:
       'Caption beside the review buttons: how many reviews the researcher may still start this hour.',
   },
   offlineTitle: {
-    id: 'architect.protocolReview.notice.offlineTitle',
+    id: 'protocolBuilder.review.notice.offlineTitle',
     defaultMessage: 'You’re offline',
     description:
       'Title of the notice shown when there is no internet connection.',
   },
   offlineBodyNoReview: {
-    id: 'architect.protocolReview.notice.offlineBodyNoReview',
+    id: 'protocolBuilder.review.notice.offlineBodyNoReview',
     defaultMessage:
       'Protocol review needs an internet connection. You can review this protocol when you are back online.',
     description:
       'Text of the offline notice, shown in the review panel while the protocol has no review.',
   },
   hourlyTitle: {
-    id: 'architect.protocolReview.notice.hourlyTitle',
+    id: 'protocolBuilder.review.notice.hourlyTitle',
     defaultMessage:
       'You have used your {limit, plural, one {# review} other {# reviews}} for this hour',
     description:
       'Title of the notice shown when the researcher has started as many reviews as are allowed in an hour. {limit} is that number.',
   },
   hourlyBody: {
-    id: 'architect.protocolReview.notice.hourlyBody',
+    id: 'protocolBuilder.review.notice.hourlyBody',
     defaultMessage:
       'You can review again {when}. The limit keeps this free service available to everyone.',
     description:
       'Text of the hourly limit notice. {when} is a moment such as "today at 15:32".',
   },
   budgetTitle: {
-    id: 'architect.protocolReview.notice.budgetTitle',
+    id: 'protocolBuilder.review.notice.budgetTitle',
     defaultMessage: 'The budget for {company} has been spent',
     description:
       'Title of the notice shown when a review could not start because the budget of the provider chosen to write it is spent. {company} is the provider’s name, "Anthropic" or "OpenAI", and is not translated.',
   },
   budgetBody: {
-    id: 'architect.protocolReview.notice.budgetBody',
+    id: 'protocolBuilder.review.notice.budgetBody',
     defaultMessage:
       'This is a free experimental service with a fixed budget for each provider, shared by everyone who uses it. Start the review again to choose another model. Nothing in your protocol was changed.',
     description:
       'Text of the notice shown when the chosen provider’s budget is spent and another provider still has budget. A provider is the company whose AI model writes the review (Anthropic or OpenAI); the researcher chooses a model in the last step of the dialog that starts a review.',
   },
   allSpentTitle: {
-    id: 'architect.protocolReview.notice.allSpentTitle',
+    id: 'protocolBuilder.review.notice.allSpentTitle',
     defaultMessage: 'Protocol review has reached its limit',
     description:
       'Title of the notice shown when the budget of every provider is spent, so no review can start for now.',
   },
   allSpentBody: {
-    id: 'architect.protocolReview.notice.allSpentBody',
+    id: 'protocolBuilder.review.notice.allSpentBody',
     defaultMessage:
       'This is a free experimental service with a fixed budget for each provider, shared by everyone who uses it. Every provider’s budget has been spent.',
     description:
       'Text of the notice shown when the budget of every provider is spent. A provider is the company whose AI model writes the review (Anthropic or OpenAI).',
   },
   unavailableTitle: {
-    id: 'architect.protocolReview.notice.unavailableTitle',
+    id: 'protocolBuilder.review.notice.unavailableTitle',
     defaultMessage: 'Protocol review is not available right now',
     description:
       'Title of the notice shown when the review service failed or refused the request.',
   },
   unavailableBody: {
-    id: 'architect.protocolReview.notice.unavailableBody',
+    id: 'protocolBuilder.review.notice.unavailableBody',
     defaultMessage:
       'The problem is with the review service, not with your protocol or your connection, and the Network Canvas team has been told. Nothing in your protocol was changed, and this attempt did not count towards your limit.',
     description:
       'Text of the service unavailable notice. "Network Canvas" is a product name and is not translated.',
   },
   tooLargeTitle: {
-    id: 'architect.protocolReview.notice.tooLargeTitle',
+    id: 'protocolBuilder.review.notice.tooLargeTitle',
     defaultMessage: 'This protocol is too large to review',
     description:
       'Title of the notice shown when the protocol is larger than the review service accepts.',
   },
   tooLargeBody: {
-    id: 'architect.protocolReview.notice.tooLargeBody',
+    id: 'protocolBuilder.review.notice.tooLargeBody',
     defaultMessage:
       'The review service only accepts protocols up to a fixed size, and this one is larger. Nothing in your protocol was changed, and this attempt did not count towards your limit.',
     description: 'Text of the too-large notice.',
   },
   ownModelInstead: {
-    id: 'architect.protocolReview.ownModel.useInstead',
+    id: 'protocolBuilder.review.ownModel.useInstead',
     defaultMessage: 'Use your own model instead',
     description:
       'Link in the review panel, shown while a review cannot be started with the models the Network Canvas service offers (offline, the hourly limit is reached, or the budget is spent). It opens the dialog that starts a review with "Your own model" chosen: a model the researcher runs themselves or that their institution provides.',
   },
   dismissNotice: {
-    id: 'architect.protocolReview.notice.dismiss',
+    id: 'protocolBuilder.review.notice.dismiss',
     defaultMessage: 'Dismiss',
     description:
       'Button that hides the notice about a review that could not be completed.',
@@ -369,7 +365,7 @@ type Notice =
   | { kind: 'own_model'; code: OwnModelErrorCode };
 
 const languagesLink = (onFollow: () => void) => (chunks: ReactNode[]) => (
-  <ProtocolPlaceLink href="/protocol/localization" onFollow={onFollow}>
+  <ProtocolPlaceLink place={{ page: 'languages' }} onFollow={onFollow}>
     {chunks}
   </ProtocolPlaceLink>
 );
@@ -445,6 +441,7 @@ const statusMessages: Record<
 };
 
 type ReviewPopoverContentProps = {
+  session: ReviewSession;
   onClose: () => void;
   /** Opens the dialog every review is asked for through. */
   onRequestReview: () => void;
@@ -454,15 +451,21 @@ type ReviewPopoverContentProps = {
   onUseOwnModel: () => void;
   announce: (message: string) => void;
   /**
-   * The screen the review was opened from, other than the Stages screen.
+   * The stage's editor or the Codebook page, when the review was opened there.
    * The list starts on the problems for the researcher to fix there.
    */
-  place?: ReviewPlace | null;
+  place?: EditorPlace | null;
 };
 
 type ListFilter = 'all' | 'mine';
 
-const isMineAt = (finding: ReviewFindingView, place: ReviewPlace | null) =>
+/** Whether a fix made at `fixPlace` is made at `place`. */
+const isFixedAt = (place: EditorPlace, fixPlace: FixPlace) =>
+  place.page === 'stage'
+    ? fixPlace.kind === 'stage' && fixPlace.stageId === place.stageId
+    : place.page === 'codebook' && fixPlace.kind === 'codebook';
+
+const isMineAt = (finding: ReviewFindingView, place: EditorPlace | null) =>
   finding.status === 'mine' && (!place || isFixedAt(place, finding.fixPlace));
 
 /** What the panel shows of a review: all its problems, or one of them. */
@@ -475,6 +478,7 @@ type PanelView = { kind: 'list' } | { kind: 'problem'; findingId: string };
  * it in the list's place.
  */
 const ReviewPopoverContent = ({
+  session,
   onClose,
   onRequestReview,
   onRetryReview,
@@ -483,11 +487,8 @@ const ReviewPopoverContent = ({
   place = null,
 }: ReviewPopoverContentProps) => {
   const intl = useAppIntl();
-  const dispatch = useAppDispatch();
-  const run = useAppSelector(getProtocolReviewRun);
-  const summary = useAppSelector(getProtocolReviewSummary);
-  const findings = useAppSelector(getProtocolReviewFindings);
-  const counts = useAppSelector(getProtocolReviewCounts);
+  const { appName, review } = useEditorHost();
+  const { run, summary, findings, counts } = useReviewSessionState(session);
   // Opened where the researcher is fixing problems themselves, the list
   // starts on those; anywhere else, or with none there, on all of them.
   const [filter, setFilter] = useState<ListFilter>(() =>
@@ -499,9 +500,8 @@ const ReviewPopoverContent = ({
     filter === 'all'
       ? findings
       : findings.filter((finding) => isMineAt(finding, place));
-  const progress = useAppSelector(getProtocolReviewProgress);
-  const phase = useAppSelector(getProtocolReviewPhase);
-  const protocol = useAppSelector(getProtocol);
+  const stageCount = useEditorProtocol((protocol) => protocol.stages.length);
+  const localization = useEditorProtocol((protocol) => protocol.localization);
   const languageName = useLanguageName();
   const {
     now,
@@ -514,7 +514,7 @@ const ReviewPopoverContent = ({
     canRequest,
     reason: blockedReason,
     serviceBlocked,
-  } = useReviewAvailability();
+  } = useReviewAvailability(session);
   const captionId = useId();
 
   const [view, setView] = useState<PanelView>({ kind: 'list' });
@@ -535,8 +535,8 @@ const ReviewPopoverContent = ({
   // Which providers have budget left is the service's to say, so it is asked
   // each time this opens, and again when the connection comes back.
   useEffect(() => {
-    if (online) void dispatch(refreshReviewProviders());
-  }, [dispatch, online]);
+    if (online) void session.refreshProviders();
+  }, [session, online]);
 
   const running = run.status === 'running';
   // A notice is about a review that cannot be asked for or did not finish.
@@ -572,7 +572,7 @@ const ReviewPopoverContent = ({
     shown: Notice,
   ): { title: string; body: string | null } => {
     if (shown.kind === 'own_model') {
-      return formatOwnModelFailure(intl, shown.code);
+      return formatOwnModelFailure(intl, shown.code, appName);
     }
     if (shown.kind === 'hourly') {
       return {
@@ -588,7 +588,7 @@ const ReviewPopoverContent = ({
     if (shown.kind === 'budget') {
       return {
         title: intl.formatMessage(messages.budgetTitle, {
-          company: REVIEW_PROVIDER_NAMES[shown.provider].company,
+          company: review.hosted?.providerNames[shown.provider].company ?? '',
         }),
         body: intl.formatMessage(messages.budgetBody),
       };
@@ -601,7 +601,7 @@ const ReviewPopoverContent = ({
     if (notice === null) return null;
     const dismiss =
       run.status === 'failed' ? (
-        <Button variant="text" onClick={() => dispatch(dismissReviewFailure())}>
+        <Button variant="text" onClick={session.dismissFailure}>
           {intl.formatMessage(messages.dismissNotice)}
         </Button>
       ) : null;
@@ -610,7 +610,7 @@ const ReviewPopoverContent = ({
       <div className="px-6 pb-4">
         <Alert variant="warning" className="my-0">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <AlertTitle>{content.title}</AlertTitle>
+            <AlertTitle headingLevel="h3">{content.title}</AlertTitle>
             {content.body !== null && (
               <AlertDescription className="text-sm">
                 {content.body}
@@ -676,7 +676,7 @@ const ReviewPopoverContent = ({
               <Button
                 variant="link"
                 onClick={async () => {
-                  const result = await dispatch(undoFix(finding.id));
+                  const result = await session.undoFix(finding.id);
                   if (result.ok) {
                     announce(`Fix undone: ${finding.title}`);
                   }
@@ -687,7 +687,7 @@ const ReviewPopoverContent = ({
             )}
             {link && (
               <ProtocolPlaceLink
-                href={link.href}
+                place={link.place}
                 onFollow={onClose}
                 className="text-sm"
               >
@@ -697,9 +697,7 @@ const ReviewPopoverContent = ({
             {finding.canRestore && finding.status === 'dismissed' && (
               <Button
                 variant="link"
-                onClick={() =>
-                  void dispatch(decideFinding(finding.id, 'undecided'))
-                }
+                onClick={() => void session.decide(finding.id, 'undecided')}
               >
                 {intl.formatMessage(messages.undoDismiss)}
               </Button>
@@ -727,7 +725,7 @@ const ReviewPopoverContent = ({
   const shown = shownIndex === -1 ? undefined : findings[shownIndex];
 
   const dismiss = async () => {
-    const dismissed = await dispatch(dismissReview());
+    const dismissed = await session.dismiss();
     setDismissRefused(!dismissed);
     if (!dismissed) return;
     announce('Review dismissed.');
@@ -738,7 +736,7 @@ const ReviewPopoverContent = ({
     <div className="flex flex-col gap-4 px-6 pb-4">
       <Heading level="h3" margin="none" className="text-lg">
         {intl.formatMessage(messages.runningHeading, {
-          count: protocol?.stages.length ?? 0,
+          count: stageCount,
         })}
       </Heading>
       <Paragraph margin="none">
@@ -750,12 +748,14 @@ const ReviewPopoverContent = ({
         nudge={false}
         // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text
         label="Review progress"
-        percentProgress={Math.round((progress ?? 0) * 100)}
+        percentProgress={Math.round(
+          reviewProgressFraction(run.received, run.thinking) * 100,
+        )}
       />
       {/* A status, so the change from thinking to writing is read out once. */}
       <Paragraph margin="none" role="status" className="text-sm">
         {intl.formatMessage(
-          phase === 'writing' ? messages.phaseWriting : messages.phaseThinking,
+          run.received > 0 ? messages.phaseWriting : messages.phaseThinking,
         )}
       </Paragraph>
     </div>
@@ -771,12 +771,12 @@ const ReviewPopoverContent = ({
     </div>
   ) : (
     <>
-      {protocol && protocol.localization.locales.length > 1 && (
+      {localization.locales.length > 1 && (
         <div className="px-6 pb-4">
           <Paragraph intent="smallText" margin="none">
             {intl.formatMessage(messages.defaultLanguageOnly, {
               language: languageName(
-                summary.defaultLocale ?? protocol.localization.defaultLocale,
+                summary.defaultLocale ?? localization.defaultLocale,
               ),
               page: languagesLink(onClose),
             })}
@@ -852,6 +852,7 @@ const ReviewPopoverContent = ({
     return (
       <div key={shown.id} className={frame}>
         <ReviewProblemView
+          session={session}
           finding={shown}
           index={shownIndex}
           total={findings.length}
@@ -884,14 +885,15 @@ const ReviewPopoverContent = ({
         <div className="px-6 pb-4">
           <Alert variant="warning" className="my-0">
             <AlertDescription className="text-sm">
-              {intl.formatMessage(messages.dismissRefused)}
+              <ReadOnlyRefusal ownOtherTab={messages.dismissRefused} />
             </AlertDescription>
           </Alert>
         </div>
       )}
       {body}
-      {summary && !running && (
+      {summary && !running && review.feedback !== undefined && (
         <ReviewComment
+          session={session}
           draft={commentDraft}
           onDraftChange={setCommentDraft}
           announce={announce}
@@ -901,7 +903,7 @@ const ReviewPopoverContent = ({
         {running ? (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={() => dispatch(cancelReview())}>
+              <Button onClick={session.cancel}>
                 {intl.formatMessage(messages.cancelReview)}
               </Button>
             </div>

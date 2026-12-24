@@ -1,23 +1,18 @@
-import { configureStore } from '@reduxjs/toolkit';
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 
 import {
   FIRST_STRONG_ISOLATE as FSI,
   POP_DIRECTIONAL_ISOLATE as PDI,
 } from '@codaco/app-i18n/messages';
-import {
-  testTypeId,
-  testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
-import { rootReducer } from '~/ducks/modules/root';
-import type { FixTextEdit } from '~/protocolReview/describeFix';
 
-import { useFixEditContexts } from '../fixEditText';
+import { EditorHostProvider } from '../../host/EditorHostProvider.tsx';
+import { createMemoryEditorHost } from '../../testing/memoryEditorHost.tsx';
+import { testTypeId, testVariableId } from '../../testing/testId.ts';
+import type { FixTextEdit } from '../describeFix.ts';
+import { useFixEditContexts } from '../fixEditText.tsx';
 
 const PERSON = testTypeId('person');
 const NICKNAME = testVariableId('nickname');
@@ -71,14 +66,9 @@ const edit: FixTextEdit = {
 
 describe('the heading over an edit of a fix', () => {
   it('isolates each step of the name of the text, in an English interface', () => {
-    const store = configureStore({
-      reducer: rootReducer,
-      middleware: (getDefaultMiddleware) =>
-        getDefaultMiddleware({ serializableCheck: false }),
-    });
-    store.dispatch(setActiveProtocol(protocol));
+    const host = createMemoryEditorHost({ protocol });
     const wrapper = ({ children }: { children: ReactNode }) => (
-      <Provider store={store}>{children}</Provider>
+      <EditorHostProvider host={host}>{children}</EditorHostProvider>
     );
 
     const { result } = renderHook(() => useFixEditContexts([edit]), {

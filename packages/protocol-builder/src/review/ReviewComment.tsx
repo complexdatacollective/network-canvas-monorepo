@@ -8,56 +8,52 @@ import { Button } from '@codaco/fresco-ui/Button';
 import TextAreaField from '@codaco/fresco-ui/form/fields/TextArea';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { FEEDBACK_COMMENT_MAX_LENGTH } from '@codaco/protocol-builder-core/review/reviewFeedback';
-import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
-import {
-  commentOnReview,
-  getProtocolReviewComment,
-  getProtocolReviewCommentSent,
-} from '~/ducks/modules/protocolReview';
 
-import { GuardedButton } from './reviewControls';
+import { GuardedButton, ReadOnlyRefusal } from './reviewControls.tsx';
+import type { ReviewSession } from './reviewSession.ts';
+import { useReviewSessionState } from './useReviewSessionState.ts';
 
 const messages = defineMessages({
   commentOpen: {
-    id: 'architect.protocolReview.popover.commentOpen',
+    id: 'protocolBuilder.review.popover.commentOpen',
     defaultMessage: 'Leave feedback on this review',
     description:
       'Button under the list of problems. It opens a box for writing feedback about the review as a whole, in the researcher’s own words. It is also the label of that box.',
   },
   commentChange: {
-    id: 'architect.protocolReview.popover.commentChange',
+    id: 'protocolBuilder.review.popover.commentChange',
     defaultMessage: 'Change your feedback',
     description:
       'Button under the list of problems, shown in place of "Leave feedback on this review" once the researcher has sent feedback. It opens what they wrote again for changing.',
   },
   commentHint: {
-    id: 'architect.protocolReview.popover.commentHint',
+    id: 'protocolBuilder.review.popover.commentHint',
     defaultMessage:
       'Tell the Network Canvas team what you thought of this review. Leave out names and anything else that could identify a person.',
     description:
       'Explanation above the box for written feedback about the review. "Network Canvas" is a product name and is not translated.',
   },
   commentSend: {
-    id: 'architect.protocolReview.popover.commentSend',
+    id: 'protocolBuilder.review.popover.commentSend',
     defaultMessage: 'Send feedback',
     description:
       'Button that sends what the researcher wrote about the review to the Network Canvas team.',
   },
   commentCancel: {
-    id: 'architect.protocolReview.popover.commentCancel',
+    id: 'protocolBuilder.review.popover.commentCancel',
     defaultMessage: 'Cancel',
     description:
       'Button that closes the box for written feedback about the review without sending what was typed.',
   },
   commentRefused: {
-    id: 'architect.protocolReview.popover.commentRefused',
+    id: 'protocolBuilder.review.popover.commentRefused',
     defaultMessage:
       'Your feedback could not be saved, because this protocol is open for editing in another tab. Leave feedback on the review in that tab.',
     description:
       'Notice when written feedback about the review was refused because another browser tab holds this protocol for editing.',
   },
   commentFailed: {
-    id: 'architect.protocolReview.popover.commentFailed',
+    id: 'protocolBuilder.review.popover.commentFailed',
     defaultMessage:
       'Your feedback could not be sent. Check your internet connection and try again.',
     description:
@@ -66,6 +62,7 @@ const messages = defineMessages({
 });
 
 type ReviewCommentProps = {
+  session: ReviewSession;
   /**
    * What is being typed while the box is open, and null while it is closed.
    * Held by the panel, so that it outlives a look at one of the problems.
@@ -80,16 +77,14 @@ type ReviewCommentProps = {
  * button that opens a box for it, holding what was sent before.
  */
 const ReviewComment = ({
+  session,
   draft,
   onDraftChange,
   announce,
 }: ReviewCommentProps) => {
   const intl = useAppIntl();
-  const dispatch = useAppDispatch();
-  const sent = useAppSelector(getProtocolReviewComment);
-  // Send stays available until the team has what is written: a comment that
-  // failed to send is saved, but not delivered.
-  const delivered = useAppSelector(getProtocolReviewCommentSent);
+  const { comment: sent, commentSent: delivered } =
+    useReviewSessionState(session);
   const [refused, setRefused] = useState(false);
   const [sending, setSending] = useState(false);
   // Counts failed sends, so that the error is announced again on each one.
@@ -109,7 +104,7 @@ const ReviewComment = ({
   const send = async () => {
     if (draft === null || sending) return;
     setSending(true);
-    const result = await dispatch(commentOnReview(draft));
+    const result = await session.comment(draft);
     setSending(false);
     setRefused(result === 'refused');
     setFailed(result === 'failed');
@@ -124,7 +119,7 @@ const ReviewComment = ({
       {refused && (
         <Alert variant="warning" className="my-0">
           <AlertDescription className="text-sm">
-            {intl.formatMessage(messages.commentRefused)}
+            <ReadOnlyRefusal ownOtherTab={messages.commentRefused} />
           </AlertDescription>
         </Alert>
       )}
@@ -180,6 +175,8 @@ const ReviewComment = ({
             </Button>
             <GuardedButton
               color="primary"
+              // Available until the team has what is written: a comment that
+              // failed to send is saved, but not delivered.
               unavailable={sending || draft.trim() === delivered}
               onClick={() => void send()}
             >

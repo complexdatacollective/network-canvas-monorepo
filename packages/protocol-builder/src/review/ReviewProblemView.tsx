@@ -1,6 +1,5 @@
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { useLocation } from 'wouter';
 
 import {
   defineMessages,
@@ -19,18 +18,11 @@ import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { FindingDecision } from '@codaco/protocol-builder-core/review/record';
-import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
-import RichTextField from '@codaco/protocol-builder/fields/RichTextField';
-import { useAppDispatch, useAppSelector, useAppStore } from '~/ducks/hooks';
-import {
-  type DecisionRefusal,
-  decideFinding,
-  getProtocolReviewFindings,
-  type ReviewFindingView,
-  undoFix,
-} from '~/ducks/modules/protocolReview';
-import type { FixTextEdit } from '~/protocolReview/describeFix';
 
+import { useLanguageName } from '../display/useLanguageName.ts';
+import RichTextField from '../fields/RichTextField.tsx';
+import { useEditorHost } from '../host/EditorHostProvider.tsx';
+import type { FixTextEdit } from './describeFix.ts';
 import {
   ChangeLabel,
   fixEditMessages,
@@ -38,164 +30,178 @@ import {
   headingsNameLanguage,
   NowBox,
   useFixEditContexts,
-} from './fixEditText';
-import { GuardedButton, ProtocolPlaceLink } from './reviewControls';
-import ReviewProblemRating from './ReviewProblemRating';
+} from './fixEditText.tsx';
+import {
+  GuardedButton,
+  ProtocolPlaceLink,
+  ReadOnlyRefusal,
+} from './reviewControls.tsx';
+import type { ReviewFindingView } from './reviewFindings.ts';
+import ReviewProblemRating from './ReviewProblemRating.tsx';
+import type { DecisionRefusal, ReviewSession } from './reviewSession.ts';
 import {
   categoryMessage,
   formatLocation,
   formatLocationLink,
   severityMessage,
   SeverityLabel,
-} from './reviewText';
+} from './reviewText.tsx';
+import { useReviewSessionState } from './useReviewSessionState.ts';
 
 const messages = defineMessages({
   problemOf: {
-    id: 'architect.protocolReview.problem.problemOf',
+    id: 'protocolBuilder.review.problem.problemOf',
     defaultMessage: 'Problem {position, number} of {total, number}',
     description:
       'Shows which problem found by the automated protocol review is open, when going through them one at a time.',
   },
   explanation: {
-    id: 'architect.protocolReview.problem.suggestedFix',
+    id: 'protocolBuilder.review.problem.suggestedFix',
     defaultMessage: 'Suggested fix',
     description:
       'Heading of the part of a problem that describes how the automated protocol review suggests fixing it.',
   },
   translationsUnchanged: {
-    id: 'architect.protocolReview.problem.translationsUnchanged',
+    id: 'protocolBuilder.review.problem.translationsUnchanged',
     defaultMessage: 'Not changed: {languages}',
     description:
       'Short note under one text a suggested fix rewords, naming the languages whose translation of that text the fix leaves as it is. {languages} is a list of language names, already joined for the reader’s language (for example "Spanish and French").',
   },
   changed: {
-    id: 'architect.protocolReview.problem.changed',
+    id: 'protocolBuilder.review.problem.changed',
     defaultMessage:
       'This fix can no longer be made for you, because that part of the protocol changed after the review. Make the change yourself, using the description below.',
     description:
       'Notice on a problem whose suggested fix no longer fits the protocol, because the researcher has since changed what it would edit.',
   },
   cannotFix: {
-    id: 'architect.protocolReview.problem.cannotFix',
+    id: 'protocolBuilder.review.problem.cannotFix',
     defaultMessage:
       'This fix cannot be made for you. Make the change yourself, using the description below.',
     description:
       'Notice on a problem whose suggested fix Architect cannot apply automatically.',
   },
+  notSaved: {
+    id: 'protocolBuilder.review.problem.notSaved',
+    defaultMessage:
+      'The change could not be saved, because something went wrong. Try again.',
+    description:
+      'Notice on a problem in the review panel when a fix, or undoing one, could not be saved in the protocol, for example because the connection to the server was lost.',
+  },
   notOwned: {
-    id: 'architect.protocolReview.problem.notOwned',
+    id: 'protocolBuilder.review.problem.notOwned',
     defaultMessage:
       'This protocol is open for editing in another tab, so it cannot be changed here. Make the change in that tab.',
     description:
       'Notice when Fix for me was refused because another browser tab holds this protocol for editing.',
   },
   notUpdated: {
-    id: 'architect.protocolReview.problem.notUpdated',
+    id: 'protocolBuilder.review.problem.notUpdated',
     defaultMessage:
       'That choice could not be saved, because the review changed in the meantime. Go back and open the problem again.',
     description:
       'Notice when a choice about a problem could not be recorded because the review it belongs to was replaced or the problem was already fixed. "Back" is the name of the button that returns to the list of problems.',
   },
   fixedState: {
-    id: 'architect.protocolReview.problem.fixedState',
+    id: 'protocolBuilder.review.problem.fixedState',
     defaultMessage:
       'This was fixed for you. Undo takes the change back out of your protocol.',
     description:
       'Notice on a problem the researcher already chose Fix for me for, while that change is still in the protocol. "Undo" is the name of a button.',
   },
   fixedNoUndo: {
-    id: 'architect.protocolReview.problem.fixedNoUndo',
+    id: 'protocolBuilder.review.problem.fixedNoUndo',
     defaultMessage:
       'This was fixed for you. You have changed that part of the protocol since, so the fix cannot be undone from here; use Undo in the toolbar instead.',
     description:
       'Notice on a problem fixed for the researcher whose change can no longer be taken back from the review, only with the app’s ordinary Undo button.',
   },
   mineState: {
-    id: 'architect.protocolReview.problem.mineState',
+    id: 'protocolBuilder.review.problem.mineState',
     defaultMessage: 'You chose to fix this yourself.',
     description:
       'Notice on a problem the researcher already chose "Fix it myself" for. A link to where the problem is may follow it.',
   },
   doneState: {
-    id: 'architect.protocolReview.problem.doneState',
+    id: 'protocolBuilder.review.problem.doneState',
     defaultMessage: 'You fixed this yourself.',
     description:
       'Notice on a problem the researcher chose to fix themselves and then marked Done. A link to where the problem is may follow it.',
   },
   dismissedState: {
-    id: 'architect.protocolReview.problem.dismissedState',
+    id: 'protocolBuilder.review.problem.dismissedState',
     defaultMessage: 'You dismissed this problem.',
     description: 'Notice on a problem the researcher already dismissed.',
   },
   dismiss: {
-    id: 'architect.protocolReview.problem.dismiss',
+    id: 'protocolBuilder.review.problem.dismiss',
     defaultMessage: 'Dismiss',
     description:
       'Button that puts a problem found by the automated protocol review away without changing anything, and moves to the next problem.',
   },
   mine: {
-    id: 'architect.protocolReview.problem.mine',
+    id: 'protocolBuilder.review.problem.mine',
     defaultMessage: 'Fix it myself',
     description:
       'Button that keeps a problem on the researcher’s list, for them to fix themselves, and takes them to the stage or codebook entry it is about, where the suggested change stays in view. On a problem about the whole protocol, it moves to the next problem instead.',
   },
   done: {
-    id: 'architect.protocolReview.problem.done',
+    id: 'protocolBuilder.review.problem.done',
     defaultMessage: 'Done',
     description:
       'Button on a problem the researcher chose to fix themselves, pressed once they have made the change. The problem then shows as fixed by them.',
   },
   notDone: {
-    id: 'architect.protocolReview.problem.notDone',
+    id: 'protocolBuilder.review.problem.notDone',
     defaultMessage: 'Not done yet',
     description:
       'Button on a problem the researcher marked Done that returns it to the problems for them to fix.',
   },
   editValue: {
-    id: 'architect.protocolReview.problem.editValue',
+    id: 'protocolBuilder.review.problem.editValue',
     defaultMessage: 'Edit',
     description:
       'Button in the After the fix box that lets the researcher change the suggested text or number before the fix is made.',
   },
   useSuggestion: {
-    id: 'architect.protocolReview.problem.useSuggestion',
+    id: 'protocolBuilder.review.problem.useSuggestion',
     defaultMessage: 'Use suggestion',
     description:
       'Button that puts back the suggested text or number after the researcher changed it, before the fix is made.',
   },
   notANumber: {
-    id: 'architect.protocolReview.problem.notANumber',
+    id: 'protocolBuilder.review.problem.notANumber',
     defaultMessage: 'Enter a number.',
     description:
       'Shown under a number the researcher is changing before the fix is made, when the field does not hold a number.',
   },
   editedInvalid: {
-    id: 'architect.protocolReview.problem.editedInvalid',
+    id: 'protocolBuilder.review.problem.editedInvalid',
     defaultMessage:
       'Your changes would leave the protocol invalid. Change them, or use the suggestion.',
     description:
       'Notice when Fix for me is pressed with text or numbers the researcher changed, and the result would not be a valid protocol.',
   },
   fixForMe: {
-    id: 'architect.protocolReview.problem.fixForMe',
+    id: 'protocolBuilder.review.problem.fixForMe',
     defaultMessage: 'Fix for me',
     description:
       'Button that makes the suggested fix in the protocol now (it can be undone), and moves to the next problem.',
   },
   undo: {
-    id: 'architect.protocolReview.problem.undo',
+    id: 'protocolBuilder.review.problem.undo',
     defaultMessage: 'Undo',
     description:
       'Button that takes a fix made for the researcher back out of the protocol.',
   },
   undoDismiss: {
-    id: 'architect.protocolReview.problem.undoDismiss',
+    id: 'protocolBuilder.review.problem.undoDismiss',
     defaultMessage: 'Undo dismiss',
     description:
       'Button on a problem the researcher dismissed that returns it to the problems still to decide.',
   },
   nextProblem: {
-    id: 'architect.protocolReview.problem.nextProblem',
+    id: 'protocolBuilder.review.problem.nextProblem',
     defaultMessage: 'Next problem',
     description:
       'Button that moves on from a problem already fixed to the next problem still to decide.',
@@ -378,9 +384,11 @@ const refusalMessages: Record<DecisionRefusal, MessageDescriptor> = {
   not_fixed: messages.notUpdated,
   no_review: messages.notUpdated,
   not_found: messages.notUpdated,
+  failed: messages.notSaved,
 };
 
 type ReviewProblemViewProps = {
+  session: ReviewSession;
   /** The problem shown. */
   finding: ReviewFindingView;
   /** Its place among all the problems, from 0. */
@@ -401,6 +409,7 @@ type ReviewProblemViewProps = {
  * and the last one returns to the list.
  */
 const ReviewProblemView = ({
+  session,
   finding: current,
   index,
   total,
@@ -410,9 +419,8 @@ const ReviewProblemView = ({
   announce,
 }: ReviewProblemViewProps) => {
   const intl = useAppIntl();
-  const dispatch = useAppDispatch();
-  const store = useAppStore();
-  const [, navigate] = useLocation();
+  const { links, review } = useEditorHost();
+  const { findings } = useReviewSessionState(session);
   const languageName = useLanguageName();
   const editContexts = useFixEditContexts(current.textEdits);
   const languageList = (locales: readonly string[]) =>
@@ -429,11 +437,7 @@ const ReviewProblemView = ({
     edit.otherTranslations.length > 0
       ? languageName(edit.locale)
       : undefined;
-  const anotherUndecided = useAppSelector(
-    (state) =>
-      nextUndecided(getProtocolReviewFindings(state), index, current.id) !==
-      null,
-  );
+  const anotherUndecided = nextUndecided(findings, index, current.id) !== null;
   const checkingId = useId();
   const summaryId = useId();
 
@@ -457,7 +461,7 @@ const ReviewProblemView = ({
   }, []);
 
   const moveOn = () => {
-    const latest = getProtocolReviewFindings(store.getState());
+    const latest = session.getSnapshot().findings;
     const next = nextUndecided(latest, index, current.id);
     if (next) {
       onOpenFinding(next.id);
@@ -482,8 +486,10 @@ const ReviewProblemView = ({
     setBusy(true);
     setRefusal(null);
     const edited = decision === 'fix' && Object.keys(edits).length > 0;
-    const result = await dispatch(
-      decideFinding(current.id, decision, decision === 'fix' ? edits : {}),
+    const result = await session.decide(
+      current.id,
+      decision,
+      decision === 'fix' ? edits : {},
     );
     setBusy(false);
     if (!result.ok) {
@@ -502,10 +508,10 @@ const ReviewProblemView = ({
       return;
     }
     if (after === 'stay') return;
-    const place = formatLocationLink(intl, current.fixPlace);
-    if (after === 'place' && place) {
+    const link = formatLocationLink(intl, current.fixPlace);
+    if (after === 'place' && link) {
       onClose();
-      navigate(place.href);
+      links.navigate(link.place);
       return;
     }
     moveOn();
@@ -515,7 +521,7 @@ const ReviewProblemView = ({
     if (busy) return;
     setBusy(true);
     setRefusal(null);
-    const result = await dispatch(undoFix(current.id));
+    const result = await session.undoFix(current.id);
     setBusy(false);
     if (!result.ok) {
       setRefusal({ findingId: current.id, reason: result.reason });
@@ -620,7 +626,7 @@ const ReviewProblemView = ({
         </div>
         <div className="text-sm">
           {link ? (
-            <ProtocolPlaceLink href={link.href} onFollow={onClose}>
+            <ProtocolPlaceLink place={link.place} onFollow={onClose}>
               {location}
             </ProtocolPlaceLink>
           ) : (
@@ -639,7 +645,10 @@ const ReviewProblemView = ({
                   {stateNoticeLinks && fixLink && (
                     <>
                       {' '}
-                      <ProtocolPlaceLink href={fixLink.href} onFollow={onClose}>
+                      <ProtocolPlaceLink
+                        place={fixLink.place}
+                        onFollow={onClose}
+                      >
                         {fixLink.label}
                       </ProtocolPlaceLink>
                     </>
@@ -650,7 +659,11 @@ const ReviewProblemView = ({
             {notices.map((notice) => (
               <Alert key={notice.id} variant="warning" className="my-0">
                 <AlertDescription>
-                  {intl.formatMessage(notice)}
+                  {notice === messages.notOwned ? (
+                    <ReadOnlyRefusal ownOtherTab={notice} />
+                  ) : (
+                    intl.formatMessage(notice)
+                  )}
                 </AlertDescription>
               </Alert>
             ))}
@@ -736,13 +749,16 @@ const ReviewProblemView = ({
                 </div>
               ))}
             </section>
-            <ReviewProblemRating
-              finding={current}
-              onRefusal={(reason) =>
-                setRefusal(reason && { findingId: current.id, reason })
-              }
-              announce={announce}
-            />
+            {review.feedback !== undefined && (
+              <ReviewProblemRating
+                session={session}
+                finding={current}
+                onRefusal={(reason) =>
+                  setRefusal(reason && { findingId: current.id, reason })
+                }
+                announce={announce}
+              />
+            )}
             {availability === 'checking' && (
               <span id={checkingId} className="sr-only" lang="en">
                 {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}

@@ -1,55 +1,51 @@
-import { useMemo } from 'react';
-import { shallowEqual } from 'react-redux';
-
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { effectiveQuota } from '@codaco/protocol-builder-core/review/contract';
 import {
   OWN_MODEL,
   type OwnModelSettings,
   type ReviewWriter,
 } from '@codaco/protocol-builder-core/review/ownModel';
-import { REVIEW_LIMITS } from '@codaco/protocol-review-worker/contract';
-import { useAppSelector } from '~/ducks/hooks';
+
 import {
-  getProtocolReviewQuota,
-  getProtocolReviewRun,
-  getProtocolReviewStartBlock,
+  currentReviewTarget,
   type ReviewProviderChoice,
   reviewProviderChoices,
-  reviewTargetFor,
-} from '~/ducks/modules/protocolReview';
-
-import { formatWhen } from './reviewText';
-import { useNowUntil, useOnline } from './useReviewClock';
+  reviewStartBlock,
+} from './reviewRun.ts';
+import type { ReviewSession } from './reviewSession.ts';
+import { formatWhen } from './reviewText.tsx';
+import { useNowUntil, useOnline } from './useReviewClock.ts';
+import { useReviewSessionState } from './useReviewSessionState.ts';
 
 const messages = defineMessages({
   offline: {
-    id: 'architect.protocolReview.availability.offline',
+    id: 'protocolBuilder.review.availability.offline',
     defaultMessage: 'Offline',
     description:
       'Why a review cannot be started: there is no internet connection.',
   },
   nextReviewAt: {
-    id: 'architect.protocolReview.availability.nextReviewAt',
+    id: 'protocolBuilder.review.availability.nextReviewAt',
     defaultMessage: 'Next review {when}',
     description:
       'Why a review cannot be started: the hourly limit is used up. {when} is a time such as "today at 15:32".',
   },
   availableAgainAt: {
-    id: 'architect.protocolReview.availability.availableAgainAt',
+    id: 'protocolBuilder.review.availability.availableAgainAt',
     defaultMessage: 'Available again {when}',
     description:
       'Why a review cannot be started: the budget of every provider that could write the review is spent, for the day or the month. {when} is the moment the first of them starts again, such as "tomorrow at 01:00" or "1 Dec 2026 at 01:00".',
   },
 });
 
-export type ReviewAvailability = {
+type ReviewAvailability = {
   /** The time this was worked out for; moves on when a limit lifts. */
   now: number;
   online: boolean;
   limit: number;
   remaining: number;
-  /** Every provider, and whether a review can be asked of it now. */
+  /** Every provider of the host's service, and whether a review can be asked of it now. */
   providers: ReviewProviderChoice[];
   /** Who a review started now would be asked of. */
   provider: ReviewWriter;
@@ -59,8 +55,8 @@ export type ReviewAvailability = {
   hourlyResetsAt: number | null;
   /**
    * Whether a review can be asked for now: the dialog that starts one may
-   * open. Study details still to give do not stand in the way, since that
-   * dialog is where they are given.
+   * open. Study details still to give do not stand in the way, nor does an
+   * own model still to describe, since that dialog is where they are given.
    */
   canRequest: boolean;
   /** Why not, in words, when there is something to tell the researcher. */
@@ -75,17 +71,16 @@ export type ReviewAvailability = {
 
 /**
  * Whether a review can be asked for, who would write it, and why not: the
- * engine's start block and being offline. Moves on by itself when a limit
+ * session's start block and being offline. Moves on by itself when a limit
  * lifts or a provider's budget starts again.
  */
-export const useReviewAvailability = (): ReviewAvailability => {
+export const useReviewAvailability = (
+  session: ReviewSession,
+): ReviewAvailability => {
   const intl = useAppIntl();
   const online = useOnline();
-  const run = useAppSelector(getProtocolReviewRun);
-  const storedQuota = useAppSelector((state) => state.protocolReview.quota);
-  const spent = useAppSelector((state) => state.protocolReview.spent);
-  const chosen = useAppSelector((state) => state.protocolReview.provider);
-  const ownModel = useAppSelector((state) => state.protocolReview.ownModel);
+  const state = useReviewSessionState(session);
+  const { run, quota: storedQuota, spent, ownModel } = state;
   const retryAt =
     run.status === 'failed' &&
     run.provider !== OWN_MODEL &&
@@ -99,20 +94,11 @@ export const useReviewAvailability = (): ReviewAvailability => {
       provider.retryAt === null ? null : Date.parse(provider.retryAt),
     ),
   ]);
-  const providers = useMemo(
-    () => reviewProviderChoices({ spent, run }, now),
-    [spent, run, now],
-  );
-  const quota = useAppSelector(
-    (state) => getProtocolReviewQuota(state, now),
-    shallowEqual,
-  );
-  const block = useAppSelector(
-    (state) => getProtocolReviewStartBlock(state, now),
-    shallowEqual,
-  );
+  const providers = reviewProviderChoices(state, now);
+  const quota = effectiveQuota(storedQuota, now);
+  const block = reviewStartBlock(state, now);
 
-  const limit = quota?.limit ?? REVIEW_LIMITS.perInstallationPerHour;
+  const limit = quota?.limit ?? state.reviewsPerHour;
   const remaining = quota?.remaining ?? limit;
   const hourlyResetsAt =
     block?.code === 'hourly_limit'
@@ -133,7 +119,7 @@ export const useReviewAvailability = (): ReviewAvailability => {
         )
       : null;
 
-  const { provider } = reviewTargetFor(chosen, providers, ownModel);
+  const { provider } = currentReviewTarget(state, now);
   // The researcher's own model is not the service's to limit, and may be on
   // this computer: neither a limit nor being offline stands in its way.
   const own = provider === OWN_MODEL;
@@ -164,7 +150,9 @@ export const useReviewAvailability = (): ReviewAvailability => {
     hourlyResetsAt,
     canRequest:
       (online || own) &&
-      (block === null || block.code === 'missing_study_context'),
+      (block === null ||
+        block.code === 'missing_study_context' ||
+        block.code === 'missing_own_model'),
     reason,
     serviceBlocked:
       !own &&

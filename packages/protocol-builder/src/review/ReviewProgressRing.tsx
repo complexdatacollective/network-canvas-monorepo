@@ -1,5 +1,7 @@
 import { useAppIntl } from '@codaco/app-i18n/react';
 
+import { reviewProgressFraction, type RunningReview } from './reviewRun.ts';
+
 const RADIUS = 9;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
@@ -14,10 +16,13 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
  * in whatever colour its button's text is, and fills the other way round in a
  * right-to-left language.
  */
-const ReviewProgressRing = ({ fraction }: { fraction: number }) => {
+const ReviewProgressRing = ({
+  received,
+  thinking,
+}: Pick<RunningReview, 'received' | 'thinking'>) => {
   const intl = useAppIntl();
-  const clamped = Math.min(1, Math.max(0, fraction));
-  const percent = Math.round(clamped * 100);
+  const fraction = reviewProgressFraction(received, thinking);
+  const percent = Math.round(fraction * 100);
   return (
     <svg
       role="progressbar"
@@ -25,7 +30,7 @@ const ReviewProgressRing = ({ fraction }: { fraction: number }) => {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      aria-valuetext={intl.formatNumber(clamped, {
+      aria-valuetext={intl.formatNumber(fraction, {
         style: 'percent',
         maximumFractionDigits: 0,
       })}
@@ -48,7 +53,7 @@ const ReviewProgressRing = ({ fraction }: { fraction: number }) => {
         strokeWidth="3"
         strokeLinecap="round"
         strokeDasharray={CIRCUMFERENCE}
-        strokeDashoffset={CIRCUMFERENCE * (1 - clamped)}
+        strokeDashoffset={CIRCUMFERENCE * (1 - fraction)}
         className="stroke-current motion-safe:transition-[stroke-dashoffset] motion-safe:duration-500"
       />
     </svg>
