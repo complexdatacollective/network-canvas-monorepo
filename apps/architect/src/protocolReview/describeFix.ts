@@ -1,3 +1,4 @@
+import type { StoredOperation } from '@codaco/protocol-builder-core/review/record';
 import { isValidationWithNumberValue } from '@codaco/protocol-builder/codebook/variableValidation';
 import type { Finding } from '@codaco/protocol-review-worker/contract';
 import {
@@ -9,7 +10,6 @@ import {
 } from '@codaco/protocol-validation';
 import { codebookHref } from '~/components/Codebook/codebookHref';
 
-import type { StoredOperation } from './fixEngine';
 import {
   findArrayMember,
   formatPath,

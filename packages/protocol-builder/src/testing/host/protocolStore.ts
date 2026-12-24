@@ -150,6 +150,7 @@ export class InMemoryProtocolStore {
   readonly #presence = new Map<string, Presence>();
   readonly #log: StoredEntry[] = [];
   readonly #watchers = new Set<EventQueue<StoredEntry>>();
+  readonly #writeListeners = new Set<() => void>();
   readonly #nextId: () => string;
   #sequence = 0n;
   #cursor = 0;
@@ -169,6 +170,17 @@ export class InMemoryProtocolStore {
         revision: { sequence: 0n, contentHash: contentHash(stored) },
       });
     }
+  }
+
+  /**
+   * Calls `listener` after every write, once all the sections of the write are
+   * stored, so that a listener never reads half of one.
+   */
+  subscribe(listener: () => void): () => void {
+    this.#writeListeners.add(listener);
+    return () => {
+      this.#writeListeners.delete(listener);
+    };
   }
 
   sectionIds(): ProtocolSectionId[] {
@@ -310,6 +322,7 @@ export class InMemoryProtocolStore {
     for (const [codebookId, codebookDocument] of codebookWrites) {
       this.#write(codebookId, codebookDocument, sequence);
     }
+    this.#written();
     return { status: 'written', revision };
   }
 
@@ -426,6 +439,7 @@ export class InMemoryProtocolStore {
     for (const [codebookId, codebookDocument] of codebookWrites) {
       this.#write(codebookId, codebookDocument, sequence);
     }
+    this.#written();
     return { status: 'created', sectionId: target, revision };
   }
 
@@ -586,8 +600,30 @@ export class InMemoryProtocolStore {
     document: SectionDoc | undefined,
   ): Revision {
     const sequence = this.#advance();
-    if (document === undefined) return this.#remove(id, sequence);
-    return this.#write(id, document, sequence);
+    const revision =
+      document === undefined
+        ? this.#remove(id, sequence)
+        : this.#write(id, document, sequence);
+    this.#written();
+    return revision;
+  }
+
+  /**
+   * Replaces the whole protocol in one revision, writing only the sections
+   * that differ. Locks are not asked, as Architect does not ask them for a
+   * change to the whole protocol.
+   */
+  replaceSections(next: ReadonlyMap<ProtocolSectionId, SectionDoc>): void {
+    const changed = [...next].filter(
+      ([id, document]) =>
+        this.#sections.get(id)?.revision.contentHash !== contentHash(document),
+    );
+    const removed = this.sectionIds().filter((id) => !next.has(id));
+    if (changed.length === 0 && removed.length === 0) return;
+    const sequence = this.#advance();
+    for (const [id, document] of changed) this.#write(id, document, sequence);
+    for (const id of removed) this.#remove(id, sequence);
+    this.#written();
   }
 
   /**
@@ -726,6 +762,7 @@ export class InMemoryProtocolStore {
     if (revision === undefined) {
       throw new Error('a refactor must write at least one section');
     }
+    this.#written();
     return { status: 'applied', revision, changedSections };
   }
 
@@ -895,6 +932,10 @@ export class InMemoryProtocolStore {
       this.#publishPresence();
     }
     return revision;
+  }
+
+  #written(): void {
+    for (const listener of Array.from(this.#writeListeners)) listener();
   }
 
   #advance(): bigint {

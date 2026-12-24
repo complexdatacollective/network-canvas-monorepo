@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { OwnModelSettings } from '@codaco/protocol-builder-core/review/ownModel';
 import { REVIEW_OUTPUT_SCHEMA } from '@codaco/protocol-review-worker/findings';
 import { REVIEW_SYSTEM_PROMPT } from '@codaco/protocol-review-worker/prompt';
 
-import type { OwnModelSettings } from '../ownModel';
 import {
   extractAnswerJson,
   requestOwnModelReview,

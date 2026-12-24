@@ -1,4 +1,10 @@
 import {
+  completeOwnModelSettings,
+  OWN_MODEL,
+  type OwnModelSettings,
+  type ReviewWriter,
+} from '@codaco/protocol-builder-core/review/ownModel';
+import {
   REVIEW_PROVIDERS,
   type ReviewProvider,
   type ReviewQuota,
@@ -10,13 +16,6 @@ import {
   PROTOCOL_REVIEW_PROVIDER_KEY,
   PROTOCOL_REVIEW_QUOTA_KEY,
 } from '~/utils/storageNames';
-
-import {
-  completeOwnModelSettings,
-  OWN_MODEL,
-  type OwnModelSettings,
-  type ReviewWriter,
-} from './ownModel';
 
 /**
  * What the protocol review keeps per browser rather than per protocol. A

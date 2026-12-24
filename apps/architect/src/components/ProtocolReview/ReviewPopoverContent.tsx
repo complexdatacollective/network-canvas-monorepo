@@ -16,6 +16,10 @@ import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import SegmentedSwitcher from '@codaco/fresco-ui/SegmentedSwitcher';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import {
+  OWN_MODEL,
+  type OwnModelErrorCode,
+} from '@codaco/protocol-builder-core/review/ownModel';
 import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import {
   REVIEW_PROVIDER_NAMES,
@@ -40,7 +44,6 @@ import {
   type ReviewRun,
   undoFix,
 } from '~/ducks/modules/protocolReview';
-import { OWN_MODEL, type OwnModelErrorCode } from '~/protocolReview/ownModel';
 import { isFixedAt, type ReviewPlace } from '~/protocolReview/reviewPlace';
 import { getProtocol } from '~/selectors/protocol';
 

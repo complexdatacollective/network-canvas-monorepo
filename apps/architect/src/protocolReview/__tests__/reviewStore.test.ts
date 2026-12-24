@@ -3,13 +3,13 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { StoredReviewRecord } from '@codaco/protocol-builder-core/review/record';
 import { deleteStoredProtocol } from '~/utils/protocolLibrary';
 import { PROTOCOL_REVIEW_DB_NAME } from '~/utils/storageNames';
 
 import {
   deleteReviewRecord,
   readReviewRecord,
-  type StoredReviewRecord,
   writeReviewRecord,
 } from '../reviewStore';
 import { makeFinding, op } from './fixtures';

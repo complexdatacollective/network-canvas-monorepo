@@ -7,13 +7,13 @@ import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
 import TextAreaField from '@codaco/fresco-ui/form/fields/TextArea';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { FEEDBACK_COMMENT_MAX_LENGTH } from '@codaco/protocol-builder-core/review/reviewFeedback';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   commentOnReview,
   getProtocolReviewComment,
   getProtocolReviewCommentSent,
 } from '~/ducks/modules/protocolReview';
-import { FEEDBACK_COMMENT_MAX_LENGTH } from '~/protocolReview/reviewFeedback';
 
 import { GuardedButton } from './reviewControls';
 

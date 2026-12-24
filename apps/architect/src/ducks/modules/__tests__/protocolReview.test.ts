@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { withSuppliedWording } from '@codaco/interview/supplied-wording';
+import { FINDING_DECISIONS } from '@codaco/protocol-builder-core/review/record';
 import {
   FINDING_CATEGORIES,
   FINDING_SEVERITIES,
@@ -59,7 +60,6 @@ import {
 } from '~/protocolReview/__tests__/fixtures';
 import {
   clearReviewRecords,
-  FINDING_DECISIONS,
   readReviewRecord,
 } from '~/protocolReview/reviewStore';
 import {

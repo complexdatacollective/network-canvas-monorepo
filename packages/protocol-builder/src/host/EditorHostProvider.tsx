@@ -1,0 +1,76 @@
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+
+import type { CurrentProtocol } from '@codaco/protocol-validation';
+
+import {
+  createNestedDraftRegistry,
+  NestedDraftRegistryContext,
+} from '../stagePage/nestedDrafts.ts';
+import {
+  createOpenStageStore,
+  OpenStageStoreContext,
+} from '../stagePage/openStageStore.ts';
+import type { EditorAccess, ProtocolEditorHost } from './editorHost.ts';
+
+const EditorHostContext = createContext<ProtocolEditorHost | undefined>(
+  undefined,
+);
+
+/**
+ * What the pages of the protocol editor read the protocol from and write it
+ * through. Each provider has its own open stage and nested drafts, so two
+ * editors on one page do not share them.
+ */
+export function EditorHostProvider({
+  host,
+  children,
+}: Readonly<{ host: ProtocolEditorHost; children: ReactNode }>): ReactNode {
+  const [openStage] = useState(createOpenStageStore);
+  const [nestedDrafts] = useState(createNestedDraftRegistry);
+  return (
+    <EditorHostContext.Provider value={host}>
+      <OpenStageStoreContext.Provider value={openStage}>
+        <NestedDraftRegistryContext.Provider value={nestedDrafts}>
+          {children}
+        </NestedDraftRegistryContext.Provider>
+      </OpenStageStoreContext.Provider>
+    </EditorHostContext.Provider>
+  );
+}
+
+export function useEditorHost(): ProtocolEditorHost {
+  const host = useContext(EditorHostContext);
+  if (host === undefined) {
+    throw new Error('useEditorHost was used outside EditorHostProvider');
+  }
+  return host;
+}
+
+/**
+ * `select` must return the same value for the same protocol: a member of the
+ * protocol, or a value derived with `memoizeByProtocol`.
+ */
+export function useEditorProtocol<T>(
+  select: (protocol: CurrentProtocol) => T,
+): T {
+  const { protocol } = useEditorHost();
+  const read = () => select(protocol.getSnapshot().protocol);
+  return useSyncExternalStore(protocol.subscribe, read, read);
+}
+
+export function useEditorAccess(): EditorAccess {
+  const { protocol } = useEditorHost();
+  const read = () => protocol.getSnapshot().access;
+  return useSyncExternalStore(protocol.subscribe, read, read);
+}
+
+/** True for `pending` and `readOnly`. */
+export function useEditorReadOnly(): boolean {
+  return useEditorAccess().state !== 'editing';
+}

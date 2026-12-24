@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { configureStore } from '@reduxjs/toolkit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { FEEDBACK_COMMENT_MAX_LENGTH } from '@codaco/protocol-builder-core/review/reviewFeedback';
 import {
   type Finding,
   REVIEW_PATH,
@@ -43,7 +44,6 @@ import {
   REVIEW_SURVEY_ID,
   surveyEvents,
 } from '~/protocolReview/__tests__/surveyEvents';
-import { FEEDBACK_COMMENT_MAX_LENGTH } from '~/protocolReview/reviewFeedback';
 import { keepProtocolReviewOnActiveProtocol } from '~/protocolReview/reviewListener';
 import {
   readReviewRecord,

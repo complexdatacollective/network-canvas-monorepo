@@ -3,6 +3,11 @@ import { shallowEqual } from 'react-redux';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import {
+  OWN_MODEL,
+  type OwnModelSettings,
+  type ReviewWriter,
+} from '@codaco/protocol-builder-core/review/ownModel';
 import { REVIEW_LIMITS } from '@codaco/protocol-review-worker/contract';
 import { useAppSelector } from '~/ducks/hooks';
 import {
@@ -13,11 +18,6 @@ import {
   reviewProviderChoices,
   reviewTargetFor,
 } from '~/ducks/modules/protocolReview';
-import {
-  OWN_MODEL,
-  type OwnModelSettings,
-  type ReviewWriter,
-} from '~/protocolReview/ownModel';
 
 import { formatWhen } from './reviewText';
 import { useNowUntil, useOnline } from './useReviewClock';

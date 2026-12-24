@@ -23,6 +23,11 @@ import {
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { FinalFocusTarget } from '@codaco/fresco-ui/utils/finalFocus';
 import {
+  OWN_MODEL,
+  type OwnModelSettings,
+  type ReviewWriter,
+} from '@codaco/protocol-builder-core/review/ownModel';
+import {
   completeStudyContext,
   type StudyDetailsDraft,
 } from '@codaco/protocol-builder-core/review/settings';
@@ -47,11 +52,6 @@ import {
   saveOwnModelSettings,
   setShareReviews,
 } from '~/ducks/modules/protocolReview';
-import {
-  OWN_MODEL,
-  type OwnModelSettings,
-  type ReviewWriter,
-} from '~/protocolReview/ownModel';
 import { getProtocolReviewStudyDetailsDraft } from '~/selectors/protocol';
 import { refusedCommitMessage } from '~/utils/protocolLockMessages';
 

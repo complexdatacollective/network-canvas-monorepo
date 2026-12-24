@@ -82,39 +82,51 @@ export const unusedVariablesOf = (
   return { count: names.length, names };
 };
 
+const retiredMapboxTokenIds = new Set<string>(RETIRED_MAPBOX_TOKEN_IDS);
+
+const originOfApiKey = (value: string): 'own' | 'testing' | 'retired' => {
+  if (value === TESTING_MAPBOX_TOKEN) return 'testing';
+  const id = getMapboxTokenId(value);
+  return id !== null && retiredMapboxTokenIds.has(id) ? 'retired' : 'own';
+};
+
+/**
+ * Where each API key of the protocol came from, by resource id, without the
+ * keys themselves. A key is recognised by its value, because the ids of
+ * resources are not the same in every protocol. A retired key is recognised by
+ * the id inside it (`RETIRED_MAPBOX_TOKEN_IDS`), so that the revoked value is
+ * stored nowhere.
+ */
+export const apiKeyOriginsOf = memoizeByProtocol(
+  (protocol): ReadonlyMap<string, 'own' | 'testing' | 'retired'> =>
+    new Map(
+      Object.entries(protocol.assetManifest ?? {}).flatMap(([id, asset]) =>
+        asset.type === 'apikey' ? [[id, originOfApiKey(asset.value)]] : [],
+      ),
+    ),
+);
+
 /**
  * Whether the protocol carries Network Canvas's shared Mapbox testing token —
  * embedded in templates that use the Geospatial interface so the map works out
- * of the box. Detected by value (asset ids are not stable across protocols) so
- * it also fires for protocols a researcher started from such a template. Drives
- * the timeline reminder to swap in their own token before fielding the study.
+ * of the box, so it is also in the protocols that researchers start from such
+ * a template. Drives the timeline reminder to swap in their own token before
+ * fielding the study.
  */
-export const usesTestingMapboxToken = memoizeByProtocol((protocol) =>
-  Object.values(protocol.assetManifest ?? {}).some(
-    (asset) => asset.type === 'apikey' && asset.value === TESTING_MAPBOX_TOKEN,
-  ),
-);
-
-const retiredMapboxTokenIds = new Set<string>(RETIRED_MAPBOX_TOKEN_IDS);
+export const usesTestingMapboxToken = (protocol: CurrentProtocol): boolean =>
+  [...apiKeyOriginsOf(protocol).values()].includes('testing');
 
 /**
  * Whether the protocol still carries a Network Canvas testing token that has
  * since been revoked. It was the testing token when the protocol was created,
  * so it arrived the same way the current one does — but Mapbox now answers it
  * with 401 and every Geospatial map in the protocol is broken until the
- * researcher replaces it. Matched by the token's id (`RETIRED_MAPBOX_TOKEN_IDS`
- * via `getMapboxTokenId`) so the revoked value itself is stored nowhere.
- * Deliberately separate from `usesTestingMapboxToken` (an exact match on
- * the current token) so the timeline can show an error for this case and only
- * a reminder for that one.
+ * researcher replaces it. Deliberately separate from `usesTestingMapboxToken`
+ * so the timeline can show an error for this case and only a reminder for that
+ * one.
  */
-export const usesRetiredMapboxToken = memoizeByProtocol((protocol) =>
-  Object.values(protocol.assetManifest ?? {}).some((asset) => {
-    if (asset.type !== 'apikey') return false;
-    const id = getMapboxTokenId(asset.value);
-    return id !== null && retiredMapboxTokenIds.has(id);
-  }),
-);
+export const usesRetiredMapboxToken = (protocol: CurrentProtocol): boolean =>
+  [...apiKeyOriginsOf(protocol).values()].includes('retired');
 
 /**
  * Variables written both by a form (validated) and by a bin/highlight/census/

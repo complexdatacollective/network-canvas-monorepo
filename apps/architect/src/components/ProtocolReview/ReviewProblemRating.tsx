@@ -13,18 +13,18 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@codaco/fresco-ui/Tooltip';
+import {
+  FEEDBACK_RATINGS,
+  FEEDBACK_REASONS,
+  type FeedbackRating,
+  type FeedbackReason,
+} from '@codaco/protocol-builder-core/review/reviewFeedback';
 import { useAppDispatch } from '~/ducks/hooks';
 import {
   type DecisionRefusal,
   rateFinding,
   type ReviewFindingView,
 } from '~/ducks/modules/protocolReview';
-import {
-  FEEDBACK_RATINGS,
-  FEEDBACK_REASONS,
-  type FeedbackRating,
-  type FeedbackReason,
-} from '~/protocolReview/reviewFeedback';
 
 const messages = defineMessages({
   ratingQuestion: {

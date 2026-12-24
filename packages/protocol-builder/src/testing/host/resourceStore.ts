@@ -198,6 +198,23 @@ export class InMemoryResourceStore {
     this.#content = new Map(Object.entries(content));
   }
 
+  /** The committed bytes that the manifest names `source`. */
+  content(source: string): Blob | undefined {
+    return this.#content.get(source);
+  }
+
+  /** Commits bytes that no edit staged; answers with their `source`. */
+  async commitContent(bytes: Blob, fileName: string): Promise<string> {
+    const source = await contentName(bytes, fileName);
+    this.#content.set(source, bytes);
+    return source;
+  }
+
+  /** Commits the bytes of a manifest entry that has a `source` already. */
+  restoreContent(source: string, bytes: Blob): void {
+    this.#content.set(source, bytes);
+  }
+
   /** A staged entry, if this edit is the one that staged it. */
   #owned(scope: EditScope, resourceId: string): StagedEntry | undefined {
     const entry = this.#staged.get(resourceId);

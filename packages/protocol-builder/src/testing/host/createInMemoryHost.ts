@@ -79,6 +79,7 @@ export type InMemoryHost = Readonly<{
   handle: InMemoryHandlers;
   handlers: HandlersLayer;
   store: InMemoryProtocolStore;
+  resources: InMemoryResourceStore;
 }>;
 
 export type InMemoryHandlers = ReturnType<typeof buildHandlers>;
@@ -136,6 +137,7 @@ export function createInMemoryHost(seed: InMemoryHostSeed): InMemoryHost {
     handle,
     handlers,
     store,
+    resources,
   };
 }
 

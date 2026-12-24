@@ -3,10 +3,10 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { emptyReviewRecord } from '@codaco/protocol-builder-core/review/record';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { APP_SCHEMA_VERSION } from '~/config';
 import {
-  emptyReviewRecord,
   readReviewRecord,
   writeReviewRecord,
 } from '~/protocolReview/reviewStore';

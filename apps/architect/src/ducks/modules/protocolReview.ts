@@ -5,6 +5,26 @@ import {
 } from '@reduxjs/toolkit';
 
 import {
+  OWN_MODEL,
+  type OwnModelSettings,
+  type ReviewFailure,
+  type ReviewWriter,
+} from '@codaco/protocol-builder-core/review/ownModel';
+import type {
+  StoredOperation,
+  FindingDecision,
+  StoredFinding,
+  StoredReview,
+  StoredReviewRecord,
+} from '@codaco/protocol-builder-core/review/record';
+import {
+  FEEDBACK_COMMENT_MAX_LENGTH,
+  type FeedbackOutcome,
+  type FeedbackRating,
+  type FeedbackReason,
+  type FindingFeedback,
+} from '@codaco/protocol-builder-core/review/reviewFeedback';
+import {
   type Finding,
   type FindingCategory,
   type FindingSeverity,
@@ -48,16 +68,9 @@ import {
   applyOperations,
   fixFits,
   fixInEffect,
-  type StoredOperation,
   writtenHolds,
   writtenStands,
 } from '~/protocolReview/fixEngine';
-import {
-  OWN_MODEL,
-  type OwnModelSettings,
-  type ReviewFailure,
-  type ReviewWriter,
-} from '~/protocolReview/ownModel';
 import { requestOwnModelReview } from '~/protocolReview/ownModelClient';
 import {
   editProtocol,
@@ -81,19 +94,8 @@ import {
   requestReview,
 } from '~/protocolReview/reviewClient';
 import {
-  FEEDBACK_COMMENT_MAX_LENGTH,
-  type FeedbackOutcome,
-  type FeedbackRating,
-  type FeedbackReason,
-  type FindingFeedback,
-} from '~/protocolReview/reviewFeedback';
-import {
-  type FindingDecision,
   getReviewClearEpoch,
   readReviewRecord,
-  type StoredFinding,
-  type StoredReview,
-  type StoredReviewRecord,
   writeReviewRecord,
 } from '~/protocolReview/reviewStore';
 import { currentStageReferences } from '~/protocolReview/stageReferences';

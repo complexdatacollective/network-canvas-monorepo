@@ -1,9 +1,6 @@
 import { z } from 'zod';
 
-import type {
-  ReviewErrorCode,
-  ReviewProvider,
-} from '@codaco/protocol-review-worker/contract';
+import type { ReviewErrorCode, ReviewProvider } from './contract.ts';
 
 /**
  * A review written by a model endpoint of the researcher's own (Ollama, LM
