@@ -59,7 +59,12 @@ const ONE_CASE: LogicBlockState = {
 function Harness({
   scope,
   condition,
-}: Readonly<{ scope: ConditionScope; condition?: ConditionDraft }>) {
+  justPutIn = false,
+}: Readonly<{
+  scope: ConditionScope;
+  condition?: ConditionDraft;
+  justPutIn?: boolean;
+}>) {
   return (
     <TextEnvironment
       scope={scope}
@@ -75,6 +80,7 @@ function Harness({
         state={ONE_CASE}
         apply={() => undefined}
         keys={[conditionVersionKey(CONDITION)]}
+        justPutIn={justPutIn}
       />
     </TextEnvironment>
   );
@@ -194,8 +200,18 @@ describe('the rules of a case', () => {
   });
 
   it('says that there are no rules, as a problem only for a case that was there already', () => {
-    renderControl(EGO_SCOPE);
+    const { unmount } = renderControl(EGO_SCOPE);
     expect(screen.getByText('Add at least one rule.')).toHaveClass(
+      'text-destructive-ink',
+    );
+    unmount();
+
+    render(
+      <RuleEditorHost sections={ruleSections()}>
+        <Harness scope={EGO_SCOPE} justPutIn />
+      </RuleEditorHost>,
+    );
+    expect(screen.getByText('Add at least one rule.')).not.toHaveClass(
       'text-destructive-ink',
     );
   });

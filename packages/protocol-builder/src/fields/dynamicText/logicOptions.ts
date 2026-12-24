@@ -153,10 +153,9 @@ export const answerChoices = (
 
 /**
  * The numbers text here can choose by: number attributes and dynamic
- * attributes, the uses of
- * functions whose result is a number (such as Number of nodes), and the
- * contextual numbers of built-in wording (such as the minimum number of
- * nodes).
+ * attributes, the uses of functions whose result is a number (such as Number
+ * of nodes), and the contextual numbers of built-in wording (such as the
+ * minimum number of nodes).
  */
 export const numberChoices = (
   choices: readonly DynamicValueChoice[],

@@ -1223,6 +1223,38 @@ describe('inline logic', () => {
     );
   });
 
+  it('keeps the words of its cases, without a question, when what they depend on changes', async () => {
+    const { user, held } = renderHost({
+      message: IF_ELSE,
+      allowEgoRules: true,
+    });
+    const editor = await screen.findByRole('textbox');
+    await user.click(await logicPill(editor));
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
+    const changeTo = async (kind: RegExp) => {
+      await user.click(
+        within(settings).getByRole('combobox', { name: /Cases depend on/ }),
+      );
+      await user.click(await screen.findByRole('option', { name: kind }));
+    };
+
+    await changeTo(/^An answer/);
+    await waitFor(() =>
+      expect(held.current.message).toBe(
+        `{${MOOD}, select, missing {} ${HAPPY_KEY} {Are you happy?} other {Is this person happy?}}`,
+      ),
+    );
+    await changeTo(/^A number/);
+    await waitFor(() =>
+      expect(held.current.message).toBe(
+        `{${AGE}, select, missing {} other {{${AGE}, plural, one {Are you happy?} other {Is this person happy?}}}}`,
+      ),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Delete words?' })).toBeNull();
+  });
+
   it('asks before a change to its settings deletes a case with wording', async () => {
     const { user, held } = renderHost({
       message: `{${MOOD}, select, missing {} ${HAPPY_KEY} {Glad to hear it.} other {Thanks.}}`,

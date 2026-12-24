@@ -170,7 +170,9 @@ describe('shortConditionSentence', () => {
     expect(sentence).toBe(`Initials is ${isolated(arabic.option)}`);
   });
 
-  it('reads a function rule from right to left in an Arabic sentence', async () => {
+  // The words of `describeRule`, which a short sentence falls back on: the
+  // short comparisons have no Arabic translation yet.
+  it('can join a function rule, as the rule list writes it, from right to left in an Arabic sentence', async () => {
     const NODE_NUMBER = testId('function/nodeNumber');
     const arabicIntl = createAppIntl({
       locale: 'ar',
