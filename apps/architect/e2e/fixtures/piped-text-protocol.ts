@@ -207,9 +207,19 @@ export function protocolNamingUnknownValue(): CurrentProtocol {
 
 /**
  * The participant's dynamic attribute "Mood wording", which
- * `protocolWithDynamicAttribute` gives the codebook.
+ * `protocolWithDynamicAttribute` gives the codebook, and the conditions that
+ * decide its value.
  */
 const MOOD_WORDING_ID = objectId('mood-wording');
+const IS_HAPPY_ID = objectId('condition-happy');
+const IS_SAD_ID = objectId('condition-sad');
+
+/** The options of "Mood wording". */
+const MOOD_WORDING_OPTION_IDS = {
+  cheerful: objectId('mood-wording-cheerful'),
+  gloomy: objectId('mood-wording-gloomy'),
+  well: objectId('mood-wording-well'),
+} as const;
 
 /** The participant's mood, as text names it. */
 const MOOD_NAME = dynamicValueNameFor({
@@ -220,9 +230,10 @@ const MOOD_NAME = dynamicValueNameFor({
 
 /**
  * The protocol above in English and Spanish, with a dynamic attribute of the
- * participant, "Mood wording", that words the participant's mood, and an
- * Information stage whose English text shows it. The Spanish text says
- * nothing yet.
+ * participant, "Mood wording", of type Categorical, whose three options word
+ * the participant's mood ("cheerful", "gloomy" and, for any other answer,
+ * "well"), and an Information stage whose English text shows it. The options
+ * have no Spanish labels yet.
  */
 function protocolWithDynamicAttribute(): CurrentProtocol {
   const protocol = pipedTextProtocol({
@@ -234,7 +245,20 @@ function protocolWithDynamicAttribute(): CurrentProtocol {
     id: MOOD_WORDING_ID,
     role: 'ego',
   });
-  const { happy, sad, calm } = MOOD_OPTION_IDS;
+  const { cheerful, gloomy, well } = MOOD_WORDING_OPTION_IDS;
+  const moodIncludes = (ruleId: string, value: string) => ({
+    rules: [
+      {
+        id: objectId(ruleId),
+        type: 'ego',
+        options: {
+          attribute: EGO_MOOD_ID,
+          operator: 'INCLUDES',
+          value: [value],
+        },
+      },
+    ],
+  });
   return CurrentProtocolSchema.parse({
     ...protocol,
     codebook: {
@@ -244,10 +268,32 @@ function protocolWithDynamicAttribute(): CurrentProtocol {
         dynamicAttributes: {
           [MOOD_WORDING_ID]: {
             name: 'Mood wording',
-            text: {
-              en: `{${MOOD_NAME}, select, missing {well} ${optionCaseKey(happy)} {happy} ${optionCaseKey(sad)} {sad} ${optionCaseKey(calm)} {calm} other {well}}`,
+            type: 'categorical',
+            options: [
+              { id: cheerful, value: 'cheerful', label: { en: 'cheerful' } },
+              { id: gloomy, value: 'gloomy', label: { en: 'gloomy' } },
+              { id: well, value: 'well', label: { en: 'well' } },
+            ],
+            value: {
+              cases: [
+                {
+                  conditionId: IS_HAPPY_ID,
+                  when: 'met',
+                  value: { option: cheerful },
+                },
+                {
+                  conditionId: IS_SAD_ID,
+                  when: 'met',
+                  value: { option: gloomy },
+                },
+              ],
+              otherwise: { option: well },
             },
           },
+        },
+        conditions: {
+          [IS_HAPPY_ID]: moodIncludes('rule-happy', 'happy'),
+          [IS_SAD_ID]: moodIncludes('rule-sad', 'sad'),
         },
       },
     },

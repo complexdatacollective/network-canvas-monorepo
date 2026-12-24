@@ -677,7 +677,7 @@ test('deletes a very long variable from a dialog that stays inside its box', asy
   ).toBeUndefined();
 });
 
-test('edits an attribute in its row, beside the dynamic attributes of its type', async ({
+test('opens the label of a node type from its row, and edits an attribute in its row', async ({
   architectPage: page,
   seed,
 }) => {
@@ -696,19 +696,14 @@ test('edits an attribute in its row, beside the dynamic attributes of its type',
     person.getByRole('button', { name: 'person', exact: true }),
   ).toBeFocused();
 
-  // Its Label is a dynamic attribute, listed with the others.
+  // Its label has a row of its own, which opens the editor of the type at the
+  // label's field.
   const label = person.getByRole('row', { name: /Edit the label of person/ });
-  await expect(label).toContainText('(dynamic attribute)');
+  await expect(label).toContainText('(label)');
   await label.getByRole('button').click();
-  const dialog = page.getByRole('dialog', {
-    name: 'Edit this dynamic attribute',
-  });
-  await expect(dialog).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
+  await expect(dialog.getByRole('textbox', { name: /^Label/ })).toBeFocused();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await page
-    .getByRole('dialog', { name: 'Edit this node type' })
-    .getByRole('button', { name: 'Cancel' })
-    .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await person
@@ -841,7 +836,7 @@ async function editPersonType(page: Page) {
 }
 
 test.describe('the label of a node type', () => {
-  test('is the first of its dynamic attributes, and is edited in the dynamic attribute dialog, whose name it cannot change', async ({
+  test('is edited in a field of its own in the editor of the node type', async ({
     architectPage: page,
     seed,
   }) => {
@@ -851,25 +846,13 @@ test.describe('the label of a node type', () => {
     if (before === undefined) throw new Error('the type has a label');
     const dialog = await editPersonType(page);
 
-    // Listed first, with no Delete.
-    const first = dialog
-      .getByRole('list', { name: 'Dynamic attributes' })
-      .getByRole('listitem')
-      .first();
-    await expect(first).toContainText('label');
-    await expect(first.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
-
-    await dialog.getByRole('button', { name: 'Edit the label' }).click();
-    const labelDialog = page.getByRole('dialog', {
-      name: 'Edit this dynamic attribute',
-    });
-    await expect(labelDialog).toBeVisible();
-    const name = labelDialog.getByRole('textbox', { name: /^Name/ });
-    await expect(name).toHaveValue('label');
-    await expect(name).toBeDisabled();
+    // The label is not one of the dynamic attributes, of which there are none.
+    await expect(
+      dialog.getByRole('list', { name: 'Dynamic attributes' }),
+    ).toHaveCount(0);
 
     // The starting Label's logic, which an edit changes.
-    const value = labelDialog.getByRole('textbox', { name: /Value/ });
+    const value = dialog.getByRole('textbox', { name: /^Label/ });
     await expect(
       value.getByRole('button', {
         name: /^If … else: Find attribute \(name\)/,
@@ -877,8 +860,6 @@ test.describe('the label of a node type', () => {
     ).toBeVisible();
     await placeCaretAtEnd(value);
     await page.keyboard.type(' ⭐');
-    await labelDialog.getByRole('button', { name: 'Save' }).click();
-    await expect(labelDialog).toBeHidden();
     await dialog.getByRole('button', { name: 'Save entity' }).click();
     await expect(dialog).toBeHidden();
 

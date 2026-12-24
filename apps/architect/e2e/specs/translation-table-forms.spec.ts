@@ -3,22 +3,18 @@ import type { Locator, Page } from '@playwright/test';
 import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
-  optionCaseKey,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
 import { expect, test } from '../fixtures/architect-test.js';
 import {
   EGO_FIRST_NAME_ID,
-  EGO_MOOD_ID,
   FORM_FIELD_IDS,
-  MOOD_OPTION_IDS,
   protocolWithCensus,
   protocolWithCustomLabel,
   protocolWithFormLogic,
   protocolWithSpanishForm,
 } from '../fixtures/piped-text-protocol.js';
-import { switchesIn } from '../helpers/message-switches.js';
 import { readProtocolJson, readStageJson } from '../helpers/read-store.js';
 import { chooseAttribute } from '../pageobjects/editor-sections/variables.js';
 import { chooseFromInsertMenu } from '../pageobjects/rich-text.js';
@@ -501,50 +497,30 @@ test.describe('the translation table, for text that differs between languages', 
 
 test.describe('the translation table, for the codebook', () => {
   const PARTICIPANT = /^Codebook · Participant$/;
-  const MOOD_WORDING = 'Dynamic attribute › Mood wording';
-  const SPANISH_CELL = `Codebook · Participant ${MOOD_WORDING} Spanish`;
+  const CHEERFUL = 'Dynamic attribute › Mood wording › Option 1 label';
+  const SPANISH_CELL = `Codebook · Participant ${CHEERFUL} Spanish`;
 
-  test("has one row for a dynamic attribute, whose translation starts from the source language's logic", async ({
+  test('has a row for the label of each option of a dynamic attribute, and none for the attribute itself', async ({
     architectPage: page,
     seed,
   }) => {
     await seed(protocolWithSpanishForm());
     const opened = await openTable(page);
     const rows = stageRows(opened, PARTICIPANT);
-    const wording = row(rows, MOOD_WORDING);
-    await expect(wording).toHaveCount(1);
+    await expect(
+      rows.getByRole('rowheader', { name: /^Dynamic attribute/ }),
+    ).toHaveText([
+      /Mood wording › Option 1 label/,
+      /Mood wording › Option 2 label/,
+      /Mood wording › Option 3 label/,
+    ]);
+    const cheerful = row(rows, CHEERFUL);
+    await expect(cheerful.getByRole('cell').first()).toContainText('cheerful');
 
-    // The English cell is drawn as text with inline logic: a version for
-    // each answer of the mood.
-    const english = wording.getByRole('cell').first();
-    await expect(english).toContainText(/each answer: mood/);
-    await expect(english).toContainText(/Happy\s*happy/);
-    // Spanish has no wording yet, but already has the English logic, with
-    // each version marked as waiting for its translation.
-    const spanish = wording.getByRole('cell').nth(1);
-    await expect(spanish).toContainText(
-      /each answer: mood\s*If not known\s*Not translated yet\.\s*Happy\s*Not translated yet\.\s*Sad\s*Not translated yet\.\s*Calm\s*Not translated yet\.\s*Any other answer\s*Not translated yet\./,
-    );
-
-    // Translated version by version.
     await opened.getByRole('button', { name: SPANISH_CELL }).click();
     const box = opened.getByRole('textbox', { name: SPANISH_CELL });
     await expect(box).toBeFocused();
-    await box.getByRole('button', { name: /each answer/ }).click();
-    const logic = new TextAttributes(page).logicPopover();
-    await expect(logic).toBeVisible();
-    for (const [version, text] of [
-      ['Happy', 'contento'],
-      ['Sad', 'triste'],
-      ['Calm', 'tranquilo'],
-      ['If not known', 'bien'],
-      ['Any other answer', 'bien'],
-    ] as const) {
-      await logic.getByRole('textbox', { name: `Show: ${version}` }).click();
-      await page.keyboard.type(text);
-    }
-    await page.keyboard.press('Escape');
-    await expect(logic).toBeHidden();
+    await page.keyboard.type('alegre');
     await translationTable(page)
       .getByRole('button', { name: 'Save', exact: true })
       .click();
@@ -552,26 +528,18 @@ test.describe('the translation table, for the codebook', () => {
 
     const saved = await readProtocolJson(page, (protocol) =>
       JSON.stringify(protocol.codebook.ego?.dynamicAttributes).includes(
-        'contento',
+        'alegre',
       ),
     );
     const [attribute] = Object.values(
       saved.codebook.ego?.dynamicAttributes ?? {},
     );
-    const translated = attribute?.text.es ?? '';
-    // The same logic as the English text: a select on the mood.
-    const [choice] = switchesIn(translated);
-    expect(choice?.argument).toBe(
-      dynamicValueNameFor({
-        kind: 'attribute',
-        role: 'ego',
-        variableId: EGO_MOOD_ID,
-      }),
-    );
-    expect(choice?.keys).toEqual(switchesIn(attribute?.text.en ?? '')[0]?.keys);
-    expect(translated).toContain(
-      `${optionCaseKey(MOOD_OPTION_IDS.happy)} {contento}`,
-    );
+    if (attribute?.type !== 'categorical') throw new Error('not categorical');
+    expect(attribute.options.map(({ label }) => label)).toEqual([
+      { en: 'cheerful', es: 'alegre' },
+      { en: 'gloomy' },
+      { en: 'well' },
+    ]);
   });
 
   test('has a row for the starting label of a node type, under the node type', async ({
@@ -582,7 +550,7 @@ test.describe('the translation table, for the codebook', () => {
     const table = await openTable(page);
     const rows = stageRows(table, /^Codebook · Person · node type$/);
     const label = rows.getByRole('row').filter({
-      has: page.getByRole('rowheader', { name: /^label/ }),
+      has: page.getByRole('rowheader', { name: /^Label/ }),
     });
     await expect(label).toHaveCount(1);
     // Network Canvas's wording, which shows "Node" and the node's
@@ -609,7 +577,7 @@ test.describe('the translation table, for the codebook', () => {
     const table = await openTable(page);
     const rows = stageRows(table, /^Codebook · Person · node type$/);
     const label = rows.getByRole('row').filter({
-      has: page.getByRole('rowheader', { name: /^label/ }),
+      has: page.getByRole('rowheader', { name: /^Label/ }),
     });
     await expect(label).toHaveCount(1);
     await expect(label.getByRole('cell').first()).toContainText('⭐');

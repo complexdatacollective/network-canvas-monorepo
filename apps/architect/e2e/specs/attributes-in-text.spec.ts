@@ -555,13 +555,6 @@ test.describe('a dynamic attribute', () => {
     if (created === undefined) throw new Error('no dynamic attribute');
     const [id, attribute] = created;
     expect(attribute.name).toBe('Mood word');
-    const value = attribute.text.en ?? '';
-    const [choice] = switchesIn(value);
-    expect(choice?.argument).toBe(MOOD);
-    expect(value).toContain(
-      `${optionCaseKey(MOOD_OPTION_IDS.happy)} {cheerful}`,
-    );
-    expect(value).toContain('other {steady}');
     const name = dynamicValueNameFor({
       kind: 'dynamicAttribute',
       role: 'ego',
