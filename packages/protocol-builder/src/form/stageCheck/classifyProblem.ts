@@ -1,10 +1,11 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 
-/** A part of the protocol outside the open stage that a problem is in. */
+/** A part of the protocol that a problem is in. */
 export type ElsewherePlace =
   | Readonly<{
       kind: 'stage';
-      stageId: string;
+      /** Undefined for a stage of an invalid protocol that has no id. */
+      stageId: string | undefined;
       /**
        * The stage's place in the interview as the protocol stores it, counted
        * from 1: a stage being created is not counted, because it is not in
@@ -60,6 +61,12 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 const stagesOf = (protocol: Protocol): readonly unknown[] =>
   Array.isArray(protocol.stages) ? protocol.stages : [];
 
+/** A name with something in it, or undefined. */
+const nameIn = (value: unknown, key: string): string | undefined => {
+  const name = isRecord(value) ? value[key] : undefined;
+  return typeof name === 'string' && name.trim() !== '' ? name : undefined;
+};
+
 const stageIdAt = (protocol: Protocol, index: number): string | undefined => {
   const stage = stagesOf(protocol)[index];
   return isRecord(stage) && typeof stage.id === 'string' ? stage.id : undefined;
@@ -68,6 +75,42 @@ const stageIdAt = (protocol: Protocol, index: number): string | undefined => {
 /** The key of one shared word, as `wordingKey` names it in a save. */
 export const wordingKey = (group: string, key: string): string =>
   JSON.stringify([group, key]);
+
+/**
+ * The part of the protocol that `path` (from the protocol's root) is in. The
+ * protocol need not be valid: a part is named by as much of it as can be read.
+ */
+export function placeAt(
+  path: readonly (string | number)[],
+  protocol: Protocol,
+): ElsewherePlace {
+  const [root, second, third] = path;
+  if (root === 'stages') {
+    if (typeof second !== 'number') return { kind: 'stageOrder' };
+    return {
+      kind: 'stage',
+      stageId: stageIdAt(protocol, second),
+      position: second + 1,
+      label: nameIn(stagesOf(protocol)[second], 'label'),
+    };
+  }
+  if (root === 'codebook') {
+    if (second === 'ego') return { kind: 'codebookEgo' };
+    if ((second === 'node' || second === 'edge') && typeof third === 'string') {
+      const entity = isRecord(protocol.codebook)
+        ? protocol.codebook[second]
+        : undefined;
+      return {
+        kind: 'codebook',
+        entity: second,
+        type: third,
+        name: nameIn(isRecord(entity) ? entity[third] : undefined, 'name'),
+      };
+    }
+  }
+  if (root === 'assetManifest') return { kind: 'resources' };
+  return { kind: 'settings' };
+}
 
 /**
  * Where a problem at `path` (from the protocol's root) is said.
@@ -97,29 +140,8 @@ export function anchorOf(
   }>,
 ): ProblemAnchor {
   const [root, second, third, ...inside] = path;
-  if (root === 'stages') {
-    if (typeof second !== 'number') {
-      return { kind: 'elsewhere', place: { kind: 'stageOrder' } };
-    }
-    if (second === stageIndex) {
-      return { kind: 'stage', path: path.slice(2) };
-    }
-    const stage = stagesOf(protocol)[second];
-    const stageId = stageIdAt(protocol, second);
-    if (stageId === undefined) {
-      return { kind: 'elsewhere', place: { kind: 'stageOrder' } };
-    }
-    const label =
-      isRecord(stage) && typeof stage.label === 'string' ? stage.label : '';
-    return {
-      kind: 'elsewhere',
-      place: {
-        kind: 'stage',
-        stageId,
-        position: inserted && second > stageIndex ? second : second + 1,
-        label: label === '' ? undefined : label,
-      },
-    };
+  if (root === 'stages' && second === stageIndex) {
+    return { kind: 'stage', path: path.slice(2) };
   }
   if (
     root === 'interfaceText' &&
@@ -129,29 +151,19 @@ export function anchorOf(
   ) {
     return { kind: 'wording', group: second, key: third, rest: inside };
   }
-  if (root === 'codebook') {
-    if (second === 'ego') {
-      return { kind: 'elsewhere', place: { kind: 'codebookEgo' } };
-    }
-    if ((second === 'node' || second === 'edge') && typeof third === 'string') {
-      const entity = isRecord(protocol.codebook)
-        ? protocol.codebook[second]
-        : undefined;
-      const definition = isRecord(entity) ? entity[third] : undefined;
-      const name =
-        isRecord(definition) && typeof definition.name === 'string'
-          ? definition.name
-          : undefined;
-      return {
-        kind: 'elsewhere',
-        place: { kind: 'codebook', entity: second, type: third, name },
-      };
-    }
+  const place = placeAt(path, protocol);
+  if (
+    place.kind === 'stage' &&
+    inserted &&
+    typeof second === 'number' &&
+    second > stageIndex
+  ) {
+    return {
+      kind: 'elsewhere',
+      place: { ...place, position: place.position - 1 },
+    };
   }
-  if (root === 'assetManifest') {
-    return { kind: 'elsewhere', place: { kind: 'resources' } };
-  }
-  return { kind: 'elsewhere', place: { kind: 'settings' } };
+  return { kind: 'elsewhere', place };
 }
 
 /**
@@ -176,7 +188,7 @@ export function problemKey(
   return JSON.stringify([path, issue.code, issue.message]);
 }
 
-/** The encoded name of a place outside the open stage, for every host's frame. */
+/** The encoded name of a part of the protocol, for every host's frame. */
 export function placeName(place: ElsewherePlace): string {
   switch (place.kind) {
     case 'stage':
@@ -189,8 +201,15 @@ export function placeName(place: ElsewherePlace): string {
             stageName: place.label,
           });
     case 'codebook':
+      if (place.name === undefined) {
+        return createMessageError(
+          place.entity === 'node'
+            ? messages.placeNodeTypeUnnamed
+            : messages.placeEdgeTypeUnnamed,
+        );
+      }
       return createMessageError(messages.placeCodebookType, {
-        typeName: place.name ?? place.type,
+        typeName: place.name,
       });
     case 'codebookEgo':
       return createMessageError(messages.placeCodebookEgo);
@@ -223,6 +242,18 @@ const messages = defineMessages({
     defaultMessage: '{typeName} in the codebook',
     description:
       'Names a node type or edge type in the codebook, in a list of problems that the open stage’s unsaved changes cause. typeName is the researcher’s name for the type.',
+  },
+  placeNodeTypeUnnamed: {
+    id: 'protocolBuilder.stageCheck.placeNodeTypeUnnamed',
+    defaultMessage: 'A node type without a name in the codebook',
+    description:
+      'As placeCodebookType, for a node type in the codebook that has no name.',
+  },
+  placeEdgeTypeUnnamed: {
+    id: 'protocolBuilder.stageCheck.placeEdgeTypeUnnamed',
+    defaultMessage: 'An edge type without a name in the codebook',
+    description:
+      'As placeCodebookType, for an edge type in the codebook that has no name.',
   },
   placeCodebookEgo: {
     id: 'protocolBuilder.stageCheck.placeCodebookEgo',

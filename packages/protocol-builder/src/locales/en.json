@@ -9543,6 +9543,14 @@
     "defaultMessage": "{typeName} in the codebook",
     "description": "Names a node type or edge type in the codebook, in a list of problems that the open stage’s unsaved changes cause. typeName is the researcher’s name for the type."
   },
+  "protocolBuilder.stageCheck.placeEdgeTypeUnnamed": {
+    "defaultMessage": "An edge type without a name in the codebook",
+    "description": "As placeCodebookType, for an edge type in the codebook that has no name."
+  },
+  "protocolBuilder.stageCheck.placeNodeTypeUnnamed": {
+    "defaultMessage": "A node type without a name in the codebook",
+    "description": "As placeCodebookType, for a node type in the codebook that has no name."
+  },
   "protocolBuilder.stageCheck.placeResources": {
     "defaultMessage": "Resources",
     "description": "Names the protocol’s resources (images, audio, video and data files) in a list of problems that the open stage’s unsaved changes cause. Use the same word as the Resources page of Architect."
