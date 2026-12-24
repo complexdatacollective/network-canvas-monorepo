@@ -1,0 +1,97 @@
+'use client';
+
+import {
+  createContext,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+
+import type { StageHistoryStore } from '@codaco/protocol-builder/stage-editor-contract';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
+
+export type StageToolbarSlot = Readonly<{
+  history: StageHistoryStore;
+  /** Null when the stage can only be read. */
+  finish: Readonly<{
+    /** Nothing has changed, so there is nothing to save. */
+    disabled: boolean;
+    pending: boolean;
+    formId: string;
+  }> | null;
+  onCancel: () => void;
+}>;
+
+export type PreviewSource = Readonly<{
+  /** The accessible name of the button, such as “Preview this stage”. */
+  label: string;
+  startStageId: string;
+  read: () => Promise<CurrentProtocol | Readonly<{ blocked: string }>>;
+}>;
+
+type Setters = Readonly<{
+  setStageToolbar: Dispatch<SetStateAction<StageToolbarSlot | null>>;
+  setPreviewSource: Dispatch<SetStateAction<PreviewSource | null>>;
+}>;
+
+const SettersContext = createContext<Setters | null>(null);
+const StageToolbarContext = createContext<StageToolbarSlot | null>(null);
+const PreviewSourceContext = createContext<PreviewSource | null>(null);
+
+/** Lets a page put its own actions in the shell around it. */
+export function PageSlotsProvider({
+  children,
+}: Readonly<{ children: ReactNode }>) {
+  const [stageToolbar, setStageToolbar] = useState<StageToolbarSlot | null>(
+    null,
+  );
+  const [previewSource, setPreviewSource] = useState<PreviewSource | null>(
+    null,
+  );
+  const setters = useMemo(() => ({ setStageToolbar, setPreviewSource }), []);
+  return (
+    <SettersContext.Provider value={setters}>
+      <StageToolbarContext.Provider value={stageToolbar}>
+        <PreviewSourceContext.Provider value={previewSource}>
+          {children}
+        </PreviewSourceContext.Provider>
+      </StageToolbarContext.Provider>
+    </SettersContext.Provider>
+  );
+}
+
+const useSetters = () => {
+  const setters = useContext(SettersContext);
+  if (setters === null) {
+    throw new Error('A page slot was used outside PageSlotsProvider');
+  }
+  return setters;
+};
+
+// A page that was left stays mounted for a while, and the next page can
+// register before it cleans up, so each page removes only its own slot.
+const useSlot = <T,>(
+  setSlot: Dispatch<SetStateAction<T | null>>,
+  slot: T | null,
+) => {
+  useEffect(() => {
+    if (slot === null) return undefined;
+    setSlot(() => slot);
+    return () => setSlot((current) => (current === slot ? null : current));
+  }, [setSlot, slot]);
+};
+
+/** The history of the open stage and the ways to close it. Memoize the slot. */
+export const useStageToolbar = (slot: StageToolbarSlot | null): void =>
+  useSlot(useSetters().setStageToolbar, slot);
+
+/** What Preview shows while the page is open. Memoize the source. */
+export const usePreviewSource = (source: PreviewSource | null): void =>
+  useSlot(useSetters().setPreviewSource, source);
+
+export const useStageToolbarSlot = () => useContext(StageToolbarContext);
+export const usePreviewSourceSlot = () => useContext(PreviewSourceContext);

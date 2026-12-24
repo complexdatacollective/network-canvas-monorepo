@@ -29,7 +29,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
       <DashboardRouteFocus />
       <div
         data-testid="dashboard-layout"
-        className="flex h-dvh scroll-pt-(--top-bar-height) scrollbar-gutter-both flex-col overflow-y-auto"
+        className="max-tablet-landscape:has-data-protocol-workspace:scroll-pt-[calc(var(--top-bar-height)+4rem)] flex h-dvh scroll-pt-(--top-bar-height) scrollbar-gutter-both flex-col overflow-y-auto has-data-protocol-workspace:scroll-pb-20"
       >
         <TopBar />
         <Suspense fallback={null}>

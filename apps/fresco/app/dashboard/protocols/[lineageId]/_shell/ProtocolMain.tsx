@@ -1,0 +1,25 @@
+import type { ReactNode } from 'react';
+
+import { cx } from '@codaco/fresco-ui/utils/cva';
+
+/**
+ * The main region of a page of a protocol, beside the menu. Its bottom padding
+ * keeps the end of the page clear of the toolbars.
+ */
+export default function ProtocolMain({
+  className,
+  children,
+}: Readonly<{ className?: string; children: ReactNode }>) {
+  return (
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className={cx(
+        'tablet-landscape:ps-6 tablet-landscape:pe-8 tablet-landscape:pt-8 min-w-0 flex-1 px-4 pt-6 pb-24 focus:outline-none print:p-0',
+        className,
+      )}
+    >
+      {children}
+    </main>
+  );
+}
