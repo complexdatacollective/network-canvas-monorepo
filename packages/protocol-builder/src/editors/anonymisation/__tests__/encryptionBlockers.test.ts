@@ -6,7 +6,7 @@ import {
   dynamicValueNameFor,
   type Stage,
 } from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { encryptionBlockersOf } from '../encryptionBlockers.ts';
@@ -61,7 +61,7 @@ const codebookWith = ({
         variables: {
           [SECRET]: { name: 'secret', type: 'text' },
           [AMOUNT]: { name: 'amount', type: 'number' },
-          [OTHER]: { name: 'other', type: 'text' },
+          [OTHER]: { name: 'other', type: 'text', component: 'Text' },
         },
         ...person,
       },
@@ -385,58 +385,197 @@ describe('what keeps an attribute from being encrypted', () => {
 
   /**
    * The switch exists so that it cannot write a protocol that the schema
-   * refuses, so the two are compared: what blocks nothing is accepted.
+   * refuses, so the two are compared: what blocks nothing is accepted, and
+   * what blocks something is refused because of the encryption.
    */
-  it('agrees with the schema', () => {
-    const encrypted = (codebook: Codebook, id: string) => {
-      const next = structuredClone(codebook);
-      const variable = next.node?.[PERSON]?.variables?.[id];
-      if (variable === undefined) throw new Error('No such attribute.');
-      Object.assign(variable, { encrypted: true });
-      return next;
+  describe('agrees with the schema', () => {
+    const PLACE = testTypeId('place');
+    /** An attribute of a place that has the name of the person's. */
+    const PLACE_SECRET = testVariableId('place secret');
+    const findSecret = {
+      function: 'findAttribute',
+      about: 'node',
+      search: { text: 'secret' },
     };
-    const refusals = (codebook: Codebook) => {
-      const result = CurrentProtocolSchema.safeParse({
+    const RESULT = { [FUNCTION]: findSecret };
+    /** An answer decides which attribute the function reads. */
+    const DECIDED = {
+      [FUNCTION]: {
+        function: 'findAttribute',
+        about: 'node',
+        search: ofFunction(INNER),
+      },
+      [INNER]: findSecret,
+    };
+    const filterOf = (rule: unknown) => ({ filter: { rules: [rule] } });
+
+    const protocolOf = (stage: Part, person: Part) => {
+      const { node, ...codebook } = codebookWith({ person });
+      return {
         name: 'Encryption',
         schemaVersion: 9,
         localization: { defaultLocale: 'en', locales: ['en'] },
-        codebook,
+        codebook: {
+          ...codebook,
+          node: {
+            ...node,
+            [PLACE]: {
+              ...nodeTypeFixture({ name: 'Place' }),
+              label: { en: 'Somewhere' },
+              variables: { [PLACE_SECRET]: { name: 'secret', type: 'text' } },
+            },
+          },
+        },
         stages: [
           {
             id: testId('anonymisation'),
             type: 'Anonymisation',
             label: 'Passphrase',
-            items: [],
+            explanationText: { en: 'Choose a passphrase.' },
+          },
+          {
+            id: testId('about them'),
+            type: 'AlterForm',
+            label: 'About them',
+            subject: { entity: 'node', types: [PERSON] },
+            form: formOf([
+              {
+                id: testId('field'),
+                variable: OTHER,
+                prompt: { en: 'Other?' },
+              },
+            ]),
+            ...stage,
+          },
+          {
+            id: testId('finish'),
+            type: 'FinishSession',
+            label: '',
+            mode: 'automatic',
+            outcome: 'completed',
+            finishedContent: { en: 'Thank you.' },
           },
         ],
-      });
-      return result.success
-        ? []
-        : result.error.issues.map(({ message }) => message);
+      };
     };
-    const accepted = codebookWith({
-      person: {
-        dynamicAttributes: { [WRITTEN]: WRITTEN_ATTRIBUTE },
-      },
-    });
-    const refused = codebookWith({
-      person: {
-        dynamicAttributes: {
-          [COUNTED]: {
-            name: 'Counted',
-            type: 'number',
-            value: { value: ofNode(AMOUNT) },
+
+    it.each<
+      [
+        what: string,
+        blocked: boolean,
+        parts: Readonly<{ stage?: Part; person?: Part; attribute?: string }>,
+      ]
+    >([
+      ['nothing that reads it', false, {}],
+      ['a filter that compares it', true, { stage: filterOf(nodeRule()) }],
+      [
+        'a filter that only tests whether it is answered',
+        false,
+        { stage: filterOf(nodeRule(SECRET, 'EXISTS')) },
+      ],
+      [
+        'skip logic that compares it',
+        true,
+        { stage: { skipLogic: { action: 'SKIP', ...filterOf(nodeRule()) } } },
+      ],
+      [
+        'a filter that compares a dynamic attribute with it',
+        true,
+        {
+          stage: filterOf(nodeRule(WRITTEN)),
+          person: { dynamicAttributes: { [WRITTEN]: WRITTEN_ATTRIBUTE } },
+        },
+      ],
+      [
+        'a dynamic attribute of type Text with it',
+        false,
+        { person: { dynamicAttributes: { [WRITTEN]: WRITTEN_ATTRIBUTE } } },
+      ],
+      [
+        'a dynamic attribute of type Number with it',
+        true,
+        {
+          attribute: AMOUNT,
+          person: {
+            dynamicAttributes: {
+              [COUNTED]: {
+                name: 'Counted',
+                type: 'number',
+                value: { value: ofNode(AMOUNT) },
+              },
+            },
           },
         },
-      },
+      ],
+      [
+        'a condition that compares a function of it',
+        true,
+        {
+          stage: { conditions: conditionOf(functionRule()), functions: RESULT },
+        },
+      ],
+      // The stage is about people, so its text and conditions are never about
+      // a place. A filter tests a node of any type.
+      [
+        'a condition that compares a function of the attribute with its name of the stage’s type',
+        false,
+        {
+          attribute: PLACE_SECRET,
+          stage: { conditions: conditionOf(functionRule()), functions: RESULT },
+        },
+      ],
+      [
+        'a filter that compares a function of the attributes with its name',
+        true,
+        {
+          attribute: PLACE_SECRET,
+          stage: { ...filterOf(functionRule()), functions: RESULT },
+        },
+      ],
+      [
+        'a condition that tests a function that the attribute with its name of the stage’s type decides',
+        false,
+        {
+          attribute: PLACE_SECRET,
+          stage: {
+            conditions: conditionOf(functionRule('EXISTS')),
+            functions: DECIDED,
+          },
+        },
+      ],
+      [
+        'a filter that tests a function that the attributes with its name decide',
+        true,
+        {
+          attribute: PLACE_SECRET,
+          stage: { ...filterOf(functionRule('EXISTS')), functions: DECIDED },
+        },
+      ],
+    ])('about %s', (_what, blocked, { stage = {}, person = {}, attribute }) => {
+      const id = attribute ?? SECRET;
+      const refusalsOf = (protocol: ReturnType<typeof protocolOf>) =>
+        CurrentProtocolSchema.safeParse(protocol).error?.issues.map(
+          ({ message }) => message,
+        ) ?? [];
+      const protocol = protocolOf(stage, person);
+      // Valid until the attribute is encrypted, so any refusal is for that.
+      expect(refusalsOf(protocol)).toEqual([]);
+
+      // Validated on the line above.
+      const { codebook, stages } = CurrentProtocolSchema.parse(protocol);
+      const blockers = encryptionBlockersOf(stages, codebook, id);
+      expect(Object.values(blockers).some(({ length }) => length > 0)).toBe(
+        blocked,
+      );
+
+      const encrypted = structuredClone(protocol);
+      for (const { variables } of Object.values(encrypted.codebook.node)) {
+        const variable = variables?.[id];
+        if (variable !== undefined)
+          Object.assign(variable, { encrypted: true });
+      }
+      const refusals = refusalsOf(encrypted);
+      expect(refusals.length > 0, refusals.join('\n')).toBe(blocked);
     });
-    const about = (messages: readonly string[]) =>
-      messages.filter((message) => /encrypt/i.test(message));
-    expect(blockersOf({ codebook: accepted })).toEqual(NOTHING);
-    expect(about(refusals(encrypted(accepted, SECRET)))).toEqual([]);
-    expect(
-      blockersOf({ codebook: refused, attribute: AMOUNT }).dynamicAttributes,
-    ).toEqual(['Counted']);
-    expect(about(refusals(encrypted(refused, AMOUNT)))).not.toEqual([]);
   });
 });

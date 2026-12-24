@@ -247,7 +247,6 @@ export const namingFor = (
   ): PresentationalText => ofEntity(role, { text: attribute, dir: 'auto' });
   const labelOf = (role: DynamicValueRole): PresentationalText =>
     ofEntity(role, intl.formatMessage(valueNamingMessages.label));
-  // The name of a dynamic attribute of the codebook entity type of `role`.
   /** The dynamic attribute of a role's entity type, or of the interview. */
   const codebookDynamicAttribute = (
     parsed: Extract<

@@ -541,6 +541,10 @@ describe('the rule for a layout name', () => {
         'v-name': { name: 'name', type: 'text' as const },
         'v-map-x': { name: 'map_x', type: 'number' as const },
       },
+      dynamicAttributes: {
+        'd-score': { name: 'Score', type: 'number' },
+        'd-plan-y': { name: 'plan_y', type: 'number' },
+      },
     },
   };
   const layouts = { 'layout-home': { name: 'Home' } };
@@ -570,6 +574,15 @@ describe('the rule for a layout name', () => {
   it('refuses a name whose position columns an attribute already uses', () => {
     expect(refusal('map')).toBe(
       'the export would write its positions to the column “map_x”, which is already used',
+    );
+  });
+
+  it('refuses the name of a node type’s dynamic attribute, and one whose position columns it uses', () => {
+    expect(refusal('score')).toBe(
+      'the node type “Person” already has an attribute called that',
+    );
+    expect(refusal('plan')).toBe(
+      'the export would write its positions to the column “plan_y”, which is already used',
     );
   });
 });

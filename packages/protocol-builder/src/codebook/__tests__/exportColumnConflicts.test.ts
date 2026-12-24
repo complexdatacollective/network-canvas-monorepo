@@ -6,7 +6,10 @@ import {
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
-import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
+import {
+  nodeTypeFixture,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import type {
@@ -420,6 +423,129 @@ describe('changing an attribute that is already in the codebook', () => {
         conflictOf(() => update(section, 'clash', { name: 'foo_baz' }))?.path,
       ).toEqual(['name']);
     });
+  });
+});
+
+describe('beside the dynamic attributes', () => {
+  const MOOD = testId('dynamic attribute/mood');
+  const SIZE = testId('dynamic attribute/size');
+  const categoricalNamed = (name: string) => {
+    const { options } = categorical(name, ['calm', 'tense']);
+    return {
+      name,
+      type: 'categorical',
+      options,
+      value: {
+        cases: [
+          {
+            conditionId: testId('condition'),
+            when: 'met',
+            value: { option: testOptionId(name, 'calm') },
+          },
+        ],
+      },
+    };
+  };
+  const ownedBy = (subject: AttributeSubject): SectionDoc => ({
+    ...(subject.entity === 'ego'
+      ? { variables: {} }
+      : sectionOf({ kept: text('Mood') })),
+    dynamicAttributes: { [MOOD]: categoricalNamed('mood') },
+  });
+  const interview = {
+    dynamicAttributes: { [SIZE]: categoricalNamed('size') },
+  };
+  const createBeside = (
+    name: string,
+    subject: AttributeSubject,
+    variableId = testVariableId('new-variable'),
+  ) =>
+    documentWithCreatedVariable({
+      subject,
+      authoritativeDocument: ownedBy(subject),
+      variableId,
+      protocolContext: {
+        ...EMPTY_CONTEXT,
+        codebook: {
+          node: {
+            [testTypeId('place')]: {
+              ...nodeTypeFixture({ name: 'Place' }),
+              dynamicAttributes: {
+                [MOOD]: { name: 'mood', type: 'number', value: { number: 1 } },
+              },
+            },
+          },
+          interview: {
+            dynamicAttributes: {
+              [SIZE]: { name: 'size', type: 'number', value: { number: 1 } },
+            },
+          },
+        },
+      },
+      codebook: { interview },
+      draft: text(name),
+    });
+  const refusalOf = (write: () => unknown) => {
+    try {
+      write();
+    } catch (error: unknown) {
+      if (error instanceof DuplicateVariableNameError) {
+        return readMessage(error.message);
+      }
+      throw error;
+    }
+    return undefined;
+  };
+
+  it.each([
+    ['a node', ' MOOD ', NODE],
+    ['the participant', 'Mood', EGO],
+    // The interview's are exported with the participant's.
+    ['the participant', 'Size', EGO],
+  ] satisfies [string, string, AttributeSubject][])(
+    'refuses an attribute of %s named "%s", like one of them',
+    (_, name, subject) => {
+      expect(refusalOf(() => createBeside(name, subject))).toBe(
+        `A dynamic attribute with the name "${name.trim()}" already exists`,
+      );
+    },
+  );
+
+  it('lets an attribute of a node have the name of a dynamic attribute of the interview', () => {
+    expect(() => createBeside('size', NODE)).not.toThrow();
+  });
+
+  it.each([
+    ['a node', 'mood_calm', NODE],
+    ['the participant', 'size_calm', EGO],
+  ] satisfies [string, string, AttributeSubject][])(
+    'refuses an attribute of %s exported to the column of an option of one of them',
+    (_, name, subject) => {
+      expect(conflictOf(() => createBeside(name, subject))?.path).toEqual([
+        'name',
+      ]);
+    },
+  );
+
+  it('lets an attribute that already shares the name of one have its other properties changed', () => {
+    const change = (draft: Record<string, unknown>) =>
+      documentWithUpdatedVariable({
+        subject: NODE,
+        authoritativeDocument: ownedBy(NODE),
+        variableId: testVariableId('kept'),
+        codebook: {},
+        draft,
+      });
+    expect(() => change({ encrypted: true })).not.toThrow();
+  });
+
+  it.each([
+    ['a type', MOOD],
+    ['the interview', SIZE],
+  ])('refuses an attribute under the id of one of %s', (_, id) => {
+    expect(() => createBeside('age', NODE, id)).toThrow(
+      `Attribute record id "${id}" already exists`,
+    );
   });
 });
 

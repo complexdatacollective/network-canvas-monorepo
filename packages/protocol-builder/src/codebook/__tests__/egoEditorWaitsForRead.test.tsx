@@ -16,15 +16,16 @@ import { testId } from '../../testing/testId.ts';
 import CodebookEntityEditorDialog from '../components/CodebookEntityEditorDialog.tsx';
 
 const EGO = sectionId({ kind: 'codebookEgo' });
+const INTERVIEW = sectionId({ kind: 'codebookInterview' });
 const GREETING = testId('dynamic attribute/greeting');
 
-/** The participant already has the dynamic attribute "greeting". */
-const sections = (): Record<string, SectionDoc> => {
+/** The participant or the interview already has the dynamic attribute "greeting". */
+const sections = (id: typeof EGO): Record<string, SectionDoc> => {
   const all = fixtureProtocolSections();
   return {
     ...all,
-    [EGO]: {
-      ...all[EGO],
+    [id]: {
+      ...all[id],
       dynamicAttributes: {
         [GREETING]: { name: 'greeting', type: 'number', value: { number: 1 } },
       },
@@ -33,20 +34,22 @@ const sections = (): Record<string, SectionDoc> => {
 };
 
 /**
- * The participant's editor opened on a cold cache: the protocol is still
+ * The editor of the participant or of the interview, opened on a cold cache: the protocol is still
  * being read when the dialog mounts, as on the first opening after Architect
- * loads a protocol. An editor that mounted then opened the participant as
+ * loads a protocol. An editor that mounted then opened its owner as
  * empty, listed none of its dynamic attributes, enabled Save, and deleted
  * them all when saved.
  */
-const renderParticipantEditor = () => {
-  const host = createInMemoryHost({ sections: sections() });
+const renderOwnerEditor = (entity: 'ego' | 'interview') => {
+  const host = createInMemoryHost({
+    sections: sections(entity === 'ego' ? EGO : INTERVIEW),
+  });
   render(
     <DialogProvider>
       <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
         <ProtocolLocalizationProvider localization={fixtureLocalization()}>
           <CodebookEntityEditorDialog
-            session={{ key: 'first', entity: 'ego', mode: 'edit', open: true }}
+            session={{ key: 'first', entity, mode: 'edit', open: true }}
             onClose={() => undefined}
             onExitComplete={() => undefined}
           />
@@ -56,20 +59,26 @@ const renderParticipantEditor = () => {
   );
 };
 
-describe('the participant’s editor, opened before the protocol has been read', () => {
-  it('lists the stored dynamic attributes, and Save starts disabled', async () => {
-    renderParticipantEditor();
-    const dialog = await screen.findByRole('dialog');
-    expect(
-      await within(dialog).findByRole('button', {
-        name: 'Delete dynamic attribute greeting',
-      }),
-    ).toBeVisible();
-    expect(
-      within(dialog).queryByText('There are no dynamic attributes.'),
-    ).toBeNull();
-    expect(
-      within(dialog).getByRole('button', { name: 'Save entity' }),
-    ).toBeDisabled();
-  });
+describe('the editor of a part of the codebook that may be absent, opened before the protocol has been read', () => {
+  it.each([
+    ['the participant', 'ego'],
+    ['the interview', 'interview'],
+  ] as const)(
+    'lists the stored dynamic attributes of %s, and Save starts disabled',
+    async (_, entity) => {
+      renderOwnerEditor(entity);
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        await within(dialog).findByRole('button', {
+          name: 'Delete dynamic attribute greeting',
+        }),
+      ).toBeVisible();
+      expect(
+        within(dialog).queryByText('There are no dynamic attributes.'),
+      ).toBeNull();
+      expect(
+        within(dialog).getByRole('button', { name: 'Save entity' }),
+      ).toBeDisabled();
+    },
+  );
 });
