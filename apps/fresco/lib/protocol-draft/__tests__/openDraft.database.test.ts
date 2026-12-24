@@ -12,8 +12,9 @@ import {
   type CurrentProtocol,
   validateProtocol,
 } from '@codaco/protocol-validation';
-import { prisma } from '~/lib/db';
+import { prisma, type TransactionClient } from '~/lib/db';
 import type { Prisma } from '~/lib/db/generated/client';
+import { deleteLineages } from '~/lib/protocol/deleteLineages';
 import { withLineageLock } from '~/lib/protocol/lineageLock';
 import { AssetStorageError } from '~/lib/storage/errors';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
@@ -457,6 +458,65 @@ describe('opening a schema 8 protocol', () => {
     expect(
       await confirmMigration({ lineageId: id, authoringLocale: '?' }),
     ).toEqual({
+      status: 'refused',
+      refusal: { kind: 'other', reason: expect.any(String) },
+    });
+    expect(await prisma.protocolDraft.count()).toBe(0);
+  });
+});
+
+describe.each([
+  {
+    operation: 'openDraft',
+    storeFirst: () => storeVersion(createEmptyProtocol({ name: 'First' })),
+    open: (lineageId: string) => openDraft(lineageId),
+  },
+  {
+    operation: 'confirmMigration',
+    storeFirst: () => storeLegacyVersion(),
+    open: (lineageId: string) =>
+      confirmMigration({ lineageId, authoringLocale: 'es' }),
+  },
+])('a change of the protocol during $operation', ({ storeFirst, open }) => {
+  const openDuring = async (
+    lineageId: string,
+    change: (tx: TransactionClient) => Promise<unknown>,
+  ) => {
+    let opened: ReturnType<typeof open> | undefined;
+    await withLineageLock(lineageId, async (tx) => {
+      opened = open(lineageId);
+      // Long enough for it to have read the first version.
+      await wait(300);
+      await change(tx);
+    });
+    return opened;
+  };
+
+  it('starts from the version that became live', async () => {
+    const root = await storeFirst();
+    const opened = await openDuring(root.id, (tx) =>
+      tx.protocol.create({
+        data: versionRow(createEmptyProtocol({ name: 'Second' }), {
+          id: 'second',
+          lineageId: root.id,
+          versionNumber: 2,
+          liveSince: new Date(Date.now() + 1000),
+        }),
+      }),
+    );
+    expect(opened).toEqual({ status: 'open' });
+    expect(await draftOf(root.id)).toMatchObject({
+      name: 'Second',
+      baseVersionId: 'second',
+    });
+  });
+
+  it('is refused, without a draft, when the protocol is deleted', async () => {
+    const root = await storeFirst();
+    const opened = await openDuring(root.id, (tx) =>
+      deleteLineages(tx, [root.id]),
+    );
+    expect(opened).toEqual({
       status: 'refused',
       refusal: { kind: 'other', reason: expect.any(String) },
     });

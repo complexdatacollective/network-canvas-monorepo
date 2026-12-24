@@ -140,14 +140,18 @@ const refuse = (reason: string): Refused => ({
   refusal: { kind: 'other', reason },
 });
 
-async function findVersion(lineageId: string, versionId: string | undefined) {
+async function findVersion(
+  lineageId: string,
+  versionId: string | undefined,
+  client: TransactionClient = prisma,
+) {
   if (versionId !== undefined) {
-    return prisma.protocol.findFirst({
+    return client.protocol.findFirst({
       where: { AND: [{ id: versionId }, lineageWhere(lineageId)] },
       select: { id: true },
     });
   }
-  const live = await resolveLiveVersion(lineageId);
+  const live = await resolveLiveVersion(lineageId, client);
   return live?.lineageId === lineageId ? live : null;
 }
 
@@ -179,10 +183,16 @@ async function openVersion(
     document = migrated.document;
   }
   const current = document;
-  await withLineageLock(lineageId, (tx) =>
-    createDraft(tx, lineageId, current, version.id),
-  );
-  return { status: 'open' };
+  const created = await withLineageLock(lineageId, async (tx) => {
+    // Another version can be live by now, or the protocol can be deleted.
+    const found = await findVersion(lineageId, versionId, tx);
+    if (found?.id !== version.id) return false;
+    await createDraft(tx, lineageId, current, version.id);
+    return true;
+  });
+  return created
+    ? { status: 'open' }
+    : openVersion(lineageId, versionId, authoringLocale);
 }
 
 /**
