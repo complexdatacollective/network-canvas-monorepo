@@ -546,6 +546,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'nodeConfiguration.nameAttribute',
     'nodeConfiguration.nameAttribute=generatedLabelOnLeave',
     'nodeConfiguration.nameAttribute=encrypted',
+    'codebook.node.label=custom',
     'nodeConfiguration.genderIdentity=absent',
     'nodeConfiguration.genderIdentity.attribute',
     'nodeConfiguration.genderIdentity.terms[].words=feminine',
