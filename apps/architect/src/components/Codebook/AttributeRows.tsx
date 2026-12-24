@@ -22,6 +22,7 @@ import {
   VariablePill,
   type VariablePillProps,
 } from '@codaco/protocol-builder/fields/VariablePill';
+import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 
 import type { EntityRef } from './codebookLinks';
 import {
@@ -298,6 +299,9 @@ export const AttributeRow = ({
 }: AttributeRowProps) => {
   const intl = useAppIntl();
   const detailsId = useId();
+  // Not `readOnly`: an editor that was open when another tab took the protocol
+  // keeps what was typed, and refuses to save it.
+  const editorReadOnly = useProtocolReadOnly();
   const { name, type, matchedOptions, validation, inUse, usage } = attribute;
   const inStagesOnly = stagesAmong(usage).length === usage.length;
   return (
@@ -340,7 +344,7 @@ export const AttributeRow = ({
             ref={editorRef}
             subject={subject}
             variableId={attribute.id}
-            readOnly={readOnly}
+            readOnly={editorReadOnly}
             onClose={onClose}
             onEditedChange={onEditedChange}
             onSaved={onSaved}

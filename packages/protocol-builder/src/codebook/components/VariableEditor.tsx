@@ -101,7 +101,10 @@ import {
   validateParameters,
   type ParameterShape,
 } from '../variableParameters.ts';
-import { stageManagedOptionsNote } from '../variableRoles.ts';
+import {
+  type LockedOptionList,
+  stageManagedOptionsNote,
+} from '../variableRoles.ts';
 import { VARIABLE_TYPE_OPTIONS } from '../variableTypeLabels.ts';
 import { rulesSurvivingTypeChange } from '../variableValidation.ts';
 import type { CodebookWriteOutcome } from '../writes.ts';
@@ -319,6 +322,13 @@ type VariableEditorCommonProps = Readonly<{
    * decides what each one means. Absent or empty, the options edit as usual.
    */
   managedByStages?: readonly string[] | null;
+  /**
+   * The options that an interface sets for this attribute, because it acts on
+   * their values (see `lockedVariableOptions`). They are shown read-only, and a
+   * save leaves the attribute's options alone. Absent, the options edit as
+   * usual.
+   */
+  interfaceOptions?: LockedOptionList | null;
   readOnly?: boolean;
   title?: string;
   /**
@@ -407,6 +417,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
     allowedVariableTypes,
     lockedOptions = null,
     managedByStages = null,
+    interfaceOptions = null,
     readOnly = false,
     chrome = 'page',
     footerSlot = null,
@@ -475,13 +486,15 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
   const parameterShape = parameterShapeFor(draft.type, draft.component);
   // Which list of answers this attribute holds, on the same terms.
   const optionsShape = optionsShapeFor(draft.type, draft.component);
-  // Whether a stage manages the options, which makes them its to write and
-  // not this editor's: they are shown, and a save leaves them as they are.
+  // Whether a stage manages the options, or an interface sets them, which
+  // makes them its to write and not this editor's: they are shown, and a save
+  // leaves them as they are.
   const stageManaged = managedByStages !== null && managedByStages.length > 0;
+  const optionsLeftAlone = stageManaged || interfaceOptions !== null;
   const replaceProperties = variableEditorReplaceProperties(
     typeChanged,
     parameterShape,
-    stageManaged,
+    optionsLeftAlone,
   );
   const submittedDraft =
     props.mode === 'create'
@@ -491,7 +504,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
           parameterShape,
           optionsShape,
         )
-      : withoutStageManagedOptions(
+      : withoutOptionsLeftAlone(
           draftOwnedByVariableEditor(
             draft,
             seededDraft.options,
@@ -500,7 +513,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
             parameterShape,
             optionsShape,
           ),
-          stageManaged,
+          optionsLeftAlone,
         );
   const hasOptions = optionsShape === 'choice';
   // Whether the two-answer fieldset is the right editor for what this
@@ -512,7 +525,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
   const booleanAnswers = readBooleanAnswers(draft.options);
   const heldBooleanAnswers = readHeldBooleanAnswers(draft.options);
   const optionsLocked =
-    lockedOptions !== null || draft.readOnly === true || stageManaged;
+    lockedOptions !== null || draft.readOnly === true || optionsLeftAlone;
   const interactionDisabled = readOnly || busy;
   const rowChoice: OptionsRowChoice | undefined =
     optionRowChoice !== undefined && hasOptions && !optionsLocked
@@ -977,7 +990,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
           {hasOptions &&
             (optionsLocked ? (
               <LockedOptionsSection
-                options={options}
+                options={interfaceOptions ?? options}
                 {...(stageManaged && {
                   caption: stageManagedOptionsNote(managedByStages, intl),
                 })}
@@ -1128,14 +1141,15 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
 }
 
 /**
- * An options list a stage manages is not this editor's to write, so a save of
- * the rest of the attribute leaves it exactly as the host holds it.
+ * An options list that a stage manages or an interface sets is not this
+ * editor's to write, so a save of the rest of the attribute leaves it exactly
+ * as the host holds it.
  */
-function withoutStageManagedOptions(
+function withoutOptionsLeftAlone(
   draft: CodebookVariableDraft,
-  stageManaged: boolean,
+  optionsLeftAlone: boolean,
 ): CodebookVariableDraft {
-  if (!stageManaged) return draft;
+  if (!optionsLeftAlone) return draft;
   const { options: _options, ...rest } = draft;
   return rest;
 }
@@ -1268,12 +1282,12 @@ function draftWithSeededResolution(
 function variableEditorReplaceProperties(
   includeTypeMetadata: boolean,
   parameterShape: ParameterShape | null,
-  stageManagedOptions: boolean,
+  optionsLeftAlone: boolean,
 ): readonly string[] {
   return [
     ...new Set([
       ...VARIABLE_EDITOR_PROPERTIES,
-      ...(stageManagedOptions ? [] : OPTIONS_OWNED_PROPERTIES),
+      ...(optionsLeftAlone ? [] : OPTIONS_OWNED_PROPERTIES),
       ...(includeTypeMetadata ? TYPE_OWNED_PROPERTIES : []),
       ...(parameterShape === null ? [] : PARAMETER_OWNED_PROPERTIES),
     ]),

@@ -30,7 +30,7 @@ import {
   registerNestedDraft,
 } from '~/components/DialogForm/nestedDraftRegistry';
 import { useAppSelector } from '~/ducks/hooks';
-import { getActiveProtocolId } from '~/ducks/modules/app';
+import { getActiveProtocolId, getProtocolOwnedHere } from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/store';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 import { useArchitectClient } from '~/protocolBuilder/useArchitectClient';
@@ -220,7 +220,13 @@ type Destination = Readonly<{
 const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
   const intl = useAppIntl();
   const store = useStore<RootState>();
-  const readOnly = useProtocolReadOnly();
+  // While a row with an editor in it is open when another tab takes the
+  // protocol, the page is not read-only, so that the editor keeps what was
+  // typed (`useProtocolAccessMode`). An editor in a dialog makes the rest of the
+  // page inert; this one does not, so the rest is made read-only here.
+  const protocolReadOnly = useProtocolReadOnly();
+  const ownedHere = useAppSelector(getProtocolOwnedHere);
+  const readOnly = protocolReadOnly || !ownedHere;
   const getSections = useMemo(() => makeGetCodebookSections(intl), [intl]);
   const sections = useSelector(getSections);
 

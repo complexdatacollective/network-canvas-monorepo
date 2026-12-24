@@ -20,6 +20,11 @@ import { useProtocolContext } from '../../state/protocolContext.ts';
 import { documentWithRebasedVariable } from '../editing.ts';
 import { useOpenedCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
 import { useStageManagedOptionsLock } from '../useStageManagedOptionsLock.ts';
+import {
+  buildInterfaceOwnedOptionMap,
+  lockedVariableOptions,
+  variableRoleKey,
+} from '../variableRoles.ts';
 import { useCodebookSectionWrite } from '../writes.ts';
 import VariableEditor from './VariableEditor.tsx';
 
@@ -57,7 +62,8 @@ export type CodebookVariableInlineEditorProps = Readonly<{
  *
  * The codebook's own attribute editor, written through the same codebook
  * write as everywhere else. It is opened outside any stage, so options that a
- * stage manages are shown and cannot be changed (`useStageManagedOptionsLock`).
+ * stage manages are shown and cannot be changed (`useStageManagedOptionsLock`),
+ * like those that an interface sets, which no stage editor changes either.
  * Mount it with a key for each opening.
  */
 export default function CodebookVariableInlineEditor({
@@ -75,7 +81,17 @@ export default function CodebookVariableInlineEditor({
   const writeSection = useCodebookSectionWrite();
   const managedByStages = useStageManagedOptionsLock();
   const document = useOpenedCodebookSectionDocument(subject);
-  const stored = variablesForSubject(protocolContext, subject)[variableId];
+  const variables = variablesForSubject(protocolContext, subject);
+  const stored = variables[variableId];
+  const interfaceOptionSet =
+    buildInterfaceOwnedOptionMap(protocolContext)[
+      variableRoleKey(subject, variableId)
+    ];
+  const interfaceOptions =
+    interfaceOptionSet === undefined
+      ? null
+      : (lockedVariableOptions(variables, variableId, interfaceOptionSet) ??
+        null);
   const [edited, setEdited] = useState(false);
   // What the draft starts from. Unsaved changes are kept over it whatever
   // becomes of the attribute; without any, the editor starts again from the
@@ -132,6 +148,7 @@ export default function CodebookVariableInlineEditor({
           initialDraft={{ ...seed.variable }}
           layouts={protocolContext.codebook.layouts}
           managedByStages={managedByStages(subject, variableId) ?? null}
+          interfaceOptions={interfaceOptions}
           readOnly={readOnly}
           {...(typeFixedNote === undefined
             ? {}

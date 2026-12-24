@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The questions, and where focus goes after them, are part of these tests.
@@ -193,6 +193,42 @@ describe('undo and redo on the Codebook page', () => {
 
     await waitFor(() => expect(queryNameField()).not.toBeInTheDocument());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('another tab that takes the protocol', () => {
+  it('leaves an open row what was typed, and nothing else to edit', async () => {
+    const page = renderPage();
+    const { user, store } = page;
+    await user.click(row('contactFreq'));
+    await user.type(nameField(), '_2');
+
+    // The mode in which the page is not read-only, because an editor is open.
+    act(() => void store.dispatch(setProtocolLockState('open-elsewhere')));
+
+    expect(nameField()).toHaveValue('contactFreq_2');
+    for (const name of [
+      'Create node type',
+      'Add layout',
+      'Edit type person',
+      'Delete type person',
+    ]) {
+      expect(button(name), name).toBeDisabled();
+    }
+    for (const add of screen.getAllByRole('button', {
+      name: 'Add attribute',
+    })) {
+      expect(add).toBeDisabled();
+    }
+
+    await user.click(button('Save changes'));
+    expect(await screen.findByText('Attribute not saved')).toBeInTheDocument();
+    expect(nameField()).toHaveValue('contactFreq_2');
+    expect(storedName(page)).toBe('contactFreq');
+
+    act(() => void store.dispatch(setProtocolLockState('owned')));
+    await user.click(button('Save changes'));
+    await waitFor(() => expect(storedName(page)).toBe('contactFreq_2'));
   });
 });
 

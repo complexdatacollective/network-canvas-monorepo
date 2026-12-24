@@ -460,6 +460,39 @@ describe('the search and the unused filter', () => {
 });
 
 describe('editing an attribute in its row', () => {
+  it('shows the options that an interface sets, and leaves them alone', async () => {
+    const { user, store } = renderCodebook();
+    const options = () =>
+      Object.values(getCodebook(store.getState())?.edge ?? {})
+        .flatMap(({ variables }) => Object.values(variables ?? {}))
+        .find(({ name }) => /^(relationshipKind|kinship)$/.test(name));
+    const before = options();
+    await user.click(
+      screen.getByRole('button', { name: 'Edit attribute relationshipKind' }),
+    );
+
+    // Shown as a table, with nothing to change or remove them with.
+    const row = screen
+      .getByRole('button', { name: 'Edit attribute relationshipKind' })
+      .closest('tr')?.nextElementSibling;
+    if (!(row instanceof HTMLElement)) throw new Error('No open row.');
+    expect(
+      within(row).getByRole('cell', { name: 'biological' }),
+    ).toBeInTheDocument();
+    expect(within(row).getAllByRole('textbox')).toEqual([
+      screen.getByRole('textbox', { name: 'Attribute name' }),
+      ...within(row).queryAllByRole('textbox', { name: /^Attribute type/ }),
+    ]);
+
+    const name = screen.getByRole('textbox', { name: 'Attribute name' });
+    await user.clear(name);
+    await user.type(name, 'kinship');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(options()?.name).toBe('kinship'));
+    expect(options()).toEqual({ ...before, name: 'kinship' });
+  });
+
   const rename = async (
     { user }: Pick<ReturnType<typeof renderCodebook>, 'user'>,
     name: string,
