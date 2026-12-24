@@ -88,11 +88,11 @@ const ProblemList = ({
         <li key={place.key} className="m-0 p-0">
           <Heading
             id={`${id}-${index}`}
-            level="h4"
+            level="h3"
             margin="none"
             dir="auto"
             lang={namesInEnglish ? 'en' : undefined}
-            className="text-match-parent"
+            className="text-match-parent text-lg"
           >
             {place.name}
           </Heading>
