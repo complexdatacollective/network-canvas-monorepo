@@ -456,9 +456,14 @@
       "id": "322c897b-0762-57f6-93f2-9d44699ca338",
       "type": "Information",
       "label": "Welcome",
+      "functions": {
+        "c51d1fd7-3dc3-43b9-822a-3fac15243c15": {
+          "function": "today"
+        }
+      },
       "content": {
-        "en": "# Welcome\n\nThis interview was started on {now}.",
-        "es": "# Bienvenida\n\nEsta entrevista se empezó el {now}."
+        "en": "# Welcome\n\nThis interview was started on {function_c51d1fd7_3dc3_43b9_822a_3fac15243c15}.",
+        "es": "# Bienvenida\n\nEsta entrevista se empezó el {function_c51d1fd7_3dc3_43b9_822a_3fac15243c15}."
       }
     },
     {

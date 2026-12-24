@@ -480,9 +480,14 @@
       "id": "92e1117d-5067-58f1-b956-e3cbe2c51f6e",
       "type": "Information",
       "label": "Welcome",
+      "functions": {
+        "57962b2f-eddf-470f-8364-db90b745e080": {
+          "function": "today"
+        }
+      },
       "content": {
-        "en-US": "# Welcome\n\n# Release smoke\n\nThis short interview exercises every data write path. Today is {now}.",
-        "es": "# Bienvenida\n\n# Prueba de humo\n\nEsta breve entrevista pone a prueba todas las vías de escritura de datos. Hoy es {now}."
+        "en-US": "# Welcome\n\n# Release smoke\n\nThis short interview exercises every data write path. Today is {function_57962b2f_eddf_470f_8364_db90b745e080}.",
+        "es": "# Bienvenida\n\n# Prueba de humo\n\nEsta breve entrevista pone a prueba todas las vías de escritura de datos. Hoy es {function_57962b2f_eddf_470f_8364_db90b745e080}."
       }
     },
     {
