@@ -72,14 +72,14 @@ type Plan = Readonly<{
   details?: Readonly<Record<string, unknown>>;
 }>;
 
-type WriteRequest = Readonly<{
+export type WriteRequest = Readonly<{
   lineageId: string;
   editor: Editor;
   /** Identifies the write, so that a repeat of it changes nothing. */
   requestId: string;
 }>;
 
-type NotWritten =
+export type NotWritten =
   | { status: 'leaseLost'; lease: LeaseState }
   | { status: 'noDraft' }
   /** Somebody else already used the id of this request. */
@@ -214,7 +214,7 @@ export async function undoState(
  * Runs `write` for the person who has the lease. A repeated request gets the
  * stored result, even when the lease has gone to somebody else since.
  */
-function writeOnce<Outcome>(
+export function writeOnce<Outcome>(
   { lineageId, editor, requestId }: WriteRequest,
   operation: DraftOperation,
   write: (tx: TransactionClient, draft: Draft) => Promise<Outcome>,
@@ -254,11 +254,11 @@ const withoutKeyValues = (document: SectionDoc): SectionDoc =>
     }),
   );
 
-const sectionToStore = (id: ProtocolSectionId, document: SectionDoc) =>
+export const sectionToStore = (id: ProtocolSectionId, document: SectionDoc) =>
   id === ASSETS_SECTION ? withoutKeyValues(document) : document;
 
 /** Stores the writes as one event, and gives the result that is stored with it. */
-async function store(
+export async function store(
   tx: TransactionClient,
   draft: Draft,
   { editor, requestId }: WriteRequest,
@@ -395,7 +395,10 @@ const isRefusal = <P extends Plan>(
 export async function applyToDraft<P extends Plan>(
   request: WriteRequest &
     Readonly<{
-      operation: Exclude<DraftOperation, 'undo' | 'redo' | 'publish'>;
+      operation: Exclude<
+        DraftOperation,
+        'undo' | 'redo' | 'publish' | 'open' | 'discard'
+      >;
       /** Refuses the write when the draft has another sequence. */
       expectedSequence?: bigint;
       plan: (draft: Draft) => P;

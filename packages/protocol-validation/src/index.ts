@@ -643,6 +643,10 @@ export type {
 } from './utils/codebookIdRewrite.ts';
 export { renameCodebookIds } from './schemas/9/migration-codebook-ids.ts';
 export {
+  optionValueChanges,
+  type OptionValueChange,
+} from './schemas/9/migration.ts';
+export {
   collectProtocolObjectIdsFromSchema,
   DUPLICATE_OBJECT_ID,
   enclosingProtocolObjects,
