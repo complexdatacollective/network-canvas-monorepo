@@ -24,6 +24,10 @@ Fresco deployment. A few things to know:
   `https://your-fresco-instance.com` below with your instance's address.
 - **Responses are JSON**, returned with `200 OK`. Timestamps are ISO 8601 (UTC), and every
   endpoint lives under the versioned path `/api/v1/`.
+- **A protocol can have several versions.** Fresco creates a new version each time that
+  changes to a protocol are published, and an interview always keeps the version with which
+  it was started. All the versions of a protocol have the same `protocolId`, and the
+  `protocolVersion` field contains the number of the version.
 
 ## Enabling the API
 
@@ -72,13 +76,14 @@ Returns a paginated list of interviews, most recently updated first.
 
 **Query parameters** (all optional, passed in the URL query string):
 
-| Parameter       | Type    | Default | Description                           |
-| --------------- | ------- | ------- | ------------------------------------- |
-| `page`          | integer | `1`     | Page number to return.                |
-| `perPage`       | integer | `10`    | Items per page (maximum `100`).       |
-| `protocolId`    | string  | none    | Only interviews for this protocol.    |
-| `participantId` | string  | none    | Only interviews for this participant. |
-| `status`        | string  | none    | `completed` or `in-progress`.         |
+| Parameter         | Type    | Default | Description                                                                 |
+| ----------------- | ------- | ------- | --------------------------------------------------------------------------- |
+| `page`            | integer | `1`     | Page number to return.                                                      |
+| `perPage`         | integer | `10`    | Items per page (maximum `100`).                                             |
+| `protocolId`      | string  | none    | Only interviews for this protocol, in all its versions.                     |
+| `protocolVersion` | integer | none    | Only interviews for this version number. Use it together with `protocolId`. |
+| `participantId`   | string  | none    | Only interviews for this participant.                                       |
+| `status`          | string  | none    | `completed` or `in-progress`.                                               |
 
 **Example request**
 
@@ -101,6 +106,7 @@ curl -H "Authorization: Bearer $FRESCO_API_TOKEN" \
       "finishStageId": "finish",
       "finishOutcome": "completed",
       "protocolId": "protocol123",
+      "protocolVersion": 2,
       "participantId": "participant456",
       "participant": {
         "id": "participant456",
@@ -118,19 +124,20 @@ curl -H "Authorization: Bearer $FRESCO_API_TOKEN" \
 
 Each object in `data` is an interview summary:
 
-| Field           | Description                                                                                                                                                           |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`            | Unique interview identifier.                                                                                                                                          |
-| `startTime`     | When the interview started.                                                                                                                                           |
-| `finishTime`    | When it was completed, or `null` while in progress.                                                                                                                   |
-| `lastUpdated`   | When the interview data last changed.                                                                                                                                 |
-| `currentStep`   | The stage the participant has reached.                                                                                                                                |
-| `finishStageId` | The id of the protocol's Finish Screen stage that ended the interview, or `null` for interviews that are not finished, or were finished before Fresco recorded it.    |
-| `finishOutcome` | How the interview ended: `completed`, `ineligible` or `terminated`. `null` for interviews that are not finished, or were finished before Fresco recorded the outcome. |
-| `protocolId`    | id of the protocol used.                                                                                                                                              |
-| `participantId` | id of the participant.                                                                                                                                                |
-| `participant`   | Participant summary: `id`, `identifier`, `label`.                                                                                                                     |
-| `protocol`      | Protocol summary: `id`, `name`.                                                                                                                                       |
+| Field             | Description                                                                                                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | Unique interview identifier.                                                                                                                                          |
+| `startTime`       | When the interview started.                                                                                                                                           |
+| `finishTime`      | When it was completed, or `null` while in progress.                                                                                                                   |
+| `lastUpdated`     | When the interview data last changed.                                                                                                                                 |
+| `currentStep`     | The stage the participant has reached.                                                                                                                                |
+| `finishStageId`   | The id of the protocol's Finish Screen stage that ended the interview, or `null` for interviews that are not finished, or were finished before Fresco recorded it.    |
+| `finishOutcome`   | How the interview ended: `completed`, `ineligible` or `terminated`. `null` for interviews that are not finished, or were finished before Fresco recorded the outcome. |
+| `protocolId`      | id of the protocol used. It is the same for all the versions of the protocol.                                                                                         |
+| `protocolVersion` | The number of the protocol version that the interview uses. The first version is `1`.                                                                                 |
+| `participantId`   | id of the participant.                                                                                                                                                |
+| `participant`     | Participant summary: `id`, `identifier`, `label`.                                                                                                                     |
+| `protocol`        | Protocol summary: `id`, `name`.                                                                                                                                       |
 
 The `meta` object describes the current page:
 
@@ -192,6 +199,7 @@ curl -H "Authorization: Bearer $FRESCO_API_TOKEN" \
     },
     "stageMetadata": null,
     "protocolId": "protocol123",
+    "protocolVersion": 2,
     "participantId": "participant456",
     "participant": {
       "id": "participant456",
@@ -201,7 +209,7 @@ curl -H "Authorization: Bearer $FRESCO_API_TOKEN" \
     "protocol": {
       "id": "protocol123",
       "name": "Social Support Study",
-      "schemaVersion": 8,
+      "schemaVersion": 9,
       "description": "A study of personal support networks.",
       "codebook": { "node": {}, "edge": {}, "ego": {} }
     }
@@ -213,23 +221,24 @@ curl -H "Authorization: Bearer $FRESCO_API_TOKEN" \
 
 The `data` object contains the full interview record:
 
-| Field           | Description                                                                                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`            | Unique interview identifier.                                                                                                                                       |
-| `startTime`     | When the interview started.                                                                                                                                        |
-| `finishTime`    | When it was completed, or `null` while in progress.                                                                                                                |
-| `exportTime`    | When the interview was last exported from the dashboard, or `null` if never.                                                                                       |
-| `lastUpdated`   | When the interview data last changed.                                                                                                                              |
-| `currentStep`   | The stage the participant has reached.                                                                                                                             |
-| `finishStageId` | The id of the protocol's Finish Screen stage that ended the interview, or `null` for interviews that are not finished, or were finished before Fresco recorded it. |
-| `finishOutcome` | How the interview ended: `completed`, `ineligible` or `terminated`. `null` in the same cases as `finishStageId`.                                                   |
-| `isSynthetic`   | `true` for generated test data, `false` for a real interview.                                                                                                      |
-| `network`       | The collected network data (nodes, edges, ego).                                                                                                                    |
-| `stageMetadata` | Internal metadata for certain stages, such as Dyad and Tie-Strength Census negative responses. Usually `null`.                                                     |
-| `protocolId`    | id of the protocol used.                                                                                                                                           |
-| `participantId` | id of the participant.                                                                                                                                             |
-| `participant`   | Participant summary: `id`, `identifier`, `label`.                                                                                                                  |
-| `protocol`      | Protocol detail: `id`, `name`, `schemaVersion`, `description`, `codebook`.                                                                                         |
+| Field             | Description                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`              | Unique interview identifier.                                                                                                                                       |
+| `startTime`       | When the interview started.                                                                                                                                        |
+| `finishTime`      | When it was completed, or `null` while in progress.                                                                                                                |
+| `exportTime`      | When the interview was last exported from the dashboard, or `null` if never.                                                                                       |
+| `lastUpdated`     | When the interview data last changed.                                                                                                                              |
+| `currentStep`     | The stage the participant has reached.                                                                                                                             |
+| `finishStageId`   | The id of the protocol's Finish Screen stage that ended the interview, or `null` for interviews that are not finished, or were finished before Fresco recorded it. |
+| `finishOutcome`   | How the interview ended: `completed`, `ineligible` or `terminated`. `null` in the same cases as `finishStageId`.                                                   |
+| `isSynthetic`     | `true` for generated test data, `false` for a real interview.                                                                                                      |
+| `network`         | The collected network data (nodes, edges, ego).                                                                                                                    |
+| `stageMetadata`   | Internal metadata for certain stages, such as Dyad and Tie-Strength Census negative responses. Usually `null`.                                                     |
+| `protocolId`      | id of the protocol used. It is the same for all the versions of the protocol.                                                                                      |
+| `protocolVersion` | The number of the protocol version that the interview uses. The first version is `1`.                                                                              |
+| `participantId`   | id of the participant.                                                                                                                                             |
+| `participant`     | Participant summary: `id`, `identifier`, `label`.                                                                                                                  |
+| `protocol`        | Protocol detail: `id`, `name`, `schemaVersion`, `description`, `codebook`.                                                                                         |
 
 ### List protocols
 
@@ -237,8 +246,9 @@ The `data` object contains the full interview record:
 GET /api/v1/protocols-meta
 ```
 
-Returns metadata for every protocol, most recently imported first, as a plain array. Use an
-`id` from here as the `protocolId` filter on the interviews endpoint.
+Returns metadata for every protocol, most recently imported first, as a plain array. Each
+protocol appears once, with a list of its versions. Use an `id` from here as the
+`protocolId` filter on the interviews endpoint.
 
 **Example request**
 
@@ -254,22 +264,30 @@ curl -H "Authorization: Bearer $FRESCO_API_TOKEN" \
   {
     "id": "protocol123",
     "name": "Social Support Study",
-    "importedAt": "2026-06-01T08:00:00.000Z",
-    "lastModified": "2026-06-09T15:30:00.000Z"
+    "importedAt": "2026-06-10T08:00:00.000Z",
+    "lastModified": "2026-06-09T15:30:00.000Z",
+    "protocolVersion": 2,
+    "versions": [
+      { "protocolVersion": 2, "publishedAt": "2026-06-10T08:00:00.000Z" },
+      { "protocolVersion": 1, "publishedAt": "2026-06-01T08:00:00.000Z" }
+    ]
   }
 ]
 ```
 
 **Response fields**
 
-Each object in the array describes one protocol:
+Each object in the array describes one protocol. The name and the dates are those of the
+version that is used for new interviews:
 
-| Field          | Description                                                                               |
-| -------------- | ----------------------------------------------------------------------------------------- |
-| `id`           | Unique protocol identifier. Use it as the `protocolId` filter on the interviews endpoint. |
-| `name`         | The protocol's name.                                                                      |
-| `importedAt`   | When the protocol was imported into the deployment.                                       |
-| `lastModified` | When the protocol file was last modified.                                                 |
+| Field             | Description                                                                                                                                                |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | Unique protocol identifier. Use it as the `protocolId` filter on the interviews endpoint.                                                                  |
+| `name`            | The protocol's name.                                                                                                                                       |
+| `importedAt`      | When the version was added to the deployment.                                                                                                              |
+| `lastModified`    | When the protocol was last modified.                                                                                                                       |
+| `protocolVersion` | The number of the version that is used for new interviews.                                                                                                 |
+| `versions`        | All the versions of the protocol, newest first. Each has a `protocolVersion` and a `publishedAt`, the time at which the version was published or imported. |
 
 ## Pagination
 
@@ -495,6 +513,7 @@ Errors use a standard HTTP status code with a JSON `{ "error": ... }` body.
 
 | Status                      | Meaning                                           |
 | --------------------------- | ------------------------------------------------- |
+| `400 Bad Request`           | `protocolVersion` is not a positive integer.      |
 | `401 Unauthorized`          | Missing, invalid, or deactivated token.           |
 | `403 Forbidden`             | The Interview Data API is turned off in Settings. |
 | `404 Not Found`             | Unknown interview id, or unsupported API version. |

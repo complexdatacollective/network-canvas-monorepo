@@ -8,6 +8,7 @@ import {
 import { createVersionedHandler } from '~/app/api/_helpers/versioning';
 import { prisma } from '~/lib/db';
 import { captureException, flushPostHog } from '~/lib/posthog-server';
+import { groupByLineage, versionNumberOf } from '~/lib/protocol/lineage';
 import { getAppSetting } from '~/queries/appSettings';
 
 const corsHeaders = createCorsHeaders('GET, OPTIONS');
@@ -40,15 +41,35 @@ async function v1(request: NextRequest) {
       );
     }
 
-    const protocols = await prisma.protocol.findMany({
+    const rows = await prisma.protocol.findMany({
       select: {
         id: true,
         name: true,
         importedAt: true,
         lastModified: true,
+        lineageId: true,
+        versionNumber: true,
+        liveSince: true,
+        publishedAt: true,
       },
-      orderBy: { importedAt: 'desc' },
     });
+
+    const protocols = groupByLineage(rows)
+      .toSorted(
+        (a, b) => b.live.importedAt.getTime() - a.live.importedAt.getTime(),
+      )
+      .map(({ lineageId, live, versions }) => ({
+        id: lineageId,
+        name: live.name,
+        importedAt: live.importedAt,
+        lastModified: live.lastModified,
+        protocolVersion: versionNumberOf(live),
+        versions: versions.map((version) => ({
+          protocolVersion: versionNumberOf(version),
+          // An imported protocol has been in use since its import.
+          publishedAt: version.publishedAt ?? version.importedAt,
+        })),
+      }));
 
     return NextResponse.json(protocols, { headers: corsHeaders });
   } catch (e) {
