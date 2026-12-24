@@ -13,6 +13,7 @@ import {
 import {
   createProtocolObjectId,
   type CurrentProtocol,
+  dynamicValueNameFor,
 } from '@codaco/protocol-validation';
 import type { NcNetwork } from '@codaco/shared-consts';
 import {
@@ -574,6 +575,81 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     expect(session?.currentStep).toBe(0);
     expect(session?.progress).toBe(20);
     expect(session?.resumeStageOverrideIndex).toBeUndefined();
+  });
+
+  it('resumes by the route of today’s date, not of the date of the finish', async () => {
+    const born = createProtocolObjectId();
+    const years = createProtocolObjectId();
+    const [first] = authoredStages;
+    if (first === undefined) throw new Error('No authored stage');
+    // The last authored stage is for participants who are 18 or older.
+    const stages: CurrentProtocol['stages'] = [
+      first,
+      {
+        id: createProtocolObjectId(),
+        type: 'Information',
+        label: 'Adults only',
+        content: { en: 'Adults only' },
+        functions: {
+          [years]: {
+            function: 'yearsSince',
+            date: {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'ego',
+                variableId: born,
+              }),
+            },
+          },
+        },
+        skipLogic: {
+          action: 'SKIP',
+          filter: {
+            rules: [
+              {
+                type: 'function',
+                id: createProtocolObjectId(),
+                options: { function: years, operator: 'LESS_THAN', value: 18 },
+              },
+            ],
+          },
+        },
+      },
+      ...authoredStages.slice(-1),
+    ];
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      // The participant turns 18 on the day after the finish.
+      vi.setSystemTime(new Date('2026-12-24T12:00:00'));
+      const created = await createSession({
+        protocolHash: 'h1',
+        protocolName: 'Study',
+        caseId: 'case-1',
+        initialNetwork: {
+          ...initialNetwork,
+          ego: {
+            ...initialNetwork.ego,
+            [entityAttributesProperty]: { [born]: '2008-12-25' },
+          },
+        },
+      });
+      const protocol = {
+        stages,
+        codebook: {
+          ego: { variables: { [born]: { name: 'born', type: 'datetime' } } },
+        },
+      } satisfies Pick<CurrentProtocol, 'stages' | 'codebook'>;
+      await markSessionFinished(created.id, finish);
+      await markSessionUnfinished(created.id, protocol);
+      expect((await getSession(created.id))?.currentStep).toBe(0);
+
+      await markSessionFinished(created.id, finish);
+      vi.setSystemTime(new Date('2026-12-26T12:00:00'));
+      await markSessionUnfinished(created.id, protocol);
+      expect((await getSession(created.id))?.currentStep).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('resumes at the route-controlling stage when no authored stage is active', async () => {
