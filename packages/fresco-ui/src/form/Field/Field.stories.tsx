@@ -33,8 +33,9 @@ type ComponentKey = keyof typeof componentMap;
  * Both Field and UnconnectedField accept an `inline` prop that places the
  * label and control on the same horizontal row. With `inline`,
  * `inlineControlWidth` says how the row is divided: the control as wide as it
- * is drawn (`'content'`, for a switch), or half each (`'half'`, for a control
- * that fills the width it is given, such as a text box).
+ * is drawn (`'content'`, for a switch), half each (`'half'`, for a control
+ * that fills the width it is given, such as a text box), or the label as wide
+ * as its words and the control in the rest (`'fill'`, for a row of settings).
  *
  * In addition to the props listed below, Field and UnconnectedField accept
  * any prop that is valid for the `component` passed to them. These are
@@ -101,11 +102,11 @@ const meta: Meta = {
     },
     inlineControlWidth: {
       control: 'inline-radio',
-      options: ['content', 'half'],
+      options: ['content', 'half', 'fill'],
       description:
-        'With `inline`, how the row is divided: the control as wide as it is drawn, or half each',
+        'With `inline`, how the row is divided: the control as wide as it is drawn, half each, or the label as wide as its words and the control in the rest',
       table: {
-        type: { summary: "'content' | 'half'" },
+        type: { summary: "'content' | 'half' | 'fill'" },
         defaultValue: { summary: "'content'" },
         category: 'Field Props',
       },
@@ -208,7 +209,9 @@ export const Default: Story = {
     const component = (args.component ?? 'InputField') as ComponentKey;
     const inline = args.inline as boolean;
     const inlineControlWidth =
-      args.inlineControlWidth === 'half' ? 'half' : 'content';
+      args.inlineControlWidth === 'half' || args.inlineControlWidth === 'fill'
+        ? args.inlineControlWidth
+        : 'content';
     const label = (args.label ?? 'Username') as string;
     const labelHidden = args.labelHidden as boolean;
     const hint = (args.hint ?? '') as string;
@@ -347,6 +350,65 @@ export const HalvesInASidePanel: Story = {
     await expect(isBeside('usual-text')).toBe(true);
     await expect(isBeside('large-text')).toBe(true);
     await expect(isBeside('narrow')).toBe(false);
+  },
+};
+
+/**
+ * With `inlineControlWidth="fill"`, the label is as wide as its words, on one
+ * line and centred on the control, and the control takes the rest of the row.
+ * In a narrow place the label is above the control.
+ */
+export const ControlFillsTheRow: Story = {
+  render: () => (
+    <div className="flex flex-col gap-8">
+      {[
+        { name: 'wide', width: 480 },
+        { name: 'narrow', width: 240 },
+      ].map(({ name, width }) => (
+        <div key={name} data-testid={name} style={{ width }}>
+          <UnconnectedField
+            name={name}
+            label="Cases depend on"
+            inline
+            inlineControlWidth="fill"
+            component={InputField}
+            value=""
+            onChange={action('changed')}
+          />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const boxesOf = (name: string) => {
+      const field = canvas.getByTestId(name);
+      const label = field.querySelector('label');
+      // The text box's own frame.
+      const control = within(field).getByRole('textbox').parentElement;
+      if (label === null || control === null) {
+        throw new Error('Expected the field to have a label and a control');
+      }
+      return {
+        field: field.getBoundingClientRect(),
+        label: label.getBoundingClientRect(),
+        control: control.getBoundingClientRect(),
+      };
+    };
+    const wide = boxesOf('wide');
+    const middle = (box: DOMRect) => box.top + box.height / 2;
+    await expect(
+      Math.abs(middle(wide.label) - middle(wide.control)),
+    ).toBeLessThanOrEqual(2);
+    // The control has most of the row, to its end.
+    await expect(wide.control.width).toBeGreaterThan(wide.field.width / 2);
+    await expect(wide.control.right).toBeCloseTo(wide.field.right, 0);
+
+    const narrow = boxesOf('narrow');
+    await expect(narrow.control.top).toBeGreaterThanOrEqual(
+      narrow.label.bottom,
+    );
+    await expect(narrow.control.width).toBeCloseTo(narrow.field.width, 0);
   },
 };
 
