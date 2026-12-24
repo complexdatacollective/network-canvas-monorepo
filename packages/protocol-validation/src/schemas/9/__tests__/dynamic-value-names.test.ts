@@ -30,12 +30,12 @@ const asName = (id: string) => id.replaceAll('-', '_');
 
 describe('the names text uses for values', () => {
   const every: ParsedDynamicValuePath[] = [
-    { kind: 'intrinsic', name: 'now' },
     { kind: 'intrinsic', name: 'protocolName' },
     { kind: 'intrinsic', name: 'interviewLanguage' },
     { kind: 'intrinsic', name: 'interviewId' },
     { kind: 'condition', conditionId: CONDITION },
     { kind: 'function', id: FUNCTION },
+    { kind: 'interviewDynamicAttribute', id: DYNAMIC_ATTRIBUTE },
     ...DYNAMIC_VALUE_ROLES.flatMap((role): ParsedDynamicValuePath[] => [
       ...(isLabelledDynamicValueRole(role)
         ? [{ kind: 'label' as const, role }]
@@ -78,6 +78,12 @@ describe('the names text uses for values', () => {
       }),
     ).toBe(`dyadSource_dynamic_${asName(DYNAMIC_ATTRIBUTE)}`);
     expect(
+      dynamicValueNameFor({
+        kind: 'interviewDynamicAttribute',
+        id: DYNAMIC_ATTRIBUTE,
+      }),
+    ).toBe(`interview_dynamic_${asName(DYNAMIC_ATTRIBUTE)}`);
+    expect(
       dynamicValueNameFor({ kind: 'intrinsic', name: 'interviewLanguage' }),
     ).toBe('interviewLanguage');
     // Every name is usable in a message.
@@ -89,12 +95,19 @@ describe('the names text uses for values', () => {
 
   // One camelCase word names a contextual value: which ones a text may use
   // is its binding's to say (see `contextual-values.ts`).
-  it.each(['someone', 'ego', 'count', 'isYou', 'condition', 'label'])(
-    'reads %s as the name of a contextual value',
-    (name) => {
-      expect(parseDynamicValueName(name)).toEqual({ kind: 'contextual', name });
-    },
-  );
+  it.each([
+    'someone',
+    'ego',
+    'count',
+    'isYou',
+    'condition',
+    'label',
+    'interview',
+    // Today's date is a function, not a value of the interview.
+    'now',
+  ])('reads %s as the name of a contextual value', (name) => {
+    expect(parseDynamicValueName(name)).toEqual({ kind: 'contextual', name });
+  });
 
   it.each([
     'Count',
@@ -132,6 +145,13 @@ describe('the names text uses for values', () => {
     `function_${VARIABLE}`,
     'ego_function',
     'interview_id',
+    // The interview has no attributes, and no label.
+    'interview_label',
+    `interview_${asName(VARIABLE)}`,
+    'interview_dynamic_',
+    'interview_dynamic_size',
+    `interview_dynamic_${DYNAMIC_ATTRIBUTE}`,
+    `interview_dynamic_${asName(DYNAMIC_ATTRIBUTE)}_x`,
     'protocol_name',
   ])('reads %s as naming nothing', (name) => {
     expect(parseDynamicValueName(name)).toBeUndefined();
@@ -208,7 +228,7 @@ describe('dynamicValueReferencesIn', () => {
     const name = `ego_${VARIABLE.replaceAll('-', '_')}`;
     expect(
       dynamicValueReferencesIn(
-        `{${name}, select, missing {} a1 {x} other {{now}}} {${name}, select, b2 {y} a1 {z} other {}}`,
+        `{${name}, select, missing {} a1 {x} other {{interviewId}}} {${name}, select, b2 {y} a1 {z} other {}}`,
       ),
     ).toEqual([
       {
@@ -216,7 +236,11 @@ describe('dynamicValueReferencesIn', () => {
         parsed: { kind: 'attribute', role: 'ego', variableId: VARIABLE },
         caseKeys: ['a1', 'b2'],
       },
-      { name: 'now', parsed: { kind: 'intrinsic', name: 'now' }, caseKeys: [] },
+      {
+        name: 'interviewId',
+        parsed: { kind: 'intrinsic', name: 'interviewId' },
+        caseKeys: [],
+      },
     ]);
   });
 

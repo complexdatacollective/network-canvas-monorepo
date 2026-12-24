@@ -8,20 +8,15 @@ import type { VariableType } from './variables/types.ts';
 // (`localization/contentDocument.ts`).
 
 /**
- * Values the interview itself knows, rather than an attribute of someone in
- * it:
- * - `now`, today's date, for text that anchors a question in time ("since
- *   {now}"). The editor presents it as the function Today's date, but no
- *   definition is stored for it;
- * - the interview attributes, facts about the interview that are fixed while
- *   it runs: `protocolName`, the protocol's name; `interviewLanguage`, the
- *   language of the interview, as a locale tag that the interview shows as
- *   the language's name; and `interviewId`, the interview's ID.
+ * The interview attributes: facts about the interview, rather than about
+ * someone in it, that are fixed while it runs. `protocolName` is the
+ * protocol's name; `interviewLanguage` is the language of the interview, as a
+ * locale tag that is shown as the language's name; and `interviewId` is the
+ * interview's ID.
  *
  * `optional` marks a value a host may not supply, which then shows nothing.
  */
 export const INTRINSIC_DYNAMIC_VALUES = {
-  now: { type: 'datetime', optional: false },
   protocolName: { type: 'text', optional: true },
   interviewLanguage: { type: 'text', optional: true },
   interviewId: { type: 'text', optional: true },
@@ -40,8 +35,8 @@ const CONTEXTUAL_NAME = /^[a-z][A-Za-z0-9]*$/;
  * Whether `name` can name a contextual value (see `contextual-values.ts`):
  * one camelCase word that is not the name of an interview attribute. Every
  * other kind of name contains an underscore (`ego_<id>`, `node_label`,
- * `condition_<id>`, `function_<id>`, `<role>_dynamic_<id>`), so no other
- * name is one.
+ * `condition_<id>`, `function_<id>`, `<role>_dynamic_<id>`,
+ * `interview_dynamic_<id>`), so no other name is one.
  */
 export const isContextualName = (name: string): boolean =>
   CONTEXTUAL_NAME.test(name) && !isIntrinsic(name);
@@ -120,8 +115,12 @@ export const BOOLEAN_CASES: readonly string[] = [TRUE_CASE, FALSE_CASE];
 const LABEL_WORD = 'label';
 const CONDITION_WORD = 'condition';
 // The word that, after a role, opens the name of a dynamic attribute of that
-// entity's type (`node_dynamic_<id>`).
+// entity's type (`node_dynamic_<id>`), and after `interview`, of one of the
+// interview's own (`interview_dynamic_<id>`).
 const DYNAMIC_ATTRIBUTE_WORD = 'dynamic';
+// The word that opens the name of a dynamic attribute of the interview. It is
+// not a role: a role is an entity on screen.
+const INTERVIEW_WORD = 'interview';
 // The word that opens the name of a use of a function (`function_<id>`).
 const FUNCTION_WORD = 'function';
 
@@ -140,7 +139,7 @@ const idAsName = (id: string): string => id.replaceAll('-', '_');
  * The id a name's part stands for: the UUID it spells with underscores for
  * hyphens, or undefined when it spells none. Schema 9 keys every attribute,
  * option and condition by a UUID, so a part that is anything else names
- * nothing (`ego_first_name`, `ego_now`, `ego_toString`).
+ * nothing (`ego_first_name`, `ego_toString`).
  */
 const idFromName = (part: string): string | undefined =>
   UUID_AS_NAME.test(part) ? part.replaceAll('_', '-') : undefined;
@@ -161,7 +160,7 @@ export const optionIdFromCaseKey = (key: string): string | undefined =>
 
 /**
  * What one name in a message stands for:
- * - `intrinsic`, a value the interview knows (`now`);
+ * - `intrinsic`, an interview attribute (`protocolName`);
  * - `contextual`, a value that Network Canvas supplies where a piece of
  *   built-in wording is shown, named by the argument name that its catalogs
  *   use (`count`, `isYou`; see `contextual-values.ts`). Whether text at a
@@ -172,9 +171,10 @@ export const optionIdFromCaseKey = (key: string): string | undefined =>
  * - `function`, the result of one of the uses of a function declared beside
  *   the text (`function_<id>`, see `functions.ts`);
  * - `dynamicAttribute`, a dynamic attribute of the entity type of someone on
- *   screen, which shows a wording that its logic chooses
- *   (`<role>_dynamic_<id>`, see `dynamic-attributes.ts`). An edge's two ends
- *   are nodes of any type, so text names only their label;
+ *   screen (`<role>_dynamic_<id>`, see `dynamic-attributes.ts`). An edge's
+ *   two ends are nodes of any type, so text names only their label;
+ * - `interviewDynamicAttribute`, a dynamic attribute of the interview
+ *   (`interview_dynamic_<id>`);
  * - `attribute`, an attribute of someone on screen (`ego_<variable id>`).
  */
 export type ParsedDynamicValuePath =
@@ -188,6 +188,7 @@ export type ParsedDynamicValuePath =
       id: string;
       role: AttributeDynamicValueRole;
     }>
+  | Readonly<{ kind: 'interviewDynamicAttribute'; id: string }>
   | Readonly<{
       kind: 'attribute';
       role: AttributeDynamicValueRole;
@@ -208,6 +209,8 @@ const nameOf = (value: ParsedDynamicValuePath): string => {
       return `${FUNCTION_WORD}_${idAsName(value.id)}`;
     case 'dynamicAttribute':
       return `${value.role}_${DYNAMIC_ATTRIBUTE_WORD}_${idAsName(value.id)}`;
+    case 'interviewDynamicAttribute':
+      return `${INTERVIEW_WORD}_${DYNAMIC_ATTRIBUTE_WORD}_${idAsName(value.id)}`;
     case 'attribute':
     default:
       return `${value.role}_${idAsName(value.variableId)}`;
@@ -236,15 +239,16 @@ const asDynamicValueName = (name: string) => name as DynamicValueName;
  * prefixed by whose it is: the two nodes of a pair are often of one type, so
  * one attribute can be shown for each.
  * - an attribute: `<role>_<variable id>`, as `ego_3377af3f_3c79_…`;
- * - a node's Label, the dynamic attribute that every node type has:
- *   `<role>_label`, as `dyadSource_label`;
- * - any other dynamic attribute of an entity's type:
+ * - a node's Label: `<role>_label`, as `dyadSource_label`;
+ * - a dynamic attribute of an entity's type:
  *   `<role>_dynamic_<dynamic attribute id>`, as `node_dynamic_9f1c…`, for
  *   every role but an edge's two ends;
+ * - a dynamic attribute of the interview:
+ *   `interview_dynamic_<dynamic attribute id>`;
  * - a condition: `condition_<condition id>`;
  * - a use of a function: `function_<function id>`;
- * - today's date and the interview attributes: `now`, `protocolName`,
- *   `interviewLanguage`, `interviewId`;
+ * - the interview attributes: `protocolName`, `interviewLanguage`,
+ *   `interviewId`;
  * - a contextual value: its argument name, as `count`.
  */
 export const dynamicValueNameFor = (
@@ -275,11 +279,18 @@ export const parseDynamicValueName = (
     const id = idFromName(rest);
     return id === undefined ? undefined : { kind: 'function', id };
   }
+  const dynamicAttributeId = rest.startsWith(`${DYNAMIC_ATTRIBUTE_WORD}_`)
+    ? idFromName(rest.slice(DYNAMIC_ATTRIBUTE_WORD.length + 1))
+    : undefined;
+  if (head === INTERVIEW_WORD) {
+    return dynamicAttributeId === undefined
+      ? undefined
+      : { kind: 'interviewDynamicAttribute', id: dynamicAttributeId };
+  }
   if (!isDynamicValueRole(head)) return undefined;
-  if (rest.startsWith(`${DYNAMIC_ATTRIBUTE_WORD}_`)) {
-    const id = idFromName(rest.slice(DYNAMIC_ATTRIBUTE_WORD.length + 1));
-    return id !== undefined && isAttributeDynamicValueRole(head)
-      ? { kind: 'dynamicAttribute', id, role: head }
+  if (dynamicAttributeId !== undefined) {
+    return isAttributeDynamicValueRole(head)
+      ? { kind: 'dynamicAttribute', id: dynamicAttributeId, role: head }
       : undefined;
   }
   if (rest === LABEL_WORD) {
@@ -298,8 +309,8 @@ const DYNAMIC_VALUE_NAME_REFERENCE = 'dynamicValueName' as const;
 /**
  * The name of a value that text can show (`<role>_<variable id>`,
  * `function_<id>` and the rest), stored outside any text: what a
- * function's parameter reads. Marked, so that the
- * walkers that find the attributes that a protocol uses find it (see
+ * function's parameter reads, or the value of a dynamic attribute. Marked, so
+ * that the walkers that find the attributes that a protocol uses find it (see
  * `schemaReferenceWalk.ts`).
  */
 export const dynamicValueNameReference = () =>

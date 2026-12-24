@@ -2,11 +2,16 @@ import { z } from 'zod';
 
 import {
   CodebookNameSchema,
-  type ExportColumnVariable,
   findLayoutExportColumnConflicts,
   normalizeForComparison,
 } from '@codaco/shared-consts';
 
+import {
+  type ExportedAttribute,
+  exportedAttributes,
+  type ExportedAttributesCodebook,
+  type ExportedAttributesScope,
+} from '../../../utils/exportedAttributes.ts';
 import {
   findDuplicateName,
   getAllEntityNames,
@@ -21,64 +26,80 @@ import {
   EdgeDefinitionSchema,
   type EgoDefinition,
   EgoDefinitionSchema,
+  type InterviewDefinition,
+  InterviewDefinitionSchema,
   type NodeDefinition,
   NodeDefinitionSchema,
 } from './definitions.ts';
 
-/** The name that every node type's Label has, which no other may take. */
+/**
+ * The name that a node's Label has in text (`<role>_label`) and in GraphML,
+ * which no dynamic attribute of a node type may take.
+ */
 const LABEL_NAME = 'label';
 
-type NamedEntityDefinition = Readonly<{
-  variables?: Readonly<Record<string, Readonly<{ name: string }>>>;
-  dynamicAttributes?: Readonly<Record<string, Readonly<{ name: string }>>>;
-}>;
+/** Each owner of attributes, as a problem with a name refers to it. */
+const OWNER_NAMES: Readonly<Record<ExportedAttribute['owner'], string>> = {
+  node: 'this node type',
+  edge: 'this edge type',
+  ego: 'the participant',
+  interview: 'the interview',
+};
+
+/** Where the dynamic attributes of an owner in `scope` are in the codebook. */
+const dynamicAttributesPath = (
+  scope: ExportedAttributesScope,
+  owner: ExportedAttribute['owner'],
+): (string | number)[] => [
+  ...(scope.entity === 'ego' ? [owner] : [scope.entity, scope.type]),
+  'dynamicAttributes',
+];
 
 /**
  * Refuses a dynamic attribute whose name another attribute or dynamic
- * attribute of the same entity type has, or, on a node type, the name of its
- * Label. Names are compared as a researcher reads them (NFC, ignoring case):
- * text shows a dynamic attribute by its name, beside the type's attributes.
- * Attributes are named uniquely among themselves by their own check.
+ * attribute that is exported with it has (`exportedAttributes`: those of its
+ * entity type, or of the participant and the interview together), or, on a
+ * node type, the name of its Label. Names are compared as a researcher reads
+ * them (NFC, ignoring case). Two ordinary attributes are compared exactly, by
+ * their own check: protocols that contain both `gender` and `GENDER` exist,
+ * and could not be migrated if this check refused them.
  */
 const checkDynamicAttributeNames = (
-  definition: NamedEntityDefinition,
-  entity: 'node' | 'edge' | 'ego',
-  path: readonly (string | number)[],
+  codebook: ExportedAttributesCodebook,
+  scope: ExportedAttributesScope,
   ctx: z.RefinementCtx,
 ) => {
-  const owner =
-    entity === 'node'
-      ? 'this node type'
-      : entity === 'edge'
-        ? 'this edge type'
-        : 'the participant';
-  const variableNames = new Set(
-    Object.values(definition.variables ?? {}).map((variable) =>
-      normalizeForComparison(variable.name),
-    ),
-  );
-  const seen = new Set<string>();
-  for (const [id, dynamicAttribute] of Object.entries(
-    definition.dynamicAttributes ?? {},
-  )) {
-    const { name } = dynamicAttribute;
+  const seen = new Map<string, ExportedAttribute>();
+  for (const attribute of exportedAttributes(codebook, scope)) {
+    const { id, name, owner, dynamic } = attribute;
     const key = normalizeForComparison(name);
-    const message =
-      entity === 'node' && key === normalizeForComparison(LABEL_NAME)
-        ? `A dynamic attribute cannot be called "${name}": every node type already has a dynamic attribute called ${LABEL_NAME}.`
-        : variableNames.has(key)
-          ? `"${name}" is already the name of an attribute of ${owner}. Give the dynamic attribute a name that no attribute or other dynamic attribute of ${owner} has.`
-          : seen.has(key)
-            ? `"${name}" is already the name of another dynamic attribute of ${owner}. Give the dynamic attribute a name that no attribute or other dynamic attribute of ${owner} has.`
-            : undefined;
-    seen.add(key);
-    if (message !== undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message,
-        path: [...path, 'dynamicAttributes', id, 'name'],
-      });
-    }
+    const other = seen.get(key);
+    if (other === undefined) seen.set(key, attribute);
+    if (!dynamic) continue;
+    const reserved =
+      scope.entity === 'node' && key === normalizeForComparison(LABEL_NAME);
+    if (!reserved && other === undefined) continue;
+    const owners =
+      other === undefined || other.owner === owner
+        ? OWNER_NAMES[owner]
+        : `${OWNER_NAMES[other.owner]} or ${OWNER_NAMES[owner]}`;
+    const named =
+      other === undefined
+        ? ''
+        : `${
+            !other.dynamic
+              ? 'an attribute'
+              : other.owner === owner
+                ? 'another dynamic attribute'
+                : 'a dynamic attribute'
+          } of ${OWNER_NAMES[other.owner]}`;
+    ctx.addIssue({
+      code: 'custom',
+      message: reserved
+        ? `The name "${name}" is used for the label of the node type. Choose another name.`
+        : `"${name}" is already the name of ${named}. Give the dynamic attribute a name that no attribute or other dynamic attribute of ${owners} has.`,
+      path: [...dynamicAttributesPath(scope, owner), id, 'name'],
+    });
   }
 };
 
@@ -105,6 +126,8 @@ export const CodebookSchema = z
       'edge type',
     ).optional(),
     ego: EgoDefinitionSchema.optional(),
+    // Stored only when it has content.
+    interview: InterviewDefinitionSchema.optional(),
     // A layout id is a variable id: positions are stored on each node under it.
     layouts: codebookRecord(
       VariableIdSchema,
@@ -129,7 +152,9 @@ export const CodebookSchema = z
     // map, so a key reused under a different entity type silently overwrites the
     // other entity's definition and resolves to the wrong type at runtime.
     // Layout ids join them, since positions are stored on nodes beside
-    // their variables, under the layout's id.
+    // their variables, under the layout's id; and so do the ids of dynamic
+    // attributes, which rules name in the same way as an attribute's, and
+    // whose values an export writes beside the attributes.
     const layoutKeys = new Set(Object.keys(codebook.layouts ?? {}));
     const seenRecordKeys = new Set<string>();
     const collectKeys = (variables?: Record<string, unknown>) => {
@@ -162,14 +187,28 @@ export const CodebookSchema = z
     );
     collectKeys(codebook.ego?.variables);
 
-    for (const [type, definition] of Object.entries(codebook.node ?? {})) {
-      checkDynamicAttributeNames(definition, 'node', ['node', type], ctx);
-    }
-    for (const [type, definition] of Object.entries(codebook.edge ?? {})) {
-      checkDynamicAttributeNames(definition, 'edge', ['edge', type], ctx);
-    }
-    if (codebook.ego !== undefined) {
-      checkDynamicAttributeNames(codebook.ego, 'ego', ['ego'], ctx);
+    const scopes: ExportedAttributesScope[] = [
+      ...(['node', 'edge'] as const).flatMap((entity) =>
+        Object.keys(codebook[entity] ?? {}).map((type) => ({ entity, type })),
+      ),
+      { entity: 'ego' },
+    ];
+    for (const scope of scopes) {
+      for (const { id, name, owner, dynamic } of exportedAttributes(
+        codebook,
+        scope,
+      )) {
+        if (!dynamic) continue;
+        if (layoutKeys.has(id) || seenRecordKeys.has(id)) {
+          ctx.addIssue({
+            code: 'custom' as const,
+            message: `The id of the dynamic attribute "${name}" is also the id of ${layoutKeys.has(id) ? 'a layout' : 'another attribute or dynamic attribute'}. Every id in the codebook must be unique.`,
+            path: [...dynamicAttributesPath(scope, owner), id],
+          });
+        }
+        seenRecordKeys.add(id);
+      }
+      checkDynamicAttributeNames(codebook, scope, ctx);
     }
 
     findLayoutNameProblems(codebook, ctx);
@@ -225,27 +264,33 @@ export const CodebookSchema = z
 
 export type Codebook = z.infer<typeof CodebookSchema>;
 
-type CodebookLayoutView = {
-  node?: Record<
-    string,
-    { name: string; variables?: Record<string, ExportColumnVariable> }
-  >;
-  layouts?: Record<string, LayoutDefinition>;
-};
+/** An attribute of a node type, as a problem with a layout refers to it. */
+const attributeKind = (attribute: ExportedAttribute | undefined): string =>
+  attribute?.dynamic === true ? 'dynamic attribute' : 'attribute';
 
 /**
  * A layout's name is unique among layouts and is never the name of a node
- * type's variable, and none of the columns an export writes for it (see
- * `findLayoutExportColumnConflicts`) is a column a node variable or another
- * layout writes: a layout's positions are exported as columns of every node
- * type that has it.
+ * type's attribute or dynamic attribute, and none of the columns an export
+ * writes for it (see `findLayoutExportColumnConflicts`) is a column that one
+ * of those or another layout writes: a layout's positions are exported as
+ * columns of every node type that has it.
  */
 const findLayoutNameProblems = (
-  codebook: CodebookLayoutView,
+  codebook: Pick<z.infer<typeof CodebookSchema>, 'node' | 'layouts'>,
   ctx: z.RefinementCtx,
 ) => {
   const layouts = codebook.layouts ?? {};
   const nodeTypes = codebook.node ?? {};
+  const attributesByType = Object.fromEntries(
+    Object.keys(nodeTypes).map((type) => [
+      type,
+      Object.fromEntries(
+        exportedAttributes(codebook, { entity: 'node', type }).map(
+          (attribute) => [attribute.id, attribute],
+        ),
+      ),
+    ]),
+  );
   const seenNames = new Set<string>();
   for (const [layoutId, { name }] of Object.entries(layouts)) {
     const path = ['layouts', layoutId, 'name'];
@@ -258,30 +303,30 @@ const findLayoutNameProblems = (
       });
     }
     seenNames.add(comparable);
-    for (const definition of Object.values(nodeTypes)) {
-      const variable = Object.values(definition.variables ?? {}).find(
+    for (const [type, definition] of Object.entries(nodeTypes)) {
+      const attribute = Object.values(attributesByType[type] ?? {}).find(
         (candidate) => normalizeForComparison(candidate.name) === comparable,
       );
-      if (variable !== undefined) {
+      if (attribute !== undefined) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Layout "${name}" has the name of the attribute "${variable.name}" of node type "${definition.name}"`,
+          message: `Layout "${name}" has the name of the ${attributeKind(attribute)} "${attribute.name}" of node type "${definition.name}"`,
           path,
         });
       }
     }
   }
-  const nodeVariablesByType = Object.fromEntries(
-    Object.entries(nodeTypes).map(([type, definition]) => [
-      type,
-      definition.variables ?? {},
-    ]),
-  );
   for (const { layoutId, conflict } of findLayoutExportColumnConflicts(
     layouts,
-    nodeVariablesByType,
+    attributesByType,
   )) {
     const layoutName = layouts[layoutId]?.name ?? layoutId;
+    const columnOf = (nodeType: string, attributeName: string) => {
+      const attribute = Object.values(attributesByType[nodeType] ?? {}).find(
+        ({ name }) => name === attributeName,
+      );
+      return `the ${attributeKind(attribute)} "${attributeName}" of node type "${nodeTypes[nodeType]?.name ?? nodeType}"`;
+    };
     const clashesWith =
       conflict.kind === 'reserved'
         ? `the export's own column "${conflict.reservedColumn}"`
@@ -289,7 +334,7 @@ const findLayoutNameProblems = (
           ? `its own column "${conflict.otherColumn}"`
           : conflict.sibling.nodeType === undefined
             ? `the layout "${conflict.sibling.name}"`
-            : `the attribute "${conflict.sibling.name}" of node type "${nodeTypes[conflict.sibling.nodeType]?.name ?? conflict.sibling.nodeType}"`;
+            : columnOf(conflict.sibling.nodeType, conflict.sibling.name);
     ctx.addIssue({
       code: 'custom' as const,
       message: `Layout "${layoutName}" would be exported to a column called "${conflict.column}", which ${clashesWith} is also exported to`,
@@ -302,9 +347,9 @@ const findLayoutNameProblems = (
  * A structural view of {@link Codebook} that relaxes each entity definition's
  * strict requirements (a node's `name`/`color`/`shape`, an edge's `name`).
  *
- * Consumers that assemble or receive a codebook before it is schema-validated —
- * e.g. synthetic network generation, which only ever reads each entity's
- * `variables` — need to accept these partially-populated codebooks. Deriving the
+ * Consumers that assemble or receive a codebook before it is schema-validated,
+ * such as synthetic network generation and the walk of what the codebook's
+ * definitions read, need to accept these partially-populated codebooks. Deriving the
  * per-entity shapes from the canonical definitions with `Partial` (rather than
  * re-describing them structurally) keeps the `variables` typing in lock-step
  * with the schema.
@@ -313,4 +358,6 @@ export type StructuralCodebook = {
   node?: Record<string, Partial<NodeDefinition>>;
   edge?: Record<string, Partial<EdgeDefinition>>;
   ego?: Partial<EgoDefinition>;
+  interview?: InterviewDefinition;
+  layouts?: Record<string, LayoutDefinition>;
 };

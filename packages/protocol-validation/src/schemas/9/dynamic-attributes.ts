@@ -1,124 +1,219 @@
 import { z } from 'zod';
 
-import { CodebookNameSchema } from '@codaco/shared-consts';
+import { CodebookNameSchema, isRecord } from '@codaco/shared-consts';
 
 import { dynamicValueNamesIn } from '../../localization/dynamicValueMessages.ts';
-import { parseDynamicValueName } from './dynamic-value-names.ts';
-import { functionInputs, FunctionUseSchema } from './functions.ts';
-import {
-  heldTranslations,
-  localizedString,
-  type LocalizedString,
-  nonBlankText,
-} from './localized-string.ts';
+import { codebookTextOf } from './codebook/label.ts';
+import { dynamicValueNameReference } from './dynamic-value-names.ts';
 import {
   createProtocolObjectId,
   type ProtocolObjectId,
 } from './protocol-object-id.ts';
+import { isIsoDate } from './variables/date-resolution.ts';
+import {
+  categoricalOptionsSchema,
+  type VariableOptions,
+} from './variables/variable.ts';
 
 /**
- * A dynamic attribute: a value of an entity type that text shows, which is
- * recalculated as what it reads changes. It belongs to a codebook entity type
- * (a node type, an edge type, or the participant) and applies across the
- * whole protocol: every node type has one called Label (its `label`), and any
- * entity type may have others, each with a name (its `dynamicAttributes`). A
- * dynamic attribute stands on its own, as a name or a phrase; grammar belongs
- * in inline logic.
+ * A dynamic attribute: an attribute that the researcher defines, whose value
+ * is worked out whenever it is read and is never stored with the answers. It
+ * has one type, and one definition for every language: it contains data, never
+ * words for participants. A node type, an edge type, the participant or the
+ * interview owns it (its `dynamicAttributes`), and it is used in the same ways
+ * as an ordinary attribute of its type and owner: text shows it, rules compare
+ * it, and it is exported.
  *
- * Each is one line of text (`CodebookTextSchema`), translated like any other
- * text, whose inline logic chooses its words: each language's text has its
- * own logic, built on the conditions and functions that the entity type
- * declares beside it. Text names one by the role of the entity it is read
- * on: the Label as `<role>_label`, any other as `<role>_dynamic_<id>` (see
- * `dynamicValueNameFor`).
- *
- * A codebook entity type's text reads only its own entity: its attributes,
- * its Label and other dynamic attributes, its functions and conditions, and
- * today's date. It reads them by the role of its own entity (`node_…` in a
- * node type's text).
+ * A definition reads only its own entity (for a node, also the edges of that
+ * node), the interview's dynamic attributes, and the conditions and functions
+ * that its owner declares beside it. It never reads a Label, an interview
+ * attribute, or itself, directly or through others (`definition-graph.ts`).
  */
 
+/** The types that a dynamic attribute can have, in the order they are offered. */
+export const DYNAMIC_ATTRIBUTE_TYPES = [
+  'text',
+  'number',
+  'boolean',
+  'datetime',
+  'categorical',
+] as const;
+
+export type DynamicAttributeType = (typeof DYNAMIC_ATTRIBUTE_TYPES)[number];
+
 /**
- * The text of a codebook entity type's dynamic attribute, or of a node
- * type's Label: one line of markdown (bold and italics; emoji are
- * ordinary characters), in each language, that may show what its entity
- * type's text can show (the `codebookDefinition` site) and contain inline
- * logic. Which values it shows, and that no dynamic attribute shows itself
- * through it, is checked against its entity type
- * (`findDynamicAttributeProblems`).
+ * A value read by name (see `dynamic-value-names.ts`): an attribute of the
+ * owner, a dynamic attribute of the owner or of the interview, or one of the
+ * owner's functions.
  */
-export const CodebookTextSchema = localizedString(
-  nonBlankText(),
-  { format: 'markdown', lines: 'single' },
-  { dynamicValues: 'codebookDefinition' },
+export type NamedValue = { value: string };
+
+/** The value of a Number: a named value, or a fixed number. */
+export type NumberValue = NamedValue | { number: number };
+
+/** The value of a Date: a named value, or a fixed date (`YYYY-MM-DD`). */
+export type DateValue = NamedValue | { date: string };
+
+/** The value of a Categorical: the `id` of one of its own options. */
+export type OptionValue = { option: string };
+
+/** A value that is not one of a Categorical's options. */
+export type DynamicAttributeValue =
+  | NamedValue
+  | { number: number }
+  | { date: string };
+
+/**
+ * One case of a dynamic attribute whose value depends on rules: the value that
+ * it has when the condition `conditionId` of its owner is met (`met`) or is
+ * not (`notMet`). The names are those of a version of conditional text
+ * (`ConditionVersion`), which chooses in the same way.
+ */
+export type ValueCase<V> = {
+  conditionId: string;
+  when: 'met' | 'notMet';
+  value: V;
+};
+
+/**
+ * The cases of a dynamic attribute, of which the first that applies decides,
+ * and the value that it has when none applies. Without `otherwise`, it then
+ * has no value.
+ */
+export type ValueCases<V> = { cases: ValueCase<V>[]; otherwise?: V };
+
+/**
+ * The definition of a dynamic attribute: its name, which is unique among the
+ * attributes that it is exported with (`exportedAttributes`), an optional note
+ * for those who edit the protocol, and its value, which depends on its type.
+ * Text has no fixed value, because that would be words that the researcher
+ * wrote. A Boolean is true when its condition is met, and so always has a
+ * value.
+ */
+export type CodebookDynamicAttribute = {
+  name: string;
+  description?: string;
+} & (
+  | { type: 'text'; value: NamedValue | ValueCases<NamedValue> }
+  | { type: 'number'; value: NumberValue | ValueCases<NumberValue> }
+  | { type: 'datetime'; value: DateValue | ValueCases<DateValue> }
+  | { type: 'boolean'; conditionId: string }
+  | {
+      type: 'categorical';
+      options: VariableOptions;
+      value: ValueCases<OptionValue>;
+    }
 );
 
-/**
- * A node type's Label: the built-in dynamic attribute that every node type
- * has, which labels each of its nodes. It is the node type's own text
- * (`CodebookTextSchema`), which starts as Network Canvas's starting Label
- * (`withDefaultNodeLabel`, see `default-node-label.ts`) and is edited as any
- * other dynamic attribute is. It cannot be removed.
- */
-export type Label = z.infer<typeof CodebookTextSchema>;
+/** Whether the value of a dynamic attribute is given by cases. */
+export const isValueCases = <V extends DynamicAttributeValue | OptionValue>(
+  value: V | ValueCases<V>,
+): value is ValueCases<V> => 'cases' in value;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/**
- * A dynamic attribute of a codebook entity type, other than a node type's
- * Label: its name, which its pill shows, an optional note on what it is,
- * shown under the pill to those who edit the protocol, and its text. Its name
- * is unique among the names of its entity type's attributes and dynamic
- * attributes (`CodebookSchema`). Like the name, the description is never
- * shown to a participant, so it is one plain string that is not translated.
- */
-export const CodebookDynamicAttributeSchema = z.strictObject({
-  name: CodebookNameSchema,
-  description: z.string().regex(/\S/u).optional(),
-  text: CodebookTextSchema,
+const NamedValueSchema: z.ZodType<NamedValue> = z.strictObject({
+  value: dynamicValueNameReference().refine((name) => name !== '', {
+    error: 'Choose the value of this dynamic attribute.',
+  }),
 });
 
-export type CodebookDynamicAttribute = z.infer<
-  typeof CodebookDynamicAttributeSchema
->;
+const NumberValueSchema: z.ZodType<NumberValue> = z.union([
+  NamedValueSchema,
+  z.strictObject({ number: z.number() }),
+]);
 
-/** The dynamic attributes of a codebook entity type, by id. */
+const DateValueSchema: z.ZodType<DateValue> = z.union([
+  NamedValueSchema,
+  z.strictObject({
+    date: z.string().refine(isIsoDate, {
+      error: 'A fixed date must be a calendar date, written as YYYY-MM-DD.',
+    }),
+  }),
+]);
+
+const OptionValueSchema: z.ZodType<OptionValue> = z.strictObject({
+  option: z.uuid(),
+});
+
+const valueCasesOf = <V>(value: z.ZodType<V>): z.ZodType<ValueCases<V>> =>
+  z.strictObject({
+    cases: z
+      .array(
+        z.strictObject({
+          conditionId: z.uuid(),
+          when: z.enum(['met', 'notMet']),
+          value,
+        }),
+      )
+      .min(1, {
+        error: 'A value that depends on rules needs at least one case.',
+      }),
+    otherwise: value.optional(),
+  });
+
+const definitionFields = {
+  name: CodebookNameSchema,
+  description: z.string().regex(/\S/u).optional(),
+};
+
+/**
+ * A dynamic attribute (`CodebookDynamicAttribute`). Whether what it names
+ * exists, is in scope and has the right type is checked with the whole
+ * codebook, not here. Declared with its type written out, as `Conditions` is:
+ * the codebook contains it four times.
+ */
+export const CodebookDynamicAttributeSchema: z.ZodType<CodebookDynamicAttribute> =
+  z.discriminatedUnion('type', [
+    z.strictObject({
+      ...definitionFields,
+      type: z.literal('text'),
+      value: z.union([NamedValueSchema, valueCasesOf(NamedValueSchema)]),
+    }),
+    z.strictObject({
+      ...definitionFields,
+      type: z.literal('number'),
+      value: z.union([NumberValueSchema, valueCasesOf(NumberValueSchema)]),
+    }),
+    z.strictObject({
+      ...definitionFields,
+      type: z.literal('datetime'),
+      value: z.union([DateValueSchema, valueCasesOf(DateValueSchema)]),
+    }),
+    z.strictObject({
+      ...definitionFields,
+      type: z.literal('boolean'),
+      conditionId: z.uuid(),
+    }),
+    z.strictObject({
+      ...definitionFields,
+      type: z.literal('categorical'),
+      options: categoricalOptionsSchema,
+      value: valueCasesOf(OptionValueSchema),
+    }),
+  ]);
+
+/** The dynamic attributes of one owner, by id. */
 export type CodebookDynamicAttributes = Record<
   string,
   CodebookDynamicAttribute
 >;
 
-const dynamicAttributeIdError = (issue: { code: string; input?: unknown }) =>
-  issue.code === 'invalid_key'
-    ? `The dynamic attribute id ${JSON.stringify(issue.input)} is not a UUID. Every dynamic attribute id must be a UUID.`
-    : undefined;
-
 export const CodebookDynamicAttributesSchema: z.ZodType<CodebookDynamicAttributes> =
   z.record(z.uuid(), CodebookDynamicAttributeSchema, {
-    error: dynamicAttributeIdError,
+    error: (issue) =>
+      issue.code === 'invalid_key'
+        ? `The dynamic attribute id ${JSON.stringify(issue.input)} is not a UUID. Every dynamic attribute id must be a UUID.`
+        : undefined,
   });
-
-/**
- * The text of a codebook definition, read leniently: a dynamic attribute's
- * `text`, or a node type's Label. Anything that is not a definition has
- * none.
- */
-export const codebookTextOf = (definition: unknown): LocalizedString =>
-  isRecord(definition) && Object.hasOwn(definition, 'text')
-    ? heldTranslations(definition.text)
-    : heldTranslations(definition);
 
 /** A new, random dynamic attribute id, for a dynamic attribute being created. */
 export const createDynamicAttributeId = (): ProtocolObjectId =>
   createProtocolObjectId();
 
 /**
- * Every value name that the text of a codebook entity type's dynamic
- * attribute or Label uses, in any language, each once: attributes,
- * dynamic attributes, functions, conditions and the rest, its inline logic
- * included (`codebookTextOf`). `definition` is read leniently,
- * as a definition that is still being written has it.
+ * Every value name that a node type's Label uses, in any language, each once:
+ * attributes, dynamic attributes, functions, conditions and the rest, its
+ * conditional text included. `definition` is read leniently, as a Label that
+ * is still being written has it.
  */
 export const dynamicAttributeValueNames = (
   definition: unknown,
@@ -131,8 +226,8 @@ export const dynamicAttributeValueNames = (
 };
 
 /**
- * The dynamic attributes of one owner, by id, read leniently. A node type's
- * include its Label under `LABEL_DEFINITION_KEY` (`codebookDefinitionsOf`).
+ * The definitions of one owner, by id, read leniently. A node type's include
+ * its Label under `LABEL_DEFINITION_KEY` (`codebookDefinitionsOf`).
  */
 type Definitions = Readonly<Record<string, unknown>>;
 
@@ -141,20 +236,6 @@ type Definitions = Readonly<Record<string, unknown>>;
  * attribute's id is this word, because every id is a UUID.
  */
 export const LABEL_DEFINITION_KEY = 'label';
-
-/**
- * Who owns a set of definitions, which decides how their text names them:
- * - `self`, the role by which a codebook entity type's definitions name
- *   their own entity (`node` for a node type, `edge` for an edge type, `ego`
- *   for the participant): `<self>_dynamic_<id>` and `<self>_label` are the
- *   owner's own;
- * - `functions`, the owner's uses of functions by id, read leniently: a
- *   function's parameter (`function_<id>`'s `value`) is read through them.
- */
-export type DynamicAttributeOwner = Readonly<{
-  self: 'node' | 'edge' | 'ego';
-  functions?: unknown;
-}>;
 
 /**
  * A codebook entity type's definitions, by key (see `Definitions`): its
@@ -170,111 +251,3 @@ export const codebookDefinitionsOf = (
     ...(label === undefined ? {} : { [LABEL_DEFINITION_KEY]: label }),
   };
 };
-
-/**
- * The key, among its owner's definitions, of the definition that `name`
- * names, or undefined when it names none of the owner's.
- */
-const definitionKeyOf = (
-  name: string,
-  owner: DynamicAttributeOwner,
-): string | undefined => {
-  const parsed = parseDynamicValueName(name);
-  if (parsed?.kind === 'dynamicAttribute') {
-    return parsed.role === owner.self ? parsed.id : undefined;
-  }
-  return parsed?.kind === 'label' && parsed.role === owner.self
-    ? LABEL_DEFINITION_KEY
-    : undefined;
-};
-
-/**
- * The names of the values that the owner's use of a function `name` names
- * reads through its parameters, or none when `name` names none of the
- * owner's functions.
- */
-const functionInputsOf = (
-  name: string,
-  owner: DynamicAttributeOwner,
-): readonly string[] => {
-  const parsed = parseDynamicValueName(name);
-  const { functions } = owner;
-  if (
-    parsed?.kind !== 'function' ||
-    !isRecord(functions) ||
-    !Object.hasOwn(functions, parsed.id)
-  ) {
-    return [];
-  }
-  const use = FunctionUseSchema.safeParse(functions[parsed.id]);
-  return use.success ? functionInputs(use.data).map((input) => input.name) : [];
-};
-
-/**
- * The keys of the owner's definitions that `names` name, in order, directly
- * or as a parameter of the owner's functions they name, through any
- * number of functions.
- */
-export const definitionKeysIn = (
-  names: readonly string[],
-  owner: DynamicAttributeOwner,
-): string[] => {
-  const keys: string[] = [];
-  const seen = new Set<string>();
-  const pending = [...names];
-  while (pending.length > 0) {
-    const name = pending.shift();
-    if (name === undefined || seen.has(name)) continue;
-    seen.add(name);
-    const key = definitionKeyOf(name, owner);
-    if (key !== undefined) keys.push(key);
-    pending.push(...functionInputsOf(name, owner));
-  }
-  return keys;
-};
-
-/**
- * The definitions of an owner that the text of the definition `id` shows,
- * directly, through the functions whose parameter it is, or through the
- * text of the ones it shows, each once. Includes `id` itself when it shows
- * itself, directly or through others. One that `definitions` lacks is left
- * out. `owner` says how the definitions' text names them.
- */
-export const dynamicAttributesShownBy = (
-  id: string,
-  definitions: Definitions,
-  owner: DynamicAttributeOwner,
-): ReadonlySet<string> => {
-  const shown = new Set<string>();
-  const pending = [id];
-  while (pending.length > 0) {
-    const next = pending.pop();
-    if (next === undefined || !Object.hasOwn(definitions, next)) continue;
-    for (const shownId of definitionKeysIn(
-      dynamicAttributeValueNames(definitions[next]),
-      owner,
-    )) {
-      if (shown.has(shownId) || !Object.hasOwn(definitions, shownId)) {
-        continue;
-      }
-      shown.add(shownId);
-      pending.push(shownId);
-    }
-  }
-  return shown;
-};
-
-/**
- * Whether the text of the definition `id` may show the definition
- * `candidate` of the same owner: not itself, and not one that shows it,
- * directly or through others, which would never finish showing. What the
- * Attribute menu of a definition's text offers.
- */
-export const dynamicAttributeMayShow = (
-  id: string,
-  candidate: string,
-  definitions: Definitions,
-  owner: DynamicAttributeOwner,
-): boolean =>
-  candidate !== id &&
-  !dynamicAttributesShownBy(candidate, definitions, owner).has(id);

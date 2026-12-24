@@ -31,10 +31,8 @@ import { findColumnMappingProblems } from './common/data-file-columns.ts';
 import {
   type ConditionRole,
   type Conditions,
-  type FunctionRule,
   isEdgeCountRule,
 } from './conditions.ts';
-import { findDynamicAttributeProblems } from './dynamic-attribute-validation.ts';
 import type { DynamicValueRole } from './dynamic-value-names.ts';
 import {
   findDynamicValueProblems,
@@ -46,6 +44,9 @@ import {
   LAYOUT_RULE_OPERATORS,
   OperatorsByVariableType,
   TypeLevelOperators,
+  type FilterRule,
+  type FunctionRule,
+  isEntityFilterRule,
 } from './filters/index.ts';
 import { findFormDocumentProblems } from './form-document-validation.ts';
 import {
@@ -90,7 +91,6 @@ import {
   type ResolvedSubject,
 } from './common/subjects.ts';
 import { isSuppliedOptionLabelSet } from './family-pedigree-option-labels.ts';
-import type { FilterRule } from './filters/index.ts';
 import { findNodeTypeSortingProblems } from './filters/node-type-sorting.ts';
 import {
   findOneToManyTypeProblems,
@@ -172,6 +172,7 @@ const validateFilterRules = (
 ) => {
   rules.forEach((rule, ruleIndex) => {
     const rulePath = [...basePath, ruleIndex];
+    if (!isEntityFilterRule(rule)) return;
 
     // An ego rule inside a node/edge filter is degenerate.
     if (rule.type === 'ego' && !allowEgoRules) {
@@ -555,6 +556,7 @@ const validateConditions = (
           return;
         }
       }
+      if (!isEntityFilterRule(rule)) return;
       const subjectType =
         subject?.entity === 'node' ? subject.types[0] : subject?.type;
       if (
@@ -1200,15 +1202,6 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     { codebook: protocol.codebook, stages: protocol.stages },
     localizedStrings,
   )) {
-    ctx.addIssue({ code: 'custom' as const, ...problem });
-  }
-
-  // The dynamic attributes of the codebook entity types (a node type's label
-  // among them): never showing themselves.
-  for (const problem of findDynamicAttributeProblems({
-    codebook: protocol.codebook,
-    stages: protocol.stages,
-  })) {
     ctx.addIssue({ code: 'custom' as const, ...problem });
   }
 

@@ -1,9 +1,9 @@
+import type { Label } from './codebook/label.ts';
 import type { Conditions } from './conditions.ts';
 import { nodeLabelDefinition } from './default-node-label.ts';
 import {
   codebookDefinitionsOf,
   dynamicAttributeValueNames,
-  type Label,
 } from './dynamic-attributes.ts';
 import {
   type DynamicValueRole,
@@ -265,6 +265,7 @@ export const textReads = (
         }
         break;
       }
+      case 'interviewDynamicAttribute':
       case 'attribute':
       case 'intrinsic':
       // Network Canvas supplies a contextual value: it reads nothing.

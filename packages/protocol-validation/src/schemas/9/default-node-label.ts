@@ -1,6 +1,6 @@
 import type { LocaleTag } from '../../localization/localeTag.ts';
+import type { Label } from './codebook/label.ts';
 import type { Conditions } from './conditions.ts';
-import type { Label } from './dynamic-attributes.ts';
 import {
   type DynamicValueName,
   dynamicValueNameFor,

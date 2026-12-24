@@ -1088,10 +1088,11 @@ describe('the values that a function’s parameters read', () => {
       problemsOf(
         person(
           {
-            [FUNCTION]: findBy({ value: 'now' }),
+            [FUNCTION]: findBy({ value: nodeValue('born') }),
             [OTHER_FUNCTION]: lettersCounting({ value: nodeValue('rating') }),
           },
           {
+            born: { name: 'Born', type: 'datetime', component: 'DatePicker' },
             rating: {
               name: 'Rating',
               type: 'scalar',

@@ -17,6 +17,9 @@ import {
   FUNCTION_RESULT_TYPES,
   type FunctionDefinition,
   functionInputs,
+  functionParameterDefinition,
+  functionParameterProblem,
+  functionRolesRead,
   type FunctionUse,
   FunctionUseSchema,
   functionReadsDynamicAttribute,
@@ -24,6 +27,7 @@ import {
   functionUseSchemaOf,
   FunctionsSchema,
   valueReadsFunction,
+  valueTypeFits,
   attributesReadByFunction,
 } from '../functions.ts';
 
@@ -52,6 +56,24 @@ const USES: Readonly<Record<FunctionUse['function'], FunctionUse>> = {
     count: { number: 1 },
   },
   initials: { function: 'initials', from: { value: OTHER_FUNCTION } },
+  add: { function: 'add', values: [{ value: OTHER_FUNCTION }, { number: 1 }] },
+  subtract: {
+    function: 'subtract',
+    from: { value: OTHER_FUNCTION },
+    subtract: { number: 0.5 },
+  },
+  multiply: {
+    function: 'multiply',
+    values: [{ number: 0 }, { number: -2.5 }, { value: OTHER_FUNCTION }],
+  },
+  divide: {
+    function: 'divide',
+    dividend: { number: 0 },
+    divisor: { value: OTHER_FUNCTION },
+  },
+  average: { function: 'average', values: [{ number: 1 }, { number: 2 }] },
+  yearsSince: { function: 'yearsSince', date: { date: '2024-02-29' } },
+  today: { function: 'today' },
 };
 
 describe('a use of a function', () => {
@@ -216,7 +238,7 @@ describe('a use of a function', () => {
         {
           path: 'from.value',
           code: 'custom',
-          message: `The "${kind === 'initials' ? 'Initials' : 'First letters'}" function needs a value in "Attribute".`,
+          message: `The "${kind === 'initials' ? 'Initials' : 'First letters'}" function needs a value in "Text".`,
         },
       ]);
     }
@@ -243,7 +265,7 @@ describe('a use of a function', () => {
       { path: '', code: 'unrecognized_keys', keys: ['value'] },
       { path: 'from', code: 'invalid_type' },
     ]);
-    expect(FunctionUseSchema.safeParse({ function: 'today' }).success).toBe(
+    expect(FunctionUseSchema.safeParse({ function: 'median' }).success).toBe(
       false,
     );
     expect(FunctionUseSchema.safeParse({ function: 'initials' }).success).toBe(
@@ -265,6 +287,7 @@ describe('a use of a function', () => {
         text: { text: 'a' },
         pattern: { pattern: 'a' },
         number: { number: 1 },
+        date: { date: '2024-02-29' },
         value: { value: NAME },
       } as const;
       for (const parameter of definition.parameters) {
@@ -277,13 +300,116 @@ describe('a use of a function', () => {
           expect(
             FunctionUseSchema.safeParse({
               ...USES[kind],
-              [parameter.key]: sample,
+              [parameter.key]:
+                parameter.repeated === undefined ? sample : [sample, sample],
             }).success,
           ).toBe(takes);
         }
       }
     },
   );
+
+  it('calculates with a list of at least two numbers', () => {
+    for (const kind of ['add', 'multiply', 'average'] as const) {
+      const parse = (values: unknown) =>
+        FunctionUseSchema.safeParse({ function: kind, values });
+      const one = { number: 1 };
+      expect(parse([one, { value: NAME }, one]).success).toBe(true);
+      const { name } = FUNCTION_DEFINITIONS[kind];
+      for (const values of [undefined, one, [], [one]]) {
+        expect(parse(values).error?.issues).toEqual([
+          expect.objectContaining({
+            path: ['values'],
+            message: `The "${name}" function needs at least 2 values.`,
+          }),
+        ]);
+      }
+      expect(parse([one, { text: '1' }]).error?.issues).toEqual([
+        expect.objectContaining({
+          path: ['values', 1],
+          message: `The "${name}" function can only take a number or the name of a value as "Value".`,
+        }),
+      ]);
+      expect(parseIssues(parse([one, { value: '' }]))).toEqual([
+        {
+          path: 'values.1.value',
+          code: 'custom',
+          message: `The "${name}" function needs a value in "Value".`,
+        },
+      ]);
+    }
+  });
+
+  it('refuses to divide by a fixed 0, but not to divide 0', () => {
+    const divide = (dividend: number, divisor: number) =>
+      parseIssues(
+        FunctionUseSchema.safeParse({
+          function: 'divide',
+          dividend: { number: dividend },
+          divisor: { number: divisor },
+        }),
+      );
+    expect(divide(0, 0.5)).toEqual([]);
+    expect(divide(1, 0)).toEqual([
+      {
+        path: 'divisor.number',
+        code: 'custom',
+        message: 'In the "Divide" function, "Divide by" cannot be 0.',
+      },
+    ]);
+  });
+
+  it('counts the years since a calendar date, or a date that a value gives', () => {
+    const yearsSince = (date: unknown) =>
+      FunctionUseSchema.safeParse({ function: 'yearsSince', date });
+    expect(yearsSince({ value: NAME }).success).toBe(true);
+    expect(parseIssues(yearsSince({ date: '' }))).toEqual([
+      {
+        path: 'date.date',
+        code: 'custom',
+        message: 'The "Years since" function needs a date in "Date".',
+      },
+    ]);
+    for (const date of ['2023-02-29', '2023-02', '29/02/2024']) {
+      expect(parseIssues(yearsSince({ date }))).toEqual([
+        {
+          path: 'date.date',
+          code: 'custom',
+          message:
+            'In the "Years since" function, "Date" must be a calendar date, written as YYYY-MM-DD.',
+        },
+      ]);
+    }
+  });
+
+  it('counts the nodes of a type, without a filter', () => {
+    expect(
+      parseIssues(
+        FunctionUseSchema.safeParse({
+          ...USES.numberOfNodes,
+          filter: { rules: [] },
+        }),
+      ),
+    ).toEqual([{ path: '', code: 'unrecognized_keys', keys: ['filter'] }]);
+  });
+
+  it('gives an editor the problem of a number that is not one', () => {
+    const count = functionParameterDefinition('firstLetters', 'count');
+    const divisor = functionParameterDefinition('divide', 'divisor');
+    if (count === undefined || divisor === undefined) {
+      throw new Error('The parameters are not defined');
+    }
+    expect(functionParameterProblem(divisor, { number: Number.NaN })).toEqual({
+      code: 'notNumber',
+    });
+    expect(functionParameterProblem(divisor, { number: 0 })).toEqual({
+      code: 'zero',
+    });
+    expect(functionParameterProblem(divisor, { number: 1.5 })).toBeUndefined();
+    expect(functionParameterProblem(count, { number: 1.5 })).toEqual({
+      code: 'notWhole',
+    });
+  });
 
   it('marks the node type of Number of nodes, so the walkers find it', () => {
     const { shape } = functionUseSchemaOf('numberOfNodes');
@@ -298,8 +424,14 @@ describe('a use of a function', () => {
   });
 
   it('lists the values that each use reads by name, with the effect of each parameter', () => {
+    const from = {
+      key: 'from',
+      path: ['from'],
+      effect: 'subject',
+      values: 'text',
+    };
     expect(functionInputs(USES.firstLetters)).toEqual([
-      { key: 'from', name: NAME, effect: 'subject', values: 'text' },
+      { ...from, name: NAME },
     ]);
     expect(
       functionInputs({
@@ -308,16 +440,17 @@ describe('a use of a function', () => {
         count: { value: OTHER_FUNCTION },
       }),
     ).toEqual([
-      { key: 'from', name: NAME, effect: 'subject', values: 'text' },
+      { ...from, name: NAME },
       {
         key: 'count',
+        path: ['count'],
         name: OTHER_FUNCTION,
         effect: 'control',
         values: 'number',
       },
     ]);
     expect(functionInputs(USES.initials)).toEqual([
-      { key: 'from', name: OTHER_FUNCTION, effect: 'subject', values: 'text' },
+      { ...from, name: OTHER_FUNCTION },
     ]);
     expect(
       functionInputs({
@@ -326,20 +459,55 @@ describe('a use of a function', () => {
         search: { value: NAME },
       }),
     ).toEqual([
-      { key: 'search', name: NAME, effect: 'control', values: 'text' },
+      {
+        key: 'search',
+        path: ['search'],
+        name: NAME,
+        effect: 'control',
+        values: 'text',
+      },
+    ]);
+    // A list says which of its values each name is.
+    expect(functionInputs(USES.multiply)).toEqual([
+      {
+        key: 'values',
+        path: ['values', 2],
+        name: OTHER_FUNCTION,
+        effect: 'subject',
+        values: 'number',
+      },
+    ]);
+    expect(functionInputs(USES.yearsSince)).toEqual([]);
+    expect(
+      functionInputs({ function: 'yearsSince', date: { value: NAME } }),
+    ).toEqual([
+      {
+        key: 'date',
+        path: ['date'],
+        name: NAME,
+        effect: 'subject',
+        values: 'datetime',
+      },
     ]);
     expect(functionInputs(USES.findAttribute)).toEqual([]);
     expect(functionInputs(USES.nodeNumber)).toEqual([]);
     expect(functionInputs(USES.numberOfNodes)).toEqual([]);
   });
 
-  it('gives text from a search or an answer, and a number from counting', () => {
+  it('gives text from a search or an answer, a number from counting or arithmetic, and a date for today', () => {
     expect(FUNCTION_RESULT_TYPES).toEqual({
       findAttribute: 'text',
       nodeNumber: 'number',
       numberOfNodes: 'number',
       firstLetters: 'text',
       initials: 'text',
+      add: 'number',
+      subtract: 'number',
+      multiply: 'number',
+      divide: 'number',
+      average: 'number',
+      yearsSince: 'number',
+      today: 'datetime',
     });
   });
 });
@@ -364,7 +532,7 @@ describe('the uses of functions of an owner', () => {
 
   it('refuses a use that is not one', () => {
     expect(
-      FunctionsSchema.safeParse({ [testId('f')]: { function: 'today' } })
+      FunctionsSchema.safeParse({ [testId('f')]: { function: 'median' } })
         .success,
     ).toBe(false);
   });
@@ -413,7 +581,15 @@ describe('rules that compare a function’s result', () => {
     ).toBe(false);
   });
 
-  it('needs no entity for a condition of only ego and function rules, but does for a node rule', () => {
+  it('holds the operand of a function rule to what its operator compares, as any rule’s', () => {
+    expect(
+      ConditionSchema.safeParse({
+        rules: [functionRule({ operator: 'GREATER_THAN', value: 'three' })],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('needs no entity for a condition of only ego, interview and function rules, but does for a node rule', () => {
     // A function says itself which node it is read on.
     expect(
       parseIssues(
@@ -421,6 +597,11 @@ describe('rules that compare a function’s result', () => {
           join: 'AND',
           rules: [
             functionRule({ operator: 'EXISTS' }),
+            {
+              type: 'interview',
+              id: testId('interview-rule'),
+              options: { attribute: testId('size'), operator: 'EXISTS' },
+            },
             {
               type: 'ego',
               id: testId('ego-rule'),
@@ -538,6 +719,79 @@ describe('the attributes that Find attribute looks at', () => {
     expect(
       findAttributeCandidates({ pattern: 'name' }, { ...variables }),
     ).toEqual(first);
+  });
+});
+
+describe('valueTypeFits', () => {
+  it('takes a value of the same type, and a scalar as a number', () => {
+    expect(valueTypeFits('text', 'text')).toBe(true);
+    expect(valueTypeFits('datetime', 'datetime')).toBe(true);
+    expect(valueTypeFits('scalar', 'number')).toBe(true);
+    expect(valueTypeFits('number', 'scalar')).toBe(false);
+    for (const type of ['ordinal', 'categorical', 'number'] as const) {
+      expect(valueTypeFits(type, 'text')).toBe(false);
+    }
+  });
+});
+
+describe('functionRolesRead', () => {
+  const ADD = testId('roles-add');
+  const YEARS = testId('roles-years');
+  const LETTERS_OF = testId('roles-letters');
+  const COUNTED = testId('roles-counted');
+  const NUMBER = testId('roles-number');
+  const OTHER = testId('roles-other');
+  const result = (id: string) => ({
+    value: dynamicValueNameFor({ kind: 'function', id }),
+  });
+  const functions: Functions = {
+    [ADD]: { function: 'add', values: [{ number: 1 }, result(YEARS)] },
+    [YEARS]: {
+      function: 'yearsSince',
+      date: {
+        value: dynamicValueNameFor({
+          kind: 'attribute',
+          role: 'ego',
+          variableId: testVariableId('born'),
+        }),
+      },
+    },
+    [LETTERS_OF]: {
+      function: 'firstLetters',
+      from: {
+        value: dynamicValueNameFor({
+          kind: 'dynamicAttribute',
+          role: 'edge',
+          id: testId('kind'),
+        }),
+      },
+      count: result(NUMBER),
+    },
+    [NUMBER]: { function: 'nodeNumber', about: 'node' },
+    [COUNTED]: { function: 'numberOfNodes', nodeType: testTypeId('person') },
+    [OTHER]: {
+      function: 'multiply',
+      values: [
+        result(COUNTED),
+        {
+          value: dynamicValueNameFor({
+            kind: 'interviewDynamicAttribute',
+            id: testId('size'),
+          }),
+        },
+      ],
+    },
+  };
+  const rolesOf = (id: string) => [...functionRolesRead(id, functions)];
+
+  it('gives the role of each value that a use reads, through nested functions', () => {
+    expect(rolesOf(ADD)).toEqual(['ego']);
+    expect(rolesOf(LETTERS_OF).toSorted()).toEqual(['edge', 'node']);
+  });
+
+  it('gives no role for a count, a value of the interview or a function that does not exist', () => {
+    expect(rolesOf(OTHER)).toEqual([]);
+    expect(rolesOf(testId('gone'))).toEqual([]);
   });
 });
 

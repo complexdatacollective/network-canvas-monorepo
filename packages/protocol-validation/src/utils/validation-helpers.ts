@@ -2,7 +2,7 @@ import type { ResolvedSubject } from '../schemas/9/common/subjects.ts';
 import type {
   Codebook,
   EntityDefinition,
-  FilterRule,
+  EntityFilterRule,
   Variable,
 } from '../schemas/9/schema.ts';
 
@@ -144,7 +144,7 @@ export const getVariableNames = (
  * Check if filter rule entity exists in codebook
  */
 export const filterRuleEntityExists = (
-  rule: FilterRule,
+  rule: EntityFilterRule,
   codebook: Codebook,
 ): boolean => {
   if (rule.type === 'ego') {
@@ -158,7 +158,7 @@ export const filterRuleEntityExists = (
  * Check if filter rule attribute exists
  */
 export const filterRuleAttributeExists = (
-  rule: FilterRule,
+  rule: EntityFilterRule,
   codebook: Codebook,
 ): boolean => {
   if (!('attribute' in rule.options) || !rule.options.attribute) return true; // No attribute to check
@@ -189,7 +189,7 @@ export const filterRuleAttributeExists = (
  * names no attribute or the variable doesn't exist.
  */
 export const getFilterRuleVariable = (
-  rule: FilterRule,
+  rule: EntityFilterRule,
   codebook: Codebook,
 ): Variable | undefined => {
   if (!('attribute' in rule.options) || !rule.options.attribute)
@@ -208,7 +208,7 @@ export const getFilterRuleVariable = (
  * Returns undefined if attribute is not specified or variable doesn't exist
  */
 export const getFilterRuleVariableType = (
-  rule: FilterRule,
+  rule: EntityFilterRule,
   codebook: Codebook,
 ): string | undefined => getFilterRuleVariable(rule, codebook)?.type;
 

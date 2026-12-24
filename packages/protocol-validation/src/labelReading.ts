@@ -27,6 +27,7 @@ export {
 export {
   findAttributeCandidates,
   functionInputs,
+  functionRolesRead,
 } from './schemas/9/functions.ts';
 export { textReads } from './schemas/9/text-reads.ts';
 export { isSameOptionValue } from './schemas/9/variables/variable.ts';

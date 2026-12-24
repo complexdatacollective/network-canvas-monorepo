@@ -343,25 +343,69 @@ export {
   rewriteDynamicValueReferences,
   TRUE_CASE,
 } from './schemas/9/dynamic-values.ts';
-// Dynamic attributes: values of a codebook entity type, each a name and one
-// line of text with inline logic, among them every node type's Label.
+// A node type's Label: the translatable string that labels its nodes.
+export {
+  CodebookTextSchema,
+  codebookTextOf,
+  type Label,
+} from './schemas/9/codebook/label.ts';
+// Dynamic attributes: attributes that a researcher defines, whose values are
+// worked out during the interview.
 export {
   type CodebookDynamicAttribute,
   type CodebookDynamicAttributes,
   CodebookDynamicAttributeSchema,
   CodebookDynamicAttributesSchema,
   codebookDefinitionsOf,
-  CodebookTextSchema,
-  codebookTextOf,
   createDynamicAttributeId,
-  definitionKeysIn,
-  type DynamicAttributeOwner,
-  dynamicAttributeMayShow,
-  dynamicAttributesShownBy,
+  type DateValue,
+  DYNAMIC_ATTRIBUTE_TYPES,
+  type DynamicAttributeType,
+  type DynamicAttributeValue,
   dynamicAttributeValueNames,
-  type Label,
+  isValueCases,
   LABEL_DEFINITION_KEY,
+  type NamedValue,
+  type NumberValue,
+  type OptionValue,
+  type ValueCase,
+  type ValueCases,
 } from './schemas/9/dynamic-attributes.ts';
+// What the codebook's definitions read: the one walk of it, with the checks
+// that are made from it.
+export {
+  type DefinitionOwner,
+  type DefinitionRead,
+  definitionMayRead,
+  definitionReads,
+  type DefinitionRef,
+  dynamicAttributeReadsEncrypted,
+  dynamicAttributesReading,
+  findDefinitionCycles,
+  labelRef,
+  readsReachedFrom,
+  ruleAttributeEncrypted,
+  valueNamesIn,
+} from './schemas/9/definition-graph.ts';
+// What the attribute that a rule names is, and which rules each place that
+// contains them can have.
+export {
+  resolveRuleAttribute,
+  type RuleAttribute,
+} from './schemas/9/rule-attributes.ts';
+export {
+  RULE_SITES,
+  type RuleSite,
+  type RuleSiteDefinition,
+} from './schemas/9/rule-sites.ts';
+// The attributes that are written to one export file. Also its own subpath,
+// `./exported-attributes`.
+export {
+  type ExportedAttribute,
+  exportedAttributes,
+  type ExportedAttributesCodebook,
+  type ExportedAttributesScope,
+} from './utils/exportedAttributes.ts';
 // What text reads: the one walk of the names it reads, through the
 // conditions, functions, dynamic attributes and node Labels it names.
 export {
@@ -398,10 +442,12 @@ export {
   FunctionNodeRoleSchema,
   type Functions,
   functionReadsDynamicAttribute,
+  functionRolesRead,
   FunctionsSchema,
   type FunctionUse,
   FunctionUseSchema,
   valueReadsFunction,
+  valueTypeFits,
 } from './schemas/9/functions.ts';
 export { encryptedAttributeReadBy } from './schemas/9/function-validation.ts';
 // The starting Label: Network Canvas's wording for a node's Label, which
@@ -423,8 +469,6 @@ export {
 // One line of markdown, with values between its pieces, as the words it
 // shows.
 export { inlineMarkdownText } from './localization/inlineMarkdownText.ts';
-// The protocol's check of its dynamic attributes.
-export { findDynamicAttributeProblems } from './schemas/9/dynamic-attribute-validation.ts';
 export {
   removedOptionIds,
   withoutRemovedOptionVersions,
@@ -445,8 +489,6 @@ export {
   EdgeCountComparisons,
   edgeCountNeedsValue,
   type EdgeCountRule,
-  type FunctionRule,
-  FunctionRuleSchema,
   isEdgeCountRule,
 } from './schemas/9/conditions.ts';
 export {

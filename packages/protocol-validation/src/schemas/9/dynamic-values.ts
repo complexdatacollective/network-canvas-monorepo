@@ -58,9 +58,9 @@ import { isSameOptionValue } from './variables/variable.ts';
  * - `codebookDefinition`, the text of a codebook entity type's definitions:
  *   a node type's own label and any entity type's dynamic attributes, shown
  *   wherever text shows them. They read only their own entity (its
- *   attributes, Label, dynamic attributes, conditions and functions) and
- *   today's date, so that they never depend on the stage and an exporter
- *   can evaluate them. They sit on no stage, so
+ *   attributes, Label, dynamic attributes, conditions and functions), so
+ *   that they never depend on the stage and an exporter can evaluate them.
+ *   They sit on no stage, so
  *   `codebookDefinitionValueContext` gives what they can show rather than
  *   `dynamicValueRolesAt`;
  * - `interfaceText`, the interface text that a protocol rewords (Back,
@@ -494,7 +494,7 @@ const givenCases = (
  *
  * `problem` is the rest of a sentence whose subject is the string ("This
  * wording", "This label"). It names the value as a researcher knows it (by the
- * attribute's name, "today’s date", "a logic block"), and never by the name
+ * attribute's name, "the protocol’s name", "logic"), and never by the name
  * the message uses for it, its id or a case key. A name that does not parse
  * is the only one quoted, because nothing else identifies it.
  */
@@ -668,7 +668,6 @@ const roleName = (
 
 /** The values the interview knows, as a researcher knows them. */
 const INTRINSIC_NAMES: Readonly<Record<IntrinsicDynamicValue, string>> = {
-  now: 'today’s date',
   protocolName: 'the protocol’s name',
   interviewLanguage: 'the interview’s language',
   interviewId: 'the interview’s ID',
@@ -722,8 +721,8 @@ const variableOf = (
 /**
  * What a researcher knows a value by: the name of the attribute or dynamic
  * attribute and whose it is, the label of a node, logic (a condition,
- * inline or in a logic block), the function, the interview attribute, or
- * today's date. An attribute that is not in the codebook is "an attribute".
+ * inline or in a logic block), the function, or the interview attribute. An
+ * attribute that is not in the codebook is "an attribute".
  */
 const describeValue = (
   parsed: ParsedDynamicValuePath,
@@ -756,6 +755,8 @@ const describeValue = (
         ? `a dynamic attribute of ${roleName(parsed.role, context)}`
         : `the "${name}" dynamic attribute of ${roleName(parsed.role, context)}`;
     }
+    case 'interviewDynamicAttribute':
+      return 'a dynamic attribute of the interview';
     case 'attribute':
     default: {
       const name = variableOf(context, parsed.role, parsed.variableId)?.name;
@@ -821,8 +822,8 @@ const roleUnavailable = (
  * vocabulary of types (`VariableType`), or undefined when it names nothing
  * there: an attribute's own type; text for a Label and a dynamic attribute;
  * a contextual value's type, where the site binds its name;
- * a function's result (`FUNCTION_DEFINITIONS`); an interview attribute's
- * type (`now` is a date, the others text); Boolean for logic. Every check of
+ * a function's result (`FUNCTION_DEFINITIONS`); text for an interview
+ * attribute; Boolean for logic. Every check of
  * whether a value fits where it is used (a function's parameter, a menu of
  * values of one type) asks this.
  */
@@ -856,6 +857,8 @@ export const dynamicValueTypeOf = (
         undefined
         ? undefined
         : 'text';
+    case 'interviewDynamicAttribute':
+      return undefined;
     case 'attribute':
     default:
       return variableOf(context, parsed.role, parsed.variableId)?.type;
@@ -866,6 +869,7 @@ export const dynamicValueTypeOf = (
 const VALUE_TYPE_NAMES: Readonly<Record<FunctionValueType, string>> = {
   text: 'text',
   number: 'a number',
+  datetime: 'a date',
 };
 
 /**
@@ -946,7 +950,7 @@ export const dynamicValueStatus = (
   if (parsed === undefined) {
     return {
       status: 'unknown',
-      problem: `cannot use ${name === undefined ? 'a value' : `"${name}"`}: it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition, an interview attribute or today’s date`,
+      problem: `cannot use ${name === undefined ? 'a value' : `"${name}"`}: it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition or an interview attribute`,
     };
   }
   const description = describeValue(parsed, context);
@@ -993,7 +997,7 @@ export const dynamicValueStatus = (
         status: 'unknown',
         problem:
           context.contextual === undefined
-            ? `cannot use "${parsed.name}": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition, an interview attribute or today’s date`
+            ? `cannot use "${parsed.name}": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition or an interview attribute`
             : `cannot use "${parsed.name}": it is not one of the contextual attributes of this wording`,
       };
     }
@@ -1110,6 +1114,12 @@ export const dynamicValueStatus = (
     return {
       status: 'available',
       argument: { description, cases: [], numeric: false, optional: true },
+    };
+  }
+  if (parsed.kind === 'interviewDynamicAttribute') {
+    return {
+      status: 'unknown',
+      problem: 'refers to a dynamic attribute that no longer exists',
     };
   }
   if (!context.roles.has(parsed.role)) {
@@ -1309,10 +1319,9 @@ export const functionsContextOf = (
  * Label and any entity type's dynamic attributes (`entity`, and `type` for a
  * node or an edge type). They are about the entity itself, by the role of
  * its kind (`node`, `edge`, `ego`): its attributes, its Label and other
- * dynamic attributes, and its own conditions and functions; and of what the
- * interview knows, today's date only. They read no other entity and nothing
- * about the interview, so they never depend on the stage that shows them,
- * and an exporter can evaluate them.
+ * dynamic attributes, and its own conditions and functions. They read no
+ * other entity and no interview attribute, so they never depend on the stage
+ * that shows them, and an exporter can evaluate them.
  * Validation and Architect's palette both build their answers from this, as
  * they do for a stage's text from `dynamicValueContextFor`.
  *
@@ -1350,7 +1359,7 @@ export const codebookDefinitionValueContext = ({
   return {
     roles: new Set<DynamicValueRole>([entity]),
     codebookEntity: entity,
-    intrinsics: new Set<IntrinsicDynamicValue>(['now']),
+    intrinsics: new Set<IntrinsicDynamicValue>(),
     conditions: conditionsContextOf(entryOf(definition, 'conditions')),
     ...(functions === undefined ? {} : { functions }),
     dynamicAttributesFor: (role) =>

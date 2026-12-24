@@ -8,6 +8,7 @@ import { ProtocolSchemaV9 } from '../../schema.ts';
 import {
   filterRuleSchema,
   FilterSchema,
+  isEntityFilterRule,
   LAYOUT_RULE_OPERATORS,
   type FilterOperator,
 } from '../filter.ts';
@@ -133,6 +134,63 @@ describe('the operand a filter rule compares against', () => {
     });
 
     expect(result.success).toBe(true);
+  });
+});
+
+describe('a rule about the interview or a function', () => {
+  const interviewRule = (options: Readonly<Record<string, unknown>>) => ({
+    id: testId('interview-rule'),
+    type: 'interview',
+    options: { attribute: testId('size'), ...options },
+  });
+  const functionRule = (options: Readonly<Record<string, unknown>>) => ({
+    id: testId('function-rule'),
+    type: 'function',
+    options: { function: testId('count'), ...options },
+  });
+
+  it.each([
+    ['the interview', interviewRule],
+    ['a function', functionRule],
+  ])('compares %s by any operator, and holds its operand to it', (_, rule) => {
+    const accepts = (options: Readonly<Record<string, unknown>>) =>
+      FilterSchema.safeParse(filterOf(rule(options))).success;
+    expect(accepts({ operator: 'EXISTS' })).toBe(true);
+    expect(accepts({ operator: 'GREATER_THAN', value: 2.5 })).toBe(true);
+    expect(accepts({ operator: 'GREATER_THAN', value: 'two' })).toBe(false);
+    expect(accepts({ operator: 'OPTIONS_EQUALS', value: 1.5 })).toBe(false);
+    expect(accepts({ operator: 'SOUNDS_LIKE' })).toBe(false);
+  });
+
+  it('must name what it compares, and nothing else', () => {
+    const accepts = (rule: unknown) => filterRuleSchema.safeParse(rule).success;
+    const operator = 'EXISTS';
+    expect(accepts(interviewRule({ operator, attribute: 'size' }))).toBe(false);
+    expect(accepts(interviewRule({ operator, attribute: undefined }))).toBe(
+      false,
+    );
+    expect(accepts(interviewRule({ operator, type: 'person' }))).toBe(false);
+    expect(accepts(functionRule({ operator, function: undefined }))).toBe(
+      false,
+    );
+    expect(accepts(functionRule({ operator, attribute: 'size' }))).toBe(false);
+  });
+
+  it('is told apart from a rule about an entity', () => {
+    const rules = [
+      ...(['node', 'edge', 'ego'] as const).map((type) => ({
+        id: testId(type),
+        type,
+        options: { attribute: 'mood', operator: 'EXISTS' },
+      })),
+      interviewRule({ operator: 'EXISTS' }),
+      functionRule({ operator: 'EXISTS' }),
+    ].map((rule) => filterRuleSchema.parse(rule));
+    expect(rules.filter(isEntityFilterRule).map(({ type }) => type)).toEqual([
+      'node',
+      'edge',
+      'ego',
+    ]);
   });
 });
 

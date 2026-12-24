@@ -442,7 +442,17 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
     const DYNAMIC = testId('dynamic-unshown');
     const node = nodeTypeFixture({
       dynamicAttributes: {
-        [DYNAMIC]: { name: 'Nickname', text: { en: 'Pal' } },
+        [DYNAMIC]: {
+          name: 'Nickname',
+          type: 'text',
+          value: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'node',
+              variableId: testId('nickname'),
+            }),
+          },
+        },
       },
     });
     const withUnread = {

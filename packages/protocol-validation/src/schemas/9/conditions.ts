@@ -2,11 +2,7 @@ import { z } from 'zod';
 
 import type { DynamicValueRole } from './dynamic-values.ts';
 import { entityTypeReference } from './entity-type-reference.ts';
-import {
-  AllOperators,
-  filterRuleSchema,
-  filterValueSchema,
-} from './filters/index.ts';
+import { filterRuleSchema } from './filters/index.ts';
 import {
   createProtocolObjectId,
   type ProtocolObjectId,
@@ -72,30 +68,9 @@ export const EdgeCountRuleSchema = z
 
 export type EdgeCountRule = z.infer<typeof EdgeCountRuleSchema>;
 
-/**
- * A rule that compares the result of one of the owner's uses of a function
- * (a key of its `functions`, see `functions.ts`), with the operators of the
- * function's result type: "Find attribute (name) has an answer", "Node
- * number is greater than 3". Which operators and values fit the function is
- * checked against the owner (`function-validation.ts`).
- */
-export const FunctionRuleSchema = z.strictObject({
-  type: z.literal('function'),
-  id: z.uuid(),
-  options: z.strictObject({
-    /** The id of a use of a function of the owner (its `functions`). */
-    function: z.uuid(),
-    operator: AllOperators,
-    value: filterValueSchema,
-  }),
-});
-
-export type FunctionRule = z.infer<typeof FunctionRuleSchema>;
-
 export const ConditionRuleSchema = z.union([
   EdgeCountRuleSchema,
   filterRuleSchema,
-  FunctionRuleSchema,
 ]);
 export type ConditionRule = z.infer<typeof ConditionRuleSchema>;
 
@@ -114,8 +89,9 @@ export const CONDITION_ROLES = [
 export type ConditionRole = (typeof CONDITION_ROLES)[number];
 
 /**
- * A test that text chooses its wording by: rules, and how they combine,
- * asked where the text is shown.
+ * A test by which text chooses its wording, and a dynamic attribute its value:
+ * rules, and how they combine, asked where the text is shown or the value is
+ * worked out.
  *
  * - An ego rule compares one of the participant's attributes.
  * - A node rule compares an attribute of the node named by `about`.
@@ -123,14 +99,15 @@ export type ConditionRole = (typeof CONDITION_ROLES)[number];
  *   there is one of a type, whether one has an attribute that matches, or
  *   how many there are. Where `about` is the edge a form describes, an edge
  *   rule compares that edge's own attributes instead.
+ * - An interview rule compares one of the interview's dynamic attributes.
  * - A function rule compares the result of one of the owner's uses of a
  *   function, which says itself which node it is read on.
  *
  * `about` is required once a rule is about a node or an edge, and names
  * which entity on screen that is (the node a form describes, the first or
  * second node of a pair, and so on). A node type's definitions are about the
- * node they are on, `node`. A condition of only ego and function rules needs
- * none.
+ * node they are on, `node`. A condition of only ego, interview and function
+ * rules needs none.
  */
 export const ConditionSchema = z
   .strictObject({
@@ -148,7 +125,7 @@ export const ConditionSchema = z
       });
     }
     const needsAbout = condition.rules.some(
-      (rule) => rule.type !== 'ego' && rule.type !== 'function',
+      (rule) => rule.type === 'node' || rule.type === 'edge',
     );
     if (needsAbout && condition.about === undefined) {
       ctx.addIssue({
@@ -164,8 +141,9 @@ export type Condition = z.infer<typeof ConditionSchema>;
 
 /**
  * Conditions by id. An id is a UUID, made like a protocol object's
- * (`createConditionId`), and text names a condition by it
- * (`condition_<id>`, see `dynamic-values.ts`).
+ * (`createConditionId`). Text names a condition by it (`condition_<id>`, see
+ * `dynamic-values.ts`), and so does a case of a dynamic attribute
+ * (`conditionId`, see `dynamic-attributes.ts`).
  *
  * Declared with its type written out: every stage schema holds it, and left
  * to inference the stage union's type grows past what the compiler will
