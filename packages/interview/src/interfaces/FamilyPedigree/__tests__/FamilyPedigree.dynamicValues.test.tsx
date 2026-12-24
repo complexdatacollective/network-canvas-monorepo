@@ -97,8 +97,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// The node type's own label, which the codebook's label rules show for a
-// node with no name: never what the pedigree calls anyone.
+// The name of the node type. The starting Label shows it, with the number of
+// the node, only for someone with neither a name nor words: never on the
+// pedigree, where everyone has one or the other.
 const TYPE_LABEL = 'Family member';
 const PASSPHRASE = 'correct horse battery staple';
 
