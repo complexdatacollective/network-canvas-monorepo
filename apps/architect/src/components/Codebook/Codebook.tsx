@@ -1,319 +1,618 @@
-import { Plus, Search } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
-import { useSelector } from 'react-redux';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { useSelector, useStore } from 'react-redux';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
+import {
+  defineMessages,
+  type MessageDescriptor,
+} from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Button } from '@codaco/fresco-ui/Button';
-import Field from '@codaco/fresco-ui/form/Field/Field';
-import CheckboxField from '@codaco/fresco-ui/form/fields/Checkbox';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import Form from '@codaco/fresco-ui/form/Form';
-import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
-import { Label } from '@codaco/fresco-ui/Label';
-import Surface from '@codaco/fresco-ui/layout/Surface';
-import Section from '@codaco/fresco-ui/Section';
-import Heading from '@codaco/fresco-ui/typography/Heading';
+import {
+  Table,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import type { CodebookVariableInlineEditorHandle } from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
+import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
+import { registerNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
+import { useAppSelector } from '~/ducks/hooks';
+import { getActiveProtocolId } from '~/ducks/modules/app';
+import type { RootState } from '~/ducks/store';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
-import { getCodebook } from '~/selectors/protocol';
+import { useArchitectClient } from '~/protocolBuilder/useArchitectClient';
+import { useOtherTabName } from '~/protocolBuilder/useOtherTabName';
+import scrollTo from '~/utils/scrollTo';
 
 import type { CodebookLink } from './codebookLinks';
-import EgoType from './EgoType';
-import EntityType from './EntityType';
-import ExternalEntity from './ExternalEntity';
-import Layouts from './Layouts';
-import { useCodebookData } from './useCodebookData';
+import {
+  type CodebookSection,
+  filterCodebookSections,
+  makeGetCodebookSections,
+  typeSectionKey,
+  unusedAttributeCount,
+} from './codebookSections';
+import CodebookSidebar from './CodebookSidebar';
+import {
+  type CodebookView,
+  getCodebookView,
+  setCodebookView,
+} from './codebookView';
+import LayoutSectionRows from './LayoutSectionRows';
+import { rowControlId, sectionControlId } from './sectionElements';
+import TypeSectionRows, { type OpenAttribute } from './TypeSectionRows';
+import { type CodebookColumn, useCodebookColumns } from './useCodebookColumns';
+import { useCodebookDeletion } from './useCodebookDeletion';
 import { useCodebookEditors } from './useCodebookEditors';
+import { useCurrentSection } from './useCurrentSection';
+
 const messages = defineMessages({
-  searchTheCodebookByName: {
-    id: 'architect.codebook.codebook.searchTheCodebookByName',
-    defaultMessage: 'Search the codebook by name',
+  nothingMatches: {
+    id: 'architect.codebook.codebook.nothingMatches',
+    defaultMessage: 'Nothing matches your search.',
     description:
-      'Label of the search field at the top of the Codebook page of Architect, read by the researcher. The field filters the node types, edge types, variables and layouts listed below it by name.',
+      'Shown on the Codebook page of Architect in place of the list of types and attributes when nothing matches the search and the “Show unused only” filter. Read by the researcher who designs the protocol.',
   },
-  searchTypesAndAttributesByName: {
-    id: 'architect.codebook.codebook.searchTypesAndAttributesByName',
-    defaultMessage: 'Search types, attributes and layouts by name...',
+  nothingUnused: {
+    id: 'architect.codebook.codebook.nothingUnused',
+    defaultMessage: 'Everything in the codebook is used.',
     description:
-      'Placeholder inside the search field at the top of the Codebook page of Architect, read by the researcher. Types means node types and edge types; attributes means the codebook variables recorded about them; layouts means the named sets of node positions in the codebook.',
+      'Shown on the Codebook page of Architect in place of the list of types and attributes when “Show unused only” is ticked, the search field is empty and nothing is unused. Read by the researcher who designs the protocol.',
   },
-  showUnusedOnly: {
-    id: 'architect.codebook.codebook.showUnusedOnly',
-    defaultMessage: 'Show unused only',
+  attribute: {
+    id: 'architect.codebook.table.attribute',
+    defaultMessage: 'Attribute',
     description:
-      'Label of the checkbox at the top of the Codebook page of Architect, read by the researcher. When it is ticked, the page lists only the node types, edge types, variables and layouts that are not in use.',
+      'Heading of the column of attribute names in the table on the Codebook page of Architect. Read by the researcher who designs the protocol.',
   },
-  thereAreCurrentlyNoTypesOr: {
-    id: 'architect.codebook.codebook.thereAreCurrentlyNoTypesOr',
-    defaultMessage:
-      'There are currently no types or attributes defined in this protocol. Use the buttons below to create your first node or edge type, or add ego attributes.',
+  type: {
+    id: 'architect.codebook.table.type',
+    defaultMessage: 'Type',
     description:
-      'Message on the Codebook page when the protocol has no node types, edge types, ego attributes or network resources yet. The buttons below it create a node type, an edge type or an ego attribute.',
+      'Heading of the column of attribute types, such as Text or Number, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol.',
   },
-  ego: {
-    id: 'architect.codebook.codebook.ego',
-    defaultMessage: 'Ego',
+  options: {
+    id: 'architect.codebook.table.options',
+    defaultMessage: 'Options',
     description:
-      'Heading of the Codebook page section for the ego, the study participant being interviewed, whose own attributes (variables) are listed under it.',
+      'Heading of the column that lists the options that a participant chooses from, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol.',
   },
-  egoAttributes: {
-    id: 'architect.codebook.codebook.egoAttributes',
-    defaultMessage: 'Ego attributes',
+  validation: {
+    id: 'architect.codebook.table.validation',
+    defaultMessage: 'Validation',
     description:
-      'Title of the section on the Codebook page listing the ego attributes, the codebook variables recorded about the participant themselves rather than about people they name.',
+      'Heading of the column of validation rules, such as Required, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol.',
   },
-  reviewTheAttributesCollectedAboutThe: {
-    id: 'architect.codebook.codebook.reviewTheAttributesCollectedAboutThe',
-    defaultMessage: 'Review the attributes collected about the participant.',
+  usedIn: {
+    id: 'architect.codebook.table.usedIn',
+    defaultMessage: 'Used in',
     description:
-      'Hint under the Ego attributes section title, saying that the section lists the attributes (variables) collected about the participant.',
-  },
-  nodeTypes: {
-    id: 'architect.codebook.codebook.nodeTypes',
-    defaultMessage: 'Node Types ({value1, number})',
-    description:
-      'Codebook section heading. value1 is the total number of node types in the protocol. A node type is a kind of person or thing that participants name, such as Person.',
-  },
-  createNodeType: {
-    id: 'architect.codebook.codebook.createNodeType',
-    defaultMessage: 'Create node type',
-    description:
-      'Button beside the Node Types heading on the Codebook page that opens a dialog for creating a new node type. Create is a verb.',
-  },
-  noNodeTypesYet: {
-    id: 'architect.codebook.codebook.noNodeTypesYet',
-    defaultMessage: 'No node types yet.',
-    description:
-      'Message under the Node Types heading on the Codebook page when the protocol has no node types.',
-  },
-  edgeTypes: {
-    id: 'architect.codebook.codebook.edgeTypes',
-    defaultMessage: 'Edge Types ({value1, number})',
-    description:
-      'Codebook section heading. value1 is the total number of edge types in the protocol. An edge type is a kind of relationship between two nodes, such as Friend.',
-  },
-  createEdgeType: {
-    id: 'architect.codebook.codebook.createEdgeType',
-    defaultMessage: 'Create edge type',
-    description:
-      'Button beside the Edge Types heading on the Codebook page that opens a dialog for creating a new edge type. Create is a verb.',
-  },
-  noEdgeTypesYet: {
-    id: 'architect.codebook.codebook.noEdgeTypesYet',
-    defaultMessage: 'No edge types yet.',
-    description:
-      'Message under the Edge Types heading on the Codebook page when the protocol has no edge types.',
-  },
-  networkAssets: {
-    id: 'architect.codebook.codebook.networkAssets',
-    defaultMessage: 'Network Assets ({value1, number})',
-    description:
-      'Codebook section heading. value1 is the total number of network resources in the protocol. A network resource is an uploaded file of nodes or edges that stages can use as a roster.',
+      'Heading of the column that says how many stages use each attribute, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol.',
   },
 });
 
+const COLUMN_HEADINGS: Record<CodebookColumn, MessageDescriptor> = {
+  attribute: messages.attribute,
+  type: messages.type,
+  options: messages.options,
+  validation: messages.validation,
+  usedIn: messages.usedIn,
+};
+
+const COLUMN_WIDTHS: Record<CodebookColumn, string> = {
+  attribute: 'w-[36%]',
+  type: 'w-[12%]',
+  options: '',
+  validation: 'w-[13%]',
+  usedIn: 'w-[18%]',
+};
+
+/** The columns that share a narrower table. */
+const NARROW_COLUMN_WIDTHS: Record<CodebookColumn, string> = {
+  ...COLUMN_WIDTHS,
+  attribute: '',
+  type: 'w-[22%]',
+  usedIn: 'w-[34%]',
+};
+
+/** How long what was just created or linked to stays highlighted. */
+const HIGHLIGHT_MS = 2500;
+
+/** The height of the column headings and of a section's header above a row. */
+const HEADINGS_HEIGHT = '2.75rem';
+const HEADERS_HEIGHT = '7rem';
+
+/**
+ * The sections with the open attribute in them, whether or not the filters
+ * would list it: an editor with unsaved changes is never taken off the page
+ * by a search.
+ */
+const withOpenAttribute = (
+  listed: readonly CodebookSection[],
+  all: readonly CodebookSection[],
+  open: OpenAttribute,
+): readonly CodebookSection[] => {
+  const byKey = new Map(listed.map((section) => [section.key, section]));
+  return all.flatMap((section) => {
+    const match = byKey.get(section.key);
+    if (section.key !== open.sectionKey || section.kind !== 'type') {
+      return match ? [match] : [];
+    }
+    const kept = new Set(
+      match?.kind === 'type' ? match.attributes.map(({ id }) => id) : [],
+    );
+    const attributes = section.attributes.filter(
+      ({ id }) => kept.has(id) || id === open.id,
+    );
+    return [
+      {
+        ...section,
+        attributes,
+        dynamicAttributes:
+          match?.kind === 'type' ? match.dynamicAttributes : [],
+      },
+    ];
+  });
+};
+
+const hasAttribute = (
+  sections: readonly CodebookSection[],
+  { sectionKey, id }: OpenAttribute,
+): boolean =>
+  sections.some(
+    (section) =>
+      section.key === sectionKey &&
+      section.kind === 'type' &&
+      section.attributes.some((attribute) => attribute.id === id),
+  );
+
 type CodebookProps = {
-  /** A type whose editor the page's URL asked to open. */
+  /** What the page's URL asked to open. */
   link?: CodebookLink;
-  /** Told when the editor opened by `link` closes. */
+  /** Told when the page has done with `link`, so that the URL can drop it. */
   onLinkClosed?: () => void;
 };
 
-const CodebookSearchObserver = ({
-  onChange,
-}: {
-  onChange: (search: string) => void;
-}) => {
-  const values = useFormValue(['search'] as const);
-
-  useEffect(() => {
-    onChange(typeof values.search === 'string' ? values.search : '');
-  }, [onChange, values.search]);
-
-  return null;
+/**
+ * The codebook of the open protocol: the participant, the node types and edge
+ * types with their attributes, and the layouts, as one table with a list of
+ * its sections beside it.
+ */
+const Codebook = (props: CodebookProps) => {
+  const store = useStore<RootState>();
+  const client = useArchitectClient(store, useOtherTabName());
+  const protocolId = useAppSelector(getActiveProtocolId);
+  if (protocolId === null) return null;
+  return (
+    // An open editor counts as one of Architect's own nested editors, so the
+    // tab lock, the read-only demotion, a refresh and every way off the page
+    // ask about its unsaved work.
+    <ProtocolBuilder
+      adapter={client.adapter}
+      protocolId={protocolId}
+      dialogDraftRegistrar={registerNestedDraft}
+    >
+      <CodebookContent {...props} />
+    </ProtocolBuilder>
+  );
 };
 
-const Codebook = ({ link, onLinkClosed }: CodebookProps) => {
+/** Where focus goes when what had it is deleted. */
+const focusSection = (sectionKey: string) => () =>
+  document.getElementById(sectionControlId(sectionKey));
+const focusPage = () =>
+  document.querySelector<HTMLElement>('[data-route-focus-target]');
+
+/** Somewhere on the page to move to once it is drawn. */
+type Destination = Readonly<{
+  sectionKey: string;
+  controlId: string;
+  highlight: boolean;
+}>;
+
+const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
   const intl = useAppIntl();
-  const { editEntity, addVariable, dialogs } = useCodebookEditors(
-    link,
-    onLinkClosed,
-  );
+  const store = useStore<RootState>();
   const readOnly = useProtocolReadOnly();
-  const codebook = useSelector(getCodebook);
-  const {
-    nodes,
-    edges,
-    processedNetworkAssets,
-    hasEgoVariables,
-    hasNodes,
-    hasEdges,
-    hasNetworkAssets,
-  } = useCodebookData(codebook);
-  const hasAnyContent =
-    hasEgoVariables || hasNodes || hasEdges || hasNetworkAssets;
-  const [search, setSearch] = useState('');
-  const [unusedOnly, setUnusedOnly] = useState(false);
-  const unusedOnlyId = useId();
+  const getSections = useMemo(() => makeGetCodebookSections(intl), [intl]);
+  const sections = useSelector(getSections);
+
+  const [view, setView] = useState(getCodebookView);
+  const updateView = useCallback((next: Partial<CodebookView>) => {
+    setView((current) => ({ ...current, ...next }));
+  }, []);
+  useEffect(() => {
+    setCodebookView(view);
+  }, [view]);
+  const { search, unusedOnly, collapsed } = view;
+  const filtering = search.trim() !== '' || unusedOnly;
+
+  const editorRef = useRef<CodebookVariableInlineEditorHandle>(null);
+  const [openAttribute, setOpenAttribute] = useState<OpenAttribute | null>(
+    null,
+  );
+  // Whether the open attribute has unsaved changes.
+  const [edited, setEdited] = useState(false);
+  const closeAttribute = useCallback(() => {
+    setOpenAttribute(null);
+    setEdited(false);
+  }, []);
+
+  const matching = useMemo(
+    () => filterCodebookSections(sections, { search, unusedOnly }, intl.locale),
+    [sections, search, unusedOnly, intl.locale],
+  );
+  const listed =
+    openAttribute !== null && edited
+      ? withOpenAttribute(matching, sections, openAttribute)
+      : matching;
+
+  const headingRef = useRef<HTMLTableCellElement>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
+  const columns = useCodebookColumns(tableRef);
+  const { reading, current, choose } = useCurrentSection(
+    listed.map(({ key }) => key),
+    headingRef,
+  );
+
+  const [destination, setDestination] = useState<Destination | null>(null);
+  const [highlighted, setHighlighted] = useState<string>();
+  // What the page last moved to for an editor that is still closing.
+  const movedTo = useRef<string | null>(null);
+
+  /** Moves to a section, or to one of its attributes, once it is listed. */
+  const goTo = useCallback(
+    (
+      sectionKey: string,
+      {
+        attributeId,
+        highlight = false,
+      }: Readonly<{ attributeId?: string; highlight?: boolean }> = {},
+    ) => {
+      setView((latest) => {
+        // Read from the store: what was just created is not in the sections
+        // that this render was given.
+        const visible = filterCodebookSections(
+          getSections(store.getState()),
+          latest,
+          intl.locale,
+        );
+        const shown =
+          attributeId === undefined
+            ? visible.some(({ key }) => key === sectionKey)
+            : hasAttribute(visible, { sectionKey, id: attributeId });
+        if (shown && !latest.collapsed.has(sectionKey)) return latest;
+        return {
+          ...(shown ? latest : { search: '', unusedOnly: false }),
+          collapsed: new Set(
+            [...latest.collapsed].filter((key) => key !== sectionKey),
+          ),
+        };
+      });
+      setDestination({
+        sectionKey,
+        controlId:
+          attributeId === undefined
+            ? sectionControlId(sectionKey)
+            : rowControlId(sectionKey, attributeId),
+        highlight,
+      });
+    },
+    [getSections, intl.locale, store],
+  );
+
+  useLayoutEffect(() => {
+    if (destination === null) return;
+    const control = document.getElementById(destination.controlId);
+    // Not drawn yet: asked again when the sections or the filters change.
+    if (control === null) return;
+    const isSection =
+      destination.controlId === sectionControlId(destination.sectionKey);
+    // A section's own box, because its header stays in view as it scrolls.
+    const target = control.closest<HTMLElement>(isSection ? 'tbody' : 'tr');
+    if (target) {
+      scrollTo(target, isSection ? HEADINGS_HEIGHT : HEADERS_HEIGHT);
+    }
+    control.focus({ preventScroll: true });
+    choose(destination.sectionKey);
+    if (destination.highlight) {
+      movedTo.current = destination.controlId;
+      // oxlint-disable-next-line react/set-state-in-effect -- highlighted from the moment that it is drawn and scrolled to, which only an effect knows
+      setHighlighted(destination.controlId);
+    }
+    setDestination(null);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `listed` and `collapsed` are the triggers to look again for what was not drawn yet
+  }, [choose, destination, listed, collapsed]);
+
+  useEffect(() => {
+    if (highlighted === undefined) return undefined;
+    const timer = setTimeout(() => setHighlighted(undefined), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [highlighted]);
+
+  /** Does `next` once the open attribute is closed, asking first if need be. */
+  const leaveAttribute = (next: () => void) => {
+    if (openAttribute !== null && editorRef.current !== null) {
+      editorRef.current.requestClose(next);
+      return;
+    }
+    closeAttribute();
+    next();
+  };
+
+  const toggleAttribute = (sectionKey: string, id: string) => {
+    const wasOpen =
+      openAttribute?.sectionKey === sectionKey && openAttribute.id === id;
+    leaveAttribute(() => {
+      if (!wasOpen) setOpenAttribute({ sectionKey, id });
+    });
+  };
+
+  const toggleSection = (sectionKey: string) => {
+    const toggle = () =>
+      setView((latest) => {
+        const next = new Set(latest.collapsed);
+        if (!next.delete(sectionKey)) next.add(sectionKey);
+        return { ...latest, collapsed: next };
+      });
+    if (openAttribute?.sectionKey !== sectionKey) {
+      toggle();
+      return;
+    }
+    leaveAttribute(() => {
+      toggle();
+      // Closing the editor gave focus to its row, which goes too.
+      focusSection(sectionKey)()?.focus();
+    });
+  };
+
+  const { deleteAttribute, deleteType, deleteLayout } = useCodebookDeletion();
+  const { editEntity, addVariable, dialogs } = useCodebookEditors({
+    onCreated: (created) =>
+      goTo(typeSectionKey(created), {
+        ...(created.attribute === undefined
+          ? {}
+          : { attributeId: created.attribute }),
+        highlight: true,
+      }),
+    onLinkClosed: () => onLinkClosed?.(),
+    focusAfterClose: () => {
+      const id = movedTo.current;
+      movedTo.current = null;
+      return id === null ? null : document.getElementById(id);
+    },
+  });
+
+  // Follows a link once: `onLinkClosed` drops it from the URL, so the same
+  // link can be followed again.
+  const linkKey = link
+    ? [link.entity, link.type, link.attribute].join('\n')
+    : undefined;
+  const followedLink = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (linkKey === followedLink.current) return;
+    followedLink.current = linkKey;
+    if (link === undefined) return;
+    const { attribute } = link;
+    const sectionKey = typeSectionKey(link);
+    const all = getSections(store.getState());
+    // A link to a type that is no longer in the codebook leads nowhere.
+    if (!all.some(({ key }) => key === sectionKey)) return;
+    if (
+      attribute !== undefined &&
+      hasAttribute(all, { sectionKey, id: attribute })
+    ) {
+      const openLinked = () => {
+        setOpenAttribute({ sectionKey, id: attribute });
+        goTo(sectionKey, { attributeId: attribute, highlight: true });
+      };
+      onLinkClosed?.();
+      // Another attribute may be open, with unsaved changes to ask about.
+      if (editorRef.current === null) openLinked();
+      else editorRef.current.requestClose(openLinked);
+      return;
+    }
+    // oxlint-disable-next-line react/set-state-in-effect -- the URL asked for this, and only once it has rendered
+    goTo(sectionKey, { highlight: true });
+    // The participant has no editor of its own; an attribute that is gone
+    // leads to the type that it belonged to.
+    if (link.entity === 'ego' || attribute !== undefined) onLinkClosed?.();
+    else editEntity(link.entity, link.type, { fromLink: true });
+  }, [
+    editEntity,
+    editorRef,
+    followedLink,
+    getSections,
+    goTo,
+    link,
+    linkKey,
+    onLinkClosed,
+    store,
+  ]);
+
+  const unusedCount = useMemo(
+    () =>
+      sections.reduce(
+        (count, section) =>
+          section.kind === 'type'
+            ? count + unusedAttributeCount(section)
+            : count,
+        0,
+      ),
+    [sections],
+  );
+  const resultCount = matching.reduce(
+    (count, section) =>
+      section.kind === 'type'
+        ? count + section.attributes.length + section.dynamicAttributes.length
+        : count,
+    0,
+  );
 
   return (
-    <div className="my-10">
-      <Surface className="mb-14" spacing="sm" shadow="sm">
-        <div className="flex flex-wrap items-end gap-5">
-          <Form
-            onSubmit={() => ({ success: true })}
-            className="min-w-72 flex-1 [&>.group]:mb-0!"
+    <div className="@container w-full">
+      <div className="grid grid-cols-1 items-start gap-5 @min-[60rem]:grid-cols-[17rem_minmax(0,1fr)]">
+        <CodebookSidebar
+          sections={listed}
+          filter={view}
+          onFilterChange={(filter) => {
+            // An editor with nothing to lose is closed rather than coming
+            // and going with what is typed.
+            if (openAttribute !== null && !edited) closeAttribute();
+            updateView({
+              search: filter.search,
+              unusedOnly: filter.unusedOnly,
+            });
+          }}
+          unusedCount={unusedCount}
+          current={current}
+          onSelect={goTo}
+          onCreateType={(entity) => editEntity(entity)}
+          readOnly={readOnly}
+        />
+        <div ref={tableRef} className="min-w-0">
+          <output aria-live="polite" className="sr-only" lang="en">
+            {/* oxlint-disable formatjs/no-literal-string-in-jsx -- screen-reader text */}
+            {filtering &&
+              (matching.length === 0
+                ? 'Nothing matches'
+                : `Attributes found: ${resultCount}. Sections shown: ${matching.length}.`)}
+            {/* oxlint-enable formatjs/no-literal-string-in-jsx */}
+          </output>
+          <Table
+            aria-label="Codebook"
+            className="table-fixed"
+            // The page scrolls, not the table, so that the headings and the
+            // header of the section being read can stay in view.
+            surfaceProps={{
+              className: 'overflow-clip border-0 px-2 pb-4',
+              shadow: 'sm',
+            }}
+            scrollerClassName="overflow-visible"
           >
-            <CodebookSearchObserver onChange={setSearch} />
-            <Field
-              name="search"
-              label={intl.formatMessage(messages.searchTheCodebookByName)}
-              component={InputField}
-              initialValue=""
-              type="search"
-              placeholder={intl.formatMessage(
-                messages.searchTypesAndAttributesByName,
-              )}
-              prefixComponent={<Search aria-hidden className="size-4" />}
-            />
-          </Form>
-          <div className="flex shrink-0 items-center gap-3 pb-2.5">
-            <CheckboxField
-              id={unusedOnlyId}
-              value={unusedOnly}
-              onChange={(value) => setUnusedOnly(Boolean(value))}
-            />
-            <Label htmlFor={unusedOnlyId} className="cursor-pointer">
-              {intl.formatMessage(messages.showUnusedOnly)}
-            </Label>
-          </div>
-        </div>
-      </Surface>
-
-      {!hasAnyContent && (
-        <div className="bg-surface-2 border-outline mb-7 rounded border p-7">
-          <Paragraph emphasis="muted" className="text-center">
-            {intl.formatMessage(messages.thereAreCurrentlyNoTypesOr)}
-          </Paragraph>
-        </div>
-      )}
-
-      <div className="mb-14">
-        <Heading level="h2" margin="none" className="mb-5!">
-          {intl.formatMessage(messages.ego)}
-        </Heading>
-        <Section
-          title={intl.formatMessage(messages.egoAttributes)}
-          description={intl.formatMessage(
-            messages.reviewTheAttributesCollectedAboutThe,
-          )}
-        >
-          <EgoType
-            search={search}
-            unusedOnly={unusedOnly}
-            onAddVariable={addVariable}
-            onEditEntity={editEntity}
-          />
-        </Section>
-      </div>
-
-      <div className="mb-14">
-        <div className="mb-5 flex items-center gap-5">
-          <Heading level="h2" margin="none">
-            {intl.formatMessage(messages.nodeTypes, { value1: nodes.length })}
-          </Heading>
-          <Button
-            color="primary"
-            size="sm"
-            icon={<Plus />}
-            disabled={readOnly}
-            onClick={() => editEntity('node')}
-          >
-            {intl.formatMessage(messages.createNodeType)}
-          </Button>
-        </div>
-        {nodes.length === 0 ? (
-          <Paragraph emphasis="muted">
-            {intl.formatMessage(messages.noNodeTypesYet)}
-          </Paragraph>
-        ) : (
-          <div>
-            {nodes.map((node) => (
-              <EntityType
-                key={node.type}
-                entity={node.entity}
-                type={node.type}
-                inUse={node.inUse}
-                usage={[...node.usage]}
-                search={search}
-                unusedOnly={unusedOnly}
-                onEditEntity={editEntity}
-                onAddVariable={addVariable}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="mb-14">
-        <div className="mb-5 flex items-center gap-5">
-          <Heading level="h2" margin="none">
-            {intl.formatMessage(messages.edgeTypes, { value1: edges.length })}
-          </Heading>
-          <Button
-            color="primary"
-            size="sm"
-            icon={<Plus />}
-            disabled={readOnly}
-            onClick={() => editEntity('edge')}
-          >
-            {intl.formatMessage(messages.createEdgeType)}
-          </Button>
-        </div>
-        {edges.length === 0 ? (
-          <Paragraph emphasis="muted">
-            {intl.formatMessage(messages.noEdgeTypesYet)}
-          </Paragraph>
-        ) : (
-          <div>
-            {edges.map((edge) => (
-              <EntityType
-                key={edge.type}
-                entity={edge.entity}
-                type={edge.type}
-                inUse={edge.inUse}
-                usage={[...edge.usage]}
-                search={search}
-                unusedOnly={unusedOnly}
-                onEditEntity={editEntity}
-                onAddVariable={addVariable}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      <Layouts search={search} unusedOnly={unusedOnly} />
-
-      {processedNetworkAssets.length > 0 && (
-        <div className="mb-14">
-          <Heading level="h2" margin="none" className="mb-5">
-            {intl.formatMessage(messages.networkAssets, {
-              value1: processedNetworkAssets.length,
+            <colgroup>
+              {columns.map((column) => (
+                <col
+                  key={column}
+                  className={
+                    columns.includes('options')
+                      ? COLUMN_WIDTHS[column]
+                      : NARROW_COLUMN_WIDTHS[column]
+                  }
+                />
+              ))}
+            </colgroup>
+            <TableHeader>
+              <TableRow className="h-11 transition-none">
+                {columns.map((column, index) => (
+                  <TableHead
+                    key={column}
+                    ref={index === 0 ? headingRef : undefined}
+                    scope="col"
+                    // The box above each heading continues the card up behind
+                    // the navigation bar, so that rows which have scrolled
+                    // past the headings are not seen around the bar.
+                    className="bg-surface before:bg-surface sticky top-(--architect-nav-height) z-3 w-auto px-3 text-sm whitespace-normal before:absolute before:inset-x-0 before:bottom-full before:h-(--architect-nav-height)"
+                  >
+                    <span className="text-current/70">
+                      {intl.formatMessage(COLUMN_HEADINGS[column])}
+                    </span>
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            {listed.map((section) => {
+              const shared = {
+                columns,
+                expanded: !collapsed.has(section.key),
+                onToggle: () => toggleSection(section.key),
+                current: section.key === current,
+                pinned: section.key === reading,
+                highlighted,
+                readOnly,
+                onGoToSection: (key: string) => goTo(key),
+              };
+              if (section.kind === 'layout') {
+                return (
+                  <LayoutSectionRows
+                    key={section.key}
+                    {...shared}
+                    section={section}
+                    onDelete={() => deleteLayout(section.layout, focusPage)}
+                  />
+                );
+              }
+              const { subject } = section;
+              return (
+                <TypeSectionRows
+                  key={section.key}
+                  {...shared}
+                  section={section}
+                  filtered={filtering}
+                  openAttributeId={
+                    openAttribute?.sectionKey === section.key
+                      ? openAttribute.id
+                      : undefined
+                  }
+                  onToggleAttribute={(id) => toggleAttribute(section.key, id)}
+                  onCloseAttribute={() => {
+                    closeAttribute();
+                    if (openAttribute === null) return;
+                    // Back to the row, which the editor was opened from.
+                    document
+                      .getElementById(
+                        rowControlId(section.key, openAttribute.id),
+                      )
+                      ?.focus();
+                  }}
+                  onAttributeEdited={() => setEdited(true)}
+                  editorRef={editorRef}
+                  onEditType={(focus) =>
+                    editEntity(
+                      subject.entity,
+                      subject.type,
+                      focus === undefined ? {} : { focus },
+                    )
+                  }
+                  onAddAttribute={() => addVariable(subject)}
+                  onDeleteAttribute={(attribute) =>
+                    deleteAttribute(
+                      subject,
+                      attribute,
+                      focusSection(section.key),
+                      closeAttribute,
+                    )
+                  }
+                  onDeleteType={() => {
+                    if (subject.entity !== 'ego') {
+                      deleteType(subject, section.name, focusPage);
+                    }
+                  }}
+                />
+              );
             })}
-          </Heading>
-          {processedNetworkAssets.map((networkAsset) => (
-            <ExternalEntity
-              key={networkAsset.id}
-              id={networkAsset.id}
-              name={networkAsset.name}
-            />
-          ))}
+          </Table>
+          {listed.length === 0 && (
+            <Paragraph emphasis="muted" className="mt-6 text-center">
+              {intl.formatMessage(
+                search.trim() === ''
+                  ? messages.nothingUnused
+                  : messages.nothingMatches,
+              )}
+            </Paragraph>
+          )}
+          {dialogs}
         </div>
-      )}
-      {dialogs}
+      </div>
     </div>
   );
 };
+
 export default Codebook;

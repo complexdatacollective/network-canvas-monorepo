@@ -161,19 +161,6 @@ export const getStageIndex = (state: RootState, id: string) => {
   return stageIndex;
 };
 
-const networkTypes = new Set(['network', 'async:network']);
-
-// TODO: Does this method make sense here?
-export const getNetworkAssets = createSelector(
-  getAssetManifest,
-  (assetManifest) =>
-    Object.fromEntries(
-      Object.entries(assetManifest).filter(([, asset]) =>
-        networkTypes.has(asset.type),
-      ),
-    ),
-);
-
 // Timeline selector
 export const getTimelineLocus = (state: RootState): string | null => {
   // Timeline entries are now Locus objects ({ id, path }); return the id.

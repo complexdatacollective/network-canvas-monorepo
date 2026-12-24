@@ -1,0 +1,569 @@
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { getCodebook } from '~/selectors/protocol';
+import {
+  templateTypeId,
+  templateVariableId,
+} from '~/templates/__tests__/templateCodebookIds';
+import { developmentProtocol } from '~/templates/development-protocol';
+
+import { querySection, renderCodebook, sectionNamed } from './renderCodebook';
+
+const PERSON = templateTypeId(developmentProtocol, 'node', 'person');
+const personAttribute = (name: string) =>
+  templateVariableId(
+    developmentProtocol,
+    { entity: 'node', typeName: 'person' },
+    name,
+  );
+const SHORT_NAME = '6f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
+const GREETING = '7f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
+
+/** Gives the person type and the participant a dynamic attribute each. */
+const withDynamicAttributes = (protocol: CurrentProtocol) => {
+  const person = protocol.codebook.node?.[PERSON];
+  if (person === undefined) throw new Error('No person type.');
+  person.dynamicAttributes = {
+    [SHORT_NAME]: { name: 'Short name', text: { en: 'Pal' } },
+  };
+  protocol.codebook.ego = {
+    ...protocol.codebook.ego,
+    dynamicAttributes: {
+      [GREETING]: { name: 'Greeting', text: { en: 'Hello' } },
+    },
+  };
+};
+
+const rowOf = (name: string) => {
+  const row = screen.getByRole('button', { name }).closest('tr');
+  if (row === null) throw new Error(`No row for “${name}”.`);
+  return row;
+};
+const attributeRow = (name: string) => rowOf(`Edit attribute ${name}`);
+const nav = () => screen.getByRole('navigation', { name: 'Codebook sections' });
+const entry = (name: RegExp) => within(nav()).getByRole('button', { name });
+const marked = () => nav().querySelector('[aria-current="location"]');
+const search = () =>
+  screen.getByRole('searchbox', { name: 'Search the codebook' });
+const nameField = () => screen.getByRole('textbox', { name: 'Attribute name' });
+const queryNameField = () =>
+  screen.queryByRole('textbox', { name: 'Attribute name' });
+const confirm = () => globalThis.__architectDialogMocks.confirm;
+
+const variableNamed = (
+  store: ReturnType<typeof renderCodebook>['store'],
+  id: string,
+) => getCodebook(store.getState())?.node?.[PERSON]?.variables?.[id];
+
+beforeEach(() => {
+  confirm().mockClear();
+});
+
+describe('dynamic attributes', () => {
+  it('are rows of the type or the participant that they belong to', () => {
+    renderCodebook({ prepare: withDynamicAttributes });
+
+    for (const [section, name] of [
+      ['person', 'Edit the label of person'],
+      ['person', 'Edit dynamic attribute Short name'],
+      ['Ego', 'Edit dynamic attribute Greeting'],
+    ] as const) {
+      const row = rowOf(name);
+      expect(sectionNamed(section)).toContainElement(row);
+      expect(within(row).getByText('Dynamic')).toBeInTheDocument();
+    }
+    expect(rowOf('Edit the label of person')).toHaveTextContent(
+      'Shown on every node of this type',
+    );
+    expect(rowOf('Edit dynamic attribute Short name')).toHaveTextContent(
+      'Not used',
+    );
+  });
+
+  it('count as attributes, and the summary says how many there are', () => {
+    renderCodebook({ prepare: withDynamicAttributes });
+
+    // 23 attributes, the label and the one added.
+    expect(sectionNamed('person')).toHaveTextContent(
+      '25 attributes (2 dynamic)',
+    );
+    expect(entry(/^person/)).toHaveTextContent('25');
+  });
+
+  it('are found by the search', async () => {
+    const { user } = renderCodebook({ prepare: withDynamicAttributes });
+
+    await user.type(search(), 'short na');
+
+    expect(rowOf('Edit dynamic attribute Short name')).toBeInTheDocument();
+    expect(querySection('Ego')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit the label of person' }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('the table', () => {
+  it('describes an attribute in words', () => {
+    renderCodebook();
+
+    const cells = within(attributeRow('contactFreq'))
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
+    expect(cells).toEqual([
+      'Ordinal',
+      'Last 24 hours, Last week, Last six months, Last two years, Over two years ago',
+      'None',
+      '2 stages',
+    ]);
+    expect(attributeRow('discussType')).toHaveTextContent(
+      /Required, Minimum number.*: 1/,
+    );
+    expect(
+      within(attributeRow('advice_friend')).getByText('Boolean'),
+    ).toBeInTheDocument();
+    expect(
+      within(attributeRow('advice_friend')).getByText('Not used'),
+    ).toBeInTheDocument();
+  });
+
+  it('closes and opens a section', async () => {
+    const { user } = renderCodebook();
+    const disclosure = screen.getByRole('button', { name: 'person' });
+
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    await user.click(disclosure);
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByRole('button', { name: 'Edit attribute contactFreq' }),
+    ).not.toBeInTheDocument();
+    await user.click(disclosure);
+    expect(attributeRow('contactFreq')).toBeInTheDocument();
+  });
+
+  it('says what to remove first in place of a delete button that could not be used', async () => {
+    const { user } = renderCodebook();
+
+    // Used in stages and in the allowed connections of an edge type.
+    const person = within(sectionNamed('person'));
+    expect(
+      person.queryByRole('button', { name: 'Delete type' }),
+    ).not.toBeInTheDocument();
+    expect(
+      person.getByText(
+        'To delete this type, first remove it from the places listed under “Used in”.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(sectionNamed('family member')).getByText(
+        'To delete this type, first remove it from the stages listed under “Used in”.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit attribute contactFreq' }),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Delete attribute' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'To delete this attribute, first remove it from the stages listed under “Used in”.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit attribute advice_friend' }),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Delete attribute' }),
+    ).toBeEnabled();
+  });
+
+  it('shows no disabled delete button', () => {
+    renderCodebook();
+
+    for (const button of screen.getAllByRole('button', { name: /^Delete/ })) {
+      expect(button).toBeEnabled();
+    }
+  });
+});
+
+describe('the list of sections', () => {
+  it('moves to a section, opens it, gives it the focus and marks its entry', async () => {
+    const { user } = renderCodebook();
+    const disclosure = screen.getByRole('button', { name: 'venue' });
+    await user.click(disclosure);
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+    const section = sectionNamed('venue');
+    let clearance = '';
+    const scrollIntoView = vi.fn<(options?: ScrollIntoViewOptions) => void>(
+      () => {
+        clearance = section.style.scrollMarginTop;
+      },
+    );
+    section.scrollIntoView = scrollIntoView;
+
+    await user.click(entry(/^venue/));
+
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(disclosure).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'start',
+    });
+    // Clear of the navigation bar and of the column headings under it.
+    expect(clearance).toMatch(/--architect-nav-height.*2\.75rem/);
+    expect(marked()).toBe(entry(/^venue/));
+  });
+
+  it('marks the section that has scrolled up to the headings, but keeps a chosen one marked while the page moves to it', async () => {
+    const { user } = renderCodebook();
+    // The sections are laid out one after another, 1000 pixels tall.
+    let scrolled = 0;
+    const bodies = [...document.querySelectorAll('tbody')];
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        const index = bodies.indexOf(this as HTMLTableSectionElement);
+        const top = index === -1 ? 0 : 100 + index * 1000 - scrolled;
+        return new DOMRect(0, top, 1000, index === -1 ? 50 : 1000);
+      },
+    );
+    const scrollTo = async (position: number) => {
+      scrolled = position;
+      fireEvent.scroll(document);
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    };
+
+    await scrollTo(1500);
+    await waitFor(() => expect(marked()).toBe(entry(/^person/)));
+
+    // The page cannot scroll as far as the last section.
+    await user.click(entry(/^people_and_venues/));
+    await scrollTo(3500);
+    expect(marked()).toBe(entry(/^people_and_venues/));
+
+    // The researcher scrolls on.
+    fireEvent.wheel(document);
+    await scrollTo(1500);
+    await waitFor(() => expect(marked()).toBe(entry(/^person/)));
+    vi.restoreAllMocks();
+  });
+});
+
+describe('the search and the unused filter', () => {
+  it('list what matches the name of a type, an attribute or an option, and hide the rest', async () => {
+    const { user } = renderCodebook();
+
+    // An option of discussType.
+    await user.type(search(), 'weather');
+    expect(attributeRow('discussType')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit attribute contactFreq' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(nav())
+        .getAllByRole('heading')
+        .map(({ textContent }) => textContent),
+    ).toEqual(['Node types']);
+    expect(
+      screen.getByText('Attributes found: 1. Sections shown: 1.'),
+    ).toBeInTheDocument();
+
+    // Every attribute of a type whose name matches.
+    await user.clear(search());
+    await user.type(search(), 'family_edge');
+    expect(
+      within(sectionNamed('family_edge')).getAllByRole('rowheader'),
+    ).toHaveLength(3);
+  });
+
+  it('say when nothing matches', async () => {
+    const { user } = renderCodebook();
+
+    await user.type(search(), 'zzz');
+
+    expect(screen.getByText('Nothing matches your search.')).toBeVisible();
+    expect(screen.getByText('Nothing matches')).toHaveAttribute(
+      'aria-live',
+      'polite',
+    );
+    expect(within(nav()).queryByRole('heading')).not.toBeInTheDocument();
+  });
+
+  it('narrow the page to what nothing uses, which is counted beside the filter', async () => {
+    const { user } = renderCodebook({ prepare: withDynamicAttributes });
+
+    // Seven attributes, and the two dynamic attributes added here.
+    expect(
+      screen.getByRole('checkbox', { name: 'Show unused only' }).parentElement,
+    ).toHaveTextContent('9 unused attributes');
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Show unused only' }),
+    );
+
+    expect(attributeRow('advice_friend')).toBeInTheDocument();
+    expect(rowOf('Edit dynamic attribute Short name')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit attribute contactFreq' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('are as they were when the page is opened again', async () => {
+    const { user, unmount } = renderCodebook();
+    await user.type(search(), 'advice_friend');
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Show unused only' }),
+    );
+    unmount();
+
+    renderCodebook({ keepView: true });
+
+    expect(search()).toHaveValue('advice_friend');
+    expect(
+      screen.getByRole('checkbox', { name: 'Show unused only' }),
+    ).toBeChecked();
+  });
+});
+
+describe('editing an attribute in its row', () => {
+  const rename = async (
+    { user }: Pick<ReturnType<typeof renderCodebook>, 'user'>,
+    name: string,
+  ) => {
+    await user.clear(nameField());
+    await user.type(nameField(), name);
+  };
+
+  it('saves the change and closes the row', async () => {
+    const page = renderCodebook();
+    await page.user.click(
+      screen.getByRole('button', { name: 'Edit attribute contactFreq' }),
+    );
+    await rename(page, 'favourites');
+    await page.user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    const row = await screen.findByRole('button', {
+      name: 'Edit attribute favourites',
+    });
+    await waitFor(() => expect(row).toHaveAttribute('aria-expanded', 'false'));
+    expect(
+      variableNamed(page.store, personAttribute('contactFreq'))?.name,
+    ).toBe('favourites');
+    expect(row).toHaveFocus();
+  });
+
+  it('opens from anywhere in the row, and from the keyboard', async () => {
+    const { user } = renderCodebook();
+    await user.click(within(attributeRow('contactFreq')).getByText('Ordinal'));
+    expect(nameField()).toHaveValue('contactFreq');
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(queryNameField()).not.toBeInTheDocument());
+    screen.getByRole('button', { name: 'Edit attribute contactType' }).focus();
+    await user.keyboard('{Enter}');
+    expect(nameField()).toHaveValue('contactType');
+  });
+
+  it('refuses a name that another attribute has', async () => {
+    const page = renderCodebook();
+    await page.user.click(
+      screen.getByRole('button', { name: 'Edit attribute contactFreq' }),
+    );
+    await rename(page, 'discussType');
+    await page.user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(nameField()).toBeInvalid());
+    expect(
+      variableNamed(page.store, personAttribute('contactFreq'))?.name,
+    ).toBe('contactFreq');
+  });
+
+  it('opens one row at a time, and asks nothing when there is nothing to lose', async () => {
+    const { user } = renderCodebook();
+    await user.click(
+      screen.getByRole('button', { name: 'Edit attribute contactFreq' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Edit attribute contactType' }),
+    );
+
+    expect(nameField()).toHaveValue('contactType');
+    expect(confirm()).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['opening another row', 'Edit attribute contactType'],
+    ['closing the row', 'Edit attribute contactFreq'],
+    ['closing the section', 'person'],
+    ['cancelling', 'Cancel'],
+  ])('asks before %s discards changes', async (_action, control) => {
+    const page = renderCodebook();
+    await page.user.click(
+      screen.getByRole('button', { name: 'Edit attribute contactFreq' }),
+    );
+    await rename(page, 'favourites');
+
+    // Keeps editing.
+    confirm().mockResolvedValueOnce(false);
+    await page.user.click(screen.getByRole('button', { name: control }));
+    expect(confirm()).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Discard your changes?' }),
+    );
+    expect(nameField()).toHaveValue('favourites');
+
+    // Discards the changes.
+    await page.user.click(screen.getByRole('button', { name: control }));
+    await waitFor(() =>
+      expect(queryNameField()?.getAttribute('value')).not.toBe('favourites'),
+    );
+    expect(
+      variableNamed(page.store, personAttribute('contactFreq'))?.name,
+    ).toBe('contactFreq');
+  });
+
+  it('keeps unsaved changes on the page whatever is searched for', async () => {
+    const page = renderCodebook();
+    await page.user.click(
+      screen.getByRole('button', { name: 'Edit attribute contactFreq' }),
+    );
+    await rename(page, 'favourites');
+
+    await page.user.type(search(), 'weather');
+
+    expect(nameField()).toHaveValue('favourites');
+    expect(attributeRow('discussType')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit attribute contactType' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('fixes the type of an attribute that is in use, and says why', async () => {
+    const { user } = renderCodebook();
+    const reason = 'The type can’t be changed while the attribute is in use.';
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit attribute contactFreq' }),
+    );
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('combobox', { name: 'Attribute type' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit attribute advice_friend' }),
+    );
+    expect(screen.queryByText(reason)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'Attribute type' }),
+    ).toBeEnabled();
+  });
+
+  it('does not offer to edit options that a stage manages', async () => {
+    const { user } = renderCodebook();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit attribute genderIdentity' }),
+    );
+
+    expect(
+      screen.getByText(
+        /^These options are managed by the .Family Pedigree.+ stage/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Create new option' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('closes the row of an attribute that is deleted', async () => {
+    const { store, user } = renderCodebook();
+    // As the dialog does once its question is answered with a yes.
+    confirm().mockImplementationOnce(
+      async ({ onConfirm }: { onConfirm: () => Promise<void> }) => {
+        await onConfirm();
+        return true;
+      },
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Edit attribute advice_friend' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete attribute' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Edit attribute advice_friend' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(queryNameField()).not.toBeInTheDocument();
+    expect(
+      variableNamed(store, personAttribute('advice_friend')),
+    ).toBeUndefined();
+  });
+});
+
+describe('links to the page', () => {
+  it('open the attribute that they name, past the filters that would hide it', async () => {
+    const first = renderCodebook();
+    await first.user.type(search(), 'zzz');
+    first.unmount();
+    const onLinkClosed = vi.fn();
+
+    renderCodebook({
+      keepView: true,
+      link: {
+        entity: 'node',
+        type: PERSON,
+        attribute: personAttribute('contactFreq'),
+      },
+      onLinkClosed,
+    });
+
+    expect(await screen.findByDisplayValue('contactFreq')).toBeInTheDocument();
+    expect(search()).toHaveValue('');
+    expect(onLinkClosed).toHaveBeenCalledTimes(1);
+  });
+
+  it('ask before they replace an attribute with unsaved changes', async () => {
+    const page = renderCodebook();
+    await page.user.click(
+      screen.getByRole('button', { name: 'Edit attribute contactFreq' }),
+    );
+    await page.user.type(nameField(), '_edited');
+    confirm().mockResolvedValueOnce(false);
+
+    page.rerender({
+      link: {
+        entity: 'node',
+        type: PERSON,
+        attribute: personAttribute('contactType'),
+      },
+    });
+
+    await waitFor(() =>
+      expect(confirm()).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Discard your changes?' }),
+      ),
+    );
+    expect(nameField()).toHaveValue('contactFreq_edited');
+  });
+
+  it('move to the participant', async () => {
+    const onLinkClosed = vi.fn();
+    renderCodebook({ link: { entity: 'ego' }, onLinkClosed });
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Ego' })).toHaveFocus(),
+    );
+    expect(onLinkClosed).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

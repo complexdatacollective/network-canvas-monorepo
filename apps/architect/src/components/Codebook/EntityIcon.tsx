@@ -101,13 +101,6 @@ const renderIcon = ({
           style={color ? edgeIconStyle(color) : undefined}
         />
       );
-    case 'asset':
-      return (
-        <Icon
-          name="menu-sociogram"
-          className="[--icon-tone-primary:oklch(var(--cerulean-blue--dark))] [--icon-tone-secondary:oklch(var(--cerulean-blue))]"
-        />
-      );
     default:
       return null;
   }

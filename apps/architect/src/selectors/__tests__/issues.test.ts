@@ -4,6 +4,7 @@ import {
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { RootState } from '~/ducks/modules/root';
 import { buildMapboxToken } from '~/templates/__tests__/buildMapboxToken';
@@ -122,6 +123,32 @@ describe('issues selectors', () => {
 
       expect(result.count).toBe(1);
       expect(result.names).toEqual(['Unused variable']);
+    });
+
+    it('counts a dynamic attribute that nothing shows, and not one that the label shows', () => {
+      const shown = testVariableId('shown dynamic attribute');
+      const spare = testVariableId('spare dynamic attribute');
+      const person = protocol.codebook.node[PERSON];
+      const result = getUnusedVariables(
+        buildState({
+          codebook: {
+            node: {
+              [PERSON]: {
+                ...person,
+                label: {
+                  en: `{${dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id: shown })}}`,
+                },
+                dynamicAttributes: {
+                  [shown]: { name: 'Shown', text: { en: 'Pal' } },
+                  [spare]: { name: 'Spare', text: { en: 'Pal' } },
+                },
+              },
+            },
+          },
+        }),
+      );
+
+      expect(result.names).toEqual(['Unused variable', 'Spare']);
     });
   });
 

@@ -10,9 +10,14 @@ import { NAV_HEIGHT_VARIABLE } from './navHeight';
  * it left the target either behind the bar or halfway down the screen
  * depending on how the bar had wrapped.
  */
-const SCROLL_MARGIN_TOP = `calc(var(${NAV_HEIGHT_VARIABLE}) + 1rem)`;
+const DEFAULT_CLEARANCE = '1rem';
 
-const scrollTo = (target: HTMLElement) => {
+/**
+ * Scrolls to `target`. `clearance` is the room to leave between the navigation
+ * bar and the target, as a CSS length: more than the default where the page
+ * keeps something else of its own under the bar.
+ */
+const scrollTo = (target: HTMLElement, clearance = DEFAULT_CLEARANCE) => {
   if (!target) {
     return;
   }
@@ -22,7 +27,7 @@ const scrollTo = (target: HTMLElement) => {
   // synchronously here, so restore the caller's prior inline value on the next
   // frame rather than leaving a stray offset on their element.
   const previousScrollMarginTop = target.style.scrollMarginTop;
-  target.style.scrollMarginTop = SCROLL_MARGIN_TOP;
+  target.style.scrollMarginTop = `calc(var(${NAV_HEIGHT_VARIABLE}) + ${clearance})`;
   target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   requestAnimationFrame(() => {
     target.style.scrollMarginTop = previousScrollMarginTop;

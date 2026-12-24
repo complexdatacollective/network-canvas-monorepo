@@ -27,6 +27,7 @@ import { getIsUsed } from '~/selectors/codebook/isUsed';
 import { getLayoutEntries } from '~/selectors/codebook/layouts';
 import {
   getEntityTypeUsageHitsById,
+  getEntityAttributeHits,
   getVariableUsageHits,
   utils,
 } from '~/selectors/indexes';
@@ -88,6 +89,10 @@ const extraMessages = defineMessages({
   },
 });
 
+/** What the codebook calls the participant, which has no name of its own. */
+export const egoName = (intl: IntlShape): string =>
+  intl.formatMessage(extraMessages.ego);
+
 type StageMeta = {
   label: string;
   id: string;
@@ -124,7 +129,7 @@ const getVariableMetaByIndex = createSelector([getCodebook], (codebook) => {
   return variables;
 });
 
-type UsageMeta = {
+export type UsageMeta = {
   label: string;
   id?: string;
 };
@@ -197,6 +202,82 @@ const definitionsReading = (
   );
 };
 
+/**
+ * The keys of the definitions (a Label, a dynamic attribute) of an entity
+ * type that a reference within the type belongs to: the definition that it is
+ * written in, or every one that reads the condition or the use of a function
+ * that it is written in. None for a reference anywhere else in the type.
+ */
+const definitionKeysAt = (
+  entityDefinition: unknown,
+  part: string | number | undefined,
+  partId: string | number | undefined,
+): string[] => {
+  if (part === 'label') return [LABEL_DEFINITION_KEY];
+  if (typeof partId !== 'string') return [];
+  if (part === 'dynamicAttributes') return [partId];
+  return part === 'conditions' || part === 'functions'
+    ? definitionsReading(entityDefinition, part, partId)
+    : [];
+};
+
+/**
+ * The names of the attributes that each Label and dynamic attribute reads: in
+ * its text, or through a condition or the use of a function in it. Keyed by
+ * the entity type (`ego`, or `<entity>-<type id>`) and the definition's key,
+ * separated by a null character.
+ */
+export const getDefinitionAttributes = createSelector(
+  [getCodebook, getEntityAttributeHits],
+  (codebook, hits): ReadonlyMap<string, ReadonlySet<string>> => {
+    const read = new Map<string, Set<string>>();
+    if (!codebook) return read;
+    const variables = getAllVariablesByUUID(codebook);
+    for (const { path, variableId } of hits) {
+      if (path[0] !== 'codebook') continue;
+      const entity = path[1];
+      if (entity !== 'ego' && entity !== 'node' && entity !== 'edge') continue;
+      const typeId = entity === 'ego' ? undefined : String(path[2]);
+      const [part, partId] = path.slice(entity === 'ego' ? 2 : 3);
+      const definition =
+        entity === 'ego'
+          ? codebook.ego
+          : entryOf(codebook[entity], typeId ?? '');
+      const owner = typeId === undefined ? entity : `${entity}-${typeId}`;
+      for (const key of definitionKeysAt(definition, part, partId)) {
+        const names = read.get(`${owner}\u0000${key}`) ?? new Set();
+        names.add(variables[variableId]?.name ?? variableId);
+        read.set(`${owner}\u0000${key}`, names);
+      }
+    }
+    return read;
+  },
+);
+
+/** The wording for a use in a Label or dynamic attribute of an entity type. */
+export const describeDefinition = (
+  entity: string,
+  entityDefinition: unknown,
+  key: string,
+  intl: IntlShape,
+): string => {
+  const unknown = () => intl.formatMessage(extraMessages.unknown);
+  const typeName = entryOf(entityDefinition, 'name');
+  const type = typeof typeName === 'string' ? typeName : unknown();
+  if (key === LABEL_DEFINITION_KEY) {
+    return intl.formatMessage(extraMessages.label, { type });
+  }
+  const dynamicAttributeName = entryOf(
+    entryOf(entryOf(entityDefinition, 'dynamicAttributes'), key),
+    'name',
+  );
+  const name =
+    typeof dynamicAttributeName === 'string' ? dynamicAttributeName : unknown();
+  return entity === 'ego'
+    ? intl.formatMessage(extraMessages.egoDynamicAttribute, { name })
+    : intl.formatMessage(extraMessages.dynamicAttribute, { name, type });
+};
+
 /** The parts of an entity type's definition that are its own text. */
 const isCodebookTextPart = (part: unknown): boolean =>
   part === 'label' ||
@@ -256,31 +337,6 @@ export const getUsageAsStageMeta = (
 
   const unknown = () => intl.formatMessage(extraMessages.unknown);
 
-  /** The wording for a Label or dynamic attribute of one entity type. */
-  const describeDefinition = (
-    entity: string,
-    typeId: string | undefined,
-    entityDefinition: unknown,
-    key: string,
-  ) => {
-    const typeName = entryOf(entityDefinition, 'name');
-    const type = typeof typeName === 'string' ? typeName : unknown();
-    if (key === LABEL_DEFINITION_KEY) {
-      return intl.formatMessage(extraMessages.label, { type });
-    }
-    const dynamicAttributeName = entryOf(
-      entryOf(entryOf(entityDefinition, 'dynamicAttributes'), key),
-      'name',
-    );
-    const name =
-      typeof dynamicAttributeName === 'string'
-        ? dynamicAttributeName
-        : unknown();
-    return entity === 'ego'
-      ? intl.formatMessage(extraMessages.egoDynamicAttribute, { name })
-      : intl.formatMessage(extraMessages.dynamicAttribute, { name, type });
-  };
-
   for (const { path } of hits) {
     if (path[0] === 'stages') {
       const stageIndex = path[1];
@@ -333,20 +389,12 @@ export const getUsageAsStageMeta = (
         continue;
       }
 
-      const keys =
-        part === 'label'
-          ? [LABEL_DEFINITION_KEY]
-          : part === 'dynamicAttributes' && typeof partId === 'string'
-            ? [partId]
-            : (part === 'conditions' || part === 'functions') &&
-                typeof partId === 'string'
-              ? definitionsReading(entityDefinition, part, partId)
-              : [];
+      const keys = definitionKeysAt(entityDefinition, part, partId);
       if (keys.length > 0 && typeof entity === 'string') {
         for (const key of keys) {
           codebookTextUses.set(
             `${entity}\u0000${typeId ?? ''}\u0000${key}`,
-            describeDefinition(entity, typeId, entityDefinition, key),
+            describeDefinition(entity, entityDefinition, key, intl),
           );
         }
         continue;
@@ -539,7 +587,6 @@ type VariableWithUsage = Variable & {
   id: string;
   inUse: boolean;
   usage?: UsageMeta[];
-  usageString?: string;
 };
 
 type EntityProperties = {
@@ -585,9 +632,7 @@ export const getEntityProperties = (
     return null;
   }
 
-  const name = hasNameAndColor(entityType)
-    ? entityType.name
-    : intl.formatMessage(extraMessages.ego);
+  const name = hasNameAndColor(entityType) ? entityType.name : egoName(intl);
   const color = hasNameAndColor(entityType) ? entityType.color : undefined;
   const shape =
     entity === 'node' && 'shape' in entityType
@@ -630,15 +675,9 @@ export const getEntityProperties = (
       intl,
     ).toSorted((a, b) => sortByLabel(a, b, intl));
 
-    const usageString = usage
-      .map(({ label }: UsageMeta) => label)
-      .join(', ')
-      .toUpperCase();
-
     variablesWithUsage[id] = {
       ...baseProperties,
       usage,
-      usageString,
     };
   }
 

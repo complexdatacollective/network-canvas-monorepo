@@ -29,6 +29,7 @@ import { findDefaultLanguageTextProblem } from '~/utils/defaultLanguageText';
 import { findFallbackLanguageMissing } from '~/utils/downloadRefusal';
 
 import { getAllVariablesByUUID } from './codebook';
+import { getDynamicAttributeUses } from './codebook/dynamicAttributes';
 import { getIsUsed } from './codebook/isUsed';
 import { getAssetIndex, utils } from './indexes';
 import {
@@ -88,22 +89,27 @@ export const getHasUnusedAssets = createSelector(
 );
 
 /**
- * Codebook variables that are defined but never referenced anywhere in the
- * protocol. Uses the same usage detection as the codebook's per-variable
- * "not in use" tags, so the count stays consistent with what the user sees
- * in the Codebook page.
+ * Codebook attributes that are defined but never referenced anywhere in the
+ * protocol, dynamic attributes included. Uses the same usage detection as the
+ * "Not used" badges and the filter for unused attributes on the Codebook
+ * page, so that the two agree.
  */
 export const getUnusedVariables = createSelector(
-  [getCodebook, getIsUsed],
-  (codebook, isUsed): UnusedSummary => {
+  [getCodebook, getIsUsed, getDynamicAttributeUses],
+  (codebook, isUsed, dynamicAttributes): UnusedSummary => {
     if (!codebook) {
       return EMPTY_SUMMARY;
     }
 
     const variables = getAllVariablesByUUID(codebook);
-    const names = Object.entries(variables)
-      .filter(([id]) => !isUsed[id])
-      .map(([id, variable]) => variable.name ?? id);
+    const names = [
+      ...Object.entries(variables)
+        .filter(([id]) => !isUsed[id])
+        .map(([id, variable]) => variable.name ?? id),
+      ...[...dynamicAttributes.values()]
+        .filter(({ inUse }) => !inUse)
+        .map(({ name }) => name),
+    ];
 
     return { count: names.length, names };
   },

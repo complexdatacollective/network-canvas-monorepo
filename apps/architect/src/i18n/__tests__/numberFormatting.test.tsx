@@ -1,42 +1,36 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
+import { testProtocol } from '~/__tests__/helpers';
 import Codebook from '~/components/Codebook/Codebook';
+import {
+  clearCodebookView,
+  setCodebookView,
+} from '~/components/Codebook/codebookView';
 import VariableRoleConflictsAlert from '~/components/VariableRoleConflictsAlert';
+import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
+import { setActiveProtocolId } from '~/ducks/modules/app';
+import { rootReducer } from '~/ducks/modules/root';
 import { architectCatalogSource } from '~/locales/catalogs';
 
 import { ArchitectI18nProvider } from '../ArchitectI18nProvider';
 import { ARCHITECT_LOCALE_KEY } from '../preference';
 
-// Supply large counts without rendering thousands of unrelated entity editors.
-// Sparse arrays retain their actual length and native map behavior.
-const largeCounts = vi.hoisted(() => {
-  const sparseCount = (count: number) => {
-    const entries: never[] = [];
-    entries.length = count;
-    return entries;
-  };
-  return {
-    nodes: sparseCount(12345),
-    edges: sparseCount(23456),
-    processedNetworkAssets: sparseCount(34567),
-    conflicts: sparseCount(45678),
-  };
+// Every attribute, so many that both languages group the digits.
+const ATTRIBUTE_COUNT = 12_345;
+
+// Supply a large count of conflicts without a protocol that has them.
+const conflicts = vi.hoisted(() => {
+  const entries: never[] = [];
+  entries.length = 45_678;
+  return entries;
 });
-vi.mock('~/components/Codebook/useCodebookData', () => ({
-  useCodebookData: () => ({
-    ...largeCounts,
-    hasEgoVariables: false,
-    hasNodes: true,
-    hasEdges: true,
-    hasNetworkAssets: true,
-  }),
-}));
-vi.mock('~/components/Codebook/EgoType', () => ({ default: () => null }));
-vi.mock('~/selectors/issues', () => ({
-  getVariableRoleConflicts: () => largeCounts.conflicts,
+vi.mock('~/selectors/issues', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/selectors/issues')>()),
+  getVariableRoleConflicts: () => conflicts,
 }));
 
 // The provider shows a language once its catalog has loaded. Loading
@@ -51,59 +45,74 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  clearCodebookView();
   vi.restoreAllMocks();
 });
 
-it('formats every Codebook count and the sibling conflict count in the active locale', () => {
-  const state = {
-    activeProtocol: {
-      present: { codebook: {}, stages: [], assetManifest: {} },
-    },
-  };
-  const store = configureStore({ reducer: () => state });
+it('formats the Codebook counts and the sibling conflict count in the active locale', () => {
+  const store = configureStore({
+    reducer: rootReducer,
+    middleware: (getDefault) =>
+      getDefault({ serializableCheck: false, immutableCheck: false }),
+  });
+  store.dispatch(
+    setActiveProtocol(
+      testProtocol({
+        codebook: {
+          ego: {
+            variables: Object.fromEntries(
+              Array.from({ length: ATTRIBUTE_COUNT }, (_, index) => [
+                `attribute-${index}`,
+                { name: `attribute_${index}`, type: 'text' as const },
+              ]),
+            ),
+          },
+        },
+      }),
+    ),
+  );
+  store.dispatch(setActiveProtocolId('protocol-1'));
+  // The rows themselves are not what this is about.
+  setCodebookView({
+    search: '',
+    unusedOnly: false,
+    collapsed: new Set(['ego']),
+  });
   render(
     <Provider store={store}>
-      <ArchitectI18nProvider>
-        <Codebook />
-        <VariableRoleConflictsAlert />
-      </ArchitectI18nProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <ArchitectI18nProvider>
+          <Codebook />
+          <VariableRoleConflictsAlert />
+        </ArchitectI18nProvider>
+      </QueryClientProvider>
     </Provider>,
   );
-  expect
-    .soft(screen.queryByRole('heading', { name: 'Node Types (12,345)' }))
-    .toBeInTheDocument();
-  expect
-    .soft(screen.queryByRole('heading', { name: 'Edge Types (23,456)' }))
-    .toBeInTheDocument();
-  expect
-    .soft(screen.queryByRole('heading', { name: 'Network Assets (34,567)' }))
-    .toBeInTheDocument();
-  expect
-    .soft(
-      screen.queryByText(
-        '45,678 attributes are written both with and without validation',
-      ),
-    )
-    .toBeInTheDocument();
+  // The one section there is, so the one being read.
+  const entry = () => document.querySelector('[aria-current="location"]');
+
+  expect(screen.getByRole('table')).toHaveTextContent(
+    '12,345 attributes · not used',
+  );
+  expect(entry()).toHaveTextContent('12,345 unused');
+  expect(
+    screen.getByText(
+      '45,678 attributes are written both with and without validation',
+    ),
+  ).toBeInTheDocument();
+
   act(() => {
     localStorage.setItem(ARCHITECT_LOCALE_KEY, 'es');
     window.dispatchEvent(
       new StorageEvent('storage', { key: ARCHITECT_LOCALE_KEY }),
     );
   });
-  expect(
-    screen.getByRole('heading', { name: 'Tipos de nodo (12.345)' }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole('heading', { name: 'Tipos de vínculo (23.456)' }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole('heading', { name: 'Recursos de red (34.567)' }),
-  ).toBeInTheDocument();
+  // The words of the new page are translated in a pass of their own; its
+  // numbers follow the language already.
+  expect(entry()).toHaveTextContent('12.345 attributes');
   expect(
     screen.getByText(
       '45.678 atributos se escriben tanto con validación como sin ella',
     ),
   ).toBeInTheDocument();
-  expect(store.getState()).toBe(state);
 });

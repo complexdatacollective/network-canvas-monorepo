@@ -263,14 +263,6 @@
     "defaultMessage": "Show the wording to translate",
     "description": "Link in the notice about built-in wording missing in the protocol’s default language. It opens the translation table showing only the text that has no translation in that language."
   },
-  "architect.chrome.codebook.controlsColumn.deleteAttribute": {
-    "defaultMessage": "Delete attribute",
-    "description": "Tooltip and accessible name of the button in a row of the codebook variables table that deletes the variable (attribute). Delete is a verb."
-  },
-  "architect.chrome.codebook.controlsColumn.inUseCannotBeDeleted": {
-    "defaultMessage": "In use — cannot be deleted",
-    "description": "Tooltip and accessible name of the disabled delete button in a row of the codebook variables table, shown when a stage uses the variable so it cannot be deleted."
-  },
   "architect.chrome.home.libraryPanel.anExampleIntroducingTheKeyFeatures": {
     "defaultMessage": "An example introducing the key features and techniques available in Network Canvas.",
     "description": "Description of the Sample Protocol in the Templates tab of the start screen; used only if the sample protocol has no description of its own."
@@ -331,6 +323,50 @@
     "defaultMessage": "Opening preview…",
     "description": "Label of the Preview button in the toolbar while the preview window is being opened. Replaces the label Preview for a moment."
   },
+  "architect.codebook.attributeRow.dynamic": {
+    "defaultMessage": "Dynamic",
+    "description": "Badge under the heading “Type” on the Codebook page of Architect for a dynamic attribute: a value, such as a nickname, that the codebook makes from other attributes and that is recalculated as they change. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.attributeRow.madeFrom": {
+    "defaultMessage": "Made from {attributes}",
+    "description": "Shown beside a dynamic attribute on the Codebook page of Architect: the attributes that its value is made from. attributes is a list of attribute names, such as “first_name and nickname”. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.attributeRow.noValidation": {
+    "defaultMessage": "None",
+    "description": "Shown under the heading “Validation” on the Codebook page of Architect for an attribute that has no validation rules. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.attributeRow.notUsed": {
+    "defaultMessage": "Not used",
+    "description": "Warning badge under the heading “Used in” on the Codebook page of Architect for an attribute that nothing in the protocol uses. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.attributeRow.removeFromPlaces": {
+    "defaultMessage": "To delete this attribute, first remove it from the places listed under “Used in”.",
+    "description": "Shown in place of the delete button of an attribute on the Codebook page of Architect while something uses it that is not a stage, such as the label of a node type or the validation of another attribute. “Used in” is the heading of the list above it. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.attributeRow.removeFromStages": {
+    "defaultMessage": "To delete this attribute, first remove it from the stages listed under “Used in”.",
+    "description": "Shown in place of the delete button of an attribute on the Codebook page of Architect while stages use it. “Used in” is the heading of the list above it. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.attributeRow.typeFixed": {
+    "defaultMessage": "The type can’t be changed while the attribute is in use.",
+    "description": "Shown under the type of an attribute on the Codebook page of Architect, where it can be read but not changed, because a stage or another part of the codebook uses the attribute. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.attributeRow.usedIn": {
+    "defaultMessage": "Used in",
+    "description": "Heading over the list of stages and other places that use an attribute, in its opened row on the Codebook page of Architect. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.attributeRow.usedInPlaces": {
+    "defaultMessage": "{count, plural, one {# place} other {# places}}",
+    "description": "Shown under the heading “Used in” on the Codebook page of Architect for an attribute that is used in several places, some of which are not stages, such as the label of a node type. count is the number of places. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.attributeRow.usedInStages": {
+    "defaultMessage": "{count, plural, one {# stage} other {# stages}}",
+    "description": "Shown under the heading “Used in” on the Codebook page of Architect for an attribute that several stages use. count is the number of stages. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.attributeRow.validation": {
+    "defaultMessage": "Validation",
+    "description": "Heading over the list of validation rules of an attribute, in its opened row on the Codebook page of Architect. Read by the researcher who designs the protocol."
+  },
   "architect.codebook.codebook.createEdgeType": {
     "defaultMessage": "Create edge type",
     "description": "Button beside the Edge Types heading on the Codebook page that opens a dialog for creating a new edge type. Create is a verb."
@@ -338,22 +374,6 @@
   "architect.codebook.codebook.createNodeType": {
     "defaultMessage": "Create node type",
     "description": "Button beside the Node Types heading on the Codebook page that opens a dialog for creating a new node type. Create is a verb."
-  },
-  "architect.codebook.codebook.edgeTypes": {
-    "defaultMessage": "Edge Types ({value1, number})",
-    "description": "Codebook section heading. value1 is the total number of edge types in the protocol. An edge type is a kind of relationship between two nodes, such as Friend."
-  },
-  "architect.codebook.codebook.ego": {
-    "defaultMessage": "Ego",
-    "description": "Heading of the Codebook page section for the ego, the study participant being interviewed, whose own attributes (variables) are listed under it."
-  },
-  "architect.codebook.codebook.egoAttributes": {
-    "defaultMessage": "Ego attributes",
-    "description": "Title of the section on the Codebook page listing the ego attributes, the codebook variables recorded about the participant themselves rather than about people they name."
-  },
-  "architect.codebook.codebook.networkAssets": {
-    "defaultMessage": "Network Assets ({value1, number})",
-    "description": "Codebook section heading. value1 is the total number of network resources in the protocol. A network resource is an uploaded file of nodes or edges that stages can use as a roster."
   },
   "architect.codebook.codebook.noEdgeTypesYet": {
     "defaultMessage": "No edge types yet.",
@@ -363,29 +383,17 @@
     "defaultMessage": "No node types yet.",
     "description": "Message under the Node Types heading on the Codebook page when the protocol has no node types."
   },
-  "architect.codebook.codebook.nodeTypes": {
-    "defaultMessage": "Node Types ({value1, number})",
-    "description": "Codebook section heading. value1 is the total number of node types in the protocol. A node type is a kind of person or thing that participants name, such as Person."
+  "architect.codebook.codebook.nothingMatches": {
+    "defaultMessage": "Nothing matches your search.",
+    "description": "Shown on the Codebook page of Architect in place of the list of types and attributes when nothing matches the search and the “Show unused only” filter. Read by the researcher who designs the protocol."
   },
-  "architect.codebook.codebook.reviewTheAttributesCollectedAboutThe": {
-    "defaultMessage": "Review the attributes collected about the participant.",
-    "description": "Hint under the Ego attributes section title, saying that the section lists the attributes (variables) collected about the participant."
-  },
-  "architect.codebook.codebook.searchTheCodebookByName": {
-    "defaultMessage": "Search the codebook by name",
-    "description": "Label of the search field at the top of the Codebook page of Architect, read by the researcher. The field filters the node types, edge types, variables and layouts listed below it by name."
-  },
-  "architect.codebook.codebook.searchTypesAndAttributesByName": {
-    "defaultMessage": "Search types, attributes and layouts by name...",
-    "description": "Placeholder inside the search field at the top of the Codebook page of Architect, read by the researcher. Types means node types and edge types; attributes means the codebook variables recorded about them; layouts means the named sets of node positions in the codebook."
+  "architect.codebook.codebook.nothingUnused": {
+    "defaultMessage": "Everything in the codebook is used.",
+    "description": "Shown on the Codebook page of Architect in place of the list of types and attributes when “Show unused only” is ticked, the search field is empty and nothing is unused. Read by the researcher who designs the protocol."
   },
   "architect.codebook.codebook.showUnusedOnly": {
     "defaultMessage": "Show unused only",
     "description": "Label of the checkbox at the top of the Codebook page of Architect, read by the researcher. When it is ticked, the page lists only the node types, edge types, variables and layouts that are not in use."
-  },
-  "architect.codebook.codebook.thereAreCurrentlyNoTypesOr": {
-    "defaultMessage": "There are currently no types or attributes defined in this protocol. Use the buttons below to create your first node or edge type, or add ego attributes.",
-    "description": "Message on the Codebook page when the protocol has no node types, edge types, ego attributes or network resources yet. The buttons below it create a node type, an edge type or an ego attribute."
   },
   "architect.codebook.edgeType.allowedConnections": {
     "defaultMessage": "Allowed connections",
@@ -415,21 +423,9 @@
     "defaultMessage": "Undirected",
     "description": "Shown in Architect for an edge type whose edges have no direction, on the Codebook page and in the printable codebook, after a plain line. Read by the researcher."
   },
-  "architect.codebook.egoType.addAttribute": {
-    "defaultMessage": "Add attribute",
-    "description": "Button in the Ego attributes section of the Codebook page that opens a window for adding a new variable (attribute) recorded about the participant."
-  },
   "architect.codebook.egoType.editDynamicAttributes": {
     "defaultMessage": "Edit dynamic attributes",
     "description": "Button in the Ego attributes section of the Codebook page that opens a window for creating, editing and deleting the participant’s dynamic attributes: values, such as a nickname, that the codebook defines for the participant and that can be shown in the text of any stage."
-  },
-  "architect.codebook.egoType.noEgoAttributesMatchTheCurrent": {
-    "defaultMessage": "No ego attributes match the current filter.",
-    "description": "Message in the Ego attributes section of the Codebook page when ego attributes exist but none match the current search text or the Show unused only checkbox."
-  },
-  "architect.codebook.egoType.noEgoAttributesYet": {
-    "defaultMessage": "No ego attributes yet.",
-    "description": "Message in the Ego attributes section of the Codebook page when no ego attributes (variables about the participant) have been defined."
   },
   "architect.codebook.entity.ego": {
     "defaultMessage": "Ego",
@@ -443,52 +439,20 @@
     "defaultMessage": "Are you sure you want to delete the {entity, select, node {node} edge {edge} other {ego}} type “{name}”? You can restore it with Undo while this protocol remains open.",
     "description": "Body of the confirmation dialog for deleting a node type or edge type. entity is node, edge or ego, selecting the word before type; name is the type name, shown in quotation marks. Notes that Undo can restore it while the protocol stays open."
   },
-  "architect.codebook.entityType.cannotDeleteType": {
-    "defaultMessage": "Cannot delete type",
-    "description": "Title of the dialog shown when the researcher tries to delete a node type or edge type that stages still use."
-  },
-  "architect.codebook.entityType.deleteEntity": {
-    "defaultMessage": "Delete entity",
-    "description": "Label and tooltip of the button on a node type or edge type section of the Codebook page that deletes the type. Delete is a verb; entity means the node type or edge type."
-  },
   "architect.codebook.entityType.deleteType": {
     "defaultMessage": "Delete type",
     "description": "Title of the dialog, and label of its destructive confirm button, for deleting a node type or edge type from the codebook. Delete is a verb."
   },
-  "architect.codebook.entityType.editEntity": {
-    "defaultMessage": "Edit entity",
-    "description": "Button on a node type or edge type section of the Codebook page that opens the dialog for editing the type. Edit is a verb; entity means the node type or edge type."
-  },
-  "architect.codebook.entityType.inUseInStageSRemove": {
-    "defaultMessage": "{value1, plural, one {In use in # stage — remove usages first} other {In use in # stages — remove usages first}}",
-    "description": "Tooltip on the disabled Delete button of a node type or edge type that stages use. value1 is the number of stages using the type; the researcher must remove those uses before deleting."
-  },
   "architect.codebook.entityType.layouts": {
     "defaultMessage": "Layouts",
     "description": "Label before the list of layouts on a node type section of the Codebook page of Architect, shown beside the list with no colon. A layout is a named set of node positions; a stage gives nodes of this type positions in each listed layout. Each layout links to its entry further down the page. Read by the researcher who designs the protocol."
-  },
-  "architect.codebook.entityType.notInUse": {
-    "defaultMessage": "not in use",
-    "description": "Warning badge after the \"Used in\" label on a node type or edge type section of the Codebook page, shown instead of the list of stages when no stage uses the type."
-  },
-  "architect.codebook.entityType.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that dismisses the cannot-delete-type dialog."
-  },
-  "architect.codebook.entityType.theCannotBeDeletedAsIt": {
-    "defaultMessage": "The {name} {entity, select, node {node} edge {edge} other {ego}} cannot be deleted as it is currently in use.",
-    "description": "Body of the dialog explaining that a node type or edge type cannot be deleted because a stage uses it. name is the type name; entity is node, edge or ego and is followed by the word for the kind of type."
-  },
-  "architect.codebook.entityType.type": {
-    "defaultMessage": "{name} {entity, select, node {node} edge {edge} other {ego}} type",
-    "description": "Heading of one node type or edge type section on the Codebook page. name is the type name, for example Person; entity is node, edge or ego, selecting the word before type."
   },
   "architect.codebook.entityType.usedIn": {
     "defaultMessage": "Used in",
     "description": "Label before the list of stage links on a node type or edge type section of the Codebook page, introducing the stages that use the type. Shown beside the list, with no colon."
   },
   "architect.codebook.error.attributeInUse": {
-    "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the stages listed under \"Used In\" first.",
+    "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the stages listed under “Used in” first.",
     "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
   },
   "architect.codebook.error.duplicateName": {
@@ -516,28 +480,12 @@
     "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
   },
   "architect.codebook.error.typeInUse": {
-    "defaultMessage": "This type is in use and cannot be deleted. Remove it from the stages listed under \"used in\" first.",
+    "defaultMessage": "This type is in use and cannot be deleted. Remove it from the stages listed under “Used in” first.",
     "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
   },
   "architect.codebook.error.typeNamedByEndpointRule": {
     "defaultMessage": "This node type is used in the allowed connections of the edge type \"{edgeType}\" and cannot be deleted. Remove it from those connections first.",
     "description": "Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a node type that an edge type lists in its allowed connections (the pairs of node types that edges of that type may connect). edgeType is the name of that edge type, as the researcher typed it."
-  },
-  "architect.codebook.externalEntity.attributes": {
-    "defaultMessage": "Attributes:",
-    "description": "Heading above the list of attributes (variable names found as columns in the file) of a network resource on the Codebook page."
-  },
-  "architect.codebook.externalEntity.download": {
-    "defaultMessage": "Download",
-    "description": "Button on a network resource section of the Codebook page that downloads the resource file. Download is a verb."
-  },
-  "architect.codebook.externalEntity.networkResource": {
-    "defaultMessage": "Network resource: {name}",
-    "description": "Heading of a section on the Codebook page for one network resource (an uploaded file of nodes or edges). name is the resource name."
-  },
-  "architect.codebook.externalEntity.preview": {
-    "defaultMessage": "Preview",
-    "description": "Button on a network resource section of the Codebook page that opens a preview of the resource file. Preview is a verb."
   },
   "architect.codebook.layouts.confirmDelete": {
     "defaultMessage": "Are you sure you want to delete the layout “{name}”? You can restore it with Undo while this protocol remains open.",
@@ -551,10 +499,6 @@
     "defaultMessage": "To delete this layout, first remove it from the stages listed here.",
     "description": "Note on the entry for a layout on the Codebook page of Architect, shown instead of a delete button when a stage uses the layout or a rule on a stage names it. The stages listed here are both kinds: the stages that create or show the layout, and the stages with rules that name it. Read by the researcher who designs the protocol."
   },
-  "architect.codebook.layouts.layouts": {
-    "defaultMessage": "Layouts ({count, number})",
-    "description": "Heading of the section of the Codebook page in Architect that lists the layouts of the protocol. A layout is a named set of node positions that participants create on a Sociogram or a Network Composer. count is the number of layouts. Read by the researcher who designs the protocol."
-  },
   "architect.codebook.layouts.namedByRules": {
     "defaultMessage": "Stages with rules that name it",
     "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. A rule on these stages (a filter, skip logic or a condition) checks whether a node has a position in the layout. Read by the researcher who designs the protocol."
@@ -567,10 +511,6 @@
     "defaultMessage": "Applied to",
     "description": "Label beside the list of node types, with no colon, on the entry for a layout on the Codebook page of Architect. The layout is applied to nodes of these types: a stage gives them positions in the layout. Read by the researcher who designs the protocol."
   },
-  "architect.codebook.layouts.notInUse": {
-    "defaultMessage": "not in use",
-    "description": "Warning badge on the entry for a layout on the Codebook page of Architect, shown when no stage and no rule uses the layout. Read by the researcher who designs the protocol."
-  },
   "architect.codebook.layouts.readBy": {
     "defaultMessage": "Shown on",
     "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. The layout is shown on these stages (a Narrative, for example): they show the node positions stored in the layout but do not change them. Read by the researcher who designs the protocol."
@@ -579,13 +519,109 @@
     "defaultMessage": "Created on",
     "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout, so the layout is created there. Read by the researcher who designs the protocol."
   },
-  "architect.codebook.unusedVariablesAlert.notReferencedAnywhereInYour": {
-    "defaultMessage": "{count, plural, one {This attribute is not referenced anywhere in your protocol and is tagged <strong>not in use</strong> below. Use the <strong2>Show unused only</strong2> filter to find it, then reference it in a stage or delete it.} other {These attributes are not referenced anywhere in your protocol and are tagged <strong>not in use</strong> below. Use the <strong2>Show unused only</strong2> filter to find them, then reference them in a stage or delete them.}}",
-    "description": "Body of the warning at the top of the Codebook page about unused variables (attributes). count is the number of unused variables; strong marks the badge text not in use and strong2 marks the name of the Show unused only checkbox, so both must match those labels."
+  "architect.codebook.section.appliedTo": {
+    "defaultMessage": "applied to {types}",
+    "description": "Says which node types have positions in a layout, on the Codebook page of Architect. types is a list of the names of node types, such as “Person and Place”. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
   },
-  "architect.codebook.unusedVariablesAlert.unused": {
-    "defaultMessage": "{count, plural, one {# unused attribute} other {# unused attributes}}",
-    "description": "Title of the warning at the top of the Codebook page when some codebook variables (attributes) are not used anywhere. count is the number of unused variables."
+  "architect.codebook.section.attributes": {
+    "defaultMessage": "{count, plural, one {# attribute} other {# attributes}}",
+    "description": "How many attributes the participant, a node type or an edge type has, on the Codebook page of Architect. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.attributesWithDynamic": {
+    "defaultMessage": "{count, plural, one {# attribute} other {# attributes}} ({dynamic, number} dynamic)",
+    "description": "How many attributes the participant, a node type or an edge type has, on the Codebook page of Architect. count is the number of all attributes; dynamic is how many of them are dynamic attributes, which the codebook makes from other attributes. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.edgeType": {
+    "defaultMessage": "Edge type",
+    "description": "Says that a section on the Codebook page of Architect is about an edge type. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.editType": {
+    "defaultMessage": "Edit type",
+    "description": "Button on a node type or an edge type on the Codebook page of Architect that opens the window for changing the type: its name, color, shape and dynamic attributes. Edit is a verb. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.layout": {
+    "defaultMessage": "Layout",
+    "description": "Says that a section on the Codebook page of Architect is about a layout: a named set of node positions. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.layoutUnused": {
+    "defaultMessage": "No stage uses this layout.",
+    "description": "Shown in the section of a layout on the Codebook page of Architect in place of the stages that use it, when there are none. A layout is a named set of node positions. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.noMatchingAttributes": {
+    "defaultMessage": "No attributes match the filters.",
+    "description": "Message shown in place of the attributes of a type on the Codebook page of Architect, when the type itself matches the search or “Show unused only” and none of its attributes do. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.nodeType": {
+    "defaultMessage": "Node type",
+    "description": "Says that a section on the Codebook page of Architect is about a node type. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.notUsed": {
+    "defaultMessage": "not used",
+    "description": "Says that nothing in the protocol uses a node type, an edge type, a layout or the participant’s attributes, on the Codebook page of Architect. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.participant": {
+    "defaultMessage": "Participant",
+    "description": "Says what the section “Ego” on the Codebook page of Architect is about: the participant, who is the person being interviewed. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.removeFromPlaces": {
+    "defaultMessage": "To delete this type, first remove it from the places listed under “Used in”.",
+    "description": "Shown in place of the delete button of a node type on the Codebook page of Architect while something uses it that is not a stage, such as the allowed connections of an edge type. “Used in” is the label of the list above it. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.removeFromStages": {
+    "defaultMessage": "To delete this type, first remove it from the stages listed under “Used in”.",
+    "description": "Shown in place of the delete button of a node type or an edge type on the Codebook page of Architect while stages use it. “Used in” is the label of the list above it. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.usedInCodebook": {
+    "defaultMessage": "used in the codebook only",
+    "description": "Says that no stage uses a node type or an edge type but that another part of the codebook does, such as the allowed connections of an edge type, on the Codebook page of Architect. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.usedInStages": {
+    "defaultMessage": "{count, plural, one {used in # stage} other {used in # stages}}",
+    "description": "How many stages use the participant’s attributes, a node type, an edge type or a layout, on the Codebook page of Architect. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.sidebar.edgeTypes": {
+    "defaultMessage": "Edge types",
+    "description": "Heading of the group of edge types in the list of sections on the Codebook page of Architect. An edge type is a kind of relationship between two nodes, such as Friend. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.sidebar.layouts": {
+    "defaultMessage": "Layouts",
+    "description": "Heading of the group of layouts in the list of sections on the Codebook page of Architect. A layout is a named set of node positions that participants create on a Sociogram or a Network Composer. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.sidebar.nodeTypes": {
+    "defaultMessage": "Node types",
+    "description": "Heading of the group of node types in the list of sections on the Codebook page of Architect. A node type is a kind of person or thing that participants name, such as Person. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.sidebar.participant": {
+    "defaultMessage": "Participant",
+    "description": "Heading of the first group in the list of sections on the Codebook page of Architect: the participant (the person being interviewed), whose own attributes the codebook lists. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.sidebar.search": {
+    "defaultMessage": "Search the codebook",
+    "description": "Placeholder and name of the search field at the top of the list of sections on the Codebook page of Architect. The field finds node types, edge types, layouts, attributes and the options of attributes. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.sidebar.unused": {
+    "defaultMessage": "{count, number} unused",
+    "description": "Badge on a node type, an edge type or the participant in the list of sections on the Codebook page of Architect: how many of its attributes nothing in the protocol uses. count is that number, which is at least one. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.table.attribute": {
+    "defaultMessage": "Attribute",
+    "description": "Heading of the column of attribute names in the table on the Codebook page of Architect. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.table.options": {
+    "defaultMessage": "Options",
+    "description": "Heading of the column that lists the options that a participant chooses from, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.table.type": {
+    "defaultMessage": "Type",
+    "description": "Heading of the column of attribute types, such as Text or Number, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.table.usedIn": {
+    "defaultMessage": "Used in",
+    "description": "Heading of the column that says how many stages use each attribute, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.table.validation": {
+    "defaultMessage": "Validation",
+    "description": "Heading of the column of validation rules, such as Required, in the table on the Codebook page of Architect. Read by the researcher who designs the protocol."
   },
   "architect.codebook.usage.dynamicAttribute": {
     "defaultMessage": "Used in the dynamic attribute \"{name}\" of \"{type}\"",
@@ -611,6 +647,10 @@
     "defaultMessage": "Used in shape settings for \"{name}\"",
     "description": "Entry in the Used In cell of a codebook node type or variable: it is used in the shape settings of a node type. name is that node type's name."
   },
+  "architect.codebook.usage.shownOnNodes": {
+    "defaultMessage": "Shown on every node of this type",
+    "description": "Says where the label of a node type is used, in the “Used in” column of the Codebook page of Architect. The label is the dynamic attribute that labels each node of the type during the interview."
+  },
   "architect.codebook.usage.unknown": {
     "defaultMessage": "unknown",
     "description": "Placeholder name shown in the Used In cell of the codebook when the variable or type that references this item cannot be found."
@@ -619,17 +659,17 @@
     "defaultMessage": "Used as validation for \"{name}\"",
     "description": "Entry in the Used In cell of a codebook variable: this variable is used by a validation rule of another variable. name is that other variable's name."
   },
-  "architect.codebook.usageColumn.notInUse": {
-    "defaultMessage": "not in use",
-    "description": "Warning badge in the Used In column of the codebook variables table, shown when the variable is not used by any stage."
+  "architect.codebook.validation.ruleWithAttribute": {
+    "defaultMessage": "{rule}: {attribute}",
+    "description": "One validation rule of an attribute on the Codebook page of Architect that compares it with another attribute. rule is the name of the rule, for example “Greater than attribute”; attribute is the name of the other attribute."
   },
-  "architect.codebook.variableList.name": {
-    "defaultMessage": "Name",
-    "description": "Column header of the table that lists the attribute names found in a network resource file on the Codebook page. Clicking it sorts the table."
+  "architect.codebook.validation.ruleWithNumber": {
+    "defaultMessage": "{rule}: {value, number}",
+    "description": "One validation rule of an attribute on the Codebook page of Architect, with the number that it takes. rule is the name of the rule, for example “Minimum value”; value is the number."
   },
-  "architect.codebook.variableList.noAttributes": {
-    "defaultMessage": "No attributes.",
-    "description": "Message shown in place of the rows of the table of a network resource attributes when the resource file has none."
+  "architect.codebook.validation.ruleWithPattern": {
+    "defaultMessage": "{rule}: {pattern}",
+    "description": "One validation rule of an attribute on the Codebook page of Architect that an answer must match. rule is the name of the rule; pattern is the regular expression, which is not translated."
   },
   "architect.codebook.variables.areYouSureYouWantTo": {
     "defaultMessage": "Are you sure you want to delete the attribute “{name}”? You can restore it with Undo while this protocol remains open.",
@@ -639,21 +679,9 @@
     "defaultMessage": "Delete attribute",
     "description": "Title of the dialog, and label of its destructive confirm button, for deleting a codebook variable (attribute) from a node type, edge type or ego. Delete is a verb."
   },
-  "architect.codebook.variables.name": {
-    "defaultMessage": "Name",
-    "description": "Column header of the codebook variables table, above the variable names. Clicking it sorts the table."
-  },
   "architect.codebook.variables.noAttributes": {
     "defaultMessage": "No attributes.",
     "description": "Message shown in place of the rows of the codebook variables table when the node type, edge type or ego has no variables (attributes)."
-  },
-  "architect.codebook.variables.unknown": {
-    "defaultMessage": "Unknown",
-    "description": "Fallback attribute name when its record is unavailable in the deletion dialog."
-  },
-  "architect.codebook.variables.usedIn": {
-    "defaultMessage": "Used In",
-    "description": "Column header of the codebook variables table, above the stages that use each variable. Clicking it sorts the table."
   },
   "architect.config.mapboxConstants.config.dark": {
     "defaultMessage": "Dark",
@@ -1122,10 +1150,6 @@
   "architect.final.components.Timeline.skipDestinationGuards.untitledStage": {
     "defaultMessage": "Untitled stage",
     "description": "Name used for a stage with no title when it is mentioned in a skip-logic warning."
-  },
-  "architect.final.components.VariablePill.required": {
-    "defaultMessage": "You must enter an attribute name",
-    "description": "Validation error in the attribute rename dialog when the name field is empty."
   },
   "architect.final.lib.ProtocolSummary.components.Stage.Anonymisation.maximumPassphrase": {
     "defaultMessage": "Maximum passphrase length",
@@ -2154,10 +2178,6 @@
   "architect.pages.codebookPage.codebook": {
     "defaultMessage": "Codebook",
     "description": "Heading of the Codebook page of Architect, read by the researcher. The page lists the ego, the node types and edge types of the protocol with their attributes, and the layouts (named sets of node positions) of the protocol."
-  },
-  "architect.pages.codebookPage.overviewOfTheEgoNodeAnd": {
-    "defaultMessage": "Overview of the ego, the node and edge types, their attributes, the layouts and the network assets defined in your protocol. Create, edit and delete types and attributes here. Unused types, attributes and layouts can be deleted.",
-    "description": "Introductory text under the heading of the Codebook page of Architect, read by the researcher. Describes what the page shows, including the layouts (named sets of node positions), and that unused types, attributes (codebook variables) and layouts can be deleted."
   },
   "architect.pages.experimentsPage.description": {
     "defaultMessage": "These are features that we are still evaluating and that we don’t think are ready for everyday use yet. They may change or be removed at short notice. If you use one of these experimental features, please give us feedback on the <forum>community forum</forum>.",
@@ -4698,18 +4718,6 @@
   "architect.utility.utils.downloadActiveProtocol.yourProtocolCouldNotBeDownloaded": {
     "defaultMessage": "Your protocol could not be downloaded",
     "description": "Title of the dialog shown when downloading the protocol fails unexpectedly."
-  },
-  "architect.variablePill.editAttributeName": {
-    "defaultMessage": "Edit attribute name: {label}",
-    "description": "Accessible name and tooltip of the pill button that opens the attribute rename editor. label is the current attribute name."
-  },
-  "architect.variablePill.enterAnAttributeName": {
-    "defaultMessage": "Enter an attribute name...",
-    "description": "Placeholder shown in the empty text field of the attribute rename dialog."
-  },
-  "architect.variablePill.saveChanges": {
-    "defaultMessage": "Save Changes",
-    "description": "Button in the attribute rename dialog that saves the new attribute name. Disabled until the name is valid and changed."
   },
   "architect.variableRoleConflictsAlert.anAttributeIsWrittenBothWith": {
     "defaultMessage": "An attribute is written both with and without validation",

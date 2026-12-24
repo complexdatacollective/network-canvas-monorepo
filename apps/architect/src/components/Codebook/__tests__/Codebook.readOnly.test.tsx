@@ -1,184 +1,97 @@
-import { configureStore } from '@reduxjs/toolkit';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { Provider } from 'react-redux';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type {
-  CurrentProtocol,
-  NodeDefinition,
-} from '@codaco/protocol-validation';
-import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
-import developmentProtocol from '@codaco/protocols/development';
-import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
-import { rootReducer } from '~/ducks/modules/root';
-import { ProtocolReadOnlyContext } from '~/hooks/useProtocolReadOnly';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 
-import Codebook from '../Codebook';
-import EntityType from '../EntityType';
+import { renderCodebook, sectionNamed } from './renderCodebook';
 
-const UNUSED_NODE = 'unused_node_type';
-
-const makeStore = () => {
-  const protocol = structuredClone(
-    developmentProtocol,
-  ) as unknown as CurrentProtocol;
+const withUnusedType = (protocol: CurrentProtocol) => {
+  const [person] = Object.values(protocol.codebook.node ?? {});
+  if (person === undefined) throw new Error('No node type.');
   protocol.codebook.node = {
     ...protocol.codebook.node,
-    [UNUSED_NODE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
+    unused_node_type: {
+      ...structuredClone(person),
       name: 'Unused',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-    }),
+      variables: {},
+    },
   };
-  const store = configureStore({
-    reducer: rootReducer,
-    middleware: (getDefault) =>
-      getDefault({ serializableCheck: false, immutableCheck: false }),
-  });
-  store.dispatch(protocolActions.setActiveProtocol(protocol));
-  return store;
-};
-
-const renderWithLock = (ui: React.ReactElement, readOnly: boolean | null) => {
-  const store = makeStore();
-  const tree = (
-    <Provider store={store}>
-      <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>
-    </Provider>
-  );
-  return render(
-    readOnly === null ? (
-      tree
-    ) : (
-      <ProtocolReadOnlyContext value={readOnly}>{tree}</ProtocolReadOnlyContext>
-    ),
-  );
 };
 
 describe('Codebook while another tab owns the protocol', () => {
-  it('disables every control that creates, edits or deletes', () => {
-    renderWithLock(<Codebook />, true);
+  it('disables every control that creates or edits', () => {
+    renderCodebook({ readOnly: true, prepare: withUnusedType });
 
-    const createNode = screen.getByRole('button', { name: 'Create node type' });
-    const createEdge = screen.getByRole('button', { name: 'Create edge type' });
-    expect(createNode).toBeDisabled();
-    expect(createEdge).toBeDisabled();
-
-    const editButtons = screen.getAllByRole('button', { name: 'Edit entity' });
-    const deleteButtons = screen.getAllByRole('button', {
-      name: 'Delete entity',
-    });
-    // The ego section plus every node and edge type each carry one.
-    const addAttributeButtons = screen.getAllByRole('button', {
-      name: 'Add attribute',
-    });
-    // Every node type lists its Label, which opens the type's editor.
-    const labelRows = screen.getAllByRole('button', {
-      name: /^Edit the label of /,
-    });
-    // Every layout that nothing uses carries one.
-    const deleteLayoutButtons = screen.getAllByRole('button', {
-      name: 'Delete layout',
-    });
-    expect(editButtons.length).toBeGreaterThan(1);
-    expect(deleteButtons.length).toBeGreaterThan(1);
-    expect(addAttributeButtons.length).toBeGreaterThan(2);
-    expect(labelRows.length).toBeGreaterThan(1);
-    expect(deleteLayoutButtons.length).toBeGreaterThan(0);
-    for (const button of [
-      ...editButtons,
-      ...deleteButtons,
-      ...addAttributeButtons,
-      ...labelRows,
-      ...deleteLayoutButtons,
-    ]) {
-      expect(button).toBeDisabled();
-    }
-
-    for (const button of [
-      createNode,
-      createEdge,
-      ...editButtons,
-      ...labelRows,
-      ...deleteLayoutButtons,
-    ]) {
-      fireEvent.click(button);
+    const controls = [
+      screen.getByRole('button', { name: 'Create node type' }),
+      screen.getByRole('button', { name: 'Create edge type' }),
+      screen.getByRole('button', { name: 'Edit dynamic attributes' }),
+      ...screen.getAllByRole('button', { name: 'Edit type' }),
+      ...screen.getAllByRole('button', { name: 'Add attribute' }),
+      ...screen.getAllByRole('button', { name: /^Edit the label of / }),
+    ];
+    expect(controls.length).toBeGreaterThan(10);
+    for (const control of controls) {
+      expect(control).toBeDisabled();
+      fireEvent.click(control);
     }
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('renders attribute names without a rename trigger and disables deletion', () => {
-    renderWithLock(<Codebook />, true);
+  it('offers no deletion', async () => {
+    const { user } = renderCodebook({
+      readOnly: true,
+      prepare: withUnusedType,
+    });
 
+    await user.click(
+      within(sectionNamed('person')).getByRole('button', {
+        name: 'View attribute advice_friend',
+      }),
+    );
     expect(
-      screen.queryByRole('button', { name: /^Edit attribute name:/ }),
+      screen.getByRole('textbox', { name: 'Attribute name' }),
+    ).toHaveAttribute('readonly');
+    expect(
+      screen.queryByRole('button', { name: /^Delete/ }),
     ).not.toBeInTheDocument();
-    const deleteAttribute = screen.getAllByRole('button', {
-      name: 'Delete attribute',
-    });
-    expect(deleteAttribute.length).toBeGreaterThan(0);
-    for (const button of deleteAttribute) {
-      expect(button).toBeDisabled();
-    }
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
-  it('keeps search and the unused filter usable', () => {
-    renderWithLock(<Codebook />, true);
+  it('keeps the search, the unused filter and the sections usable', async () => {
+    const { user } = renderCodebook({ readOnly: true });
 
-    const search = screen.getByRole('searchbox', {
-      name: 'Search the codebook by name',
-    });
-    expect(search).toBeEnabled();
-
-    const unusedOnly = screen.getByRole('checkbox', {
-      name: 'Show unused only',
-    });
-    expect(unusedOnly).not.toHaveAttribute('aria-disabled', 'true');
-    expect(unusedOnly).not.toBeDisabled();
-    fireEvent.click(unusedOnly);
-    expect(unusedOnly).toBeChecked();
-  });
-
-  it('keeps an unused type deletable only outside read-only', () => {
-    const { unmount } = renderWithLock(
-      <EntityType entity="node" type={UNUSED_NODE} inUse={false} usage={[]} />,
-      true,
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Search the codebook' }),
+      'advice_friend',
+    );
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Show unused only' }),
     );
     expect(
-      screen.getByRole('button', { name: 'Delete entity' }),
-    ).toBeDisabled();
-    unmount();
-
-    renderWithLock(
-      <EntityType entity="node" type={UNUSED_NODE} inUse={false} usage={[]} />,
-      false,
-    );
-    expect(screen.getByRole('button', { name: 'Delete entity' })).toBeEnabled();
+      screen.getByRole('checkbox', { name: 'Show unused only' }),
+    ).toBeChecked();
+    const row = { name: 'View attribute advice_friend' };
+    expect(screen.getByRole('button', row)).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'person' }));
+    expect(screen.queryByRole('button', row)).not.toBeInTheDocument();
   });
 });
 
-describe.each([
-  ['outside the route guard', null],
-  ['while the protocol is editable', false],
-])('Codebook %s', (_label, readOnly) => {
-  it('leaves the editing controls enabled', () => {
-    renderWithLock(<Codebook />, readOnly);
+it('offers every control while the protocol can be edited', () => {
+  renderCodebook({ prepare: withUnusedType });
 
-    expect(
-      screen.getByRole('button', { name: 'Create node type' }),
-    ).toBeEnabled();
-    expect(
-      screen.getByRole('button', { name: 'Create edge type' }),
-    ).toBeEnabled();
-    for (const button of [
-      ...screen.getAllByRole('button', { name: 'Edit entity' }),
-      ...screen.getAllByRole('button', { name: 'Add attribute' }),
-    ]) {
-      expect(button).toBeEnabled();
-    }
-    expect(
-      screen.getAllByRole('button', { name: /^Edit attribute name:/ }).length,
-    ).toBeGreaterThan(0);
-  });
+  for (const name of [
+    'Create node type',
+    'Create edge type',
+    'Edit dynamic attributes',
+    'Edit type',
+    'Add attribute',
+    'Delete type',
+    'Delete layout',
+  ]) {
+    const buttons = screen.getAllByRole('button', { name });
+    expect(buttons.length, name).toBeGreaterThan(0);
+    for (const button of buttons) expect(button).toBeEnabled();
+  }
 });

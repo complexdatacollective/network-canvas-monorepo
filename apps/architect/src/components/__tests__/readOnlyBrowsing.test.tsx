@@ -42,6 +42,8 @@ vi.mock('~/utils/protocols/assetTools', async (importOriginal) => ({
 type AllowedControl = {
   role: ByRoleMatcher;
   name: RegExp;
+  // For a control that opens and closes something: only while it is open.
+  expanded?: boolean;
   // For controls named by protocol content: allowed only inside this landmark.
   within?: { role: ByRoleMatcher; name: RegExp };
 };
@@ -76,13 +78,22 @@ const ALLOWED: readonly AllowedControl[] = [
   // Dismissing the note about missing translations is remembered by the app,
   // not written to the protocol.
   { role: 'button', name: /^dismiss the note about missing translations$/i },
-  // Codebook: search, filter and sort, and a look at or a copy of a network
-  // resource.
+  // Codebook: search and filter, move between sections, open and close them,
+  // and read an attribute.
   { role: 'searchbox', name: /^search the codebook/i },
   { role: 'checkbox', name: /^show unused only$/i },
-  { role: 'button', name: /^(name|used in)$/i },
-  { role: 'button', name: /^preview$/i },
-  { role: 'button', name: /^download$/i },
+  {
+    role: 'button',
+    name: /^(?!create )/i,
+    within: { role: 'navigation', name: /^codebook sections$/i },
+  },
+  {
+    role: 'button',
+    name: /./,
+    expanded: true,
+    within: { role: 'table', name: /^codebook$/i },
+  },
+  { role: 'button', name: /^view attribute /i },
   // Resources: filter by type, and open a resource's menu, whose Preview and
   // Download only read. The test of the menu below sweeps what is in it.
   {
@@ -98,6 +109,7 @@ const ALLOWED: readonly AllowedControl[] = [
     within: { role: 'navigation', name: /^stage sections$/i },
   },
   { role: 'button', name: /^cancel$/i },
+  { role: 'button', name: /^preview$/i },
   { role: 'button', name: /^preview settings$/i },
   // The walkthrough explains the stage in a panel of its own; it writes nothing
   // here.
@@ -158,7 +170,12 @@ const describeElement = (element: Element) => {
     : `${tag} ${label.slice(0, 80)}`;
 };
 
-const queryAllowed = ({ role, name, within: landmark }: AllowedControl) => {
+const queryAllowed = ({
+  role,
+  name,
+  expanded,
+  within: landmark,
+}: AllowedControl) => {
   const scopes = landmark
     ? screen.queryAllByRole(landmark.role, {
         name: landmark.name,
@@ -166,7 +183,11 @@ const queryAllowed = ({ role, name, within: landmark }: AllowedControl) => {
       })
     : [document.body];
   return scopes.flatMap((scope) =>
-    within(scope).queryAllByRole(role, { name, hidden: true }),
+    within(scope).queryAllByRole(role, {
+      name,
+      hidden: true,
+      ...(expanded === undefined ? {} : { expanded }),
+    }),
   );
 };
 

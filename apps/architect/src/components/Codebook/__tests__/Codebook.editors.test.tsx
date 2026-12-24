@@ -1,47 +1,15 @@
-import { configureStore } from '@reduxjs/toolkit';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { Provider } from 'react-redux';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
-import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
-import { setActiveProtocolId } from '~/ducks/modules/app';
-import { rootReducer } from '~/ducks/modules/root';
 import { getCodebook } from '~/selectors/protocol';
 import { templateTypeId } from '~/templates/__tests__/templateCodebookIds';
 import { developmentProtocol } from '~/templates/development-protocol';
 
-import Codebook from '../Codebook';
-import type { CodebookLink } from '../codebookLinks';
+import { renderCodebook, sectionNamed } from './renderCodebook';
 
 const PERSON = templateTypeId(developmentProtocol, 'node', 'person');
 const DYNAMIC_ATTRIBUTE = '6f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
-
-const renderCodebook = (
-  props: { link?: CodebookLink; onLinkClosed?: () => void } = {},
-  prepare: (protocol: CurrentProtocol) => void = () => {},
-) => {
-  const protocol = structuredClone(developmentProtocol);
-  prepare(protocol);
-  const store = configureStore({
-    reducer: rootReducer,
-    middleware: (getDefault) =>
-      getDefault({ serializableCheck: false, immutableCheck: false }),
-  });
-  store.dispatch(protocolActions.setActiveProtocol(protocol));
-  store.dispatch(setActiveProtocolId('protocol-1'));
-  render(
-    <Provider store={store}>
-      <QueryClientProvider client={new QueryClient()}>
-        <Codebook {...props} />
-      </QueryClientProvider>
-    </Provider>,
-  );
-  return { store, user: userEvent.setup() };
-};
 
 const typeNames = (
   store: ReturnType<typeof renderCodebook>['store'],
@@ -75,6 +43,12 @@ describe('the codebook’s editors', () => {
       );
       await waitFor(() =>
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      // The new type's section has the focus.
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Workplace', expanded: true }),
+        ).toHaveFocus(),
       );
     },
   );
@@ -127,12 +101,12 @@ describe('the codebook’s editors', () => {
   });
 
   it('saves a change to a node type that was stored without an icon', async () => {
-    const { store, user } = renderCodebook(
-      { link: { entity: 'node', type: PERSON } },
-      (protocol) => {
+    const { store, user } = renderCodebook({
+      link: { entity: 'node', type: PERSON },
+      prepare: (protocol) => {
         delete protocol.codebook.node?.[PERSON]?.icon;
       },
-    );
+    });
 
     const dialog = await screen.findByRole('dialog', {
       name: 'Edit this node type',
@@ -185,22 +159,62 @@ describe('the codebook’s editors', () => {
         ),
       ).toContain('shoe_size'),
     );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Edit attribute shoe_size' }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it('keeps a search that finds the new attribute', async () => {
+    const { user } = renderCodebook();
+    const search = screen.getByRole('searchbox', {
+      name: 'Search the codebook',
+    });
+    await user.type(search, 'venue');
+    await user.click(
+      within(sectionNamed('venue')).getByRole('button', {
+        name: 'Add attribute',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Create attribute',
+    });
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Attribute name' }),
+      'postcode',
+    );
+    await user.selectOptions(
+      within(dialog).getByRole('combobox', { name: 'Attribute type' }),
+      'Text',
+    );
+    // The section matches the search, and every attribute in it with it, so
+    // the search is kept.
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Create attribute' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Edit attribute postcode' }),
+      ).toHaveFocus(),
+    );
+    expect(search).toHaveValue('venue');
   });
 
   it('lists each node type’s label first', () => {
-    renderCodebook({}, (protocol) => {
-      const person = protocol.codebook.node?.[PERSON];
-      if (person === undefined) throw new Error('No Person node type.');
-      person.dynamicAttributes = {
-        [DYNAMIC_ATTRIBUTE]: { name: 'Short name', text: { en: 'Pal' } },
-      };
+    renderCodebook({
+      prepare: (protocol) => {
+        const person = protocol.codebook.node?.[PERSON];
+        if (person === undefined) throw new Error('No Person node type.');
+        person.dynamicAttributes = {
+          [DYNAMIC_ATTRIBUTE]: { name: 'Short name', text: { en: 'Pal' } },
+        };
+      },
     });
 
-    const lists = screen.getAllByRole('list', { name: /dynamic attributes$/ });
-    const person = lists.find((list) => within(list).queryByText('Short name'));
-    expect(person).toBeDefined();
-    const [first] = within(person as HTMLElement).getAllByRole('listitem');
-    expect(first).toHaveTextContent(/^labelText shown on the node$/);
+    const rows = within(sectionNamed('person')).getAllByRole('rowheader');
+    expect(rows[0]).toHaveTextContent(/^label.*Text shown on the node$/);
+    expect(rows[1]).toHaveTextContent(/^Short name/);
   });
 
   it('opens the participant’s dynamic attributes for editing', async () => {
@@ -238,18 +252,20 @@ describe('the codebook’s editors', () => {
   ] as const)(
     'opens %s dynamic attribute from its row, in its own dialog',
     async (_whose, name) => {
-      const { user } = renderCodebook({}, (protocol) => {
-        const person = protocol.codebook.node?.[PERSON];
-        if (person === undefined) throw new Error('No Person node type.');
-        person.dynamicAttributes = {
-          [DYNAMIC_ATTRIBUTE]: { name: 'Short name', text: { en: 'Pal' } },
-        };
-        protocol.codebook.ego = {
-          ...protocol.codebook.ego,
-          dynamicAttributes: {
-            [DYNAMIC_ATTRIBUTE]: { name: 'Greeting', text: { en: 'Hello' } },
-          },
-        };
+      const { user } = renderCodebook({
+        prepare: (protocol) => {
+          const person = protocol.codebook.node?.[PERSON];
+          if (person === undefined) throw new Error('No Person node type.');
+          person.dynamicAttributes = {
+            [DYNAMIC_ATTRIBUTE]: { name: 'Short name', text: { en: 'Pal' } },
+          };
+          protocol.codebook.ego = {
+            ...protocol.codebook.ego,
+            dynamicAttributes: {
+              [DYNAMIC_ATTRIBUTE]: { name: 'Greeting', text: { en: 'Hello' } },
+            },
+          };
+        },
       });
 
       await user.click(
@@ -264,7 +280,7 @@ describe('the codebook’s editors', () => {
     },
   );
 
-  it('an edge type entry shows Directed and its rules in words', () => {
+  it('the section of an edge type shows Directed and its rules in words', () => {
     const PROFESSIONAL = templateTypeId(
       developmentProtocol,
       'edge',
@@ -272,51 +288,32 @@ describe('the codebook’s editors', () => {
     );
     const FRIEND = templateTypeId(developmentProtocol, 'edge', 'friend');
     const VENUE = templateTypeId(developmentProtocol, 'node', 'venue');
-    renderCodebook({}, (protocol) => {
-      const professional = protocol.codebook.edge?.[PROFESSIONAL];
-      const friend = protocol.codebook.edge?.[FRIEND];
-      if (!professional || !friend) throw new Error('no edge types');
-      professional.directed = true;
-      professional.endpointRules = [
-        { sourceType: PERSON, targetType: VENUE },
-        { sourceType: PERSON, targetType: PERSON },
-      ];
-      friend.endpointRules = [{ sourceType: PERSON, targetType: VENUE }];
+    renderCodebook({
+      prepare: (protocol) => {
+        const professional = protocol.codebook.edge?.[PROFESSIONAL];
+        const friend = protocol.codebook.edge?.[FRIEND];
+        if (!professional || !friend) throw new Error('no edge types');
+        professional.directed = true;
+        professional.endpointRules = [
+          { sourceType: PERSON, targetType: VENUE },
+          { sourceType: PERSON, targetType: PERSON },
+        ];
+        friend.endpointRules = [{ sourceType: PERSON, targetType: VENUE }];
+      },
     });
 
-    const entry = (name: string) => {
-      const section = screen
-        .getByRole('heading', { name: `${name} edge type` })
-        .closest('section');
-      if (!(section instanceof HTMLElement)) throw new Error(`no ${name}`);
-      return section;
-    };
-    const professional = entry('professional');
-    expect(within(professional).getByText('Directed')).toBeInTheDocument();
-    // Each rule is drawn as two badges joined by an arrow or a line, which
-    // screen readers skip in favour of the rule read as a sentence.
-    expect(within(professional).getByText('person to venue')).toHaveClass(
-      'sr-only',
+    expect(sectionNamed('professional')).toHaveTextContent(
+      'Edge type · Directed · person to venue, person to person · ',
     );
-    expect(within(professional).getByText('person to person')).toHaveClass(
-      'sr-only',
+    expect(sectionNamed('friend')).toHaveTextContent(
+      'Edge type · Undirected · between person and venue · ',
     );
-
-    const friend = entry('friend');
-    expect(within(friend).getByText('Undirected')).toBeInTheDocument();
-    expect(
-      within(friend).getByText('between person and venue'),
-    ).toBeInTheDocument();
-
     // The development protocol's own rule.
-    const visits = entry('visits');
-    expect(within(visits).getByText('Directed')).toBeInTheDocument();
-    expect(within(visits).getByText('person to venue')).toBeInTheDocument();
-
-    const familyEdge = entry('family_edge');
-    expect(within(familyEdge).getByText('Undirected')).toBeInTheDocument();
-    expect(
-      within(familyEdge).getByText('Any two node types'),
-    ).toBeInTheDocument();
+    expect(sectionNamed('visits')).toHaveTextContent(
+      'Edge type · Directed · person to venue · ',
+    );
+    expect(sectionNamed('family_edge')).toHaveTextContent(
+      'Edge type · Undirected · Any two node types · ',
+    );
   });
 });

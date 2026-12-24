@@ -1,11 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { v4 as uuid } from 'uuid';
 import { describe, expect, it, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -15,12 +15,13 @@ import { getProtocol } from '~/selectors/protocol';
 // what the REAL dialog puts in front of the researcher.
 vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
 
-import { templateTypeId } from '~/templates/__tests__/templateCodebookIds';
+import {
+  templateTypeId,
+  templateVariableId,
+} from '~/templates/__tests__/templateCodebookIds';
 import { developmentProtocol } from '~/templates/development-protocol';
 
-import EntityType from '../EntityType';
-import Layouts from '../Layouts';
-import Variables from '../Variables';
+import { useCodebookDeletion } from '../useCodebookDeletion';
 
 /**
  * #1400: the stage, variable and type delete confirmations all told the
@@ -49,15 +50,28 @@ const UNDO_PROMISE =
   'You can restore it with Undo while this protocol remains open.';
 
 const PERSON = templateTypeId(developmentProtocol, 'node', 'person');
+// Used by the Family Pedigree stages and named by no endpoint rule, so its
+// deletion is refused only because stages use it.
+const FAMILY_MEMBER = templateTypeId(
+  developmentProtocol,
+  'node',
+  'family member',
+);
+// In use in the development protocol, through the sorting of a prompt.
+const LAST_NAME = templateVariableId(
+  developmentProtocol,
+  { entity: 'node', typeName: 'person' },
+  'last_name',
+);
 
 // A variable and a type invented for this suite, so neither can be in use by a
-// stage — `deleteVariableAsync` refuses a used variable, and the type's delete
-// control is disabled while it is used.
+// stage — `deleteVariableAsync` refuses a used variable, and a used type is
+// refused as well.
 const SPARE_VARIABLE = uuid();
 const SPARE_TYPE = uuid();
 const SPARE_LAYOUT = uuid();
 
-const makeStore = () => {
+const makeStore = (prepare: (protocol: CurrentProtocol) => void = () => {}) => {
   const protocol = structuredClone(developmentProtocol);
 
   const personVariables = protocol.codebook.node?.[PERSON]?.variables;
@@ -83,6 +97,7 @@ const makeStore = () => {
     ...protocol.codebook.layouts,
     [SPARE_LAYOUT]: { name: 'spareLayout' },
   };
+  prepare(protocol);
 
   const store = configureStore({
     reducer: rootReducer,
@@ -99,123 +114,140 @@ const makeStore = () => {
 const undo = (store: ReturnType<typeof makeStore>) =>
   store.dispatch(timelineActions.undo());
 
+type Deletion = (deletion: ReturnType<typeof useCodebookDeletion>) => void;
+
+/** A button that asks to delete something, whatever the page would offer. */
+const DeleteButton = ({ ask }: { ask: Deletion }) => {
+  const deletion = useCodebookDeletion();
+  return <button onClick={() => ask(deletion)}>Ask</button>;
+};
+
+const askToDelete = async (
+  store: ReturnType<typeof makeStore>,
+  ask: Deletion,
+) => {
+  render(
+    <Provider store={store}>
+      <DialogProvider>
+        <DeleteButton ask={ask} />
+      </DialogProvider>
+    </Provider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+  return screen.findByRole('dialog');
+};
+
+const noFocus = () => null;
+const codebookOf = (store: ReturnType<typeof makeStore>) =>
+  getProtocol(store.getState())?.codebook;
+
 describe('Codebook delete confirmations', () => {
-  it('promises Undo for a variable, and Undo brings the variable back', async () => {
-    const store = makeStore();
+  it.each<{
+    what: string;
+    title: string;
+    ask: Deletion;
+    find: (store: ReturnType<typeof makeStore>) => unknown;
+  }>([
+    {
+      what: 'an attribute',
+      title: 'Delete attribute',
+      ask: ({ deleteAttribute }) =>
+        deleteAttribute(
+          { entity: 'node', type: PERSON },
+          { id: SPARE_VARIABLE, name: 'spare_variable' },
+          noFocus,
+        ),
+      find: (store) =>
+        codebookOf(store)?.node?.[PERSON]?.variables?.[SPARE_VARIABLE],
+    },
+    {
+      what: 'a type',
+      title: 'Delete type',
+      ask: ({ deleteType }) =>
+        deleteType({ entity: 'node', type: SPARE_TYPE }, 'Spare', noFocus),
+      find: (store) => codebookOf(store)?.node?.[SPARE_TYPE],
+    },
+    {
+      what: 'a layout',
+      title: 'Delete layout',
+      ask: ({ deleteLayout }) =>
+        deleteLayout({ id: SPARE_LAYOUT, name: 'spareLayout' }, noFocus),
+      find: (store) => codebookOf(store)?.layouts?.[SPARE_LAYOUT],
+    },
+  ])(
+    'promises Undo for $what, and Undo brings it back',
+    async ({ title, ask, find }) => {
+      const store = makeStore();
+      expect(find(store)).toBeDefined();
 
-    render(
-      <Provider store={store}>
-        <QueryClientProvider client={new QueryClient()}>
-          <DialogProvider>
-            <Variables
-              entity="node"
-              type={PERSON}
-              variables={[
-                {
-                  id: SPARE_VARIABLE,
-                  name: 'spare_variable',
-                  component: 'Text',
-                  inUse: false,
-                  usage: [],
-                },
-              ]}
-            />
-          </DialogProvider>
-        </QueryClientProvider>
-      </Provider>,
-    );
+      const dialog = await askToDelete(store, ask);
+      expect(dialog).toHaveTextContent(UNDO_PROMISE);
+      expect(dialog).not.toHaveTextContent(/cannot be undone/i);
+      expect(screen.getByTestId('dialog-primary')).toHaveTextContent(title);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete attribute' }));
+      fireEvent.click(screen.getByTestId('dialog-primary'));
+      await waitFor(() => expect(find(store)).toBeUndefined());
 
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent(UNDO_PROMISE);
-    expect(dialog).not.toHaveTextContent(/cannot be undone/i);
+      undo(store);
+      expect(find(store)).toBeDefined();
+    },
+  );
+});
 
+/**
+ * #1392: a confirmation reported success for a deletion that never happened.
+ * The page offers to delete only what was unused when it was drawn, so
+ * something can have come into use by the time that the researcher confirms:
+ * the thunk has to refuse, and the refusal has to reach the dialog.
+ */
+describe('a deletion that is refused', () => {
+  it.each<{ what: string; ask: Deletion; reason: RegExp | string }>([
+    {
+      what: 'an attribute that a stage uses',
+      ask: ({ deleteAttribute }) =>
+        deleteAttribute(
+          { entity: 'node', type: PERSON },
+          { id: LAST_NAME, name: 'last_name' },
+          noFocus,
+        ),
+      reason: /attribute is in use and cannot be deleted/,
+    },
+    {
+      what: 'a type that a stage uses',
+      ask: ({ deleteType }) =>
+        deleteType(
+          { entity: 'node', type: FAMILY_MEMBER },
+          'family member',
+          noFocus,
+        ),
+      reason: /type is in use and cannot be deleted/,
+    },
+    {
+      what: 'a node type that only an edge type names',
+      ask: ({ deleteType }) =>
+        deleteType({ entity: 'node', type: SPARE_TYPE }, 'Spare', noFocus),
+      reason:
+        'This node type is used in the allowed connections of the edge type "Works at" and cannot be deleted. Remove it from those connections first.',
+    },
+  ])('explains why $what stays', async ({ ask, reason }) => {
+    const store = makeStore((protocol) => {
+      protocol.codebook.edge = {
+        ...protocol.codebook.edge,
+        [uuid()]: {
+          name: 'Works at',
+          color: 'edge-color-seq-1',
+          endpointRules: [{ sourceType: PERSON, targetType: SPARE_TYPE }],
+        },
+      };
+    });
+    const before = codebookOf(store);
+
+    await askToDelete(store, ask);
     fireEvent.click(screen.getByTestId('dialog-primary'));
 
-    await waitFor(() => {
-      expect(
-        getProtocol(store.getState())?.codebook.node?.[PERSON]?.variables,
-      ).not.toHaveProperty(SPARE_VARIABLE);
-    });
-
-    undo(store);
-
-    expect(
-      getProtocol(store.getState())?.codebook.node?.[PERSON]?.variables,
-    ).toHaveProperty(SPARE_VARIABLE);
-  });
-
-  it('promises Undo for a type, and Undo brings the type back', async () => {
-    const store = makeStore();
-
-    render(
-      <Provider store={store}>
-        <QueryClientProvider client={new QueryClient()}>
-          <DialogProvider>
-            <EntityType
-              entity="node"
-              type={SPARE_TYPE}
-              usage={[]}
-              inUse={false}
-            />
-          </DialogProvider>
-        </QueryClientProvider>
-      </Provider>,
+    await waitFor(() =>
+      expect(screen.getByRole('dialog')).toHaveTextContent(reason),
     );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete entity' }));
-
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent(UNDO_PROMISE);
-    expect(dialog).not.toHaveTextContent(/cannot be undone/i);
-
-    fireEvent.click(screen.getByTestId('dialog-primary'));
-
-    await waitFor(() => {
-      expect(getProtocol(store.getState())?.codebook.node).not.toHaveProperty(
-        SPARE_TYPE,
-      );
-    });
-
-    undo(store);
-
-    expect(getProtocol(store.getState())?.codebook.node).toHaveProperty(
-      SPARE_TYPE,
-    );
-  });
-
-  it('promises Undo for a layout, and Undo brings the layout back', async () => {
-    const store = makeStore();
-
-    render(
-      <Provider store={store}>
-        <QueryClientProvider client={new QueryClient()}>
-          <DialogProvider>
-            <Layouts search="spareLayout" />
-          </DialogProvider>
-        </QueryClientProvider>
-      </Provider>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete layout' }));
-
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent(UNDO_PROMISE);
-    expect(dialog).not.toHaveTextContent(/cannot be undone/i);
-
-    fireEvent.click(screen.getByTestId('dialog-primary'));
-
-    await waitFor(() => {
-      expect(
-        getProtocol(store.getState())?.codebook.layouts,
-      ).not.toHaveProperty(SPARE_LAYOUT);
-    });
-
-    undo(store);
-
-    expect(getProtocol(store.getState())?.codebook.layouts).toHaveProperty(
-      SPARE_LAYOUT,
-    );
+    expect(codebookOf(store)).toEqual(before);
   });
 });

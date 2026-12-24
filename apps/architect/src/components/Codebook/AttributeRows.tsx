@@ -1,0 +1,452 @@
+import { type MouseEvent, type ReactNode, type Ref, useId } from 'react';
+
+import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { Badge } from '@codaco/fresco-ui/Badge';
+import { Button } from '@codaco/fresco-ui/Button';
+import { TableCell, TableHead, TableRow } from '@codaco/fresco-ui/Table';
+import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
+import Heading from '@codaco/fresco-ui/typography/Heading';
+import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { cx } from '@codaco/fresco-ui/utils/cva';
+import CodebookVariableInlineEditor, {
+  type CodebookVariableInlineEditorHandle,
+} from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
+import {
+  VariablePill,
+  type VariablePillProps,
+} from '@codaco/protocol-builder/fields/VariablePill';
+import { VARIABLE_TYPES } from '~/config/variables';
+import { formatConfig } from '~/i18n/formatConfig';
+
+import type { EntityRef } from './codebookLinks';
+import {
+  type AttributeRow as AttributeRowData,
+  type DynamicAttributeRow as DynamicAttributeRowData,
+  stagesAmong,
+} from './codebookSections';
+import type { UsageMeta } from './helpers';
+import { UsageLinks } from './UsageLinks';
+import type { CodebookColumn } from './useCodebookColumns';
+import { deletionMessages } from './useCodebookDeletion';
+
+const messages = defineMessages({
+  noValidation: {
+    id: 'architect.codebook.attributeRow.noValidation',
+    defaultMessage: 'None',
+    description:
+      'Shown under the heading “Validation” on the Codebook page of Architect for an attribute that has no validation rules. Read by the researcher who designs the protocol.',
+  },
+  notUsed: {
+    id: 'architect.codebook.attributeRow.notUsed',
+    defaultMessage: 'Not used',
+    description:
+      'Warning badge under the heading “Used in” on the Codebook page of Architect for an attribute that nothing in the protocol uses. Read by the researcher who designs the protocol.',
+  },
+  usedInStages: {
+    id: 'architect.codebook.attributeRow.usedInStages',
+    defaultMessage: '{count, plural, one {# stage} other {# stages}}',
+    description:
+      'Shown under the heading “Used in” on the Codebook page of Architect for an attribute that several stages use. count is the number of stages. Read by the researcher who designs the protocol.',
+  },
+  usedInPlaces: {
+    id: 'architect.codebook.attributeRow.usedInPlaces',
+    defaultMessage: '{count, plural, one {# place} other {# places}}',
+    description:
+      'Shown under the heading “Used in” on the Codebook page of Architect for an attribute that is used in several places, some of which are not stages, such as the label of a node type. count is the number of places. Read by the researcher who designs the protocol.',
+  },
+  dynamic: {
+    id: 'architect.codebook.attributeRow.dynamic',
+    defaultMessage: 'Dynamic',
+    description:
+      'Badge under the heading “Type” on the Codebook page of Architect for a dynamic attribute: a value, such as a nickname, that the codebook makes from other attributes and that is recalculated as they change. Read by the researcher who designs the protocol.',
+  },
+  madeFrom: {
+    id: 'architect.codebook.attributeRow.madeFrom',
+    defaultMessage: 'Made from {attributes}',
+    description:
+      'Shown beside a dynamic attribute on the Codebook page of Architect: the attributes that its value is made from. attributes is a list of attribute names, such as “first_name and nickname”. Read by the researcher who designs the protocol.',
+  },
+  typeFixed: {
+    id: 'architect.codebook.attributeRow.typeFixed',
+    defaultMessage: 'The type can’t be changed while the attribute is in use.',
+    description:
+      'Shown under the type of an attribute on the Codebook page of Architect, where it can be read but not changed, because a stage or another part of the codebook uses the attribute. Read by the researcher who designs the protocol.',
+  },
+  validation: {
+    id: 'architect.codebook.attributeRow.validation',
+    defaultMessage: 'Validation',
+    description:
+      'Heading over the list of validation rules of an attribute, in its opened row on the Codebook page of Architect. Read by the researcher who designs the protocol.',
+  },
+  usedIn: {
+    id: 'architect.codebook.attributeRow.usedIn',
+    defaultMessage: 'Used in',
+    description:
+      'Heading over the list of stages and other places that use an attribute, in its opened row on the Codebook page of Architect. Read by the researcher who designs the protocol.',
+  },
+  removeFromStages: {
+    id: 'architect.codebook.attributeRow.removeFromStages',
+    defaultMessage:
+      'To delete this attribute, first remove it from the stages listed under “Used in”.',
+    description:
+      'Shown in place of the delete button of an attribute on the Codebook page of Architect while stages use it. “Used in” is the heading of the list above it. Read by the researcher who designs the protocol.',
+  },
+  removeFromPlaces: {
+    id: 'architect.codebook.attributeRow.removeFromPlaces',
+    defaultMessage:
+      'To delete this attribute, first remove it from the places listed under “Used in”.',
+    description:
+      'Shown in place of the delete button of an attribute on the Codebook page of Architect while something uses it that is not a stage, such as the label of a node type or the validation of another attribute. “Used in” is the heading of the list above it. Read by the researcher who designs the protocol.',
+  },
+});
+
+/** Pressing anywhere in a row opens it, except on something of its own. */
+const opensRow = (event: MouseEvent<HTMLElement>) =>
+  event.target instanceof Element && event.target.closest('a, button') === null;
+
+/** An empty cell, said as words to a screen reader. */
+const Nothing = ({ words }: Readonly<{ words: string }>) => (
+  <>
+    {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- a dash, not words */}
+    <span aria-hidden>–</span>
+    <span className="sr-only" lang="en">
+      {words}
+    </span>
+  </>
+);
+
+type RowFrameProps = Readonly<{
+  controlId: string;
+  /** The name of the button in the row, for a screen reader, in English. */
+  controlLabel: string;
+  pill: VariablePillProps;
+  columns: readonly CodebookColumn[];
+  cells: Readonly<Record<Exclude<CodebookColumn, 'attribute'>, ReactNode>>;
+  onOpen: () => void;
+  /** Whether the row opens in place, and whether it is open. */
+  expanded?: boolean;
+  controls?: string;
+  disabled?: boolean;
+  highlighted: boolean;
+}>;
+
+/**
+ * One attribute of the table. The button around its pill is what opens it;
+ * pressing anywhere else in the row does the same.
+ */
+const RowFrame = ({
+  controlId,
+  controlLabel,
+  pill,
+  columns,
+  cells,
+  onOpen,
+  expanded,
+  controls,
+  disabled = false,
+  highlighted,
+}: RowFrameProps) => {
+  const descriptionId = useId();
+  return (
+    <TableRow
+      onClick={
+        disabled
+          ? undefined
+          : (event) => {
+              if (opensRow(event)) onOpen();
+            }
+      }
+      className={cx(
+        'h-12 transition-none',
+        !disabled && 'cursor-pointer',
+        expanded === true && 'bg-warning/15 hover:bg-warning/15! border-b-0',
+        highlighted && 'bg-warning/35 hover:bg-warning/35!',
+      )}
+    >
+      <TableHead
+        scope="row"
+        className="w-auto px-3 py-1.5 font-normal whitespace-normal"
+      >
+        <button
+          id={controlId}
+          type="button"
+          aria-label={controlLabel}
+          aria-describedby={
+            pill.description === undefined ? undefined : descriptionId
+          }
+          aria-expanded={expanded}
+          aria-controls={expanded === true ? controls : undefined}
+          disabled={disabled}
+          onClick={onOpen}
+          className="focusable flex max-w-full min-w-0 cursor-pointer rounded-lg text-start disabled:cursor-not-allowed"
+        >
+          <VariablePill
+            {...pill}
+            size="md"
+            describeKind
+            descriptionId={descriptionId}
+          />
+        </button>
+      </TableHead>
+      {columns.flatMap((column) =>
+        column === 'attribute'
+          ? []
+          : [
+              <TableCell
+                key={column}
+                className="w-auto px-3 py-1.5 text-sm whitespace-normal"
+              >
+                {cells[column]}
+              </TableCell>,
+            ],
+      )}
+    </TableRow>
+  );
+};
+
+const describeUsage = (
+  usage: readonly UsageMeta[],
+  intl: IntlShape,
+): ReactNode => {
+  const [only] = usage;
+  if (only === undefined) {
+    return (
+      <Badge tone="warning" className="whitespace-nowrap">
+        {intl.formatMessage(messages.notUsed)}
+      </Badge>
+    );
+  }
+  if (usage.length === 1) {
+    return (
+      <bdi className="text-match-parent line-clamp-2 wrap-anywhere">
+        {only.label}
+      </bdi>
+    );
+  }
+  return intl.formatMessage(
+    stagesAmong(usage).length === usage.length
+      ? messages.usedInStages
+      : messages.usedInPlaces,
+    { count: usage.length },
+  );
+};
+
+type AttributeRowProps = Readonly<{
+  controlId: string;
+  subject: EntityRef;
+  attribute: AttributeRowData;
+  columns: readonly CodebookColumn[];
+  expanded: boolean;
+  onToggle: () => void;
+  editorRef: Ref<CodebookVariableInlineEditorHandle>;
+  onClose: () => void;
+  onEdited: () => void;
+  onDelete: () => void;
+  readOnly: boolean;
+  highlighted: boolean;
+}>;
+
+/** An attribute, whose row opens to its editor. */
+export const AttributeRow = ({
+  controlId,
+  subject,
+  attribute,
+  columns,
+  expanded,
+  onToggle,
+  editorRef,
+  onClose,
+  onEdited,
+  onDelete,
+  readOnly,
+  highlighted,
+}: AttributeRowProps) => {
+  const intl = useAppIntl();
+  const detailsId = useId();
+  const { name, type, options, validation, inUse, usage } = attribute;
+  const inStagesOnly = stagesAmong(usage).length === usage.length;
+  return (
+    <>
+      <RowFrame
+        controlId={controlId}
+        controlLabel={`${readOnly ? 'View' : 'Edit'} attribute ${name}`}
+        pill={{ name, kind: type }}
+        columns={columns}
+        onOpen={onToggle}
+        expanded={expanded}
+        controls={detailsId}
+        highlighted={highlighted}
+        cells={{
+          type: formatConfig(VARIABLE_TYPES[type], intl)?.label ?? type,
+          options:
+            options.length === 0 ? (
+              <Nothing words="No options" />
+            ) : (
+              <span className="block truncate">
+                {intl.formatList(options, { type: 'unit', style: 'short' })}
+              </span>
+            ),
+          validation:
+            validation.length === 0 ? (
+              intl.formatMessage(messages.noValidation)
+            ) : (
+              <span className="line-clamp-2 wrap-anywhere">
+                {intl.formatList(validation, { type: 'unit', style: 'short' })}
+              </span>
+            ),
+          usedIn: describeUsage(usage, intl),
+        }}
+      />
+      {expanded && (
+        <TableRow className="bg-warning/15 hover:bg-warning/15! h-auto transition-none">
+          <TableCell
+            id={detailsId}
+            colSpan={columns.length}
+            className="w-auto px-3 pt-0 pb-3 whitespace-normal"
+          >
+            <EnclosingHeadingLevel level="h2">
+              {/* The page's own surface rather than one nested in the row: the
+                  editor's sections are cards on it, as in a dialog. */}
+              <div className="bg-surface text-surface-contrast publish-colors rounded p-6">
+                <CodebookVariableInlineEditor
+                  ref={editorRef}
+                  subject={subject}
+                  variableId={attribute.id}
+                  readOnly={readOnly}
+                  onClose={onClose}
+                  onEdited={onEdited}
+                  {...(inUse
+                    ? { typeFixedNote: intl.formatMessage(messages.typeFixed) }
+                    : {})}
+                >
+                  <Detail heading={intl.formatMessage(messages.validation)}>
+                    {validation.length === 0 ? (
+                      intl.formatMessage(messages.noValidation)
+                    ) : (
+                      <ul className="flex flex-col gap-1">
+                        {validation.map((rule) => (
+                          <li key={rule} className="wrap-anywhere">
+                            {rule}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </Detail>
+                  <Detail heading={intl.formatMessage(messages.usedIn)}>
+                    {inUse ? (
+                      <>
+                        <UsageLinks usage={usage} />
+                        <Paragraph
+                          emphasis="muted"
+                          margin="none"
+                          className="mt-3 text-sm"
+                        >
+                          {intl.formatMessage(
+                            inStagesOnly
+                              ? messages.removeFromStages
+                              : messages.removeFromPlaces,
+                          )}
+                        </Paragraph>
+                      </>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        {describeUsage(usage, intl)}
+                        {!readOnly && (
+                          <Button
+                            type="button"
+                            color="destructive"
+                            onClick={onDelete}
+                          >
+                            {intl.formatMessage(
+                              deletionMessages.deleteAttribute,
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </Detail>
+                </CodebookVariableInlineEditor>
+              </div>
+            </EnclosingHeadingLevel>
+          </TableCell>
+        </TableRow>
+      )}
+    </>
+  );
+};
+
+const Detail = ({
+  heading,
+  children,
+}: Readonly<{ heading: string; children: ReactNode }>) => (
+  <div>
+    <Heading level="h3" margin="none" className="mb-1.5! text-base">
+      {heading}
+    </Heading>
+    {children}
+  </div>
+);
+
+type DynamicAttributeRowProps = Readonly<{
+  controlId: string;
+  typeName: string;
+  attribute: DynamicAttributeRowData;
+  columns: readonly CodebookColumn[];
+  onEdit: () => void;
+  readOnly: boolean;
+}>;
+
+/**
+ * A dynamic attribute, or a node type's Label. Its value is written in a
+ * dialog of its own, which its row opens, so where it is used is listed in
+ * the row.
+ */
+export const DynamicAttributeRow = ({
+  controlId,
+  typeName,
+  attribute,
+  columns,
+  onEdit,
+  readOnly,
+}: DynamicAttributeRowProps) => {
+  const intl = useAppIntl();
+  const { name, isLabel, description, madeFrom, inUse, usage } = attribute;
+  return (
+    <RowFrame
+      controlId={controlId}
+      controlLabel={
+        isLabel
+          ? `Edit the label of ${typeName}`
+          : `Edit dynamic attribute ${name}`
+      }
+      pill={{
+        name,
+        kind: 'dynamic',
+        ...(isLabel ? { lang: intl.locale } : {}),
+        ...(description === undefined ? {} : { description }),
+      }}
+      columns={columns}
+      onOpen={onEdit}
+      disabled={readOnly}
+      highlighted={false}
+      cells={{
+        type: (
+          <Badge tone="accent">{intl.formatMessage(messages.dynamic)}</Badge>
+        ),
+        options:
+          madeFrom.length === 0 ? (
+            <Nothing words="Not made from other attributes" />
+          ) : (
+            <span className="line-clamp-2 wrap-anywhere">
+              {intl.formatMessage(messages.madeFrom, {
+                attributes: intl.formatList(madeFrom, { type: 'conjunction' }),
+              })}
+            </span>
+          ),
+        validation: <Nothing words="No validation" />,
+        usedIn: inUse ? <UsageLinks usage={usage} /> : describeUsage([], intl),
+      }}
+    />
+  );
+};

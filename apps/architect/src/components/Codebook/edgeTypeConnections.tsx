@@ -104,9 +104,43 @@ const NodeTypeBadge = ({
 };
 
 /**
- * An edge type's direction and allowed connections, drawn the same way on the
- * Codebook page and in the printable codebook. Each consumer places the labels
- * and values in its own layout.
+ * An edge type's direction and each of its allowed connections, in words: how
+ * the Codebook page says them, and what a screen reader reads in the
+ * printable codebook. One connection, "Any two node types", where the type
+ * has no allowed connections listed.
+ */
+export const edgeTypeConnectionsInWords = (
+  codebook: Codebook,
+  edgeTypeId: string,
+  intl: IntlShape,
+): Readonly<{ direction: string; connections: readonly string[] }> => {
+  const isDirected = isDirectedEdgeType(codebook, edgeTypeId);
+  const rules = getEndpointRules(codebook, edgeTypeId) ?? [];
+  const nameOf = (typeId: string) => codebook.node?.[typeId]?.name ?? typeId;
+  return {
+    direction: intl.formatMessage(
+      isDirected ? messages.directedType : messages.undirectedType,
+    ),
+    connections:
+      rules.length === 0
+        ? [intl.formatMessage(messages.anyConnection)]
+        : rules.map(({ sourceType, targetType }) =>
+            isDirected
+              ? intl.formatMessage(messages.directedRule, {
+                  source: nameOf(sourceType),
+                  target: nameOf(targetType),
+                })
+              : intl.formatMessage(messages.undirectedRule, {
+                  first: nameOf(sourceType),
+                  second: nameOf(targetType),
+                }),
+          ),
+  };
+};
+
+/**
+ * An edge type's direction and allowed connections, as the printable codebook
+ * draws them. The consumer places the labels and values in its own layout.
  */
 export const edgeTypeConnections = (
   codebook: Codebook,
@@ -120,7 +154,7 @@ export const edgeTypeConnections = (
 }> => {
   const isDirected = isDirectedEdgeType(codebook, edgeTypeId);
   const rules = getEndpointRules(codebook, edgeTypeId) ?? [];
-  const nameOf = (typeId: string) => codebook.node?.[typeId]?.name ?? typeId;
+  const inWords = edgeTypeConnectionsInWords(codebook, edgeTypeId, intl);
   return {
     directionLabel: intl.formatMessage(messages.direction),
     direction: (
@@ -131,32 +165,20 @@ export const edgeTypeConnections = (
           isDirected={isDirected}
           className="me-1.5 inline-block align-[-0.2em]"
         />
-        {intl.formatMessage(
-          isDirected ? messages.directedType : messages.undirectedType,
-        )}
+        {inWords.direction}
       </span>
     ),
     connectionsLabel: intl.formatMessage(messages.allowedConnections),
     connections:
       rules.length === 0 ? (
-        intl.formatMessage(messages.anyConnection)
+        inWords.connections[0]
       ) : (
         // `p-0!` because the printable codebook's tables pad every list in a
         // cell, which would set this one apart from the text beside it.
         <ul className="flex flex-col gap-1 p-0!">
-          {rules.map(({ sourceType, targetType }) => (
+          {rules.map(({ sourceType, targetType }, index) => (
             <li key={`${sourceType}\u0000${targetType}`}>
-              <span className="sr-only">
-                {isDirected
-                  ? intl.formatMessage(messages.directedRule, {
-                      source: nameOf(sourceType),
-                      target: nameOf(targetType),
-                    })
-                  : intl.formatMessage(messages.undirectedRule, {
-                      first: nameOf(sourceType),
-                      second: nameOf(targetType),
-                    })}
-              </span>
+              <span className="sr-only">{inWords.connections[index]}</span>
               <span
                 aria-hidden
                 className="flex min-w-0 flex-wrap items-center gap-1.5"

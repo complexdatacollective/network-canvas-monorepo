@@ -74,12 +74,10 @@ const fixHref = (protocol: CurrentProtocol, collision: LabelCollision) => {
   if (collision.kind === 'disease') {
     return `/protocol/stage/${collision.stageId}`;
   }
-  return collision.subject.entity === 'ego'
-    ? codebookHref()
-    : codebookHref({
-        entity: collision.subject.entity,
-        type: collision.subject.type,
-      });
+  return codebookHref({
+    ...collision.subject,
+    attribute: collision.variableId,
+  });
 };
 
 export const useLabelCollisionsAlertShown = () => {
