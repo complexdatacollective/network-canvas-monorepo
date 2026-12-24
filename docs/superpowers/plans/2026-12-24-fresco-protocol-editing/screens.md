@@ -21,7 +21,7 @@ Design: `W/docs/superpowers/specs/2026-12-24-fresco-protocol-editing-design.md`.
 
 ## 2. Decisions
 
-1. **One dashboard layout, one nested protocol layout.** `D/layout.tsx` keeps the top bar and the scroller for every signed-in page, so the bar is not remounted on entering a protocol. A nested layout adds the protocol menu. No existing page has to move.
+1. **One dashboard layout, one nested protocol layout.** `D/layout.tsx` keeps the top bar and the scroller for every signed-in page, so the bar is not remounted on entering a protocol. A nested layout adds the protocol menu. No existing page has to move. Each page outside a protocol puts its content in `D/_components/DashboardMain.tsx`, and the nested layout renders its `aside` beside its own `main id="main-content"`.
 2. **The draft and the versions share one set of route files** through a `[source]` segment: `draft`, `v1`, `v2`. Read-only is a property of the source and of the lease, never a separate page.
 3. **The editor is a client island.** Server components check the session, resolve the source and pass a summary for the first paint. Protocol content, the lease and saved changes are read by the client through the protocol-builder adapter. Drafts and leases are never put in a `use cache` function.
 4. **Shared screens go into `@codaco/protocol-builder`** and take props and callbacks only (no Redux, wouter or Dexie). The earlier critic report reached the same judgement: a new public package costs a manual first publication. Fresco and Architect each keep a thin container.
@@ -69,6 +69,7 @@ Next keeps up to three pages that the user has left in a hidden `<Activity>`: st
 - Lease renewal, polling, gesture listeners and window key handlers start in effects and stop in their cleanup. Leaving the protocol area thereby stops renewal; the layout's cleanup also calls `releaseLease`.
 - `UI/navigation/RouteFocus.tsx` finds its target with `document.querySelector`, which can return the heading of a hidden page. Task 1.3 fixes it.
 - Tests use role queries, never bare test ids or `querySelector`.
+- The top bar shows "Skip to the protocol menu" while an element with the id `protocol-menu` is in the document and is not in a hidden page. `TopBar.tsx` recognises a hidden page by the inline `display: none` that React sets.
 - Sign out by full page load, so no hidden page of the previous user remains.
 
 ## 4. Interfaces that all groups share (task 0.1)
@@ -262,7 +263,7 @@ export function focusNeighbourInDirection(items, fromId, event): boolean;
 | ------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | Show a protocol of 40 stages whole         | `limits.min` is the smaller of 0.3 and the scale that shows the whole                     |
 | Open at a readable size at the first stage | `setView` after layout and `document.fonts.ready`; names are at least 12 px               |
-| A press on a card must not pan             | `startsPan: (t) => !(t instanceof Element && t.closest('[data-map-grab]'))`               |
+| A mouse or pen on a card must not pan      | `startsPan: (t, pointerType) => pointerType === 'touch' \|\| !isOnGrab(t)`                |
 | Pan at the edges while dragging            | `panBy` in an animation frame loop, stopped in cleanup                                    |
 | Names stay readable when zoomed out        | the map writes `--map-scale` and `data-far` (below 0.65) from the `scale` motion value    |
 | Return to the same place after a stage     | view kept in memory per lineage and source, in `ProtocolWorkspace`; not stored            |
@@ -310,7 +311,8 @@ A stage with skip logic becomes `{ kind: 'decision', id: 'skip:<stageId>', guard
 | Input                                            | Result                                                                                                                                     |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Click, Enter                                     | opens the stage (Edit, or View when read only)                                                                                             |
-| Drag a card                                      | drop places on lines; edges pan; Escape cancels                                                                                            |
+| Drag a card with a mouse or pen                  | drop places on lines; edges pan; Escape cancels                                                                                            |
+| Swipe with a finger, also on a card              | moves the map; Move… in the menu moves a stage                                                                                             |
 | Click or Enter on the plus button of a line      | "Select an interface type" for that place                                                                                                  |
 | Right click, long press, Shift+F10, More actions | menu: Edit stage / View stage, Preview from this stage, Duplicate, Move…, Skip this stage when…, Insert before, Insert after, Delete stage |
 | Same on a skip decision                          | Edit skip logic, Remove skip logic                                                                                                         |
@@ -334,7 +336,7 @@ Order rules come from `orderGuards` and are checked before a drop place is offer
 
 Values come from `MOCK/shell.tsx` and `MOCK/shell-top.tsx`.
 
-- **Top bar**: full width, `h-12`, rounded, purple. Dashboard, Protocols, Participants, Interviews; at the end Settings, language, Sign out. `aria-current="page"` on the exact page, `"true"` inside a section. Labels become icons in steps when they do not fit; below 768 px one "Menu" button opens the links. It replaces `NavigationBar.tsx` and `MobileNavDrawer.tsx`.
+- **Top bar**: full width, `h-12`, rounded, purple. Dashboard, Protocols, Participants, Interviews; at the end Settings, language, Sign out. `aria-current="page"` on the exact page, `"true"` inside a section. Labels become icons in steps when they do not fit; below 768 px, or when the last step does not fit, one "Menu" button opens the links. It replaces `NavigationBar.tsx` and `MobileNavDrawer.tsx`.
 - **Panel**: `fixed`, top 4.5rem, bottom 1rem, start 1rem, width 18rem (16rem below 1280 px), always expanded. Below 1024 px it is a drawer that a full-width button opens; the button shows the protocol name and the draft or version.
 - **Panel order**: art strip, name, `SourceSelector`, save state or the follower note, sections, stage list while a stage is open, issues button, Preview with settings, Publish / Ask to edit / Edit from this version.
 - At a window height of 800 px or less the strip, gaps and controls get smaller. Only the section list scrolls; the foot is always visible.
@@ -414,7 +416,7 @@ Losing the lease is not leaving: the stage becomes read only at once and its uns
 **Accessibility**
 
 - Landmarks: `header` > `nav` "Fresco"; `aside` with the protocol name > `nav` "Sections"; one `main id="main-content"`; `toolbar` "Undo and redo", "Close the stage", "Zoom". Two skip links: to the content and to the protocol menu.
-- Focus after navigation goes to the `h1` (`routeFocusTargetProps`), including the hidden one on Stages.
+- Focus after navigation goes to the `h1` (`routeFocusTargetProps`), including the hidden one on Stages. `D/layout.tsx` mounts `RouteFocus` (task 2.1), and `PageHeader` marks its heading. A page without `PageHeader` must mark its own `h1`, in a client component, because `RouteFocus.tsx` is a client module. Focus stays on a control that is still on the page, such as a link in the top bar; the new heading is announced in every case.
 - Undo moves to the page with the result and announces what was undone.
 - Live messages: issue count changes but not the opening count; saved changes of another person are not announced one by one; a request to edit is an `alertdialog` that does not steal focus from a text field (`aria-live="assertive"`, focus only on user action).
 - Unavailable controls stay focusable with `aria-disabled` and a tooltip with the reason.
@@ -500,7 +502,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
 
 - Create: `page.tsx`, `[source]/layout.tsx`, `[source]/loading.tsx`, and all of `_shell/` (section 5); `D/protocols/_components/status/*`.
 - Interfaces: `useProtocol`, `useStageToolbar`, `usePreviewSource`; `StatusBadge({ status: 'live' | 'draft' | 'earlier' | 'editing' | 'older-schema'; person?; schema? })`; `VersionChip({ version, neutral? })`; `PersonMark({ person })`; `ProtocolMenu({ children slots: issues, preview, primaryAction })`, so groups 5, 6 and 7 supply those without editing the menu.
-- Tests: an unknown source or id gives not found; `v2` shows no undo toolbar, no issues button and "Edit from this version"; a follower sees the full user name and "Ask to edit"; Undo calls the stage history while a stage is open and the protocol history otherwise; after protocol undo the router is at the returned place; the opening issue count is not announced and a change is; the chip is named "Version 3"; the stage list brings the open stage into view; below 1024 px the drawer closes after navigation; at 1280 × 640 the foot is in the window.
+- Tests: an unknown source or id gives not found; `v2` shows no undo toolbar, no issues button and "Edit from this version"; a follower sees the full user name and "Ask to edit"; Undo calls the stage history while a stage is open and the protocol history otherwise; after protocol undo the router is at the returned place; the opening issue count is not announced and a change is; the chip is named "Version 3"; the stage list brings the open stage into view; below 1024 px the drawer closes after navigation; at 1280 × 640 the foot is in the window; the real `aside` is beside `main`, not inside it; "Skip to the protocol menu" moves focus to the `aside` (`id="protocol-menu"`, `tabIndex={-1}`) and, below 1024 px, to the button that opens the drawer; the link is gone after leaving the protocol.
 - Stories: Draft, Follower, Version, Stage open, 60 stages, Long names, Phone, No issues.
 
 ### Group 3. Map (one agent; two if `mapItems` and `layOut` go to a second)
@@ -587,13 +589,18 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
   2. `edit-and-publish`: add, move, duplicate and delete stages by pointer and by keyboard; publish; the participant link opens version 2; an interview that was in progress resumes on version 1.
   3. `leave`: link, Back, reload and sign out with an unsaved stage. Run this spec in Chromium, Firefox and WebKit. Task 1.11 did not prove Back in Firefox; the plan lists the cases under "Checks that are still open".
   4. `undo`: undo after a reload; not after hand-over.
-  5. `two-people`: follow, request, hand over, expiry, second tab.
+  5. `two-people`: follow, request, hand over, expiry, second tab. It also contains the cases of `proof-editor.md` task 6:
+     - An edit is saved and is still there after a reload.
+     - The follower's list of stages and open stage both change after the editor saves.
+     - The follower sends no polling request after leaving the protocol, and polls again on return.
+     - A change that was made while the follower was offline arrives when the follower is online again.
+     - The same journey passes on the standalone server (`.next/standalone`), which is what the Docker image runs.
   6. `upgrade`: schema 8 to a draft, and one refusal of each form.
   7. `import-export`: match, resemblance, missing files, archive with `protocols.csv`.
   8. `versions`: read only, compare, use for new interviews, delete with counts.
   9. `preview`: unsaved stage, no interview row in the database.
   10. `accessibility`: axe on each route; the whole of `edit-and-publish` with the keyboard only.
-  11. `rtl` in Arabic, and `@visual`: branching map, stage editor, protocols, publish at 1440, 1024 and 390 px.
+  11. `rtl` in Arabic, and `@visual`: branching map, stage editor, protocols, publish at 1440, 1024 and 390 px. At 1440 px the stage form is wider than 800 px; until then two stories check this at 1280 and 1440 px.
 - Prove each negative assertion by breaking the behaviour once (`writing-an-oracle-that-can-fail`).
 
 **9.2 Release test, messages, changesets**

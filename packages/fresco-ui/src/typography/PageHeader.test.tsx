@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { focusRouteTarget } from '../navigation/RouteFocus';
 import PageHeader from './PageHeader';
 
 const text = { headerText: 'Protocols', subHeaderText: 'All your protocols.' };
@@ -28,6 +29,12 @@ describe('PageHeader', () => {
     expect(screen.getByText('Draft')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
     expect(screen.getByText('All your protocols.')).toBeInTheDocument();
+  });
+
+  it('has the heading that a change of route moves focus to', () => {
+    render(<PageHeader {...text} />);
+    focusRouteTarget();
+    expect(screen.getByRole('heading', { name: 'Protocols' })).toHaveFocus();
   });
 
   it('keeps the attributes that it is given', () => {

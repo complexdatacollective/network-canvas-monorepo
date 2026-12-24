@@ -22,7 +22,7 @@ export const routeFocusTargetProps = {
   'data-route-focus-target': '',
 } as const;
 
-const isShown = (element: Element) =>
+export const isShown = (element: Element) =>
   // A browser that cannot tell, such as jsdom, is taken to show it.
   typeof element.checkVisibility !== 'function' ||
   element.checkVisibility({ visibilityProperty: true });

@@ -11,7 +11,8 @@ import { getServerIntl } from '~/i18n/server';
 import { getAppSetting } from '~/queries/appSettings';
 import { getStorageProvider } from '~/queries/storageProvider';
 
-import { NavigationBar } from './_components/NavigationBar';
+import DashboardRouteFocus from './_components/navigation/DashboardRouteFocus';
+import TopBar from './_components/navigation/TopBar';
 import UploadThingModal from './_components/UploadThingModal';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -25,11 +26,12 @@ export async function generateMetadata(): Promise<Metadata> {
 const Layout = ({ children }: { children: React.ReactNode }) => {
   return (
     <LeaveGuardProvider>
+      <DashboardRouteFocus />
       <div
         data-testid="dashboard-layout"
-        className="tablet-landscape:gap-16 tablet-landscape:px-6 laptop:px-12 flex h-dvh scrollbar-gutter-both flex-col gap-10 overflow-y-auto px-2 pb-10"
+        className="max-tablet-landscape:has-data-protocol-workspace:scroll-pt-[calc(var(--top-bar-height)+4rem)] flex h-dvh scroll-pt-(--top-bar-height) scrollbar-gutter-both flex-col overflow-y-auto has-data-protocol-workspace:scroll-pb-20"
       >
-        <NavigationBar />
+        <TopBar />
         <Suspense fallback={null}>
           <UploadThingTokenGate />
         </Suspense>

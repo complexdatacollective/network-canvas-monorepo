@@ -337,8 +337,8 @@ export type PanZoomOptions = {
    * default, the children of the content's first child. */
   keepBoxes?: () => readonly Box[];
   /** False when a press must not start a pan, for example on a card that can
-   * be dragged. */
-  startsPan?: (target: EventTarget) => boolean;
+   * be dragged with a mouse but not with a finger. */
+  startsPan?: (target: EventTarget, pointerType: string) => boolean;
   /** Called for every change of position that a person caused: a drag, the
    * wheel, a pinch, a zoom control or key, or `panBy`. Not for a move that
    * only follows something else, such as `bringIntoView`. */
@@ -505,7 +505,8 @@ export function usePanZoom({
         target,
         memo,
       }) => {
-        if (startsPan?.(target) === false) return undefined;
+        const pointerType = 'pointerType' in event ? event.pointerType : '';
+        if (startsPan?.(target, pointerType) === false) return undefined;
         // A press that moved a little and is let go does not pan, and is not
         // a click either.
         if (event.type === 'pointerup' && !tap) dragged.current = true;

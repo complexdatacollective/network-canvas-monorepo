@@ -115,6 +115,30 @@ describe('DialogForm', () => {
     expect(screen.getByRole('textbox', { name: 'Attribute' })).toHaveValue(AGE);
   });
 
+  it('keeps the draft while it is unavailable, and submits it afterwards', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const editor = (unavailable?: string) => (
+      <DialogProvider>
+        <Editor onSubmit={onSubmit} unavailable={unavailable} />
+      </DialogProvider>
+    );
+    const { rerender } = render(editor());
+    await user.type(ruleLabel(), 'Older than 65');
+
+    rerender(editor('Robin is editing.'));
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toHaveAccessibleDescription(/Robin is editing\./);
+    await user.type(ruleLabel(), '{Enter}');
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(ruleLabel()).toHaveValue('Older than 65');
+
+    rerender(editor());
+    await user.click(save);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]?.[0]).toEqual({ label: 'Older than 65' });
+  });
+
   it('hands the dialog the shared-element identity it was opened with', async () => {
     renderEditor({
       layoutId: 'rule-row-7',

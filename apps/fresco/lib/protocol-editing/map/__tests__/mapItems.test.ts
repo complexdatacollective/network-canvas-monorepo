@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+
+import { testId } from '@codaco/protocol-builder/testing/testId';
+import type { CurrentProtocol, SkipLogic } from '@codaco/protocol-validation';
+
+import { mapItems, stagesOf } from '../mapItems';
+import { exampleProtocols } from './protocols';
+
+const filter: SkipLogic['filter'] = { rules: [] };
+
+const information = (id: string, skipLogic?: SkipLogic) => ({
+  id: testId(id),
+  type: 'Information' as const,
+  label: id,
+  content: { en: id },
+  ...(skipLogic && { skipLogic }),
+});
+const finish = (id: string) => ({
+  id: testId(id),
+  type: 'FinishSession' as const,
+  label: '',
+  outcome: 'ineligible' as const,
+  mode: 'automatic' as const,
+  finishedContent: { en: id },
+});
+
+const skipLinksOf = (stages: CurrentProtocol['stages'], name: string) =>
+  mapItems({ stages }).find(({ id }) => id === `skip:${testId(name)}`)?.links;
+
+describe('mapItems', () => {
+  it('puts a decision before a stage with skip logic', () => {
+    const items = mapItems({
+      stages: [
+        information('first'),
+        information('second', { action: 'SKIP', filter }),
+        finish('end'),
+      ],
+    });
+
+    expect(items.map(({ kind, id }) => [kind, id])).toEqual([
+      ['stage', testId('first')],
+      ['decision', `skip:${testId('second')}`],
+      ['stage', testId('second')],
+      ['stage', testId('end')],
+    ]);
+    expect(items[1]).toMatchObject({ guards: testId('second') });
+    expect(items[3]).toMatchObject({ finish: 'ineligible', links: [] });
+  });
+
+  it('links a match past the stage for SKIP, and to it for SHOW', () => {
+    const stages = (action: SkipLogic['action']) => [
+      information('asked', { action, filter }),
+      information('after'),
+      finish('end'),
+    ];
+
+    expect(skipLinksOf(stages('SKIP'), 'asked')).toEqual([
+      { to: testId('after'), when: filter },
+      { to: 'next' },
+    ]);
+    expect(skipLinksOf(stages('SHOW'), 'asked')).toEqual([
+      { to: testId('after') },
+      { to: 'next', when: filter },
+    ]);
+  });
+
+  it('leads to the destination, and first to its own skip logic', () => {
+    const destination = { type: 'stage' as const, stageId: testId('target') };
+    const stages = [
+      information('source', { action: 'SKIP', filter, destination }),
+      information('between'),
+      information('target', { action: 'SKIP', filter }),
+      finish('end'),
+    ];
+
+    expect(skipLinksOf(stages, 'source')?.[0]?.to).toBe(
+      `skip:${testId('target')}`,
+    );
+  });
+
+  it('leads to the first finish stage for the end of the interview', () => {
+    const destination = { type: 'finish' as const };
+    const stages = [
+      information('source', { action: 'SKIP', filter, destination }),
+      information('between'),
+      finish('end'),
+      finish('other end'),
+    ];
+
+    expect(skipLinksOf(stages, 'source')?.[0]?.to).toBe(testId('end'));
+  });
+
+  it.each(['missing', 'before', 'source'])(
+    'leads to the next stage when the destination is %s',
+    (stageId) => {
+      const stages = [
+        information('before'),
+        information('source', {
+          action: 'SKIP',
+          filter,
+          destination: { type: 'stage', stageId: testId(stageId) },
+        }),
+        information('after'),
+        finish('end'),
+      ];
+
+      expect(skipLinksOf(stages, 'source')?.[0]?.to).toBe(testId('after'));
+    },
+  );
+
+  it('leads to the end when nothing comes after the stage', () => {
+    const stages = [information('only', { action: 'SKIP', filter })];
+
+    expect(skipLinksOf(stages, 'only')?.[0]?.to).toBe('end');
+  });
+
+  it.each(exampleProtocols)(
+    'keeps every stage of %s in order',
+    (_, protocol) => {
+      expect(stagesOf(mapItems(protocol)).map(({ id }) => id)).toEqual(
+        protocol.stages.map(({ id }) => id),
+      );
+    },
+  );
+});

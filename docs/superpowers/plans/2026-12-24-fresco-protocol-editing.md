@@ -181,7 +181,7 @@ Faults of the approved mockup that must not be repeated: focus returns to the ca
 
 #### Checks that are still open
 
-Neither check has been run. The rules for the lanes forbid end-to-end suites and pushes, and Docker was not running on the build machine. Both can be done there after Docker is started, in the Playwright container that the end-to-end scripts use, because its image contains the matching browsers. The image must be downloaded if it is not already present. Do not make a release until both checks have passed and their results are recorded here.
+None of these checks has been completed. For the first two, the rules for the lanes forbid end-to-end suites and pushes, and Docker was not running on the build machine. Both can be done there after Docker is started, in the Playwright container that the end-to-end scripts use, because its image contains the matching browsers. The image must be downloaded if it is not already present. Do not make a release until all three checks have passed and their results are recorded here.
 
 1. **The leave guard in Firefox (from 1.11, done in 6.1).** Run the `leave` specs of the end-to-end suite in Firefox, in CI or on a machine that has the Firefox build of the installed Playwright version. They must cover these cases of Back: one question for each departure, "Keep editing" keeps the typed text, "Discard changes and leave" arrives at the page before, a second Back while the question is open, and one Back without a question after saving. If one fails and cannot be corrected, use the fallback in SC section 16, point 1.
 2. **The pictures of the pedigree (from 1.8, done in 6.7).** Compare the FamilyPedigree and NarrativePedigree captures with the committed Linux baselines in Chromium, Firefox and WebKit. A changed picture is a defect of the move of the canvas. Do not accept it as a new baseline.
@@ -192,6 +192,10 @@ Neither check has been run. The rules for the lanes forbid end-to-end suites and
      ```sh
      ./packages/interview/e2e/scripts/run.sh --project=chromium-visual --project=firefox-visual --project=webkit-visual --update-snapshots=none -g 'visual (FamilyPedigree|NarrativePedigree):'
      ```
+
+3. **The size of a protocol (Review Focus 5, from 5.2, done when the pages are connected to the remote adapter in 3.2).** Import a protocol with 200 stages and 500 attributes into a production build of Fresco (`next build`, then `next start`) with its database. Open the map, move the view, zoom, move a stage, undo, duplicate and delete, and record the longest task in the browser for each action. None may be longer than 200 ms.
+   - Until `connectProtocolClient` returns a client, the page cannot open in the running app. Only the interface has been measured, in a production build of Storybook with the fake client, on the development machine in Chromium at 1440 by 900. The longest tasks in three runs were 138 ms to open the map, 0 ms to move the view, 57 ms to zoom, 146 ms to move a stage, 95 ms to undo, 166 ms to duplicate and 162 ms to delete. A value of 0 means that no task reached 50 ms.
+   - These numbers do not include the server, the network or the remote adapter. The story `Long` cannot be used to measure opening, because its test script runs while the map opens.
 
 ## Coverage of the design
 

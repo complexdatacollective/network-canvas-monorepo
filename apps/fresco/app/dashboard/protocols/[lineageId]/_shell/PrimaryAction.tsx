@@ -1,0 +1,167 @@
+'use client';
+
+import { Hand, PencilLine, Rocket } from 'lucide-react';
+import { type ComponentProps, useState } from 'react';
+
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import type { Outcome } from '~/lib/protocol-editing/viewModels';
+
+import { useProtocol } from './ProtocolContext';
+import ReasonButton from './ReasonButton';
+
+const messages = defineMessages({
+  publish: {
+    id: 'fresco.PrimaryAction.publish',
+    defaultMessage: 'Publish',
+    description:
+      'Button that starts to publish the draft of a protocol as a new version.',
+  },
+  ask: {
+    id: 'fresco.PrimaryAction.ask',
+    defaultMessage: 'Ask to edit',
+    description:
+      'Button that asks the person who is editing a protocol to let you edit it.',
+  },
+  asked: {
+    id: 'fresco.PrimaryAction.asked',
+    defaultMessage:
+      'You have asked {username} to let you edit. Please wait for an answer.',
+    description:
+      'Reason why the “Ask to edit” button is unavailable. username is the full user name of the person who is editing the protocol.',
+  },
+  start: {
+    id: 'fresco.PrimaryAction.start',
+    defaultMessage: 'Start editing',
+    description:
+      'Button that lets a person edit the draft of a protocol that nobody else is editing at the moment.',
+  },
+  editVersion: {
+    id: 'fresco.PrimaryAction.editVersion',
+    defaultMessage: 'Edit from this version',
+    description:
+      'Button that makes a new draft of a protocol from the published version that is shown.',
+  },
+  busy: {
+    id: 'fresco.PrimaryAction.busy',
+    defaultMessage: 'Please wait a moment.',
+    description:
+      'Reason why a button is unavailable while the action that it started is running.',
+  },
+  notAvailable: {
+    id: 'fresco.PrimaryAction.notAvailable',
+    defaultMessage: 'This is not available yet.',
+    description:
+      'Reason why a button is unavailable in this version of Fresco.',
+  },
+  failed: {
+    id: 'fresco.PrimaryAction.failed',
+    defaultMessage: 'You cannot edit the draft now',
+    description:
+      'Title of the dialog shown when a request to edit a protocol did not succeed. The body says why.',
+  },
+  ok: {
+    id: 'fresco.PrimaryAction.ok',
+    defaultMessage: 'OK',
+    description:
+      'Button that closes the dialog about a request to edit that did not succeed.',
+  },
+});
+
+const Action = (props: ComponentProps<typeof ReasonButton>) => (
+  <ReasonButton
+    {...props}
+    size="sm"
+    color="primary"
+    className="h-auto min-h-10 grow px-4 py-1.5 whitespace-normal [@media(max-height:800px)]:min-h-9"
+  />
+);
+
+/** The one thing to do next with the draft or the version that is shown. */
+export default function PrimaryAction({
+  onPublish,
+  onEditFromVersion,
+}: Readonly<{ onPublish?: () => void; onEditFromVersion?: () => void }>) {
+  const intl = useAppIntl();
+  const { openDialog } = useDialog();
+  const { client, lease, source, readOnlyReason } = useProtocol();
+  const [isBusy, setIsBusy] = useState(false);
+
+  const attempt = async (action: () => Promise<Outcome<null>>) => {
+    setIsBusy(true);
+    const { error } = await action().finally(() => setIsBusy(false));
+    if (error === null) return;
+    await openDialog({
+      type: 'acknowledge',
+      intent: 'info',
+      title: intl.formatMessage(messages.failed),
+      description: error,
+      actions: {
+        primary: { label: intl.formatMessage(messages.ok), value: true },
+      },
+    });
+  };
+  const busy = isBusy ? intl.formatMessage(messages.busy) : null;
+  const missing = intl.formatMessage(messages.notAvailable);
+
+  if (source !== 'draft') {
+    return (
+      <Action
+        icon={<PencilLine />}
+        unavailable={onEditFromVersion ? null : missing}
+        onClick={onEditFromVersion}
+      >
+        {intl.formatMessage(messages.editVersion)}
+      </Action>
+    );
+  }
+  if (lease.status === 'free') {
+    return (
+      <Action
+        icon={<PencilLine />}
+        unavailable={null}
+        onClick={client.lease.acquire}
+      >
+        {intl.formatMessage(messages.start)}
+      </Action>
+    );
+  }
+  if (lease.status === 'following') {
+    if (lease.canStartNow) {
+      return (
+        <Action
+          icon={<PencilLine />}
+          unavailable={busy}
+          onClick={() => void attempt(client.lease.startNow)}
+        >
+          {intl.formatMessage(messages.start)}
+        </Action>
+      );
+    }
+    return (
+      <Action
+        icon={<Hand />}
+        unavailable={
+          lease.requested
+            ? intl.formatMessage(messages.asked, {
+                username: lease.editor.username,
+              })
+            : busy
+        }
+        onClick={() => void attempt(client.lease.request)}
+      >
+        {intl.formatMessage(messages.ask)}
+      </Action>
+    );
+  }
+  return (
+    <Action
+      icon={<Rocket />}
+      unavailable={readOnlyReason ?? (onPublish ? null : missing)}
+      onClick={onPublish}
+    >
+      {intl.formatMessage(messages.publish)}
+    </Action>
+  );
+}

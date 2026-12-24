@@ -4,6 +4,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { DataTableSkeleton } from '@codaco/fresco-ui/DataTable/DataTableSkeleton';
 import ResponsiveContainer from '@codaco/fresco-ui/layout/ResponsiveContainer';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
+import DashboardMain from '~/app/dashboard/_components/DashboardMain';
 import { getServerIntl } from '~/i18n/server';
 import { requirePageAuth } from '~/lib/auth/guards';
 import { requireAppNotExpired } from '~/queries/appSettings';
@@ -30,7 +31,7 @@ export default async function ProtocolsPage() {
   const intl = await getServerIntl();
 
   return (
-    <>
+    <DashboardMain>
       <PageHeader
         headerText={intl.formatMessage(messages.protocols)}
         subHeaderText={intl.formatMessage(
@@ -55,7 +56,7 @@ export default async function ProtocolsPage() {
       >
         <AuthenticatedProtocols />
       </Suspense>
-    </>
+    </DashboardMain>
   );
 }
 

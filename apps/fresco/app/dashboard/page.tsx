@@ -8,6 +8,7 @@ import ResponsiveContainer from '@codaco/fresco-ui/layout/ResponsiveContainer';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import DashboardMain from '~/app/dashboard/_components/DashboardMain';
 import { getServerIntl } from '~/i18n/server';
 import { requirePageAuth } from '~/lib/auth/guards';
 import { fetchActivities } from '~/queries/activityFeed';
@@ -84,7 +85,7 @@ export default async function Home(props: {
   const intl = await getServerIntl();
 
   return (
-    <>
+    <DashboardMain>
       <PageHeader
         headerText={intl.formatMessage(messages.dashboard)}
         subHeaderText={intl.formatMessage(
@@ -95,7 +96,7 @@ export default async function Home(props: {
       <Suspense fallback={<DashboardContentSkeleton />}>
         <DashboardContent searchParams={props.searchParams} />
       </Suspense>
-    </>
+    </DashboardMain>
   );
 }
 

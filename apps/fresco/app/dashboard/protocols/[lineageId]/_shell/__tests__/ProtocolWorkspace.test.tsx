@@ -1,0 +1,641 @@
+import { Toast } from '@base-ui/react/toast';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import {
+  type ComponentProps,
+  type MouseEvent,
+  type ReactNode,
+  useMemo,
+} from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
+import type { StageHistoryStore } from '@codaco/protocol-builder/stage-editor-contract';
+import {
+  fixtureProtocol,
+  fixtureStageId,
+} from '@codaco/protocol-builder/testing/protocolFixture';
+import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
+import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
+import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
+import type {
+  Issue,
+  LeaseView,
+  SourceId,
+} from '~/lib/protocol-editing/viewModels';
+
+import { useStageToolbar } from '../PageSlots';
+import { useProtocol } from '../ProtocolContext';
+import ProtocolWorkspace from '../ProtocolWorkspace';
+import { ana, studySummary } from './summaries';
+
+const { pathname, router } = vi.hoisted(() => ({
+  pathname: { current: '' },
+  router: {
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    prefetch: vi.fn(),
+  },
+}));
+vi.mock('next/navigation', () => ({
+  usePathname: () => pathname.current,
+  useRouter: () => router,
+}));
+vi.mock('next/link', () => ({
+  default: ({
+    children,
+    href,
+    onNavigate,
+    replace,
+    scroll: _scroll,
+    ...props
+  }: ComponentProps<'a'> & {
+    href: string;
+    replace?: boolean;
+    scroll?: boolean;
+    onNavigate?: (event: { preventDefault: () => void }) => void;
+  }) => (
+    <a
+      href={href}
+      {...props}
+      onClick={(event: MouseEvent) => {
+        event.preventDefault();
+        if (event.metaKey) return;
+        let prevented = false;
+        onNavigate?.({
+          preventDefault: () => {
+            prevented = true;
+          },
+        });
+        if (!prevented) router[replace ? 'replace' : 'push'](href);
+      }}
+    >
+      {children}
+    </a>
+  ),
+}));
+vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
+
+const following: LeaseView = {
+  status: 'following',
+  editor: ana,
+  tab: 'other-user',
+  openStageId: null,
+  savedAt: null,
+  canStartNow: false,
+  requested: false,
+};
+
+const issue = (id: string): Issue => ({
+  id,
+  severity: 'advice',
+  message: `Problem ${id}`,
+  place: { page: 'languages' },
+  dismissible: true,
+});
+
+type Options = {
+  source?: SourceId;
+  page?: string;
+  client?: ReturnType<typeof createFakeClient>;
+  issues?: readonly Issue[];
+  children?: ReactNode;
+};
+
+const element = ({
+  source = 'draft',
+  client = createFakeClient({ protocol: fixtureProtocol() }),
+  issues = [],
+  children,
+}: Options) => (
+  <FrescoI18nProvider
+    initial={{
+      locale: 'en',
+      preference: null,
+      requested: ['en'],
+      userId: 'user',
+    }}
+    messages={{}}
+  >
+    <Toast.Provider>
+      <TooltipProvider>
+        <LeaveGuardProvider>
+          <ProtocolWorkspace
+            summary={studySummary}
+            source={source}
+            client={client}
+            issues={issues}
+          >
+            <main>{children}</main>
+          </ProtocolWorkspace>
+        </LeaveGuardProvider>
+      </TooltipProvider>
+    </Toast.Provider>
+  </FrescoI18nProvider>
+);
+
+const open = async (options: Options = {}) => {
+  const { source = 'draft', page = 'stages' } = options;
+  pathname.current = `/dashboard/protocols/study/${source}/${page}`;
+  const client =
+    options.client ?? createFakeClient({ protocol: fixtureProtocol() });
+  const view = render(element({ ...options, client }));
+  const menu = await screen.findByRole('complementary', {
+    name: 'Transnational Networks',
+  });
+  return {
+    client,
+    menu: within(menu),
+    rerender: (next: Options) =>
+      view.rerender(element({ ...options, client, ...next })),
+  };
+};
+
+const undoToolbar = () =>
+  screen.queryByRole('toolbar', { name: 'Undo and redo' });
+
+const sociogramName =
+  fixtureProtocol().stages.find(
+    ({ id }) => id === fixtureStageId('sociogram-1'),
+  )?.label ?? '';
+
+const steps = { undo: vi.fn(() => true), redo: vi.fn(() => true) };
+const state = { canUndo: true, canRedo: true };
+const stageHistory: StageHistoryStore = {
+  subscribe: () => () => undefined,
+  getSnapshot: () => state,
+  getServerSnapshot: () => state,
+  ...steps,
+};
+const onCancel = vi.fn();
+
+const OpenStage = ({ changed }: { changed: boolean }) => {
+  const slot = useMemo(
+    () => ({
+      history: stageHistory,
+      finish: { disabled: !changed, pending: false, formId: 'stage' },
+      onCancel,
+    }),
+    [changed],
+  );
+  useStageToolbar(slot);
+  return null;
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('the menu of a protocol', () => {
+  it('is beside the content and not inside it', async () => {
+    await open();
+    const aside = screen.getByRole('complementary');
+    expect(aside).toHaveAttribute('id', 'protocol-menu');
+    expect(aside).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('main')).not.toContainElement(aside);
+  });
+
+  it('leads to the sections, and marks the one that is open', async () => {
+    const { menu } = await open({ page: 'codebook' });
+    const links = within(menu.getByRole('navigation', { name: 'Sections' }))
+      .getAllByRole('link')
+      .map((link) => [
+        link.getAttribute('href')?.split('/draft/')[1],
+        link.getAttribute('aria-current'),
+      ]);
+    expect(links).toEqual([
+      ['overview', null],
+      ['stages', null],
+      ['codebook', 'page'],
+      ['resources', null],
+      ['languages', null],
+      ['summary', null],
+      ['details', null],
+    ]);
+  });
+
+  it('names the draft after the version that it will become', async () => {
+    const { menu } = await open();
+    expect(
+      menu.getByRole('button', { name: /^Draft of version 4/ }),
+    ).toBeVisible();
+    expect(menu.getByText('Saved')).toBeVisible();
+    expect(menu.getByRole('button', { name: 'Publish' })).toBeVisible();
+  });
+
+  it('opens another version at the same section', async () => {
+    const { menu } = await open({ page: 'codebook' });
+    fireEvent.click(menu.getByRole('button', { name: /^Draft of version 4/ }));
+    const list = await screen.findByRole('menu');
+    expect(
+      within(list)
+        .getAllByRole('menuitemradio')
+        .map((item) => item.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Draft of version 4.*6 changes since version 3/),
+      expect.stringMatching(/^Version 3.*Live.*9 interviews/),
+      expect.stringMatching(/^Version 2.*9 interviews/),
+      expect.stringMatching(/^Version 1.*9 interviews/),
+    ]);
+    fireEvent.click(
+      within(list).getByRole('menuitemradio', { name: /^Version 2/ }),
+    );
+    await waitFor(() =>
+      expect(router.push.mock.calls[0]?.[0]).toBe(
+        '/dashboard/protocols/study/v2/codebook',
+      ),
+    );
+  });
+
+  it('opens the menu of the protocol from a button on a narrow screen', async () => {
+    await open();
+    const opener = screen.getByRole('button', {
+      name: 'Open the menu of Transnational Networks',
+    });
+    expect(opener).toHaveAttribute('id', 'protocol-menu');
+    fireEvent.click(opener);
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Transnational Networks',
+    });
+    expect(
+      within(drawer).getByRole('link', { name: /^Codebook/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('closes the menu on a narrow screen when another page opens', async () => {
+    const { rerender } = await open();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Open the menu of Transnational Networks',
+      }),
+    );
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Transnational Networks',
+    });
+    fireEvent.click(within(drawer).getByRole('link', { name: /^Codebook/ }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledOnce());
+    expect(drawer).toBeInTheDocument();
+
+    pathname.current = String(router.push.mock.calls[0]?.[0]);
+    rerender({});
+    await waitFor(() => expect(drawer).not.toBeInTheDocument());
+  });
+});
+
+describe('a published version', () => {
+  it('can only be read', async () => {
+    const { menu } = await open({ source: 'v2', issues: [issue('a')] });
+    expect(menu.getByRole('button', { name: /^Version 2/ })).toHaveTextContent(
+      'Read only',
+    );
+    expect(
+      menu.getByRole('button', { name: 'Edit from this version' }),
+    ).toBeVisible();
+    expect(undoToolbar()).not.toBeInTheDocument();
+    expect(
+      menu.queryByRole('button', { name: /issue/ }),
+    ).not.toBeInTheDocument();
+    expect(menu.queryByText('Saved')).not.toBeInTheDocument();
+  });
+
+  it('says why a version with an older schema has no preview', async () => {
+    const { menu } = await open({ source: 'v1' });
+    expect(menu.getByRole('button', { name: 'Preview' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(
+      menu.getByRole('button', { name: 'Preview' }),
+    ).toHaveAccessibleDescription(/schema 8/);
+  });
+});
+
+describe('the lease', () => {
+  it('starts with the page and ends with it', async () => {
+    const client = createFakeClient({
+      protocol: fixtureProtocol(),
+      lease: { status: 'free' },
+    });
+    pathname.current = '/dashboard/protocols/study/draft/stages';
+    const view = render(element({ client }));
+    await screen.findByRole('button', { name: 'Publish' });
+    expect(client.lease.getSnapshot().status).toBe('editing');
+    view.unmount();
+    expect(client.lease.getSnapshot().status).toBe('free');
+  });
+
+  it('is not taken by a person who reads a version', async () => {
+    const client = createFakeClient({
+      protocol: fixtureProtocol(),
+      lease: { status: 'free' },
+    });
+    await open({ source: 'v2', client });
+    expect(client.lease.getSnapshot().status).toBe('free');
+  });
+
+  it('names the person who is editing, in full, to a follower', async () => {
+    const client = createFakeClient({
+      protocol: fixtureProtocol(),
+      lease: following,
+    });
+    const { menu } = await open({ client });
+    expect(
+      menu.getByText(
+        'Ana Ruiz Ortega is editing, so you can only view the draft.',
+      ),
+    ).toBeVisible();
+    expect(undoToolbar()).not.toBeInTheDocument();
+    expect(menu.queryByText('Saved')).not.toBeInTheDocument();
+
+    const ask = menu.getByRole('button', { name: 'Ask to edit' });
+    ask.focus();
+    fireEvent.click(ask);
+    await waitFor(() => expect(ask).toHaveAttribute('aria-disabled', 'true'));
+    expect(ask).toHaveFocus();
+    expect(ask).toHaveAccessibleDescription(/You have asked Ana Ruiz Ortega/);
+    expect(client.lease.getSnapshot()).toMatchObject({ requested: true });
+  });
+
+  it('gives the pages the draft that belongs to the new lease', async () => {
+    const seen: (string | null)[] = [];
+    const Reader = () => {
+      const { readOnly, readOnlyReason } = useProtocol();
+      seen.push(readOnly ? readOnlyReason : null);
+      return null;
+    };
+    const { client } = await open({ children: <Reader /> });
+    expect(seen.at(-1)).toBeNull();
+    act(() => client.setLease(following));
+    expect(seen.at(-1)).toBe(
+      'Ana Ruiz Ortega is editing, so you can only view the draft.',
+    );
+  });
+});
+
+describe('undo', () => {
+  it('steps through the protocol, and opens the page with the result', async () => {
+    const client = createFakeClient({ protocol: fixtureProtocol() });
+    const { history } = client.host('draft');
+    const undo = vi.spyOn(history, 'undo').mockResolvedValue({
+      applied: true,
+      movedTo: { page: 'codebook' },
+    });
+    vi.spyOn(history.state, 'getSnapshot').mockReturnValue({
+      canUndo: true,
+      canRedo: false,
+    });
+    await open({ client });
+    fireEvent.click(
+      within(
+        await screen.findByRole('toolbar', { name: 'Undo and redo' }),
+      ).getByRole('button', { name: 'Undo' }),
+    );
+    expect(undo).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(router.push.mock.calls[0]?.[0]).toBe(
+        '/dashboard/protocols/study/draft/codebook',
+      ),
+    );
+    expect(
+      await screen.findByText('A change to the codebook was undone.'),
+    ).toBeInTheDocument();
+    expect(steps.undo).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      change: 'a stage',
+      page: 'overview',
+      movedTo: { page: 'stages', stageId: fixtureStageId('sociogram-1') },
+      announced: `A change to the stage “${sociogramName}” was made again.`,
+    },
+    {
+      change: 'a stage that is gone',
+      page: 'overview',
+      movedTo: { page: 'stages', stageId: 'gone' },
+      announced: 'A change to the stages was made again.',
+    },
+    {
+      change: 'the page that is open',
+      page: 'details',
+      movedTo: null,
+      announced: 'A change to the details of the protocol was made again.',
+    },
+  ] as const)(
+    'announces a change to $change',
+    async ({ page, movedTo, announced }) => {
+      const client = createFakeClient({ protocol: fixtureProtocol() });
+      const { history } = client.host('draft');
+      vi.spyOn(history, 'redo').mockResolvedValue({ applied: true, movedTo });
+      vi.spyOn(history.state, 'getSnapshot').mockReturnValue({
+        canUndo: false,
+        canRedo: true,
+      });
+      await open({ client, page });
+      fireEvent.click(screen.getByRole('button', { name: 'Redo' }));
+      expect(await screen.findByText(announced)).toBeInTheDocument();
+    },
+  );
+
+  it('steps through the open stage instead', async () => {
+    const { client } = await open({
+      page: `stages/${fixtureStageId('sociogram-1')}`,
+      children: <OpenStage changed />,
+    });
+    const undo = vi.spyOn(client.host('draft').history, 'undo');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(steps.undo).toHaveBeenCalledOnce();
+    expect(undo).not.toHaveBeenCalled();
+  });
+});
+
+describe('an open stage', () => {
+  const stagePage = `stages/${fixtureStageId('sociogram-1')}`;
+
+  it('replaces Publish by the ways to leave it', async () => {
+    const { menu } = await open({
+      page: stagePage,
+      children: <OpenStage changed />,
+    });
+    expect(
+      menu.queryByRole('button', { name: 'Publish' }),
+    ).not.toBeInTheDocument();
+    const leave = within(
+      screen.getByRole('toolbar', { name: 'Close the stage' }),
+    );
+    expect(
+      leave.getByRole('button', { name: 'Finished Editing' }),
+    ).toHaveAttribute('form', 'stage');
+    fireEvent.click(leave.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('keeps Finished Editing in place when nothing changed, and says why', async () => {
+    await open({ page: stagePage, children: <OpenStage changed={false} /> });
+    const finish = screen.getByRole('button', { name: 'Finished Editing' });
+    expect(finish).toHaveAttribute('aria-disabled', 'true');
+    expect(finish).toHaveAccessibleDescription(
+      'You have not changed anything in this stage.',
+    );
+  });
+
+  it('is marked in the list of stages', async () => {
+    const { menu } = await open({ page: stagePage });
+    const list = menu.getByRole('list', { name: 'Stages in this protocol' });
+    const current = within(list)
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page');
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveAttribute(
+      'href',
+      `/dashboard/protocols/study/draft/${stagePage}`,
+    );
+    expect(menu.getByRole('link', { name: /^Stages/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+  });
+});
+
+describe('issues', () => {
+  it('says that the number changed, but not the number at the start', async () => {
+    const { menu, rerender } = await open({ issues: [issue('a')] });
+    expect(menu.getByRole('button', { name: '1 issue' })).toBeVisible();
+    expect(screen.queryByText(/The draft now has/)).not.toBeInTheDocument();
+
+    rerender({ issues: [issue('a'), issue('b')] });
+    expect(
+      await screen.findByText('The draft now has 2 issues.'),
+    ).toBeVisible();
+    rerender({ issues: [issue('a')] });
+    expect(await screen.findByText('1 issue left.')).toBeVisible();
+    rerender({ issues: [] });
+    expect(await screen.findByText('The last issue is gone.')).toBeVisible();
+    await waitFor(() =>
+      expect(
+        menu.queryByRole('button', { name: /issue/ }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('marks the section that has one', async () => {
+    const { menu } = await open({ issues: [issue('a')] });
+    expect(
+      menu.getByRole('link', { name: /Languages.*Has an issue/ }),
+    ).toBeVisible();
+    expect(menu.getByRole('link', { name: /^Codebook/ })).not.toHaveTextContent(
+      'Has an issue',
+    );
+  });
+});
+
+describe('saving', () => {
+  it('shows a change that was not saved, and saves it again', async () => {
+    const retry = vi.fn();
+    const { client, menu } = await open();
+    act(() => client.setSaves('saving'));
+    expect(menu.getByText('Saving…')).toBeVisible();
+    act(() => client.setSaves({ failed: true, retry }));
+    expect(menu.getByText('Not saved')).toBeVisible();
+    fireEvent.click(menu.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('asks before a page is left with a change that was not saved', async () => {
+    const retry = vi.fn();
+    const { client, menu } = await open();
+    act(() => client.setSaves({ failed: true, retry }));
+    fireEvent.click(menu.getByRole('link', { name: /^Codebook/ }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Your last change is not saved',
+    });
+    expect(router.push).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(retry).toHaveBeenCalledOnce());
+    fireEvent.click(
+      within(
+        await screen.findByRole('dialog', {
+          name: 'Your last change is not saved',
+        }),
+      ).getByRole('button', { name: 'Leave without saving' }),
+    );
+    // The guard's own copy of the page gives its place to the next page.
+    await waitFor(() => expect(router.replace).toHaveBeenCalledOnce());
+  });
+
+  it('waits for a change that is being saved', async () => {
+    const { client, menu } = await open();
+    let settle: (saved: boolean) => void = () => undefined;
+    vi.spyOn(client.saves, 'settled').mockReturnValue(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+    act(() => client.setSaves('saving'));
+    fireEvent.click(menu.getByRole('link', { name: /^Codebook/ }));
+    await act(async () => Promise.resolve());
+    expect(router.push).not.toHaveBeenCalled();
+    act(() => settle(true));
+    await waitFor(() => expect(router.push).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('preview', () => {
+  it('opens at the first stage with the settings', async () => {
+    const { client, menu } = await open();
+    const { preview } = client.host('draft');
+    const openPreview = vi.spyOn(preview, 'open');
+    fireEvent.click(menu.getByRole('button', { name: 'Preview settings' }));
+    fireEvent.click(
+      await screen.findByRole('switch', { name: 'Respect skip logic' }),
+    );
+    fireEvent.click(menu.getByRole('button', { name: 'Preview' }));
+    await waitFor(() => expect(openPreview).toHaveBeenCalledOnce());
+    expect(openPreview.mock.calls[0]?.[0]).toMatchObject({
+      startStage: 0,
+      respectSkipLogic: false,
+    });
+  });
+
+  it('keeps the focus on the button while it opens', async () => {
+    const { client, menu } = await open();
+    let opened: () => void = () => undefined;
+    vi.spyOn(client.host('draft').preview, 'open').mockReturnValue(
+      new Promise((resolve) => {
+        opened = () => resolve({ kind: 'delivered' });
+      }),
+    );
+    const button = menu.getByRole('button', { name: 'Preview' });
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(button).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(button).toHaveFocus();
+    act(() => opened());
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
+    expect(button).toHaveFocus();
+  });
+
+  it('says how to continue when the browser blocked the window', async () => {
+    const { client, menu } = await open();
+    vi.spyOn(client.host('draft').preview, 'open').mockResolvedValue({
+      kind: 'popup-blocked',
+    });
+    fireEvent.click(menu.getByRole('button', { name: 'Preview' }));
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'The preview window was blocked',
+      }),
+    ).toBeVisible();
+  });
+});

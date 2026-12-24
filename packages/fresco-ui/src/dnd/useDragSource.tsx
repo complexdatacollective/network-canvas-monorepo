@@ -90,6 +90,12 @@ type DragSourceOptions = {
    * a touch drags in every direction at once.
    */
   scrollAware?: boolean;
+  /**
+   * Whether a finger drags the element. Defaults to true. A canvas that a
+   * finger pans, wherever it lands, passes false. A mouse and a pen still
+   * drag, so the host has to offer another way to do the same by touch.
+   */
+  touch?: boolean;
   /** Disabling the source ends a drag from it that is under way. */
   disabled?: boolean;
   /** Every movement of a pointer drag, including the one that started it. */
@@ -151,6 +157,7 @@ export function useDragSource(
     preview,
     sourceMoves = false,
     scrollAware = true,
+    touch = true,
     disabled = false,
     onDragMove,
     onDragEnd,
@@ -309,6 +316,7 @@ export function useDragSource(
   const { ref: gestureRef, showsHoldFeedback } = usePointerGesture({
     drag: {
       scroll: scrollAware ? scrollAxes : 'none',
+      touch,
       ...gestureDrag,
     },
     disabled,
