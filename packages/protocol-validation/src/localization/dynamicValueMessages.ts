@@ -27,7 +27,7 @@ import { markdownTree } from './markdownTree.ts';
 export type DynamicValueArgument = Readonly<{
   /**
    * The value as a researcher knows it, for the problems that concern it:
-   * `the "Age" attribute of the participant`, `today’s date`, `a logic block`.
+   * `the "Age" attribute of the participant`, `the protocol’s name`, `logic`.
    * Never the name the message uses for it.
    */
   description: string;

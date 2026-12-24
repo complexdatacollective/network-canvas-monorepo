@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
+import { collectEntityAttributeReferences } from '../../../utils/collectEntityAttributeReferences.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
 import { CodebookTextSchema, codebookTextOf } from '../codebook/label.ts';
 import {
@@ -309,6 +310,33 @@ describe('a dynamic attribute', () => {
     ).toBe(
       'The dynamic attribute id "nickname" is not a UUID. Every dynamic attribute id must be a UUID.',
     );
+  });
+
+  it('uses the attribute that each of its values names', () => {
+    const ONE = testId('one');
+    const BY_CASES = testId('by-cases');
+    const protocol = protocolWithDefinitions({
+      person: {
+        dynamicAttributes: {
+          [ONE]: { name: 'One', type: 'text', value: NAMED },
+          [BY_CASES]: {
+            name: 'By cases',
+            type: 'text',
+            value: casesOf(NAMED, NAMED),
+          },
+        },
+      },
+    });
+    const at = ['codebook', 'node', PERSON, 'dynamicAttributes'];
+    expect(
+      collectEntityAttributeReferences(protocol)
+        .filter(({ variableId }) => variableId === testVariableId('nickname'))
+        .map(({ path }) => path),
+    ).toEqual([
+      [...at, ONE, 'value', 'value'],
+      [...at, BY_CASES, 'value', 'cases', 0, 'value', 'value'],
+      [...at, BY_CASES, 'value', 'otherwise', 'value'],
+    ]);
   });
 
   it('tells a value with cases from any other', () => {

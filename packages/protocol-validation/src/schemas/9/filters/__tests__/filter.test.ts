@@ -4,10 +4,13 @@ import { withFinishStage } from '../../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../../__tests__/schemaIssues.ts';
 import { testId } from '../../../../__tests__/testIds.ts';
 import { createBaseProtocol } from '../../../../utils/test-utils.ts';
+import { getProtocolObjectKind } from '../../protocol-object-id.ts';
 import { ProtocolSchemaV9 } from '../../schema.ts';
 import {
   filterRuleSchema,
   FilterSchema,
+  FunctionRuleSchema,
+  InterviewRuleSchema,
   isEntityFilterRule,
   LAYOUT_RULE_OPERATORS,
   type FilterOperator,
@@ -174,6 +177,12 @@ describe('a rule about the interview or a function', () => {
       false,
     );
     expect(accepts(functionRule({ operator, attribute: 'size' }))).toBe(false);
+  });
+
+  it('has the id of a protocol object if it is about the interview, but not if it is about a function', () => {
+    expect(getProtocolObjectKind(InterviewRuleSchema.shape.id)).toBe('rule');
+    // Every node type with the starting Label has the same function rules.
+    expect(getProtocolObjectKind(FunctionRuleSchema.shape.id)).toBeUndefined();
   });
 
   it('is told apart from a rule about an entity', () => {

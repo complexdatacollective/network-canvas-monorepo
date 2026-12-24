@@ -179,9 +179,9 @@ const NodeDefinitionSchema = z.strictObject({
   shape: ShapeSchema,
   /**
    * The Label: the translatable string that labels each node of this type,
-   * wherever one is shown during the interview (see `label.ts`). Written with the starting Label when the type is created
-   * (`withDefaultNodeLabel`, see `default-node-label.ts`), and never
-   * removed.
+   * wherever one is shown during the interview (see `label.ts`). Written
+   * with the starting Label when the type is created (`withDefaultNodeLabel`,
+   * see `default-node-label.ts`), and never removed.
    */
   label: CodebookTextSchema,
   ...ownDefinitions,

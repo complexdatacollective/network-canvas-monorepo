@@ -120,7 +120,11 @@ const codebookWith = ({
   participant = {},
   interview: ofTheInterview = {},
 }: Readonly<{
-  person?: OwnerParts & { label?: { en: string } };
+  person?: OwnerParts &
+    Pick<
+      NonNullable<StructuralCodebook['node']>[string],
+      'label' | 'variables'
+    >;
   knows?: OwnerParts;
   participant?: OwnerParts;
   interview?: OwnerParts;
@@ -354,6 +358,11 @@ describe('definitionReads', () => {
         about: 'node',
         search: { text: 'nam' },
       },
+      [testId('find-answer')]: {
+        function: 'findAttribute',
+        about: 'node',
+        search: { value: result('find') },
+      },
       [testId('sum')]: {
         function: 'add',
         values: [
@@ -363,7 +372,17 @@ describe('definitionReads', () => {
         ],
       },
     };
-    const codebook = codebookWith({ person: { functions } });
+    const NICKNAME = testVariableId('nickname');
+    const codebook = codebookWith({
+      person: {
+        functions,
+        variables: {
+          [NAME]: { name: 'Name', type: 'text' },
+          [NICKNAME]: { name: 'Pet word', type: 'text' },
+          [AGE]: { name: 'Age', type: 'number' },
+        },
+      },
+    });
     const readsOf = (label: string) =>
       what(definitionReads(codebook, functionOf(node, label)));
     const attribute = (id: string) => ({
@@ -377,6 +396,12 @@ describe('definitionReads', () => {
     expect(readsOf('number')).toEqual([{ kind: 'nodeNumber', type: PERSON }]);
     expect(readsOf('count')).toEqual([{ kind: 'nodeCount', type: PLACE }]);
     expect(readsOf('find')).toEqual([attribute(NAME)]);
+    // The answer decides which attribute is found, so it may be any text one.
+    expect(readsOf('find-answer')).toEqual([
+      { kind: 'definition', ref: functionOf(node, 'find') },
+      attribute(NAME),
+      attribute(NICKNAME),
+    ]);
     expect(readsOf('sum')).toEqual([
       { kind: 'definition', ref: functionOf(node, 'years') },
       attribute(AGE),
@@ -389,6 +414,42 @@ describe('definitionReads', () => {
       ['node', PERSON, 'functions', testId('sum'), 'values', 1, 'value'],
       ['node', PERSON, 'functions', testId('sum'), 'values', 2, 'value'],
     ]);
+  });
+
+  it('reads a layout that a rule compares as an attribute of the node', () => {
+    const codebook = codebookWith({
+      person: {
+        dynamicAttributes: attributes({ placed: boolean('Placed', 'on-map') }),
+        conditions: {
+          [testId('on-map')]: { rules: [exists('node', PERSON, MAP)] },
+        },
+      },
+    });
+    expect(
+      what(definitionReads(codebook, attributeOf(node, 'placed'))),
+    ).toEqual([
+      { kind: 'attribute', subject: { entity: 'node', type: PERSON }, id: MAP },
+    ]);
+  });
+
+  it('reads nothing by a name of an entity that is not its owner', () => {
+    const foreign = [answer('ego', EGO_AGE), own('ego', 'years')];
+    const codebook = codebookWith({
+      person: {
+        dynamicAttributes: attributes({
+          attribute: number('Attribute', answer('ego', EGO_AGE)),
+          dynamic: number('Dynamic', own('ego', 'years')),
+        }),
+        label: { en: foreign.map((name) => `{${name}}`).join(' ') },
+      },
+    });
+    for (const ref of [
+      attributeOf(node, 'attribute'),
+      attributeOf(node, 'dynamic'),
+      labelRef(PERSON),
+    ]) {
+      expect(definitionReads(codebook, ref)).toEqual([]);
+    }
   });
 
   it('reads a Label, and nothing for a definition that does not exist', () => {

@@ -349,10 +349,10 @@ const findLayoutNameProblems = (
  *
  * Consumers that assemble or receive a codebook before it is schema-validated,
  * such as synthetic network generation and the walk of what the codebook's
- * definitions read, need to accept these partially-populated codebooks. Deriving the
- * per-entity shapes from the canonical definitions with `Partial` (rather than
- * re-describing them structurally) keeps the `variables` typing in lock-step
- * with the schema.
+ * definitions read, need to accept these partially-populated codebooks.
+ * Deriving the per-entity shapes from the canonical definitions with `Partial`
+ * (rather than re-describing them structurally) keeps the `variables` typing in
+ * lock-step with the schema.
  */
 export type StructuralCodebook = {
   node?: Record<string, Partial<NodeDefinition>>;

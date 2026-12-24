@@ -119,11 +119,10 @@ export type FunctionParameterDefinition = Readonly<{
   /**
    * `subject`: the value whose answer the function changes (First letters,
    * Initials) or calculates with (Add, Years since). It decides which entity's
-   * group of the Attribute menu lists
-   * the function, and an encrypted attribute may be its source. `control`:
-   * decides what the function reads or how much it keeps (Find attribute's
-   * search, First letters' count, Number of nodes' node type). It never
-   * reads an encrypted attribute.
+   * group of the Attribute menu lists the function, and an encrypted
+   * attribute may be its source. `control`: decides what the function reads
+   * or how much it keeps (Find attribute's search, First letters' count,
+   * Number of nodes' node type). It never reads an encrypted attribute.
    */
   effect: 'subject' | 'control';
   /**
@@ -705,9 +704,9 @@ export const functionNamed = (use: FunctionUse): string =>
   namedKind(use.function);
 
 /**
- * What each function returns: text, a number or a date. A rule compares a function's
- * result with the operators of its type, and only a number can choose a
- * version by its plural.
+ * What each function returns: text, a number or a date. A rule compares a
+ * function's result with the operators of its type, and only a number can
+ * choose a version by its plural.
  */
 export const FUNCTION_RESULT_TYPES: Readonly<
   Record<FunctionKind, FunctionValueType>
