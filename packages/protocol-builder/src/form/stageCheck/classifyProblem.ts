@@ -208,9 +208,12 @@ export function placeName(place: ElsewherePlace): string {
             : messages.placeEdgeTypeUnnamed,
         );
       }
-      return createMessageError(messages.placeCodebookType, {
-        typeName: place.name,
-      });
+      return createMessageError(
+        place.entity === 'node'
+          ? messages.placeNodeType
+          : messages.placeEdgeType,
+        { typeName: place.name },
+      );
     case 'codebookEgo':
       return createMessageError(messages.placeCodebookEgo);
     case 'stageOrder':
@@ -237,23 +240,29 @@ const messages = defineMessages({
     description:
       'As placeStage, for a stage that has no name. position is the stage’s place in the interview, counted from 1.',
   },
-  placeCodebookType: {
-    id: 'protocolBuilder.stageCheck.placeCodebookType',
-    defaultMessage: '{typeName} in the codebook',
+  placeNodeType: {
+    id: 'protocolBuilder.stageCheck.placeNodeType',
+    defaultMessage: 'Node type “{typeName}” in the codebook',
     description:
-      'Names a node type or edge type in the codebook, in a list of problems that the open stage’s unsaved changes cause. typeName is the researcher’s name for the type.',
+      'Names a node type in the codebook, as the heading of the problems that were found in it. typeName is the researcher’s name for the node type.',
+  },
+  placeEdgeType: {
+    id: 'protocolBuilder.stageCheck.placeEdgeType',
+    defaultMessage: 'Edge type “{typeName}” in the codebook',
+    description:
+      'Names an edge type in the codebook, as the heading of the problems that were found in it. typeName is the researcher’s name for the edge type.',
   },
   placeNodeTypeUnnamed: {
     id: 'protocolBuilder.stageCheck.placeNodeTypeUnnamed',
     defaultMessage: 'A node type without a name in the codebook',
     description:
-      'As placeCodebookType, for a node type in the codebook that has no name.',
+      'As placeNodeType, for a node type in the codebook that has no name.',
   },
   placeEdgeTypeUnnamed: {
     id: 'protocolBuilder.stageCheck.placeEdgeTypeUnnamed',
     defaultMessage: 'An edge type without a name in the codebook',
     description:
-      'As placeCodebookType, for an edge type in the codebook that has no name.',
+      'As placeEdgeType, for an edge type in the codebook that has no name.',
   },
   placeCodebookEgo: {
     id: 'protocolBuilder.stageCheck.placeCodebookEgo',
