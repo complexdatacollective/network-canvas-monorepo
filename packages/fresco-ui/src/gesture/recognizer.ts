@@ -204,6 +204,8 @@ class GestureRecognizer {
   private published = new Map<ParticipantHandle, GestureState>();
   private readonly element: HTMLElement;
   private readonly onEmpty: () => void;
+  /** Stops waiting for the release of a press whose drag Escape cancelled. */
+  private stopAwaitingRelease: () => void = () => undefined;
 
   constructor(element: HTMLElement, onEmpty: () => void) {
     this.element = element;
@@ -319,6 +321,7 @@ class GestureRecognizer {
       this.endGesture(null, true);
     }
 
+    this.stopAwaitingRelease();
     this.suppression.disarm();
     const active = this.active();
     for (const participant of active) participant.options.onGestureStart?.();
@@ -371,6 +374,16 @@ class GestureRecognizer {
     // The window lost the pointer without a release (an app switch, or a
     // release outside the browser). Nothing else will end the sequence.
     const handleBlur = () => this.endGesture(null, true);
+    // Heard on the window, before anything else: a pointer drag leaves focus
+    // wherever it was, and Escape must cancel the drag without also closing a
+    // dialog around it. Without a drag, Escape is not the gesture's.
+    const handleKeyDown = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key !== 'Escape' || !gesture.drag) return;
+      keyEvent.preventDefault();
+      keyEvent.stopPropagation();
+      this.endGesture(null, true);
+      this.swallowClickOfRelease(gesture.pointerId);
+    };
 
     // Listening on the window rather than the element catches releases away
     // from it, and keeps the gesture going after the element has gone.
@@ -379,12 +392,14 @@ class GestureRecognizer {
     window.addEventListener('pointercancel', handleEnd);
     window.addEventListener('scroll', handleScroll, true);
     window.addEventListener('blur', handleBlur);
+    window.addEventListener('keydown', handleKeyDown, true);
     gesture.detach = () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleEnd);
       window.removeEventListener('pointercancel', handleEnd);
       window.removeEventListener('scroll', handleScroll, true);
       window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
 
     const holds = active.some((participant) => participant.options.onHold);
@@ -521,6 +536,31 @@ class GestureRecognizer {
     drag?.callbacks.onEnd(event ?? drag.lastEvent, { cancelled });
     this.suppression.expire();
     if (this.participants.size === 0) this.detachElement();
+  }
+
+  /**
+   * The drag is over but the pointer is still down. The click that its release
+   * may produce belongs to the cancelled drag, so it stays swallowed until
+   * then, however long that takes.
+   */
+  private swallowClickOfRelease(pointerId: number) {
+    this.suppression.arm();
+    const settle = () => {
+      this.stopAwaitingRelease();
+      this.suppression.expire();
+    };
+    const handleRelease = (event: PointerEvent) => {
+      if (event.pointerId === pointerId) settle();
+    };
+    window.addEventListener('pointerup', handleRelease);
+    window.addEventListener('pointercancel', handleRelease);
+    window.addEventListener('blur', settle);
+    this.stopAwaitingRelease = () => {
+      this.stopAwaitingRelease = () => undefined;
+      window.removeEventListener('pointerup', handleRelease);
+      window.removeEventListener('pointercancel', handleRelease);
+      window.removeEventListener('blur', settle);
+    };
   }
 
   private clearHoldTimer(gesture: LiveGesture) {

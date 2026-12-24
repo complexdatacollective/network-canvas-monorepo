@@ -24,6 +24,7 @@
     "./Button": "./src/Button.tsx",
     "./CloseButton": "./src/CloseButton.tsx",
     "./ContainerButtonSize": "./src/ContainerButtonSize.tsx",
+    "./ContextMenu": "./src/ContextMenu.tsx",
     "./DataTable/ColumnHeader": "./src/DataTable/ColumnHeader.tsx",
     "./DataTable/DataTable": "./src/DataTable/DataTable.tsx",
     "./DataTable/DataTableFacetedFilter": "./src/DataTable/DataTableFacetedFilter.tsx",
@@ -277,6 +278,10 @@
       "./ContainerButtonSize": {
         "types": "./dist/ContainerButtonSize.d.ts",
         "default": "./dist/ContainerButtonSize.js"
+      },
+      "./ContextMenu": {
+        "types": "./dist/ContextMenu.d.ts",
+        "default": "./dist/ContextMenu.js"
       },
       "./DataTable/ColumnHeader": {
         "types": "./dist/DataTable/ColumnHeader.d.ts",
