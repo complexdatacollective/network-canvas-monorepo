@@ -1,6 +1,9 @@
 import { useContext } from 'react';
 
-import { VariablePill } from '~/components/VariablePill';
+import {
+  VariablePill,
+  variablePillKindOf,
+} from '@codaco/protocol-builder/fields/VariablePill';
 
 import DualLink from './DualLink';
 import { getVariableMeta, getVariableName } from './helpers';
@@ -20,7 +23,12 @@ const Variable = ({ id }: VariableProps) => {
 
   return (
     <DualLink to={`#variable-${id}`}>
-      <VariablePill className="max-w-[7cm]" label={name} type={meta.type} />
+      <VariablePill
+        className="max-w-[7cm]"
+        name={name}
+        kind={variablePillKindOf(meta.type)}
+        describeKind
+      />
     </DualLink>
   );
 };

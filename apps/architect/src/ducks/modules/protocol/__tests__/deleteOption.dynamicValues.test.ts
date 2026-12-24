@@ -13,7 +13,6 @@ import {
 } from '@codaco/protocol-validation';
 import developmentProtocol from '@codaco/protocols/development';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
-import { updateVariableByUUID } from '~/ducks/modules/protocol/codebook';
 import { rootReducer } from '~/ducks/modules/root';
 import { submitSection } from '~/protocolBuilder/sectionWrites';
 import { getProtocol } from '~/selectors/protocol';
@@ -126,41 +125,29 @@ describe('deleting an option that text has a version for', () => {
     ).toBe(true);
   });
 
-  it('takes the version out when the variable is updated on its own', async () => {
-    const store = makeStore();
-
-    await store.dispatch(
-      updateVariableByUUID(
-        MOOD,
-        { options: OPTIONS.filter((option) => option.id !== SAD) },
-        ['options'],
-      ),
-    );
-
-    expect(shownText(store)).toEqual({
-      en: ONLY_HAPPY('Hello.', 'Glad.'),
-      es: ONLY_HAPPY('Hola.', 'Qué bien.'),
-    });
-    expect(
-      (await validateProtocol(getProtocol(store.getState()))).success,
-    ).toBe(true);
-  });
-
   it('leaves the text alone when an option is relabelled', async () => {
     const store = makeStore();
 
-    await store.dispatch(
-      updateVariableByUUID(
-        MOOD,
-        {
-          options: OPTIONS.map((option) =>
-            option.id === SAD
-              ? { ...option, label: { en: 'Low', es: 'Bajo' } }
-              : option,
-          ),
+    const ego = getProtocol(store.getState())?.codebook.ego;
+    if (ego === undefined) throw new Error('No ego');
+
+    await submitSection(
+      store,
+      { kind: 'codebookEgo' },
+      {
+        ...ego,
+        variables: {
+          ...ego.variables,
+          [MOOD]: {
+            ...ego.variables?.[MOOD],
+            options: OPTIONS.map((option) =>
+              option.id === SAD
+                ? { ...option, label: { en: 'Low', es: 'Bajo' } }
+                : option,
+            ),
+          },
         },
-        ['options'],
-      ),
+      },
     );
 
     expect(shownText(store)).toEqual({

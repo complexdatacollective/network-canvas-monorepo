@@ -4,12 +4,15 @@ import React, { useContext, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import {
+  VariablePill,
+  variablePillKindOf,
+} from '@codaco/protocol-builder/fields/VariablePill';
 import type { Variable } from '@codaco/protocol-validation';
 import {
   getUsageAsStageMeta,
   stageMetaOf,
 } from '~/components/Codebook/helpers';
-import { VariablePill } from '~/components/VariablePill';
 import { VARIABLE_TYPES } from '~/config/variables';
 import { formatConfig } from '~/i18n/formatConfig';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
@@ -122,8 +125,9 @@ const Variables = ({ variables }: VariablesProps) => {
                 <td>
                   <VariablePill
                     className="max-w-[7cm]"
-                    label={name}
-                    type={type}
+                    name={name}
+                    kind={variablePillKindOf(type)}
+                    describeKind
                   />
                 </td>
                 <td>

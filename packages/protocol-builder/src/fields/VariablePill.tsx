@@ -249,23 +249,18 @@ type VariablePillClassNames = Readonly<{
 
 /**
  * The classes of every part of the pill: the one source for the React pill,
- * the ProseMirror specification, and Architect's editable pill, which draws a
- * button and a name editor with the same parts.
+ * and the ProseMirror specification.
  */
-export const variablePillClassNames = ({
+const variablePillClassNames = ({
   kind,
   missing = false,
   size = 'lg',
   dashed = false,
   className,
-  fill = false,
 }: Pick<
   VariablePillProps,
   'kind' | 'missing' | 'size' | 'dashed' | 'className'
-> & {
-  /** The name slot takes the whole width (Architect's name editor). */
-  fill?: boolean;
-}): VariablePillClassNames => {
+>): VariablePillClassNames => {
   const inline = size === 'inline';
   const glows = kind === 'dynamic' && !missing && !dashed;
   let accent: string = NEUTRAL_ACCENT_CLASS;
@@ -314,7 +309,6 @@ export const variablePillClassNames = ({
       size === 'lg' && 'grid-cols-[3rem_minmax(0,auto)]',
       size === 'md' && 'grid-cols-[2.25rem_minmax(0,auto)]',
       size === 'sm' && 'grid-cols-[1.5rem_minmax(0,auto)]',
-      fill && 'w-full grid-cols-[3rem_minmax(0,1fr)]',
     ),
     mark: cx(
       'flex items-center justify-center self-stretch',
@@ -363,26 +357,20 @@ const rootAttributes = ({
   'data-variable-pill-size': size ?? 'lg',
 });
 
-/**
- * The pill's mark and surface, with `children` in the name's place: for a
- * caller that draws the root itself (Architect's editable pill, whose root is
- * a button and whose name editor is an input inside the pill).
- */
-export function VariablePillBody({
+/** The pill's mark and surface, with `children` in the name's place. */
+function VariablePillBody({
   kind,
   missing,
   size,
   dashed = false,
-  fill,
   children,
 }: Pick<VariablePillProps, 'kind' | 'missing' | 'size' | 'dashed'> &
-  Readonly<{ fill?: boolean; children: ReactNode }>) {
+  Readonly<{ children: ReactNode }>) {
   const classes = variablePillClassNames({
     kind,
     missing,
     size,
     dashed,
-    fill,
   });
   return (
     <span className={classes.body}>

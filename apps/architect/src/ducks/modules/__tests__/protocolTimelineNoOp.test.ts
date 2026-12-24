@@ -14,7 +14,7 @@ import activeProtocol, {
   updateProtocolName,
 } from '~/ducks/modules/activeProtocol';
 import app from '~/ducks/modules/app';
-import { test as codebookActions } from '~/ducks/modules/protocol/codebook';
+import { setLayout } from '~/ducks/modules/protocol/codebook';
 import { timelineOptions } from '~/ducks/modules/root';
 
 /**
@@ -40,6 +40,7 @@ const makeStore = () =>
   });
 
 const VARIABLE_ID = 'variable-1';
+const LAYOUT_ID = 'layout-1';
 const NODE_TYPE_ID = 'node-type-1';
 
 const protocol = (name = 'Kinship Study'): CurrentProtocol => ({
@@ -61,6 +62,7 @@ const protocol = (name = 'Kinship Study'): CurrentProtocol => ({
     },
     edge: {},
     ego: {},
+    layouts: { [LAYOUT_ID]: { name: 'Closeness' } },
   },
 });
 
@@ -127,42 +129,32 @@ describe('operations that change nothing and the protocol timeline', () => {
     expect(presentOf(store)?.name).toBe('Kinship Study 2');
   });
 
-  it('records nothing when a variable is saved with the configuration it already has', () => {
-    // Every `codebook` writer rebuilds: `getStateWithUpdatedVariable` spreads a
-    // new variables object into a new type into a new codebook. Saving an
-    // editor without changing anything is the ordinary way to reach it.
+  it('records nothing when a layout is saved with the name that it already has', () => {
+    // Every `codebook` writer rebuilds: this one spreads a new record of
+    // layouts into a new codebook. Saving an editor without changing anything
+    // is the ordinary way to reach it.
     const before = history(store);
     const presentBefore = presentOf(store);
 
     store.dispatch(
-      codebookActions.updateVariable({
-        variable: VARIABLE_ID,
-        configuration: { name: 'Age', type: 'number' },
-      }),
+      setLayout({ layoutId: LAYOUT_ID, definition: { name: 'Closeness' } }),
     );
 
     expect(history(store)).toEqual(before);
     expect(presentOf(store)).toBe(presentBefore);
   });
 
-  it('still records a real variable change', () => {
+  it('still records a real change to a layout', () => {
     const before = history(store);
 
     store.dispatch(
-      codebookActions.updateVariable({
-        variable: VARIABLE_ID,
-        configuration: {
-          name: 'Age in years',
-          type: 'number',
-        },
-      }),
+      setLayout({ layoutId: LAYOUT_ID, definition: { name: 'Seating' } }),
     );
 
     expect(history(store).past).toBe(before.past + 1);
-    expect(
-      presentOf(store)?.codebook.node?.[NODE_TYPE_ID]?.variables?.[VARIABLE_ID]
-        ?.name,
-    ).toBe('Age in years');
+    expect(presentOf(store)?.codebook.layouts?.[LAYOUT_ID]?.name).toBe(
+      'Seating',
+    );
   });
 
   it('starts a fresh history when the same protocol is opened again', () => {

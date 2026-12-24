@@ -56,7 +56,7 @@ const withNewNodeLabel = <T extends Partial<EntityDefinition>>(
 
 // Names are saved normalized (`normalizeCodebookName`), whatever the editor
 // that wrote them let through.
-export const normalizedName = (name: unknown) =>
+const normalizedName = (name: unknown) =>
   typeof name === 'string' ? { name: normalizeCodebookName(name) } : {};
 
 /**

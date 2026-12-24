@@ -9,7 +9,6 @@ import {
   createTypeAsync,
   createVariableAsync,
   updateTypeAsync,
-  updateVariableByUUID,
 } from '~/ducks/modules/protocol/codebook';
 import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
@@ -113,55 +112,6 @@ describe('createVariableAsync names', () => {
     const saved = personVariables(store)[variable];
     expect(saved && 'options' in saved ? saved.options : undefined).toEqual([
       { id: CLOSE, label: { en: 'Close' }, value: 'amigo cercano' },
-      { id: COLLEAGUE, label: { en: 'Colleague' }, value: 'Collègue' },
-      { id: ONE, label: { en: 'One' }, value: 1 },
-    ]);
-  });
-});
-
-describe('renaming an attribute', () => {
-  it('saves the new name trimmed and composed', async () => {
-    const store = makeStore();
-    const { variable } = await createPersonVariable(store, text('before'));
-
-    await store
-      .dispatch(updateVariableByUUID(variable, { name: ' 友人 ' }))
-      .unwrap();
-    expect(personVariables(store)[variable]?.name).toBe('友人');
-
-    await store
-      .dispatch(updateVariableByUUID(variable, { name: 'Colle\u0300gue' }))
-      .unwrap();
-    expect(personVariables(store)[variable]?.name).toBe('Collègue');
-  });
-
-  it('saves edited option values trimmed and composed, without the type', async () => {
-    const store = makeStore();
-    const { variable } = await createPersonVariable(store, {
-      name: 'closeness',
-      type: 'ordinal',
-      options: [{ id: CLOSE, label: { en: 'Close' }, value: 'close' }],
-    });
-
-    await store
-      .dispatch(
-        updateVariableByUUID(variable, {
-          options: [
-            { id: CLOSE, label: { en: 'Close' }, value: ' close ' },
-            {
-              id: COLLEAGUE,
-              label: { en: 'Colleague' },
-              value: 'Colle\u0300gue',
-            },
-            { id: ONE, label: { en: 'One' }, value: 1 },
-          ],
-        }),
-      )
-      .unwrap();
-
-    const saved = personVariables(store)[variable];
-    expect(saved && 'options' in saved ? saved.options : undefined).toEqual([
-      { id: CLOSE, label: { en: 'Close' }, value: 'close' },
       { id: COLLEAGUE, label: { en: 'Colleague' }, value: 'Collègue' },
       { id: ONE, label: { en: 'One' }, value: 1 },
     ]);

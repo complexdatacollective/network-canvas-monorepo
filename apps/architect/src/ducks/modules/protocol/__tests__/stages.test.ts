@@ -553,8 +553,7 @@ describe('protocol.stages', () => {
         expect(
           dispatched.filter(
             (a) =>
-              a.type === 'stages/deleteStage' ||
-              a.type === 'codebook/updateVariable',
+              a.type === 'stages/deleteStage' || a.type.startsWith('codebook/'),
           ),
         ).toHaveLength(1);
 
