@@ -109,6 +109,12 @@ const locationMessages = defineMessages({
     description:
       'Where in the protocol a problem found by the automated protocol review is: the variables about the participant themselves ("Ego", as the Codebook page names them). "Codebook" is the name of a page in Architect. The dot is a separator.',
   },
+  codebookInterview: {
+    id: 'architect.protocolReview.location.codebookInterview',
+    defaultMessage: 'Codebook · Interview',
+    description:
+      'Where in the protocol a problem found by the automated protocol review is: the dynamic attributes of the interview as a whole ("Interview", as the Codebook page names their section). "Codebook" is the name of a page in Architect. The dot is a separator.',
+  },
   codebook: {
     id: 'architect.protocolReview.location.codebook',
     defaultMessage: 'Codebook',
@@ -161,7 +167,9 @@ export const formatLocation = (
     return intl.formatMessage(
       location.entity === 'ego'
         ? locationMessages.codebookEgo
-        : locationMessages.codebook,
+        : location.entity === 'interview'
+          ? locationMessages.codebookInterview
+          : locationMessages.codebook,
     );
   }
   return intl.formatMessage(locationMessages.protocol);

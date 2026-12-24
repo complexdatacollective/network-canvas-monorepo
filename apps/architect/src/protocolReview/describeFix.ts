@@ -397,8 +397,8 @@ export type FindingLocation =
     }
   | {
       kind: 'codebook';
-      entity: 'node' | 'edge' | 'ego';
-      /** Null for ego, or when the type no longer exists. */
+      entity: 'node' | 'edge' | 'ego' | 'interview';
+      /** Null for ego and the interview, or when the type no longer exists. */
       typeId: string | null;
       typeName: string | null;
       href: string;
@@ -430,7 +430,7 @@ export const resolveFindingLocation = (
     }
   }
   const entity = finding.codebookEntity;
-  if (entity === 'ego') {
+  if (entity === 'ego' || entity === 'interview') {
     return {
       kind: 'codebook',
       entity,
@@ -471,8 +471,13 @@ export type FixPlace = FindingLocation | { kind: 'stages'; href: string };
 
 const STAGES_HREF = '/protocol';
 
-const isCodebookEntity = (value: unknown): value is 'node' | 'edge' | 'ego' =>
-  value === 'node' || value === 'edge' || value === 'ego';
+const isCodebookEntity = (
+  value: unknown,
+): value is NonNullable<Finding['codebookEntity']> =>
+  value === 'node' ||
+  value === 'edge' ||
+  value === 'ego' ||
+  value === 'interview';
 
 /**
  * The id of the one stage `operations` add, when adding it is the only
@@ -574,7 +579,9 @@ export const resolveFixPlace = (
     stageId: null,
     codebookEntity: entity,
     codebookTypeId:
-      entity !== 'ego' && types.size === 1 && typeId !== undefined
+      (entity === 'node' || entity === 'edge') &&
+      types.size === 1 &&
+      typeId !== undefined
         ? typeId
         : null,
   });

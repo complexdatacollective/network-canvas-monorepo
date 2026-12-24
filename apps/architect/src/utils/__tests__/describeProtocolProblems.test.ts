@@ -155,6 +155,55 @@ describe('describeProtocolProblems', () => {
     ]);
   });
 
+  it('groups the problems of the interview, and names the parts of a dynamic attribute', () => {
+    const SIZE = '7c5a1f0e-4b52-4f3a-9d33-6b1f4d0c9e21';
+    const LARGE = '0a4c9d1e-93f5-4c1f-8f0c-7a4e5d6b7c80';
+    const withInterview = {
+      ...protocol,
+      codebook: {
+        ...protocol.codebook,
+        interview: {
+          dynamicAttributes: {
+            [SIZE]: {
+              name: 'Network size',
+              type: 'number',
+              value: { cases: [{}, {}], otherwise: {} },
+            },
+          },
+          conditions: { [LARGE]: { rules: [{}] } },
+        },
+      },
+    };
+    const attribute = ['codebook', 'interview', 'dynamicAttributes', SIZE];
+    const problems = [
+      [...attribute, 'value', 'cases', 1, 'value'],
+      [...attribute, 'value', 'otherwise'],
+      ['codebook', 'interview', 'conditions', LARGE, 'rules', 0],
+    ].map((path) => ({
+      code: 'custom' as const,
+      path,
+      message: 'This is a problem.',
+    }));
+
+    expect(
+      describeProtocolProblems(withInterview, problems, intl, languageName).map(
+        ({ name, problems: described }) => ({
+          name,
+          steps: described.map(({ steps }) => steps),
+        }),
+      ),
+    ).toEqual([
+      {
+        name: 'The interview in the codebook',
+        steps: [
+          ['Dynamic attribute “Network size”', 'Value', 'Case 2', 'Value'],
+          ['Dynamic attribute “Network size”', 'Value', 'Otherwise'],
+          ['Rules', 'Rule 1'],
+        ],
+      },
+    ]);
+  });
+
   it.each([null, 'protocol', [], { stages: 'none', codebook: 4 }])(
     'describes the problems of a document of any shape: %j',
     (document) => {
