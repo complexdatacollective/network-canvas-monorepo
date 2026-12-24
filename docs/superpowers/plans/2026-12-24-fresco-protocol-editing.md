@@ -182,7 +182,7 @@ Neither check has been run. The rules for the lanes forbid end-to-end suites and
 2. **The pictures of the pedigree (from 1.8, done in 6.7).** Compare the FamilyPedigree and NarrativePedigree captures with the committed Linux baselines in Chromium, Firefox and WebKit. A changed picture is a defect of the move of the canvas. Do not accept it as a new baseline.
    - CI does not run for a pull request whose base is the branch of pull request 2801, because the `pull_request` trigger covers only `main`, `integration/**` and `schema-*`. The comparison in Chromium runs when the base becomes `main`, which must happen before the merge.
    - The `interview-e2e` job compares Firefox and WebKit only on generated release pull requests. To check them earlier, run the `Regenerate E2E Visual Snapshots` workflow on the branch with the suite `interview` and the update mode `changed`. It must produce no changed picture of a pedigree.
-   - To compare only these pictures on a machine where Docker is running, without rewriting any of them, run this command. It selects 8 tests for each browser:
+   - To compare only these pictures on a machine where Docker is running, without rewriting any of them, run this command. It selects 8 tests for each browser. In Firefox and WebKit one of them is skipped, because its scenario is only for Chromium:
 
      ```sh
      ./packages/interview/e2e/scripts/run.sh --project=chromium-visual --project=firefox-visual --project=webkit-visual --update-snapshots=none -g 'visual (FamilyPedigree|NarrativePedigree):'
