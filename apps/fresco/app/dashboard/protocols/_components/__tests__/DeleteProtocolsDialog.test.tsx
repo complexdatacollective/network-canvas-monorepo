@@ -8,7 +8,7 @@ import { frescoLocales } from '~/i18n/locales';
 import { frescoCatalogSource } from '~/src/locales/catalogs';
 
 const { deleteProtocols } = vi.hoisted(() => ({
-  deleteProtocols: vi.fn<(hashes: string[]) => Promise<void>>(),
+  deleteProtocols: vi.fn<(lineageIds: string[]) => Promise<void>>(),
 }));
 vi.mock('~/actions/protocols', () => ({ deleteProtocols }));
 
@@ -81,6 +81,6 @@ describe('DeleteProtocolsDialog', () => {
 
     deletion.resolve();
     await waitFor(() => expect(setOpen).toHaveBeenCalledWith(false));
-    expect(deleteProtocols).toHaveBeenCalledWith(['hash-2', 'hash-1']);
+    expect(deleteProtocols).toHaveBeenCalledWith(['protocol-1']);
   });
 });

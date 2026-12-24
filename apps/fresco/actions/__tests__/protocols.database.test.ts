@@ -12,7 +12,9 @@ import {
   deleteProtocols,
   insertProtocol,
 } from '~/actions/protocols';
+import { addEvents } from '~/lib/activityFeed';
 import { prisma } from '~/lib/db';
+import { type Prisma } from '~/lib/db/generated/client';
 import { lockProtocolHash } from '~/lib/protocol/lineageLock';
 import {
   recordUpload,
@@ -201,7 +203,11 @@ describe('deleting protocols', () => {
     prisma.asset.create({
       data: { key, assetId: key, name: key, type, url: '', size: 1 },
     });
-  const storeProtocol = (hash: string, assets: string[]) =>
+  const storeProtocol = (
+    hash: string,
+    assets: string[],
+    version: Partial<Prisma.ProtocolUncheckedCreateInput> = {},
+  ) =>
     prisma.protocol.create({
       data: {
         hash,
@@ -212,6 +218,7 @@ describe('deleting protocols', () => {
         codebook: {},
         originalFileKey: `${hash}.netcanvas`,
         assets: { connect: assets.map((key) => ({ key })) },
+        ...version,
       },
     });
   const releasedKeys = async () =>
@@ -224,13 +231,18 @@ describe('deleting protocols', () => {
     await storeAsset('shared');
     await storeAsset('drafted');
     await storeAsset('token', 'apikey');
-    await storeProtocol('deleted', ['own', 'shared', 'drafted', 'token']);
+    const { id } = await storeProtocol('deleted', [
+      'own',
+      'shared',
+      'drafted',
+      'token',
+    ]);
     await storeProtocol('kept', ['shared']);
     await prisma.protocolDraft.create({
       data: { lineageId: 'l', assets: { connect: { key: 'drafted' } } },
     });
 
-    expect(await deleteProtocols(['deleted'])).toEqual({
+    expect(await deleteProtocols([id])).toEqual({
       error: null,
       deletedProtocols: { count: 1 },
     });
@@ -242,29 +254,68 @@ describe('deleting protocols', () => {
     expect(sweepAfterResponse).toHaveBeenCalledOnce();
   });
 
+  it('deletes every version of the protocol, and no other with the same hash', async () => {
+    await storeAsset('first');
+    await storeAsset('second');
+    const root = await storeProtocol('hash', ['first'], {
+      name: 'File name',
+      originalFileKey: 'first.netcanvas',
+    });
+    await storeProtocol('hash', ['second'], {
+      name: 'Published name',
+      originalFileKey: 'second.netcanvas',
+      lineageId: root.id,
+      versionNumber: 2,
+      liveSince: new Date(Date.now() + 1000),
+    });
+    const other = await storeProtocol('hash', [], {
+      originalFileKey: 'other.netcanvas',
+    });
+
+    expect(await deleteProtocols([root.id])).toMatchObject({ error: null });
+
+    expect(await prisma.protocol.findMany()).toMatchObject([{ id: other.id }]);
+    expect(await releasedKeys()).toEqual([
+      'first',
+      'first.netcanvas',
+      'second',
+      'second.netcanvas',
+    ]);
+    // One entry for the protocol, whatever the number of its versions.
+    expect(vi.mocked(addEvents).mock.calls).toMatchObject([
+      [[{ localization: { values: { protocol: 'Published name' } } }]],
+    ]);
+  });
+
+  it('does not delete one version of a protocol by its own id', async () => {
+    const root = await storeProtocol('first', []);
+    const second = await storeProtocol('second', [], {
+      lineageId: root.id,
+      versionNumber: 2,
+    });
+
+    await deleteProtocols([second.id]);
+
+    expect(await prisma.protocol.count()).toBe(2);
+  });
+
   it('changes nothing when the protocol cannot be deleted', async () => {
     await storeAsset('own');
     const root = await storeProtocol('first', ['own']);
-    await prisma.protocol.create({
-      data: {
-        hash: 'second',
-        name: 'second',
-        schemaVersion: 9,
-        lastModified: new Date(),
-        stages: [],
-        codebook: {},
-        lineageId: root.id,
-        versionNumber: 2,
-      },
+    const second = await storeProtocol('second', [], {
+      lineageId: root.id,
+      versionNumber: 2,
     });
+    // A row that wrongly names a later version as its lineage, so that the
+    // database refuses the deletion.
+    await storeProtocol('stray', [], { lineageId: second.id });
 
-    // A later version refers to the first one.
-    expect(await deleteProtocols(['first'])).toMatchObject({
+    expect(await deleteProtocols([root.id])).toMatchObject({
       error: expect.any(String),
       deletedProtocols: null,
     });
 
-    expect(await prisma.protocol.count()).toBe(2);
+    expect(await prisma.protocol.count()).toBe(3);
     expect(await prisma.asset.count()).toBe(1);
     expect(await releasedKeys()).toEqual([]);
     expect(sweepAfterResponse).not.toHaveBeenCalled();
@@ -272,7 +323,7 @@ describe('deleting protocols', () => {
 
   it('keeps a file that an import takes into use at the same time', async () => {
     await storeAsset('own');
-    await storeProtocol('deleted', ['own']);
+    const { id } = await storeProtocol('deleted', ['own']);
     let deletion: ReturnType<typeof deleteProtocols> | undefined;
 
     await prisma.$transaction(async (tx) => {
@@ -287,7 +338,7 @@ describe('deleting protocols', () => {
           assets: { connect: { key: 'own' } },
         },
       });
-      deletion = deleteProtocols(['deleted']);
+      deletion = deleteProtocols([id]);
       // Long enough for a deletion that does not wait to finish.
       await new Promise((resolve) => setTimeout(resolve, 300));
     });

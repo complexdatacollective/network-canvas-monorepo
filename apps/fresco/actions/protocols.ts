@@ -9,6 +9,7 @@ import { requireApiAuth } from '~/lib/auth/guards';
 import { safeUpdateTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
+import { displayNameOf, groupByLineage } from '~/lib/protocol/lineage';
 import { lockProtocolHash } from '~/lib/protocol/lineageLock';
 import { StoredManifestSchema } from '~/lib/protocol/storedManifest';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
@@ -85,11 +86,12 @@ export async function getNewAssetIds(assetIds: string[]) {
 }
 
 /**
- * Deletes the protocols, and the resources that no other version and no draft
- * uses. Their files are released in the same transaction and deleted by a
- * sweep, so a file that storage cannot delete now is tried again later.
+ * Deletes every version of the protocols, and the resources that no other
+ * version and no draft uses. Their files are released in the same transaction
+ * and deleted by a sweep, so a file that storage cannot delete now is tried
+ * again later.
  */
-export async function deleteProtocols(hashes: string[]) {
+export async function deleteProtocols(lineageIds: string[]) {
   const session = await requireApiAuth();
 
   try {
@@ -97,8 +99,24 @@ export async function deleteProtocols(hashes: string[]) {
       await prisma.$transaction(
         async (tx) => {
           const selected = await tx.protocol.findMany({
-            where: { hash: { in: hashes } },
-            select: { id: true, name: true, originalFileKey: true },
+            // The id of a later version selects nothing: one version is never
+            // deleted without the others.
+            where: {
+              OR: [
+                { lineageId: { in: lineageIds } },
+                { lineageId: null, id: { in: lineageIds } },
+              ],
+            },
+            select: {
+              id: true,
+              lineageId: true,
+              versionNumber: true,
+              liveSince: true,
+              importedAt: true,
+              name: true,
+              ownName: true,
+              originalFileKey: true,
+            },
           });
           const deleted = await tx.protocol.deleteMany({
             where: { id: { in: selected.map(({ id }) => id) } },
@@ -143,14 +161,17 @@ export async function deleteProtocols(hashes: string[]) {
     // reaches analytics as well as the feed — an uninstalled protocol is what
     // invalidates any recruitment URL already given to participants.
     await addEvents(
-      protocolsToBeDeleted.map((p) => ({
-        type: 'Protocol Uninstalled',
-        message: `User ${session.user.username} uninstalled protocol "${p.name}"`,
-        localization: {
-          kind: 'protocolUninstalled',
-          values: { username: session.user.username, protocol: p.name },
-        },
-      })),
+      groupByLineage(protocolsToBeDeleted).map(({ live }) => {
+        const protocol = displayNameOf(live);
+        return {
+          type: 'Protocol Uninstalled',
+          message: `User ${session.user.username} uninstalled protocol "${protocol}"`,
+          localization: {
+            kind: 'protocolUninstalled',
+            values: { username: session.user.username, protocol },
+          },
+        };
+      }),
     );
 
     safeUpdateTag('summaryStatistics');
