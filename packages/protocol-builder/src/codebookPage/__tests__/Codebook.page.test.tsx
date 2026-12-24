@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
@@ -741,4 +741,56 @@ describe('links to the page', () => {
     expect(onLinkClosed).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+});
+
+it('gives the focus to the heading of the shown page after the open type is deleted', async () => {
+  // A router can keep the page that was left in the document, hidden.
+  const left = document.createElement('h1');
+  Object.assign(left, { tabIndex: -1, checkVisibility: () => false });
+  left.setAttribute('data-route-focus-target', '');
+  document.body.prepend(left);
+  onTestFinished(() => left.remove());
+  const page = renderCodebook({
+    prepare: (protocol) => {
+      protocol.codebook = {
+        node: {
+          [SPARE_TYPE]: {
+            name: 'spare',
+            label: { en: 'Spare' },
+            color: 'node-color-seq-1',
+            shape: { default: 'circle' },
+            variables: {},
+          },
+        },
+      };
+      protocol.stages = [];
+    },
+  });
+
+  await page.user.click(
+    screen.getByRole('button', { name: 'Delete type spare' }),
+  );
+  await page.user.click(
+    within(await screen.findByRole('dialog')).getByRole('button', {
+      name: /^Delete/,
+    }),
+  );
+
+  await waitFor(() =>
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Codebook' }),
+    ).toHaveFocus(),
+  );
+});
+
+it('moves to its own section when a page that was left shows the same types', async () => {
+  const left = renderCodebook();
+  const leftSection = screen.getByRole('button', { name: 'Ego' });
+  renderCodebook({ link: { entity: 'ego' } });
+
+  await waitFor(() =>
+    expect(document.activeElement).toHaveAccessibleName('Ego'),
+  );
+  expect(leftSection).not.toHaveFocus();
+  left.unmount();
 });

@@ -27,7 +27,8 @@ export const isShown = (element: Element) =>
   typeof element.checkVisibility !== 'function' ||
   element.checkVisibility({ visibilityProperty: true });
 
-const findRouteFocusTarget = (ownerDocument: Document) =>
+/** The landing point of the current route, for a caller that moves focus itself. */
+export const findRouteFocusTarget = (ownerDocument: Document = document) =>
   [
     ...ownerDocument.querySelectorAll<HTMLElement>(ROUTE_FOCUS_TARGET_SELECTOR),
   ].find(isShown) ?? null;

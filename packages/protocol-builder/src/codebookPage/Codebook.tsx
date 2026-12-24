@@ -2,6 +2,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -14,6 +15,7 @@ import {
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { findRouteFocusTarget } from '@codaco/fresco-ui/navigation/RouteFocus';
 import {
   Table,
   TableBody,
@@ -52,7 +54,11 @@ import {
   createCodebookView,
 } from './codebookView.ts';
 import LayoutsSectionRows from './LayoutsSectionRows.tsx';
-import { rowControlId, sectionControlId } from './sectionElements.ts';
+import {
+  createSectionElementIds,
+  SectionElementIdsContext,
+  useSectionElementIds,
+} from './sectionElements.ts';
 import TypeSectionRows, { type OpenAttribute } from './TypeSectionRows.tsx';
 import {
   type CodebookColumn,
@@ -189,6 +195,8 @@ const Codebook = (props: CodebookProps) => {
     () => protocol.getSnapshot().protocolId,
   );
   const { register } = useNestedDraftRegistry();
+  const pageId = useId();
+  const elementIds = useMemo(() => createSectionElementIds(pageId), [pageId]);
   return (
     // An open editor counts as one of the page's nested editors, so every way
     // off the page asks about its unsaved work.
@@ -198,22 +206,12 @@ const Codebook = (props: CodebookProps) => {
       dialogDraftRegistrar={register}
     >
       <ReadOnlyReason>
-        <CodebookContent {...props} />
+        <SectionElementIdsContext value={elementIds}>
+          <CodebookContent {...props} />
+        </SectionElementIdsContext>
       </ReadOnlyReason>
     </ProtocolBuilder>
   );
-};
-
-/** Where focus goes when what had it is deleted. */
-const focusPage = () =>
-  document.querySelector<HTMLElement>('[data-route-focus-target]');
-/** The first of these sections that the page still lists, or the page. */
-const focusFirstSection = (sectionKeys: readonly string[]) => () => {
-  for (const key of sectionKeys) {
-    const control = document.getElementById(sectionControlId(key));
-    if (control) return control;
-  }
-  return focusPage();
 };
 
 /** Somewhere on the page to move to once it is drawn. */
@@ -226,6 +224,7 @@ type Destination = Readonly<{
 const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
   const intl = useAppIntl();
   const { protocol } = useEditorHost();
+  const { rowControlId, sectionControlId } = useSectionElementIds();
   const readOnly = useEditorReadOnly();
   const sectionsOf = useMemo(() => makeCodebookSectionsOf(intl), [intl]);
   const sections = useEditorProtocol(sectionsOf);
@@ -332,7 +331,7 @@ const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
         highlight,
       });
     },
-    [intl.locale, readSections],
+    [intl.locale, readSections, rowControlId, sectionControlId],
   );
 
   useLayoutEffect(() => {
@@ -364,13 +363,22 @@ const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
     }
     setDestination(null);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `listed` and `collapsed` are the triggers to look again for what was not drawn yet
-  }, [choose, destination, listed, collapsed]);
+  }, [choose, destination, listed, collapsed, sectionControlId]);
 
   useEffect(() => {
     if (highlighted === undefined) return undefined;
     const timer = setTimeout(() => setHighlighted(undefined), HIGHLIGHT_MS);
     return () => clearTimeout(timer);
   }, [highlighted]);
+
+  /** The first of these sections that the page still lists, or the page. */
+  const focusFirstSection = (sectionKeys: readonly string[]) => () => {
+    for (const key of sectionKeys) {
+      const control = document.getElementById(sectionControlId(key));
+      if (control) return control;
+    }
+    return findRouteFocusTarget();
+  };
 
   /** Does `next` once the open attribute is closed, asking first if need be. */
   const leaveAttribute = (next: () => void) => {
@@ -640,7 +648,9 @@ const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
                   }
                   onDeleteType={() => {
                     if (subject.entity !== 'ego') {
-                      deleteType(subject, section.name, focusPage);
+                      deleteType(subject, section.name, () =>
+                        findRouteFocusTarget(),
+                      );
                     }
                   }}
                 />

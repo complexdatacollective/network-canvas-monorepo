@@ -17,11 +17,7 @@ import {
   stagesAmong,
   type TypeSection,
 } from './codebookSections.ts';
-import {
-  rowControlId,
-  sectionControlId,
-  sectionElementId,
-} from './sectionElements.ts';
+import { useSectionElementIds } from './sectionElements.ts';
 import SectionHeader from './SectionHeader.tsx';
 import SectionIconButton from './SectionIconButton.tsx';
 import { UsageLinks } from './UsageLinks.tsx';
@@ -178,6 +174,8 @@ const TypeSectionRows = ({
   onDeleteAttribute,
   onDeleteType,
 }: TypeSectionRowsProps) => {
+  const { rowControlId, sectionControlId, sectionElementId } =
+    useSectionElementIds();
   const intl = useAppIntl();
   const readOnlyReasonId = useReadOnlyReasonId();
   const codebook = useEditorProtocol((protocol) => protocol.codebook);

@@ -39,38 +39,51 @@ const messages = defineMessages({
 
 type ResourcesPageProps = Readonly<{
   undoScope: UndoScope;
-  /** Whether the page has its own heading, which a host may show itself. */
+  /** The resource that a link leads to, which is shown at once. */
+  linkedId?: string;
+  /** Called when that resource is closed, so that the host can drop the link. */
+  onLinkClosed?: () => void;
+  /**
+   * Whether the page has its own heading and introduction, which a host may
+   * show itself.
+   */
   showHeading?: boolean;
 }>;
 
 /** The files and API keys of the protocol, and where they are added. */
 export default function ResourcesPage({
   undoScope,
+  linkedId,
+  onLinkClosed,
   showHeading = true,
 }: ResourcesPageProps) {
   const intl = useAppIntl();
   return (
     <ReadOnlyReason>
-      <div className="w-full">
-        <div className="mx-auto flex w-full max-w-4xl flex-col">
-          {showHeading && (
+      {showHeading && (
+        <div className="w-full">
+          <div className="mx-auto flex w-full max-w-4xl flex-col">
             <div className="flex items-center justify-between gap-5">
               <Heading level="h1" {...routeFocusTargetProps}>
                 {intl.formatMessage(messages.resourceLibrary)}
               </Heading>
             </div>
-          )}
-          <Paragraph intent="lead" emphasis="muted" margin="none">
-            {intl.formatMessage(
-              additionalMessages.importExternalDataResourcesToUse,
-              { ExternalLink: renderResourcesLink },
-            )}
-          </Paragraph>
+            <Paragraph intent="lead" emphasis="muted" margin="none">
+              {intl.formatMessage(
+                additionalMessages.importExternalDataResourcesToUse,
+                { ExternalLink: renderResourcesLink },
+              )}
+            </Paragraph>
+          </div>
         </div>
-      </div>
+      )}
       <div className="mx-auto my-10 w-full max-w-7xl">
         <UnusedResourcesAlert />
-        <ResourceLibrary undoScope={undoScope} />
+        <ResourceLibrary
+          undoScope={undoScope}
+          linkedId={linkedId}
+          onLinkClosed={onLinkClosed}
+        />
       </div>
     </ReadOnlyReason>
   );

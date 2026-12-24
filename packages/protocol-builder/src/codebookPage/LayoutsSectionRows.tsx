@@ -25,11 +25,7 @@ import {
   typeSectionKey,
 } from './codebookSections.ts';
 import { DetailList, DetailRow } from './DetailList.tsx';
-import {
-  rowControlId,
-  sectionControlId,
-  sectionElementId,
-} from './sectionElements.ts';
+import { useSectionElementIds } from './sectionElements.ts';
 import SectionHeader from './SectionHeader.tsx';
 import type { SectionRowsProps } from './TypeSectionRows.tsx';
 import { UsageLinks } from './UsageLinks.tsx';
@@ -119,6 +115,8 @@ const LayoutsSectionRows = ({
   onAddLayout,
   onGoToSection,
 }: LayoutsSectionRowsProps) => {
+  const { rowControlId, sectionControlId, sectionElementId } =
+    useSectionElementIds();
   const intl = useAppIntl();
   const readOnlyReasonId = useReadOnlyReasonId();
   return (
@@ -327,17 +325,20 @@ const SectionLink = ({
   sectionKey: string;
   onGoToSection: (sectionKey: string) => void;
   children: string;
-}>) => (
-  <NativeLink
-    href={`#${sectionElementId(sectionKey)}`}
-    onClick={(event) => {
-      // The browser would leave the section under the navigation bar.
-      event.preventDefault();
-      onGoToSection(sectionKey);
-    }}
-  >
-    <bdi>{children}</bdi>
-  </NativeLink>
-);
+}>) => {
+  const { sectionElementId } = useSectionElementIds();
+  return (
+    <NativeLink
+      href={`#${sectionElementId(sectionKey)}`}
+      onClick={(event) => {
+        // The browser would leave the section under the navigation bar.
+        event.preventDefault();
+        onGoToSection(sectionKey);
+      }}
+    >
+      <bdi>{children}</bdi>
+    </NativeLink>
+  );
+};
 
 export default LayoutsSectionRows;

@@ -1,9 +1,11 @@
 import { Globe } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { AppErrorMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
+import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
+import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import TextAreaField from '@codaco/fresco-ui/form/fields/TextArea';
 import { springs } from '@codaco/fresco-ui/motion';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
@@ -23,6 +25,8 @@ import {
   PROTOCOL_NAME_MAX_LENGTH,
   protocolNameMessages,
 } from '../protocolFile/protocolName.ts';
+import { useNestedDraftRegistry } from '../stagePage/nestedDrafts.ts';
+import { useLatest } from '../state/useLatest.ts';
 import { useFieldCommits } from './useFieldCommits.ts';
 
 const utilityMessages = defineMessages({
@@ -39,6 +43,26 @@ const utilityMessages = defineMessages({
       '{over, plural, one {# character over the {maximum, number} character limit} other {# characters over the {maximum, number} character limit}}',
     description:
       'Error below the protocol name field on the Stages page when the name is longer than allowed. over is how many characters too many; maximum is the longest allowed name.',
+  },
+});
+const fieldMessages = defineMessages({
+  name: {
+    id: 'protocolBuilder.detailsFields.name',
+    defaultMessage: 'Protocol name',
+    description:
+      'Label of the field for the name of the protocol, on the page with the details of a protocol.',
+  },
+  nameRequired: {
+    id: 'protocolBuilder.detailsFields.nameRequired',
+    defaultMessage: 'Protocol name is required',
+    description:
+      'Error below the field for the name of the protocol when the field is empty. The empty name is not saved.',
+  },
+  description: {
+    id: 'protocolBuilder.detailsFields.description',
+    defaultMessage: 'Description',
+    description:
+      'Label of the field for the description of the protocol, on the page with the details of a protocol.',
   },
 });
 const messages = defineMessages({
@@ -596,5 +620,119 @@ export default function ProtocolDetailsCard({
         </div>
       </div>
     </ProtocolCard>
+  );
+}
+
+/**
+ * The name and description of the open protocol as fields with labels, for a
+ * page that shows them as settings. Each is saved when its field loses focus.
+ * A name that cannot be saved stays in its field with the reason, and counts
+ * as unsaved work until it is corrected or discarded.
+ */
+export function ProtocolDetailsFields() {
+  const intl = useAppIntl();
+  const readOnly = useEditorReadOnly();
+  const { name, description = '' } = useEditorProtocol(wholeProtocol);
+  const { register, onDiscardAll } = useNestedDraftRegistry();
+
+  const [localName, setLocalName] = useState(name);
+  const nameCommits = useFieldCommits(name, () => setLocalName(name));
+  const nextName = stripXmlIllegalCharacters(localName).trim();
+  const length = countGraphemes(nextName);
+  const nameError =
+    length === 0
+      ? intl.formatMessage(fieldMessages.nameRequired)
+      : // A stored name can be too long, and can then be made shorter.
+        length > PROTOCOL_NAME_MAX_LENGTH && length >= countGraphemes(name)
+        ? intl.formatMessage(protocolNameMessages.tooLong, {
+            max: PROTOCOL_NAME_MAX_LENGTH,
+          })
+        : null;
+
+  const [localDescription, setLocalDescription] = useState(description);
+  const descriptionCommits = useFieldCommits(description, () =>
+    setLocalDescription(description),
+  );
+  const nextDescription = stripXmlIllegalCharacters(localDescription);
+
+  const nameChanged = nextName !== nameCommits.latest;
+  const descriptionChanged = nextDescription !== descriptionCommits.latest;
+
+  const reset = () => {
+    setLocalName(name);
+    setLocalDescription(description);
+    nameCommits.forgetCommits();
+    descriptionCommits.forgetCommits();
+    nameCommits.clearFailure();
+    descriptionCommits.clearFailure();
+  };
+  // What was typed cannot be saved any more, and must not come back later.
+  if (readOnly && (localName !== name || localDescription !== description)) {
+    reset();
+  }
+
+  const isUnsaved = useLatest(nameChanged || descriptionChanged);
+  const latestReset = useLatest(reset);
+  useEffect(() => register(isUnsaved), [register, isUnsaved]);
+  useEffect(
+    () => onDiscardAll(() => latestReset()()),
+    [onDiscardAll, latestReset],
+  );
+
+  const saveName = () => {
+    if (readOnly || (nameChanged && nameError !== null)) return;
+    setLocalName(nextName);
+    if (!nameChanged) return;
+    void nameCommits.commit(nextName, { type: 'setDetails', name: nextName });
+  };
+  const saveDescription = () => {
+    if (readOnly) return;
+    setLocalDescription(nextDescription);
+    if (!descriptionChanged) return;
+    void descriptionCommits.commit(nextDescription, {
+      type: 'setDetails',
+      description: nextDescription,
+    });
+  };
+
+  return (
+    <>
+      <UnconnectedField
+        name="name"
+        label={intl.formatMessage(fieldMessages.name)}
+        component={InputField}
+        required
+        readOnly={readOnly}
+        value={localName}
+        onChange={(value) => {
+          setLocalName(value ?? '');
+          nameCommits.clearFailure();
+        }}
+        onBlur={saveName}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+            saveName();
+          }
+        }}
+        aria-invalid={nameChanged && nameError !== null}
+        errors={nameChanged && nameError !== null ? [nameError] : []}
+        showErrors={nameChanged && nameError !== null}
+      />
+      <EditFailure error={nameCommits.failure} />
+      <UnconnectedField
+        name="description"
+        label={intl.formatMessage(fieldMessages.description)}
+        component={TextAreaField}
+        rows={4}
+        readOnly={readOnly}
+        value={localDescription}
+        onChange={(value) => {
+          setLocalDescription(value ?? '');
+          descriptionCommits.clearFailure();
+        }}
+        onBlur={saveDescription}
+      />
+      <EditFailure error={descriptionCommits.failure} />
+    </>
   );
 }

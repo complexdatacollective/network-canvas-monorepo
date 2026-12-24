@@ -87,6 +87,34 @@ describe('the Resources page', () => {
       { host: makeHost() },
     );
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.queryByRole('link', { name: /documentation/ })).toBeNull();
+  });
+
+  it('opens the resource that a link names, and tells its host when that is closed', async () => {
+    const onLinkClosed = vi.fn();
+    renderWithEditorHost(
+      <ResourcesPage
+        undoScope="whileEditing"
+        linkedId="chime"
+        onLinkClosed={onLinkClosed}
+      />,
+      { host: makeHost() },
+    );
+    const dialog = await screen.findByRole('dialog', { name: /chime/i });
+    expect(onLinkClosed).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getAllByRole('button', { name: 'Close' })[0]!,
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onLinkClosed).toHaveBeenCalledOnce();
+  });
+
+  it('opens nothing for a link to a resource that is gone', () => {
+    renderWithEditorHost(
+      <ResourcesPage undoScope="whileEditing" linkedId="gone" />,
+      { host: makeHost() },
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('adds a dropped file to the library', async () => {
