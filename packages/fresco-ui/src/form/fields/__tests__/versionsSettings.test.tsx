@@ -146,6 +146,44 @@ describe('the settings of a set of versions', () => {
   });
 });
 
+describe('a set of versions inside a version of another', () => {
+  it('opens its settings under the text of that version, and tells which set it is inside', async () => {
+    const inner = logic([{ key: 'inner', content: [text('Inner')] }]);
+    const view = renderHost(
+      doc(
+        paragraph(logic([{ key: 'other', content: [text('Outer '), inner] }])),
+      ),
+    );
+    await view.user.click(
+      await screen.findByRole('button', { name: /^Logic: Outer/ }),
+    );
+    const settings = await screen.findByRole('group', SETTINGS);
+    const show = within(settings).getByRole('textbox', {
+      name: 'Show for other',
+    });
+    await view.user.click(
+      await within(show).findByRole('button', { name: 'Logic: Inner' }),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole('group', SETTINGS)).toHaveLength(2),
+    );
+    const [first, second] = view.onActivate.mock.calls.map(
+      ([{ handle }]) => handle,
+    );
+    if (first === undefined || second === undefined) throw new Error('None');
+    expect(second.isInside(first)).toBe(true);
+    expect(first.isInside(second)).toBe(false);
+    expect(first.isInside(first)).toBe(false);
+    expect(show.closest('[data-version-field]')).toHaveAttribute(
+      'data-version-of',
+      first.id,
+    );
+    expect(show.closest('[data-version-field]')).toContainElement(
+      within(settings).getByRole('group', SETTINGS),
+    );
+  });
+});
+
 describe('the tooltip of a set of versions', () => {
   it('has a line for each version, named as the consumer names it', async () => {
     const view = renderHost(
