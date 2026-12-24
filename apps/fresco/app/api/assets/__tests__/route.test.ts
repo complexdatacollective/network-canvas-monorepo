@@ -8,12 +8,16 @@ const {
   mockGetS3Bucket,
   mockAssetFindUnique,
   mockProtocolFindFirst,
+  mockUploadFindFirst,
+  mockGetAdmittedSession,
 } = vi.hoisted(() => ({
   mockGetSignedUrl: vi.fn(),
   mockGetS3PublicClient: vi.fn(),
   mockGetS3Bucket: vi.fn(),
   mockAssetFindUnique: vi.fn(),
   mockProtocolFindFirst: vi.fn(),
+  mockUploadFindFirst: vi.fn(),
+  mockGetAdmittedSession: vi.fn(),
 }));
 
 vi.mock('@aws-sdk/s3-request-presigner', () => ({
@@ -23,10 +27,14 @@ vi.mock('~/lib/storage/layers/S3Client', () => ({
   getS3PublicClient: mockGetS3PublicClient,
   getS3Bucket: mockGetS3Bucket,
 }));
+vi.mock('~/lib/auth/guards', () => ({
+  getAdmittedSession: mockGetAdmittedSession,
+}));
 vi.mock('~/lib/db', () => ({
   prisma: {
     asset: { findUnique: mockAssetFindUnique },
     protocol: { findFirst: mockProtocolFindFirst },
+    unreferencedFile: { findFirst: mockUploadFindFirst },
   },
 }));
 
@@ -47,6 +55,8 @@ beforeEach(() => {
   // Default: the requested key resolves to a known asset.
   mockAssetFindUnique.mockResolvedValue({ key: 'abc.png' });
   mockProtocolFindFirst.mockResolvedValue(null);
+  mockUploadFindFirst.mockResolvedValue(null);
+  mockGetAdmittedSession.mockResolvedValue({ sessionId: 's1' });
 });
 
 describe('GET /api/assets/[key]', () => {
@@ -92,6 +102,27 @@ describe('GET /api/assets/[key]', () => {
 
     const response = await call('original.netcanvas');
     expect(response.status).toBe(307);
+  });
+
+  it('serves an upload that is not in use yet to a signed-in researcher only', async () => {
+    mockAssetFindUnique.mockResolvedValue(null);
+    mockUploadFindFirst.mockResolvedValue({ key: 'new.png' });
+
+    expect((await call('new.png')).status).toBe(307);
+    // An upload that is being deleted is not found.
+    expect(mockUploadFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { key: 'new.png', claimedAt: null } }),
+    );
+
+    mockGetSignedUrl.mockClear();
+    mockGetAdmittedSession.mockResolvedValue(null);
+    expect((await call('new.png')).status).toBe(404);
+    expect(mockGetSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it('serves a file in use without a session', async () => {
+    mockGetAdmittedSession.mockResolvedValue(null);
+    expect((await call('abc.png')).status).toBe(307);
   });
 
   it('returns 404 for an unknown key (cannot sign arbitrary objects)', async () => {

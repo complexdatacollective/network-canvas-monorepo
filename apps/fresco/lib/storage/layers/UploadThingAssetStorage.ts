@@ -18,6 +18,24 @@ export const UploadThingAssetStorage = Layer.succeed(AssetStorage, {
       }),
     ),
 
+  readAsset: ({ key }) =>
+    Effect.tryPromise({
+      try: async (signal) => {
+        const utapi = await getUTApi();
+        const { ufsUrl } = await utapi.generateSignedURL(key);
+        const response = await fetch(ufsUrl, { signal });
+        if (!response.ok) {
+          throw new Error(`UploadThing answered ${response.status}`);
+        }
+        return new Uint8Array(await response.arrayBuffer());
+      },
+      catch: (error) =>
+        new AssetStorageError({
+          cause: error,
+          userMessage: 'Failed to read a file from storage.',
+        }),
+    }),
+
   deleteAssets: (keys) =>
     Effect.gen(function* () {
       if (keys.length === 0) return undefined;

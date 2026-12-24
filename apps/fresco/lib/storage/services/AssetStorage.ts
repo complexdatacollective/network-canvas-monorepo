@@ -14,6 +14,10 @@ export class AssetStorage extends Context.Service<
     readonly generatePresignedUploadUrls: (
       files: { name: string; size: number }[],
     ) => Effect.Effect<PresignedUploadUrl[], AssetStorageError>;
+    readonly readAsset: (file: {
+      key: string;
+      url: string;
+    }) => Effect.Effect<Uint8Array, AssetStorageError>;
     readonly deleteAssets: (
       keys: string[],
     ) => Effect.Effect<void, AssetStorageError>;

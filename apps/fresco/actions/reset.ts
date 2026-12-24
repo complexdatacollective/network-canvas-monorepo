@@ -19,7 +19,7 @@ export const resetAppSettings = async (): Promise<void> => {
   }
 
   try {
-    const [allAssets, allProtocols] = await Promise.all([
+    const [allAssets, allProtocols, unreferencedFiles] = await Promise.all([
       prisma.asset.findMany({
         select: { key: true },
       }),
@@ -29,6 +29,7 @@ export const resetAppSettings = async (): Promise<void> => {
       prisma.protocol.findMany({
         select: { originalFileKey: true },
       }),
+      prisma.unreferencedFile.findMany({ select: { key: true } }),
     ]);
 
     const assetKeys = [
@@ -36,6 +37,7 @@ export const resetAppSettings = async (): Promise<void> => {
       ...allProtocols
         .map((p) => p.originalFileKey)
         .filter((key): key is string => key !== null),
+      ...unreferencedFiles.map((file) => file.key),
     ];
 
     if (assetKeys.length > 0) {

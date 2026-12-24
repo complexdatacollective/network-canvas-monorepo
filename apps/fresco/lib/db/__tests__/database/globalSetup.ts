@@ -2,7 +2,7 @@ import { env } from 'node:process';
 
 import type { TestProject } from 'vitest/node';
 
-import { createDatabase, deployMigrations, dropDatabase } from './testDatabase';
+import { createDatabase, deployMigrations, dropTemplate } from './testDatabase';
 
 async function createMigratedDatabase(serverUrl: string | undefined) {
   if (!serverUrl) {
@@ -12,7 +12,7 @@ async function createMigratedDatabase(serverUrl: string | undefined) {
   }
 
   const { name, url } = await createDatabase(serverUrl);
-  const drop = () => dropDatabase(serverUrl, name);
+  const drop = () => dropTemplate(serverUrl, name);
   try {
     await deployMigrations(url);
   } catch (error) {

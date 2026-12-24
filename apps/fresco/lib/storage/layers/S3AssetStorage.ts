@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 
-import { DeleteObjectsCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  type S3Client,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Effect, Layer } from 'effect';
 
@@ -20,6 +25,26 @@ function generateS3Key(fileName: string): string {
     .toLowerCase()
     .replace(/[^.a-z0-9]/g, '');
   return `${randomUUID()}${ext}`;
+}
+
+// The most that one DeleteObjects request accepts.
+const MAX_KEYS_PER_DELETE = 1000;
+
+async function deleteBatch(client: S3Client, bucket: string, keys: string[]) {
+  const { Errors = [] } = await client.send(
+    new DeleteObjectsCommand({
+      Bucket: bucket,
+      Delete: { Objects: keys.map((key) => ({ Key: key })) },
+    }),
+  );
+  // S3 answers 200 even when it deleted nothing. Some stores also report a file
+  // that is not there, such as one whose upload URL was never used.
+  const failures = Errors.filter(({ Code }) => Code !== 'NoSuchKey');
+  if (failures.length > 0) {
+    throw new Error(
+      `${failures.length} files were not deleted: ${failures[0]?.Code}`,
+    );
+  }
 }
 
 export const S3AssetStorage = Layer.succeed(AssetStorage, {
@@ -64,6 +89,27 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
       return results;
     }),
 
+  readAsset: ({ key }) =>
+    Effect.tryPromise({
+      try: async (abortSignal) => {
+        const [client, bucket] = await Promise.all([
+          getS3ServerClient(),
+          getS3Bucket(),
+        ]);
+        const { Body } = await client.send(
+          new GetObjectCommand({ Bucket: bucket, Key: key }),
+          { abortSignal },
+        );
+        if (!Body) throw new Error('The answer from storage has no content');
+        return Body.transformToByteArray();
+      },
+      catch: (error) =>
+        new AssetStorageError({
+          cause: error,
+          userMessage: 'Failed to read a file from storage.',
+        }),
+    }),
+
   deleteAssets: (keys) =>
     Effect.gen(function* () {
       if (keys.length === 0) return;
@@ -78,15 +124,15 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
       });
 
       yield* Effect.tryPromise({
-        try: () =>
-          client.send(
-            new DeleteObjectsCommand({
-              Bucket: bucket,
-              Delete: {
-                Objects: keys.map((key) => ({ Key: key })),
-              },
-            }),
-          ),
+        try: async () => {
+          for (let i = 0; i < keys.length; i += MAX_KEYS_PER_DELETE) {
+            await deleteBatch(
+              client,
+              bucket,
+              keys.slice(i, i + MAX_KEYS_PER_DELETE),
+            );
+          }
+        },
         catch: (error) =>
           new AssetStorageError({
             cause: error,

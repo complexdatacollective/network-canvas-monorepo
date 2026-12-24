@@ -10,10 +10,16 @@ import { requireApiAuth } from '~/lib/auth/guards';
 import { safeUpdateTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
-import { selectUnreferencedKeys } from '~/lib/protocol/selectUnreferencedKeys';
+import { lockProtocolHash } from '~/lib/protocol/lineageLock';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import {
+  claimUploads,
+  releaseFiles,
+  sweepAfterResponse,
+  sweepUnreferencedFiles,
+} from '~/lib/storage/unreferencedFiles';
 import { type ProtocolInsert } from '~/schemas/protocol';
 
 const messages = defineMessages({
@@ -178,50 +184,22 @@ export async function deleteProtocols(hashes: string[]) {
 
 /**
  * Best-effort cleanup of storage blobs that were uploaded during a protocol
- * import that ultimately failed. Any key still referenced by a stored asset or
- * protocol original file is skipped, so blobs in use by other protocols are
- * never deleted. Never throws — cleanup failures must not mask the import error.
+ * import that ultimately failed. A blob that a stored protocol uses is left
+ * alone. Never throws: cleanup failures must not mask the import error, and the
+ * blobs that remain are deleted by a later sweep.
  */
 export async function cleanupUploadedFiles(keys: string[]) {
   await requireApiAuth();
 
-  const uploadedKeys = keys.filter((key) => key.length > 0);
-  if (uploadedKeys.length === 0) {
-    return { error: null, deletedCount: 0 };
-  }
-
   try {
-    const [referencedAssets, referencingProtocols] = await Promise.all([
-      prisma.asset.findMany({
-        where: { key: { in: uploadedKeys } },
-        select: { key: true },
-      }),
-      prisma.protocol.findMany({
-        where: { originalFileKey: { in: uploadedKeys } },
-        select: { originalFileKey: true },
-      }),
-    ]);
-
-    const referencedKeys = [
-      ...referencedAssets.map((asset) => asset.key),
-      ...referencingProtocols
-        .map((protocol) => protocol.originalFileKey)
-        .filter((key): key is string => key !== null),
-    ];
-
-    const keysToDelete = selectUnreferencedKeys(uploadedKeys, referencedKeys);
-
-    if (keysToDelete.length > 0) {
-      await deleteFilesFromStorage(keysToDelete);
-    }
-
-    return { error: null, deletedCount: keysToDelete.length };
+    await prisma.$transaction((tx) => releaseFiles(tx, keys));
+    await sweepUnreferencedFiles();
+    return { error: null };
   } catch (error) {
     // eslint-disable-next-line no-console
     console.log('Error cleaning up uploaded files after failed import:', error);
     return {
       error: createMessageError(messages.copyFailedToCleanUpUploadedFiles),
-      deletedCount: 0,
     };
   }
 }
@@ -258,34 +236,81 @@ export async function insertProtocol(input: ProtocolInsert) {
       ? hashLegacyProtocol(protocol)
       : hashProtocol(protocol);
 
-    await prisma.protocol.create({
-      data: {
-        hash: protocolHash,
-        lastModified: protocol.lastModified ?? new Date(),
-        name: protocolName,
-        schemaVersion: protocol.schemaVersion,
-        // protocol-validation v11.7 brands variable-reference fields
-        // (EntityAttributeReference); the brand is compile-time-only, so erase
-        // it at the Prisma JSON boundary.
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated stages are plain JSON; only the compile-time brand differs
-        stages: protocol.stages as Prisma.InputJsonValue,
-        codebook: protocol.codebook,
-        ...(legacy
-          ? {}
-          : {
-              localization: protocol.localization,
-              interfaceText: protocol.interfaceText ?? Prisma.JsonNull,
-            }),
-        description: protocol.description,
-        originalFileKey: originalFile.key,
-        originalFileUrl: originalFile.url,
-        assets: {
-          create: newAssets,
-          connect: existingAssetIds.map((assetId: string) => ({ assetId })),
-        },
-        experiments: protocol.experiments ?? Prisma.JsonNull,
+    const data: Prisma.ProtocolCreateInput = {
+      hash: protocolHash,
+      lastModified: protocol.lastModified ?? new Date(),
+      name: protocolName,
+      schemaVersion: protocol.schemaVersion,
+      // protocol-validation v11.7 brands variable-reference fields
+      // (EntityAttributeReference); the brand is compile-time-only, so erase
+      // it at the Prisma JSON boundary.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated stages are plain JSON; only the compile-time brand differs
+      stages: protocol.stages as Prisma.InputJsonValue,
+      codebook: protocol.codebook,
+      ...(legacy
+        ? {}
+        : {
+            localization: protocol.localization,
+            interfaceText: protocol.interfaceText ?? Prisma.JsonNull,
+          }),
+      description: protocol.description,
+      originalFileKey: originalFile.key,
+      originalFileUrl: originalFile.url,
+      assets: {
+        create: newAssets,
+        connect: existingAssetIds.map((assetId: string) => ({ assetId })),
       },
-    });
+      experiments: protocol.experiments ?? Prisma.JsonNull,
+    };
+
+    // An API key is an asset without a file.
+    const uploads = [
+      originalFile.key,
+      ...newAssets
+        .filter(({ type }) => type !== 'apikey')
+        .map(({ key }) => key),
+    ];
+
+    const outcome = await prisma.$transaction(
+      async (tx) => {
+        await lockProtocolHash(tx, protocolHash);
+        const existing = await tx.protocol.findFirst({
+          where: { hash: protocolHash },
+          select: { id: true },
+        });
+        if (existing) return 'exists';
+
+        const claim = await claimUploads(tx, uploads);
+        if (claim.status === 'expired') return 'expired';
+
+        await tx.protocol.create({ data });
+        return 'stored';
+      },
+      { maxWait: 10_000, timeout: 20_000 },
+    );
+
+    if (outcome === 'exists') {
+      return {
+        error: createMessageError(
+          messages.copyTheProtocolYouAttemptedToAddAlready,
+        ),
+        success: false,
+        errorDetails: new Error('A stored protocol has the same hash'),
+      };
+    }
+    if (outcome === 'expired') {
+      return {
+        error: createMessageError(
+          messages.copyThereWasAnErrorAddingYourProtocol,
+        ),
+        success: false,
+        errorDetails: new Error(
+          'An uploaded file was deleted before the protocol was stored',
+        ),
+      };
+    }
+
+    sweepAfterResponse();
 
     void addEvent(
       'Protocol Installed',
@@ -307,7 +332,7 @@ export async function insertProtocol(input: ProtocolInsert) {
   } catch (e) {
     // Storage cleanup of any uploaded blobs is handled by the import caller
     // (processJob) via cleanupUploadedFiles, which runs for every failure path
-    // and skips keys still referenced by other protocols.
+    // and leaves the files that a stored protocol uses.
 
     // Check for protocol already existing
     if (e instanceof Prisma.PrismaClientKnownRequestError) {

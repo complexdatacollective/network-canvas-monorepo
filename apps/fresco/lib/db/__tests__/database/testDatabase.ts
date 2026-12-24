@@ -31,11 +31,13 @@ async function onServer(serverUrl: string, statements: string[]) {
 }
 
 /**
- * Creates a database, as a copy of `template` when one is given. Its time zone
- * is never UTC, so SQL that takes the server's local time for UTC fails here.
+ * Creates a database, as a copy of `template` when one is given, whose name
+ * the copy's name then starts with. Its time zone is never UTC, so SQL that
+ * takes the server's local time for UTC fails here.
  */
 export async function createDatabase(serverUrl: string, template?: string) {
-  const name = `fresco_data_test_${randomBytes(8).toString('hex')}`;
+  const suffix = randomBytes(6).toString('hex');
+  const name = `${template ?? 'fresco_data_test'}_${suffix}`;
   await onServer(serverUrl, [
     `CREATE DATABASE "${name}"${template ? ` TEMPLATE "${template}"` : ''}`,
     `ALTER DATABASE "${name}" SET timezone TO 'Africa/Johannesburg'`,
@@ -47,6 +49,19 @@ export async function createDatabase(serverUrl: string, template?: string) {
 
 export const dropDatabase = (serverUrl: string, name: string) =>
   onServer(serverUrl, [`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`]);
+
+/** Drops a template and every copy of it that is left. */
+export async function dropTemplate(serverUrl: string, template: string) {
+  const server = connectTo(serverUrl);
+  try {
+    const databases = await server.$queryRaw<{ name: string }[]>`
+      SELECT datname AS name FROM pg_database
+      WHERE starts_with(datname, ${template})`;
+    for (const { name } of databases) await dropDatabase(serverUrl, name);
+  } finally {
+    await server.$disconnect();
+  }
+}
 
 export async function prismaCli(databaseUrl: string, args: string[]) {
   return run(PRISMA, args, {
