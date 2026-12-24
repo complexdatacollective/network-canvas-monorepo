@@ -18,6 +18,7 @@ import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
 import { hasFile } from '~/lib/storage/storedFile';
 import {
   claimUploads,
+  expireUploads,
   releaseFiles,
   sweepAfterResponse,
   sweepUnreferencedFiles,
@@ -196,15 +197,15 @@ export async function deleteProtocols(lineageIds: string[]) {
 
 /**
  * Best-effort cleanup of storage blobs that were uploaded during a protocol
- * import that ultimately failed. A blob that a stored protocol uses is left
- * alone. Never throws: cleanup failures must not mask the import error, and the
+ * import that ultimately failed. A blob that a stored protocol uses, or that
+ * Fresco has no record of uploading, is left alone. Never throws: cleanup failures must not mask the import error, and the
  * blobs that remain are deleted by a later sweep.
  */
 export async function cleanupUploadedFiles(keys: string[]) {
   await requireApiAuth();
 
   try {
-    await prisma.$transaction((tx) => releaseFiles(tx, keys));
+    await expireUploads(keys);
     await sweepUnreferencedFiles();
     return { error: null };
   } catch (error) {

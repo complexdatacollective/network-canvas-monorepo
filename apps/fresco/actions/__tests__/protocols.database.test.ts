@@ -700,7 +700,16 @@ describe('cleaning up after a failed import', () => {
     expect(sweepUnreferencedFiles).toHaveBeenCalledOnce();
   });
 
+  it('leaves an object that Fresco has no record of uploading', async () => {
+    await recordUpload(['left-over']);
+    await cleanupUploadedFiles(['left-over', 'of-somebody-else']);
+    expect(await prisma.unreferencedFile.findMany()).toMatchObject([
+      { key: 'left-over' },
+    ]);
+  });
+
   it('reports a sweep that failed', async () => {
+    await recordUpload(['left-over']);
     vi.mocked(sweepUnreferencedFiles).mockRejectedValueOnce(new Error('down'));
     const result = await cleanupUploadedFiles(['left-over']);
     expect(result.error).toEqual(expect.any(String));

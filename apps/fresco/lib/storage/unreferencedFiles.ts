@@ -72,6 +72,16 @@ export async function releaseFiles(
     ON CONFLICT (key) DO UPDATE SET "deleteAfter" = EXCLUDED."deleteAfter"`;
 }
 
+/**
+ * Lets the next sweep delete these uploads, which a browser no longer needs. A
+ * key without a row is ignored, because it can be any object in the storage.
+ */
+export async function expireUploads(keys: string[]): Promise<void> {
+  await prisma.$executeRaw`
+    UPDATE "UnreferencedFile" SET "deleteAfter" = ${DATABASE_NOW}
+    WHERE key = ANY(${uniqueKeys(keys)}::text[])`;
+}
+
 async function deleteFromCurrentStorage(keys: string[]) {
   const storageLayer = await getStorageLayer();
   await Effect.gen(function* () {
