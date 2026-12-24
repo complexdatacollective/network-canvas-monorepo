@@ -16,6 +16,10 @@ export class AssetStorage extends Context.Service<
     readonly readAsset: (
       key: string,
     ) => Effect.Effect<Uint8Array, AssetStorageError>;
+    /** Fails when the file cannot be read, without reading its contents. */
+    readonly confirmAsset: (
+      key: string,
+    ) => Effect.Effect<void, AssetStorageError>;
     readonly deleteAssets: (
       keys: string[],
     ) => Effect.Effect<void, AssetStorageError>;

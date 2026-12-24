@@ -33,15 +33,15 @@ import {
   sweepAfterResponse,
 } from '~/lib/storage/unreferencedFiles';
 
-const { files, storageConfig } = vi.hoisted(() => ({
+const { files, requireApiAuth, storageConfig } = vi.hoisted(() => ({
   files: new Map<string, string>(),
+  requireApiAuth: vi.fn(),
   storageConfig: vi.fn<() => Promise<{ provider: string; token?: string }>>(),
 }));
 
 vi.mock('server-only', () => ({}));
 vi.mock('~/lib/auth/guards', () => ({
-  requireApiAuth: () =>
-    Promise.resolve({ user: { userId: 'ada', username: 'ada' } }),
+  requireApiAuth,
 }));
 vi.mock('~/i18n/server', async () => {
   const { createAppIntl } = await import('@codaco/app-i18n/messages');
@@ -56,6 +56,12 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
         deleteAssets: () => Effect.die('not used'),
+        confirmAsset: (key) =>
+          files.has(key)
+            ? Effect.void
+            : Effect.fail(
+                new AssetStorageError({ cause: key, userMessage: 'Failed' }),
+              ),
         readAsset: (key) => {
           const contents = files.get(key);
           return contents === undefined
@@ -173,6 +179,9 @@ const lineageOf = (outcome: Awaited<ReturnType<typeof importProtocol>>) => {
 beforeEach(async () => {
   vi.clearAllMocks();
   files.clear();
+  requireApiAuth.mockResolvedValue({
+    user: { userId: 'ada', username: 'ada' },
+  });
   storageConfig.mockResolvedValue({ provider: 's3' });
   await prisma.protocolDraft.deleteMany();
   await prisma.protocol.deleteMany();
@@ -180,6 +189,20 @@ beforeEach(async () => {
   await prisma.unreferencedFile.deleteMany();
   await prisma.user.deleteMany();
   await prisma.user.create({ data: { id: 'ada', username: 'ada' } });
+});
+
+describe('a visitor who is not signed in', () => {
+  it('can neither compare nor import a protocol', async () => {
+    requireApiAuth.mockRejectedValue(new Error('Unauthorized'));
+
+    await expect(inspectImport({ protocol, files: [] })).rejects.toThrow(
+      'Unauthorized',
+    );
+    await expect(separate(protocol)).rejects.toThrow('Unauthorized');
+
+    expect(await prisma.protocol.count()).toBe(0);
+    expect(addEvent).not.toHaveBeenCalled();
+  });
 });
 
 describe('importing a separate protocol', () => {

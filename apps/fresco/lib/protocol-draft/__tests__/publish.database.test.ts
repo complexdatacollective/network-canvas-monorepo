@@ -37,6 +37,12 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
         deleteAssets: () => Effect.die('not used'),
+        confirmAsset: (key) =>
+          Effect.tryPromise({
+            try: () => readFromStorage(key),
+            catch: (cause) =>
+              new AssetStorageError({ cause, userMessage: 'Failed' }),
+          }).pipe(Effect.asVoid),
         readAsset: (key) =>
           Effect.tryPromise({
             try: () => readFromStorage(key),
@@ -474,6 +480,25 @@ describe('the resources of a publication', () => {
     });
     expect(await reviewDraft(lineageId)).toMatchObject({
       missingFiles: assets,
+    });
+    expect(await versionsOf(lineageId)).toEqual([]);
+  });
+
+  it('block it when a file that was read before is gone from storage', async () => {
+    readFromStorage.mockResolvedValue(new TextEncoder().encode('a map'));
+    await storeAsset('map');
+    const { lineageId, editor } = await newProtocol();
+    await write(lineageId, editor, ASSETS_SECTION, { map: MAP }, ['key-map']);
+    expect(await reviewDraft(lineageId)).toMatchObject({ missingFiles: [] });
+    readFromStorage.mockRejectedValue(new Error('No file'));
+
+    const assets = [{ assetId: 'map', name: 'Map', type: 'image' }];
+    expect(await reviewDraft(lineageId)).toMatchObject({
+      missingFiles: assets,
+    });
+    expect(await publish(lineageId, editor)).toEqual({
+      status: 'missingFiles',
+      assets,
     });
     expect(await versionsOf(lineageId)).toEqual([]);
   });

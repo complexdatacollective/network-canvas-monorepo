@@ -31,6 +31,7 @@ import {
   readVersionDocument,
   withKeyValues,
 } from '~/lib/protocol/versionDocument';
+import { findUnreadableFiles } from '~/lib/storage/findUnreadableFiles';
 import { hasFile } from '~/lib/storage/storedFile';
 
 export type PublishReview = Readonly<{
@@ -79,10 +80,20 @@ async function prepare(draft: Draft): Promise<Prepared> {
       },
     }),
   );
+  // A hash shows only that the file could be read once.
+  const unreadable = await findUnreadableFiles(
+    assets
+      .filter((asset) => hasFile(asset) && asset.sha256 !== null)
+      .map(({ key }) => key),
+  );
   const missingFiles = Object.entries(manifest)
     .filter(([assetId]) => {
       const asset = assets.find((each) => each.assetId === assetId);
-      return !asset || !(hasFile(asset) ? asset.sha256 : asset.value);
+      return (
+        !asset ||
+        unreadable.has(asset.key) ||
+        !(hasFile(asset) ? asset.sha256 : asset.value)
+      );
     })
     .map(([assetId, { name, type }]) => ({ assetId, name, type }));
 
