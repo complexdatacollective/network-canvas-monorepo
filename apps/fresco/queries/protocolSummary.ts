@@ -1,3 +1,5 @@
+import { maxBy, sumBy } from 'es-toolkit';
+
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import type {
@@ -12,22 +14,40 @@ import {
   versionNumberOf,
 } from '~/lib/protocol/lineage';
 
-type InterviewTimes = {
-  startTime: Date;
-  finishTime: Date | null;
-  exportTime: Date | null;
+type VersionCounts = {
+  id: string;
+  stageCount: number;
+  total: number;
+  completed: number;
+  exported: number;
+  lastStartTime: Date | null;
 };
 
-const countInterviews = (
-  interviews: readonly InterviewTimes[],
+/** Counted by the database, because the stages and the interviews are large. */
+const countContents = (versionIds: string[]) =>
+  prisma.$queryRaw<VersionCounts[]>`
+    SELECT p.id,
+           CASE WHEN jsonb_typeof(p.stages) = 'array'
+             THEN jsonb_array_length(p.stages) ELSE 0 END AS "stageCount",
+           count(i.id)::int AS total,
+           count(i."finishTime")::int AS completed,
+           count(i."exportTime")::int AS exported,
+           max(i."startTime") AS "lastStartTime"
+    FROM "Protocol" p
+    LEFT JOIN "Interview" i ON i."protocolId" = p.id
+    WHERE p.id = ANY(${versionIds}::text[])
+    GROUP BY p.id`;
+
+const interviewsOf = (
+  counts: readonly VersionCounts[],
 ): VersionSummary['interviews'] => {
-  const completed = interviews.filter(({ finishTime }) => finishTime !== null);
+  const total = sumBy(counts, (version) => version.total);
+  const completed = sumBy(counts, (version) => version.completed);
   return {
-    total: interviews.length,
-    completed: completed.length,
-    inProgress: interviews.length - completed.length,
-    notExported: interviews.filter(({ exportTime }) => exportTime === null)
-      .length,
+    total,
+    completed,
+    inProgress: total - completed,
+    notExported: total - sumBy(counts, (version) => version.exported),
   };
 };
 
@@ -92,10 +112,6 @@ export async function getProtocolSummary(
         publishedAt: true,
         publishedBy: { select: { username: true } },
         versionNote: true,
-        stages: true,
-        interviews: {
-          select: { startTime: true, finishTime: true, exportTime: true },
-        },
       },
     }),
     readDraft(lineageId),
@@ -106,6 +122,7 @@ export async function getProtocolSummary(
   );
   if (lineage === undefined && draft === null) return null;
 
+  const counts = await countContents(rows.map(({ id }) => id));
   const versions = (lineage?.versions ?? []).map((version): VersionSummary => ({
     rowId: version.id,
     versionNumber: versionNumberOf(version),
@@ -114,15 +131,13 @@ export async function getProtocolSummary(
     publishedBy: version.publishedBy?.username ?? null,
     note: version.versionNote,
     isLive: version.id === lineage?.live.id,
-    stageCount: Array.isArray(version.stages) ? version.stages.length : 0,
-    interviews: countInterviews(version.interviews),
+    stageCount: counts.find(({ id }) => id === version.id)?.stageCount ?? 0,
+    interviews: interviewsOf(counts.filter(({ id }) => id === version.id)),
   }));
-  const interviews = (lineage?.versions ?? []).flatMap(
-    (version) => version.interviews,
+  const lastInterview = maxBy(
+    counts.flatMap(({ lastStartTime }) => lastStartTime ?? []),
+    (startTime) => startTime.getTime(),
   );
-  const lastInterview = interviews
-    .toSorted((a, b) => b.startTime.getTime() - a.startTime.getTime())
-    .at(0);
 
   return {
     lineageId,
@@ -132,7 +147,7 @@ export async function getProtocolSummary(
     versionCount: versions.length,
     versions,
     draft: draft?.summary ?? null,
-    interviews: countInterviews(interviews),
-    lastInterviewAt: lastInterview?.startTime.toISOString() ?? null,
+    interviews: interviewsOf(counts),
+    lastInterviewAt: lastInterview?.toISOString() ?? null,
   };
 }

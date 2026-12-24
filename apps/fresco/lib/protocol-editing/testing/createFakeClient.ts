@@ -1,3 +1,5 @@
+import { isEqual } from 'es-toolkit';
+
 import type { EditorAccess } from '@codaco/protocol-builder/host/editorHost';
 import {
   createMemoryEditorHost,
@@ -130,14 +132,14 @@ export function createFakeClient({
         }
         return Promise.resolve(DONE);
       },
-      answer: (give) => {
+      answer: (request, give) => {
         const current = lease.readable.getSnapshot();
-        if (current.status === 'editing' && current.request !== null) {
+        if (current.status === 'editing' && isEqual(current.request, request)) {
           setLease(
             give
               ? {
                   status: 'following',
-                  editor: current.request.person,
+                  editor: request.person,
                   tab: 'other-user',
                   openStageId: null,
                   savedAt: null,

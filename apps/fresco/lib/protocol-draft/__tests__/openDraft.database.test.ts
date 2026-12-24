@@ -742,6 +742,22 @@ describe('copying a draft', () => {
     expect(await draftOf(id)).toEqual(source);
   });
 
+  it('does not take the file that another protocol has under the id of a missing one', async () => {
+    const { lineageId } = await createProtocol({
+      document: {
+        ...createEmptyProtocol({ name: 'Study' }),
+        assetManifest: {
+          map: { id: 'map', type: 'image', name: 'Map', source: 'map.png' },
+        },
+      },
+    });
+    await storeAsset('map');
+
+    const copied = await copyDraft({ lineageId, name: 'A copy' });
+    if (copied.status !== 'copied') throw new Error(copied.status);
+    expect((await draftOf(copied.lineageId)).assets).toEqual([]);
+  });
+
   it('copies nothing when there is no draft', async () => {
     const { id } = await storeVersion(createEmptyProtocol({ name: 'Study' }));
     expect(await copyDraft({ lineageId: id, name: 'A copy' })).toEqual({

@@ -3,6 +3,7 @@ import {
   displayNameOf,
   groupByLineage,
   lineageIdOf,
+  lineagesWhere,
 } from '~/lib/protocol/lineage';
 import { hasFile } from '~/lib/storage/storedFile';
 import { releaseFiles } from '~/lib/storage/unreferencedFiles';
@@ -18,12 +19,7 @@ export async function deleteLineages(
   lineageIds: string[],
 ): Promise<string[]> {
   const versions = await tx.protocol.findMany({
-    where: {
-      OR: [
-        { lineageId: { in: lineageIds } },
-        { lineageId: null, id: { in: lineageIds } },
-      ],
-    },
+    where: lineagesWhere(lineageIds),
     select: {
       id: true,
       lineageId: true,

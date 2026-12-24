@@ -24,6 +24,13 @@ const messages = defineMessages({
     description:
       'Problem that prevents the publication of a protocol. name is the name of an image, a video, a sound, a map layer or a data file in the protocol.',
   },
+  dataChangesUnknown: {
+    id: 'fresco.publisher.dataChangesUnknown',
+    defaultMessage:
+      'Fresco could not read the version that new interviews use now. New interviews might not collect some of the data that this version collects.',
+    description:
+      'Warning that is shown before a protocol is published, in place of the list of the data that new interviews will no longer collect. The comparison between the draft and the version that is used now was not possible.',
+  },
   typeRemoved: {
     id: 'fresco.publisher.typeRemoved',
     defaultMessage:
@@ -133,9 +140,9 @@ export function createPublisher({
           nextVersion: review.nextVersion,
           issues: [...invalid, ...missing],
           changes: [],
-          dataChanges: review.dataChanges.map((change) =>
+          dataChanges: review.dataChanges?.map((change) =>
             describeDataChange(change, intl()),
-          ),
+          ) ?? [intl().formatMessage(messages.dataChangesUnknown)],
           basedOnOlderThanLive:
             review.basedOnOlderThanLive && based !== null && live !== null
               ? { based: based.versionNumber, live: live.versionNumber }

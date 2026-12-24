@@ -37,6 +37,13 @@ const take = async (person: Person, takeOver = false) => {
   return outcome;
 };
 
+/** Asks for the lease, and gives the request as the editor sees it. */
+const ask = async (person: Person) => {
+  const { request } = await requestLease(LINEAGE, person);
+  if (!request) throw new Error('There is no request');
+  return request;
+};
+
 const check = (editor: Editor) =>
   withLineageLock(LINEAGE, (tx) => checkLease(tx, LINEAGE, editor));
 
@@ -52,6 +59,14 @@ beforeEach(async () => {
 });
 
 describe('acquireLease', () => {
+  it('gives no lease of a draft that was discarded', async () => {
+    await prisma.$executeRaw`UPDATE "ProtocolDraft" SET sections = NULL`;
+    expect(await acquireLease(LINEAGE, ada, { takeOver: false })).toEqual({
+      status: 'noDraft',
+    });
+    expect(await prisma.protocolEditLease.count()).toBe(0);
+  });
+
   it('has one winner in each of 20 races for an expired lease', async () => {
     let { fence } = (await take(ada)).editor;
     for (let race = 0; race < 20; race += 1) {
@@ -294,7 +309,9 @@ describe('a request for the lease', () => {
       requestedAt: expect.any(Date),
     });
 
-    expect(await answerLeaseRequest(LINEAGE, editor, 'keep')).toMatchObject({
+    expect(
+      await answerLeaseRequest(LINEAGE, editor, await ask(ben), 'keep'),
+    ).toMatchObject({
       status: 'answered',
       lease: { holder: { isYou: true }, request: { state: 'kept' } },
     });
@@ -305,14 +322,14 @@ describe('a request for the lease', () => {
   it('gives the lease to the tab that asked, with a new undo history', async () => {
     const { editor } = await take(ada);
     await setSequence(3n);
-    await requestLease(LINEAGE, ben);
+    const request = await ask(ben);
 
-    expect(await answerLeaseRequest(LINEAGE, editor, 'handOver')).toMatchObject(
-      {
-        status: 'answered',
-        lease: { holder: { username: 'ben', isYou: false }, request: null },
-      },
-    );
+    expect(
+      await answerLeaseRequest(LINEAGE, editor, request, 'handOver'),
+    ).toMatchObject({
+      status: 'answered',
+      lease: { holder: { username: 'ben', isYou: false }, request: null },
+    });
     expect(await check(editor)).toBe(false);
     expect(await readUndoFrom(LINEAGE, { ...ben, tabId: 'ben-2' })).toBeNull();
     expect(await take(ben)).toEqual({
@@ -325,14 +342,14 @@ describe('a request for the lease', () => {
   it('gives the lease to another tab of the same person with the undo history', async () => {
     const { editor } = await take(ada);
     await setSequence(3n);
-    await requestLease(LINEAGE, adaElsewhere);
+    const request = await ask(adaElsewhere);
 
-    expect(await answerLeaseRequest(LINEAGE, editor, 'handOver')).toMatchObject(
-      {
-        status: 'answered',
-        lease: { holder: { isYou: true, sameTab: false }, request: null },
-      },
-    );
+    expect(
+      await answerLeaseRequest(LINEAGE, editor, request, 'handOver'),
+    ).toMatchObject({
+      status: 'answered',
+      lease: { holder: { isYou: true, sameTab: false }, request: null },
+    });
     expect(await check(editor)).toBe(false);
     expect(await take(adaElsewhere)).toEqual({
       status: 'acquired',
@@ -378,16 +395,46 @@ describe('a request for the lease', () => {
     expect((await readLease(LINEAGE, ada)).request).toBeNull();
   });
 
+  it.each(['handOver', 'keep'] as const)(
+    'is not answered in place of another that the editor saw: %s',
+    async (answer) => {
+      const { editor } = await take(ada);
+      const seen = await ask(ben);
+      const latest = await ask(adaElsewhere);
+
+      expect(
+        await answerLeaseRequest(LINEAGE, editor, seen, answer),
+      ).toMatchObject({
+        status: 'noRequest',
+        lease: { holder: { sameTab: true }, request: latest },
+      });
+      expect(await check(editor)).toBe(true);
+
+      await wait(5);
+      await ask(adaElsewhere);
+      expect(
+        await answerLeaseRequest(LINEAGE, editor, latest, answer),
+      ).toMatchObject({
+        status: 'noRequest',
+        lease: { request: { state: 'waiting' } },
+      });
+    },
+  );
+
   it('cannot be answered without a request, or without the lease', async () => {
     const { editor } = await take(ada);
-    expect(await answerLeaseRequest(LINEAGE, editor, 'handOver')).toMatchObject(
-      { status: 'noRequest', lease: { holder: { isYou: true } } },
-    );
+    const request = { userId: 'ben', requestedAt: new Date() };
+    expect(
+      await answerLeaseRequest(LINEAGE, editor, request, 'handOver'),
+    ).toMatchObject({
+      status: 'noRequest',
+      lease: { holder: { isYou: true } },
+    });
 
-    await requestLease(LINEAGE, ben);
+    const waiting = await ask(ben);
     await expireLease(LINEAGE);
-    expect(await answerLeaseRequest(LINEAGE, editor, 'handOver')).toMatchObject(
-      { status: 'leaseLost', lease: { holder: null } },
-    );
+    expect(
+      await answerLeaseRequest(LINEAGE, editor, waiting, 'handOver'),
+    ).toMatchObject({ status: 'leaseLost', lease: { holder: null } });
   });
 });

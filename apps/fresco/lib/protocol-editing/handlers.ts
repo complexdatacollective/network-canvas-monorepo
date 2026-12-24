@@ -529,9 +529,14 @@ const frescoHandlers = FrescoEditingGroup.toLayer({
   RequestLease: ({ protocolId }) =>
     leaseCall(protocolId, (person) => requestLease(protocolId, person)),
 
-  AnswerLeaseRequest: ({ protocolId, answer }) =>
+  AnswerLeaseRequest: ({ protocolId, request, answer }) =>
     leaseCall(protocolId, async (editor) => {
-      const { lease } = await answerLeaseRequest(protocolId, editor, answer);
+      const { lease } = await answerLeaseRequest(
+        protocolId,
+        editor,
+        request,
+        answer,
+      );
       return lease;
     }),
 

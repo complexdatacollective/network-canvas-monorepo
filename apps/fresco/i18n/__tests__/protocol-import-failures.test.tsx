@@ -291,13 +291,13 @@ describe('truthful protocol import failure messages', () => {
 });
 
 describe('importing a protocol with files', () => {
-  const image = (id: string) => ({
+  const image = (id: string, source = `${id}.png`) => ({
     id,
     type: 'image',
     name: id,
-    source: `${id}.png`,
+    source,
   });
-  const fileWithImages = () =>
+  const fileWithImages = (storedSource?: string) =>
     archiveFile(
       JSON.stringify(
         withInterfaceText({
@@ -314,7 +314,7 @@ describe('importing a protocol with files', () => {
           localization: { defaultLocale: 'en', locales: ['en'] },
           assetManifest: {
             fresh: image('fresh'),
-            stored: image('stored'),
+            stored: image('stored', storedSource),
             token: { id: 'token', type: 'apikey', name: 'Key', value: 'value' },
           },
         }),
@@ -324,8 +324,8 @@ describe('importing a protocol with files', () => {
     );
   const sha256 = (contents: string) =>
     createHash('sha256').update(contents).digest('hex');
-  const start = async () => {
-    render(view('en', await fileWithImages()));
+  const start = async (storedSource?: string) => {
+    render(view('en', await fileWithImages(storedSource)));
     fireEvent.click(screen.getByRole('button', { name: 'Start import' }));
   };
   const uploadedNames: string[][] = [];
@@ -380,10 +380,36 @@ describe('importing a protocol with files', () => {
       ],
       target: {
         kind: 'separate',
+        requestId: expect.any(String),
         originalFileKey: 'key of fixture.netcanvas',
       },
     });
     expect(cleanupUploadedFiles).not.toHaveBeenCalled();
+  });
+
+  it('gives each resource its own upload when two have the same file name', async () => {
+    inspectImport.mockResolvedValue({
+      status: 'new',
+      filesToUpload: ['fresh', 'stored'],
+    });
+    let uploads = 0;
+    uploadAssets.mockImplementation((files: File[]) =>
+      Promise.resolve(
+        files.map(({ name }) => ({ name, key: `${(uploads += 1)}`, size: 5 })),
+      ),
+    );
+    await start('fresh.png');
+    expect(
+      await screen.findByText('Protocol imported successfully'),
+    ).toBeVisible();
+    expect(importProtocol).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        files: [
+          { source: 'uploaded', assetId: 'fresh', key: '2', size: 5 },
+          { source: 'uploaded', assetId: 'stored', key: '3', size: 5 },
+        ],
+      }),
+    );
   });
 
   it('says nothing about the contents where the browser cannot hash', async () => {

@@ -446,9 +446,12 @@ describe('the lease', () => {
       request: { isYou: true, state: 'waiting' },
     });
 
+    const { request } = asked.lease;
+    if (request === null) throw new Error('There is no request');
+
     cookie.set('value', LOGIN_SESSION);
     const given = await answer((client) =>
-      client('AnswerLeaseRequest', { protocolId, answer: 'handOver' }),
+      client('AnswerLeaseRequest', { protocolId, request, answer: 'handOver' }),
     );
     expect(given).toMatchObject({
       fence: null,

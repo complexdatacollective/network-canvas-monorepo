@@ -271,7 +271,7 @@ function connectDraft({
         acquire: lease.acquire,
         release: lease.release,
         request: () => done(lease.request),
-        answer: (give) => done(() => lease.answer(give)),
+        answer: (request, give) => done(() => lease.answer(request, give)),
         startNow,
         reportActivity: lease.reportActivity,
         reportOpenStage: lease.reportOpenStage,

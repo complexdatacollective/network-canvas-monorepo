@@ -25,6 +25,7 @@ import {
 import { acquireLease } from '~/lib/protocol-draft/lease';
 import { createProtocol, openDraft } from '~/lib/protocol-draft/openDraft';
 import { reviewDraft } from '~/lib/protocol-draft/publish';
+import { findVersionsWithHash } from '~/lib/protocol-import/findSimilar';
 import { lockProtocolHash } from '~/lib/protocol/lineageLock';
 import { AssetStorageError } from '~/lib/storage/errors';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
@@ -75,6 +76,14 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
       }),
     ),
 }));
+vi.mock('~/lib/protocol-import/findSimilar', async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import('~/lib/protocol-import/findSimilar')>();
+  return {
+    ...original,
+    findVersionsWithHash: vi.fn(original.findVersionsWithHash),
+  };
+});
 vi.mock('~/lib/storage/unreferencedFiles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/lib/storage/unreferencedFiles')>()),
   sweepAfterResponse: vi.fn(),
@@ -172,6 +181,11 @@ const uploadPhoto = async (contents: string): Promise<ImportFile> => ({
   key: await upload(contents),
   size: contents.length,
 });
+let imports = 0;
+const newTarget = () => ({
+  kind: 'separate' as const,
+  requestId: `import-${(imports += 1)}`,
+});
 const separate = async (
   imported: Request['protocol'],
   importFiles: ImportFile[] = [],
@@ -179,7 +193,7 @@ const separate = async (
   importProtocol({
     protocol: imported,
     files: importFiles,
-    target: { kind: 'separate', originalFileKey: await upload() },
+    target: { ...newTarget(), originalFileKey: await upload() },
   });
 const lineageOf = (outcome: Awaited<ReturnType<typeof importProtocol>>) => {
   if (!('lineageId' in outcome)) throw new Error(outcome.status);
@@ -359,6 +373,20 @@ describe('importing a separate protocol', () => {
     expect(await second).toMatchObject({ status: 'imported' });
   });
 
+  it('gives up when other imports of the same content always finish first', async () => {
+    let calls = 0;
+    vi.mocked(findVersionsWithHash).mockImplementation(async () => [
+      `other-${(calls += 1)}`,
+    ]);
+    try {
+      await expect(separate(protocol)).rejects.toThrow('finishing first');
+      expect(calls).toBe(6);
+      expect(await prisma.protocol.count()).toBe(0);
+    } finally {
+      vi.mocked(findVersionsWithHash).mockReset();
+    }
+  });
+
   it('stores a protocol whose hash is stored with another description', async () => {
     const first = await separate(protocol);
     expect(
@@ -410,7 +438,11 @@ describe('what a browser sends to import a protocol', () => {
   const input = {
     protocol: withPhoto,
     files: [photo],
-    target: { kind: 'separate', originalFileKey: 'original' },
+    target: {
+      kind: 'separate',
+      requestId: 'request',
+      originalFileKey: 'original',
+    },
   };
   const expectNothingStored = async () => {
     expect(await prisma.protocol.count()).toBe(0);
@@ -486,7 +518,7 @@ describe('what a browser sends to import a protocol', () => {
   it.each([
     [
       'the original file',
-      { target: { kind: 'separate', originalFileKey: 'not-issued' } },
+      { target: { ...input.target, originalFileKey: 'not-issued' } },
     ],
     ['a resource', { files: [{ ...photo, key: 'not-issued' }] }],
   ])(
@@ -542,6 +574,64 @@ describe('what a browser sends to import a protocol', () => {
       await prisma.protocol.findFirstOrThrow({ include: { assets: true } }),
     ).toMatchObject({ assets: [{ key: 'before' }] });
   });
+});
+
+describe('a file that is not the sender’s to use', () => {
+  it('is not read because an API key has its name as its id', async () => {
+    files.set('private', 'secret report');
+    await separate(
+      protocolWith({
+        assetManifest: { private: { ...TOKEN, id: 'private', value: 'any' } },
+      }),
+    );
+    const planted = await prisma.asset.findMany();
+    expect(planted).toMatchObject([{ key: 'private', type: 'apikey' }]);
+
+    expect(
+      await separate(withPhoto, [
+        { source: 'uploaded', assetId: 'photo', key: 'private', size: 1 },
+      ]),
+    ).toEqual({ status: 'filesGone' });
+    expect(readKeys).not.toHaveBeenCalled();
+    expect(await prisma.asset.findMany()).toEqual(planted);
+  });
+
+  it.each(['a resource', 'the original file'])(
+    'is not taken as %s from the dialog of somebody else',
+    async (use) => {
+      const photo = await uploadPhoto('smile');
+      if (photo.source !== 'uploaded') throw new Error('Not uploaded');
+      const { lineageId } = await createProtocol({ document: protocol });
+      await prisma.user.create({ data: { id: 'ben', username: 'ben' } });
+      await prisma.stagedResource.create({
+        data: {
+          id: 'staged',
+          lineageId,
+          userId: 'ben',
+          tabId: 'tab',
+          editId: 'edit',
+          requestId: 'request',
+          type: 'image',
+          name: 'Photo',
+          key: photo.key,
+        },
+      });
+
+      const outcome =
+        use === 'a resource'
+          ? await separate(withPhoto, [photo])
+          : await importProtocol({
+              protocol,
+              files: [],
+              target: { ...newTarget(), originalFileKey: photo.key },
+            });
+      expect(outcome).toEqual({ status: 'filesGone' });
+      expect(readKeys).not.toHaveBeenCalled();
+      expect(
+        await prisma.unreferencedFile.count({ where: { key: photo.key } }),
+      ).toBe(1);
+    },
+  );
 });
 
 describe('a stored resource', () => {
@@ -860,7 +950,7 @@ describe('a protocol that is valid only as a draft', () => {
         assetManifest: { photo: PHOTO, token: { ...TOKEN, value: 'secret' } },
       }),
       files: [missingPhoto],
-      target: { kind: 'separate' },
+      target: newTarget(),
     });
 
     expect(outcome).toEqual({
@@ -871,6 +961,7 @@ describe('a protocol that is valid only as a draft', () => {
         files: [{ assetId: 'photo', name: 'Family photo', type: 'image' }],
         issues: [],
       },
+      repeated: false,
     });
     expect(await prisma.protocol.count()).toBe(0);
     const draft = await readDraft(lineageOf(outcome));
@@ -893,12 +984,96 @@ describe('a protocol that is valid only as a draft', () => {
     ]);
   });
 
+  describe('when the same request arrives again', () => {
+    const unfinished = protocolWith({
+      stages: [photoStage, finish],
+      assetManifest: {
+        photo: PHOTO,
+        second: { ...PHOTO, id: 'second', name: 'Another photo' },
+      },
+    });
+    const requestWithUpload = async () => {
+      const photo = await uploadPhoto('smile');
+      return {
+        protocol: unfinished,
+        files: [photo, { source: 'missing' as const, assetId: 'second' }],
+        target: newTarget(),
+      };
+    };
+    const expectOneDraft = async () => {
+      expect(await prisma.protocolDraft.count()).toBe(1);
+      expect(addEvent).toHaveBeenCalledOnce();
+    };
+
+    it('gives the draft that it created', async () => {
+      const request = await requestWithUpload();
+      const first = await importProtocol(request);
+      expect(first).toMatchObject({ status: 'draftCreated', repeated: false });
+      expect(await importProtocol(request)).toEqual({
+        ...first,
+        repeated: true,
+      });
+      await expectOneDraft();
+      expect(await prisma.asset.count()).toBe(1);
+    });
+
+    it('creates one draft when it arrives three times at once', async () => {
+      const request = await requestWithUpload();
+      const outcomes = await Promise.all(
+        Array.from({ length: 3 }, () => importProtocol(request)),
+      );
+      expect(new Set(outcomes.map(lineageOf)).size).toBe(1);
+      await expectOneDraft();
+    });
+
+    it('gives the protocol when the draft was published and discarded since', async () => {
+      const request = await requestWithUpload();
+      const lineageId = lineageOf(await importProtocol(request));
+      await prisma.protocol.create({
+        data: {
+          id: lineageId,
+          lineageId,
+          versionNumber: 1,
+          hash: 'published',
+          name: 'Friends',
+          schemaVersion: 9,
+          lastModified: new Date(),
+          stages: [],
+          codebook: {},
+        },
+      });
+      await prisma.$executeRaw`UPDATE "ProtocolDraft" SET sections = NULL`;
+
+      expect(await importProtocol(request)).toMatchObject({
+        lineageId,
+        repeated: true,
+      });
+      expect(await readDraft(lineageId)).toBeNull();
+    });
+
+    it('is another import when somebody else sends it', async () => {
+      const request = {
+        protocol: withPhoto,
+        files: [missingPhoto],
+        target: newTarget(),
+      };
+      const first = await importProtocol(request);
+      await prisma.user.create({ data: { id: 'ben', username: 'ben' } });
+      requireApiAuth.mockResolvedValue({
+        user: { userId: 'ben', username: 'ben' },
+      });
+      const second = await importProtocol(request);
+      expect(second).toMatchObject({ repeated: false });
+      expect(lineageOf(second)).not.toBe(lineageOf(first));
+    });
+  });
+
   it('does not take a stored file with the id of the missing one', async () => {
     await separate(withPhoto, [await uploadPhoto('smile')]);
     const outcome = await importProtocol({
       protocol: withPhoto,
       files: [missingPhoto],
-      target: { kind: 'separate' },
+      target: newTarget(),
     });
     if (outcome.status !== 'draftCreated') throw new Error(outcome.status);
     expect(outcome.missing.files).toHaveLength(1);
@@ -911,7 +1086,7 @@ describe('a protocol that is valid only as a draft', () => {
       await importProtocol({
         protocol,
         files: [],
-        target: { kind: 'separate' },
+        target: newTarget(),
       }),
     ).toEqual({ status: 'invalid' });
   });

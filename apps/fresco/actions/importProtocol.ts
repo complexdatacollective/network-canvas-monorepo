@@ -71,6 +71,7 @@ export async function importProtocol(
       { schemaVersion: request.protocol.schemaVersion },
     );
   } else if (outcome.status === 'draftCreated') {
+    if (outcome.repeated) return outcome;
     void recordCreation(username, outcome.name);
   } else if (outcome.status === 'draftReplaced') {
     if (outcome.savedCopy) {

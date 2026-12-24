@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { createId } from '@paralleldrive/cuid2';
 import { z } from 'zod/mini';
 
@@ -6,6 +8,7 @@ import { prisma, type TransactionClient } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import {
   type NotWritten,
+  readDraft,
   store,
   writeOnce,
 } from '~/lib/protocol-draft/draftStore';
@@ -36,9 +39,11 @@ import {
 } from '~/lib/protocol-import/resolveResources';
 import { ensureAssetHashes } from '~/lib/protocol/assetHash';
 import { insertVersion } from '~/lib/protocol/insertVersion';
+import { lineageWhere } from '~/lib/protocol/lineage';
 import { lockProtocolHash, withLineageLock } from '~/lib/protocol/lineageLock';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
+import { HAS_FILE } from '~/lib/storage/storedFile';
 import { claimUploads } from '~/lib/storage/unreferencedFiles';
 import {
   type ImportFile,
@@ -65,6 +70,8 @@ export type ImportOutcome =
       lineageId: string;
       name: string;
       missing: Missing;
+      /** The same request created it earlier. */
+      repeated: boolean;
     }
   | ({ status: 'draftReplaced' | 'repeated' } & DraftReplaced)
   | ({ status: 'alreadyHere' } & StoredVersion)
@@ -87,18 +94,31 @@ type Importer = Readonly<{
   savedCopyName: (name: string) => string;
 }>;
 
+type SeparateTarget = Extract<
+  ImportProtocolRequest['target'],
+  { kind: 'separate' }
+>;
+
 type FileUrl = (key: string) => string;
 
 /**
- * Whether each upload is a different file that this server issued a key for.
- * Without this check, a browser could have any object in the storage read. An
- * upload that is in use already belongs to an import that is repeated.
+ * Whether each upload is a different file that this server issued a key for, and
+ * that nobody has chosen in the resource browser. Without this check, a browser
+ * could have any object in the storage read. An upload that is in use already
+ * belongs to an import that is repeated.
  */
-async function areUploads(files: readonly ImportFile[]): Promise<boolean> {
+async function areUploads(
+  files: readonly ImportFile[],
+  originalFileKey: string | undefined,
+): Promise<boolean> {
   const keys = files.flatMap((file) =>
     file.source === 'uploaded' ? [file.key] : [],
   );
-  if (keys.length === 0) return true;
+  const staged = await prisma.stagedResource.count({
+    where: { key: { in: [...keys, originalFileKey ?? ''] } },
+  });
+  if (staged > 0) return false;
+
   const where = { key: { in: keys } };
   const select = { key: true };
   const [unused, used] = await Promise.all([
@@ -106,7 +126,7 @@ async function areUploads(files: readonly ImportFile[]): Promise<boolean> {
       where: { ...where, claimedAt: null },
       select,
     }),
-    prisma.asset.findMany({ where, select }),
+    prisma.asset.findMany({ where: { ...where, ...HAS_FILE }, select }),
   ]);
   return (
     new Set([...unused, ...used].map(({ key }) => key)).size === keys.length
@@ -178,24 +198,47 @@ type Imported = Readonly<{
   missing: Missing;
 }>;
 
+/** The id of a new draft, which is the same when the request is repeated. */
+const draftIdFor = (userId: string, requestId: string) =>
+  createHash('sha256')
+    .update(JSON.stringify([userId, requestId]))
+    .digest('hex')
+    .slice(0, 32);
+
 /** `null` when another import of the same content finished first. */
 async function importSeparate(
   { resources, missing }: Imported,
+  { requestId }: SeparateTarget,
   originalFile: { key: string; url: string } | undefined,
   { userId }: Importer,
 ): Promise<ImportOutcome | null> {
   const { document, contents, connect, create } = resources;
-  const lineageId = createId();
   const name = document.name;
 
   if (
     document.schemaVersion !== LEGACY_SCHEMA_VERSION &&
     (missing.files.length > 0 || missing.issues.length > 0)
   ) {
+    const lineageId = draftIdFor(userId, requestId);
+    const created = {
+      status: 'draftCreated',
+      lineageId,
+      name,
+      missing,
+    } as const;
     return withLineageLock(lineageId, async (tx) => {
+      const existing =
+        (await readDraft(lineageId, tx)) ??
+        (await tx.protocol.findFirst({
+          where: lineageWhere(lineageId),
+          select: { id: true },
+        }));
+      if (existing) return { ...created, repeated: true };
       if (!(await takeResources(tx, resources))) return { status: 'filesGone' };
-      await createDraft(tx, lineageId, document, null);
-      return { status: 'draftCreated', lineageId, name, missing };
+      await createDraft(tx, lineageId, document, null, {
+        assets: [...connect, ...create].map(({ key }) => key),
+      });
+      return { ...created, repeated: false };
     });
   }
   if (!originalFile) return { status: 'invalid' };
@@ -208,6 +251,7 @@ async function importSeparate(
   );
   if (same) return { status: 'alreadyHere', ...same };
 
+  const lineageId = createId();
   return prisma.$transaction<ImportOutcome | null>(
     async (tx) => {
       await lockProtocolHash(tx, hash);
@@ -301,6 +345,7 @@ async function importNextVersion(
     : outcome;
 }
 
+/** An attempt can fail because another import finishes at the same time. */
 const MAX_ATTEMPTS = 3;
 
 /** Two imports can store a resource with the same id at the same time. */
@@ -326,15 +371,19 @@ export async function importProtocol(
   const read = await readImportedDocument(protocol, files);
   if (!read) return { status: 'invalid' };
 
-  if (!(await areUploads(files))) return { status: 'filesGone' };
+  const originalFileKey =
+    target.kind === 'separate' ? target.originalFileKey : undefined;
+  if (!(await areUploads(files, originalFileKey))) {
+    return { status: 'filesGone' };
+  }
   const fileUrl = await createFileUrlBuilder();
   const contents = await readFiles(files, fileUrl);
   const originalFile =
-    target.kind === 'separate' && target.originalFileKey !== undefined
-      ? { key: target.originalFileKey, url: fileUrl(target.originalFileKey) }
-      : undefined;
+    originalFileKey === undefined
+      ? undefined
+      : { key: originalFileKey, url: fileUrl(originalFileKey) };
 
-  for (let attempt = 1; ; attempt += 1) {
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const resources = await resolveResources(read.document, contents);
     if (
       resources.missing.length > 0 &&
@@ -349,11 +398,12 @@ export async function importProtocol(
     try {
       const outcome =
         target.kind === 'separate'
-          ? await importSeparate(imported, originalFile, importer)
+          ? await importSeparate(imported, target, originalFile, importer)
           : await importNextVersion(imported, target, importer);
       if (outcome) return outcome;
     } catch (error) {
       if (attempt === MAX_ATTEMPTS || !isResourceIdTaken(error)) throw error;
     }
   }
+  throw new Error('Other imports of the same protocol kept finishing first');
 }

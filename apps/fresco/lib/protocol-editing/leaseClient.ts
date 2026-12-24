@@ -8,7 +8,7 @@ import {
 import { createValue } from './createValue';
 import type { LeaseAnswer } from './frescoRpcGroup';
 import type { RemoteConnection } from './remoteConnection';
-import type { LeaseView } from './viewModels';
+import type { LeaseRequest, LeaseView } from './viewModels';
 
 const stageIdOf = (openSectionId: string | null) => {
   if (openSectionId === null) return null;
@@ -142,11 +142,15 @@ export function createLeaseClient({
     },
     request: () =>
       call(() => run((client) => client('RequestLease', { protocolId }))),
-    answer: (give: boolean) =>
+    answer: ({ person, requestedAt }: LeaseRequest, give: boolean) =>
       call(() =>
         run((client) =>
           client('AnswerLeaseRequest', {
             protocolId,
+            request: {
+              userId: person.userId,
+              requestedAt: new Date(requestedAt),
+            },
             answer: give ? 'handOver' : 'keep',
           }),
         ),

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '~/lib/db';
 import { type Prisma } from '~/lib/db/generated/client';
@@ -113,6 +113,24 @@ describe('getProtocolSummary', () => {
       notExported: 2,
     });
     expect(summary?.lastInterviewAt).toBe(day(6).toISOString());
+  });
+
+  it('has the numbers of its own versions only, and reads no stage or interview', async () => {
+    await createVersion('a', { stages: [{ id: '1' }] });
+    await createVersion('other', { stages: [{ id: '1' }, { id: '2' }] });
+    await createInterview('other', { startTime: day(9) });
+    const read = vi.spyOn(prisma.protocol, 'findMany');
+
+    expect(await getProtocolSummary('a')).toMatchObject({
+      live: { stageCount: 1 },
+      interviews: { total: 0, completed: 0, inProgress: 0, notExported: 0 },
+      lastInterviewAt: null,
+    });
+    const select = read.mock.calls[0]?.[0]?.select;
+    expect(select).toMatchObject({ id: true });
+    expect(select).not.toHaveProperty('stages');
+    expect(select).not.toHaveProperty('interviews');
+    read.mockRestore();
   });
 
   it('says who edited the draft last and who is editing it', async () => {

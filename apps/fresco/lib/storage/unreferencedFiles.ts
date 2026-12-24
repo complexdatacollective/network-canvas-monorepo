@@ -74,12 +74,17 @@ export async function releaseFiles(
 
 /**
  * Lets the next sweep delete these uploads, which a browser no longer needs. A
- * key without a row is ignored, because it can be any object in the storage.
+ * key without a row is ignored, because it can be any object in the storage. So
+ * is a file that somebody has chosen in a dialog which is still open.
  */
 export async function expireUploads(keys: string[]): Promise<void> {
   await prisma.$executeRaw`
     UPDATE "UnreferencedFile" SET "deleteAfter" = ${DATABASE_NOW}
-    WHERE key = ANY(${uniqueKeys(keys)}::text[])`;
+    WHERE key = ANY(${uniqueKeys(keys)}::text[])
+      AND NOT EXISTS (
+        SELECT 1 FROM "StagedResource" s
+        WHERE s.key = "UnreferencedFile".key
+      )`;
 }
 
 async function deleteFromCurrentStorage(keys: string[]) {

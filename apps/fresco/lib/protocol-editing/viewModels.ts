@@ -49,11 +49,14 @@ export type ProtocolSummary = ProtocolListItem &
   Readonly<{ versions: readonly VersionSummary[] }>;
 
 /** Who may edit the draft, as this tab shows it. */
+/** Another person, or another tab, that asks to edit the draft. */
+export type LeaseRequest = Readonly<{ person: Person; requestedAt: string }>;
+
 export type LeaseView =
   | Readonly<{ status: 'connecting' }>
   | Readonly<{
       status: 'editing';
-      request: Readonly<{ person: Person; requestedAt: string }> | null;
+      request: LeaseRequest | null;
     }>
   | Readonly<{
       status: 'following';

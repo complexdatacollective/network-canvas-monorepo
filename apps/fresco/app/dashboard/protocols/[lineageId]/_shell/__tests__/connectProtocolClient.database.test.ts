@@ -400,7 +400,17 @@ describe('two people', () => {
         request: { person: { username: 'ben' } },
       }),
     );
-    await ada.client.lease.answer(true);
+    const asked = ada.client.lease.getSnapshot();
+    if (asked.status !== 'editing' || asked.request === null) {
+      throw new Error('Nobody asks');
+    }
+    const { request } = asked;
+    await ada.client.lease.answer(
+      { ...request, requestedAt: new Date(0).toISOString() },
+      true,
+    );
+    expect(ada.client.lease.getSnapshot().status).toBe('editing');
+    await ada.client.lease.answer(request, true);
     expect(ada.client.lease.getSnapshot().status).toBe('following');
 
     wake();

@@ -595,6 +595,20 @@ describe('the review of a draft', () => {
     });
   });
 
+  it('does not say that no data changes when the live version cannot be read', async () => {
+    const lineageId = await storeOldRow({ node: person });
+    await openDraft(lineageId);
+    await prisma.protocol.update({
+      where: { id: lineageId },
+      data: { codebook: 'damaged' },
+    });
+
+    expect(await reviewDraft(lineageId)).toMatchObject({
+      live: { versionId: lineageId, versionNumber: 1 },
+      dataChanges: null,
+    });
+  });
+
   it('has no version to describe for a new protocol', async () => {
     const { lineageId } = await newProtocol();
 

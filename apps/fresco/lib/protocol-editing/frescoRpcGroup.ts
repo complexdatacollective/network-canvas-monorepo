@@ -95,6 +95,11 @@ export class FrescoEditingGroup extends RpcGroup.make(
   Rpc.make('AnswerLeaseRequest', {
     payload: {
       protocolId: ProtocolIdSchema,
+      /** The request that the person saw. A later one is not answered. */
+      request: Schema.Struct({
+        userId: Schema.String,
+        requestedAt: Schema.DateFromString,
+      }),
       answer: Schema.Literals(['handOver', 'keep']),
     },
     success: LeaseAnswerSchema,

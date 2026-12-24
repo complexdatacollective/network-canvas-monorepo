@@ -403,9 +403,8 @@ export const useProtocolImport = () => {
         if (sha256 !== null && !filesToUpload.includes(assetId)) {
           return { source: 'stored', assetId, sha256 };
         }
-        const uploadedAsset = uploadedAssetFiles.find(
-          (uploadedFile) => uploadedFile.name === each.file.name,
-        );
+        // By position, because two resources can have files with the same name.
+        const uploadedAsset = uploadedAssetFiles[newFiles.indexOf(each)];
         if (!uploadedAsset) {
           throw new Error(createMessageError(messages.copyAssetUploadFailed));
         }
@@ -420,6 +419,7 @@ export const useProtocolImport = () => {
         files,
         target: {
           kind: 'separate',
+          requestId: toastId,
           originalFileKey: uploadedOriginalFile.key,
         },
       });

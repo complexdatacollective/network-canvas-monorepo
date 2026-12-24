@@ -15,6 +15,16 @@ export const lineageWhere = (lineageId: string): Prisma.ProtocolWhereInput => ({
   OR: [{ id: lineageId }, { lineageId }],
 });
 
+/** The versions of several lineages. The id of a later version finds nothing. */
+export const lineagesWhere = (
+  lineageIds: string[],
+): Prisma.ProtocolWhereInput => ({
+  OR: [
+    { lineageId: { in: lineageIds } },
+    { lineageId: null, id: { in: lineageIds } },
+  ],
+});
+
 /**
  * The name that screens show. `name` is the name of the imported file in a row
  * that was stored before versions existed, and the exports keep it.

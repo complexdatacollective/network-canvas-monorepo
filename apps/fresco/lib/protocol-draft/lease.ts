@@ -180,7 +180,8 @@ export function acquireLease(
          "lastActivityAt", "undoFrom")
       SELECT d."lineageId", ${userId}, ${username}, ${tabId}, ${NEW_EXPIRY},
              ${DATABASE_NOW}, d.sequence
-      FROM "ProtocolDraft" d WHERE d."lineageId" = ${lineageId}
+      FROM "ProtocolDraft" d
+      WHERE d."lineageId" = ${lineageId} AND d.sections IS NOT NULL
       ON CONFLICT ("lineageId") DO UPDATE SET
         fence = CASE
           WHEN l."userId" = excluded."userId" AND l."tabId" = excluded."tabId"
@@ -296,13 +297,18 @@ export function requestLease(
   });
 }
 
+/** Which request is answered: the one that the editor saw. */
+type AnsweredRequest = Readonly<{ userId: string; requestedAt: Date }>;
+
 /**
  * Gives the lease to the tab that asked for it, or tells that person that the
- * editor keeps it. `noRequest` means that nobody is asking any more.
+ * editor keeps it. `noRequest` means that this request is not waiting any more,
+ * for example because another person has asked since.
  */
 export function answerLeaseRequest(
   lineageId: string,
   editor: Editor,
+  request: AnsweredRequest,
   answer: 'handOver' | 'keep',
 ): Promise<{
   status: 'answered' | 'noRequest' | 'leaseLost';
@@ -331,7 +337,9 @@ export function answerLeaseRequest(
         FROM "ProtocolDraft" d
         WHERE l."lineageId" = ${lineageId}
           AND d."lineageId" = l."lineageId"
-          AND l."requestedById" IS NOT NULL`) === 1;
+          AND l."requestedById" = ${request.userId}
+          AND l."requestedAt" = timezone(
+            'utc', ${request.requestedAt.toISOString()}::timestamptz)`) === 1;
     return {
       status: answered ? 'answered' : held ? 'noRequest' : 'leaseLost',
       lease: await readLease(lineageId, editor, tx),

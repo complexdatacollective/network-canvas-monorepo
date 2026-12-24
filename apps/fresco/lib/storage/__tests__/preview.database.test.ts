@@ -157,7 +157,11 @@ const paths: Record<string, { run: () => Promise<void>; deletes: string[] }> = {
         await importProtocol({
           protocol,
           files: [],
-          target: { kind: 'separate', originalFileKey: 'original' },
+          target: {
+            kind: 'separate',
+            requestId: 'request',
+            originalFileKey: 'original',
+          },
         }),
       ).toMatchObject({ status: 'imported' });
       for (const task of afterResponse) await task();

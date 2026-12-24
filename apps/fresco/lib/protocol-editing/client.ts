@@ -4,6 +4,7 @@ import type {
 } from '@codaco/protocol-builder/host/editorHost';
 
 import type {
+  LeaseRequest,
   LeaseView,
   Outcome,
   PublishReview,
@@ -23,7 +24,11 @@ export type ProtocolEditingClient = Readonly<{
       acquire: () => void;
       release: () => void;
       request: () => Promise<Outcome<null>>;
-      answer: (give: boolean) => Promise<Outcome<null>>;
+      /**
+       * Answers the request that the person saw. When somebody else has asked
+       * since, nothing happens, and the view has the new request.
+       */
+      answer: (request: LeaseRequest, give: boolean) => Promise<Outcome<null>>;
       startNow: () => Promise<Outcome<null>>;
       reportActivity: () => void;
       reportOpenStage: (stageId: string | null) => void;
