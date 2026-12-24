@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 
+import { isShown } from '@codaco/fresco-ui/navigation/RouteFocus';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 type SkipLinkProps = Readonly<{
@@ -25,7 +26,10 @@ export default function SkipLink({
         onClick={(event) => {
           // Following the address would add an entry to the browser's history.
           event.preventDefault();
-          document.getElementById(targetId)?.focus();
+          // The router keeps pages that were left in the document, hidden.
+          [...document.querySelectorAll<HTMLElement>(`[id="${targetId}"]`)]
+            .find(isShown)
+            ?.focus();
         }}
       >
         {children}

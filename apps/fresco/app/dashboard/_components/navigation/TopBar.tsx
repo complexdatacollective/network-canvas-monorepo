@@ -2,7 +2,7 @@
 
 import { LogOut } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -77,6 +77,7 @@ export default function TopBar() {
   const pathname = usePathname();
   const signOut = useSignOut();
   const { locale } = useFrescoLocale();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const settings = intl.formatMessage(settingsPlace.label);
   const signOutLabel = intl.formatMessage(signOutMessage);
@@ -85,10 +86,14 @@ export default function TopBar() {
   const labels = mainPlaces.map(({ label }) => intl.formatMessage(label));
 
   // First the items at the end lose their labels, then the places their icons.
+  // At last the menu replaces them all.
+  const menuStep = 3;
   const [ref, step] = useFittingStep<HTMLDivElement>(
-    2,
-    [...labels, settings, language, signOutLabel].join('\n'),
+    menuStep,
+    [...labels, settings, language, signOutLabel, menuOpen].join('\n'),
   );
+  // An open menu stays, although a change of its language can make the bar fit.
+  const asMenu = step === menuStep || menuOpen;
   const iconOnly = step > 0;
   const endItemClass = cx(itemClass, iconOnly ? 'w-9 justify-center' : 'px-3');
   const settingsCurrent = currentAt(settingsPlace, pathname);
@@ -117,87 +122,89 @@ export default function TopBar() {
           {intl.formatMessage(messages.brand)}
         </GuardedLink>
 
-        <div
-          ref={ref}
-          className="tablet-portrait:flex hidden min-w-0 flex-1 items-center gap-1"
-        >
-          {mainPlaces.map((place, index) => {
-            const current = currentAt(place, pathname);
-            const Icon = place.icon;
-            return (
-              <GuardedLink
-                key={place.href}
-                href={place.href}
-                aria-current={current}
-                className={cx(
-                  itemClass,
-                  'px-3.5',
-                  current ? currentClass : otherClass,
-                )}
-              >
-                {step < 2 && <Icon aria-hidden className="size-4.5" />}
-                {labels[index]}
-              </GuardedLink>
-            );
-          })}
-          <div className="ms-auto flex shrink-0 items-center gap-0.5 ps-2">
-            <EndItem tip={settings} iconOnly={iconOnly}>
-              <TooltipTrigger
-                render={
+        <div ref={ref} className="flex min-w-0 flex-1 items-center">
+          {!asMenu && (
+            <div className="tablet-portrait:flex hidden flex-1 items-center gap-1">
+              {mainPlaces.map((place, index) => {
+                const current = currentAt(place, pathname);
+                const Icon = place.icon;
+                return (
                   <GuardedLink
-                    href={settingsPlace.href}
-                    aria-label={iconOnly ? settings : undefined}
-                    aria-current={settingsCurrent}
+                    key={place.href}
+                    href={place.href}
+                    aria-current={current}
                     className={cx(
-                      endItemClass,
-                      settingsCurrent ? currentClass : otherClass,
+                      itemClass,
+                      'px-3.5',
+                      current ? currentClass : otherClass,
                     )}
-                  />
-                }
-              >
-                <SettingsIcon aria-hidden className="size-4.5" />
-                {!iconOnly && settings}
-              </TooltipTrigger>
-            </EndItem>
-            <EndItem
-              tip={intl.formatMessage(messages.language, { language })}
-              iconOnly={iconOnly}
-            >
-              <FrescoLocaleSwitcher
-                display={iconOnly ? 'icon' : 'label'}
-                renderTrigger={
+                  >
+                    {step < 2 && <Icon aria-hidden className="size-4.5" />}
+                    {labels[index]}
+                  </GuardedLink>
+                );
+              })}
+              <div className="ms-auto flex shrink-0 items-center gap-0.5 ps-2">
+                <EndItem tip={settings} iconOnly={iconOnly}>
                   <TooltipTrigger
-                    className={cx(
-                      endItemClass,
-                      otherClass,
-                      'data-popup-open:bg-primary-contrast data-popup-open:text-primary [&>svg]:size-4.5',
-                      !iconOnly && '[&>svg:last-child]:size-4',
-                    )}
+                    render={
+                      <GuardedLink
+                        href={settingsPlace.href}
+                        aria-label={iconOnly ? settings : undefined}
+                        aria-current={settingsCurrent}
+                        className={cx(
+                          endItemClass,
+                          settingsCurrent ? currentClass : otherClass,
+                        )}
+                      />
+                    }
+                  >
+                    <SettingsIcon aria-hidden className="size-4.5" />
+                    {!iconOnly && settings}
+                  </TooltipTrigger>
+                </EndItem>
+                <EndItem
+                  tip={intl.formatMessage(messages.language, { language })}
+                  iconOnly={iconOnly}
+                >
+                  <FrescoLocaleSwitcher
+                    display={iconOnly ? 'icon' : 'label'}
+                    renderTrigger={
+                      <TooltipTrigger
+                        className={cx(
+                          endItemClass,
+                          otherClass,
+                          'data-popup-open:bg-primary-contrast data-popup-open:text-primary [&>svg]:size-4.5',
+                          !iconOnly && '[&>svg:last-child]:size-4',
+                        )}
+                      />
+                    }
                   />
-                }
-              />
-            </EndItem>
-            <EndItem tip={signOutLabel} iconOnly={iconOnly}>
-              <TooltipTrigger
-                aria-label={iconOnly ? signOutLabel : undefined}
-                className={cx(endItemClass, otherClass)}
-                onClick={() => void signOut()}
-              >
-                <LogOut aria-hidden className="size-4.5" />
-                {!iconOnly && signOutLabel}
-              </TooltipTrigger>
-            </EndItem>
+                </EndItem>
+                <EndItem tip={signOutLabel} iconOnly={iconOnly}>
+                  <TooltipTrigger
+                    aria-label={iconOnly ? signOutLabel : undefined}
+                    className={cx(endItemClass, otherClass)}
+                    onClick={() => void signOut()}
+                  >
+                    <LogOut aria-hidden className="size-4.5" />
+                    {!iconOnly && signOutLabel}
+                  </TooltipTrigger>
+                </EndItem>
+              </div>
+            </div>
+          )}
+          <div className={cx('ms-auto', !asMenu && 'tablet-portrait:hidden')}>
+            <TopBarMenu
+              open={menuOpen}
+              onOpenChange={setMenuOpen}
+              triggerClassName={cx(
+                itemClass,
+                otherClass,
+                'aria-expanded:bg-primary-contrast aria-expanded:text-primary px-3',
+              )}
+            />
           </div>
-        </div>
-
-        <div className="tablet-portrait:hidden ms-auto">
-          <TopBarMenu
-            triggerClassName={cx(
-              itemClass,
-              otherClass,
-              'aria-expanded:bg-primary-contrast aria-expanded:text-primary px-3',
-            )}
-          />
         </div>
       </nav>
     </header>

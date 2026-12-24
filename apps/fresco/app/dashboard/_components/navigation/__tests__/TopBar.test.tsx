@@ -138,4 +138,18 @@ describe('TopBar', () => {
     expect(fireEvent.click(skip)).toBe(false);
     expect(screen.getByRole('main')).toHaveFocus();
   });
+
+  it('skips to the content of the page that is shown, not of one that was left', () => {
+    render(
+      <>
+        <main id="main-content" tabIndex={-1} hidden data-testid="left" />
+        <main id="main-content" tabIndex={-1} data-testid="shown" />
+      </>,
+    );
+    // jsdom has no `checkVisibility`.
+    screen.getByTestId('left').checkVisibility = () => false;
+    renderAt('/dashboard');
+    fireEvent.click(screen.getByRole('link', { name: 'Skip to the content' }));
+    expect(screen.getByTestId('shown')).toHaveFocus();
+  });
 });

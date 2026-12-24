@@ -110,6 +110,7 @@ const meta = {
           name: 'Laptop',
           styles: { width: '1280px', height: '900px' },
         },
+        wide: { name: 'Wide', styles: { width: '1440px', height: '900px' } },
       },
     },
   },
@@ -147,4 +148,9 @@ export const TwoColumns: Story = {
       ),
     ).toBe('100dvh');
   },
+};
+
+export const TwoColumnsOnAWideScreen: Story = {
+  globals: { viewport: { value: 'wide' } },
+  play: TwoColumns.play,
 };

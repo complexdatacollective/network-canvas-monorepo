@@ -2,7 +2,6 @@
 
 import { LogOut, Menu } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -39,12 +38,17 @@ const itemClass =
 /** What the top bar contains, behind one button, for a narrow screen. */
 export default function TopBarMenu({
   triggerClassName,
-}: Readonly<{ triggerClassName: string }>) {
+  open,
+  onOpenChange,
+}: Readonly<{
+  triggerClassName: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}>) {
   const intl = useAppIntl();
   const pathname = usePathname();
   const signOut = useSignOut();
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
+  const close = () => onOpenChange(false);
 
   const linkTo = (place: TopBarPlace) => {
     const current = currentAt(place, pathname);
@@ -65,7 +69,7 @@ export default function TopBarMenu({
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger className={triggerClassName}>
         <Menu aria-hidden className="size-5" />
         {intl.formatMessage(messages.menu)}

@@ -37,6 +37,10 @@ const meta = {
           name: 'Tablet',
           styles: { width: '1024px', height: '768px' },
         },
+        portrait: {
+          name: 'Tablet, portrait',
+          styles: { width: '768px', height: '1024px' },
+        },
         phone: { name: 'Phone', styles: { width: '390px', height: '844px' } },
       },
     },
@@ -115,6 +119,49 @@ export const Tablet: Story = {
 export const TabletInGerman: Story = {
   globals: { viewport: { value: 'tablet' }, appLocale: 'de' },
   play: ({ canvasElement }) => expectControlsToFit(canvasElement),
+};
+
+export const PortraitTablet: Story = {
+  globals: { viewport: { value: 'portrait' } },
+  play: ({ canvasElement }) => expectControlsToFit(canvasElement),
+};
+
+/** The names of the places are too long here, so the menu replaces them. */
+export const PortraitTabletInFrench: Story = {
+  globals: { viewport: { value: 'portrait' }, appLocale: 'fr' },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const bar = within(canvasElement).getByRole('navigation', {
+      name: 'Fresco',
+    });
+    const menu = await within(bar).findByRole('button', { name: 'Menu' });
+    await waitFor(() => expect(menu).toBeVisible());
+    await expect(within(bar).getAllByRole('link')).toHaveLength(1);
+    await expect(within(bar).getAllByRole('button')).toHaveLength(1);
+    await expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(
+      bar.getBoundingClientRect().right,
+    );
+    await expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth);
+
+    canvasElement.style.width = '1000px';
+    await expectControlsToFit(canvasElement);
+    await expect(menu).not.toBeVisible();
+
+    canvasElement.style.width = '';
+    await waitFor(() => expect(menu).toBeVisible());
+
+    // The bar fits when the menu closes, not while the menu is in use.
+    await userEvent.click(menu);
+    const content = await screen.findByRole('dialog', { name: 'Menu' });
+    await userEvent.click(within(content).getByRole('combobox'));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'English' }),
+    );
+    await within(content).findByRole('link', { name: 'Interviews' });
+    await expect(menu).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expectControlsToFit(canvasElement);
+  },
 };
 
 export const Phone: Story = {

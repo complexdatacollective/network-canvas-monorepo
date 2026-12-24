@@ -21,7 +21,7 @@ Design: `W/docs/superpowers/specs/2026-12-24-fresco-protocol-editing-design.md`.
 
 ## 2. Decisions
 
-1. **One dashboard layout, one nested protocol layout.** `D/layout.tsx` keeps the top bar and the scroller for every signed-in page, so the bar is not remounted on entering a protocol. A nested layout adds the protocol menu. No existing page has to move.
+1. **One dashboard layout, one nested protocol layout.** `D/layout.tsx` keeps the top bar and the scroller for every signed-in page, so the bar is not remounted on entering a protocol. A nested layout adds the protocol menu. No existing page has to move. Each page outside a protocol puts its content in `D/_components/DashboardMain.tsx`, and the nested layout renders its `aside` beside its own `main id="main-content"`.
 2. **The draft and the versions share one set of route files** through a `[source]` segment: `draft`, `v1`, `v2`. Read-only is a property of the source and of the lease, never a separate page.
 3. **The editor is a client island.** Server components check the session, resolve the source and pass a summary for the first paint. Protocol content, the lease and saved changes are read by the client through the protocol-builder adapter. Drafts and leases are never put in a `use cache` function.
 4. **Shared screens go into `@codaco/protocol-builder`** and take props and callbacks only (no Redux, wouter or Dexie). The earlier critic report reached the same judgement: a new public package costs a manual first publication. Fresco and Architect each keep a thin container.
@@ -334,7 +334,7 @@ Order rules come from `orderGuards` and are checked before a drop place is offer
 
 Values come from `MOCK/shell.tsx` and `MOCK/shell-top.tsx`.
 
-- **Top bar**: full width, `h-12`, rounded, purple. Dashboard, Protocols, Participants, Interviews; at the end Settings, language, Sign out. `aria-current="page"` on the exact page, `"true"` inside a section. Labels become icons in steps when they do not fit; below 768 px one "Menu" button opens the links. It replaces `NavigationBar.tsx` and `MobileNavDrawer.tsx`.
+- **Top bar**: full width, `h-12`, rounded, purple. Dashboard, Protocols, Participants, Interviews; at the end Settings, language, Sign out. `aria-current="page"` on the exact page, `"true"` inside a section. Labels become icons in steps when they do not fit; below 768 px, or when the last step does not fit, one "Menu" button opens the links. It replaces `NavigationBar.tsx` and `MobileNavDrawer.tsx`.
 - **Panel**: `fixed`, top 4.5rem, bottom 1rem, start 1rem, width 18rem (16rem below 1280 px), always expanded. Below 1024 px it is a drawer that a full-width button opens; the button shows the protocol name and the draft or version.
 - **Panel order**: art strip, name, `SourceSelector`, save state or the follower note, sections, stage list while a stage is open, issues button, Preview with settings, Publish / Ask to edit / Edit from this version.
 - At a window height of 800 px or less the strip, gaps and controls get smaller. Only the section list scrolls; the foot is always visible.
@@ -414,7 +414,7 @@ Losing the lease is not leaving: the stage becomes read only at once and its uns
 **Accessibility**
 
 - Landmarks: `header` > `nav` "Fresco"; `aside` with the protocol name > `nav` "Sections"; one `main id="main-content"`; `toolbar` "Undo and redo", "Close the stage", "Zoom". Two skip links: to the content and to the protocol menu.
-- Focus after navigation goes to the `h1` (`routeFocusTargetProps`), including the hidden one on Stages.
+- Focus after navigation goes to the `h1` (`routeFocusTargetProps`), including the hidden one on Stages. `D/layout.tsx` mounts `RouteFocus` (task 2.1), and `PageHeader` marks its heading. A page without `PageHeader` must mark its own `h1`, in a client component, because `RouteFocus.tsx` is a client module. Focus stays on a control that is still on the page, such as a link in the top bar; the new heading is announced in every case.
 - Undo moves to the page with the result and announces what was undone.
 - Live messages: issue count changes but not the opening count; saved changes of another person are not announced one by one; a request to edit is an `alertdialog` that does not steal focus from a text field (`aria-live="assertive"`, focus only on user action).
 - Unavailable controls stay focusable with `aria-disabled` and a tooltip with the reason.
@@ -593,7 +593,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
   8. `versions`: read only, compare, use for new interviews, delete with counts.
   9. `preview`: unsaved stage, no interview row in the database.
   10. `accessibility`: axe on each route; the whole of `edit-and-publish` with the keyboard only.
-  11. `rtl` in Arabic, and `@visual`: branching map, stage editor, protocols, publish at 1440, 1024 and 390 px.
+  11. `rtl` in Arabic, and `@visual`: branching map, stage editor, protocols, publish at 1440, 1024 and 390 px. At 1440 px the stage form is wider than 800 px; until then two stories check this at 1280 and 1440 px.
 - Prove each negative assertion by breaking the behaviour once (`writing-an-oracle-that-can-fail`).
 
 **9.2 Release test, messages, changesets**

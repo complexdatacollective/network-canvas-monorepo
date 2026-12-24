@@ -11,6 +11,7 @@ import { getServerIntl } from '~/i18n/server';
 import { getAppSetting } from '~/queries/appSettings';
 import { getStorageProvider } from '~/queries/storageProvider';
 
+import DashboardRouteFocus from './_components/navigation/DashboardRouteFocus';
 import TopBar from './_components/navigation/TopBar';
 import UploadThingModal from './_components/UploadThingModal';
 
@@ -25,21 +26,16 @@ export async function generateMetadata(): Promise<Metadata> {
 const Layout = ({ children }: { children: React.ReactNode }) => {
   return (
     <LeaveGuardProvider>
+      <DashboardRouteFocus />
       <div
         data-testid="dashboard-layout"
         className="flex h-dvh scroll-pt-(--top-bar-height) scrollbar-gutter-both flex-col overflow-y-auto"
       >
         <TopBar />
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="tablet-landscape:gap-16 tablet-landscape:px-6 laptop:px-12 flex grow flex-col gap-10 px-2 pt-6 pb-10 outline-none"
-        >
-          <Suspense fallback={null}>
-            <UploadThingTokenGate />
-          </Suspense>
-          <ExportProgressProvider>{children}</ExportProgressProvider>
-        </main>
+        <Suspense fallback={null}>
+          <UploadThingTokenGate />
+        </Suspense>
+        <ExportProgressProvider>{children}</ExportProgressProvider>
         {env.SANDBOX_MODE && <NetlifyBadge />}
       </div>
     </LeaveGuardProvider>
