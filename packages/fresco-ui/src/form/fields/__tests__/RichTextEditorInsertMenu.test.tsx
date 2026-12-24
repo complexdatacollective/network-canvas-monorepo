@@ -19,6 +19,7 @@ import { chooseInsertItem, openToolbarMenu } from './toolbarMenus';
 
 const item = (label: string): RichTextInsertItem => ({
   key: label,
+  group: 'content',
   place: 'sentence',
   icon: null,
   label,
@@ -77,6 +78,33 @@ describe('the Insert menu opened by typing a slash', () => {
     const list = await insertList();
     expect(within(list).getAllByRole('option')).toHaveLength(5);
     expect(editor).toHaveFocus();
+  });
+
+  it('has the same groups as the toolbar’s menu, a line before each but the first', async () => {
+    const { user } = await typeInto('/');
+    /** What the list draws, in order: each option, and a line as a dash. */
+    const drawn = async () =>
+      [
+        ...(await insertList()).querySelectorAll(
+          '[role="option"], [data-insert-group-line]',
+        ),
+      ].map((element) =>
+        element.getAttribute('role') === 'option'
+          ? element.querySelector('.font-semibold')?.textContent
+          : '-',
+      );
+    expect(await drawn()).toEqual([
+      'Image',
+      'Audio',
+      'Video',
+      'Horizontal line',
+      '-',
+      'Emoji',
+    ]);
+
+    // Narrowed to one group, there is nothing to separate it from.
+    await user.keyboard('e');
+    await waitFor(async () => expect(await drawn()).toEqual(['Emoji']));
   });
 
   it('narrows as more is typed, and Enter adds the item in place of what was typed', async () => {
@@ -246,6 +274,7 @@ describe('an item that adds what the text lacks', () => {
     missing: boolean,
   ): RichTextInsertItem => ({
     key: 'name',
+    group: 'content',
     place: 'sentence',
     icon: null,
     label: 'Name',

@@ -358,6 +358,7 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
     const items: RichTextInsertItem[] = [
       {
         key: 'attribute',
+        group: 'content',
         place: 'sentence',
         icon: <Braces aria-hidden />,
         label: 'Attribute',
@@ -370,6 +371,7 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
     if (withField) {
       items.push({
         key: 'field',
+        group: 'content',
         place: 'ownLine',
         icon: <TextCursorInput aria-hidden />,
         label: 'Form Field',
@@ -387,6 +389,7 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
     }
     items.push({
       key: 'logicBlock',
+      group: 'content',
       place: 'ownLine',
       icon: <Split aria-hidden />,
       label: 'Logic block',

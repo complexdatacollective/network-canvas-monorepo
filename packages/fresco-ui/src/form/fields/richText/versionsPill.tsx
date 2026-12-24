@@ -1,6 +1,6 @@
 'use client';
 
-import { Split, SquareSplitVertical } from 'lucide-react';
+import { SquareSplitVertical } from 'lucide-react';
 import { Fragment, type ReactNode, useLayoutEffect, useRef } from 'react';
 
 import {
@@ -15,6 +15,7 @@ import {
   presentationalTextValue,
 } from '../../../PresentationalText';
 import { cx } from '../../../utils/cva';
+import { SplitIcon } from './SplitIcon';
 
 /**
  * The look of the pill that inline logic is drawn as, wherever it is drawn
@@ -52,6 +53,8 @@ export const inlineLogicPillClasses = (className?: string) =>
     cx(
       'cursor-pointer',
       'ring-(--focus-color,currentColor)',
+      // Under the pointer, at once: no transition.
+      'not-data-selected:not-data-settings-open:hover:ring-2 not-data-selected:not-data-settings-open:hover:ring-(--inline-logic-tone,var(--color-info))/40',
       'in-data-[focused-part=inline]:data-selected:ring-2 in-data-[focused-part=inline]:data-selected:outline-hidden',
       'data-settings-open:ring-2 data-settings-open:outline-hidden',
       className,
@@ -60,12 +63,12 @@ export const inlineLogicPillClasses = (className?: string) =>
 
 /**
  * The icon of logic within a sentence, wherever it is shown or put in: the
- * Insert menu's Logic item, the heading of its settings and the mark of its
- * pill. Always upright, so that every one of them looks the same.
+ * Insert menu's Conditional text item, the heading of its settings and the
+ * mark of its pill. Always upright, so that every one of them looks the same.
  * Decorative: what it marks is named beside it.
  */
 export const LogicIcon = ({ className }: { className?: string }) => (
-  <Split aria-hidden className={className} />
+  <SplitIcon className={className} />
 );
 
 /** The icon of a logic block: in the Insert menu, and in its heading. */
@@ -526,10 +529,30 @@ export const inlineLogicVersionLook = (
   ]);
 };
 
+/** What a version that shows nothing reads as, which no version can say. */
+const SHOWS_NOTHING = '\u0000';
+
+/**
+ * The versions that conditional text lists wherever it is drawn (its pill in
+ * an editor, that pill's accessible name, a read-only summary): each wording
+ * once, and all the versions that show nothing as one, since showing nothing
+ * is an outcome too. None when every version shows nothing: what the versions
+ * depend on is then drawn in their place. `look` is what a version reads as,
+ * `''` for one that shows nothing.
+ */
+export const shownVersions = <Version,>(
+  versions: readonly Version[],
+  look: (version: Version) => string,
+): Version[] =>
+  versions.some((version) => look(version) !== '')
+    ? distinctReadings(versions, (version) => look(version) || SHOWS_NOTHING)
+    : [];
+
 type PillPiece =
   | InlineLogicPart
   | Readonly<{ kind: 'mark' }>
   | Readonly<{ kind: 'separator' }>
+  | Readonly<{ kind: 'nothing'; text: string }>
   | Readonly<{ kind: 'fallback'; text: string }>;
 
 const PILL_PIECES: WordPieces<PillPiece> = {
@@ -544,24 +567,28 @@ const PILL_PIECES: WordPieces<PillPiece> = {
 };
 
 /**
- * The pill's contents: the logic mark, then each version that shows
- * something, each wording once (`distinctReadings`), separated by slashes. A
- * version's values are drawn by `renderValue`. The pill wraps like the words
- * around it, except that each value stays on a line with the word before it
- * and the word after it, the mark with the first word, and each slash with
- * the last word before it (`keepWithWords`). With no version that shows anything, `fallback` (what
- * the versions depend on) stands in their place.
+ * The pill's contents: the logic mark, then the versions (`shownVersions`),
+ * separated by slashes. The versions that show nothing are drawn as the word
+ * or words `nothing`, faded. A version's values are drawn by `renderValue`.
+ * The pill wraps like the words around it, except that each value stays on a
+ * line with the word before it and the word after it, the mark with the first
+ * word, and each slash with the last word before it (`keepWithWords`). With
+ * no version that shows anything, `fallback` (what the versions depend on)
+ * stands in their place.
  */
 export const InlineLogicPillContent = ({
   versions,
   fallback,
+  nothing,
   renderValue,
 }: {
   versions: readonly InlineLogicVersionPreview[];
   fallback: PresentationalText;
+  /** What stands for a version that shows nothing. */
+  nothing: string;
   renderValue: (id: string) => ReactNode;
 }) => {
-  const shown = distinctReadings(versions, inlineLogicVersionLook);
+  const shown = shownVersions(versions, inlineLogicVersionLook);
   const drawPiece = (piece: PillPiece, at: number): ReactNode => {
     if (piece.kind === 'mark') return <InlineLogicPillMark key={at} />;
     if (piece.kind === 'separator') {
@@ -570,11 +597,19 @@ export const InlineLogicPillContent = ({
     if (piece.kind === 'value') {
       return <Fragment key={at}>{renderValue(piece.id)}</Fragment>;
     }
-    if (piece.kind === 'fallback' || piece.kind === 'nested') {
+    if (
+      piece.kind === 'fallback' ||
+      piece.kind === 'nothing' ||
+      piece.kind === 'nested'
+    ) {
       return (
         <span
           key={at}
-          className={piece.kind === 'fallback' ? 'italic opacity-70' : 'italic'}
+          className={cx(
+            'italic',
+            piece.kind === 'fallback' && 'opacity-70',
+            piece.kind === 'nothing' && 'opacity-60',
+          )}
         >
           {piece.text}
         </span>
@@ -638,7 +673,9 @@ export const InlineLogicPillContent = ({
           {draw(
             [
               ...(index === 0 ? [{ kind: 'mark' } as const] : []),
-              ...version.parts,
+              ...(version.parts.length === 0
+                ? [{ kind: 'nothing', text: nothing } as const]
+                : version.parts),
               ...(version.cut
                 ? [
                     {

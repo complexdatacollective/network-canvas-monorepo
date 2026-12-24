@@ -90,6 +90,7 @@ export const attributeInsertItem = (
   missing: readonly MissingContextualValue[] = [],
 ): RichTextInsertItem => ({
   key: 'attribute',
+  group: 'content',
   place: 'sentence',
   icon: createElement(Braces),
   label: intl.formatMessage(messages.attribute),

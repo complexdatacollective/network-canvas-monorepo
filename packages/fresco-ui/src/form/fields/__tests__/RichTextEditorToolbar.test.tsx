@@ -65,6 +65,7 @@ const everything: Partial<FieldProps> = {
     items: () => [
       {
         key: 'attribute',
+        group: 'content',
         place: 'sentence',
         icon: null,
         label: 'Attribute',
@@ -74,6 +75,7 @@ const everything: Partial<FieldProps> = {
       },
       {
         key: 'logicBlock',
+        group: 'content',
         place: 'ownLine',
         icon: null,
         label: 'Logic block',
@@ -86,17 +88,14 @@ const everything: Partial<FieldProps> = {
 };
 
 /**
- * The Insert menu's items with `everything`, in alphabetical order, each with
- * the start of its description.
+ * The groups of the Insert menu with `everything`: each item with the start of
+ * its description. What the consumer gives is in the order in which it gives
+ * it, and is not sorted.
  */
 const EVERY_ITEM = [
-  /^Attribute\s*Show/,
-  /^Audio\s*Add/,
-  /^Emoji\s*Add/,
-  /^Horizontal line\s*Draw/,
-  /^Image\s*Show/,
-  /^Logic block\s*Show/,
-  /^Video\s*Show/,
+  [/^Attribute\s*Show/, /^Logic block\s*Show/],
+  [/^Image\s*Show/, /^Audio\s*Add/, /^Video\s*Show/, /^Horizontal line\s*Draw/],
+  [/^Emoji\s*Add/],
 ];
 
 describe('the toolbar of a multi-line field', () => {
@@ -144,7 +143,7 @@ describe('the toolbar of a multi-line field', () => {
     expect(group('History')).toEqual(['Undo', 'Redo']);
   });
 
-  it('offers everything that can be added in the Insert menu, in one alphabetical list with a description of each item', async () => {
+  it('offers everything that can be added in the Insert menu, in groups that a line separates, with a description of each item', async () => {
     const field = renderField({
       ...everything,
       pick: vi.fn(() => Promise.resolve(undefined)),
@@ -152,12 +151,19 @@ describe('the toolbar of a multi-line field', () => {
     await field.editor();
 
     const menu = await openToolbarMenu(field.user, 'Insert');
-    const items = within(menu).getAllByRole('menuitem');
-    expect(items).toHaveLength(EVERY_ITEM.length);
-    for (const [index, name] of EVERY_ITEM.entries()) {
-      expect(items[index]).toHaveAccessibleName(name);
+    const groups: HTMLElement[][] = [[]];
+    for (const element of menu.querySelectorAll<HTMLElement>(
+      '[role="menuitem"], [role="separator"]',
+    )) {
+      if (element.getAttribute('role') === 'separator') groups.push([]);
+      else groups.at(-1)?.push(element);
     }
-    expect(within(menu).queryByRole('separator')).toBeNull();
+    expect(groups.map((group) => group.length)).toEqual(
+      EVERY_ITEM.map((group) => group.length),
+    );
+    for (const [index, name] of EVERY_ITEM.flat().entries()) {
+      expect(groups.flat()[index]).toHaveAccessibleName(name);
+    }
   });
 
   it('offers the kinds of list in the menu of its one list button', async () => {
@@ -485,7 +491,7 @@ describe('the toolbar without media', () => {
     await field.editor();
 
     // The rest of the menu is still there.
-    const rest = [/^Attribute/, /^Emoji/, /^Horizontal line/, /^Logic block/];
+    const rest = [/^Attribute/, /^Logic block/, /^Horizontal line/, /^Emoji/];
     const items = await insertItemNames(field);
     expect(items).toHaveLength(rest.length);
     for (const [index, name] of rest.entries()) {

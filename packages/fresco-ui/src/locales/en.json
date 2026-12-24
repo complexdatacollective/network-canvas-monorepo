@@ -755,6 +755,10 @@
     "defaultMessage": "Undo",
     "description": "Name and tooltip of the rich text editor’s Undo button."
   },
+  "frescoUi.richTextEditor.versionShowsNothing": {
+    "defaultMessage": "nothing",
+    "description": "Stands for a case of conditional text that has no words, among the words of its other cases, in the element that shows the conditional text in a sentence (“friend / nothing”)."
+  },
   "frescoUi.richTextEditor.video": {
     "defaultMessage": "Video",
     "description": "Item of the rich text editor’s Insert menu."

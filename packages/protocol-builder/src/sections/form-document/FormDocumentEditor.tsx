@@ -385,6 +385,7 @@ export function FormDocumentEditor({
     insert: RichTextInsertAbility,
   ): RichTextInsertItem => ({
     key: 'field',
+    group: 'content',
     place: 'ownLine',
     icon: <TextCursorInput />,
     label: intl.formatMessage(messages.fieldButton),

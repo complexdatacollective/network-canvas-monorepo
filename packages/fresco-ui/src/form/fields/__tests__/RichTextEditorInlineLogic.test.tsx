@@ -13,6 +13,7 @@ import type { RichTextCommands } from '../richText/insertTools';
 import {
   INLINE_LOGIC_VERSION_LENGTH,
   inlineLogicVersionPreview,
+  shownVersions,
 } from '../richText/versionsPill';
 import RichTextEditorField, {
   type RichTextVersionsActivate,
@@ -141,6 +142,7 @@ function Host({
                 items: ({ commands }) => [
                   {
                     key: 'attribute',
+                    group: 'content',
                     place: 'sentence',
                     icon: null,
                     label: 'Attribute',
@@ -227,6 +229,30 @@ const renderHost = (
   };
 };
 
+describe('shownVersions', () => {
+  const shown = (...words: string[]) => shownVersions(words, (word) => word);
+
+  it('gives each wording once, in order', () => {
+    expect(shown('friend', 'friends', 'friend')).toEqual(['friend', 'friends']);
+  });
+
+  it('gives all the versions that show nothing as one, where the first of them is', () => {
+    expect(shown('friend', '', 'friends', '')).toEqual([
+      'friend',
+      '',
+      'friends',
+    ]);
+  });
+
+  it('does not take the word “nothing” for a version that shows nothing', () => {
+    expect(shown('nothing', '')).toEqual(['nothing', '']);
+  });
+
+  it('gives none when every version shows nothing', () => {
+    expect(shown('', '')).toEqual([]);
+  });
+});
+
 describe('inline logic in a line of text (versions in settings mode)', () => {
   it('is a pill that shows its versions, separated by slashes, and names them to a screen reader', async () => {
     const view = renderHost();
@@ -263,7 +289,7 @@ describe('inline logic in a line of text (versions in settings mode)', () => {
     expect(seen).toHaveLength(heard);
   });
 
-  it('leaves out versions that show nothing, and cuts a long version short', async () => {
+  it('says once that some versions show nothing, and cuts a long version short', async () => {
     const long = 'x'.repeat(INLINE_LOGIC_VERSION_LENGTH + 5);
     renderHost(
       doc(
@@ -272,16 +298,32 @@ describe('inline logic in a line of text (versions in settings mode)', () => {
             { key: 'a', content: [text('Yes')] },
             { key: 'b', content: [] },
             { key: 'c', content: [text(long)] },
+            { key: 'd', content: [] },
           ]),
         ),
       ),
     );
     const pill = await screen.findByRole('button', {
-      name: `Logic: Yes / ${long}`,
+      name: `Logic: Yes / nothing / ${long}`,
     });
     expect(pill.textContent).toBe(
-      `Yes/${'x'.repeat(INLINE_LOGIC_VERSION_LENGTH)}…`,
+      `Yes/nothing/${'x'.repeat(INLINE_LOGIC_VERSION_LENGTH)}…`,
     );
+  });
+
+  it('shows what the versions depend on while no version shows anything', async () => {
+    renderHost(
+      doc(
+        paragraph(
+          logic([
+            { key: 'a', content: [] },
+            { key: 'b', content: [] },
+          ]),
+        ),
+      ),
+    );
+    const pill = await screen.findByRole('button', { name: 'Logic' });
+    expect(pill.textContent).toBe('Logic');
   });
 
   it('asks the consumer to open its settings when the pill is clicked', async () => {

@@ -601,6 +601,7 @@ export function DynamicMessageEditor({
     attributeInsertItem(intl, insert, missing),
     {
       key: 'logic',
+      group: 'content',
       place: 'sentence',
       icon: <LogicIcon />,
       label: intl.formatMessage(inlineLogicTitle),
@@ -609,11 +610,11 @@ export function DynamicMessageEditor({
       ...noLogic,
       onSelect: () => insertInlineLogic(insert),
     },
-    ...(fields === undefined ? [] : [fields.insertItem(insert)]),
     ...(multiLine
       ? [
           {
             key: 'logicBlock',
+            group: 'content' as const,
             place: 'ownLine' as const,
             icon: <LogicBlockIcon />,
             label: intl.formatMessage(messages.logicBlock),
@@ -628,6 +629,7 @@ export function DynamicMessageEditor({
           },
         ]
       : []),
+    ...(fields === undefined ? [] : [fields.insertItem(insert)]),
   ];
 
   const toolbarOptions = markdown

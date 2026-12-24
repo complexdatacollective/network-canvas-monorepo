@@ -39,8 +39,8 @@ import {
   useState,
 } from 'react';
 
+import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { distinctReadings } from '@codaco/shared-consts';
 
 import { useFocusWithin } from '../../../hooks/useFocusWithin';
 import {
@@ -94,7 +94,17 @@ import {
   inlineLogicPillClasses,
   inlineLogicPreviewText,
   inlineLogicVersionPreview,
+  shownVersions,
 } from './versionsPill';
+
+const messages = defineMessages({
+  nothing: {
+    id: 'frescoUi.richTextEditor.versionShowsNothing',
+    defaultMessage: 'nothing',
+    description:
+      'Stands for a case of conditional text that has no words, among the words of its other cases, in the element that shows the conditional text in a sentence (“friend / nothing”).',
+  },
+});
 
 /**
  * One version of a piece of text: what it reads in one case, such as when a
@@ -720,6 +730,7 @@ const nestedVersionsWords = (
  * Enter or Space is pressed while it is selected. It never opens in place.
  */
 function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
+  const intl = useAppIntl();
   const nested = useContext(NestedEditingContext);
   // Whether the element is the line's selection, read from the editor's
   // state rather than the view's \`selected\`: selecting an element that is
@@ -770,9 +781,10 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
     [attributes.versions, valueWords],
   );
   // What a screen reader calls the pill: what the consumer calls the logic,
-  // then every version it shows, in full, each wording once.
+  // then every version it shows, in full, as the pill lists them.
+  const nothing = intl.formatMessage(messages.nothing);
   const accessibleName = useMemo(() => {
-    const shown = distinctReadings(
+    const shown = shownVersions(
       attributes.versions.map((version) =>
         inlineLogicPreviewText(
           inlineLogicVersionPreview(
@@ -788,8 +800,9 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
     );
     const label = attributes.label.trim();
     if (shown.length === 0) return label;
-    return label === '' ? shown.join(' / ') : `${label}: ${shown.join(' / ')}`;
-  }, [attributes.label, attributes.versions, valueWords]);
+    const words = shown.map((text) => text || nothing).join(' / ');
+    return label === '' ? words : `${label}: ${words}`;
+  }, [attributes.label, attributes.versions, nothing, valueWords]);
 
   const activate = () => {
     const position = getPos();
@@ -858,6 +871,7 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
         <InlineLogicPillContent
           versions={previews}
           fallback={attributes.summary ?? attributes.label}
+          nothing={nothing}
           renderValue={(id) => <DrawnValue id={id} editor={editor} />}
         />
       </span>
@@ -1327,6 +1341,7 @@ export function RichTextVersionField({
         : [
             {
               key: 'emoji',
+              group: 'symbol' as const,
               place: 'sentence' as const,
               icon: <Smile />,
               label: support.emoji.label,

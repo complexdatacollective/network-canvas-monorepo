@@ -182,9 +182,19 @@ export type RichTextInsertState = Readonly<{
 }> &
   RichTextInsertAbility;
 
+/** The groups of the Insert menu, in the order in which it lists them. */
+export const INSERT_GROUPS = ['content', 'media', 'symbol'] as const;
+
 /** One thing that the toolbar's Insert menu can add to the text. */
 export type RichTextInsertItem = Readonly<{
   key: string;
+  /**
+   * The group of the menu that it is listed in: what the text says and asks
+   * (`content`), what is put between its paragraphs (`media`), or symbols.
+   * A line separates the groups, and each lists its items in the order in
+   * which they are given.
+   */
+  group: (typeof INSERT_GROUPS)[number];
   /**
    * Where it goes: among the words of the sentence, or on a line of its own
    * below the caret's (below the whole field, with the caret in a field's

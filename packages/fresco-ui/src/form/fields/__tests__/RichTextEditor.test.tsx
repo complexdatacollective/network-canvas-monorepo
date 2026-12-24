@@ -998,7 +998,7 @@ describe('versions holding malformed members', () => {
     const editor = await screen.findByRole('textbox', { name: 'Greeting' });
     expect(
       await within(editor).findByRole('button', {
-        name: 'Depending on the name: Hi',
+        name: 'Depending on the name: nothing / Hi',
       }),
     ).toBeInTheDocument();
   };
@@ -1151,6 +1151,7 @@ describe('undo and redo of values and versions', () => {
   }: RichTextInsertAbility): readonly RichTextInsertItem[] => [
     {
       key: 'name',
+      group: 'content',
       place: 'sentence',
       icon: null,
       label: 'Name',

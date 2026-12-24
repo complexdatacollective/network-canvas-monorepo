@@ -502,6 +502,7 @@ export {
   InlineLogicTogetherRun,
   LogicBlockIcon,
   LogicIcon,
+  shownVersions,
 } from './richText/versionsPill';
 
 const swallowKeystroke = () => true;
@@ -3695,27 +3696,26 @@ export default function RichTextEditorField({
   };
 
   // What the Insert menu offers, in the toolbar and at the caret: the
-  // consumer's items and the field's own. The menu sorts them by name.
+  // consumer's items and the field's own. The menu lists them by group.
   const insertItems: readonly RichTextInsertItem[] = [
     ...(insertToolsItems?.(insertAbility) ?? []),
-    ...(offersEmoji
-      ? [
-          {
-            key: 'emoji',
-            place: 'sentence' as const,
-            icon: <Smile />,
-            label: intl.formatMessage(messages.emoji),
-            description: intl.formatMessage(messages.emojiDescription),
-            typed: ':',
-            disabled: isDisabled || !available.text,
-            onSelect: openEmojiMenu,
-          },
-        ]
-      : []),
+    ...(pickAsset === undefined
+      ? []
+      : ASSET_BLOCK_ITEMS.map(({ kind, message, description, Icon }) => ({
+          key: kind,
+          group: 'media' as const,
+          place: 'ownLine' as const,
+          icon: <Icon />,
+          label: intl.formatMessage(message),
+          description: intl.formatMessage(description),
+          disabled: isDisabled || !available.assetBlock,
+          onSelect: () => void pickAssetBlock(kind),
+        }))),
     ...(options.thematicBreak
       ? [
           {
             key: 'horizontalLine',
+            group: 'media' as const,
             place: 'ownLine' as const,
             icon: <Minus />,
             label: intl.formatMessage(messages.horizontalLine),
@@ -3740,17 +3740,21 @@ export default function RichTextEditorField({
           },
         ]
       : []),
-    ...(pickAsset === undefined
-      ? []
-      : ASSET_BLOCK_ITEMS.map(({ kind, message, description, Icon }) => ({
-          key: kind,
-          place: 'ownLine' as const,
-          icon: <Icon />,
-          label: intl.formatMessage(message),
-          description: intl.formatMessage(description),
-          disabled: isDisabled || !available.assetBlock,
-          onSelect: () => void pickAssetBlock(kind),
-        }))),
+    ...(offersEmoji
+      ? [
+          {
+            key: 'emoji',
+            group: 'symbol' as const,
+            place: 'sentence' as const,
+            icon: <Smile />,
+            label: intl.formatMessage(messages.emoji),
+            description: intl.formatMessage(messages.emojiDescription),
+            typed: ':',
+            disabled: isDisabled || !available.text,
+            onSelect: openEmojiMenu,
+          },
+        ]
+      : []),
   ];
   const insertContents = { items: insertItems, caretPlace: place };
   // The menu of everything that can be added, which is the only control that

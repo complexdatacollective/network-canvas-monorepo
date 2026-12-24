@@ -1089,6 +1089,7 @@ const valueMenu: RichTextInsertTools = {
   items: ({ canInsertInline, openList }) => [
     {
       key: 'value',
+      group: 'content',
       place: 'sentence',
       icon: <Braces aria-hidden />,
       label: 'Value',
@@ -1726,6 +1727,7 @@ const logicTool: RichTextInsertTools = {
   items: ({ commands, canInsertVersions }) => [
     {
       key: 'logic',
+      group: 'content',
       place: 'sentence',
       icon: <Split aria-hidden />,
       label: 'Logic',
@@ -1749,6 +1751,7 @@ const attributeTool: RichTextInsertTools = {
   items: ({ commands, canInsertInline }) => [
     {
       key: 'attribute',
+      group: 'content',
       place: 'sentence',
       icon: <Braces aria-hidden />,
       label: 'Attribute',
@@ -1878,7 +1881,7 @@ function InlineLogicEditor({ initial }: { initial: JSONContent }) {
  *   versions={{ onActivate: (meta, element, position, handle) => open(...) }}
  *   insertTools={{
  *     items: ({ commands }) => [
- *       { key: 'logic', place: 'sentence', icon, label: 'Logic', disabled: false,
+ *       { key: 'logic', group: 'content', place: 'sentence', icon, label: 'Logic', disabled: false,
  *         onSelect: () => commands.insertVersions({ meta, versions, wrapSelection: true }) },
  *     ],
  *   }}
@@ -1913,7 +1916,7 @@ export const InlineLogic: Story = {
     const ifShow = within(settings).getByRole('textbox', { name: 'Show: If' });
     await expect(ifShow).toHaveTextContent('Are you living or deceased?');
     const pill = canvas.getByRole('button', {
-      name: 'Logic: Are you living or deceased?',
+      name: 'Logic: Are you living or deceased? / nothing',
     });
     await expect(pill).toHaveAttribute('aria-haspopup', 'dialog');
 
@@ -2887,8 +2890,8 @@ function EditorWithInsertMenu({
 
 /**
  * The toolbar's Insert menu lists everything that can be added to the text, in
- * alphabetical order. Each item says what it does and gives an example of its
- * use.
+ * groups that a line separates: what the text says, then media, then symbols.
+ * Each item says what it does and gives an example of its use.
  */
 export const InsertMenu: Story = {
   render: () => <EditorWithInsertMenu />,
@@ -2901,18 +2904,19 @@ export const InsertMenu: Story = {
     const menu = within(await body.findByRole('menu'));
     const items = menu.getAllByRole('menuitem');
     const names = [
-      /^Audio/,
-      /^Emoji/,
-      /^Horizontal line/,
-      /^Image/,
-      /^Logic/,
       /^Value/,
+      /^Logic/,
+      /^Image/,
+      /^Audio/,
       /^Video/,
+      /^Horizontal line/,
+      /^Emoji/,
     ];
     await expect(items).toHaveLength(names.length);
     for (const [index, name] of names.entries()) {
       await expect(items[index]).toHaveTextContent(name);
     }
+    await expect(menu.getAllByRole('separator')).toHaveLength(2);
   },
 };
 

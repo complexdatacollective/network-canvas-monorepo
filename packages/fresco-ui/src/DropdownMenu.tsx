@@ -382,13 +382,21 @@ const DropdownMenuLabel = React.forwardRef<
 ));
 DropdownMenuLabel.displayName = 'DropdownMenuLabel';
 
+/**
+ * The line between two groups of a menu. Exported for a list that looks like
+ * a menu without being one, such as the rich text editor's Insert menu at the
+ * caret, which is a listbox.
+ */
+export const menuSeparatorClasses =
+  'mx-auto my-1 h-px w-full rounded bg-current/20';
+
 const DropdownMenuSeparator = React.forwardRef<
   React.ElementRef<typeof Menu.Separator>,
   React.ComponentPropsWithoutRef<typeof Menu.Separator>
 >(({ className, ...props }, ref) => (
   <Menu.Separator
     ref={ref}
-    className={cx('mx-auto my-1 h-px w-full rounded bg-current/20', className)}
+    className={cx(menuSeparatorClasses, className)}
     {...props}
   />
 ));
