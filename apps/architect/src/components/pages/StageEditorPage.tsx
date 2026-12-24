@@ -25,6 +25,8 @@ import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
 import StageEditorScroller from '@codaco/protocol-builder/stagePage/StageEditorScroller';
 import { STAGE_FORM_ID } from '@codaco/protocol-builder/stagePage/stageFormId';
+import { renderSectionWalkthroughButton } from '@codaco/protocol-builder/walkthrough/SectionWalkthroughButton';
+import { prefetchWalkthroughs } from '@codaco/protocol-builder/walkthrough/useWalkthrough';
 import { creationIndex } from '@codaco/protocol-validation';
 import StageEditorNav, {
   StageEditorOpeningToolbar,
@@ -35,8 +37,6 @@ import StageDraftConflictDialog from '~/components/StageEditor/StageDraftConflic
 import StageEditorChrome, {
   StageEditorHeader,
 } from '~/components/StageEditor/StageEditorChrome';
-import { renderSectionWalkthroughButton } from '~/components/StageEditor/walkthrough/SectionWalkthroughButton';
-import { prefetchWalkthroughs } from '~/components/StageEditor/walkthrough/useWalkthrough';
 import { getActiveProtocolId, getProtocolOwnedHere } from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/store';
 import {

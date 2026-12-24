@@ -31,6 +31,7 @@ import {
   getSkipDestinationDeleteWarning,
   getSkipDestinationReorderGuard,
 } from '@codaco/protocol-builder/stages/stageGuardText';
+import { prefetchWalkthroughs } from '@codaco/protocol-builder/walkthrough/useWalkthrough';
 import type { StageType } from '@codaco/protocol-validation';
 import { useAppDispatch } from '~/ducks/hooks';
 import { actionCreators as stageActions } from '~/ducks/modules/protocol/stages';
@@ -40,7 +41,6 @@ import { placeToPath } from '~/protocolBuilder/editorPlaces';
 import { getProtocol, getStageList } from '~/selectors/protocol';
 import { cx } from '~/utils/cva';
 
-import { prefetchWalkthroughs } from '../StageEditor/walkthrough/useWalkthrough';
 import {
   getStageDeletedAnnouncement,
   getStageMovedAnnouncement,

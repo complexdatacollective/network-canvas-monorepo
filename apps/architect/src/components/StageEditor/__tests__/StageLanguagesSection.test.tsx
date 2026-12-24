@@ -13,6 +13,7 @@ import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-editor-contract';
 import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
+import { loadWalkthrough } from '@codaco/protocol-builder/walkthrough/parseWalkthrough';
 import {
   type CurrentProtocol,
   createProtocolObjectId,
@@ -30,7 +31,6 @@ import { getProtocol } from '~/selectors/protocol';
 
 import { architectStageEditors } from '../architectStageEditors';
 import StageEditorChrome, { StageEditorHeader } from '../StageEditorChrome';
-import { loadWalkthrough } from '../walkthrough/parseWalkthrough';
 
 /**
  * The language chooser's editor in Architect, over this tab's own store, as

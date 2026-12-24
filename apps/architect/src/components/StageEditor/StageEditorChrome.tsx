@@ -11,15 +11,15 @@ import type {
 import { previewBlockOf } from '@codaco/protocol-builder/stagePage/previewBlock';
 import SharedStageEditorChrome from '@codaco/protocol-builder/stagePage/StageEditorChrome';
 import StageTitle from '@codaco/protocol-builder/stagePage/StageTitle';
+import StageWalkthrough from '@codaco/protocol-builder/walkthrough/StageWalkthrough';
+import WalkthroughButton from '@codaco/protocol-builder/walkthrough/WalkthroughButton';
+import { useWalkthroughState } from '@codaco/protocol-builder/walkthrough/walkthroughStore';
 import { usePreviewLauncher } from '~/components/PreviewHost/usePreviewLauncher';
 import { StageEditorToolbar } from '~/components/ProjectNav/StageEditorNav';
 import type { RootState } from '~/ducks/store';
 import { getProtocol, getStageIndex } from '~/selectors/protocol';
+import { NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
 import { STAGE_HERO_HEIGHT_VARIABLE } from '~/utils/stageHeroHeight';
-
-import StageWalkthrough from './walkthrough/StageWalkthrough';
-import WalkthroughButton from './walkthrough/WalkthroughButton';
-import { useWalkthroughState } from './walkthrough/walkthroughStore';
 
 type StageEditorActionsProps = Readonly<{
   /** The DOM id of the stage form, so the toolbar's save control can submit it. */
@@ -70,7 +70,7 @@ export default function StageEditorChrome({
       outlineHost={outlineHost}
       currentSection={currentSection}
     >
-      <StageWalkthrough />
+      <StageWalkthrough coveredTop={`var(${NAV_HEIGHT_VARIABLE})`} />
       <StageEditorActions
         formId={formId}
         readOnly={readOnly}

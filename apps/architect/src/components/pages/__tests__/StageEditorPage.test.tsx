@@ -87,6 +87,35 @@ describe('the stage editor’s page', () => {
     expect(openStage.openStageId()).toBe(stage.id);
   });
 
+  it('opens the shared guide to the stage, below the navigation bar', async () => {
+    const { user } = await openPage();
+    await user.click(
+      await screen.findByRole('button', { name: 'Walkthrough' }),
+    );
+
+    expect(
+      await screen.findByRole('region', {
+        name: 'What an information stage is',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector(
+        '[style*="--walkthrough-covered-top: var(--architect-nav-height)"]',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(
+      await screen.findByRole('region', { name: 'Write the page heading' }),
+    ).toBeInTheDocument();
+    // The section list marks the section that the step is about.
+    expect(
+      within(
+        screen.getByRole('navigation', { name: 'Stage sections' }),
+      ).getByRole('button', { current: 'step' }),
+    ).toHaveTextContent('Configure content');
+  });
+
   it('leaves at once when Cancel has nothing to lose', async () => {
     const { user, cancel } = await openPage();
 
