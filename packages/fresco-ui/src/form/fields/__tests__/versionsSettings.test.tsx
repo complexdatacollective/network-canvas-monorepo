@@ -113,6 +113,21 @@ describe('the settings of a set of versions', () => {
     expect(view.onClose.mock.lastCall?.[0].change.reason).toBe('deselected');
   });
 
+  it('stay open when words are put in just before the set', async () => {
+    const view = renderHost();
+    const settings = await openedIn(view);
+    const editor = await view.editor();
+    act(() => {
+      editor.view.dispatch(
+        editor.state.tr.insertText('Hi ', editor.state.selection.from),
+      );
+    });
+    expect(await view.textbox()).toHaveTextContent(/^Hi /);
+    expect(settings).toBeInTheDocument();
+    expect(await view.pill()).toHaveAttribute('aria-expanded', 'true');
+    expect(view.onClose).not.toHaveBeenCalled();
+  });
+
   it('close, and say so, when the set is taken out of the text', async () => {
     const view = renderHost();
     const settings = await openedIn(view);

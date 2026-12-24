@@ -140,7 +140,8 @@ export const VersionsSettingsPlace = Extension.create<{ singleLine: boolean }>({
               asked === undefined
                 ? open === null
                   ? null
-                  : tr.mapping.map(open, -1)
+                  : // Words put in just before the set go before it.
+                    tr.mapping.map(open)
                 : asked.open;
             return at !== null && isSelectedSet(state, at) ? at : null;
           },
