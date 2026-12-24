@@ -9,7 +9,10 @@ import {
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { testId, testTypeId } from '../../testing/testId.ts';
-import { dynamicAttributeUses } from '../dynamicAttributeUses.ts';
+import {
+  definitionsUsing,
+  dynamicAttributeUses,
+} from '../dynamicAttributeUses.ts';
 
 const PERSON = testTypeId('person');
 const FRIENDS = testTypeId('friends');
@@ -371,5 +374,96 @@ describe('where a dynamic attribute is used', () => {
         name: 'Reader',
       },
     ]);
+  });
+});
+
+describe('the definitions that something in the codebook belongs to', () => {
+  const PERSON_READER = {
+    kind: 'dynamicAttribute',
+    owner: { entity: 'node', type: PERSON },
+    id: READER,
+    name: 'Reader',
+  };
+  const LABEL = {
+    kind: 'label',
+    type: PERSON,
+    name: 'Person',
+  };
+  const outerUse = {
+    function: 'initials',
+    from: { value: functionValue(INNER) },
+  };
+  const innerUse = { function: 'initials', from: { value: interviewValue } };
+  const codebook = codebookWith({
+    node: {
+      label: { en: `{${conditionValue}, select, true {Yes} other {No}}` },
+      conditions: { [CONDITION]: filterOf(nodeRule()) },
+      functions: { [FUNCTION]: outerUse, [INNER]: innerUse },
+      reader: {
+        name: 'Reader',
+        type: 'text',
+        value: { value: functionValue(FUNCTION) },
+      },
+    },
+  });
+  const inPerson = (...path: (string | number)[]) =>
+    definitionsUsing(codebook, ['node', PERSON, ...path]);
+
+  it.each([
+    ['the label itself', ['label', 'en'], [LABEL]],
+    [
+      'a dynamic attribute itself',
+      ['dynamicAttributes', READER, 'value'],
+      [PERSON_READER],
+    ],
+    [
+      'a condition that the label uses',
+      ['conditions', CONDITION, 'rules', 0],
+      [LABEL],
+    ],
+    [
+      'a function that a dynamic attribute uses',
+      ['functions', FUNCTION, 'from'],
+      [PERSON_READER],
+    ],
+    [
+      'a function that another function passes on',
+      ['functions', INNER, 'from'],
+      [PERSON_READER],
+    ],
+  ] as const)('are found for %s', (_what, path, expected) => {
+    expect(inPerson(...path)).toEqual(expected);
+  });
+
+  it('are found for a condition whose rules read no value', () => {
+    const asks = codebookWith({
+      interview: {
+        conditions: {
+          [CONDITION]: filterOf({
+            id: testId('rule'),
+            type: 'node',
+            options: { type: PERSON, operator: 'EXISTS' },
+          }),
+        },
+        reader: { name: 'Reader', type: 'boolean', conditionId: CONDITION },
+      },
+    });
+    expect(
+      definitionsUsing(asks, [
+        'interview',
+        'conditions',
+        CONDITION,
+        'rules',
+        0,
+      ]),
+    ).toEqual([{ ...PERSON_READER, owner: { entity: 'interview' } }]);
+  });
+
+  it('are none for another part of the codebook, and for a function that nothing uses', () => {
+    expect(inPerson('variables', 'x', 'validation')).toEqual([]);
+    expect(inPerson('functions', testId('unused'), 'from')).toEqual([]);
+    expect(
+      definitionsUsing(codebook, ['ego', 'conditions', CONDITION]),
+    ).toEqual([]);
   });
 });
