@@ -9,14 +9,14 @@ export function partitionByProtocolAvailability(
   const resolvable: InterviewExportInput[] = [];
   const missing: ExportFailure[] = [];
   for (const session of sessions) {
-    if (protocols[session.protocolHash]) {
+    if (protocols[session.protocolKey]) {
       resolvable.push(session);
     } else {
       missing.push({
         kind: 'protocol-missing',
         sessionId: session.id,
         error: new ProtocolNotFoundError({
-          hash: session.protocolHash,
+          key: session.protocolKey,
           sessionId: session.id,
         }),
       });

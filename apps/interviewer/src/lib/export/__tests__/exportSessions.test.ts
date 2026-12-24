@@ -114,6 +114,10 @@ describe('runExport via the export worker', () => {
       'ineligible',
     ]);
     expect(Object.keys(start.data.protocols)).toEqual(['hash-1']);
+    // Interviewer has no versions: the hash is the key, and no version is
+    // given, so none is written to a file.
+    expect(start.data.sessions[0]?.protocolKey).toBe('hash-1');
+    expect(start.data.sessions[0]).not.toHaveProperty('protocolVersion');
 
     worker.reply({
       type: 'event',

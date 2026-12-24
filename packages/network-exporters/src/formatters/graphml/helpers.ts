@@ -10,6 +10,7 @@ import {
   finishOutcomeProperty,
   protocolName,
   protocolProperty,
+  protocolVersionProperty,
   sessionExportTimeProperty,
   sessionFinishTimeProperty,
   sessionProperty,
@@ -78,6 +79,10 @@ export const setUpXml = (
   graph.setAttribute('nc:sessionUUID', sessionVariables[sessionProperty]);
   graph.setAttribute('nc:protocolName', sessionVariables[protocolName]);
   graph.setAttribute('nc:protocolUID', sessionVariables[protocolProperty]);
+  const protocolVersion = sessionVariables[protocolVersionProperty];
+  if (protocolVersion !== undefined) {
+    graph.setAttribute('nc:protocolVersion', String(protocolVersion));
+  }
   graph.setAttribute('nc:codebookHash', sessionVariables[codebookHashProperty]);
   graph.setAttribute(
     'nc:sessionExportTime',

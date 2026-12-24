@@ -101,7 +101,7 @@ const interview = (metadata: ValueMetadata): InterviewExportInput => ({
   startTime: new Date('2025-01-01'),
   finishTime: new Date('2025-01-02'),
   finishOutcome: 'completed',
-  protocolHash: 'protocol-1',
+  protocolKey: 'protocol-1',
   network: {
     nodes: [
       {
@@ -331,7 +331,7 @@ const recordedInterview: InterviewExportInput = {
   startTime: new Date('2025-01-01'),
   finishTime: new Date('2025-01-02'),
   finishOutcome: 'completed',
-  protocolHash: 'protocol-1',
+  protocolKey: 'protocol-1',
   network: {
     nodes: [
       {

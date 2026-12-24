@@ -45,7 +45,7 @@ async function fetchExportInputs(
     startTime: new Date(record.startedAt),
     finishTime: record.finishedAt ? new Date(record.finishedAt) : null,
     network: record.network,
-    protocolHash: record.protocolHash,
+    protocolKey: record.protocolHash,
     // Null when the session is unfinished, or was finished before outcomes
     // were recorded, which every schema 8 interview was; never inferred.
     finishOutcome: record.finishedAt ? (record.finishOutcome ?? null) : null,

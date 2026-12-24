@@ -271,7 +271,7 @@ async function prisma_getInterviewsForExport(interviewIds: string[]) {
       finishTime: true,
       finishOutcome: true,
       network: true,
-      protocol: { select: { hash: true } },
+      protocol: { select: { id: true, hash: true, versionNumber: true } },
       participant: { select: { label: true, identifier: true } },
     },
   });

@@ -229,6 +229,7 @@ export const namesSession = (): FormattedSession => ({
       [testVariableId('ego-answer')]: ['peut être'],
     },
   },
+  protocolKey: 'protocol',
   sessionVariables: {
     [caseProperty]: 'case-1',
     [protocolName]: 'protocol name',

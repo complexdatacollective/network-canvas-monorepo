@@ -64,7 +64,7 @@ const interview: InterviewExportInput = {
   startTime: new Date('2025-01-01'),
   finishTime: new Date('2025-01-02'),
   finishOutcome: 'completed',
-  protocolHash: 'protocol-1',
+  protocolKey: 'protocol-1',
   network: {
     nodes: [
       node('person-1', PERSON, { [NAME]: 'Ada' }),

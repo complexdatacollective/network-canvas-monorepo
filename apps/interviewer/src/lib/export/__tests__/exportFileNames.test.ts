@@ -53,7 +53,7 @@ const session: InterviewExportInput = {
   startTime: new Date(0),
   finishTime: new Date(1000),
   finishOutcome: 'completed',
-  protocolHash: 'hash-1',
+  protocolKey: 'hash-1',
   network: {
     nodes: Object.keys(nodeTypeNames).map((type) => ({
       [entityPrimaryKeyProperty]: `node-${type}`,
