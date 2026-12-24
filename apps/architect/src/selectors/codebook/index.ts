@@ -1,13 +1,7 @@
 import { createSelector } from '@reduxjs/toolkit';
 import { get } from 'es-toolkit/compat';
 
-import type {
-  EdgeDefinition,
-  EgoDefinition,
-  NodeDefinition,
-  VariableOptions,
-  Variables,
-} from '@codaco/protocol-validation';
+import type { VariableOptions, Variables } from '@codaco/protocol-validation';
 import type { RootState } from '~/ducks/store';
 
 import { getCodebook } from '../protocol';
@@ -28,26 +22,6 @@ type VariableOption = {
   isUsed?: boolean;
   options?: VariableOptions;
 };
-
-// Memoized selector for getting a specific type
-const getTypeSelector = createSelector(
-  [getCodebook, (_state: RootState, subject: Subject) => subject],
-  (
-    codebook,
-    subject,
-  ): NodeDefinition | EdgeDefinition | EgoDefinition | null => {
-    if (!subject || !codebook) {
-      return null;
-    }
-    const path = subject.type
-      ? [subject.entity, subject.type]
-      : [subject.entity];
-    return get(codebook, path, null);
-  },
-);
-
-export const getType = (state: RootState, subject: Subject) =>
-  getTypeSelector(state, subject);
 
 // Referentially-stable empty result. Reselect's single-slot memoization only
 // caches the LAST call, so any unrelated codebook edit (which always changes
