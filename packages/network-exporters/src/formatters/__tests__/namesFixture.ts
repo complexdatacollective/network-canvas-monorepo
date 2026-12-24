@@ -45,8 +45,8 @@ export const exportOptions = (
  * Record ids are UUIDs; every name is what a researcher might
  * type once names are free: other scripts, spaces, punctuation, quotes and
  * commas (which CSV must quote). Each owner has a dynamic attribute, whose
- * columns are made from its name in the same way. The layout's positions are columns of the
- * person type only, the type a stage sets it for.
+ * columns are made from its name in the same way. The layout's positions are
+ * columns of the person type only, the type a stage sets it for.
  */
 export const namesCodebook = {
   ego: {

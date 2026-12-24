@@ -349,7 +349,8 @@ type `layout`) out of the variables of its node types and into
 `layoutNodeTypes`, list the node types that declared the variable. Second,
 remove the layout variables of ego and of edge types. Third, remove `directed`,
 `endpointRules` and `dynamicAttributes` from every edge type, because a
-schema 8 edge type is undirected and has no dynamic attributes. Interviewer's `schema8ExportInput` makes these changes.
+schema 8 edge type is undirected and has no dynamic attributes. Interviewer's
+`schema8ExportInput` makes these changes.
 
 The pipeline calls `getProtocols` once per run with the deduplicated hash set extracted from the session list. Hashes the host doesn't return are treated as missing — sessions referencing them are routed to `failedExports` with `kind: "protocol-missing"` rather than aborting the run.
 
