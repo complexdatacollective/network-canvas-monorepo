@@ -27,7 +27,12 @@ import {
   undoState,
 } from '~/lib/protocol-draft/draftStore';
 import { acquireLease, releaseLease } from '~/lib/protocol-draft/lease';
-import { createProtocol, openDraft } from '~/lib/protocol-draft/openDraft';
+import {
+  confirmMigration,
+  createProtocol,
+  discardDraft,
+  openDraft,
+} from '~/lib/protocol-draft/openDraft';
 import { reviewDraft } from '~/lib/protocol-draft/publish';
 import { lockProtocolHash } from '~/lib/protocol/lineageLock';
 import { AssetStorageError } from '~/lib/storage/errors';
@@ -1229,6 +1234,86 @@ describe('importing the next version', () => {
       expect(await importNextVersion(request(lineageId))).toMatchObject({
         status: 'draftReplaced',
       });
+    });
+
+    it('counts the draft as changed, and records the version it follows', async () => {
+      const lineageId = lineageOf(await separate(legacyProtocol));
+      const first = request(lineageId);
+      await importNextVersion(first);
+
+      expect(await readDraft(lineageId)).toMatchObject({
+        name: 'Next friends',
+        baseVersionId: lineageId,
+      });
+      expect(await importNextVersion(first)).toMatchObject({
+        status: 'repeated',
+        savedCopy: null,
+      });
+      expect(await importNextVersion(request(lineageId))).toMatchObject({
+        status: 'draftReplaced',
+        savedCopy: { name: 'Next friends (saved copy)' },
+      });
+    });
+
+    it('can follow a schema 8 version that cannot be upgraded', async () => {
+      const lineageId = lineageOf(
+        await separate({
+          ...legacyProtocol,
+          codebook: {
+            ...legacyProtocol.codebook,
+            node: {
+              person: {
+                name: ' ',
+                color: 'node-color-seq-1',
+                shape: { default: 'circle' },
+                variables: {},
+              },
+            },
+          },
+        }),
+      );
+      expect(await openDraft(lineageId)).toMatchObject({ status: 'refused' });
+
+      expect(await importNextVersion(request(lineageId))).toMatchObject({
+        status: 'draftReplaced',
+      });
+      expect(await readDraft(lineageId)).toMatchObject({
+        name: 'Next friends',
+        baseVersionId: lineageId,
+      });
+    });
+
+    it('leaves no upgraded draft when the import throws', async () => {
+      const lineageId = lineageOf(await separate(legacyProtocol));
+      const photo = await uploadPhoto('smile');
+      storageConfig.mockRejectedValue(new Error('No storage'));
+
+      await expect(
+        importNextVersion({ ...request(lineageId), files: [photo] }),
+      ).rejects.toThrow('No storage');
+      expect(await readDraft(lineageId)).toBeNull();
+    });
+
+    it('makes no draft while somebody still has the lease', async () => {
+      const lineageId = lineageOf(await separate(legacyProtocol));
+      await confirmMigration({ lineageId, authoringLocale: 'en' });
+      const editor = await edit(lineageId);
+      await discardDraft({ lineageId, editor, requestId: 'discard' });
+      expect(await readDraft(lineageId)).toBeNull();
+
+      expect(await importNextVersion(request(lineageId))).toEqual({
+        status: 'held',
+        username: 'ada',
+        isYou: true,
+      });
+      expect(await readDraft(lineageId)).toBeNull();
+    });
+
+    it('makes no draft of a protocol that was deleted', async () => {
+      expect(await importNextVersion(request('deleted'))).toEqual({
+        status: 'noDraft',
+      });
+      expect(await readDraft('deleted')).toBeNull();
     });
 
     it('leaves no upgraded draft when a file has expired', async () => {

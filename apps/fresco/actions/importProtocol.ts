@@ -7,12 +7,8 @@ import { getServerIntl } from '~/i18n/server';
 import { addEvent } from '~/lib/activityFeed';
 import { requireApiAuth } from '~/lib/auth/guards';
 import { safeUpdateTag } from '~/lib/cache';
+import { hasDraft } from '~/lib/protocol-draft/draftStore';
 import { acquireLease, releaseLease } from '~/lib/protocol-draft/lease';
-import {
-  confirmMigration,
-  discardDraft,
-  openDraft,
-} from '~/lib/protocol-draft/openDraft';
 import {
   type ImportOutcome,
   importProtocol as importWithoutRecord,
@@ -121,7 +117,7 @@ export async function importNextVersion({
 > {
   const { user } = await requireApiAuth();
   const tabId = createId();
-  const importWith = (fence: bigint) =>
+  const importWith = (fence?: bigint) =>
     importProtocol({
       protocol,
       files,
@@ -134,24 +130,14 @@ export async function importNextVersion({
         authoringLocale,
       },
     });
-  // Only a question about the language comes back, before a draft is needed.
-  if (
+  // Asked before anything else, and also while somebody edits the draft.
+  const asksForLanguage =
     protocol.schemaVersion === LEGACY_SCHEMA_VERSION &&
-    authoringLocale === undefined
-  ) {
-    return importWith(0n);
+    authoringLocale === undefined;
+  if (asksForLanguage || !(await hasDraft(lineageId))) {
+    const outcome = await importWith();
+    if (outcome.status !== 'draftInUse') return outcome;
   }
-
-  let opened = await openDraft(lineageId);
-  const isUpgraded = opened.status === 'needsMigration';
-  if (isUpgraded) {
-    // The file replaces all of this draft, so no upgraded text is kept.
-    opened = await confirmMigration({
-      lineageId,
-      authoringLocale: authoringLocale ?? 'en',
-    });
-  }
-  if (opened.status !== 'open') return opened;
 
   const lease = await acquireLease(
     lineageId,
@@ -169,13 +155,7 @@ export async function importNextVersion({
   }
   const { editor } = lease;
   try {
-    const outcome = await importWith(editor.fence);
-    const isDone =
-      outcome.status === 'draftReplaced' || outcome.status === 'repeated';
-    if (!isDone && isUpgraded) {
-      await discardDraft({ lineageId, editor, requestId: createId() });
-    }
-    return outcome;
+    return await importWith(editor.fence);
   } finally {
     await releaseLease(lineageId, editor);
   }

@@ -6,9 +6,11 @@ import { prisma, type TransactionClient } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import {
   type NotWritten,
+  readDraft,
   store,
   writeOnce,
 } from '~/lib/protocol-draft/draftStore';
+import { readLease } from '~/lib/protocol-draft/lease';
 import {
   migrateForEditing,
   type MigrationRefusal,
@@ -37,6 +39,7 @@ import {
 import { ensureAssetHashes } from '~/lib/protocol/assetHash';
 import { insertVersion } from '~/lib/protocol/insertVersion';
 import { lockProtocolHash, withLineageLock } from '~/lib/protocol/lineageLock';
+import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
 import { claimUploads } from '~/lib/storage/unreferencedFiles';
@@ -79,6 +82,8 @@ export type ImportOutcome =
   /** Import again with the language of the protocol. */
   | { status: 'needsMigration'; preview: MigrationPreview }
   | { status: 'refused'; refusal: MigrationRefusal }
+  /** There is a draft, or somebody has the lease, and no lease was given. */
+  | { status: 'draftInUse' }
   | NotWritten;
 
 type Importer = Readonly<{
@@ -257,6 +262,9 @@ async function importSeparate(
 /**
  * Makes the draft equal to the imported protocol. Its changes are copied to a
  * new protocol first, because nothing can undo this.
+ *
+ * Without a draft, one is made from the imported protocol alone. The live
+ * version is not read, so it does not matter whether it can be upgraded.
  */
 async function importNextVersion(
   { resources, missing }: Imported,
@@ -281,6 +289,35 @@ async function importNextVersion(
     current = migrated.document;
   } else {
     current = document;
+  }
+
+  if (fence === undefined) {
+    return withLineageLock<ImportOutcome>(lineageId, async (tx) => {
+      const { holder } = await readLease(lineageId, { userId, tabId }, tx);
+      if (holder || (await readDraft(lineageId, tx))) {
+        return { status: 'draftInUse' };
+      }
+      const live = await resolveLiveVersion(lineageId, tx);
+      if (live?.lineageId !== lineageId) return { status: 'noDraft' };
+      if (!(await takeResources(tx, resources))) return { status: 'filesGone' };
+
+      await createDraft(tx, lineageId, current, live.id);
+      const draft = await readDraft(lineageId, tx);
+      if (!draft) throw new Error('The draft was not created');
+      // The event makes the draft count as changed, and a repeat do nothing.
+      await store(
+        tx,
+        draft,
+        // There is no lease, and an event does not record its number.
+        {
+          lineageId,
+          editor: { userId, username, tabId, fence: 0n },
+          requestId,
+        },
+        { operation: 'replace', writes: [], resultWith: { savedCopy: null } },
+      );
+      return { status: 'draftReplaced', lineageId, missing, savedCopy: null };
+    });
   }
 
   const request = {

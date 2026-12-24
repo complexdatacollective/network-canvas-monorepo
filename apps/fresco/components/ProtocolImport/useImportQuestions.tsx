@@ -13,10 +13,7 @@ import {
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import {
-  getLanguageChoices,
-  matchLanguageChoice,
-} from '@codaco/protocol-builder/languages/languageChoices';
+import { getLanguageChoices } from '@codaco/protocol-builder/languages/languageChoices';
 import {
   chosenLanguages,
   LanguagePicker,
@@ -245,7 +242,7 @@ function ImportUpgradeDialog({
         placeholder={intl.formatMessage(messages.languagePlaceholder)}
         requiredMessage={intl.formatMessage(messages.languagePlaceholder)}
         choices={getLanguageChoices(intl.locale)}
-        initialValue={[matchLanguageChoice(intl.locale)]}
+        initialValue={[]}
       />
     </MigrationDialog>
   );

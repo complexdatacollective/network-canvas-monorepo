@@ -49,12 +49,15 @@ const importTargetSchema = z.discriminatedUnion('kind', [
     /** Not needed for a protocol that can only be a draft, or without storage. */
     originalFileKey: z.string().min(1).optional(),
   }),
-  /** Replaces the draft, for which the person must have the lease. */
   z.object({
     kind: z.literal('nextVersion'),
     lineageId: z.string().min(1),
     tabId: z.string().min(1),
-    fence: z.bigint(),
+    /**
+     * Of the person's lease, to replace the draft. Without it, the import only
+     * makes a draft for a protocol that has none.
+     */
+    fence: z.bigint().optional(),
     /** Identifies the import, so that a repeat of it changes nothing. */
     requestId: z.string().min(1),
     /** The language of the text of a schema 8 protocol, which is migrated. */

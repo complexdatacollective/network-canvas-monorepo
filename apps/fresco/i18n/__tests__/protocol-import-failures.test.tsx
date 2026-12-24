@@ -640,16 +640,29 @@ describe('importing a protocol with files', () => {
     const dialog = await screen.findByRole('dialog', {
       name: 'Upgrade “fixture.netcanvas”',
     });
+    const upgrade = within(dialog).getByRole('button', {
+      name: 'Upgrade and import',
+    });
+    fireEvent.click(upgrade);
+    // The language of the interface may not be that of the protocol.
+    const language = within(dialog).getByRole('combobox', {
+      name: 'Language of the protocol',
+    });
+    await waitFor(() => expect(language).toBeInvalid());
+    expect(importNextVersion).toHaveBeenCalledOnce();
+
+    fireEvent.click(language);
     fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Upgrade and import' }),
+      await screen.findByRole('option', { name: /^Spanish \(es\)/ }),
     );
+    fireEvent.click(upgrade);
     expect(
       await screen.findByText(
         '“fixture.netcanvas” is now the draft of “Stored protocol”.',
       ),
     ).toBeVisible();
     expect(importNextVersion).toHaveBeenLastCalledWith(
-      expect.objectContaining({ authoringLocale: 'en' }),
+      expect.objectContaining({ authoringLocale: 'es' }),
     );
     // The files of the first attempt are used again.
     expect(uploadedNames).toEqual([['fresh.png']]);
