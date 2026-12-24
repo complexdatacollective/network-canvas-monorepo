@@ -589,6 +589,35 @@ describe('saving', () => {
   });
 });
 
+describe('a change that is lost while the page is left', () => {
+  it('keeps the person on the page when it is lost while it is being saved', async () => {
+    const { client, menu } = await open();
+    const settled = vi.spyOn(client.saves, 'settled').mockResolvedValue(false);
+    act(() => client.setSaves('saving'));
+    fireEvent.click(menu.getByRole('link', { name: /^Codebook/ }));
+    act(() => client.setSaves('saved'));
+    await waitFor(() => expect(settled).toHaveBeenCalled());
+    await act(async () => Promise.resolve());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('keeps the person on the page when it is lost while the dialog is open', async () => {
+    const { client, menu } = await open();
+    act(() => client.setSaves({ failed: true, retry: vi.fn() }));
+    fireEvent.click(menu.getByRole('link', { name: /^Codebook/ }));
+    const dialog = await screen.findByRole('dialog');
+    act(() => client.setSaves('saved'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
 describe('preview', () => {
   it('opens at the first stage with the settings', async () => {
     const { client, menu } = await open();

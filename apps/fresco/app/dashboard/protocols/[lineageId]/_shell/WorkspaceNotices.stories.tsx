@@ -7,16 +7,20 @@ import { withFrescoLocale } from '~/i18n/withFrescoLocale';
 import { createValue } from '~/lib/protocol-editing/createValue';
 
 import TopBar from '../../../_components/navigation/TopBar';
-import SignedOutNotice from './SignedOutNotice';
+import WorkspaceNotices from './WorkspaceNotices';
 
-const signedOut = createValue(true);
+const signedOut = createValue(false);
+const lost = createValue(false);
 
 const Example = () => {
   const [notes, setNotes] = useState<string | undefined>('');
   return (
     <div data-testid="dashboard-layout" className="h-dvh">
       <TopBar />
-      <SignedOutNotice signedOut={signedOut.readable} />
+      <WorkspaceNotices
+        signedOut={signedOut.readable}
+        lost={{ ...lost.readable, dismiss: () => lost.set(false) }}
+      />
       <div className="mt-60 px-8">
         <InputField aria-label="Notes" value={notes} onChange={setNotes} />
       </div>
@@ -25,11 +29,10 @@ const Example = () => {
 };
 
 const meta = {
-  title: 'Dashboard/Protocol editor/Signed out',
+  title: 'Dashboard/Protocol editor/Notices',
   component: Example,
   decorators: [withFrescoLocale],
   parameters: { layout: 'fullscreen', nextjs: { appDirectory: true } },
-  beforeEach: () => signedOut.set(true),
 } satisfies Meta<typeof Example>;
 
 export default meta;
@@ -37,6 +40,10 @@ type Story = StoryObj<typeof meta>;
 
 /** The message stays until the person has signed in again in another tab. */
 export const SignedOut: Story = {
+  beforeEach: () => {
+    signedOut.set(true);
+    lost.set(false);
+  },
   play: async ({ canvas, userEvent, step }) => {
     const notes = canvas.getByRole('textbox', { name: 'Notes' });
     await userEvent.type(notes, 'Not saved');
@@ -53,5 +60,36 @@ export const SignedOut: Story = {
       signedOut.set(true);
       await canvas.findByText('You are signed out');
     });
+  },
+};
+
+/** A change got no answer, and then the person lost the right to edit. */
+export const ChangeLost: Story = {
+  beforeEach: () => {
+    signedOut.set(false);
+    lost.set(true);
+  },
+  play: async ({ canvas, userEvent, step }) => {
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'Your last changes may not be saved',
+    );
+    await step('close the message, and lose another change', async () => {
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Close this message' }),
+      );
+      await waitFor(() => expect(canvas.queryByRole('alert')).toBeNull());
+      lost.set(true);
+      await canvas.findByRole('alert');
+    });
+  },
+};
+
+export const SignedOutWithChangeLost: Story = {
+  beforeEach: () => {
+    signedOut.set(true);
+    lost.set(true);
+  },
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getAllByRole('alert')).toHaveLength(2));
   },
 };

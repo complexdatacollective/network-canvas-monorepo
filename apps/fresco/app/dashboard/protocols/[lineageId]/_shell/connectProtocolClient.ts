@@ -86,6 +86,8 @@ type ProtocolConnection = Readonly<{
   loaded: Promise<void>;
   /** Whether the person must sign in again before anything can be saved. */
   signedOut: Readable<boolean>;
+  /** Whether a change is lost, until the person dismisses the message. */
+  lost: Readable<boolean> & Readonly<{ dismiss: () => void }>;
   /** Called with the address that the router shows. */
   moved: (address: string) => void;
   /** The language of the sentences from now on. */
@@ -286,6 +288,7 @@ function connectDraft({
     },
     loaded,
     signedOut: remote.signedOut,
+    lost: writer.lost,
     connect: () => {
       const stopFeed = feed.connect();
       const stopPresence = feed.subscribe((events) => {
@@ -375,6 +378,10 @@ function connectVersion({
     },
     loaded: loaded.promise,
     signedOut: remote.signedOut,
+    lost: {
+      ...createValue(false).readable,
+      dismiss: () => undefined,
+    },
     connect: () => {
       void load();
       return () => undefined;

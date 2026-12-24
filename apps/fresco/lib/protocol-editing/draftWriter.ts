@@ -61,7 +61,13 @@ export function createDraftWriter({
   const saves = createValue<SaveState>('saved');
   const history =
     createValue<Readonly<{ canUndo: boolean; canRedo: boolean }>>(NO_HISTORY);
-  const unsaved = new Map<string, WireOperation>();
+  /** Changes that got no answer, in order, with the lease of each one. */
+  const unsaved = new Map<
+    string,
+    Readonly<{ operation: WireOperation; under: bigint }>
+  >();
+  const lost = createValue(false);
+  let losses = 0;
   let saving = 0;
   let historyAnswers = 0;
 
@@ -69,6 +75,11 @@ export function createDraftWriter({
     if (saving > 0) saves.set('saving');
     else if (unsaved.size > 0) saves.set({ failed: true, retry });
     else saves.set('saved');
+  };
+
+  const lose = () => {
+    losses += 1;
+    lost.set(true);
   };
 
   const loadHistory = async () => {
@@ -85,27 +96,86 @@ export function createDraftWriter({
   };
 
   /**
-   * Makes a change under the lease that the tab has now, and ends when the page
-   * has the result. When the lease changes before the turn of the change comes,
-   * it is refused with `lost`: it was made from an older draft.
+   * Sends again what got no answer, before anything newer. It dies when there
+   * is still no answer, so that the newer change is not sent either.
    */
-  const write = <A, E, Lost>(
-    call: RemoteCall<A, E>,
-    lost: () => Lost,
-  ): Effect.Effect<A, Effect.Error<Answer<A, E>> | Lost> => {
-    type Written = Effect.Effect<A, Effect.Error<Answer<A, E>> | Lost>;
-    return Effect.suspend((): Written => {
-      const under = lease.fence();
-      if (under === null) return Effect.fail(lost());
+  const sendUnsaved = Effect.suspend(() => {
+    if (unsaved.size === 0) return Effect.void;
+    return Effect.forEach(
+      Array.from(unsaved),
+      ([requestId, { operation, under }]) =>
+        Effect.suspend(() => {
+          if (lease.fence() !== under) {
+            if (unsaved.delete(requestId)) lose();
+            return Effect.void;
+          }
+          return connection
+            .ask((client) =>
+              client('Apply', { protocolId, requestId, operation }),
+            )
+            .pipe(
+              Effect.catch((error) =>
+                Effect.sync(() => {
+                  if (isLeaseRefusal(error)) void lease.check();
+                  else reportError(error, operation.type);
+                  if (unsaved.delete(requestId)) lose();
+                }),
+              ),
+              Effect.tap(() => Effect.sync(() => unsaved.delete(requestId))),
+            );
+        }),
+      { discard: true },
+    ).pipe(
+      Effect.tap(() => Effect.promise(() => feed.refresh())),
+      Effect.tap(() =>
+        Effect.sync(() => {
+          if (lease.fence() !== null) void loadHistory();
+        }),
+      ),
+    );
+  });
+
+  const showSaving = <A, E>(change: Effect.Effect<A, E>) =>
+    Effect.suspend(() => {
       saving += 1;
       showSaves();
+      return Effect.ensuring(
+        change,
+        Effect.sync(() => {
+          saving -= 1;
+          showSaves();
+        }),
+      );
+    });
+
+  /**
+   * Makes a change under the lease that the tab has now, and ends when the page
+   * has the result. When the lease changes before the turn of the change comes,
+   * it is refused with `refusal`: it was made from an older draft.
+   */
+  const write = <A, E, Refusal>(
+    call: RemoteCall<A, E>,
+    refusal: () => Refusal,
+    /** Called without an answer, before the turn of the next change. */
+    onNoAnswer: (under: bigint) => void = () => undefined,
+  ): Effect.Effect<A, Effect.Error<Answer<A, E>> | Refusal> => {
+    type Written = Effect.Effect<A, Effect.Error<Answer<A, E>> | Refusal>;
+    return Effect.suspend((): Written => {
+      const under = lease.fence();
+      if (under === null) return Effect.fail(refusal());
       return turn
         .withPermits(1)(
-          Effect.suspend((): Written =>
-            lease.fence() === under
-              ? connection.ask(call)
-              : Effect.fail(lost()),
-          ).pipe(Effect.tap(() => Effect.promise(() => feed.refresh()))),
+          sendUnsaved.pipe(
+            Effect.andThen(
+              Effect.suspend((): Written =>
+                lease.fence() === under
+                  ? connection.ask(call)
+                  : Effect.fail(refusal()),
+              ),
+            ),
+            Effect.tap(() => Effect.promise(() => feed.refresh())),
+            Effect.tapDefect(() => Effect.sync(() => onNoAnswer(under))),
+          ),
         )
         .pipe(
           Effect.tap(() => Effect.sync(() => void loadHistory())),
@@ -114,12 +184,7 @@ export function createDraftWriter({
               if (isLeaseRefusal(error)) void lease.check();
             }),
           ),
-          Effect.ensuring(
-            Effect.sync(() => {
-              saving -= 1;
-              showSaves();
-            }),
-          ),
+          showSaving,
         );
     });
   };
@@ -132,17 +197,21 @@ export function createDraftWriter({
   };
   const notEditing = () => new NotEditing({ reason: reasonNow() });
 
-  const send = async (
-    requestId: string,
+  const send = (
     operation: WireOperation,
     keep = true,
   ): Promise<ApplyOutcome> => {
-    // Counted until the outcome is known, so that it never looks saved before.
-    saving += 1;
-    const outcome = await Effect.runPromise(
+    const requestId = createId();
+    return Effect.runPromise(
       write(
         (client) => client('Apply', { protocolId, requestId, operation }),
         notEditing,
+        (under) => {
+          if (!keep) return;
+          if (lease.fence() === under) {
+            unsaved.set(requestId, { operation, under });
+          } else lose();
+        },
       ).pipe(
         Effect.map(({ changedSections }): ApplyOutcome => ({
           status: changedSections.length === 0 ? 'unchanged' : 'saved',
@@ -177,22 +246,23 @@ export function createDraftWriter({
         ),
       ),
     );
-    if (keep && outcome.status === 'failed' && outcome.retryable) {
-      unsaved.set(requestId, operation);
-    }
-    saving -= 1;
-    showSaves();
-    return outcome;
   };
 
-  function retry() {
-    const again = Array.from(unsaved);
-    unsaved.clear();
-    for (const [requestId, operation] of again) void send(requestId, operation);
-  }
+  const retry = () => {
+    void Effect.runPromise(
+      turn
+        .withPermits(1)(sendUnsaved)
+        .pipe(
+          // Without an answer, the changes wait for the next attempt.
+          Effect.catchDefect(() => Effect.void),
+          showSaving,
+        ),
+    );
+  };
 
   lease.view.subscribe(() => {
     if (lease.view.getSnapshot().status === 'editing') return;
+    if (unsaved.size > 0) lose();
     unsaved.clear();
     historyAnswers += 1;
     history.set(NO_HISTORY);
@@ -223,15 +293,18 @@ export function createDraftWriter({
       ...saves.readable,
       settled: () =>
         new Promise<boolean>((resolve) => {
+          const before = losses;
           const settle = () => {
             if (saving > 0) return;
             stop();
-            resolve(unsaved.size === 0);
+            resolve(unsaved.size === 0 && losses === before);
           };
           const stop = saves.readable.subscribe(settle);
           settle();
         }),
     },
+    /** Whether a change can no longer be saved, until the person dismisses it. */
+    lost: { ...lost.readable, dismiss: () => lost.set(false) },
     history: history.readable,
     loadHistory,
     write,
@@ -240,14 +313,25 @@ export function createDraftWriter({
         operation.type === 'replaceProtocol'
           ? { ...operation, protocol: Redacted.make(operation.protocol) }
           : operation;
-      if (isWireOperation(wire)) return send(createId(), wire);
+      if (isWireOperation(wire)) {
+        // The same copy, tried again: the stage is copied only once.
+        for (const [requestId, { operation: earlier }] of unsaved) {
+          if (
+            earlier.type === 'duplicateStage' &&
+            wire.type === 'duplicateStage' &&
+            earlier.stageId === wire.stageId
+          ) {
+            unsaved.delete(requestId);
+          }
+        }
+        return send(wire);
+      }
       reportError(new Error('The operation is malformed'), operation.type);
       return Promise.resolve({ status: 'failed', retryable: false });
     },
     /** Without an answer, the person adds the resource again. */
     commit: (editId: string, resourceId: string) =>
       send(
-        createId(),
         { type: 'commitResources', editId, resourceIds: [resourceId] },
         false,
       ),

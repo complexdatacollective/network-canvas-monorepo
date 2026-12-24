@@ -30,7 +30,10 @@ export type ProtocolEditingClient = Readonly<{
     }>;
   saves: Readable<SaveState> &
     Readonly<{
-      /** Whether everything is saved, once nothing is being saved. */
+      /**
+       * Whether everything is saved, once nothing is being saved. It is not
+       * when a change is lost in the meantime.
+       */
       settled: () => Promise<boolean>;
     }>;
   publish: Readonly<{

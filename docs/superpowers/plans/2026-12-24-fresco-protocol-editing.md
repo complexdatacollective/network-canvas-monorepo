@@ -207,6 +207,7 @@ None of these checks has been completed. For the first two, the rules for the la
      | Delete        | 86    | 85    | 98    |
 
    - The time for each action includes the answer of the server and the next question for changes, which the page asks every 3 seconds.
+   - Measured again after the order of unsaved changes was corrected, in the same way, with 199 Information stages and one finish stage. The longest task of any action was 110 ms, when the map opened. Moving a stage took at most 80 ms, deleting one 73 ms, zooming 64 ms and duplicating a stage 55 ms.
 
 ## Coverage of the design
 

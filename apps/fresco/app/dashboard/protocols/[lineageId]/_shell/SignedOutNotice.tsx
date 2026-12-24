@@ -42,18 +42,16 @@ export default function SignedOutNotice({
   if (!isSignedOut) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-4 top-[calc(var(--top-bar-height)+0.5rem)] z-50 flex justify-center print:hidden">
-      <Alert
-        variant="destructive"
-        className="pointer-events-auto m-0 max-w-2xl shadow-lg"
-      >
-        <AlertTitle>{intl.formatMessage(messages.title)}</AlertTitle>
-        <AlertDescription>
-          {intl.formatMessage(messages.description, {
-            link: signInLink,
-          })}
-        </AlertDescription>
-      </Alert>
-    </div>
+    <Alert
+      variant="destructive"
+      className="pointer-events-auto m-0 max-w-2xl shadow-lg"
+    >
+      <AlertTitle>{intl.formatMessage(messages.title)}</AlertTitle>
+      <AlertDescription>
+        {intl.formatMessage(messages.description, {
+          link: signInLink,
+        })}
+      </AlertDescription>
+    </Alert>
   );
 }

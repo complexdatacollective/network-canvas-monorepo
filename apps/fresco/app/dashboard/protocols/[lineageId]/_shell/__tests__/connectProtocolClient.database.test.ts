@@ -133,6 +133,17 @@ const open = async (person: string) => {
   };
 };
 
+/** Runs `change` while the server cannot be reached. */
+const offline = async <T>(change: () => Promise<T>) => {
+  const connected = fetch;
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+  try {
+    return await change();
+  } finally {
+    vi.stubGlobal('fetch', connected);
+  }
+};
+
 const until = <T>(readable: Readable<T>, holds: (value: T) => boolean) =>
   vi.waitFor(() => expect(holds(readable.getSnapshot())).toBe(true), {
     timeout: 15_000,
@@ -230,6 +241,94 @@ describe('one person who edits', () => {
     failed.retry();
     expect(await client.saves.settled()).toBe(true);
     expect(nameNow()).toBe('Friends');
+  });
+
+  it('saves a change that got no answer before a newer one', async () => {
+    const { client, host, nameNow, lost } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const details = () => {
+      const { name, description } = host.protocol.getSnapshot().protocol;
+      return { name, description };
+    };
+    await offline(() =>
+      host.edit({
+        type: 'setDetails',
+        name: 'Older',
+        description: 'Only in the older change',
+      }),
+    );
+    const failed = client.saves.getSnapshot();
+    if (typeof failed === 'string') throw new Error('The change was saved');
+
+    expect(
+      await host.edit({ type: 'setDetails', name: 'Newer' }),
+    ).toMatchObject({ status: 'saved' });
+    expect(client.saves.getSnapshot()).toBe('saved');
+    expect(details()).toEqual({
+      name: 'Newer',
+      description: 'Only in the older change',
+    });
+
+    // The button may still be on the screen when it is pressed.
+    failed.retry();
+    expect(await client.saves.settled()).toBe(true);
+    expect(nameNow()).toBe('Newer');
+    expect(lost.getSnapshot()).toBe(false);
+  });
+
+  it('keeps the order of changes that were made together while offline', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    await offline(() =>
+      Promise.all(
+        ['First', 'Second', 'Third'].map((name) =>
+          host.edit({ type: 'setDetails', name }),
+        ),
+      ),
+    );
+    const failed = client.saves.getSnapshot();
+    if (typeof failed === 'string') throw new Error('The changes were saved');
+    failed.retry();
+    expect(await client.saves.settled()).toBe(true);
+    expect(nameNow()).toBe('Third');
+    for (const name of ['Second', 'First', 'Study']) {
+      await host.history.undo();
+      expect(nameNow()).toBe(name);
+    }
+  });
+
+  it('adds one copy of a stage when copying it is tried again', async () => {
+    const { client, host } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const stages = () => host.protocol.getSnapshot().protocol.stages;
+    const before = stages().length;
+    const [stage] = stages();
+    if (stage === undefined) throw new Error('There is no stage');
+    const copy = (newStageId: string) =>
+      host.edit({
+        type: 'duplicateStage',
+        stageId: stage.id,
+        newStageId,
+        label: 'Copy',
+      });
+    await offline(() => copy('00000000-0000-4000-8000-000000000001'));
+    expect(await copy('00000000-0000-4000-8000-000000000002')).toMatchObject({
+      status: 'saved',
+    });
+    expect(client.saves.getSnapshot()).toBe('saved');
+    expect(stages()).toHaveLength(before + 1);
+  });
+
+  it('says that a change is lost when it is refused at the next attempt', async () => {
+    const { client, host, lost } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    await offline(() => host.edit({ type: 'setDetails', name: '' }));
+    const failed = client.saves.getSnapshot();
+    if (typeof failed === 'string') throw new Error('The change was saved');
+    expect(lost.getSnapshot()).toBe(false);
+    failed.retry();
+    expect(await client.saves.settled()).toBe(false);
+    expect(lost.getSnapshot()).toBe(true);
   });
 });
 
@@ -385,6 +484,55 @@ describe('two people', () => {
     expect(ada.host.protocol.getSnapshot().protocol.stages[0]?.label).toBe(
       'Written by Ada',
     );
+  });
+});
+
+describe('a change without an answer when the lease ends', () => {
+  it('says that the change is lost until the person dismisses it', async () => {
+    const { client, host, nameNow, lost } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    await offline(() => host.edit({ type: 'setDetails', name: 'Friends' }));
+    expect(lost.getSnapshot()).toBe(false);
+    await vi.waitFor(() => expect(answering).toBe(0));
+    await expireLease(LINEAGE);
+    wake();
+    await until(client.lease, isStatus('free'));
+
+    expect(lost.getSnapshot()).toBe(true);
+    expect(nameNow()).toBe('Study');
+
+    // It stays after the person edits again, and the change is not sent.
+    client.lease.acquire();
+    await until(client.lease, isStatus('editing'));
+    await host.edit({ type: 'setDetails', description: 'Later' });
+    expect(nameNow()).toBe('Study');
+    expect(lost.getSnapshot()).toBe(true);
+    lost.dismiss();
+    expect(lost.getSnapshot()).toBe(false);
+  });
+
+  it('says so when the lease ends before the change fails', async () => {
+    const { client, host, lost } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const connected = fetch;
+    let fail = () => undefined as void;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const body = await new Request('http://localhost', init).clone().text();
+      if (!body.includes('"Apply"')) return connected(input, init);
+      return new Promise((_, reject) => {
+        fail = () => reject(new TypeError('offline'));
+      });
+    });
+    const editing = host.edit({ type: 'setDetails', name: 'Friends' });
+    const settled = client.saves.settled();
+    await expireLease(LINEAGE);
+    wake();
+    await until(client.lease, isStatus('free'));
+    fail();
+    expect(await editing).toEqual({ status: 'failed', retryable: true });
+    expect(await settled).toBe(false);
+    expect(client.saves.getSnapshot()).toBe('saved');
+    expect(lost.getSnapshot()).toBe(true);
   });
 });
 

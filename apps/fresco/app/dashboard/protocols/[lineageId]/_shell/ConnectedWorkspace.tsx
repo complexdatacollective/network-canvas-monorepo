@@ -21,7 +21,7 @@ import type {
 import { connectProtocolClient } from './connectProtocolClient';
 import ProtocolLoading from './ProtocolLoading';
 import ProtocolWorkspace from './ProtocolWorkspace';
-import SignedOutNotice from './SignedOutNotice';
+import WorkspaceNotices from './WorkspaceNotices';
 
 type ConnectedWorkspaceProps = Readonly<{
   summary: ProtocolSummary;
@@ -48,7 +48,10 @@ export default function ConnectedWorkspace({
 
   return (
     <>
-      <SignedOutNotice signedOut={connection.signedOut} />
+      <WorkspaceNotices
+        signedOut={connection.signedOut}
+        lost={connection.lost}
+      />
       <Suspense fallback={<ProtocolLoading />}>
         <LoadedWorkspace
           loaded={connection.loaded}
