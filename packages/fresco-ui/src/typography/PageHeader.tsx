@@ -1,5 +1,8 @@
+'use client';
+
 import type { HTMLAttributes, ReactNode } from 'react';
 
+import { routeFocusTargetProps } from '../navigation/RouteFocus';
 import Heading from './Heading';
 import Paragraph from './Paragraph';
 
@@ -21,7 +24,12 @@ const PageHeader = ({
   ...props
 }: PageHeaderProps) => {
   const heading = (
-    <Heading level="h1" variant="page-heading" margin="none">
+    <Heading
+      level="h1"
+      variant="page-heading"
+      margin="none"
+      {...routeFocusTargetProps}
+    >
       {headerText}
     </Heading>
   );
