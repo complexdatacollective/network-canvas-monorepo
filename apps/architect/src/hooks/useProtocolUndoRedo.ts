@@ -1,12 +1,20 @@
 import { useCallback, useMemo } from 'react';
 
+import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
+import { confirmDiscardNestedDraft } from '~/components/DialogForm/confirmDiscardNestedDraft';
+import {
+  discardNestedDrafts,
+  hasDirtyNestedDraft,
+} from '~/components/DialogForm/nestedDraftRegistry';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   redoWithNavigation,
   undoWithNavigation,
 } from '~/ducks/modules/activeProtocol';
+import { useSingleFlight } from '~/hooks/useSingleFlight';
 import { getCanRedo, getCanUndo } from '~/selectors/protocol';
+
 type ProtocolUndoRedo = {
   canUndo: boolean;
   canRedo: boolean;
@@ -63,6 +71,10 @@ const redoAnnouncement = (navigatedTo: string | null): string => {
  * the result, neither of which a screen reader would otherwise report. The
  * announcement is skipped when the timeline refused the operation, so it can
  * never claim a change that did not happen.
+ *
+ * An editor that is open on the page with unsaved changes, such as an
+ * attribute's row on the Codebook page, was opened on the protocol as it is
+ * now. The researcher is asked before the operation discards those changes.
  */
 export const useProtocolUndoRedo = (): ProtocolUndoRedo => {
   const dispatch = useAppDispatch();
@@ -71,17 +83,41 @@ export const useProtocolUndoRedo = (): ProtocolUndoRedo => {
   const canUndo = useAppSelector(getCanUndo);
   const canRedo = useAppSelector(getCanRedo);
 
+  const { openDialog } = useDialog();
+  // One question at a time, whichever of the two is pressed meanwhile.
+  const askFirst = useSingleFlight(
+    useCallback(
+      async (operation: () => void) => {
+        if (!(await confirmDiscardNestedDraft(openDialog))) return;
+        discardNestedDrafts();
+        operation();
+      },
+      [openDialog],
+    ),
+  );
+  const perform = useCallback(
+    (operation: () => void) => {
+      if (hasDirtyNestedDraft()) void askFirst(operation);
+      else operation();
+    },
+    [askFirst],
+  );
+
   const undo = useCallback(() => {
-    const outcome = dispatch(undoWithNavigation());
-    if (!outcome.applied) return;
-    announce(undoAnnouncement(outcome.navigatedTo));
-  }, [announce, dispatch]);
+    perform(() => {
+      const outcome = dispatch(undoWithNavigation());
+      if (!outcome.applied) return;
+      announce(undoAnnouncement(outcome.navigatedTo));
+    });
+  }, [announce, dispatch, perform]);
 
   const redo = useCallback(() => {
-    const outcome = dispatch(redoWithNavigation());
-    if (!outcome.applied) return;
-    announce(redoAnnouncement(outcome.navigatedTo));
-  }, [announce, dispatch]);
+    perform(() => {
+      const outcome = dispatch(redoWithNavigation());
+      if (!outcome.applied) return;
+      announce(redoAnnouncement(outcome.navigatedTo));
+    });
+  }, [announce, dispatch, perform]);
 
   return useMemo(
     () => ({ canUndo, canRedo, undo, redo }),

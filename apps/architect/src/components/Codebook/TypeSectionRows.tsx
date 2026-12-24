@@ -175,7 +175,8 @@ type TypeSectionRowsProps = SectionRowsProps &
     openAttributeId: string | undefined;
     onToggleAttribute: (id: string) => void;
     onCloseAttribute: () => void;
-    onAttributeEdited: () => void;
+    onAttributeEditedChange: (edited: boolean) => void;
+    onAttributeSaved: () => void;
     editorRef: Ref<CodebookVariableInlineEditorHandle>;
     onEditType: (focus?: string) => void;
     onAddAttribute: () => void;
@@ -196,7 +197,8 @@ const TypeSectionRows = ({
   openAttributeId,
   onToggleAttribute,
   onCloseAttribute,
-  onAttributeEdited,
+  onAttributeEditedChange,
+  onAttributeSaved,
   editorRef,
   onEditType,
   onAddAttribute,
@@ -354,7 +356,8 @@ const TypeSectionRows = ({
               onToggle={() => onToggleAttribute(attribute.id)}
               editorRef={editorRef}
               onClose={onCloseAttribute}
-              onEdited={onAttributeEdited}
+              onEditedChange={onAttributeEditedChange}
+              onSaved={onAttributeSaved}
               onDelete={() => onDeleteAttribute(attribute)}
               readOnly={readOnly}
               highlighted={

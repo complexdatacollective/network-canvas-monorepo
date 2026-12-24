@@ -249,7 +249,8 @@ type AttributeRowProps = Readonly<{
   onToggle: () => void;
   editorRef: Ref<CodebookVariableInlineEditorHandle>;
   onClose: () => void;
-  onEdited: () => void;
+  onEditedChange: (edited: boolean) => void;
+  onSaved: () => void;
   onDelete: () => void;
   readOnly: boolean;
   highlighted: boolean;
@@ -265,7 +266,8 @@ export const AttributeRow = ({
   onToggle,
   editorRef,
   onClose,
-  onEdited,
+  onEditedChange,
+  onSaved,
   onDelete,
   readOnly,
   highlighted,
@@ -325,7 +327,8 @@ export const AttributeRow = ({
                   variableId={attribute.id}
                   readOnly={readOnly}
                   onClose={onClose}
-                  onEdited={onEdited}
+                  onEditedChange={onEditedChange}
+                  onSaved={onSaved}
                   {...(inUse
                     ? { typeFixedNote: intl.formatMessage(messages.typeFixed) }
                     : {})}

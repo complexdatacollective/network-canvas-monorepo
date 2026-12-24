@@ -2,7 +2,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ComponentProps, StrictMode } from 'react';
+import { type ComponentProps, type ReactNode, StrictMode } from 'react';
 import { Provider } from 'react-redux';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
@@ -22,6 +22,8 @@ type Options = ComponentProps<typeof Codebook> & {
   readOnly?: boolean;
   /** Keeps the search and the filter of the page rendered before it. */
   keepView?: boolean;
+  /** Rendered before the codebook, within the same providers. */
+  before?: ReactNode;
 };
 
 /** The Codebook page's content for a protocol, by default the development one. */
@@ -30,6 +32,7 @@ export const renderCodebook = ({
   prepare,
   readOnly = false,
   keepView = false,
+  before,
   ...props
 }: Options = {}) => {
   if (!keepView) clearCodebookView();
@@ -49,6 +52,7 @@ export const renderCodebook = ({
         <QueryClientProvider client={client}>
           <ProtocolReadOnlyContext value={readOnly}>
             <DialogProvider>
+              {before}
               <Codebook {...next} />
             </DialogProvider>
           </ProtocolReadOnlyContext>

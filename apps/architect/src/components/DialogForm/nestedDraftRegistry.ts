@@ -49,6 +49,25 @@ export const hasDirtyNestedDraft = (): boolean => {
   return false;
 };
 
+const discardListeners = new Set<() => void>();
+
+/**
+ * Tells the open editors that the researcher has agreed to lose their unsaved
+ * changes, for an action that leaves the page as it is, such as Undo. A move to
+ * another page needs no telling: it takes the editors away.
+ */
+export const discardNestedDrafts = () => {
+  for (const discard of discardListeners) discard();
+};
+
+/** Calls `discard` when an editor on the page has to give up its draft. */
+export const onNestedDraftsDiscarded = (discard: () => void): (() => void) => {
+  discardListeners.add(discard);
+  return () => {
+    discardListeners.delete(discard);
+  };
+};
+
 /**
  * Whether ANY nested editor is open, dirty or not.
  *

@@ -6,7 +6,10 @@ import {
   useState,
 } from 'react';
 
-import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  canonicalize,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
 
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
 import {
@@ -42,8 +45,8 @@ export type CodebookVariableInlineEditorProps = Readonly<{
   onClose(): void;
   /** Told that the changes were saved, before `onClose`. */
   onSaved?(): void;
-  /** Told when the first change is made. */
-  onEdited?(): void;
+  /** Told when the editor comes to have unsaved changes, or to have none. */
+  onEditedChange?(edited: boolean): void;
   /** What the host shows of the attribute beside the fields. */
   children?: ReactNode;
   ref?: Ref<CodebookVariableInlineEditorHandle>;
@@ -64,7 +67,7 @@ export default function CodebookVariableInlineEditor({
   readOnly = false,
   onClose,
   onSaved,
-  onEdited,
+  onEditedChange,
   children,
   ref,
 }: CodebookVariableInlineEditorProps) {
@@ -73,25 +76,34 @@ export default function CodebookVariableInlineEditor({
   const managedByStages = useStageManagedOptionsLock();
   const document = useOpenedCodebookSectionDocument(subject);
   const stored = variablesForSubject(protocolContext, subject)[variableId];
-  // Kept once read: the draft stays on screen if the attribute is deleted
-  // elsewhere, and the save says why it was refused.
-  const [opened, setOpened] = useState(stored);
-  if (opened === undefined && stored !== undefined) setOpened(stored);
+  const [edited, setEdited] = useState(false);
+  // What the draft starts from. Unsaved changes are kept over it whatever
+  // becomes of the attribute; without any, the editor starts again from the
+  // attribute as it is stored now, for example after Undo, so that a save never
+  // writes back values that the attribute no longer has. An attribute that is
+  // deleted is the host's to stop listing.
+  const [seed, setSeed] = useState({ variable: stored, count: 0 });
+  if (
+    stored !== undefined &&
+    !edited &&
+    canonicalize(stored) !== canonicalize(seed.variable)
+  ) {
+    setSeed({ variable: stored, count: seed.count + 1 });
+  }
 
   const [submitting, setSubmitting] = useState(false);
   const [footerSlot, setFooterSlot] = useState<HTMLDivElement | null>(null);
-  const edited = useRef(false);
   const afterClose = useRef<(() => void) | undefined>(undefined);
 
   const close = () => {
     const then = afterClose.current;
     afterClose.current = undefined;
-    edited.current = false;
+    setEdited(false);
     onClose();
     then?.();
   };
   const guardedClose = useDiscardDraftGuard({
-    hasDraft: () => edited.current,
+    hasDraft: () => edited,
     onClose: close,
     // A reader has nothing to lose, and is not an open editor to the host.
     open: !readOnly,
@@ -105,7 +117,7 @@ export default function CodebookVariableInlineEditor({
   };
   useImperativeHandle(ref, () => ({ requestClose }));
 
-  if (document === undefined || opened === undefined) return null;
+  if (document === undefined || seed.variable === undefined) return null;
 
   return (
     <div className="@container">
@@ -113,11 +125,11 @@ export default function CodebookVariableInlineEditor({
         <VariableEditor
           mode="update"
           chrome="inline"
-          openId={variableId}
+          openId={`${variableId}:${seed.count}`}
           subject={subject}
           authoritativeDocument={document}
           variableId={variableId}
-          initialDraft={{ ...opened }}
+          initialDraft={{ ...seed.variable }}
           layouts={protocolContext.codebook.layouts}
           managedByStages={managedByStages(subject, variableId) ?? null}
           readOnly={readOnly}
@@ -126,9 +138,10 @@ export default function CodebookVariableInlineEditor({
             : { typeFixed: true, typeFixedNote })}
           footerSlot={footerSlot}
           onCancel={() => requestClose()}
-          onDraftChange={() => {
-            if (!edited.current) onEdited?.();
-            edited.current = true;
+          onDraftChange={(_draft, changed) => {
+            if (changed === edited) return;
+            setEdited(changed);
+            onEditedChange?.(changed);
           }}
           // Laid over the section the lock hands back, not the one the editor
           // read, so an attribute a collaborator added meanwhile is kept.

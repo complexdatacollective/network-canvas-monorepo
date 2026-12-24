@@ -302,7 +302,11 @@ type VariableEditorCommonProps = Readonly<{
     variableName: string,
     optionRowChoices?: readonly OptionRowChoiceValue[],
   ): void;
-  onDraftChange?(draft: CodebookVariableDraft): void;
+  /**
+   * Told of each change to the draft, and whether the draft then differs from
+   * the one that the editor opened with.
+   */
+  onDraftChange?(draft: CodebookVariableDraft, changed: boolean): void;
   allowedVariableTypes?: readonly VariableType[];
   lockedOptions?: readonly OptionSeed[] | null;
   /**
@@ -599,9 +603,12 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
     (nextDraft: CodebookVariableDraft) => {
       setIssues([]);
       setDraft(nextDraft);
-      onDraftChange?.(nextDraft);
+      onDraftChange?.(
+        nextDraft,
+        canonicalize(nextDraft) !== canonicalize(seededDraft),
+      );
     },
-    [onDraftChange],
+    [onDraftChange, seededDraft],
   );
 
   const replaceProperty = useCallback(

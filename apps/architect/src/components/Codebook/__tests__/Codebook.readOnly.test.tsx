@@ -58,6 +58,21 @@ describe('Codebook while another tab owns the protocol', () => {
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
+  it('gives focus to the row that was opened last', async () => {
+    const { user } = renderCodebook({ readOnly: true });
+    await user.click(
+      screen.getByRole('button', { name: 'View attribute contactFreq' }),
+    );
+    const next = screen.getByRole('button', {
+      name: 'View attribute contactType',
+    });
+    // Anywhere in the row.
+    await user.click(next.closest('tr')?.querySelector('td') ?? next);
+
+    expect(next).toHaveAttribute('aria-expanded', 'true');
+    expect(next).toHaveFocus();
+  });
+
   it('keeps the search, the unused filter and the sections usable', async () => {
     const { user } = renderCodebook({ readOnly: true });
 

@@ -24,7 +24,10 @@ import {
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { CodebookVariableInlineEditorHandle } from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
-import { registerNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
+import {
+  onNestedDraftsDiscarded,
+  registerNestedDraft,
+} from '~/components/DialogForm/nestedDraftRegistry';
 import { useAppSelector } from '~/ducks/hooks';
 import { getActiveProtocolId } from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/store';
@@ -109,37 +112,38 @@ const HEADINGS_HEIGHT = '2.75rem';
 const HEADERS_HEIGHT = '7rem';
 
 /**
- * The sections with the open attribute in them, whether or not the filters
- * would list it: an editor with unsaved changes is never taken off the page
- * by a search.
+ * The sections with some attributes in them, whether or not the filters would
+ * list those: the row that is being edited, and one that was just saved, are
+ * not taken off the page by the change that was made there.
  */
-const withOpenAttribute = (
+const withAttributes = (
   listed: readonly CodebookSection[],
   all: readonly CodebookSection[],
-  open: OpenAttribute,
+  kept: readonly OpenAttribute[],
 ): readonly CodebookSection[] => {
   const byKey = new Map(listed.map((section) => [section.key, section]));
   return all.flatMap((section) => {
     const match = byKey.get(section.key);
-    if (section.key !== open.sectionKey || section.kind !== 'type') {
+    const keptHere = new Set(
+      kept.flatMap(({ sectionKey, id }) =>
+        sectionKey === section.key ? [id] : [],
+      ),
+    );
+    if (keptHere.size === 0 || section.kind !== 'type') {
       return match ? [match] : [];
     }
-    const kept = new Map(
-      match?.kind === 'type'
-        ? match.attributes.map((attribute) => [attribute.id, attribute])
-        : [],
-    );
+    const matching = match?.kind === 'type' ? match : undefined;
     const attributes = section.attributes.flatMap((attribute) => {
-      const shown = kept.get(attribute.id);
+      const shown = matching?.attributes.find(({ id }) => id === attribute.id);
       if (shown) return [shown];
-      return attribute.id === open.id ? [attribute] : [];
+      return keptHere.has(attribute.id) ? [attribute] : [];
     });
+    if (matching === undefined && attributes.length === 0) return [];
     return [
       {
         ...section,
         attributes,
-        dynamicAttributes:
-          match?.kind === 'type' ? match.dynamicAttributes : [],
+        dynamicAttributes: matching?.dynamicAttributes ?? [],
       },
     ];
   });
@@ -188,10 +192,16 @@ const Codebook = (props: CodebookProps) => {
 };
 
 /** Where focus goes when what had it is deleted. */
-const focusSection = (sectionKey: string) => () =>
-  document.getElementById(sectionControlId(sectionKey));
 const focusPage = () =>
   document.querySelector<HTMLElement>('[data-route-focus-target]');
+/** The first of these sections that the page still lists, or the page. */
+const focusFirstSection = (sectionKeys: readonly string[]) => () => {
+  for (const key of sectionKeys) {
+    const control = document.getElementById(sectionControlId(key));
+    if (control) return control;
+  }
+  return focusPage();
+};
 
 /** Somewhere on the page to move to once it is drawn. */
 type Destination = Readonly<{
@@ -227,15 +237,28 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     setOpenAttribute(null);
     setEdited(false);
   }, []);
+  // An attribute that is gone, for example because its creation was undone,
+  // is no longer open, and does not open again if it comes back.
+  if (openAttribute !== null && !hasAttribute(sections, openAttribute)) {
+    closeAttribute();
+  }
+  useEffect(() => onNestedDraftsDiscarded(closeAttribute), [closeAttribute]);
+  // The attribute that was saved last, until the filters change.
+  const [saved, setSaved] = useState<OpenAttribute | null>(null);
 
   const matching = useMemo(
     () => filterCodebookSections(sections, { search, unusedOnly }, intl.locale),
     [sections, search, unusedOnly, intl.locale],
   );
-  const listed =
-    openAttribute !== null && edited
-      ? withOpenAttribute(matching, sections, openAttribute)
-      : matching;
+  const listed = useMemo(
+    () =>
+      withAttributes(
+        matching,
+        sections,
+        [openAttribute, saved].filter((attribute) => attribute !== null),
+      ),
+    [matching, sections, openAttribute, saved],
+  );
 
   const headingRef = useRef<HTMLTableCellElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
@@ -334,7 +357,10 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     const wasOpen =
       openAttribute?.sectionKey === sectionKey && openAttribute.id === id;
     leaveAttribute(() => {
-      if (!wasOpen) setOpenAttribute({ sectionKey, id });
+      if (wasOpen) return;
+      setOpenAttribute({ sectionKey, id });
+      // Closing the row that was open gave focus to that row.
+      document.getElementById(rowControlId(sectionKey, id))?.focus();
     });
   };
 
@@ -352,7 +378,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     leaveAttribute(() => {
       toggle();
       // Closing the editor gave focus to its row, which goes too.
-      focusSection(sectionKey)()?.focus();
+      document.getElementById(sectionControlId(sectionKey))?.focus();
     });
   };
 
@@ -431,7 +457,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
       ),
     [sections],
   );
-  const resultCount = matching.reduce(
+  const resultCount = listed.reduce(
     (count, section) =>
       section.kind === 'type'
         ? count + section.attributes.length + section.dynamicAttributes.length
@@ -449,6 +475,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
             // An editor with nothing to lose is closed rather than coming
             // and going with what is typed.
             if (openAttribute !== null && !edited) closeAttribute();
+            setSaved(null);
             updateView({
               search: filter.search,
               unusedOnly: filter.unusedOnly,
@@ -464,9 +491,9 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
           <output aria-live="polite" className="sr-only" lang="en">
             {/* oxlint-disable formatjs/no-literal-string-in-jsx -- screen-reader text */}
             {filtering &&
-              (matching.length === 0
+              (listed.length === 0
                 ? 'Nothing matches'
-                : `Attributes found: ${resultCount}. Sections shown: ${matching.length}.`)}
+                : `Attributes found: ${resultCount}. Sections shown: ${listed.length}.`)}
             {/* oxlint-enable formatjs/no-literal-string-in-jsx */}
           </output>
           <Table
@@ -502,7 +529,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                 ))}
               </TableRow>
             </TableHeader>
-            {listed.map((section) => {
+            {listed.map((section, index) => {
               const shared = {
                 columns,
                 pinned: section.key === reading,
@@ -545,7 +572,8 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                       )
                       ?.focus();
                   }}
-                  onAttributeEdited={() => setEdited(true)}
+                  onAttributeEditedChange={setEdited}
+                  onAttributeSaved={() => setSaved(openAttribute)}
                   editorRef={editorRef}
                   onEditType={(focus) =>
                     editEntity(
@@ -559,7 +587,14 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                     deleteAttribute(
                       subject,
                       attribute,
-                      focusSection(section.key),
+                      focusFirstSection([
+                        section.key,
+                        ...listed.slice(index + 1).map(({ key }) => key),
+                        ...listed
+                          .slice(0, index)
+                          .map(({ key }) => key)
+                          .toReversed(),
+                      ]),
                       closeAttribute,
                     )
                   }
