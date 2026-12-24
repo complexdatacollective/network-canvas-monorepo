@@ -201,7 +201,7 @@ export function createRemoteAdapter(options: RemoteAdapterOptions): Readonly<{
 }>;
 ```
 
-- Connect the pages to it: replace the body of `connectProtocolClient({ lineageId, source, initialCursor })` in `F/app/dashboard/protocols/[lineageId]/_shell/connectProtocolClient.ts`, which throws until then. It returns the `ProtocolEditingClient` of `F/lib/protocol-editing/client.ts`, whose `host(source)` uses the adapter. The protocol and stage pages do not work in the running app before this step. It must be finished before task 6.1 of the main plan starts.
+- Connect the pages to it: replace the body of `connectProtocolClient({ lineageId, source, initialCursor })` in `F/app/dashboard/protocols/[lineageId]/_shell/connectProtocolClient.ts`, which throws until then. It returns the `ProtocolEditingClient` of `F/lib/protocol-editing/client.ts`, whose `host(source)` uses the adapter. The protocol and stage pages do not work in the running app before this step. It must be finished before task 6.1 of the main plan starts. Then do check 3 of "Checks that are still open" in the main plan, which measures a protocol with 200 stages.
 - `history.undo()` and `history.redo()` resolve only after the host's `protocol` snapshot contains the change. `FloatingToolbars` reads the name of the changed stage from that snapshot to announce it.
 - `WatchProtocol` is a stream that does not end: call, wait `watchIntervalMs`, call again from the last cursor. Keep the cursor outside the stream, so that a remount resumes. Move it only after the event was delivered; the proof moves it slightly earlier.
 - Pass presence on only when it changed.
