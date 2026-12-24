@@ -156,6 +156,12 @@ export type StageEditorFormContextValue = Readonly<{
   creation: StageCreation | undefined;
   /** Someone else holds this section's lock. */
   readOnly: boolean;
+  /**
+   * What to say of a change that was not made because the stage is read-only,
+   * with the reason: for a control that finds out for itself that it may no
+   * longer write, and reports it (`reportRefusedWrite`).
+   */
+  writeRefusal: string;
   outline: SectionOutlineStore;
   /**
    * Asks the editor's check of the draft to run again although the form has

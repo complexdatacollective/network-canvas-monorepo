@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 
+import type { TranslationRow } from '@codaco/protocol-builder-core/derived/translationRows';
 import type { LocaleTag } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
-import type { TranslationRow } from '~/selectors/issues';
 
 import { type CellLogic, readCellLogic } from './logicEdits';
 

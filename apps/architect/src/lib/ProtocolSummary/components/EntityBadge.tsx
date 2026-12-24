@@ -2,7 +2,7 @@ import { get } from 'es-toolkit/compat';
 import { useContext } from 'react';
 
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import EntityIcon from '~/components/Codebook/EntityIcon';
+import { StoredEntityIcon } from '~/components/Codebook/StoredEntityIcon';
 
 import DualLink from './DualLink';
 import SummaryContext from './SummaryContext';
@@ -34,7 +34,7 @@ const EntityBadge = ({
   const label =
     small || tiny ? ownName : <Heading level="h2">{ownName}</Heading>;
   const badge = (
-    <EntityIcon
+    <StoredEntityIcon
       color={color}
       entity={entity}
       shape={nodeType?.shape?.default}

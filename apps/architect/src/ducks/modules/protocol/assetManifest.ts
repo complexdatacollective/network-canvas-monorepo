@@ -188,7 +188,7 @@ const endpointRuleText = ({
   }
 };
 
-const getImportAssetErrorInfo = (
+export const getImportAssetErrorInfo = (
   error: unknown,
   filename: string,
 ): ImportAssetErrorInfo => {
@@ -286,7 +286,10 @@ export type AssetImport = {
 export const importAssetAsync = createAsyncThunk<
   ImportAssetCompletePayload,
   AssetImport,
-  { state: Pick<RootState, 'app'> & Partial<Pick<RootState, 'activeProtocol'>> }
+  {
+    state: Pick<RootState, 'app'> & Partial<Pick<RootState, 'activeProtocol'>>;
+    rejectValue: ImportAssetErrorInfo;
+  }
 >(
   'assetManifest/importAssetAsync',
   async (

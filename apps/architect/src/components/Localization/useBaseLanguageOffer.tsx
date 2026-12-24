@@ -3,12 +3,11 @@ import { useCallback } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import {
   type LocaleTag,
   suppliedBaseLanguage,
 } from '@codaco/protocol-validation';
-
-import { useLanguageName } from './useLanguageName';
 
 const messages = defineMessages({
   title: {

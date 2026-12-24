@@ -58,9 +58,9 @@ import { HostSession } from './session.ts';
  */
 export class ProtocolBuilderGroup extends RpcGroup.make(
   /**
-   * Takes the section for editing and returns it. `readOnly` names the holder
-   * so the editor can say who has it; there is no renewal, takeover, or
-   * re-acquire.
+   * Takes the section for editing and returns it. `readOnly` says why
+   * the section cannot be edited, and names whoever holds it, if anybody
+   * does. There is no renewal, takeover, or re-acquire.
    */
   Rpc.make('AcquireLock', {
     payload: AcquireLockInputSchema,

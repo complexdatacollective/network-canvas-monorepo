@@ -1,0 +1,36 @@
+export type Entity = 'node' | 'edge' | 'ego';
+
+/** A node type, an edge type or the participant. */
+export type EntityRef =
+  | Readonly<{ entity: 'node' | 'edge'; type: string }>
+  | Readonly<{ entity: 'ego'; type?: undefined }>;
+
+/**
+ * Where on the Codebook page a link leads: to one attribute, whose row it
+ * opens, or to a type, whose editor it opens. The participant has no editor
+ * of that kind, so a link to it leads to its section.
+ */
+export type CodebookLink = EntityRef & Readonly<{ attribute?: string }>;
+
+/** The search parameters that `readCodebookLink` reads `link` back from. */
+export const codebookLinkParams = (link: CodebookLink): URLSearchParams => {
+  const params = new URLSearchParams({ entity: link.entity });
+  if (link.type !== undefined) params.set('type', link.type);
+  if (link.attribute !== undefined) params.set('attribute', link.attribute);
+  return params;
+};
+
+/** What a Codebook page URL asks to open, if anything. */
+export const readCodebookLink = (
+  params: URLSearchParams,
+): CodebookLink | undefined => {
+  const entity = params.get('entity');
+  const type = params.get('type');
+  const attribute = params.get('attribute');
+  const attributePart = attribute ? { attribute } : {};
+  if (entity === 'ego') return { entity, ...attributePart };
+  if ((entity === 'node' || entity === 'edge') && type) {
+    return { entity, type, ...attributePart };
+  }
+  return undefined;
+};

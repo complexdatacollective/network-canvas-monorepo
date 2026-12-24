@@ -6,12 +6,13 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import CopyButton from '@codaco/protocol-builder/display/CopyButton';
+import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import type { RefusedContentProblem } from '@codaco/protocol-validation';
 import { protocolFileErrorMessages } from '@codaco/protocol-validation/messages';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
-import CopyButton from '~/components/CopyButton';
-import ExternalLink from '~/components/ExternalLink';
-import { useLanguageName } from '~/components/Localization/useLanguageName';
+import { posthog } from '~/analytics';
 import {
   type DescribedPlace,
   describeProtocolProblems,
@@ -171,6 +172,10 @@ const refusedPlaces = (
   }));
 };
 
+const reportCopyError = (error: Error) => {
+  posthog.captureException(error);
+};
+
 type ProtocolValidationFailedDetailsProps = {
   failure: ProtocolValidationFailure;
   /** What validation reported, in English, for the researcher to copy. */
@@ -243,6 +248,7 @@ export default function ProtocolValidationFailedDetails({
               variant="text"
               value={technicalDetails}
               label={copyLabel}
+              onCopyError={reportCopyError}
             />
           }
         />
@@ -254,7 +260,12 @@ export default function ProtocolValidationFailedDetails({
       </Paragraph>
       {places.length === 0 && (
         <div>
-          <CopyButton size="sm" value={technicalDetails} label={copyLabel} />
+          <CopyButton
+            size="sm"
+            value={technicalDetails}
+            label={copyLabel}
+            onCopyError={reportCopyError}
+          />
         </div>
       )}
     </>

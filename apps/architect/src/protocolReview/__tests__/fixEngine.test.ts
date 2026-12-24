@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import type { StoredOperation } from '@codaco/protocol-builder-core/review/record';
+
 import {
   applyOperations,
   fixFits,
   fixInEffect,
   markMoves,
   planFix,
-  type StoredOperation,
   writtenHolds,
   writtenStands,
 } from '../fixEngine';

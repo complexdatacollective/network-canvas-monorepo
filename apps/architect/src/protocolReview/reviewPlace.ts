@@ -1,4 +1,4 @@
-import { codebookHref } from '~/components/Codebook/codebookLinks';
+import { placeToPath } from '~/protocolBuilder/editorPlaces';
 
 import type { FixPlace } from './describeFix';
 
@@ -15,7 +15,8 @@ const STAGE_PATH = /^\/protocol\/stage\/([^/?#]+)$/u;
 
 /** The place a route is, or null for any route that is not one. */
 export const reviewPlaceAt = (location: string): ReviewPlace | null => {
-  if (location === codebookHref()) return { kind: 'codebook' };
+  if (location === placeToPath({ page: 'codebook' }))
+    return { kind: 'codebook' };
   const stage = STAGE_PATH.exec(location)?.[1];
   if (stage === undefined || stage === 'new') return null;
   return { kind: 'stage', stageId: decodeURIComponent(stage) };

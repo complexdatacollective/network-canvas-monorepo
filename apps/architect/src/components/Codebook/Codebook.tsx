@@ -24,6 +24,7 @@ import {
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { CodebookVariableInlineEditorHandle } from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
+import type { CodebookLink } from '@codaco/protocol-builder/display/codebookLinks';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import {
   onNestedDraftsDiscarded,
@@ -37,7 +38,6 @@ import { useArchitectClient } from '~/protocolBuilder/useArchitectClient';
 import { useOtherTabName } from '~/protocolBuilder/useOtherTabName';
 import scrollTo from '~/utils/scrollTo';
 
-import type { CodebookLink } from './codebookLinks';
 import {
   type CodebookSection,
   filterCodebookSections,

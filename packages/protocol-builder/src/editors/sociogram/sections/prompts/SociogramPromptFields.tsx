@@ -9,13 +9,13 @@ import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import { sociogramStage } from '@codaco/protocol-validation';
 
 import EntityTypePickerField from '../../../../fields/EntityTypePickerField.tsx';
 import { LocalizedRichTextField } from '../../../../fields/LocalizedStringField.tsx';
 import NominationField from '../../../../fields/NominationField.tsx';
 import type { RowEditorProps } from '../../../../form/rowDialog.tsx';
-import { asLocalizedString } from '../../../../localization/localizedText.ts';
 import { markdownTextShapeAt } from '../../../../localization/textShape.ts';
 import { canvasMessages } from '../../../../sections/canvas/canvasMessages.ts';
 import { useEdgeTypeChoices } from '../../../../sections/canvas/codebookChoices.ts';

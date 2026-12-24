@@ -3,6 +3,10 @@ import { useSelector } from 'react-redux';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import {
+  type LocalizedStringRewrite,
+  stageAfterLanguageChange,
+} from '@codaco/protocol-builder-core/operations/localeOperations';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
 import BuilderSection from '@codaco/protocol-builder/sections/BuilderSection';
 import type {
@@ -17,10 +21,6 @@ import {
 } from '@codaco/protocol-validation';
 import { ProtocolLanguages } from '~/components/Localization/LanguageList';
 import type { OpenStageDraft } from '~/components/Localization/useLanguageActions';
-import {
-  type LocalizedStringRewrite,
-  stageAfterLanguageChange,
-} from '~/ducks/modules/protocol/localeOperations';
 import type { RootState } from '~/ducks/store';
 import { getProtocol } from '~/selectors/protocol';
 

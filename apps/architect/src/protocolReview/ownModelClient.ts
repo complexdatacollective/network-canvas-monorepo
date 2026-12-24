@@ -1,12 +1,12 @@
-import type { Finding } from '@codaco/protocol-review-worker/contract';
-import type { ReviewMaterial } from '@codaco/protocol-review-worker/prompt';
-
-import { readEventStream } from './eventStream';
 import {
   chatCompletionsUrl,
   type OwnModelErrorCode,
   type OwnModelSettings,
-} from './ownModel';
+} from '@codaco/protocol-builder-core/review/ownModel';
+import type { Finding } from '@codaco/protocol-review-worker/contract';
+import type { ReviewMaterial } from '@codaco/protocol-review-worker/prompt';
+
+import { readEventStream } from './eventStream';
 
 /**
  * Asks the researcher's own model for a review, from the browser, through

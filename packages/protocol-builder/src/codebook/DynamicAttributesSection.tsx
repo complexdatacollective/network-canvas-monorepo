@@ -8,6 +8,12 @@ import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
+  dynamicAttributeOf,
+  dynamicAttributesOf,
+  placesShowing,
+  recordOf,
+} from '@codaco/protocol-builder-core/derived/dynamicAttributes';
+import {
   createDynamicAttributeId,
   LABEL_DEFINITION_KEY,
 } from '@codaco/protocol-validation';
@@ -17,12 +23,6 @@ import { VariablePill } from '../fields/VariablePill.tsx';
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { nodeLabelNameMessages } from './components/DynamicAttributeList.tsx';
-import {
-  dynamicAttributeOf,
-  dynamicAttributesOf,
-  placesShowing,
-  recordOf,
-} from './dynamicAttributeUses.ts';
 import type { CodebookEntityDraft } from './editing.ts';
 import type { CodebookDefinitionSectionProps } from './labelSectionSlot.ts';
 

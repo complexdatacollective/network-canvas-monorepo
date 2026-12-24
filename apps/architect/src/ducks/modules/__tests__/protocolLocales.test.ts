@@ -17,6 +17,7 @@ import activeProtocol, {
   actionCreators,
   addProtocolLocales,
   changeProtocolLocale,
+  enableProtocolReview,
   removeProtocolLocale,
   setActiveProtocol,
   setProtocolDefaultLocale,
@@ -200,6 +201,39 @@ describe('protocol language reducers and undo', () => {
     store.dispatch(timelineActions.undo());
 
     expect(presentOf(store)).toEqual(translated);
+  });
+
+  it.each([
+    ['a new name', actionCreators.updateProtocolName({ name: 'Renamed' })],
+    [
+      'a new description',
+      actionCreators.updateProtocolDescription({ description: 'About' }),
+    ],
+    ['a new language', addProtocolLocales({ locales: ['fr', 'de'] })],
+    ['protocol review', enableProtocolReview()],
+  ])(
+    'records %s as one step, and nothing when it is repeated',
+    (_name, action) => {
+      const original = presentOf(store);
+      const before = pastLength(store);
+
+      store.dispatch(action);
+      expect(pastLength(store)).toBe(before + 1);
+      const present = presentOf(store);
+      store.dispatch(action);
+      expect(pastLength(store)).toBe(before + 1);
+      expect(presentOf(store)).toBe(present);
+
+      store.dispatch(timelineActions.undo());
+      expect(presentOf(store)).toEqual(original);
+    },
+  );
+
+  it('takes out of a description the characters that no protocol can contain', () => {
+    store.dispatch(
+      actionCreators.updateProtocolDescription({ description: 'a\u0000b' }),
+    );
+    expect(presentOf(store).description).toBe('ab');
   });
 
   it('records nothing for a refused operation', () => {

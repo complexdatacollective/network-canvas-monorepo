@@ -25,11 +25,11 @@ import {
 } from '@codaco/fresco-ui/RenderMarkdown';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
+import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
 import { formatMigrationNotes } from '@codaco/protocol-validation/messages';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
-import ExternalLink from '~/components/ExternalLink';
 import type { ProtocolOpenResult } from '~/ducks/modules/userActions/userActions';
-import { documentationLinks } from '~/utils/documentationLinks';
 import {
   getBundledLegacyArchitect,
   LEGACY_ARCHITECT_MAJOR,

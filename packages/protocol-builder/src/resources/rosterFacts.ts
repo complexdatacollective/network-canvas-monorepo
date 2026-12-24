@@ -1,4 +1,4 @@
-import { createMessageError } from '@codaco/app-i18n/messages';
+import { createMessageError } from '@codaco/app-i18n/message-errors';
 import {
   findCollidingAttributeNames,
   isUsableExternalAttributeName,

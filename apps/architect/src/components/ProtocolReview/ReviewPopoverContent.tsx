@@ -17,11 +17,15 @@ import SegmentedSwitcher from '@codaco/fresco-ui/SegmentedSwitcher';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
+  OWN_MODEL,
+  type OwnModelErrorCode,
+} from '@codaco/protocol-builder-core/review/ownModel';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
+import {
   REVIEW_PROVIDER_NAMES,
   type ReviewErrorCode,
   type ReviewProvider,
 } from '@codaco/protocol-review-worker/contract';
-import { useLanguageName } from '~/components/Localization/useLanguageName';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   cancelReview,
@@ -40,7 +44,6 @@ import {
   type ReviewRun,
   undoFix,
 } from '~/ducks/modules/protocolReview';
-import { OWN_MODEL, type OwnModelErrorCode } from '~/protocolReview/ownModel';
 import { isFixedAt, type ReviewPlace } from '~/protocolReview/reviewPlace';
 import { getProtocol } from '~/selectors/protocol';
 

@@ -1,6 +1,10 @@
 import { isEqual } from 'es-toolkit';
 
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
+import type {
+  TextDefinitionKey,
+  OwnerTextDefinitions,
+} from '@codaco/protocol-builder-core/operations/localeOperations';
 import {
   type CurrentProtocol,
   type LocaleTag,
@@ -9,10 +13,6 @@ import {
   type TextPlace,
 } from '@codaco/protocol-validation';
 import { isRecord, valueAtPath } from '@codaco/shared-consts';
-import type {
-  TextDefinitionKey,
-  OwnerTextDefinitions,
-} from '~/ducks/modules/protocol/localeOperations';
 import type { RootState } from '~/ducks/store';
 import { getProtocol } from '~/selectors/protocol';
 

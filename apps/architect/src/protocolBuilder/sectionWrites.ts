@@ -8,6 +8,7 @@ import {
   canonicalize,
   type SectionDoc,
 } from '@codaco/protocol-builder-core/sections/apply';
+import { STAGE_ORDER_SECTION } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import {
   layoutReferences,
   stageReferences,
@@ -26,7 +27,7 @@ import {
   toSectionIssues,
   type SectionIssue,
 } from '@codaco/protocol-builder-core/sections/validation';
-import { STAGE_ORDER_SECTION } from '@codaco/protocol-builder/host/protocolSections';
+import { isLastFinishStage } from '@codaco/protocol-builder-core/stages/stageGuards';
 import {
   createEntityTypeId,
   createProtocolObjectId,
@@ -54,10 +55,7 @@ import {
   commitStage,
   type CommittedCodebookSection,
 } from '~/ducks/modules/protocol/commitStage';
-import {
-  isLastFinishStage,
-  actionCreators as stageActionCreators,
-} from '~/ducks/modules/protocol/stages';
+import { actionCreators as stageActionCreators } from '~/ducks/modules/protocol/stages';
 import { getAssetManifest, getProtocol } from '~/selectors/protocol';
 
 import type { ArchitectStore } from './architectStore.ts';

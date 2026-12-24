@@ -1,11 +1,12 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, current, type PayloadAction } from '@reduxjs/toolkit';
 
 import {
-  creationIndex,
-  findTimelineStructureProblems,
-  type SkipLogicDestination,
-  type Stage,
-} from '@codaco/protocol-validation';
+  getFamilyPedigreeDependentStages,
+  isLastFinishStage,
+  isStageReferencedAsSkipDestination,
+  stagesBlockingMove,
+} from '@codaco/protocol-builder-core/stages/stageGuards';
+import { creationIndex, type Stage } from '@codaco/protocol-validation';
 import { createAppAsyncThunk } from '~/ducks/createAppAsyncThunk';
 import { getProtocol, getStage } from '~/selectors/protocol';
 import prune from '~/utils/prune';
@@ -33,93 +34,6 @@ const initialState: StagesState = [];
 const initialStage = {
   label: '',
 };
-
-type StageDependencyCandidate = Pick<Stage, 'id' | 'type'> & {
-  sourceStageId?: string;
-  skipLogic?: {
-    destination?: SkipLogicDestination;
-  };
-};
-
-/**
- * Whether deleting this stage would leave the interview with no finish stage
- * to end at. A protocol's only finish stage cannot be deleted; one with
- * several may lose any of them but the last that remains.
- */
-export const isLastFinishStage = (
-  stages: readonly Pick<Stage, 'id' | 'type'>[],
-  stageId: string,
-) => {
-  const finishStageIds = stages.flatMap((stage) =>
-    stage.type === 'FinishSession' ? [stage.id] : [],
-  );
-  return finishStageIds.length === 1 && finishStageIds[0] === stageId;
-};
-
-export const getFamilyPedigreeDependentStages = <
-  T extends StageDependencyCandidate,
->(
-  stages: T[],
-  stageId: string,
-) =>
-  stages.filter(
-    (candidate): candidate is T & { sourceStageId: string } =>
-      candidate.type === 'NarrativePedigree' &&
-      candidate.sourceStageId === stageId,
-  );
-
-export const getFamilyPedigreeNodeTypeChangeBlock = <
-  T extends StageDependencyCandidate,
->(
-  stages: T[],
-  stageId: string,
-) => getFamilyPedigreeDependentStages(stages, stageId);
-
-export const getSkipDestinationDependentStages = <
-  T extends StageDependencyCandidate,
->(
-  stages: T[],
-  stageId: string,
-) =>
-  stages.filter(
-    (candidate) =>
-      candidate.skipLogic?.destination?.type === 'stage' &&
-      candidate.skipLogic.destination.stageId === stageId,
-  );
-
-const isStageReferencedAsSkipDestination = (
-  stages: StageDependencyCandidate[],
-  stageId: string,
-) => getSkipDestinationDependentStages(stages, stageId).length > 0;
-
-export const getInvalidSkipDestinationReferences = <
-  T extends StageDependencyCandidate,
->(
-  stages: T[],
-) =>
-  stages.flatMap((sourceStage, sourceIndex) => {
-    const destination = sourceStage.skipLogic?.destination;
-
-    if (destination?.type !== 'stage') {
-      return [];
-    }
-
-    const destinationIndex = stages.findIndex(
-      (stage) => stage.id === destination.stageId,
-    );
-
-    if (destinationIndex > sourceIndex) {
-      return [];
-    }
-
-    return [
-      {
-        sourceStage,
-        destinationStage: stages[destinationIndex],
-        destinationStageId: destination.stageId,
-      },
-    ];
-  });
 
 // Async thunks
 const deleteStageAsync = createAppAsyncThunk(
@@ -174,32 +88,14 @@ const stagesSlice = createSlice({
         return;
       }
 
-      const reorderedStages = state.map((stage) => ({
-        id: stage.id,
-        label: stage.label,
-        type: stage.type,
-        skipLogic: stage.skipLogic
-          ? { destination: stage.skipLogic.destination }
-          : undefined,
-      }));
+      const reorderedStages = [...current(state)];
       const [reorderedStage] = reorderedStages.splice(oldIndex, 1);
       if (!reorderedStage) {
         return;
       }
       reorderedStages.splice(newIndex, 0, reorderedStage);
 
-      if (getInvalidSkipDestinationReferences(reorderedStages).length > 0) {
-        return;
-      }
-
-      // The interview ends at its finish stages, which sit together at the
-      // end: they may change places among themselves, but a move that would
-      // leave another stage after the first of them, or the interview ending
-      // anywhere else, is refused.
-      if (
-        findTimelineStructureProblems(reorderedStages).length >
-        findTimelineStructureProblems(state).length
-      ) {
+      if (stagesBlockingMove(current(state), reorderedStages).length > 0) {
         return;
       }
 
@@ -245,11 +141,11 @@ const stagesSlice = createSlice({
         }
 
         const existing = state.findIndex(({ id }) => id === stageId);
-        const current = state[existing];
-        if (current === undefined) return;
+        const held = state[existing];
+        if (held === undefined) return;
 
         state[existing] = prune(
-          { ...stage, id: current.id },
+          { ...stage, id: held.id },
           { keepEmptyArrays: true },
         );
       });

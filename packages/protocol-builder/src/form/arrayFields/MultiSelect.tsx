@@ -15,12 +15,12 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import VariablePickerField, {
   type VariablePickerOption,
 } from '../../fields/VariablePickerField.tsx';
-import { asLocalizedString } from '../../localization/localizedText.ts';
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 import type { RuleAttributeType } from '../../rules/operators.ts';
 import { rowId, rowTemplate } from '../rowDialog.tsx';

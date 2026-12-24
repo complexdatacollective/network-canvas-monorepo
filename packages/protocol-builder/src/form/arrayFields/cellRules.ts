@@ -15,7 +15,7 @@ import {
   exportColumnRefusals,
   type ScopedLayout,
 } from '../../fields/variableNameRules.ts';
-import { type ProtocolLocalization } from '../../localization/localizedText.ts';
+import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import { isOptionLabelEmpty } from './optionCompleteness.ts';
 
 /**

@@ -11,14 +11,14 @@ import PasswordField from '@codaco/fresco-ui/form/fields/PasswordField';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { useAppSelector } from '~/ducks/hooks';
 import {
   completeOwnModelSettings,
   isOwnModelAddress,
   OWN_MODEL_LIMITS,
   type OwnModelErrorCode,
   type OwnModelSettings,
-} from '~/protocolReview/ownModel';
+} from '@codaco/protocol-builder-core/review/ownModel';
+import { useAppSelector } from '~/ducks/hooks';
 import { testOwnModel } from '~/protocolReview/ownModelClient';
 
 import { formatOwnModelFailure } from './ownModelText';

@@ -5,6 +5,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import { sortByLanguageName } from '@codaco/protocol-validation';
 import { focusRouteTarget } from '~/components/RouteFocus';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
@@ -17,7 +18,6 @@ import { getLocalizationCoverage } from '~/selectors/issues';
 import { getProtocol } from '~/selectors/protocol';
 
 import { translationTableHref } from './translationTableLinks';
-import { useLanguageName } from './useLanguageName';
 
 const messages = defineMessages({
   missingTitle: {

@@ -20,6 +20,7 @@ import {
   ProtocolField,
   type ProtocolFieldDefinition,
 } from '@codaco/interview';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   type ComponentType,
   ComponentTypesKeys,
@@ -43,7 +44,6 @@ import type { RowValues } from '../../form/rowDialog.tsx';
 import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
 import { EditingLanguageSwitcher } from '../../localization/EditingLanguageSwitcher.tsx';
 import {
-  asLocalizedString,
   localizedFromText,
   type ProtocolLocalization,
 } from '../../localization/localizedText.ts';

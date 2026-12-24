@@ -3,7 +3,7 @@ import { useContext } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { formatAssetType } from '~/components/Assets/assetMetadataMessages';
+import { formatAssetType } from '@codaco/protocol-builder/display/assetMetadataMessages';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import DualLink from './DualLink';

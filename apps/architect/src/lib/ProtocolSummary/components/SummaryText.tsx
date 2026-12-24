@@ -14,6 +14,8 @@ import {
   type MarkdownBlockImages,
   RenderMarkdown,
 } from '@codaco/fresco-ui/RenderMarkdown';
+import { LineInParagraph } from '@codaco/protocol-builder/display/LineInParagraph';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import {
   type BlockMarkdown,
   DynamicMessageSummary,
@@ -36,8 +38,6 @@ import {
   messageText,
   sortByLanguageName,
 } from '@codaco/protocol-validation';
-import { LineInParagraph } from '~/components/LineInParagraph';
-import { useLanguageName } from '~/components/Localization/useLanguageName';
 
 import SummaryContext from './SummaryContext';
 

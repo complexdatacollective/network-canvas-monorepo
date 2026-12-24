@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
 import {
+  getFamilyPedigreeNodeTypeChangeBlock,
+  getInvalidSkipDestinationReferences,
+  getSkipDestinationDependentStages,
+  isLastFinishStage,
+} from '@codaco/protocol-builder-core/stages/stageGuards';
+import {
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
@@ -11,14 +17,7 @@ import type { LocalizedString, Stage } from '@codaco/protocol-validation';
 import type { AppDispatch } from '~/ducks/store';
 
 import { commitStage } from '../commitStage';
-import reducer, {
-  actionCreators,
-  getFamilyPedigreeNodeTypeChangeBlock,
-  getInvalidSkipDestinationReferences,
-  getSkipDestinationDependentStages,
-  isLastFinishStage,
-  test,
-} from '../stages';
+import reducer, { actionCreators, test } from '../stages';
 
 const SECOND_FINISH_ID = ProtocolObjectIdSchema.parse(
   '70c1e030-aad3-406c-8bf0-3b98770712be',

@@ -1,7 +1,7 @@
 import { isEqual } from 'es-toolkit';
 
+import type { TextDefinitionKey } from '@codaco/protocol-builder-core/operations/localeOperations';
 import { isRecord } from '@codaco/shared-consts';
-import type { TextDefinitionKey } from '~/ducks/modules/protocol/localeOperations';
 
 /**
  * The logic changes that the editor of one cell of the translation table

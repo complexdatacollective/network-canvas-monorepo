@@ -52,6 +52,12 @@ import {
 } from '@codaco/fresco-ui/Popover';
 import ProgressBar from '@codaco/fresco-ui/ProgressBar';
 import { Table } from '@codaco/fresco-ui/Table';
+import type {
+  TranslationGroup,
+  TranslationRow,
+} from '@codaco/protocol-builder-core/derived/translationRows';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
+import type { MissingFilter } from '@codaco/protocol-builder/host/editorHost';
 import {
   localeDirection,
   translationText,
@@ -67,8 +73,6 @@ import { useRefusedNestedCommit } from '~/hooks/useRefusedNestedCommit';
 import {
   getLocalizationCoverage,
   getTranslationGroups,
-  type TranslationGroup,
-  type TranslationRow,
 } from '~/selectors/issues';
 import { getProtocol } from '~/selectors/protocol';
 import { cx } from '~/utils/cva';
@@ -80,12 +84,10 @@ import { describePlace, type PlaceDetails, textSteps } from './textPlaces';
 import TranslationCell, { fallbackFor } from './TranslationCell';
 import { clearSaveFindings } from './translationDrafts';
 import {
-  type MissingFilter,
   readFocusedLanguage,
   readMissingFilter,
   writeMissingFilter,
 } from './translationTableLinks';
-import { useLanguageName } from './useLanguageName';
 import {
   headingItemKey,
   isItemDrawn,

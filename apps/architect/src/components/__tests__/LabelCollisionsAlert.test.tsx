@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
+import { findDownloadRefusal } from '@codaco/protocol-builder-core/download/downloadRefusal';
 import { testOptionId } from '@codaco/protocol-builder/testing/testId';
 import {
   type CurrentProtocol,
@@ -24,7 +25,6 @@ import {
   templateVariableId,
 } from '~/templates/__tests__/templateCodebookIds';
 import { bundleProtocol, DownloadRefusedError } from '~/utils/bundleProtocol';
-import { findDownloadRefusal } from '~/utils/downloadRefusal';
 
 import LabelCollisionsAlert from '../LabelCollisionsAlert';
 

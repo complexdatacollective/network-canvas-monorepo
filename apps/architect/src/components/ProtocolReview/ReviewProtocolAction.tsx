@@ -16,6 +16,7 @@ import {
   type ToolbarButtonProps,
   ToolbarPopover,
 } from '@codaco/fresco-ui/SegmentedToolbar';
+import { OWN_MODEL } from '@codaco/protocol-builder-core/review/ownModel';
 import type { ProjectActionsMode } from '~/components/ProjectNav/ProjectActions';
 import { useAppDispatch, useAppSelector, useAppStore } from '~/ducks/hooks';
 import { getActiveProtocolId } from '~/ducks/modules/app';
@@ -29,7 +30,6 @@ import {
   refreshReviewProviders,
   startReview,
 } from '~/ducks/modules/protocolReview';
-import { OWN_MODEL } from '~/protocolReview/ownModel';
 import { type ReviewPlace, reviewPlaceAt } from '~/protocolReview/reviewPlace';
 import { getIsProtocolReviewEnabled } from '~/selectors/protocol';
 

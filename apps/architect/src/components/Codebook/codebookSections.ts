@@ -1,6 +1,10 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { optionLabelText } from '@codaco/fresco-ui/OptionLabel';
 import {
+  edgeIndexOf,
+  nodeIndexOf,
+} from '@codaco/protocol-builder-core/derived/indexes';
+import {
   dynamicAttributeEntries,
   nodeLabelNameMessages,
 } from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
@@ -10,6 +14,16 @@ import {
   isValidationWithNumberValue,
   isValidationWithPatternValue,
 } from '@codaco/protocol-builder/codebook/variableValidation';
+import type { EntityRef } from '@codaco/protocol-builder/display/codebookLinks';
+import {
+  describeDefinition,
+  egoName,
+  entityPropertiesOf,
+  entityWithUsageOf,
+  layoutsWithUsageOf,
+  type LayoutWithUsage,
+  type UsageMeta,
+} from '@codaco/protocol-builder/display/codebookUsage';
 import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import {
   type ColorReference,
@@ -21,19 +35,8 @@ import {
 } from '@codaco/protocol-validation';
 import type { RootState } from '~/ducks/store';
 import { getDynamicAttributeUses } from '~/selectors/codebook/dynamicAttributes';
-import { getEdgeIndex, getNodeIndex } from '~/selectors/indexes';
+import { getIsUsed } from '~/selectors/codebook/isUsed';
 import { getProtocol } from '~/selectors/protocol';
-
-import type { EntityRef } from './codebookLinks';
-import {
-  describeDefinition,
-  egoName,
-  getEntityProperties,
-  type LayoutWithUsage,
-  makeGetEntityWithUsage,
-  makeGetLayoutsWithUsage,
-  type UsageMeta,
-} from './helpers';
 
 const messages = defineMessages({
   ruleWithNumber: {
@@ -271,7 +274,12 @@ const typeSection = (
   use: Readonly<{ inUse: boolean; usage: readonly UsageMeta[] }> | undefined,
   intl: IntlShape,
 ): TypeSection => {
-  const properties = getEntityProperties(state, subject, intl);
+  const properties = entityPropertiesOf(
+    protocol,
+    subject,
+    intl,
+    getIsUsed(state),
+  );
   const definition = properties?.definition;
   const variables = properties?.variables ?? {};
   const attributes = Object.values(variables)
@@ -318,9 +326,9 @@ const buildCodebookSections = (
   protocol: CurrentProtocol,
   intl: IntlShape,
 ): CodebookSection[] => {
-  const nodeUse = makeGetEntityWithUsage(getNodeIndex(state), {}, intl)(state);
-  const edgeUse = makeGetEntityWithUsage(getEdgeIndex(state), {}, intl)(state);
-  const layouts = makeGetLayoutsWithUsage(intl)(state).toSorted((a, b) =>
+  const nodeIndex = nodeIndexOf(protocol);
+  const edgeIndex = edgeIndexOf(protocol);
+  const layouts = layoutsWithUsageOf(protocol, intl).toSorted((a, b) =>
     a.name.localeCompare(b.name, intl.locale),
   );
   return [
@@ -330,7 +338,7 @@ const buildCodebookSections = (
         state,
         protocol,
         { entity: 'node', type },
-        nodeUse(undefined, type),
+        entityWithUsageOf(protocol, nodeIndex, type, intl),
         intl,
       ),
     ),
@@ -339,7 +347,7 @@ const buildCodebookSections = (
         state,
         protocol,
         { entity: 'edge', type },
-        edgeUse(undefined, type),
+        entityWithUsageOf(protocol, edgeIndex, type, intl),
         intl,
       ),
     ),

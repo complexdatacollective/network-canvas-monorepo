@@ -1,14 +1,7 @@
 import { createSelector } from '@reduxjs/toolkit';
-import { get, isObject } from 'es-toolkit/compat';
+import { get } from 'es-toolkit/compat';
 
-import type {
-  Codebook,
-  EdgeDefinition,
-  EgoDefinition,
-  NodeDefinition,
-  VariableOptions,
-  Variables,
-} from '@codaco/protocol-validation';
+import type { VariableOptions, Variables } from '@codaco/protocol-validation';
 import type { RootState } from '~/ducks/store';
 
 import { getCodebook } from '../protocol';
@@ -29,26 +22,6 @@ type VariableOption = {
   isUsed?: boolean;
   options?: VariableOptions;
 };
-
-// Memoized selector for getting a specific type
-const getTypeSelector = createSelector(
-  [getCodebook, (_state: RootState, subject: Subject) => subject],
-  (
-    codebook,
-    subject,
-  ): NodeDefinition | EdgeDefinition | EgoDefinition | null => {
-    if (!subject || !codebook) {
-      return null;
-    }
-    const path = subject.type
-      ? [subject.entity, subject.type]
-      : [subject.entity];
-    return get(codebook, path, null);
-  },
-);
-
-export const getType = (state: RootState, subject: Subject) =>
-  getTypeSelector(state, subject);
 
 // Referentially-stable empty result. Reselect's single-slot memoization only
 // caches the LAST call, so any unrelated codebook edit (which always changes
@@ -77,43 +50,6 @@ export const getVariablesForSubject = (
   state: RootState,
   subject: Subject,
 ): Variables => getVariablesForSubjectSelector(state, subject);
-
-// Legacy function for backward compatibility
-export const getAllVariablesByUUID = (codebook: Codebook): Variables => {
-  if (!codebook) {
-    return {};
-  }
-
-  const { node: nodeTypes = {}, edge: edgeTypes = {}, ego } = codebook;
-  const flattenedVariables: Variables = {};
-
-  const addVariables = (variables: Variables | null | undefined) => {
-    if (!variables || !isObject(variables)) {
-      return;
-    }
-
-    for (const [uuid, variable] of Object.entries(variables)) {
-      flattenedVariables[uuid] = variable;
-    }
-  };
-
-  // Process node types
-  for (const nodeType of Object.values(nodeTypes) as NodeDefinition[]) {
-    addVariables(nodeType.variables);
-  }
-
-  // Process edge types
-  for (const edgeType of Object.values(edgeTypes) as EdgeDefinition[]) {
-    addVariables(edgeType.variables);
-  }
-
-  // Process ego variables
-  if (ego?.variables) {
-    addVariables(ego.variables);
-  }
-
-  return flattenedVariables;
-};
 
 // Main selector for getting variable options. Its inputs are chosen for
 // identity stability: `getIsUsed` keeps its map reference across live-value

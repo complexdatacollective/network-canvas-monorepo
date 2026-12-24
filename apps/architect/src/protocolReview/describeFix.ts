@@ -1,3 +1,4 @@
+import type { StoredOperation } from '@codaco/protocol-builder-core/review/record';
 import { isValidationWithNumberValue } from '@codaco/protocol-builder/codebook/variableValidation';
 import type { Finding } from '@codaco/protocol-review-worker/contract';
 import {
@@ -7,9 +8,8 @@ import {
   isBlankText,
   messageText,
 } from '@codaco/protocol-validation';
-import { codebookHref } from '~/components/Codebook/codebookLinks';
+import { placeToPath } from '~/protocolBuilder/editorPlaces';
 
-import type { StoredOperation } from './fixEngine';
 import {
   findArrayMember,
   formatPath,
@@ -436,7 +436,7 @@ export const resolveFindingLocation = (
       entity,
       typeId: null,
       typeName: null,
-      href: codebookHref({ entity }),
+      href: placeToPath({ page: 'codebook', link: { entity } }),
     };
   }
   if (entity === 'node' || entity === 'edge') {
@@ -450,14 +450,17 @@ export const resolveFindingLocation = (
           entity,
           typeId,
           typeName: type.name,
-          href: codebookHref({ entity, type: typeId }),
+          href: placeToPath({
+            page: 'codebook',
+            link: { entity, type: typeId },
+          }),
         }
       : {
           kind: 'codebook',
           entity,
           typeId: null,
           typeName: null,
-          href: codebookHref(),
+          href: placeToPath({ page: 'codebook' }),
         };
   }
   return { kind: 'protocol' };
@@ -565,7 +568,7 @@ export const resolveFixPlace = (
       entity: 'node',
       typeId: null,
       typeName: null,
-      href: codebookHref(),
+      href: placeToPath({ page: 'codebook' }),
     };
   }
   const types = new Set(paths.map(({ segments }) => segments[2]));

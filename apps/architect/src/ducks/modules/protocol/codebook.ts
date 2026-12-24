@@ -63,6 +63,7 @@ const errorMessages = defineMessages({
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { get, omit, size } from 'es-toolkit/compat';
 
+import { buildSearch } from '@codaco/protocol-builder-core/derived/indexes';
 import {
   createEntityTypeId,
   createVariableId,
@@ -87,7 +88,6 @@ import {
   getEdgeIndex,
   getEntityTypeUsageHitsById,
   getNodeIndex,
-  utils,
 } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 import prune from '~/utils/prune';
@@ -320,7 +320,7 @@ export const deleteVariableAsync = createAppAsyncThunk(
 
 /**
  * Whether the protocol references this entity type anywhere — the same indexes
- * the Codebook's "used in" tags are built from (`makeGetEntityWithUsage`), read
+ * the Codebook's "used in" tags are built from (`entityWithUsageOf`), read
  * again here at the moment of the write.
  *
  * Asked twice on purpose: a row's `inUse` prop is a render-time snapshot, so a
@@ -335,7 +335,7 @@ const getEntityTypeIsUsed = (
   if (entity === 'ego') return false;
   const typeIndex =
     entity === 'node' ? getNodeIndex(state) : getEdgeIndex(state);
-  return utils.buildSearch([typeIndex]).has(type);
+  return buildSearch([typeIndex]).has(type);
 };
 
 /**

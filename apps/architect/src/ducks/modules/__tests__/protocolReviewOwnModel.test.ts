@@ -2,6 +2,10 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  OWN_MODEL,
+  type OwnModelSettings,
+} from '@codaco/protocol-builder-core/review/ownModel';
 import { posthog } from '~/analytics';
 import {
   cancelReview,
@@ -20,7 +24,6 @@ import {
   makeFinding,
   op,
 } from '~/protocolReview/__tests__/fixtures';
-import { OWN_MODEL, type OwnModelSettings } from '~/protocolReview/ownModel';
 import { readReviewRecord } from '~/protocolReview/reviewStore';
 import {
   PROTOCOL_REVIEW_OWN_MODEL_KEY,

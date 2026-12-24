@@ -1,5 +1,6 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
+import { isLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   ComponentTypes,
   DATE_RESOLUTION,
@@ -9,10 +10,7 @@ import {
   VariableTypes,
 } from '@codaco/protocol-validation';
 
-import {
-  isLocalizedString,
-  translationText,
-} from '../localization/localizedText.ts';
+import { translationText } from '../localization/localizedText.ts';
 
 const messages = defineMessages({
   resolutionFull: {

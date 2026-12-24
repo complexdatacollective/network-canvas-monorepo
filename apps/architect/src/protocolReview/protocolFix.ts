@@ -2,20 +2,18 @@ import {
   withoutSuppliedWording,
   withSuppliedWording,
 } from '@codaco/interview/supplied-wording';
+import type {
+  StoredOperation,
+  TargetSnapshot,
+  WrittenSnapshot,
+} from '@codaco/protocol-builder-core/review/record';
 import type { FixOperation } from '@codaco/protocol-review-worker/contract';
 import {
   type CurrentProtocol,
   validateProtocol,
 } from '@codaco/protocol-validation';
 
-import {
-  applyOperations,
-  markMoves,
-  planFix,
-  type StoredOperation,
-  type TargetSnapshot,
-  type WrittenSnapshot,
-} from './fixEngine';
+import { applyOperations, markMoves, planFix } from './fixEngine';
 import { formatPath, isJsonObject, parsePath, readPath } from './fixPath';
 
 /**

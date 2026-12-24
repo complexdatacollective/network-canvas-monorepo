@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { getAllVariablesByUUID } from '@codaco/protocol-builder-core/derived/usage';
 import type { Codebook, Stage } from '@codaco/protocol-validation';
 import {
   closeStageDraft,
@@ -7,7 +8,7 @@ import {
 } from '~/components/StageEditor/stageDraftBeacon';
 import type { RootState } from '~/ducks/modules/root';
 
-import { getAllVariablesByUUID, getVariableOptionsForSubject } from '..';
+import { getVariableOptionsForSubject } from '..';
 import testState from '../../../__tests__/testState.json' with { type: 'json' };
 
 describe('codebook selectors', () => {

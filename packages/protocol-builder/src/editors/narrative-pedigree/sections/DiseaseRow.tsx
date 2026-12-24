@@ -12,6 +12,7 @@ import ColorPickerField, {
 } from '@codaco/fresco-ui/form/fields/ColorPicker';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   INHERITANCE_PATTERNS,
   type InheritancePattern,
@@ -25,7 +26,6 @@ import type {
   RowPreviewProps,
 } from '../../../form/rowDialog.tsx';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
-import { asLocalizedString } from '../../../localization/localizedText.ts';
 import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../../protocol-context.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';

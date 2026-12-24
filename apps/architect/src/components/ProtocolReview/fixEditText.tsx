@@ -11,10 +11,10 @@ import {
   RenderMarkdown,
 } from '@codaco/fresco-ui/RenderMarkdown';
 import { getValidationLabel } from '@codaco/protocol-builder/codebook/variableValidation';
+import { LineInParagraph } from '@codaco/protocol-builder/display/LineInParagraph';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import { nameLocalizedText } from '@codaco/protocol-builder/localization/localizedTextNames';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { LineInParagraph } from '~/components/LineInParagraph';
-import { useLanguageName } from '~/components/Localization/useLanguageName';
 import { useAppSelector } from '~/ducks/hooks';
 import type { FixTextEdit } from '~/protocolReview/describeFix';
 import { getProtocol } from '~/selectors/protocol';

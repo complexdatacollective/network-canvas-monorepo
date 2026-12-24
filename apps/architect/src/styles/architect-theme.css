@@ -70,6 +70,7 @@
     --sortable-contrast: oklch(var(--white));
     --action: oklch(var(--sea-green));
     --active: oklch(var(--sea-green));
+    --builder-highlight: var(--action);
     --fresco-purple: oklch(10% 0.4 290);
     --fresco-purple-contrast: oklch(var(--white));
   }
@@ -125,6 +126,8 @@
      * name on one line, so the fallback is a measurement rather than a guess.
      */
     --architect-stage-hero-height: 11.5rem;
+
+    --protocol-builder-page-height: var(--architect-route-height, 100dvh);
   }
   html,
   body {

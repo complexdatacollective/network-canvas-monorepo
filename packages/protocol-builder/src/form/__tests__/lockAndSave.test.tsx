@@ -12,9 +12,14 @@ import { describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 
+import {
+  type CodebookWriteOutcome,
+  useCodebookSectionWrite,
+} from '../../codebook/writes.ts';
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import {
@@ -29,6 +34,7 @@ import {
   createInMemoryHost,
   type InMemoryHost,
 } from '../../testing/host/createInMemoryHost.ts';
+import { enIntl, readMessage } from '../../testing/i18n.ts';
 import {
   fixtureProtocolSections,
   fixtureStageIds,
@@ -79,6 +85,135 @@ describe('a stage somebody else is editing', () => {
     expect(
       await screen.findByText(
         'Robin is editing this stage, so you can read it but not change it.',
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('a stage that the host opens read-only for a reason', () => {
+  const readOnlyFor =
+    (reason: ReadOnlyReason) =>
+    (host: InMemoryHost): ProtocolBuilderAdapter =>
+      host.adapterWith({
+        AcquireLock: (input) =>
+          Effect.map(host.handle.GetSection(input), (section) => ({
+            lock: 'readOnly',
+            ...section,
+            reason,
+          })),
+      });
+
+  const cases: readonly (readonly [ReadOnlyReason, string, string])[] = [
+    [
+      { kind: 'person', displayName: Redacted.make('Ada') },
+      'Ada is editing this stage, so you can read it but not change it.',
+      'Ada is editing it.',
+    ],
+    [
+      { kind: 'ownOtherTab' },
+      'Another tab is editing this stage, so you can read it but not change it.',
+      'Another tab is editing it.',
+    ],
+    [
+      { kind: 'leaseLost' },
+      'You are no longer editing this protocol, so you can read this stage but not change it.',
+      'You are no longer editing this protocol.',
+    ],
+    [
+      { kind: 'leaseLost', displayName: Redacted.make('Ada') },
+      'Ada is now editing this protocol, so you can read this stage but not change it.',
+      'Ada is now editing this protocol.',
+    ],
+    [
+      { kind: 'publishedVersion', versionNumber: 3 },
+      'This is published version 3 of the protocol, so you can read this stage but not change it.',
+      'It belongs to published version 3 of the protocol.',
+    ],
+    [
+      { kind: 'olderSchema', schemaVersion: 8 },
+      'This protocol uses version 8 of the protocol format, which is too old to edit here, so you can read this stage but not change it.',
+      'This protocol uses version 8 of the protocol format, which is too old to edit here.',
+    ],
+    [
+      { kind: 'unavailable' },
+      'This protocol cannot be edited at the moment, so you can read this stage but not change it.',
+      'This protocol cannot be edited at the moment.',
+    ],
+  ];
+
+  it.each(cases)('says so when nobody holds it: %o', async (reason, notice) => {
+    renderStageEditor({
+      stageId: STAGE_ID,
+      sections: nameSection,
+      adapter: readOnlyFor(reason),
+    });
+
+    expect(await screen.findByText(notice)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Stage name' })).toBeDisabled();
+  });
+
+  it.each(cases)(
+    'gives the same reason when it refuses a change: %o',
+    async (reason, notice, why) => {
+      const answers: CodebookWriteOutcome[] = [];
+      function CodebookChange() {
+        const write = useCodebookSectionWrite();
+        return (
+          <button
+            type="button"
+            onClick={() =>
+              void write({ entity: 'ego' }, (held) => held).then((answer) =>
+                answers.push(answer),
+              )
+            }
+          >
+            Change the codebook
+          </button>
+        );
+      }
+      const harness = renderStageEditor({
+        stageId: STAGE_ID,
+        sections: <CodebookChange />,
+        adapter: readOnlyFor(reason),
+      });
+      await screen.findByText(notice);
+      const refusal = `This stage is read-only, so your change was not made. ${why}`;
+
+      const form = harness.container.querySelector('form');
+      if (form === null) throw new Error('the editor rendered no form');
+      fireEvent.submit(form);
+      expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+      await harness.user.click(
+        screen.getByRole('button', { name: 'Change the codebook' }),
+      );
+      await waitFor(() => expect(answers).toHaveLength(1));
+      const [answer] = answers;
+      expect(
+        answer?.status === 'refused' && readMessage(answer.message, enIntl),
+      ).toBe(refusal);
+    },
+  );
+
+  it('names whoever takes the lock afterwards', async () => {
+    const { host } = renderStageEditor({
+      stageId: STAGE_ID,
+      sections: nameSection,
+      adapter: readOnlyFor({ kind: 'unavailable' }),
+    });
+    await screen.findByText(/cannot be edited at the moment/);
+
+    act(() => {
+      host.store.acquire(STAGE_SECTION, {
+        sessionId: 'session-9',
+        userId: 'user-9',
+        displayName: 'Grace',
+      });
+    });
+
+    expect(
+      await screen.findByText(
+        'Grace is editing this stage, so you can read it but not change it.',
       ),
     ).toBeInTheDocument();
   });

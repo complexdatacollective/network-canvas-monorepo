@@ -4,8 +4,8 @@ import { useSearchParams } from 'wouter';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
+import { readCodebookLink } from '@codaco/protocol-builder/display/codebookLinks';
 import Codebook from '~/components/Codebook/Codebook';
-import { readCodebookLink } from '~/components/Codebook/codebookLinks';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
 
 const messages = defineMessages({

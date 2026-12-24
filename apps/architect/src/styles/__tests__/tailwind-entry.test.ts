@@ -22,4 +22,22 @@ describe('the Tailwind entrypoint', () => {
   ])('pulls in the class scanner for %s', (stylesheet) => {
     expect(entry).toContain(`@import '${stylesheet}';`);
   });
+
+  // Both set the builder's page height in the same layer, so the later wins.
+  it('imports the Architect theme after the styles of the builder', () => {
+    const builder = entry.indexOf("'@codaco/protocol-builder/styles.css'");
+    expect(builder).toBeGreaterThan(-1);
+    expect(entry.indexOf('architect-theme.css')).toBeGreaterThan(builder);
+  });
+});
+
+describe('the Architect theme', () => {
+  const theme = readFileSync('src/styles/architect-theme.css', 'utf8');
+
+  it.each([
+    '--builder-highlight: var(--action);',
+    '--protocol-builder-page-height: var(--architect-route-height, 100dvh);',
+  ])('sets %s for the protocol builder', (declaration) => {
+    expect(theme).toContain(declaration);
+  });
 });

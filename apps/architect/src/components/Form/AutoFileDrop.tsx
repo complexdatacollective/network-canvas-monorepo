@@ -11,9 +11,10 @@ import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { buttonVariants } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
+import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import { warnAboutDuplicateRows } from '~/components/AssetBrowser/duplicateRowsWarning';
-import ExternalLink from '~/components/ExternalLink';
 import { SUPPORTED_EXTENSION_TYPE_MAP } from '~/config';
 import { useAppDispatch } from '~/ducks/hooks';
 import {
@@ -21,7 +22,6 @@ import {
   importAssetAsync,
   type ImportAssetErrorInfo,
 } from '~/ducks/modules/protocol/assetManifest';
-import { documentationLinks } from '~/utils/documentationLinks';
 
 import Dropzone from './Dropzone/Dropzone';
 

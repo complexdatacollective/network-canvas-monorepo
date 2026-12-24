@@ -163,7 +163,9 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
 
     expect(result.lock).toBe('readOnly');
     expect(
-      result.lock === 'readOnly' && Redacted.value(result.holder.displayName),
+      result.lock === 'readOnly' &&
+        result.holder !== undefined &&
+        Redacted.value(result.holder.displayName),
     ).toBe('Grace');
   });
 

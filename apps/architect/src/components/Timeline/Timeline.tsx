@@ -22,12 +22,10 @@ import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
 import { springs, stagger } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
+import { getFamilyPedigreeDependentStages } from '@codaco/protocol-builder-core/stages/stageGuards';
 import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import { useAppDispatch } from '~/ducks/hooks';
-import {
-  actionCreators as stageActions,
-  getFamilyPedigreeDependentStages,
-} from '~/ducks/modules/protocol/stages';
+import { actionCreators as stageActions } from '~/ducks/modules/protocol/stages';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 import { useRunOnce } from '~/hooks/useRunOnce';
 import { getProtocol, getStageList } from '~/selectors/protocol';

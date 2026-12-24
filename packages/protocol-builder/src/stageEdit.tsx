@@ -11,7 +11,10 @@ import {
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
-import type { Presence } from '@codaco/protocol-builder-core/contract/schemas';
+import type {
+  Presence,
+  ReadOnlyReason,
+} from '@codaco/protocol-builder-core/contract/schemas';
 import {
   isCodebookSectionId,
   sectionId as toSectionId,
@@ -24,6 +27,7 @@ import type {
 
 import { codebookRefusalMessage } from './codebook/compoundFailureCopy.ts';
 import { blockedHolders } from './codebook/writes.ts';
+import { readOnlyRefusal } from './form/readOnlyRefusal.ts';
 import { newStageFields } from './interfaces/templates.ts';
 import { useProtocolLocalization } from './localization/ProtocolLocalization.tsx';
 import {
@@ -125,6 +129,8 @@ export type StageEdit = Readonly<{
   access: SectionAccess;
   /** Who is editing this stage, when it is somebody else. */
   holder: Presence | undefined;
+  /** Why the host opened this stage read-only, when it said. */
+  readOnlyReason: ReadOnlyReason | undefined;
   /**
    * Saves the stage, with the shared words it brings into use (see
    * `pendingSharedWording`) and the codebook changes made while it was open
@@ -215,7 +221,7 @@ function EditingStage({
   const staged = useStagedResources();
   const resourceClient = useResourceClient();
   const localization = useProtocolLocalization();
-  const { submit, access, holder } = section;
+  const { submit, access, holder, reason: readOnlyReason } = section;
 
   const opened = useMemo(
     () =>
@@ -306,9 +312,10 @@ function EditingStage({
       committedFields,
       access,
       holder,
+      readOnlyReason,
       save,
     }),
-    [access, committedFields, formId, holder, identity, save],
+    [access, committedFields, formId, holder, identity, readOnlyReason, save],
   );
 
   return <StageEditContext value={edit}>{children}</StageEditContext>;
@@ -465,6 +472,7 @@ function CreatingStage({
       // call, so a stage being added is editable from its first keystroke.
       access: 'editing',
       holder: undefined,
+      readOnlyReason: undefined,
       save,
     }),
     [committedFields, creation, formId, identity, save],
@@ -669,11 +677,21 @@ const messages = defineMessages({
   },
 });
 
+const NOT_READY_MESSAGE = createMessageError(messages.notReady);
+
 /**
- * Read by the shell too: a stage whose acquire has not been answered refuses a
- * save in the same words, and the sentence has one declaration.
+ * What to say of a change to a stage that this editor may not write: that it is
+ * still opening, or why it is read-only.
  */
-export const NOT_READY_MESSAGE = createMessageError(messages.notReady);
+export const writeRefusalOf = ({
+  access,
+  holder,
+  readOnlyReason,
+}: Pick<StageEdit, 'access' | 'holder' | 'readOnlyReason'>): string =>
+  access === 'pending' || access === 'unavailable'
+    ? NOT_READY_MESSAGE
+    : readOnlyRefusal(readOnlyReason, holder);
+
 const LOCK_LOST_MESSAGE = createMessageError(messages.lockLost);
 const INVALID_SHAPE_MESSAGE = createMessageError(messages.invalidShape);
 const ADD_INVALID_SHAPE_MESSAGE = createMessageError(messages.addInvalidShape);

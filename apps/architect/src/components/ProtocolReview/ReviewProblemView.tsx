@@ -18,8 +18,9 @@ import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import type { FindingDecision } from '@codaco/protocol-builder-core/review/record';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import RichTextField from '@codaco/protocol-builder/fields/RichTextField';
-import { useLanguageName } from '~/components/Localization/useLanguageName';
 import { useAppDispatch, useAppSelector, useAppStore } from '~/ducks/hooks';
 import {
   type DecisionRefusal,
@@ -29,7 +30,6 @@ import {
   undoFix,
 } from '~/ducks/modules/protocolReview';
 import type { FixTextEdit } from '~/protocolReview/describeFix';
-import type { FindingDecision } from '~/protocolReview/reviewStore';
 
 import {
   ChangeLabel,

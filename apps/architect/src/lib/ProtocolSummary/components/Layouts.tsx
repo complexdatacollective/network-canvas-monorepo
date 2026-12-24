@@ -3,7 +3,7 @@ import { useContext } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import { describeLayouts } from '~/selectors/codebook/layouts';
+import { describeLayouts } from '@codaco/protocol-builder-core/derived/layouts';
 
 import DualLink from './DualLink';
 import EntityBadge from './EntityBadge';

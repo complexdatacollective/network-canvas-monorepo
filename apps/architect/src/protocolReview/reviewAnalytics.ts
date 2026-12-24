@@ -1,3 +1,13 @@
+import type {
+  ReviewFailure,
+  ReviewWriter,
+} from '@codaco/protocol-builder-core/review/ownModel';
+import type { FindingDecision } from '@codaco/protocol-builder-core/review/record';
+import type {
+  FeedbackRating,
+  FeedbackReason,
+  FindingFeedback,
+} from '@codaco/protocol-builder-core/review/reviewFeedback';
 import {
   FINDING_SEVERITIES,
   type Finding,
@@ -5,14 +15,6 @@ import {
   type FindingSeverity,
 } from '@codaco/protocol-review-worker/contract';
 import { posthog, sendFeedbackEvent } from '~/analytics';
-
-import type { ReviewFailure, ReviewWriter } from './ownModel';
-import type {
-  FeedbackRating,
-  FeedbackReason,
-  FindingFeedback,
-} from './reviewFeedback';
-import type { FindingDecision } from './reviewStore';
 
 /**
  * The protocol review's analytics events. Each payload is built here from

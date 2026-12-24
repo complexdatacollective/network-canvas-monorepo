@@ -6,8 +6,8 @@ import { useLocation } from 'wouter';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { protocolSections } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import { stageDraftProtocol } from '@codaco/protocol-builder/form/stageCheck/stageDraftProtocol';
-import { protocolSections } from '@codaco/protocol-builder/host/protocolSections';
 import { stageDraftFromDocument } from '@codaco/protocol-builder/stageDocument';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {

@@ -1,6 +1,13 @@
 import { isEqual } from 'es-toolkit';
 
-import type { FixOperation } from '@codaco/protocol-review-worker/contract';
+import type {
+  PlacementSnapshot,
+  PlaceState,
+  StoredOperation,
+  TargetSnapshot,
+  ValueSnapshot,
+  WrittenSnapshot,
+} from '@codaco/protocol-builder-core/review/record';
 
 import {
   findArrayMember,
@@ -22,25 +29,6 @@ import {
  * trusts one: an edit that does not fit the document fails with a reason
  * rather than throwing, and the caller validates whatever comes out.
  */
-
-/**
- * An operation as Architect keeps it.
- *
- * `keyIndex` is used only by the inverse of a removed object key: where the
- * key stood, so that undoing puts it back in its place rather than last
- * (codebook variables are shown in key order).
- *
- * `moves` marks the two halves of a move (`markMoves`): a `remove` of a
- * member with an id, and the later `insert` that puts that same member back
- * into the same array somewhere else. The insert's `value` is then only the
- * copy the review was written with. What is put back is the member as the
- * remove took it out of the protocol being edited, so a move never rewrites
- * what the member holds, whatever has changed in it since the review.
- */
-export type StoredOperation = FixOperation & {
-  keyIndex?: number;
-  moves?: true;
-};
 
 export type FixFailureKind =
   /** Not a pointer, or one that would rewrite an id the path addresses by. */
@@ -68,22 +56,6 @@ export type FixFailureKind =
   | 'unworkable';
 
 export type FixFailure = { kind: FixFailureKind; operation: number };
-
-/**
- * What the document held at an operation's target just before it applied: for
- * `set`, whether the key was there and its value; for `remove`, the value it
- * removed. An `insert` that applies has already shown that its array and anchor
- * exist and that its id is free, so it records nothing more, unless it is placed
- * by position before a member that has no id: that member is the anchor, and
- * what it held is recorded (`anchor`), since an index names no member. The
- * `remove` half of a move (`move`) records nothing: what the member holds goes with it, so a
- * move fits whatever that is.
- */
-export type TargetSnapshot =
-  | { op: 'set'; present: boolean; value: unknown }
-  | { op: 'remove'; value: unknown }
-  | { op: 'insert'; anchor?: unknown }
-  | { op: 'move' };
 
 export type ApplyResult =
   | {
@@ -644,37 +616,6 @@ export const fixInEffect = (
     return false;
   }
 };
-
-/** What one place in a document holds: a value, or nothing. */
-type PlaceState = { present: boolean; value: unknown };
-
-/**
- * What one place in the protocol held just after a fix was applied: the
- * value at `path`, or its absence. Together they are everything the fix
- * wrote, normalisation included (see `editProtocol`).
- *
- * `was` is what the same place held just before the fix. Absent from
- * snapshots taken before it was recorded.
- */
-type ValueSnapshot = PlaceState & {
-  path: string;
-  was?: PlaceState;
-};
-
-/**
- * Where a fix left a member of an array that it moved past others: the
- * members it went past, by id, as those that now stand `before` it and
- * `after` it. A member's value does not say where it stands, so a move is
- * written in the order alone and is recorded here. Members the move did not
- * pass are left out: where they stand says nothing about it.
- */
-type PlacementSnapshot = {
-  path: string;
-  before: string[];
-  after: string[];
-};
-
-export type WrittenSnapshot = ValueSnapshot | PlacementSnapshot;
 
 /** What `root` holds at `path`. */
 const stateAt = (root: unknown, path: string): PlaceState => {

@@ -7,6 +7,7 @@ import {
   dynamicAttributeEntries,
   nodeLabelNameMessages,
 } from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
+import { edgeTypeConnections } from '@codaco/protocol-builder/display/edgeTypeConnections';
 import { VariablePill } from '@codaco/protocol-builder/fields/VariablePill';
 import {
   codebookDefinitionValueContext,
@@ -14,7 +15,6 @@ import {
   getLayoutsOfNodeType,
   type Variable,
 } from '@codaco/protocol-validation';
-import { edgeTypeConnections } from '~/components/Codebook/edgeTypeConnections';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import DualLink from './DualLink';

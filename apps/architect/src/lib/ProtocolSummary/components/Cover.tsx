@@ -4,7 +4,7 @@ import { useContext, useState } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import { useLanguageName } from '~/components/Localization/useLanguageName';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import { APP_SCHEMA_VERSION } from '~/config';
 import networkCanvasLogo from '~/images/NC-Mark.svg';
 

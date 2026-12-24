@@ -4,8 +4,8 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { OrderedList } from '@codaco/fresco-ui/typography/UnorderedList';
-import ExternalLink from '~/components/ExternalLink';
-import { documentationLinks } from '~/utils/documentationLinks';
+import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
+import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
 
 const messages = defineMessages({
   own: {

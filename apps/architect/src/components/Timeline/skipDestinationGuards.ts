@@ -1,9 +1,9 @@
 import { defineMessages, createMessageError } from '@codaco/app-i18n/messages';
-import type { SkipLogicDestination, Stage } from '@codaco/protocol-validation';
 import {
   getInvalidSkipDestinationReferences,
   getSkipDestinationDependentStages,
-} from '~/ducks/modules/protocol/stages';
+} from '@codaco/protocol-builder-core/stages/stageGuards';
+import type { SkipLogicDestination, Stage } from '@codaco/protocol-validation';
 const utilityMessages = defineMessages({
   unknownStage: {
     id: 'architect.utility.timeline.skipDestinationGuards.unknownStage',

@@ -1,8 +1,8 @@
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import { findDuplicateOptionLabels } from '@codaco/protocol-validation';
 import { normalizeCodebookName } from '@codaco/shared-consts';
 
 import {
-  asLocalizedString,
   type ProtocolLocalization,
   translationText,
 } from '../../localization/localizedText.ts';

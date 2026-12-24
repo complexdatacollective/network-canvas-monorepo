@@ -6,6 +6,11 @@ import type {
   FormSubmissionResult,
 } from '@codaco/fresco-ui/form/store/types';
 import {
+  locateTranslation,
+  type TranslationGroup,
+  type TranslationRow,
+} from '@codaco/protocol-builder-core/derived/translationRows';
+import {
   type CurrentProtocol,
   type FieldTextProblem,
   findFieldTextProblems,
@@ -15,12 +20,7 @@ import {
 } from '@codaco/protocol-validation';
 import { setProtocolLocalizedStrings } from '~/ducks/modules/activeProtocol';
 import type { AppDispatch, RootState } from '~/ducks/store';
-import {
-  getTranslationGroups,
-  locateTranslation,
-  type TranslationGroup,
-  type TranslationRow,
-} from '~/selectors/issues';
+import { getTranslationGroups } from '~/selectors/issues';
 import { getProtocol } from '~/selectors/protocol';
 
 import {
@@ -30,7 +30,7 @@ import {
   translationFieldName,
 } from './cellNames';
 import { findRow, isBlankTranslation, suppliedCellText } from './rowText';
-import { protocolAfter, tableChanges } from './tableProtocol';
+import { tableChanges, translationsApplied } from './tableProtocol';
 import { describePlace } from './textPlaces';
 import {
   describeFieldProblem,
@@ -294,8 +294,9 @@ export const saveTranslations = async ({
     return { success: true };
   }
 
-  const protocolAfterSave = protocolAfter(protocolBefore, updates, definitions);
-  if (protocolAfterSave === protocolBefore) return failed;
+  const applied = translationsApplied(protocolBefore, updates, definitions);
+  if (applied.status === 'refused') return failed;
+  const protocolAfterSave = applied.protocol;
   const findings = await findSaveProblems(
     protocolBefore,
     protocolAfterSave,

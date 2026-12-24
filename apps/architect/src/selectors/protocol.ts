@@ -1,17 +1,17 @@
 import { createSelector } from '@reduxjs/toolkit';
 import { find, findIndex } from 'es-toolkit/compat';
 
-import { withSuppliedWording } from '@codaco/interview/supplied-wording';
-import { type Asset } from '@codaco/protocol-validation';
-import type { StudyContext } from '@codaco/shared-consts';
-import { canRedo, canUndo } from '~/ducks/middleware/timeline';
-import type { RootState } from '~/ducks/modules/root';
+import { withDisplayNames } from '@codaco/protocol-builder-core/derived/assets';
+import { protocolAsShown } from '@codaco/protocol-builder-core/derived/translationRows';
 import {
   completeStudyContext,
   parseProtocolReviewSettings,
   type StudyDetailsDraft,
-} from '~/protocolReview/settings';
-import { deriveAssetDisplayNames } from '~/utils/assetNames';
+} from '@codaco/protocol-builder-core/review/settings';
+import { type Asset } from '@codaco/protocol-validation';
+import type { StudyContext } from '@codaco/shared-consts';
+import { canRedo, canUndo } from '~/ducks/middleware/timeline';
+import type { RootState } from '~/ducks/modules/root';
 
 /**
  * The protocol as it stands: what the researcher sees, and what is validated,
@@ -25,17 +25,11 @@ export const getProtocol = (state: RootState) => {
   return state.activeProtocol?.present ?? null;
 };
 
-/**
- * The protocol with the wording a participant is shown written out (see
- * `withSuppliedWording`): each text Network Canvas words holds the protocol's
- * own translation where it has one and Network Canvas's where it does not.
- * The protocol itself holds only what its author changed, so this is what a
- * page that lists, translates or prints every text reads. Never dispatched
- * back: a change is written through the protocol's own actions.
- */
-export const getProtocolAsShown = createSelector([getProtocol], (protocol) =>
-  protocol ? withSuppliedWording(protocol) : protocol,
-);
+/** The protocol with the wording a participant is shown (see `protocolAsShown`). */
+export const getProtocolAsShown = (state: RootState) => {
+  const protocol = getProtocol(state);
+  return protocol ? protocolAsShown(protocol) : protocol;
+};
 
 // Protocol metadata selectors
 export const getProtocolName = (state: RootState): string | undefined => {
@@ -91,32 +85,12 @@ export const getAssetManifest = (state: RootState) => {
 };
 
 /**
- * The asset manifest with every `name` replaced by one that is unique within
- * the protocol (see `~/utils/assetNames`).
- *
- * NEVER PERSIST THIS. It is manifest-shaped so a display surface can swap it in
- * for `getAssetManifest` without restructuring, but its names are derived for
- * reading, not for saving: writing them back would put a name the researcher
- * never chose into their protocol file.
- *
- * Entries whose stored name is already unique pass through by reference, so a
- * manifest with no collisions — every protocol we ship — is untouched and every
- * consumer keeps the memoisation it had.
+ * The asset manifest as a display surface shows it, with names that are unique
+ * within the protocol. Never persisted (see `withDisplayNames`).
  */
 export const getDisplayAssetManifest = createSelector(
   [getAssetManifest],
-  (assetManifest) => {
-    const displayNames = deriveAssetDisplayNames(assetManifest);
-
-    return Object.fromEntries(
-      Object.entries(assetManifest).map(([id, asset]) => [
-        id,
-        displayNames[id] === asset.name
-          ? asset
-          : { ...asset, name: displayNames[id] ?? asset.name },
-      ]),
-    );
-  },
+  withDisplayNames,
 );
 
 export const getCodebook = (state: RootState) => {

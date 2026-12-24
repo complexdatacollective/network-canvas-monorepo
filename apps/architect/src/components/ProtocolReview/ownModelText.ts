@@ -3,7 +3,7 @@ import {
   type IntlShape,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
-import type { OwnModelErrorCode } from '~/protocolReview/ownModel';
+import type { OwnModelErrorCode } from '@codaco/protocol-builder-core/review/ownModel';
 
 /**
  * Why the researcher's own model did not answer, in words: shown by the

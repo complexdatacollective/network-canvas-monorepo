@@ -17,6 +17,7 @@ import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { usePageActive } from '@codaco/fresco-ui/pageActivity';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
 import type {
   CurrentProtocol,
   ExtractedAsset,
@@ -49,7 +50,6 @@ import {
   type ProtocolSourceRef,
 } from '~/templates';
 import { loadSampleAssets, sampleProtocol } from '~/templates/sample-protocol';
-import { documentationLinks } from '~/utils/documentationLinks';
 import {
   describeImportFailure,
   getImportFailureKind,

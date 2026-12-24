@@ -1,6 +1,10 @@
 import { isEqual } from 'es-toolkit';
 
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
+import type { TranslationRow } from '@codaco/protocol-builder-core/derived/translationRows';
+import { applyProtocolOperation } from '@codaco/protocol-builder-core/operations/applyProtocolOperation';
+import type { OwnerTextDefinitions } from '@codaco/protocol-builder-core/operations/localeOperations';
+import type { OperationResult } from '@codaco/protocol-builder-core/operations/types';
 import {
   type CurrentProtocol,
   type FieldTextProblem,
@@ -8,12 +12,7 @@ import {
   type LocaleTag,
   type LocalizedString,
 } from '@codaco/protocol-validation';
-import activeProtocolReducer, {
-  setProtocolLocalizedStrings,
-} from '~/ducks/modules/activeProtocol';
-import type { OwnerTextDefinitions } from '~/ducks/modules/protocol/localeOperations';
 import type { RootState } from '~/ducks/store';
-import type { TranslationRow } from '~/selectors/issues';
 import { getProtocol } from '~/selectors/protocol';
 
 import {
@@ -110,21 +109,20 @@ export const tableChanges = (
 };
 
 /**
- * The protocol `updates` and `definitions` would leave, made by the very
- * reducer a save dispatches to, so it is the protocol the save would write:
- * the protocol itself where it refuses them.
+ * What `updates` and `definitions` would do to `protocol`, by the very
+ * operation that a save makes: the protocol that the save would write, or the
+ * reason that it is refused.
  */
-export const protocolAfter = (
+export const translationsApplied = (
   protocol: CurrentProtocol,
   updates: readonly TextUpdate[],
   definitions: readonly OwnerTextDefinitions[],
-): CurrentProtocol =>
-  updates.length === 0 && definitions.length === 0
-    ? protocol
-    : (activeProtocolReducer(
-        protocol,
-        setProtocolLocalizedStrings({ updates, definitions }),
-      ) ?? protocol);
+): OperationResult =>
+  applyProtocolOperation(
+    protocol,
+    { type: 'setLocalizedStrings', updates, definitions },
+    { revision: '' },
+  );
 
 /** Whether `a` and `b` hold the same fields, each holding the same value. */
 const isSameValues = (a: Values, b: Values) => {
@@ -164,7 +162,8 @@ export const protocolInTable = (
     return made.protocol;
   }
   const { updates, definitions } = tableChanges(state, values);
-  const result = protocolAfter(protocol, updates, definitions);
+  const applied = translationsApplied(protocol, updates, definitions);
+  const result = applied.status === 'refused' ? protocol : applied.protocol;
   madeInTable.set(protocol, { values, protocol: result });
   return result;
 };

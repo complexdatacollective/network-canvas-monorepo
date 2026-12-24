@@ -74,7 +74,7 @@ import {
   type StageFormDraft,
   type StageIdentity,
 } from '../stageDocument.ts';
-import { NOT_READY_MESSAGE, useStageEdit } from '../stageEdit.tsx';
+import { useStageEdit, writeRefusalOf } from '../stageEdit.tsx';
 import {
   useProtocolContext,
   useStoredProtocolReading,
@@ -99,7 +99,6 @@ import {
   findProtocolObjectRow,
   focusProtocolObjectRow,
 } from './protocolObjectRow.ts';
-import { READ_ONLY_MESSAGE } from './readOnlyRefusal.ts';
 import { rewriteFormStore } from './rewriteFormStore.ts';
 import {
   pendingSharedWording,
@@ -130,6 +129,7 @@ import {
   StageHistoryProvider,
   useStageHistory,
 } from './StageHistoryProvider.tsx';
+import { stageReadOnlyNotice } from './stageReadOnlyNotice.ts';
 import {
   createStageProblemsStore,
   createStageSectionsStore,
@@ -340,7 +340,8 @@ function StageEditorFormBody({
     lostMessage: string | undefined;
     discardDraft: (message: string) => void;
   }>) {
-  const { formId, access, holder, creation, save } = useStageEdit();
+  const { formId, access, holder, readOnlyReason, creation, save } =
+    useStageEdit();
   // Everything below the shell asks one question — may this write? — and a
   // stage the host has not granted yet answers it exactly as one somebody else
   // holds does. What differs is what is SAID about it, and that is decided
@@ -351,8 +352,7 @@ function StageEditorFormBody({
   // (which the shell above answers by drawing something else) cannot be the
   // access a host's slot is called with.
   const slotAccess = access === 'unavailable' ? 'pending' : access;
-  const writeRefusal =
-    access === 'readOnly' ? READ_ONLY_MESSAGE : NOT_READY_MESSAGE;
+  const writeRefusal = writeRefusalOf({ access, holder, readOnlyReason });
   const intl = useAppIntl();
   const { localization } = useEditingLanguage();
   const { name: languageName } = useLanguageNaming();
@@ -1051,6 +1051,7 @@ function StageEditorFormBody({
             identity,
             creation,
             readOnly,
+            writeRefusal,
             outline,
             recheck,
           },
@@ -1069,6 +1070,7 @@ function StageEditorFormBody({
       reportRefusedWrite,
       saved,
       storeApi,
+      writeRefusal,
     ],
   );
 
@@ -1128,11 +1130,7 @@ function StageEditorFormBody({
               <LayoutGroup id={layoutGroupId}>
                 {access === 'readOnly' && (
                   <Alert variant="info">
-                    {holder === undefined
-                      ? intl.formatMessage(messages.heldByNobodyNamed)
-                      : intl.formatMessage(messages.heldBy, {
-                          holder: Redacted.value(holder.displayName),
-                        })}
+                    {stageReadOnlyNotice(intl, holder, readOnlyReason)}
                   </Alert>
                 )}
                 <SaveRefusal
@@ -1328,26 +1326,12 @@ const messages = defineMessages({
     description:
       'Shown above a stage editor’s fields, once for each problem that the unsaved changes to the stage would cause outside it, after the sentence that introduces them. place names where the problem is, already in the reader’s language, and is written to start a line: for example “Stage 12: Categorical Bin”, “Family member in the codebook” or “The order of the stages”. problem is a whole sentence saying what is wrong there, already in the reader’s language. Both are given, so this is only the punctuation that joins them. A dash is used rather than a colon because place can contain a colon.',
   },
-  heldBy: {
-    id: 'protocolBuilder.shell.heldBy',
-    defaultMessage:
-      '{holder} is editing this stage, so you can read it but not change it.',
-    description:
-      'Shown at the top of a stage editor opened while a collaborator holds it. holder is that person’s display name, which the host supplies. A stage is one step of an interview.',
-  },
   stageUnavailable: {
     id: 'protocolBuilder.shell.stageUnavailable',
     defaultMessage:
       'This stage could not be opened. It may have been deleted while you were away. Go back to the interview and choose another one.',
     description:
       'Shown in place of a stage editor when the protocol would not open the stage at all — it has been deleted, or the application could not be reached. A stage is one step of an interview.',
-  },
-  heldByNobodyNamed: {
-    id: 'protocolBuilder.shell.heldByNobodyNamed',
-    defaultMessage:
-      'Somebody else is editing this stage, so you can read it but not change it.',
-    description:
-      'Shown at the top of a stage editor opened while somebody the host would not name holds it. A stage is one step of an interview.',
   },
 });
 

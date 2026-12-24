@@ -9,7 +9,7 @@ import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/t
 
 import { CodebookDefinitionEditors } from '../codebook/CodebookDefinitionEditors.tsx';
 import { STAGED_CODEBOOK_PATH } from '../stageDocument.ts';
-import { useStageEdit } from '../stageEdit.tsx';
+import { useStageEdit, writeRefusalOf } from '../stageEdit.tsx';
 import { useProtocolBuilderContext } from '../state/context.ts';
 import type { CachedSection } from '../state/hooks.ts';
 import {
@@ -61,10 +61,11 @@ export function StagedCodebookProvider({
   children,
 }: Readonly<{ children: ReactNode }>) {
   const storeApi = useContext(FormStoreContext);
-  const { access } = useStageEdit();
+  const { access, holder, readOnlyReason } = useStageEdit();
   const { adapter, protocolId } = useProtocolBuilderContext();
   const queryClient = useQueryClient();
   const writable = access === 'editing';
+  const writeRefusal = writeRefusalOf({ access, holder, readOnlyReason });
 
   const store = useMemo<StagedCodebookStore | undefined>(() => {
     if (storeApi === undefined) return undefined;
@@ -83,6 +84,7 @@ export function StagedCodebookProvider({
       read,
       subscribe: (listener) => storeApi.subscribe(listener),
       writable,
+      writeRefusal,
       stage: (id, update, missing, fills) => {
         if (!writable) return 'readOnly';
         const next = stageSectionChange(
@@ -101,7 +103,7 @@ export function StagedCodebookProvider({
         if (read() !== checkpoint) park(storeApi, checkpoint);
       },
     };
-  }, [adapter, protocolId, queryClient, storeApi, writable]);
+  }, [adapter, protocolId, queryClient, storeApi, writable, writeRefusal]);
 
   return (
     <StagedCodebookContext value={store}>
