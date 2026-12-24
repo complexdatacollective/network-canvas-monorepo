@@ -26,6 +26,7 @@ export default defineConfig({
           exclude: [
             '**/*.stories.tsx', // Exclude Storybook files from unit tests
             '**/*.stories.ts',
+            '**/*.database.test.ts',
           ],
           name: 'units',
           // Parallelised with the rest of the workspace's tests in the CI
@@ -37,6 +38,20 @@ export default defineConfig({
           server: {
             deps: { inline: ['@codaco/interview'] },
           },
+        },
+      },
+      {
+        // Runs against a real PostgreSQL server, whose address is
+        // TEST_DATABASE_URL. Each test file has its own database.
+        extends: true,
+        test: {
+          environment: 'node',
+          include: ['**/*.database.test.ts'],
+          name: 'database',
+          globalSetup: ['./lib/db/__tests__/database/globalSetup.ts'],
+          setupFiles: ['./lib/db/__tests__/database/setup.ts'],
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
         },
       },
       {

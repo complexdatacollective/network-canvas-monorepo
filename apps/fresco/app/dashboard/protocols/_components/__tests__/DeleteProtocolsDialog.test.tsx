@@ -27,6 +27,14 @@ const protocol: ProtocolWithInterviews = {
   experiments: null,
   originalFileKey: null,
   originalFileUrl: null,
+  lineageId: null,
+  versionNumber: null,
+  publishedAt: null,
+  publishedById: null,
+  versionNote: null,
+  liveSince: null,
+  ownName: null,
+  assetManifest: null,
   interviews: [],
 };
 

@@ -70,6 +70,14 @@ function makeSource(
       experiments: {},
       originalFileKey: null,
       originalFileUrl: null,
+      lineageId: null,
+      versionNumber: null,
+      publishedAt: null,
+      publishedById: null,
+      versionNote: null,
+      liveSince: null,
+      ownName: null,
+      assetManifest: null,
       assets: [],
       ...storedProtocol,
     },
@@ -118,6 +126,7 @@ describe('mapInterviewPayload', () => {
         url: 'https://files.example/photo.jpg',
         size: 10,
         value: null,
+        sha256: null,
       },
     ];
 
@@ -432,6 +441,7 @@ function makeFinishedSource(): NonNullable<GetInterviewByIdQuery> {
           url: '',
           size: 0,
           value: 'APIKEY_SECRET',
+          sha256: null,
         },
         {
           key: 'asset-key-2',
@@ -441,6 +451,7 @@ function makeFinishedSource(): NonNullable<GetInterviewByIdQuery> {
           url: 'https://files.example/ASSET_URL_SECRET.csv',
           size: 10,
           value: null,
+          sha256: null,
         },
       ],
     },

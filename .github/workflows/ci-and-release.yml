@@ -1287,6 +1287,39 @@ jobs:
           echo "Running every storybook suite in this shard for $GITHUB_EVENT_NAME"
           pnpm exec turbo run test:storybook "${SHARD_FILTERS[@]}"
 
+  # Fresco's `*.database.test.ts` files, which test its migrations and queries
+  # against a real PostgreSQL server. Turbo replays the result while nothing
+  # that the suite reads has changed.
+  test-database:
+    if: >-
+      github.event_name != 'merge_group'
+      && github.event_name != 'push'
+      && !(github.event_name == 'workflow_dispatch'
+      && inputs.interview_e2e_benchmark == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/turbo-ci-setup
+      - name: Run database tests
+        env:
+          TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+        run: pnpm exec turbo run fresco#test:database
+
   # Refuses to merge a stale Version Packages PR. Every push to main
   # regenerates changeset-release/main, but a head generated before main's
   # newest changeset can still be queued and merged: on 2026-09-01 #1558 merged
@@ -1524,6 +1557,7 @@ jobs:
       - quality-support
       - test
       - test-storybook
+      - test-database
       - detect
       - e2e-policy
       - interview-e2e
@@ -1553,6 +1587,7 @@ jobs:
           SUPPORT_RESULT: ${{ needs.quality-support.result }}
           TEST_RESULT: ${{ needs.test.result }}
           TEST_STORYBOOK_RESULT: ${{ needs.test-storybook.result }}
+          TEST_DATABASE_RESULT: ${{ needs.test-database.result }}
           INTERVIEW_E2E_RESULT: ${{ needs.interview-e2e.result }}
           INTERVIEW_E2E_NATIVE_RESULT: ${{ needs.interview-e2e-native.result }}
           INTERVIEWER_E2E_RESULT: ${{ needs.interviewer-e2e.result }}
@@ -1597,7 +1632,8 @@ jobs:
             "$LINT_RESULT" \
             "$SUPPORT_RESULT" \
             "$TEST_RESULT" \
-            "$TEST_STORYBOOK_RESULT"
+            "$TEST_STORYBOOK_RESULT" \
+            "$TEST_DATABASE_RESULT"
 
           if [[ "$EVENT_NAME" != "merge_group" && "$DETECT_RESULT" != "success" ]]; then
             echo "::error::quality gate failed — detect concluded '$DETECT_RESULT'"

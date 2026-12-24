@@ -44,6 +44,14 @@ function makeSource(): Source {
       originalFileKey: 'ORIGINAL_FILE_KEY_SECRET',
       originalFileUrl:
         'https://files.example/ORIGINAL_FILE_URL_SECRET.netcanvas',
+      lineageId: null,
+      versionNumber: null,
+      publishedAt: null,
+      publishedById: null,
+      versionNote: null,
+      liveSince: null,
+      ownName: null,
+      assetManifest: null,
       assets: [],
     },
   };
@@ -89,6 +97,7 @@ describe('mapLegacyInterviewPayload', () => {
         url: 'https://files.example/photo.jpg',
         size: 10,
         value: null,
+        sha256: null,
       },
     ];
 

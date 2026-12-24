@@ -81,6 +81,7 @@ test('full CI runs on PRs to main and integration branches while merge groups re
     'lint',
     'quality-support',
     'test',
+    'test-database',
   ]) {
     assert.match(
       ciJob(jobName).if,
@@ -1297,6 +1298,35 @@ test('the storybook matrix runs exactly the legs scripts/ci/test-shards.mjs defi
     scriptsOf(raw(storybook)),
     /turbo run [^\n]*--affected/,
     'turbo ignores --filter under --affected, so no invocation here may use it',
+  );
+});
+
+test('the database tests run against PostgreSQL and the quality gate requires them', () => {
+  const job = ciJob('test-database');
+  assert.equal(job.services.postgres.image, 'postgres:17');
+  const run = stepRunning(job, /turbo run fresco#test:database/);
+  assert.ok(run.env.TEST_DATABASE_URL, 'the suite is told where the server is');
+
+  const turbo = readFileSync(
+    new URL('../../turbo.json', import.meta.url),
+    'utf8',
+  );
+  assert.match(
+    turbo,
+    /"passThroughEnv": \["TEST_DATABASE_URL"\]/,
+    'the variable reaches the task in strict env mode',
+  );
+
+  const quality = ciJob('quality');
+  assert.ok(needsOf(quality).includes('test-database'));
+  const gate = getStep(quality, { name: 'Verify all quality checks passed' });
+  assert.equal(
+    gate.env.TEST_DATABASE_RESULT,
+    '${{ needs.test-database.result }}',
+  );
+  assert.match(
+    gate.run,
+    /verify_successes "quality gate"(?: \\\n[^\n]*)*"\$TEST_DATABASE_RESULT"/,
   );
 });
 

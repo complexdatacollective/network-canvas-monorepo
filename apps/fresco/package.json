@@ -18,6 +18,7 @@
     "start": "next start",
     "storybook": "SKIP_ENV_VALIDATION=true storybook dev -p 6006",
     "test": "SKIP_ENV_VALIDATION=true vitest run --project=units",
+    "test:database": "SKIP_ENV_VALIDATION=true vitest run --project=database",
     "test:translations": "SKIP_ENV_VALIDATION=true vitest run --project=units src/locales/__tests__/catalogs.test.ts",
     "test:storybook": "SKIP_ENV_VALIDATION=true vitest run --project=storybook",
     "test:watch": "SKIP_ENV_VALIDATION=true vitest --project=units",
