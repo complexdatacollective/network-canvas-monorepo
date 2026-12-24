@@ -8,7 +8,13 @@ import { setAppSetting } from '~/actions/appSettings';
 import { requireApiAuth } from '~/lib/auth/guards';
 import { captureException } from '~/lib/posthog-server';
 import { getStorageEnvStatus } from '~/lib/storage/config';
-import { hasProtocols, type StorageProvider } from '~/queries/storageProvider';
+import { emptyCurrentStorage } from '~/lib/storage/unreferencedFiles';
+import { getAppSetting } from '~/queries/appSettings';
+import {
+  getStorageProvider,
+  hasProtocols,
+  type StorageProvider,
+} from '~/queries/storageProvider';
 import { createS3SettingsSchemas } from '~/schemas/s3Settings';
 
 const messages = defineMessages({
@@ -47,6 +53,13 @@ const messages = defineMessages({
     description:
       'Error shown in the S3 storage form when the researcher saves new S3 settings after interview protocols have already been uploaded to the current storage.',
   },
+  filesRemainInCurrentStorage: {
+    id: 'fresco.actions.storageProvider.filesRemainInCurrentStorage',
+    defaultMessage:
+      'The storage was not changed, because Fresco could not delete the files that an unfinished import left in the current storage. Check that the current storage is available, and then try again.',
+    description:
+      'Error shown in the setup wizard storage step when the researcher changes the file storage (S3 or UploadThing), and files of a protocol import that was not completed cannot be deleted from the storage that Fresco uses now.',
+  },
   copyCouldNotConnectToS3Bucket: {
     id: 'fresco.actions.storageProvider.copyCouldNotConnectToS3Bucket',
     defaultMessage:
@@ -82,6 +95,16 @@ export async function setStorageProvider(provider: StorageProvider) {
       error: createMessageError(
         messages.copyCannotChangeStorageProviderAfterProtocolsHave,
       ),
+    };
+  }
+
+  if (
+    provider !== (await getStorageProvider()) &&
+    !(await emptyCurrentStorage())
+  ) {
+    return {
+      success: false as const,
+      error: createMessageError(messages.filesRemainInCurrentStorage),
     };
   }
 
@@ -164,6 +187,25 @@ export async function saveS3Config(rawData: unknown) {
       success: false as const,
       fieldErrors: {},
       error: createMessageError(messages.copyCouldNotConnectToS3Bucket),
+    };
+  }
+
+  // Only a change of place: new credentials for the same bucket must be accepted
+  // when the old ones no longer work.
+  const [provider, currentEndpoint, currentBucket] = await Promise.all([
+    getStorageProvider(),
+    getAppSetting('s3Endpoint'),
+    getAppSetting('s3Bucket'),
+  ]);
+  const changesPlace =
+    provider !== 's3' ||
+    currentEndpoint !== s3Endpoint ||
+    currentBucket !== s3Bucket;
+  if (changesPlace && !(await emptyCurrentStorage())) {
+    return {
+      success: false as const,
+      fieldErrors: {},
+      error: createMessageError(messages.filesRemainInCurrentStorage),
     };
   }
 

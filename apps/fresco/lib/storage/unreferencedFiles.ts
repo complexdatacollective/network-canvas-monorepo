@@ -4,6 +4,7 @@ import { after } from 'next/server';
 import { prisma, type TransactionClient } from '~/lib/db';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { isStorageShared } from '~/lib/storage/sharedStorage';
 import { DATABASE_NOW, sweepFiles } from '~/lib/storage/sweepFiles';
 
 /**
@@ -72,15 +73,37 @@ export async function releaseFiles(
     ON CONFLICT (key) DO UPDATE SET "deleteAfter" = EXCLUDED."deleteAfter"`;
 }
 
+async function deleteFromCurrentStorage(keys: string[]) {
+  const storageLayer = await getStorageLayer();
+  await Effect.gen(function* () {
+    const assetStorage = yield* AssetStorage;
+    yield* assetStorage.deleteAssets(keys);
+  }).pipe(Effect.provide(storageLayer), Effect.runPromise);
+}
+
 /** `sweepFiles`, with the storage that Fresco is set up to use. */
 export function sweepUnreferencedFiles(): Promise<number> {
-  return sweepFiles(prisma, async (keys) => {
-    const storageLayer = await getStorageLayer();
-    await Effect.gen(function* () {
-      const assetStorage = yield* AssetStorage;
-      yield* assetStorage.deleteAssets(keys);
-    }).pipe(Effect.provide(storageLayer), Effect.runPromise);
-  });
+  return sweepFiles(prisma, deleteFromCurrentStorage);
+}
+
+/**
+ * Deletes every file that nothing uses, including the uploads that still have
+ * time left. Call it before Fresco is set up to use another storage, where a
+ * later sweep would not find them. Returns false when a file remains, and the
+ * storage must then not be changed.
+ */
+export async function emptyCurrentStorage(): Promise<boolean> {
+  if (isStorageShared()) return true;
+  try {
+    await sweepFiles(prisma, deleteFromCurrentStorage, {
+      includeWaiting: true,
+    });
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('Could not delete files that nothing uses:', error);
+    return false;
+  }
+  return (await prisma.unreferencedFile.count({ take: 1 })) === 0;
 }
 
 /** Sweeps once the response has been sent, so that nobody waits for storage. */
