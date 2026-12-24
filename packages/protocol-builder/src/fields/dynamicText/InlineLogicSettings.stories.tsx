@@ -18,6 +18,7 @@ import {
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../../testing/host/createInMemoryHost.ts';
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
+import { expectNotClipped } from '../../testing/logicStories.tsx';
 import { testId } from '../../testing/testId.ts';
 import { hostBarsStyle } from '../hostBars.ts';
 
@@ -247,6 +248,8 @@ export const KeptClearOfTheHostsBars: Story = {
       );
       expect(remove.contains(pressed)).toBe(true);
     });
+    // Nor does the edge cut off Add case, beside it, or its focus ring.
+    await expectNotClipped(settings.getByRole('button', { name: 'Add case' }));
     // Scrolled to their end, the heading is still in sight, above what
     // scrolls.
     const heading = within(popup).getByText('Conditional text', {
