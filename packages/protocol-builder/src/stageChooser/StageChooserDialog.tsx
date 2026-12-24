@@ -2,8 +2,6 @@ import { get } from 'es-toolkit/compat';
 import Fuse from 'fuse.js';
 import { Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
-import { useLocation } from 'wouter';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -13,47 +11,43 @@ import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Tag from '@codaco/fresco-ui/Tag';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import { getTimelineLocus } from '~/selectors/protocol';
+import type { StageType } from '@codaco/protocol-validation';
 
-import InterfaceList from './InterfaceList';
+import InterfaceList from './InterfaceList.tsx';
 import {
   getInterfaceTypes,
   interfaceTagLabel,
   type InterfaceType,
   TAG_COLORS,
   TAGS,
-} from './interfaceOptions';
+} from './interfaceOptions.ts';
+
 const messages = defineMessages({
   selectAnInterfaceType: {
-    id: 'architect.screens.newStageScreen.newStageScreen.selectAnInterfaceType',
+    id: 'protocolBuilder.stageChooser.selectAnInterfaceType',
     defaultMessage: 'Select an Interface Type',
     description:
       'Title of the full-screen dialog, opened by adding a stage to the timeline, in which the researcher picks the interface type (the kind of screen) for the new stage.',
   },
   searchInterfacesByNameOrKeyword: {
-    id: 'architect.screens.newStageScreen.newStageScreen.searchInterfacesByNameOrKeyword',
+    id: 'protocolBuilder.stageChooser.searchInterfacesByNameOrKeyword',
     defaultMessage: 'Search interfaces by name or keyword...',
     description:
       'Placeholder inside the search field of the dialog for choosing a new stage type. Interfaces are the available stage types, searched by their name or keywords.',
   },
   clearSearch: {
-    id: 'architect.screens.newStageScreen.newStageScreen.clearSearch',
+    id: 'protocolBuilder.stageChooser.clearSearch',
     defaultMessage: 'Clear search',
     description:
       'Accessible name and tooltip of the small button inside the search field that empties the search text. It appears only once something has been typed.',
   },
   filterByCapabilities: {
-    id: 'architect.screens.newStageScreen.newStageScreen.filterByCapabilities',
+    id: 'protocolBuilder.stageChooser.filterByCapabilities',
     defaultMessage: 'Filter by capabilities:',
     description:
       'Heading beside the row of toggleable capability tags that narrow the list of interface types in the dialog for choosing a new stage type.',
   },
 });
-
-type FuseResultWithScore<T> = {
-  item: T;
-  score?: number;
-};
 
 const fuseOptions = {
   threshold: 0.25,
@@ -63,8 +57,6 @@ const fuseOptions = {
   distance: 10000, // Needed because keywords are long strings
   keys: ['title', 'description', 'keywords'],
 };
-
-// Using existing getTimelineLocus selector instead of custom selector
 
 const interfaceHasAllSelectedTags = (
   selectedTags: string[],
@@ -84,36 +76,32 @@ const search = (
   if (query.length === 0) {
     return interfaces;
   }
-  const result: FuseResultWithScore<InterfaceType>[] = fuse.search(
-    query,
-  ) as FuseResultWithScore<InterfaceType>[];
-  return result
+  return fuse
+    .search(query)
     .toSorted((a, b) => (a.score ?? 0) - (b.score ?? 0))
     .map((item) => item.item);
 };
 
-type NewStageScreenProps = {
-  insertAtIndex?: number;
+type StageChooserDialogProps = Readonly<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
-};
+  /** Called after the dialog has asked to be closed. */
+  onChoose: (type: StageType) => void;
+}>;
 
-const NewStageScreen = ({
-  insertAtIndex,
+const StageChooserDialog = ({
   open,
   onOpenChange,
-}: NewStageScreenProps) => {
+  onChoose,
+}: StageChooserDialogProps) => {
   const intl = useAppIntl();
   const interfaces = useMemo(() => getInterfaceTypes(intl), [intl]);
   const fuse = useMemo(() => new Fuse(interfaces, fuseOptions), [interfaces]);
-  const [, setLocation] = useLocation();
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const [cursorActive, setCursorActive] = useState(false);
   const [mouseMoved, setMouseMoved] = useState(false);
-
-  const _locus = useSelector(getTimelineLocus);
 
   const filteredInterfaces = useMemo(
     () =>
@@ -182,17 +170,11 @@ const NewStageScreen = ({
   );
 
   const handleSelectInterface = useCallback(
-    (interfaceType: string) => {
-      onOpenChange(false); // Close the dialog
-
-      const params = new URLSearchParams();
-      params.set('type', interfaceType);
-      if (insertAtIndex !== undefined) {
-        params.set('insertAtIndex', insertAtIndex.toString());
-      }
-      setLocation(`/protocol/stage/new?${params.toString()}`);
+    (interfaceType: StageType) => {
+      onOpenChange(false);
+      onChoose(interfaceType);
     },
-    [insertAtIndex, onOpenChange, setLocation],
+    [onChoose, onOpenChange],
   );
 
   // Navigate within the list of results using the keyboard
@@ -269,8 +251,6 @@ const NewStageScreen = ({
       window.removeEventListener('mousemove', handleMouseMove);
     };
   }, [handleMouseMove]);
-
-  if (insertAtIndex === undefined) return null;
 
   return (
     <Dialog
@@ -351,4 +331,4 @@ const NewStageScreen = ({
   );
 };
 
-export default NewStageScreen;
+export default StageChooserDialog;

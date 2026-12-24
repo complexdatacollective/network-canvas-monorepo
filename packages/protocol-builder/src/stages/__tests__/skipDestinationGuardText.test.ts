@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
+import { createAppIntl, formatMessageError } from '@codaco/app-i18n/messages';
 import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
-import { messageFields } from '~/test/messageText';
 
 import {
   getSkipDestinationDeleteWarning,
   getSkipDestinationReorderGuard,
-} from '../skipDestinationGuards';
+} from '../stageGuardText.ts';
+
+const english = createAppIntl({ locale: 'en' });
+
+const asShown = (
+  warning: Readonly<{ title: string; description: string }> | null,
+) =>
+  warning && {
+    title: formatMessageError(warning.title, english),
+    description: formatMessageError(warning.description, english),
+  };
 
 const SOURCE_STAGE_ID = ProtocolObjectIdSchema.parse(
   'df65ca51-a398-43b7-8c23-aaed0b93a32a',
@@ -42,7 +52,7 @@ const committedStages = [source, middle, destination];
 describe('Timeline skip destination guards', () => {
   it('builds a dependent-delete dialog with absolute stage numbers', () => {
     expect(
-      messageFields(
+      asShown(
         getSkipDestinationDeleteWarning(committedStages, DESTINATION_STAGE_ID),
       ),
     ).toEqual({
@@ -61,7 +71,7 @@ describe('Timeline skip destination guards', () => {
 
     expect({
       ...guard,
-      warning: !guard.allowed ? messageFields(guard.warning) : undefined,
+      warning: !guard.allowed ? asShown(guard.warning) : undefined,
     }).toMatchObject({
       allowed: false,
       warning: {

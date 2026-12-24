@@ -4,151 +4,153 @@ import {
   type IntlShape,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
-import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
 import type { StageType } from '@codaco/protocol-validation';
+
+import { interfaceDisplayName } from '../interfaces/interfaceNames.ts';
+
 const descriptionMessages = defineMessages({
   NameGenerator: {
-    id: 'architect.interface.description.NameGenerator',
+    id: 'protocolBuilder.stageChooser.description.NameGenerator',
     defaultMessage:
       'A name generator interface which provides a form that participants complete when creating an alter.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   NameGeneratorQuickAdd: {
-    id: 'architect.interface.description.NameGeneratorQuickAdd',
+    id: 'protocolBuilder.stageChooser.description.NameGeneratorQuickAdd',
     defaultMessage:
       'A name generator interface designed for low response-burden. Only requires a label in order to create an alter.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   NameGeneratorRoster: {
-    id: 'architect.interface.description.NameGeneratorRoster',
+    id: 'protocolBuilder.stageChooser.description.NameGeneratorRoster',
     defaultMessage:
       'A name generator specifically for roster data, allowing sorting and filtering of the roster.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   FamilyPedigree: {
-    id: 'architect.interface.description.FamilyPedigree',
+    id: 'protocolBuilder.stageChooser.description.FamilyPedigree',
     defaultMessage:
       'An interface where participants draw their family: they select a person and add that person’s parents, siblings, partners or children, describing each new person as they go.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   NarrativePedigree: {
-    id: 'architect.interface.description.NarrativePedigree',
+    id: 'protocolBuilder.stageChooser.description.NarrativePedigree',
     defaultMessage:
       'A read-only visualisation interface that overlays disease status and inheritance patterns onto a family pedigree collected by a Family Pedigree stage.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   DyadCensus: {
-    id: 'architect.interface.description.DyadCensus',
+    id: 'protocolBuilder.stageChooser.description.DyadCensus',
     defaultMessage:
       'A name interpreter interface that creates edges by systematically surveying all alters in the interview network.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   OneToManyDyadCensus: {
-    id: 'architect.interface.description.OneToManyDyadCensus',
+    id: 'protocolBuilder.stageChooser.description.OneToManyDyadCensus',
     defaultMessage:
       'A name interpreter interface that creates edges by systematically surveying one alter against many others in the interview network.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   TieStrengthCensus: {
-    id: 'architect.interface.description.TieStrengthCensus',
+    id: 'protocolBuilder.stageChooser.description.TieStrengthCensus',
     defaultMessage:
       'Combines a dyad census with an ordinal attribute to simultaneously capture the strength of ties between alters.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   Sociogram: {
-    id: 'architect.interface.description.Sociogram',
+    id: 'protocolBuilder.stageChooser.description.Sociogram',
     defaultMessage:
       'Designed for spatially arranging alters (either manually or automatically), creating edges between them, and nominating alters, which highlights them on the canvas.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   NetworkComposer: {
-    id: 'architect.interface.description.NetworkComposer',
+    id: 'protocolBuilder.stageChooser.description.NetworkComposer',
     defaultMessage:
       'A free-form, single-screen canvas for building a whole network — create nodes, draw multiple edge types, and capture node and edge attributes in one place.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   Narrative: {
-    id: 'architect.interface.description.Narrative',
+    id: 'protocolBuilder.stageChooser.description.Narrative',
     defaultMessage:
       'A qualitative interface that uses "presets" to switch between different views of the data in the network.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   OrdinalBin: {
-    id: 'architect.interface.description.OrdinalBin',
+    id: 'protocolBuilder.stageChooser.description.OrdinalBin',
     defaultMessage:
       'A name interpreter interface that captures ordinal data by allowing the participant to drag and drop alters into bins.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   CategoricalBin: {
-    id: 'architect.interface.description.CategoricalBin',
+    id: 'protocolBuilder.stageChooser.description.CategoricalBin',
     defaultMessage:
       'A name interpreter interface that collects nominal data by allowing the participant to drag and drop alters into circles representing a category.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   AlterForm: {
-    id: 'architect.interface.description.AlterForm',
+    id: 'protocolBuilder.stageChooser.description.AlterForm',
     defaultMessage:
       'An interface that allows the participant to fill out a form for each alter in the interview network.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   Geospatial: {
-    id: 'architect.interface.description.Geospatial',
+    id: 'protocolBuilder.stageChooser.description.Geospatial',
     defaultMessage:
       'An interface that captures geospatial data by allowing the user to select items on a map',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   AlterEdgeForm: {
-    id: 'architect.interface.description.AlterEdgeForm',
+    id: 'protocolBuilder.stageChooser.description.AlterEdgeForm',
     defaultMessage:
       'An edge interpreter interface that captures attribute data via a form.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   EgoForm: {
-    id: 'architect.interface.description.EgoForm',
+    id: 'protocolBuilder.stageChooser.description.EgoForm',
     defaultMessage:
       'An interface that collects data on your participant (ego).',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   Information: {
-    id: 'architect.interface.description.Information',
+    id: 'protocolBuilder.stageChooser.description.Information',
     defaultMessage:
       'A general purpose screen that can be used to present information to participants using a variety of text and media resources.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   LanguageChooser: {
-    id: 'architect.interface.description.LanguageChooser',
+    id: 'protocolBuilder.stageChooser.description.LanguageChooser',
     defaultMessage:
       'A screen where participants choose the language for the rest of the interview, from the languages your protocol offers.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },
   FinishSession: {
-    id: 'architect.interface.description.FinishSession',
+    id: 'protocolBuilder.stageChooser.description.FinishSession',
     defaultMessage:
       'A screen that ends the interview. Add more than one to end it in different ways, such as a separate ending for participants who are not eligible.',
     description:
       'Description of the interview interface in the New Stage chooser. Stages that end the interview always sit together at the end of the protocol.',
   },
   Anonymisation: {
-    id: 'architect.interface.description.Anonymisation',
+    id: 'protocolBuilder.stageChooser.description.Anonymisation',
     defaultMessage:
       'An interface that allows the participant to set a passphrase for node anonymisation.',
     description:
@@ -176,55 +178,55 @@ export const TAGS = {
 } as const;
 const tagMessages = defineMessages({
   [TAGS.CREATE_NODES]: {
-    id: 'architect.interface.capability.createNodes',
+    id: 'protocolBuilder.stageChooser.capability.createNodes',
     defaultMessage: 'Create nodes',
     description:
       'Capability filter and badge on an interface card; the value remains a stable internal key.',
   },
   [TAGS.CREATE_EDGES]: {
-    id: 'architect.interface.capability.createEdges',
+    id: 'protocolBuilder.stageChooser.capability.createEdges',
     defaultMessage: 'Create edges',
     description:
       'Capability filter and badge on an interface card; the value remains a stable internal key.',
   },
   [TAGS.EGO_DATA]: {
-    id: 'architect.interface.capability.egoData',
+    id: 'protocolBuilder.stageChooser.capability.egoData',
     defaultMessage: 'Capture Ego data',
     description:
       'Capability filter and badge on an interface card; the value remains a stable internal key.',
   },
   [TAGS.NODE_ATTRIBUTES]: {
-    id: 'architect.interface.capability.nodeAttributes',
+    id: 'protocolBuilder.stageChooser.capability.nodeAttributes',
     defaultMessage: 'Capture Node Attributes',
     description:
       'Capability filter and badge on an interface card; the value remains a stable internal key.',
   },
   [TAGS.EDGE_ATTRIBUTES]: {
-    id: 'architect.interface.capability.edgeAttributes',
+    id: 'protocolBuilder.stageChooser.capability.edgeAttributes',
     defaultMessage: 'Capture Edge Attributes',
     description:
       'Capability filter and badge on an interface card; the value remains a stable internal key.',
   },
   [TAGS.ROSTER_DATA]: {
-    id: 'architect.interface.capability.rosterData',
+    id: 'protocolBuilder.stageChooser.capability.rosterData',
     defaultMessage: 'Use Roster Data',
     description:
       'Capability filter and badge on an interface card; the value remains a stable internal key.',
   },
   [TAGS.SHOW_MEDIA]: {
-    id: 'architect.interface.capability.showMedia',
+    id: 'protocolBuilder.stageChooser.capability.showMedia',
     defaultMessage: 'Display Media',
     description:
       'Capability filter and badge on an interface card; the value remains a stable internal key.',
   },
   [TAGS.PROVIDE_INFORMATION]: {
-    id: 'architect.interface.capability.provideInformation',
+    id: 'protocolBuilder.stageChooser.capability.provideInformation',
     defaultMessage: 'Display Data',
     description:
       'Capability filter and badge on an interface card; the value remains a stable internal key.',
   },
   [TAGS.UTILITIES]: {
-    id: 'architect.interface.capability.utilities',
+    id: 'protocolBuilder.stageChooser.capability.utilities',
     defaultMessage: 'Utilities',
     description:
       'Capability filter and badge on an interface card, for stages that set up the interview (such as choosing its language or setting a passphrase) rather than collect or display network data.',

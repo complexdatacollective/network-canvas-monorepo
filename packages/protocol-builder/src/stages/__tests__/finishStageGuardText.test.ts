@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
-import { createAppIntl } from '@codaco/app-i18n/messages';
+import { createAppIntl, formatMessageError } from '@codaco/app-i18n/messages';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
-import { messageFields } from '~/test/messageText';
 
 import {
   getFinishStageDeleteBlockedReason,
   getFinishStageReorderWarning,
-} from '../finishStageGuards';
+} from '../stageGuardText.ts';
 
 const english = createAppIntl({ locale: 'en' });
+
+const asShown = (
+  warning: Readonly<{ title: string; description: string }> | null,
+) =>
+  warning && {
+    title: formatMessageError(warning.title, english),
+    description: formatMessageError(warning.description, english),
+  };
 
 const intro = { id: createProtocolObjectId(), type: 'Information' as const };
 const names = { id: createProtocolObjectId(), type: 'NameGenerator' as const };
@@ -41,14 +48,10 @@ describe('Timeline finish stage guards', () => {
         'Stages that end the interview have to stay together at the end of the protocol. No participant could reach a stage placed after them.',
     };
     expect(
-      messageFields(
-        getFinishStageReorderWarning(stages, [intro, finish, names]),
-      ),
+      asShown(getFinishStageReorderWarning(stages, [intro, finish, names])),
     ).toEqual(refusal);
     expect(
-      messageFields(
-        getFinishStageReorderWarning(stages, [finish, intro, names]),
-      ),
+      asShown(getFinishStageReorderWarning(stages, [finish, intro, names])),
     ).toEqual(refusal);
   });
 

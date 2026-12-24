@@ -4,18 +4,20 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import type { StageType } from '@codaco/protocol-validation';
 
-import Interface from './Interface';
+import InterfaceOption from './InterfaceOption.tsx';
+
 const messages = defineMessages({
   noInterfacesMatchYourFilterAndOr: {
-    id: 'architect.screens.newStageScreen.interfaceList.noInterfacesMatchYourFilterAndOr',
+    id: 'protocolBuilder.stageChooser.noInterfacesMatchYourFilterAndOr',
     defaultMessage:
       'No interfaces match your filter and/or search results. Try a different combination of types, or clear your filters and search query to see all available interfaces.',
     description:
       'Message shown in the dialog for choosing a new stage type when no interface matches the search text and the selected capability filters. Types here means the capability filter tags.',
   },
   clearSearchAndFilter: {
-    id: 'architect.screens.newStageScreen.interfaceList.clearSearchAndFilter',
+    id: 'protocolBuilder.stageChooser.clearSearchAndFilter',
     defaultMessage: 'Clear search and filter',
     description:
       'Button shown under the no-results message in the dialog for choosing a new stage type. Pressing it empties the search field and deselects all capability filters.',
@@ -24,9 +26,9 @@ const messages = defineMessages({
 
 type InterfaceListProps = {
   items?: Array<{
-    type: string;
+    type: StageType;
   }>;
-  onSelect: (type: string) => void;
+  onSelect: (type: StageType) => void;
   highlightedIndex?: number;
   handleClearSearchAndFilter: () => void;
   setHighlighted: (index: number) => void;
@@ -55,7 +57,7 @@ const InterfaceList = ({
       )}
       <AnimatePresence initial={false}>
         {items.map(({ type: interfaceType }, index) => (
-          <Interface
+          <InterfaceOption
             key={interfaceType}
             type={interfaceType}
             onClick={onSelect}

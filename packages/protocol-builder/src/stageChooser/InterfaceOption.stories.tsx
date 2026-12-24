@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
 
-import Interface from './Interface';
+import InterfaceOption from './InterfaceOption.tsx';
 
 const PHONE_WIDTH = 390;
 
 const meta = {
-  title: 'Components/NewStageScreen/Interface',
-  component: Interface,
+  title: 'Stage chooser/Interface option',
+  component: InterfaceOption,
   parameters: { layout: 'fullscreen' },
   args: {
     type: 'NameGenerator',
@@ -20,7 +20,7 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof Interface>;
+} satisfies Meta<typeof InterfaceOption>;
 
 export default meta;
 
@@ -58,8 +58,8 @@ const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 export const Highlighted: Story = {
   render: (args) => (
     <>
-      <Interface {...args} />
-      <Interface {...args} highlighted />
+      <InterfaceOption {...args} />
+      <InterfaceOption {...args} highlighted />
     </>
   ),
   play: async ({ canvasElement }) => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { SECTION_KEYS } from '@codaco/protocol-builder/sections/sectionKeys';
-import { getInterfaceTypes } from '~/components/Screens/NewStageScreen/interfaceOptions';
+import { getInterfaceTypes } from '@codaco/protocol-builder/stageChooser/interfaceOptions';
 
 import {
   hasWalkthrough,

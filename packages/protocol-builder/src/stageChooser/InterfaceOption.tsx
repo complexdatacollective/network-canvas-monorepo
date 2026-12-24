@@ -5,28 +5,30 @@ import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Tag from '@codaco/fresco-ui/Tag';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
+import type { StageType } from '@codaco/protocol-validation';
 
+import StageTypeImage from '../interfaces/StageTypeImage.tsx';
 import {
   getInterfaceTypes,
   interfaceTagLabel,
   TAG_COLORS,
-} from './interfaceOptions';
-type InterfaceThumbnailProps = {
-  type: string;
-  onClick: (type: string) => void;
+} from './interfaceOptions.ts';
+
+type InterfaceOptionProps = {
+  type: StageType;
+  onClick: (type: StageType) => void;
   highlighted?: boolean;
   setHighlighted?: () => void;
   removeHighlighted?: () => void;
 };
 
-const InterfaceThumbnail = ({
+const InterfaceOption = ({
   type: interfaceType,
   onClick,
   highlighted = false,
   setHighlighted,
   removeHighlighted,
-}: InterfaceThumbnailProps) => {
+}: InterfaceOptionProps) => {
   const intl = useAppIntl();
   const ref = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -74,7 +76,7 @@ const InterfaceThumbnail = ({
       ref={ref}
       aria-labelledby={titleId}
       aria-describedby={`${descriptionId} ${tagsId}`}
-      className={`border-outline focusable w-full flex-1 cursor-pointer border-x-0 border-t-0 border-b-2 py-4 text-start ${highlighted ? 'bg-action' : 'bg-transparent'}`}
+      className={`border-outline focusable w-full flex-1 cursor-pointer border-x-0 border-t-0 border-b-2 py-4 text-start ${highlighted ? 'bg-builder-highlight' : 'bg-transparent'}`}
       onClick={handleSelect}
       onMouseEnter={setHighlighted}
       onMouseLeave={removeHighlighted}
@@ -121,4 +123,4 @@ const InterfaceThumbnail = ({
   );
 };
 
-export default InterfaceThumbnail;
+export default InterfaceOption;
