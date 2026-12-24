@@ -5,6 +5,7 @@ import {
   createBlankProtocol,
   createProtocolFromTemplate,
   duplicateProtocol,
+  startDraft,
 } from '~/actions/createProtocol';
 import { addEvent } from '~/lib/activityFeed';
 import { safeUpdateTag } from '~/lib/cache';
@@ -69,6 +70,7 @@ describe('a visitor who is not signed in', () => {
       createProtocolFromTemplate({ templateId: 'sample', name: 'Sample' }),
     ).rejects.toThrow('Unauthorized');
     await expect(duplicateProtocol('a')).rejects.toThrow('Unauthorized');
+    await expect(startDraft('a')).rejects.toThrow('Unauthorized');
     expect(await prisma.protocolDraft.count()).toBe(0);
   });
 });
@@ -255,6 +257,9 @@ describe('a duplicate', () => {
     ]);
     // The protocol itself does not get a draft.
     expect(await readDraft(lineageId)).toBeNull();
+
+    expect(await startDraft(lineageId)).toEqual({ status: 'open' });
+    expect(await readDraft(lineageId)).toMatchObject({ name: 'Friends' });
   });
 
   it('does not upgrade a schema 8 protocol', async () => {
@@ -275,10 +280,12 @@ describe('a duplicate', () => {
       },
     });
     expect(await duplicateProtocol('old')).toEqual({ status: 'needsUpgrade' });
+    expect(await startDraft('old')).toEqual({ status: 'needsUpgrade' });
     expect(await prisma.protocolDraft.count()).toBe(0);
   });
 
   it('is not made when the protocol was deleted', async () => {
     expect(await duplicateProtocol('gone')).toEqual({ status: 'notFound' });
+    expect(await startDraft('gone')).toEqual({ status: 'notFound' });
   });
 });

@@ -3,7 +3,7 @@ import Papa from 'papaparse';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ParticipantExportRow } from '~/actions/participants';
-import type { ProtocolWithInterviews } from '~/app/dashboard/_components/ProtocolsTable/ProtocolsTableClient';
+import type { ProtocolWithInterviews } from '~/queries/protocols';
 
 import { useExportParticipants } from '../ExportParticipants';
 

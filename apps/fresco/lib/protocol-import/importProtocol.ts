@@ -40,6 +40,7 @@ import { lockProtocolHash, withLineageLock } from '~/lib/protocol/lineageLock';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
 import { claimUploads } from '~/lib/storage/unreferencedFiles';
+import { isStorageReady } from '~/queries/storageProvider';
 import {
   type ImportFile,
   type ImportProtocolRequest,
@@ -211,7 +212,7 @@ async function importSeparate(
       ? { status: 'draftCreated', lineageId, name, missing }
       : { status: 'filesGone' };
   }
-  if (!originalFile) return { status: 'invalid' };
+  if (!originalFile && (await isStorageReady())) return { status: 'invalid' };
 
   const hash = hashDocument(document);
   const compared = await findVersionsWithHash(hash);
@@ -232,7 +233,7 @@ async function importSeparate(
       ) {
         return { status: 'hashTaken' };
       }
-      if (!(await takeResources(tx, resources, originalFile.key))) {
+      if (!(await takeResources(tx, resources, originalFile?.key))) {
         return { status: 'filesGone' };
       }
       await insertVersion(tx, {
@@ -352,12 +353,20 @@ export async function importProtocol(
   if (!read) return { status: 'invalid' };
 
   if (!(await areUploads(files))) return { status: 'filesGone' };
-  const fileUrl = await createFileUrlBuilder();
+  const originalFileKey =
+    target.kind === 'separate' ? target.originalFileKey : undefined;
+  const hasUploads =
+    originalFileKey !== undefined ||
+    files.some(({ source }) => source === 'uploaded');
+  // Only an upload has an address, and there is none without file storage.
+  const fileUrl = hasUploads
+    ? await createFileUrlBuilder()
+    : (key: string) => key;
   const contents = await readFiles(files, fileUrl);
   const originalFile =
-    target.kind === 'separate' && target.originalFileKey !== undefined
-      ? { key: target.originalFileKey, url: fileUrl(target.originalFileKey) }
-      : undefined;
+    originalFileKey === undefined
+      ? undefined
+      : { key: originalFileKey, url: fileUrl(originalFileKey) };
 
   return retryImport(async () => {
     const resources = await resolveResources(read.document, contents);

@@ -1,13 +1,8 @@
 'use client';
 
-import { useId } from 'react';
-
 import { Button, type ButtonProps } from '@codaco/fresco-ui/Button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@codaco/fresco-ui/Tooltip';
+
+import WithReason from './WithReason';
 
 /**
  * A button that stays in the tab order while it is unavailable, and says why
@@ -21,29 +16,9 @@ export default function ReasonButton({
   /** Why the button does nothing now, or null when it works. */
   unavailable: string | null;
 }) {
-  const reasonId = useId();
-  const isUnavailable = unavailable !== null;
-  // The same elements in both states, so that the button keeps its focus.
   return (
-    <>
-      <Tooltip disabled={!isUnavailable}>
-        <TooltipTrigger
-          render={
-            <Button
-              {...props}
-              aria-disabled={isUnavailable || undefined}
-              aria-describedby={isUnavailable ? reasonId : undefined}
-              onClick={isUnavailable ? undefined : onClick}
-            />
-          }
-        />
-        <TooltipContent>{unavailable}</TooltipContent>
-      </Tooltip>
-      {isUnavailable && (
-        <span id={reasonId} hidden>
-          {unavailable}
-        </span>
-      )}
-    </>
+    <WithReason unavailable={unavailable} onClick={onClick}>
+      {(reasonProps) => <Button {...props} {...reasonProps} />}
+    </WithReason>
   );
 }

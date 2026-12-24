@@ -12,6 +12,7 @@ import {
   copyDraft,
   copyLiveVersion,
   createProtocol,
+  openDraft,
 } from '~/lib/protocol-draft/openDraft';
 import { createFromTemplate } from '~/lib/protocol-templates/createFromTemplate';
 import { readTemplate } from '~/lib/protocol-templates/templates';
@@ -106,4 +107,17 @@ export async function duplicateProtocol(
   if (copy.status !== 'copied') return { status: 'notFound' };
   record(user.username, name);
   return { status: 'created', lineageId: copy.lineageId, name };
+}
+
+/**
+ * Makes sure that a protocol has a draft, which begins as its live version. A
+ * schema 8 version must be upgraded first, which a person confirms elsewhere.
+ */
+export async function startDraft(
+  lineageId: string,
+): Promise<{ status: 'open' | 'needsUpgrade' | 'notFound' }> {
+  await requireApiAuth();
+  const { status } = await openDraft(lineageId);
+  if (status === 'open') return { status };
+  return { status: status === 'needsMigration' ? 'needsUpgrade' : 'notFound' };
 }

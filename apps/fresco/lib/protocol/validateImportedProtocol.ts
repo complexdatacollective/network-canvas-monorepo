@@ -24,7 +24,9 @@ type ProtocolValidationResult =
   | ProtocolValidationError;
 
 /**
- * Validate a protocol imported at the current schema version, as it is.
+ * Validate a protocol imported at the current schema version, as it is. A
+ * protocol that is valid only as a draft is accepted: the server finds out what
+ * it lacks, and imports it as an unpublished draft.
  *
  * Fresco never upgrades a protocol to the current schema: a protocol at schema
  * 8 or older is validated by `validateImportedLegacyProtocol` instead, and
@@ -43,13 +45,16 @@ export async function validateImportedProtocol(
     return { success: false, error: 'unsupported-version', version };
   }
 
-  const validationResult = await validateProtocol(protocolJson);
+  const complete = await validateProtocol(protocolJson);
+  const validationResult = complete.success
+    ? complete
+    : await validateProtocol(protocolJson, { draft: true });
 
   if (!validationResult.success) {
     return {
       success: false,
       error: 'validation-failed',
-      validationResult,
+      validationResult: complete,
     };
   }
 

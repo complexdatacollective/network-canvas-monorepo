@@ -9,9 +9,8 @@ import { Button } from '@codaco/fresco-ui/Button';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import type { IncompleteInterviewUrlData } from '~/actions/interviews';
 import { useDownload } from '~/hooks/useDownload';
+import type { ProtocolWithInterviews } from '~/queries/protocols';
 import stringifyCSV from '~/utils/stringifyCSV';
-
-import type { ProtocolWithInterviews } from '../../_components/ProtocolsTable/ProtocolsTableClient';
 
 const messages = defineMessages({
   copyAnErrorOccurredWhileExportingIncompleteInterview: {

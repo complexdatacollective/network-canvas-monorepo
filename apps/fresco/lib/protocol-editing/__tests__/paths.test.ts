@@ -4,8 +4,10 @@ import {
   chooseInterfacePath,
   newStagePath,
   parseSource,
+  protocolHomePath,
   protocolPath,
   skipLogicPath,
+  upgradePath,
 } from '../paths';
 
 describe('parseSource', () => {
@@ -91,6 +93,20 @@ describe('skipLogicPath', () => {
   it('leads to the skip logic in the editor of the stage', () => {
     expect(skipLogicPath('lineage', 'v2', 'stage')).toBe(
       '/dashboard/protocols/lineage/v2/stages/stage#skip-logic',
+    );
+  });
+});
+
+describe('protocolHomePath', () => {
+  it('leads to the protocol, with an encoded id', () => {
+    expect(protocolHomePath('a/b')).toBe('/dashboard/protocols/a%2Fb');
+  });
+});
+
+describe('upgradePath', () => {
+  it('leads to the version, with the question about the upgrade', () => {
+    expect(upgradePath('lineage', 2)).toBe(
+      '/dashboard/protocols/lineage/v2/stages?dialog=upgrade',
     );
   });
 });

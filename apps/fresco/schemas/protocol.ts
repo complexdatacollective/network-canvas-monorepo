@@ -46,7 +46,7 @@ export type ImportFile = z.infer<typeof importFileSchema>;
 const importTargetSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('separate'),
-    /** Not needed for a protocol that can only be a draft. */
+    /** Not needed for a protocol that can only be a draft, or without storage. */
     originalFileKey: z.string().min(1).optional(),
   }),
   /** Replaces the draft, for which the person must have the lease. */

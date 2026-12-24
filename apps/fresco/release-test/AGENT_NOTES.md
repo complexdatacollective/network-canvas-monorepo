@@ -51,13 +51,16 @@ Garage and inject it:
 ```
 
 3. Verify via the network log (presigned OPTIONS 200 + PUT 200 to Garage) or
-   the protocols table — the dropzone UI may not visibly react.
-4. Fresco asks nothing on import, whatever schema the protocol was made for,
-   and never makes one schema 9: a schema 9 protocol is stored as it is, a
+   the list of protocols, which shows a message for each file.
+4. Fresco asks how to import a file that resembles a stored protocol: as the
+   next version of that protocol, or as a separate protocol. It does not import
+   a file that is the same as a stored version ("Already here"). A protocol that
+   is imported as a separate one keeps its schema: a schema 9 protocol is
+   stored as it is, a
    schema 8 one at schema 8, and a schema 7 one (Sample Protocol v4) is
    upgraded to schema 8 as it is imported, as Fresco 4 did; anything older is
    refused. In the pending build a schema 8 protocol carries a "Schema 8"
-   badge in the protocols table, and its interviews run at
+   badge in the list of protocols, and its interviews run at
    `/v8/interview/<id>`; `/interview/<id>` redirects there. The stored schema is `"schemaVersion"` on the `Protocol`
    row. A hotfix of the Fresco 4 line is a Fresco 4 build: it stores schema
    8 at most, and has neither that badge nor `/v8/`.

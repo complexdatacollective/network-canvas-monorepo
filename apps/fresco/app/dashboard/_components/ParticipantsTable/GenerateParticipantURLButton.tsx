@@ -14,8 +14,7 @@ import {
 } from '@codaco/fresco-ui/Popover';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-
-import type { ProtocolWithInterviews } from '../ProtocolsTable/ProtocolsTableClient';
+import type { ProtocolWithInterviews } from '~/queries/protocols';
 
 const messages = defineMessages({
   copyCopyingURLToClipboard: {

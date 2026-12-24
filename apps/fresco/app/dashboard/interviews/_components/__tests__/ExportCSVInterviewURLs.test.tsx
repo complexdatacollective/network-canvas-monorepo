@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
-import type { ProtocolWithInterviews } from '~/app/dashboard/_components/ProtocolsTable/ProtocolsTableClient';
 import { frescoLocales } from '~/i18n/locales';
+import type { ProtocolWithInterviews } from '~/queries/protocols';
 import { frescoCatalogSource } from '~/src/locales/catalogs';
 
 import ExportCSVInterviewURLs from '../ExportCSVInterviewURLs';

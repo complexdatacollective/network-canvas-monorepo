@@ -37,12 +37,14 @@ import {
   sweepAfterResponse,
 } from '~/lib/storage/unreferencedFiles';
 
-const { files, readKeys, requireApiAuth, storageConfig } = vi.hoisted(() => ({
-  files: new Map<string, string>(),
-  readKeys: vi.fn<(key: string) => void>(),
-  requireApiAuth: vi.fn(),
-  storageConfig: vi.fn<() => Promise<{ provider: string; token?: string }>>(),
-}));
+const { files, isStorageReady, readKeys, requireApiAuth, storageConfig } =
+  vi.hoisted(() => ({
+    files: new Map<string, string>(),
+    isStorageReady: vi.fn<() => Promise<boolean>>(),
+    readKeys: vi.fn<(key: string) => void>(),
+    requireApiAuth: vi.fn(),
+    storageConfig: vi.fn<() => Promise<{ provider: string; token?: string }>>(),
+  }));
 
 vi.mock('server-only', () => ({}));
 vi.mock('~/lib/auth/guards', () => ({
@@ -54,6 +56,7 @@ vi.mock('~/i18n/server', async () => {
 });
 vi.mock('~/lib/activityFeed', () => ({ addEvent: vi.fn() }));
 vi.mock('~/lib/cache', () => ({ safeUpdateTag: vi.fn() }));
+vi.mock('~/queries/storageProvider', () => ({ isStorageReady }));
 vi.mock('~/lib/storage/config', () => ({ getStorageConfig: storageConfig }));
 vi.mock('~/lib/storage/layers/StorageLayer', () => ({
   getStorageLayer: () =>
@@ -198,12 +201,26 @@ beforeEach(async () => {
     user: { userId: 'ada', username: 'ada' },
   });
   storageConfig.mockResolvedValue({ provider: 's3' });
+  isStorageReady.mockResolvedValue(true);
   await prisma.protocolDraft.deleteMany();
   await prisma.protocol.deleteMany();
   await prisma.asset.deleteMany();
   await prisma.unreferencedFile.deleteMany();
   await prisma.user.deleteMany();
   await prisma.user.create({ data: { id: 'ada', username: 'ada' } });
+});
+
+describe('Fresco without file storage', () => {
+  it('imports a protocol that has no files', async () => {
+    isStorageReady.mockResolvedValue(false);
+    storageConfig.mockRejectedValue(
+      new Error('UploadThing token is not configured.'),
+    );
+
+    await expect(
+      importProtocol({ protocol, files: [], target: { kind: 'separate' } }),
+    ).resolves.toMatchObject({ status: 'imported', name: 'Friends' });
+  });
 });
 
 describe('a visitor who is not signed in', () => {
@@ -749,7 +766,14 @@ describe('looking at a file before it is imported', () => {
       }),
     ).toEqual({
       status: 'resembles',
-      candidates: [{ lineageId, name: 'Friends', reasons: ['hash', 'name'] }],
+      candidates: [
+        {
+          lineageId,
+          name: 'Friends',
+          liveVersion: 1,
+          reasons: ['hash', 'name'],
+        },
+      ],
       canBeSeparate: true,
       filesToUpload: [],
     });
@@ -793,7 +817,9 @@ describe('looking at a file before it is imported', () => {
     const { lineageId } = await createProtocol({ document: protocol });
     expect(await inspectImport({ protocol, files: [] })).toMatchObject({
       status: 'resembles',
-      candidates: [{ lineageId, name: 'Friends', reasons: ['name'] }],
+      candidates: [
+        { lineageId, name: 'Friends', liveVersion: null, reasons: ['name'] },
+      ],
     });
   });
 

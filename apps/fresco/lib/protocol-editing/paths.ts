@@ -103,3 +103,23 @@ export const newStagePath = (
   { type, at }: Readonly<{ type: StageType; at: number }>,
 ): Route =>
   protocolPath(lineageId, 'draft', { page: 'newStage', type, position: at });
+
+/** The address that leads to the draft of a protocol, or to its live version. */
+export const protocolHomePath = (lineageId: string): Route => {
+  const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}`;
+  if (!isRoute(path)) throw new Error(`${path} is not an address`);
+  return path;
+};
+
+/** The address that offers to upgrade a schema 8 version, to edit it. */
+export const upgradePath = (
+  lineageId: string,
+  versionNumber: number,
+): Route => {
+  const path = `${protocolPath(lineageId, `v${versionNumber}`, { page: 'stages' })}?dialog=upgrade`;
+  if (!isRoute(path)) throw new Error(`${path} is not an address`);
+  return path;
+};
+
+/** The page with the templates for a new protocol. */
+export const TEMPLATES_PATH = '/dashboard/protocols/templates' satisfies Route;

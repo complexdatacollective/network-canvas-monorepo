@@ -6,8 +6,8 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import type { ParticipantExportRow } from '~/actions/participants';
-import type { ProtocolWithInterviews } from '~/app/dashboard/_components/ProtocolsTable/ProtocolsTableClient';
 import { useDownload } from '~/hooks/useDownload';
+import type { ProtocolWithInterviews } from '~/queries/protocols';
 import stringifyCSV from '~/utils/stringifyCSV';
 
 const messages = defineMessages({
