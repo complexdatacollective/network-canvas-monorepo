@@ -89,6 +89,30 @@ type Importer = Readonly<{
 
 type FileUrl = (key: string) => string;
 
+/**
+ * Whether each upload is a different file that this server issued a key for.
+ * Without this check, a browser could have any object in the storage read. An
+ * upload that is in use already belongs to an import that is repeated.
+ */
+async function areUploads(files: readonly ImportFile[]): Promise<boolean> {
+  const keys = files.flatMap((file) =>
+    file.source === 'uploaded' ? [file.key] : [],
+  );
+  if (keys.length === 0) return true;
+  const where = { key: { in: keys } };
+  const select = { key: true };
+  const [unused, used] = await Promise.all([
+    prisma.unreferencedFile.findMany({
+      where: { ...where, claimedAt: null },
+      select,
+    }),
+    prisma.asset.findMany({ where, select }),
+  ]);
+  return (
+    new Set([...unused, ...used].map(({ key }) => key)).size === keys.length
+  );
+}
+
 /** The files that are there, with a hash of what was really uploaded. */
 async function readFiles(
   files: readonly ImportFile[],
@@ -302,6 +326,7 @@ export async function importProtocol(
   const read = await readImportedDocument(protocol, files);
   if (!read) return { status: 'invalid' };
 
+  if (!(await areUploads(files))) return { status: 'filesGone' };
   const fileUrl = await createFileUrlBuilder();
   const contents = await readFiles(files, fileUrl);
   const originalFile =

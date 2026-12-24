@@ -28,17 +28,3 @@ export const COLOR_PALETTES = {
  */
 export const APP_SCHEMA_VERSION: typeof CURRENT_SCHEMA_VERSION =
   CURRENT_SCHEMA_VERSION;
-
-// Product limit on a protocol name, counted in graphemes (see
-// `~/utils/countGraphemes`) rather than UTF-16 code units. Stage names have
-// their own limit, declared by the schema (`STAGE_LABEL_MAX_LENGTH`). A
-// protocol name carries study, wave and version, and 100 fits
-// "Study Name — Wave 2 — v3.1 (2026)" comfortably while keeping the name from
-// consuming the editor viewport.
-//
-// Deliberately an Architect product rule and NOT a schema rule: `ProtocolSchema`
-// still accepts any non-empty name, so a `.netcanvas` authored by an older
-// Architect (or by Interviewer/Fresco) with a longer name keeps opening and is
-// never rewritten on load. An over-limit name renders bounded and stays
-// editable — only edits that push its count FURTHER over the limit are refused.
-export const PROTOCOL_NAME_MAX_LENGTH = 100;

@@ -65,11 +65,11 @@ describe('Architect catalog contract', () => {
     const extracted = await extractMessages(collectSourceFiles(srcDir));
     expect(checkCatalogFreshness(en, extracted)).toEqual([]);
     // A smoke check that extraction actually walked the tree, not a bound on
-    // the catalog: 848 ids at the time this was set, down from the 1,140 of
-    // the app before it handed its stage editors to @codaco/protocol-builder.
+    // the catalog: 562 ids at the time this was set, since the app shares its
+    // editor with Fresco through @codaco/protocol-builder.
     // A floor a real extraction clears with room, and an empty or half-walked
     // one cannot.
-    expect(Object.keys(extracted).length).toBeGreaterThan(800);
+    expect(Object.keys(extracted).length).toBeGreaterThan(500);
     for (const [id, entry] of Object.entries(extracted)) {
       expect(id).toMatch(/^architect\./);
       expect(entry.defaultMessage.trim()).not.toBe('');
@@ -165,7 +165,7 @@ describe('Architect catalog contract', () => {
     // which one it now has to say, because the two together are what decides
     // whether re-stamping or re-translating is the right fix.
     expect(issues[0]).toContain('"Your protocol was not downloaded');
-    expect(issues[0]).toContain(en[id]?.defaultMessage ?? '');
+    expect(issues[0]).toContain(JSON.stringify(en[id]?.defaultMessage));
   });
   it('detects a Spanish message with no record of the English behind it', () => {
     // Derived rather than named, for the reason given above: a hardcoded id

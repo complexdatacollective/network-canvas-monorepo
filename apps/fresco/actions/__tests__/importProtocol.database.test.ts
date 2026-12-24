@@ -33,8 +33,9 @@ import {
   sweepAfterResponse,
 } from '~/lib/storage/unreferencedFiles';
 
-const { files, requireApiAuth, storageConfig } = vi.hoisted(() => ({
+const { files, readKeys, requireApiAuth, storageConfig } = vi.hoisted(() => ({
   files: new Map<string, string>(),
+  readKeys: vi.fn<(key: string) => void>(),
   requireApiAuth: vi.fn(),
   storageConfig: vi.fn<() => Promise<{ provider: string; token?: string }>>(),
 }));
@@ -63,6 +64,7 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
                 new AssetStorageError({ cause: key, userMessage: 'Failed' }),
               ),
         readAsset: (key) => {
+          readKeys(key);
           const contents = files.get(key);
           return contents === undefined
             ? Effect.fail(
@@ -108,6 +110,14 @@ const PHOTO = {
   type: 'image' as const,
   name: 'Family photo',
   source: 'photo.png',
+};
+const PHOTO_ROW = {
+  name: PHOTO.name,
+  type: PHOTO.type,
+  assetId: 'photo',
+  key: 'before',
+  url: '',
+  size: 1,
 };
 const TOKEN = { id: 'token', type: 'apikey' as const, name: 'Map key' };
 const photoStage = {
@@ -486,9 +496,24 @@ describe('what a browser sends to import a protocol', () => {
       expect(await send({ ...input, ...change })).toEqual({
         status: 'filesGone',
       });
+      expect(readKeys).not.toHaveBeenCalledWith('not-issued');
       await expectNothingStored();
     },
   );
+
+  it('is refused when two resources have the same uploaded file', async () => {
+    const protocolWithTwo = protocolWith({
+      assetManifest: { photo: PHOTO, second: { ...PHOTO, id: 'second' } },
+    });
+    expect(
+      await send({
+        ...input,
+        protocol: protocolWithTwo,
+        files: [photo, { ...photo, assetId: 'second' }],
+      }),
+    ).toEqual({ status: 'filesGone' });
+    await expectNothingStored();
+  });
 
   it('is refused when an uploaded file cannot be read', async () => {
     files.delete('photo');
@@ -505,14 +530,7 @@ describe('what a browser sends to import a protocol', () => {
     await expectNothingStored();
 
     await prisma.asset.create({
-      data: {
-        name: PHOTO.name,
-        type: PHOTO.type,
-        assetId: 'photo',
-        key: 'before',
-        url: '',
-        size: 1,
-      },
+      data: PHOTO_ROW,
     });
     files.set('before', 'frown');
     expect(await send(stored)).toEqual({ status: 'filesGone' });
@@ -598,6 +616,39 @@ describe('a resource id that is stored with other contents', () => {
       await separate(withPhoto, [await uploadPhoto('frown')]),
     ).toMatchObject({ status: 'alreadyHere' });
     expect(await prisma.asset.count()).toBe(2);
+  });
+
+  it('is not replaced by a stored file with the new id and other contents', async () => {
+    await separate(withPhoto, [await uploadPhoto('smile')]);
+    await separate(withPhoto, [await uploadPhoto('frown')]);
+    const { asset } = await importedAssets();
+    await prisma.asset.update({
+      where: { key: asset.key },
+      data: { sha256: sha256('grimace') },
+    });
+
+    expect(await separate(withPhoto, [await uploadPhoto('frown')])).toEqual({
+      status: 'filesGone',
+    });
+    expect(await prisma.protocol.count()).toBe(2);
+  });
+
+  it('is refused when the contents of the uploaded file are not known', async () => {
+    await separate(withPhoto, [await uploadPhoto('smile')]);
+    await prisma.asset.create({
+      data: {
+        ...PHOTO_ROW,
+        assetId: sha256('photo:unknown').slice(0, 32),
+        key: 'planted',
+      },
+    });
+    const unreadable = await uploadPhoto('frown');
+    if (unreadable.source === 'uploaded') files.delete(unreadable.key);
+
+    expect(await separate(withPhoto, [unreadable])).toEqual({
+      status: 'filesGone',
+    });
+    expect(await prisma.protocol.count()).toBe(1);
   });
 
   it('gets a new id for an API key with another value', async () => {

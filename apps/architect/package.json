@@ -49,7 +49,6 @@
     "dexie": "^4.4.7",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
-    "fuse.js": "catalog:",
     "jszip": "catalog:",
     "lucide-react": "catalog:",
     "luxon": "^3.7.2",

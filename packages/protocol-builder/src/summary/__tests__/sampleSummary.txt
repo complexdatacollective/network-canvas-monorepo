@@ -2120,7 +2120,7 @@ trusted_health_advice
 <span lang="en">
 (attribute type: Boolean)
 <h2>
-Behaviours
+Behaviors
 <table>
 <tbody>
 <tr>
@@ -2908,7 +2908,7 @@ provides_advice
 <bdi dir="ltr">
 provides_material_support
 <h2>
-Behaviours
+Behaviors
 <table>
 <tbody>
 <tr>

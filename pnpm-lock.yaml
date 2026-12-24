@@ -472,9 +472,6 @@ importers:
       es-toolkit:
         specifier: 'catalog:'
         version: 1.52.0
-      fuse.js:
-        specifier: 'catalog:'
-        version: 7.5.0
       jszip:
         specifier: 'catalog:'
         version: 3.10.2

@@ -40,7 +40,7 @@ const descriptionMessages = defineMessages({
   NarrativePedigree: {
     id: 'protocolBuilder.stageChooser.description.NarrativePedigree',
     defaultMessage:
-      'A read-only visualisation interface that overlays disease status and inheritance patterns onto a family pedigree collected by a Family Pedigree stage.',
+      'A read-only visualization interface that overlays disease status and inheritance patterns onto a family pedigree collected by a Family Pedigree stage.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },

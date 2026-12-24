@@ -495,7 +495,7 @@ function suites(...keys) {
 export const SUITES_BY_RELEASE_REF = {
   'changeset-release/documentation': suites(),
   'changeset-release/main': suites('interview', 'interviewer', 'architect'),
-  'changeset-release/protocol-review': suites(),
+  'changeset-release/protocol-review': suites('interview'),
   'changeset-release/website': suites('interview'),
 };
 

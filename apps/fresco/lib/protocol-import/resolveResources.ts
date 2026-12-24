@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+import { createId } from '@paralleldrive/cuid2';
+
 import type {
   CurrentProtocol,
   ProtocolValidationIssue,
@@ -39,7 +41,10 @@ export type ResolvedResources = Readonly<{
   /** Stored already, with the same contents. */
   connect: readonly Asset[];
   create: readonly Asset[];
-  /** The ids, as in the file, of what is neither stored nor uploaded. */
+  /**
+   * The ids, as in the file, of what is neither stored nor uploaded, or whose
+   * contents are not what is stored under its id.
+   */
   notUploaded: readonly string[];
   missing: readonly MissingFile[];
 }>;
@@ -81,22 +86,28 @@ export async function resolveResources(
     const value = resource.type === 'apikey' ? resource.value : null;
     const file = files.get(assetId);
     const sha256 = file?.sha256 ?? null;
-    const existing = stored.get(assetId);
-    const isStored =
-      existing?.type === type &&
+    const isMissing = hasFile(resource) && !file;
+    const hasSameContents = (asset: Asset) =>
+      asset.type === type &&
       (value === null
-        ? sha256 !== null && existing.sha256 === sha256
-        : existing.value === value);
+        ? sha256 !== null && asset.sha256 === sha256
+        : asset.value === value);
+    const newId = () => {
+      if (isMissing) return createId();
+      const known = value ?? sha256;
+      // A file whose contents are not known keeps its id, and is not used.
+      return known === null ? assetId : newIdFor(assetId, known);
+    };
+    const existing = stored.get(assetId);
     return {
       fileId: assetId,
-      assetId:
-        !existing || isStored
-          ? assetId
-          : newIdFor(assetId, value ?? sha256 ?? 'unknown'),
+      assetId: !existing || hasSameContents(existing) ? assetId : newId(),
       resource,
       value,
       sha256,
       file,
+      isMissing,
+      hasSameContents,
     };
   });
   const renamed = resources.filter(({ fileId, assetId }) => fileId !== assetId);
@@ -114,13 +125,14 @@ export async function resolveResources(
   for (const each of resources) {
     const { fileId, assetId, resource, value, sha256, file } = each;
     const { type, name } = resource;
-    if (hasFile(resource) && !file) {
+    if (each.isMissing) {
       missing.push({ assetId, name, type });
       continue;
     }
     const existing = (fileId === assetId ? stored : storedAgain).get(assetId);
     if (existing) {
-      connect.push(existing);
+      if (each.hasSameContents(existing)) connect.push(existing);
+      else notUploaded.push(fileId);
     } else if (value !== null) {
       create.push({
         key: assetId,

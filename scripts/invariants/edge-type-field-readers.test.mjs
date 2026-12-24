@@ -55,6 +55,10 @@ const ALLOWED_FILES = new Set([
   'apps/architect/src/ducks/modules/protocol/setEdgeTypeDirection.ts',
   // Writes both fields from the edge type editor's draft.
   'packages/protocol-builder/src/codebook/edgeTypeDraft.ts',
+  // Pass the direction in a `RefactorSetEdgeTypeDirection` request to the plan
+  // that writes it.
+  'apps/fresco/lib/protocol-editing/handlers.ts',
+  'packages/protocol-builder/src/testing/host/inMemoryHandlers.ts',
 ]);
 
 /**

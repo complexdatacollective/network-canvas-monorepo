@@ -9,7 +9,7 @@ import SectionFrame from './SectionFrame.tsx';
 const messages = defineMessages({
   behaviours: {
     id: 'protocolBuilder.protocolSummary.stage.behaviours.behaviours',
-    defaultMessage: 'Behaviours',
+    defaultMessage: 'Behaviors',
     description:
       "Section heading in the printable protocol summary, above the table of a sociogram or similar stage's behaviour settings.",
   },
