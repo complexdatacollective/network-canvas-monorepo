@@ -608,7 +608,7 @@ export const InlineLogicPillContent = ({
           className={cx(
             'italic',
             piece.kind === 'fallback' && 'opacity-70',
-            piece.kind === 'nothing' && 'opacity-60',
+            piece.kind === 'nothing' && 'opacity-75',
           )}
         >
           {piece.text}
