@@ -5,12 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
 import type { CurrentProtocol, Stage } from '@codaco/protocol-validation';
-import { useNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
-import {
-  closeStageDraft,
-  publishStageDraft,
-  readStageDraft,
-} from '~/components/StageEditor/stageDraftBeacon';
 import createTimeline from '~/ducks/middleware/timeline';
 import activeProtocol, {
   setActiveProtocol,
@@ -21,6 +15,12 @@ import app, {
 } from '~/ducks/modules/app';
 import protocols from '~/ducks/modules/protocols';
 import protocolValidation from '~/ducks/modules/protocolValidation';
+import { openStage } from '~/protocolBuilder/editorDrafts';
+import {
+  closeStageDraft,
+  publishStageDraft,
+  useNestedDraft,
+} from '~/test/editorDrafts';
 
 import ProtocolLockBanner from '../ProtocolLockBanner';
 
@@ -53,7 +53,7 @@ const stage: Stage = {
 };
 
 // What the form holds after the researcher has typed into it. Genuinely
-// different from the document the editor opened on, so the beacon reports
+// different from the document the editor opened on, so the store reports
 // dirty.
 const editedStage: Stage = { ...stage, label: 'A, edited' };
 
@@ -79,7 +79,7 @@ const renderBanner = (store: TestStore) =>
 // A variable, entity-type, resource or rule editor open somewhere in the
 // protocol, with unsaved values in its own form store.
 const NestedEditor = () => {
-  useNestedDraft(true, () => true);
+  useNestedDraft(() => true);
   return null;
 };
 
@@ -137,7 +137,7 @@ describe('ProtocolLockBanner', () => {
     publishStageDraft({ stage: editedStage, unsaved: true, editing: true });
     store.dispatch(setProtocolLockState('open-elsewhere'));
 
-    expect(readStageDraft().dirty).toBe(true);
+    expect(openStage.getSnapshot().dirty).toBe(true);
 
     renderBanner(store);
 

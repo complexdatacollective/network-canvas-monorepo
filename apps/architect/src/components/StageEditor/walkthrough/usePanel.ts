@@ -13,7 +13,8 @@ import {
   useState,
 } from 'react';
 
-import { STAGE_FORM_ID } from '../stageFormId';
+import { STAGE_FORM_ID } from '@codaco/protocol-builder/stagePage/stageFormId';
+
 import {
   besideColumn,
   besideTarget,

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { withSuppliedWording } from '@codaco/interview/supplied-wording';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-editor-contract';
 import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
@@ -22,12 +23,12 @@ import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import type { ArchitectStore } from '~/protocolBuilder/architectStore';
-import { useArchitectClient } from '~/protocolBuilder/useArchitectClient';
+import { openStage } from '~/protocolBuilder/editorDrafts';
 import { getProtocol } from '~/selectors/protocol';
 
 import { architectStageEditors } from '../architectStageEditors';
-import { readStageDraft } from '../stageDraftBeacon';
 import StageEditorChrome, { StageEditorHeader } from '../StageEditorChrome';
 import { loadWalkthrough } from '../walkthrough/parseWalkthrough';
 
@@ -123,10 +124,9 @@ const headerFor = (stageId: string | null) => () => (
 
 /** The editor on the saved language chooser, or on `target` when given. */
 function Editor({
-  store,
   target = savedTarget,
-}: Readonly<{ store: ArchitectStore; target?: StageEditTarget }>) {
-  const { adapter } = useArchitectClient(store, 'Another tab');
+}: Readonly<{ target?: StageEditTarget }>) {
+  const { adapter } = useEditorHost();
   const stageId = 'sectionId' in target ? STAGE_ID : null;
   const header = useMemo(() => headerFor(stageId), [stageId]);
   return (
@@ -157,7 +157,9 @@ const mountEditor = async (
     <Provider store={store}>
       <Toast.Provider>
         <ActionToolbarProvider>
-          <Editor store={store} {...(target === undefined ? {} : { target })} />
+          <ArchitectEditorHostProvider>
+            <Editor {...(target === undefined ? {} : { target })} />
+          </ArchitectEditorHostProvider>
         </ActionToolbarProvider>
       </Toast.Provider>
     </Provider>,
@@ -170,7 +172,9 @@ const mountEditor = async (
 const openEditor = async (opened: CurrentProtocol = protocol) => {
   const { store, name } = await mountEditor(opened);
   const label = opened.stages.find((stage) => stage.id === STAGE_ID)?.label;
-  await waitFor(() => expect(readStageDraft().stage?.label).toEqual(label));
+  await waitFor(() =>
+    expect(openStage.getSnapshot().stage?.label).toEqual(label),
+  );
   return { store, name };
 };
 
@@ -275,8 +279,8 @@ describe('the language chooser’s languages in Architect', () => {
       'fr',
     );
     expect(within(rowOf('French')).getByText('Default')).toBeVisible();
-    expect(readStageDraft().stage?.label).toEqual(LABEL);
-    expect(readStageDraft().dirty).toBe(false);
+    expect(openStage.getSnapshot().stage?.label).toEqual(LABEL);
+    expect(openStage.getSnapshot().dirty).toBe(false);
     expect(finishedEditing()).not.toBeInTheDocument();
   });
 
@@ -292,8 +296,10 @@ describe('the language chooser’s languages in Architect', () => {
       ]),
     );
     expect(savedStage(store)?.label).toEqual(LABEL);
-    await waitFor(() => expect(readStageDraft().stage?.label).toEqual(LABEL));
-    await waitFor(() => expect(readStageDraft().dirty).toBe(false));
+    await waitFor(() =>
+      expect(openStage.getSnapshot().stage?.label).toEqual(LABEL),
+    );
+    await waitFor(() => expect(openStage.getSnapshot().dirty).toBe(false));
     expect(finishedEditing()).not.toBeInTheDocument();
   });
 
@@ -302,14 +308,14 @@ describe('the language chooser’s languages in Architect', () => {
 
     await userEvent.clear(name);
     await userEvent.type(name, 'Pick a language');
-    await waitFor(() => expect(readStageDraft().dirty).toBe(true));
+    await waitFor(() => expect(openStage.getSnapshot().dirty).toBe(true));
 
     await userEvent.click(removeButton('French'));
 
     await waitFor(() =>
-      expect(readStageDraft().stage?.label).toEqual('Pick a language'),
+      expect(openStage.getSnapshot().stage?.label).toEqual('Pick a language'),
     );
-    expect(readStageDraft().dirty).toBe(true);
+    expect(openStage.getSnapshot().dirty).toBe(true);
     expect(name).toHaveValue('Pick a language');
     expect(savedStage(store)?.label).toEqual(LABEL);
   });
@@ -328,12 +334,14 @@ describe('the language chooser’s languages in Architect', () => {
 
     const changed = LABEL;
     await waitFor(() => expect(savedStage(store)?.label).toEqual(changed));
-    await waitFor(() => expect(readStageDraft().stage?.label).toEqual(changed));
-    await waitFor(() => expect(readStageDraft().dirty).toBe(false));
+    await waitFor(() =>
+      expect(openStage.getSnapshot().stage?.label).toEqual(changed),
+    );
+    await waitFor(() => expect(openStage.getSnapshot().dirty).toBe(false));
     // The heading is Network Canvas's, which neither the protocol nor the
     // stage as it would be saved holds, so the change leaves it unwritten.
     expect(savedStage(store)).not.toHaveProperty('title');
-    expect(readStageDraft().stage).not.toHaveProperty('title');
+    expect(openStage.getSnapshot().stage).not.toHaveProperty('title');
     // The editor shows it in Spanish, as the interview does.
     expect(
       withSuppliedWording(getProtocol(store.getState()) as CurrentProtocol)
@@ -357,7 +365,7 @@ describe('the language chooser’s languages in Architect', () => {
     await userEvent.clear(heading);
     await userEvent.type(heading, 'Pick your language');
     await waitFor(() =>
-      expect(readStageDraft().stage).toMatchObject({
+      expect(openStage.getSnapshot().stage).toMatchObject({
         title: { en: 'Pick your language' },
       }),
     );
@@ -381,10 +389,11 @@ describe('the language chooser’s languages in Architect', () => {
     // nothing either.
     await waitFor(() =>
       expect(
-        (readStageDraft().stage as { title?: unknown } | undefined)?.title,
+        (openStage.getSnapshot().stage as { title?: unknown } | undefined)
+          ?.title,
       ).toEqual({ en: 'Pick your language' }),
     );
-    expect(readStageDraft().dirty).toBe(true);
+    expect(openStage.getSnapshot().dirty).toBe(true);
     expect(savedStage(store)).not.toHaveProperty('title');
   });
 
@@ -395,7 +404,7 @@ describe('the language chooser’s languages in Architect', () => {
     await userEvent.type(name, 'Pick a language');
     await userEvent.click(removeButton('French'));
     await waitFor(() =>
-      expect(readStageDraft().stage?.label).toEqual('Pick a language'),
+      expect(openStage.getSnapshot().stage?.label).toEqual('Pick a language'),
     );
 
     const save = await screen.findByRole('button', {
@@ -430,7 +439,7 @@ describe('the language chooser’s languages in Architect', () => {
       },
     );
     await waitFor(() =>
-      expect(readStageDraft().stage).toMatchObject({
+      expect(openStage.getSnapshot().stage).toMatchObject({
         title: { fr: 'Choisis ta langue' },
       }),
     );
@@ -447,7 +456,7 @@ describe('the language chooser’s languages in Architect', () => {
     // The heading reads as Network Canvas words it in English, which the
     // stage does not hold.
     await waitFor(() =>
-      expect(readStageDraft().stage).not.toHaveProperty('title'),
+      expect(openStage.getSnapshot().stage).not.toHaveProperty('title'),
     );
     expect(screen.getByRole('textbox', { name: 'Heading' })).toHaveTextContent(
       /^Choose a language$/,

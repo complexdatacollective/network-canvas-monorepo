@@ -6,16 +6,16 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { createMessageError } from '@codaco/app-i18n/messages';
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
+
 import type {
   StageSection,
   StageSectionsStore,
   StageSectionStatus,
-} from '@codaco/protocol-builder/stage-editor-contract';
-
-import StageSectionOutline from '../StageSectionOutline';
+} from '../../stage-editor-contract.ts';
+import StageSectionOutline from '../StageSectionOutline.tsx';
 
 /**
- * Architect's own list of the stage's sections, over a store standing in for
+ * The list of the stage's sections, over a store standing in for
  * the editor's.
  *
  * A fake store rather than a mounted editor: what this component owes the
@@ -46,8 +46,6 @@ const section = (
   problems: readonly string[] = [],
 ): StageSection => ({
   id,
-  // The outline matches sections to the walkthrough by key, which none of
-  // these tests involve.
   sectionKey: 'form-fields',
   title,
   status,
@@ -166,7 +164,7 @@ describe('the list of a stage’s sections', () => {
 
   it('reads out what the protocol refused when no field on the page says it', () => {
     // Written as a plain descriptor rather than through `defineMessages`: the
-    // id is deliberately outside `architect.*` so nothing extracts it, and it
+    // id is deliberately outside `protocolBuilder.*` so nothing extracts it, and it
     // is a fixture rather than copy anybody translates.
     const zoomRefusal: MessageDescriptor = {
       id: 'fixture.zoomPastTheMaximum',
@@ -209,6 +207,23 @@ describe('the list of a stage’s sections', () => {
     // Focus rather than a scroll alone, so a keyboard or screen-reader user
     // actually arrives: the section is a region named by its own heading.
     expect(document.activeElement).toHaveAccessibleName('Interviewer guidance');
+  });
+
+  it('marks the section that the walkthrough is about, and no other', () => {
+    const [first, second] = EVERY_STATUS;
+    if (!first || !second) throw new Error('Two sections are needed');
+    render(
+      <StageSectionOutline
+        sections={storeOf([first, { ...second, sectionKey: 'prompts' }])}
+        currentSection="prompts"
+      />,
+    );
+
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-current')),
+    ).toEqual([null, 'step']);
   });
 
   it('is not there at all before the editor has any sections to list', () => {

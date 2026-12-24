@@ -15,7 +15,6 @@ import {
   type ReviewResult,
 } from '@codaco/protocol-review-worker/contract';
 import { posthog } from '~/analytics';
-import { registerOpenStage } from '~/components/StageEditor/openStageChange';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import {
   actionCreators,
@@ -47,6 +46,7 @@ import {
   undoFix,
   WITHHELD_API_KEY,
 } from '~/ducks/modules/protocolReview';
+import { openStage } from '~/protocolBuilder/editorDrafts';
 import {
   makeFinding,
   makeProtocol,
@@ -710,7 +710,7 @@ describe('decisions', () => {
     await store.dispatch(checkFixAvailability());
     const before = protocolOf(store);
 
-    const close = registerOpenStage(first.id, () => {});
+    const close = openStage.registerStage(first.id, () => {});
     expect(await store.dispatch(decideFinding('drop', 'fix'))).toEqual({
       ok: false,
       reason: 'invalid',
@@ -756,7 +756,7 @@ describe('decisions', () => {
     await store.dispatch(checkFixAvailability());
     const before = protocolOf(store);
 
-    const close = registerOpenStage(WELCOME_STAGE_ID, () => {});
+    const close = openStage.registerStage(WELCOME_STAGE_ID, () => {});
     expect(await store.dispatch(decideFinding('convert', 'fix'))).toEqual({
       ok: false,
       reason: 'invalid',

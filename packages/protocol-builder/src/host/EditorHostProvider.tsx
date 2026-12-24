@@ -10,10 +10,12 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import {
   createNestedDraftRegistry,
+  type NestedDraftRegistry,
   NestedDraftRegistryContext,
 } from '../stagePage/nestedDrafts.ts';
 import {
   createOpenStageStore,
+  type OpenStageStore,
   OpenStageStoreContext,
 } from '../stagePage/openStageStore.ts';
 import type { EditorAccess, ProtocolEditorHost } from './editorHost.ts';
@@ -25,18 +27,28 @@ const EditorHostContext = createContext<ProtocolEditorHost | undefined>(
 /**
  * What the pages of the protocol editor read the protocol from and write it
  * through. Each provider has its own open stage and nested drafts, so two
- * editors on one page do not share them.
+ * editors on one page do not share them. A host whose own code reads them
+ * outside React passes the ones that it holds.
  */
 export function EditorHostProvider({
   host,
+  openStage,
+  nestedDrafts,
   children,
-}: Readonly<{ host: ProtocolEditorHost; children: ReactNode }>): ReactNode {
-  const [openStage] = useState(createOpenStageStore);
-  const [nestedDrafts] = useState(createNestedDraftRegistry);
+}: Readonly<{
+  host: ProtocolEditorHost;
+  openStage?: OpenStageStore;
+  nestedDrafts?: NestedDraftRegistry;
+  children: ReactNode;
+}>): ReactNode {
+  const [ownOpenStage] = useState(createOpenStageStore);
+  const [ownNestedDrafts] = useState(createNestedDraftRegistry);
   return (
     <EditorHostContext.Provider value={host}>
-      <OpenStageStoreContext.Provider value={openStage}>
-        <NestedDraftRegistryContext.Provider value={nestedDrafts}>
+      <OpenStageStoreContext.Provider value={openStage ?? ownOpenStage}>
+        <NestedDraftRegistryContext.Provider
+          value={nestedDrafts ?? ownNestedDrafts}
+        >
           {children}
         </NestedDraftRegistryContext.Provider>
       </OpenStageStoreContext.Provider>

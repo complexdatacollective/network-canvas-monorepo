@@ -138,7 +138,7 @@ export type StageEditorActionContext = Readonly<{
    *
    * The slot is called inside the form's own provider, so chrome rendered here
    * can subscribe to this and draw the list wherever the host's page has room
-   * for it — the package draws no list of its own.
+   * for it, as `stagePage/StageEditorChrome` does.
    */
   sections: StageSectionsStore;
   /** The refusals no section answers for: the other half of `sections`. */

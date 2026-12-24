@@ -10,11 +10,8 @@ import {
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
-import {
-  closeStageDraft,
-  publishStageDraft,
-} from '~/components/StageEditor/stageDraftBeacon';
 import type { RootState } from '~/ducks/modules/root';
+import { closeStageDraft, publishStageDraft } from '~/test/editorDrafts';
 
 import { getIsUsed } from '../isUsed';
 
@@ -22,7 +19,7 @@ import { getIsUsed } from '../isUsed';
  * The stage an editor is holding, as its chrome publishes it.
  *
  * The unsaved stage is no longer Redux state — it lives in the package's form
- * store and reaches everything else through the beacon — so a test about "a
+ * store and reaches everything else through the open-stage store — so a test about "a
  * variable only the unsaved stage names" says so the way the editor does.
  */
 const openStageDraft = (fields: Record<string, unknown>) => {

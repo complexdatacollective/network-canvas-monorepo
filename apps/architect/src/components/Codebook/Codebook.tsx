@@ -26,14 +26,11 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { CodebookVariableInlineEditorHandle } from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
 import type { CodebookLink } from '@codaco/protocol-builder/display/codebookLinks';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
-import {
-  onNestedDraftsDiscarded,
-  registerNestedDraft,
-} from '~/components/DialogForm/nestedDraftRegistry';
 import { useAppSelector } from '~/ducks/hooks';
 import { getActiveProtocolId, getProtocolOwnedHere } from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/store';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
+import { nestedDrafts } from '~/protocolBuilder/editorDrafts';
 import { useArchitectClient } from '~/protocolBuilder/useArchitectClient';
 import { useOtherTabName } from '~/protocolBuilder/useOtherTabName';
 import scrollTo from '~/utils/scrollTo';
@@ -191,7 +188,7 @@ const Codebook = (props: CodebookProps) => {
     <ProtocolBuilder
       adapter={client.adapter}
       protocolId={protocolId}
-      dialogDraftRegistrar={registerNestedDraft}
+      dialogDraftRegistrar={nestedDrafts.register}
     >
       <CodebookContent {...props} />
     </ProtocolBuilder>
@@ -255,7 +252,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
   if (openAttribute !== null && !hasRow(sections, openAttribute)) {
     closeAttribute();
   }
-  useEffect(() => onNestedDraftsDiscarded(closeAttribute), [closeAttribute]);
+  useEffect(() => nestedDrafts.onDiscardAll(closeAttribute), [closeAttribute]);
   // The attribute that was saved last, until the filters change.
   const [saved, setSaved] = useState<OpenAttribute | null>(null);
 

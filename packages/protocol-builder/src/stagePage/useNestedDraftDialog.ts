@@ -1,4 +1,4 @@
-import { useCallback, useContext } from 'react';
+import { useCallback, useContext, useEffect } from 'react';
 
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useFormMeta } from '@codaco/fresco-ui/form/hooks/useFormState';
@@ -7,8 +7,8 @@ import {
   selectIsFormDirty,
 } from '@codaco/fresco-ui/form/store/formStoreProvider';
 
-import { confirmDiscardNestedDraft } from './confirmDiscardNestedDraft';
-import { useNestedDraft } from './nestedDraftRegistry';
+import { confirmDiscardNestedDraft } from './confirmDiscardNestedDraft.ts';
+import { useNestedDraftRegistry } from './nestedDrafts.ts';
 
 type NestedDraftDialogOptions = {
   /** Whether the dialog is open. */
@@ -27,11 +27,6 @@ type NestedDraftDialogOptions = {
  * demotion, a cross-tab reclaim) can see them; and every route that DISMISSES
  * it asks first.
  *
- * Extracted from `DialogForm`, which was the only registrant that owned a
- * dialog, because the registry is not a `DialogForm` feature: a dialog that
- * cannot be a `DialogForm` needs it just as much. Two copies of this would
- * drift, and the copy that drifts loses somebody's work.
- *
  * Must be called under a `FormStoreProvider` that is a PARENT of the dialog:
  * the dismissal routes it guards (the footer Cancel, the close button, Escape,
  * a backdrop click) live outside the `<form>` element, and they have to be able
@@ -46,6 +41,7 @@ export const useNestedDraftDialog = ({
   open,
   onClose,
 }: NestedDraftDialogOptions) => {
+  const { register } = useNestedDraftRegistry();
   const storeApi = useContext(FormStoreContext);
   const { openDialog } = useDialog();
   const { isSubmitting } = useFormMeta();
@@ -55,7 +51,10 @@ export const useNestedDraftDialog = ({
     [storeApi],
   );
 
-  useNestedDraft(open, isDirty);
+  useEffect(
+    () => (open ? register(isDirty) : undefined),
+    [isDirty, open, register],
+  );
 
   /**
    * Cancel, the close button, Escape and a backdrop click all arrive here —

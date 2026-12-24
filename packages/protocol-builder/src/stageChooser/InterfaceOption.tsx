@@ -97,9 +97,9 @@ const InterfaceOption = ({
           <div className="flex min-w-0 flex-col">
             <Heading
               id={titleId}
-              level="h4"
+              level="h3"
               margin="none"
-              className={`mb-2 ${highlighted ? 'text-white' : ''}`}
+              className={`mb-2 text-lg ${highlighted ? 'text-white' : ''}`}
             >
               {title}
             </Heading>

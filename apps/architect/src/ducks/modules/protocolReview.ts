@@ -36,12 +36,9 @@ import {
 } from '@codaco/protocol-review-worker/contract';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { randomUUID } from '@codaco/shared-consts';
-import {
-  carryIntoOpenStage,
-  openStageId,
-} from '~/components/StageEditor/openStageChange';
 import type { AppDispatch } from '~/ducks/store';
 import { getArchitectIntl } from '~/i18n/imperative';
+import { openStage } from '~/protocolBuilder/editorDrafts';
 import {
   DEFAULT_REVIEW_PROVIDER,
   effectiveQuota,
@@ -1462,7 +1459,7 @@ const commitProtocolEdit = (
   // swaps the editor for another), would take its unsaved draft with it:
   // there is nothing left to carry the draft into, and Undo restores only
   // the saved stage. Such an edit is left to the researcher.
-  const held = openStageId();
+  const held = openStage.openStageId();
   const heldBefore = from.stages.find((stage) => stage.id === held);
   const heldAfter = to.stages.find((stage) => stage.id === held);
   if (
@@ -1477,7 +1474,10 @@ const commitProtocolEdit = (
   // whole of it: the edit goes into that draft too, or the next save from
   // the editor would write the stage back as it was before.
   try {
-    carryIntoOpenStage(protocolAsReviewed(from), protocolAsReviewed(committed));
+    openStage.carryIntoOpenStage(
+      protocolAsReviewed(from),
+      protocolAsReviewed(committed),
+    );
   } catch (error) {
     reportError(error, { operation: 'protocolReview.carryIntoOpenStage' });
   }

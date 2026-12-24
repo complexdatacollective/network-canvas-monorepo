@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { useSingleFlight } from '../useSingleFlight';
+import { useSingleFlight } from '../useSingleFlight.ts';
 
 /** A promise this test decides when to settle, so a call can be held open. */
 const deferred = () => {

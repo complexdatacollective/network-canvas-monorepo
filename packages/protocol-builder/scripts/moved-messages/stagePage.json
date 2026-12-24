@@ -1,0 +1,10 @@
+{
+  "architect.stageEditor.languages.description": "protocolBuilder.stageLanguages.description",
+  "architect.stageEditor.languages.title": "protocolBuilder.stageLanguages.title",
+  "architect.stageEditor.stageTitle.documentation": "protocolBuilder.stageTitle.documentation",
+  "architect.stageEditor.stageTitle.position": "protocolBuilder.stageTitle.position",
+  "architect.stageEditor.stageTitle.stageType": "protocolBuilder.stageTitle.stageType",
+  "architect.utility.dialogForm.confirmDiscardNestedDraft.closeWithoutSaving": "protocolBuilder.confirmDiscardNestedDraft.closeWithoutSaving",
+  "architect.utility.dialogForm.confirmDiscardNestedDraft.unsavedChanges": "protocolBuilder.confirmDiscardNestedDraft.unsavedChanges",
+  "architect.utility.dialogForm.confirmDiscardNestedDraft.youHaveUnsavedChangesInThis": "protocolBuilder.confirmDiscardNestedDraft.youHaveUnsavedChangesInThis"
+}

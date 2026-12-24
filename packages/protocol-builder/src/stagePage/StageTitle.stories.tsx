@@ -2,16 +2,17 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback, useState } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
-import StageEditor from '@codaco/protocol-builder/StageEditor';
-import { createInMemoryHost } from '@codaco/protocol-builder/testing/host/createInMemoryHost';
 
-import StageTitle from './StageTitle';
+import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
+import StageEditor from '../StageEditor.tsx';
+import { createInMemoryHost } from '../testing/host/createInMemoryHost.ts';
+import StageTitle from './StageTitle.tsx';
 
 const STAGE_ID = 'welcome-screen';
 const STAGE_SECTION = sectionId({ kind: 'stage', stageId: STAGE_ID });
@@ -24,9 +25,9 @@ const STAGE: SectionDoc = {
 };
 
 /**
- * The stage editor route, cut down to the gutter, the query container the two
+ * A stage editor's page, cut down to the gutter, the query container the two
  * columns are decided in, and the columns. The same nesting as
- * `pages/StageEditorPage`, because that is what the measurements below mean
+ * the pages that draw it, because that is what the measurements below mean
  * anything about: a container on the wrong element changes the width the title
  * is answered about and nothing else would notice.
  */
@@ -56,12 +57,17 @@ function StageTitleInTheRoute({
   // Above the form element and inside its provider, which is the pair a stage
   // title needs.
   const renderHeader = useCallback(
-    () => <StageTitle {...(position === undefined ? {} : { position })} />,
+    () => (
+      <StageTitle
+        {...(position === undefined ? {} : { position })}
+        heightVariable="--stage-title-height"
+      />
+    ),
     [position],
   );
 
   return (
-    <div className="h-full overflow-y-auto pb-32">
+    <div className="h-full overflow-y-auto pb-32" data-testid="page">
       {/* The route's own heading, which the title's `h2` counts from. */}
       <Heading level="h1" className="sr-only">
         Welcome to the study
@@ -74,22 +80,24 @@ function StageTitleInTheRoute({
               className="phone-landscape:-mx-6 -mx-4"
               data-testid="editor-column"
             >
-              <ProtocolBuilder
-                adapter={host.adapter}
-                protocolId={host.protocolId}
-              >
-                <EnclosingHeadingLevel level="h2">
-                  <StageEditor
-                    target={
-                      creating
-                        ? { stageType: 'Information', position: 1 }
-                        : { sectionId: STAGE_SECTION }
-                    }
-                    formId="stage-form"
-                    header={renderHeader}
-                  />
-                </EnclosingHeadingLevel>
-              </ProtocolBuilder>
+              <DialogProvider>
+                <ProtocolBuilder
+                  adapter={host.adapter}
+                  protocolId={host.protocolId}
+                >
+                  <EnclosingHeadingLevel level="h2">
+                    <StageEditor
+                      target={
+                        creating
+                          ? { stageType: 'Information', position: 1 }
+                          : { sectionId: STAGE_SECTION }
+                      }
+                      formId="stage-form"
+                      header={renderHeader}
+                    />
+                  </EnclosingHeadingLevel>
+                </ProtocolBuilder>
+              </DialogProvider>
             </div>
           </div>
         </div>
@@ -99,14 +107,14 @@ function StageTitleInTheRoute({
 }
 
 const meta = {
-  title: 'Architect/Stage editor/Stage title',
+  title: 'Stage page/Stage title',
   component: StageTitleInTheRoute,
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'The stage being edited, at the top of its page: a picture of the interface, where the stage sits in the interview, its name at hero size, what kind of stage it is and where that interface is documented. Architect’s rather than the editor package’s — the package publishes the name as a field and the facts about the interface, and this decides what they look like. It is drawn in the editor’s header slot, above the form and inside the form’s own provider, because the name is a field of that form.',
+          'The stage being edited, at the top of its page: a picture of the interface, where the stage sits in the interview, its name at hero size, what kind of stage it is and where that interface is documented. It is drawn in the editor’s header slot, above the form and inside the form’s own provider, because the name is a field of that form.',
       },
     },
   },
@@ -143,8 +151,7 @@ export const Editing: Story = {
 
       Measured from where the title stops PAINTING, not from its border box:
       2rem of that 3.5rem is the title's own bottom padding, which is inside
-      the box so that the height the title publishes carries it (see
-      `~/utils/stageHeroHeight`). The remaining 1.5rem is the shell's `gap-6`.
+      the box so that the height the title publishes carries it. The remaining 1.5rem is the shell's `gap-6`.
       Taking the border box alone would read 1.5rem and call this a regression
       while nothing on screen had moved.
     */
@@ -175,11 +182,7 @@ export const Editing: Story = {
       32 of gap = 464px under the name.
     */
     const column = canvas.getByTestId('editor-column');
-    const scroller = canvasElement.firstElementChild;
-    if (!(scroller instanceof HTMLElement)) {
-      throw new Error('the route wrapper is not there');
-    }
-
+    const scroller = canvas.getByTestId('page');
     const initialWidth = scroller.style.width;
     /*
       The column is a grid track inside a capped, guttered container, so the

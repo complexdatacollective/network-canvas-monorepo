@@ -5,15 +5,14 @@ import { formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import { focusStageSection } from '@codaco/protocol-builder/form/stageSections';
+
+import { focusStageSection } from '../form/stageSections.ts';
 import type {
   StageSection,
   StageSectionsStore,
   StageSectionStatus,
-} from '@codaco/protocol-builder/stage-editor-contract';
-
-import SectionOutlineItem from '../SectionOutlineItem';
-import { useWalkthroughState } from './walkthrough/walkthroughStore';
+} from '../stage-editor-contract.ts';
+import SectionOutlineItem from './SectionOutlineItem.tsx';
 
 /**
  * What each state of a section is CALLED, read out after the section's own
@@ -78,13 +77,17 @@ const STATUS_PRESENTATION: Record<
  * It is the same navigation either way — one implementation, one set of
  * semantics, and nothing that only works at one size.
  *
- * Architect's rather than the editor package's, because where a list of the
- * sections belongs on the page is a fact about this app's chrome: the package
- * publishes the sections and this decides what to do with them.
+ * The page that draws it decides which column it goes in, and where in that
+ * column it starts.
  */
 export default function StageSectionOutline({
   sections,
-}: Readonly<{ sections: StageSectionsStore }>) {
+  currentSection,
+}: Readonly<{
+  sections: StageSectionsStore;
+  /** The key of the section that the open walkthrough's step is about. */
+  currentSection?: string | undefined;
+}>) {
   const entries = useSyncExternalStore(
     sections.subscribe,
     sections.getSnapshot,
@@ -101,17 +104,15 @@ export default function StageSectionOutline({
       // wide as the whole list — and the list's `overflow-x-auto` never has
       // anything to scroll, while the page does.
       //
-      // It sticks to the bottom of Architect's navigation bar rather than to
-      // the top of the viewport: the bar is sticky too and paints above this,
-      // so a list stuck at `top-0` loses its first rows behind it. `NavShell`
-      // measures the bar and publishes the height.
+      // It sticks to the bottom of the host's bar rather than to the top of
+      // the page: the bar paints above this, so a list stuck at `top-0` loses
+      // its first rows behind it (`hostBarsStyle`).
       //
-      // Where the list STARTS is the route's: it pads the column so the first
-      // row clears the title the editor draws above its section cards, rather
-      // than sitting level with the top of the column. The padding is on the
-      // column and not here, so this still comes to rest under the navigation
-      // bar rather than that far below it.
-      className="min-w-0 @min-[60rem]:sticky @min-[60rem]:top-(--architect-nav-height)"
+      // Where the list STARTS is the page's: it pads the column so the first
+      // row clears the title above the section cards. The padding is on the
+      // column and not here, so this still comes to rest under the host's bar
+      // rather than that far below it.
+      className="min-w-0 @min-[60rem]:sticky @min-[60rem]:top-(--protocol-builder-covered-top,0px)"
     >
       {/*
         `contents` below the two-column breakpoint, so the row of chips above
@@ -119,18 +120,21 @@ export default function StageSectionOutline({
 
         `noContainer`: the wrapper Surface renders by default declares
         `@container`, and the `@min-[60rem]` breakpoints here are asked of the
-        route's column, not of this 16rem card.
+        page's column, not of this 16rem card.
       */}
       <Surface
         noContainer
         spacing="xs"
         shadow="sm"
-        className="@max-[60rem]:contents @min-[60rem]:max-h-[calc(var(--architect-route-height,100dvh)-var(--architect-nav-height))] @min-[60rem]:overflow-y-auto"
+        className="@max-[60rem]:contents @min-[60rem]:max-h-[calc(var(--protocol-builder-page-height)-var(--protocol-builder-covered-top,0px))] @min-[60rem]:overflow-y-auto"
       >
         <ol className="flex list-none gap-2 overflow-x-auto p-0 @min-[60rem]:flex-col @min-[60rem]:overflow-visible">
           {entries.map((section) => (
             <li key={section.id} className="shrink-0">
-              <StageSectionOutlineItem section={section} />
+              <StageSectionOutlineItem
+                section={section}
+                current={section.sectionKey === currentSection}
+              />
             </li>
           ))}
         </ol>
@@ -141,13 +145,10 @@ export default function StageSectionOutline({
 
 function StageSectionOutlineItem({
   section,
-}: Readonly<{ section: StageSection }>) {
+  current,
+}: Readonly<{ section: StageSection; current: boolean }>) {
   const intl = useAppIntl();
   const presentation = STATUS_PRESENTATION[section.status];
-  // The section the walkthrough's current step is about.
-  const current = useWalkthroughState(
-    (state) => state.section === section.sectionKey,
-  );
   const StatusIcon = presentation.icon;
   // The control's own words come first, one problem at a time. A control
   // showing a message beside itself has already said what is wrong in the

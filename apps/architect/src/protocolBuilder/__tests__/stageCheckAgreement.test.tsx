@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type {
   StageCheck,
@@ -39,10 +40,10 @@ import StageEditorChrome, {
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import { getProtocol } from '~/selectors/protocol';
 
 import type { ArchitectStore } from '../architectStore';
-import { useArchitectClient } from '../useArchitectClient';
 
 /**
  * The stage editor's one check against what Architect then stores.
@@ -101,8 +102,8 @@ const mount = (protocol: CurrentProtocol, stageId: string) => {
     );
   };
   const header = () => <StageEditorHeader stageId={stageId} />;
-  function Editor({ store }: Readonly<{ store: ArchitectStore }>) {
-    const { adapter } = useArchitectClient(store, 'Another tab');
+  function Editor() {
+    const { adapter } = useEditorHost();
     return (
       <ProtocolBuilder adapter={adapter} protocolId={PROTOCOL_ID}>
         <StageEditor
@@ -126,7 +127,9 @@ const mount = (protocol: CurrentProtocol, stageId: string) => {
     <Provider store={store}>
       <Toast.Provider>
         <ActionToolbarProvider>
-          <Editor store={store} />
+          <ArchitectEditorHostProvider>
+            <Editor />
+          </ArchitectEditorHostProvider>
         </ActionToolbarProvider>
       </Toast.Provider>
     </Provider>,

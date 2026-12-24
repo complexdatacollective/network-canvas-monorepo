@@ -11,7 +11,7 @@ import FormStoreProvider, {
 import Modal from '@codaco/fresco-ui/Modal';
 import { useModalOpener } from '@codaco/fresco-ui/Modal/ModalOpener';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import { useNestedDraftDialog } from '~/components/DialogForm/useNestedDraftDialog';
+import { useNestedDraftDialog } from '@codaco/protocol-builder/stagePage/useNestedDraftDialog';
 
 import TranslationTable from './TranslationTable';
 import {

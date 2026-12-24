@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
-import { textEntryOf } from '@codaco/protocol-builder/form/textEntry';
-import type { StageHistoryStore } from '@codaco/protocol-builder/stage-editor-contract';
+
+import { textEntryOf } from '../form/textEntry.ts';
+import type { StageHistoryStore } from '../stage-editor-contract.ts';
 
 type StageUndoRedo = Readonly<{
   canUndo: boolean;
@@ -32,9 +33,9 @@ const isAnswered = (event: KeyboardEvent): boolean =>
   );
 
 /**
- * Undo and Redo for the open stage editor: `useProtocolUndoRedo` for the
- * changes that are not saved yet. Each applied step is announced as a step of
- * the protocol is, in English, as all text only for screen readers is.
+ * Undo and Redo for the open stage editor's changes that are not saved yet.
+ * Each applied step is announced in English, as all text only for screen
+ * readers is.
  *
  * The keys for them (Cmd or Ctrl with Z, with Shift and Z, or with Y) act on
  * the stage wherever the keyboard is on the page, except in a control that

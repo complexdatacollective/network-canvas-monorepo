@@ -62,13 +62,13 @@ import {
   localeDirection,
   translationText,
 } from '@codaco/protocol-builder/localization/localizedText';
+import { usePublishedBlockHeight } from '@codaco/protocol-builder/stagePage/usePublishedBlockHeight';
 import {
   type CurrentProtocol,
   type LocaleTag,
   sortByLanguageName,
 } from '@codaco/protocol-validation';
 import { useAppDispatch, useAppSelector, useAppStore } from '~/ducks/hooks';
-import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
 import { useRefusedNestedCommit } from '~/hooks/useRefusedNestedCommit';
 import {
   getLocalizationCoverage,

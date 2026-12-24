@@ -7,10 +7,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { hasDirtyNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import LocalizationPage from '~/components/pages/LocalizationPage';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
+import { hasDirtyNestedDraft } from '~/protocolBuilder/editorDrafts';
 import { getProtocol } from '~/selectors/protocol';
 
 import {
@@ -46,7 +47,9 @@ const renderPage = (path = '/protocol/localization') => {
   render(
     <Provider store={store}>
       <DialogProvider>
-        <LocalizationPage />
+        <ArchitectEditorHostProvider>
+          <LocalizationPage />
+        </ArchitectEditorHostProvider>
       </DialogProvider>
     </Provider>,
   );

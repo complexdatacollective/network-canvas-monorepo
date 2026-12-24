@@ -43,6 +43,8 @@ export type OpenStageStore = Readable<OpenStageDraft> &
     close: () => void;
     /** `carry` receives the rewrite that `stageChangeRewrite` works out. */
     registerStage: (stageId: string, carry: Carry) => () => void;
+    /** The registered stage. A stage that is being created is not registered. */
+    openStageId: () => string | null;
     /** Carries a change to the protocol into the registered stage's draft. */
     carryIntoOpenStage: (
       before: CurrentProtocol,
@@ -90,6 +92,7 @@ export function createOpenStageStore(): OpenStageStore {
         if (registered === entry) registered = null;
       };
     },
+    openStageId: () => registered?.stageId ?? null,
     carryIntoOpenStage: (before, after) => {
       if (registered !== null) carryStageChange(registered, before, after);
     },

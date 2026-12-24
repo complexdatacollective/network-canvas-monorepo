@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
+import { nestedDrafts } from '~/protocolBuilder/editorDrafts';
 import { getCodebook } from '~/selectors/protocol';
 import { templateTypeId } from '~/templates/__tests__/templateCodebookIds';
 import { developmentProtocol } from '~/templates/development-protocol';
@@ -61,7 +61,7 @@ describe('the codebook’s editors', () => {
     const dialog = await screen.findByRole('dialog', {
       name: 'Create new node type',
     });
-    expect(hasOpenNestedEditor()).toBe(true);
+    expect(nestedDrafts.hasOpen()).toBe(true);
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Node type name' }),
       'Abandoned',
@@ -79,7 +79,7 @@ describe('the codebook’s editors', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(typeNames(store, 'node')).toEqual(before);
-    await waitFor(() => expect(hasOpenNestedEditor()).toBe(false));
+    await waitFor(() => expect(nestedDrafts.hasOpen()).toBe(false));
   });
 
   it('opens the linked type for editing and reports when it closes', async () => {

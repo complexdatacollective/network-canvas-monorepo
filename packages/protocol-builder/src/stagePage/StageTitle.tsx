@@ -1,5 +1,5 @@
 import { BookOpenText } from 'lucide-react';
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -7,30 +7,28 @@ import { Button } from '@codaco/fresco-ui/Button';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import StageNameField from '@codaco/protocol-builder/fields/StageNameField';
-import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
-import { useStageTypeInfo } from '@codaco/protocol-builder/interfaces/useStageTypeInfo';
-import { useStageName } from '@codaco/protocol-builder/naming/useStageName';
-import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
-import { STAGE_HERO_HEIGHT_VARIABLE } from '~/utils/stageHeroHeight';
 
-import WalkthroughButton from './walkthrough/WalkthroughButton';
+import StageNameField from '../fields/StageNameField.tsx';
+import StageTypeImage from '../interfaces/StageTypeImage.tsx';
+import { useStageTypeInfo } from '../interfaces/useStageTypeInfo.ts';
+import { useStageName } from '../naming/useStageName.ts';
+import { usePublishedBlockHeight } from './usePublishedBlockHeight.ts';
 
 const messages = defineMessages({
   position: {
-    id: 'architect.stageEditor.stageTitle.position',
+    id: 'protocolBuilder.stageTitle.position',
     defaultMessage: 'Stage {index, number} of {total, number}',
     description:
       'Where the stage being edited sits in the interview, shown above its name. index is one-based. A stage is one step of an interview.',
   },
   stageType: {
-    id: 'architect.stageEditor.stageTitle.stageType',
+    id: 'protocolBuilder.stageTitle.stageType',
     defaultMessage: 'Stage type',
     description:
       'Small label below the name of the stage being edited, above the name of its type, such as “Ego Form” or “Sociogram”. A stage is one step of an interview. The Walkthrough and Documentation buttons, which are about this type of stage, follow it.',
   },
   documentation: {
-    id: 'architect.stageEditor.stageTitle.documentation',
+    id: 'protocolBuilder.stageTitle.documentation',
     defaultMessage: 'Documentation',
     description:
       'Link beside the name of the stage being edited, to the documentation for this type of interview interface.',
@@ -41,35 +39,31 @@ const messages = defineMessages({
  * The stage being edited, at the top of its page: what kind of stage it is,
  * where it sits in the interview, and what the researcher calls it.
  *
- * Architect's rather than the package's, for the same reason the section list
- * is: the package publishes the name as a field and the facts about the
- * interface, and what a title LOOKS like belongs to the app. Architect also
- * opts into the proposed name, which is this app's decision about authoring
- * rather than the protocol's.
- *
  * Rendered from the editor's HEADER slot: inside the stage form's provider,
  * because the name is a field of it, and above the form's own fields.
  */
 export default function StageTitle({
   position,
+  walkthrough,
+  heightVariable,
 }: Readonly<{
-  /**
-   * Where this stage sits in the interview. Handed in rather than read here:
-   * it is the only thing this draws that comes from Redux rather than from the
-   * open edit, and a title that reached for the store could not be drawn
-   * anywhere else.
-   */
+  /** Where this stage sits in the interview, on a host that shows it. */
   position?: Readonly<{ index: number; total: number }>;
+  /** The button that opens the guide to this type of stage. */
+  walkthrough?: ReactNode;
+  /**
+   * The custom property that this block's height is published under, on the
+   * document root (`usePublishedBlockHeight`).
+   */
+  heightVariable: string;
 }>) {
   const intl = useAppIntl();
   const headingId = useId();
   const { stageType, interfaceName, documentationUrl } = useStageTypeInfo();
   const { label } = useStageName();
-  // Published for the route, which starts the section list in the column
+  // Published for the page, which starts the section list in the column
   // beside this one below this block rather than level with it.
-  const hero = usePublishedBlockHeight<HTMLDivElement>(
-    STAGE_HERO_HEIGHT_VARIABLE,
-  );
+  const hero = usePublishedBlockHeight<HTMLDivElement>(heightVariable);
 
   return (
     <div
@@ -160,7 +154,7 @@ export default function StageTitle({
             </Paragraph>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-3">
-            <WalkthroughButton />
+            {walkthrough}
             <Button
               asChild
               size="sm"

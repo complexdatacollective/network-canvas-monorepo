@@ -4,13 +4,13 @@ import { useSelector } from 'react-redux';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppErrorMessage, AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { useSingleFlight } from '@codaco/protocol-builder/stagePage/useSingleFlight';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
   getPreviewEarlierStageData,
   getPreviewRespectSkipLogic,
   getPreviewUseSyntheticData,
 } from '~/ducks/modules/app';
-import { useSingleFlight } from '~/hooks/useSingleFlight';
 import { toSubmissionError } from '~/i18n/submissionErrors';
 import { reportError } from '~/utils/reportError';
 

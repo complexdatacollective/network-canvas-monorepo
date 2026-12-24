@@ -1,4 +1,4 @@
-import type { StageCheckSnapshot } from '@codaco/protocol-builder/stage-editor-contract';
+import type { StageCheckSnapshot } from '../stage-editor-contract.ts';
 
 /**
  * Why the stage on screen cannot be previewed now, read from the editor's one

@@ -1,9 +1,11 @@
 import { useLocation } from 'wouter';
 
-import { useNestedEditorOpen } from '~/components/DialogForm/nestedDraftRegistry';
-import { useStageDraft } from '~/components/StageEditor/stageDraftBeacon';
 import { useAppSelector } from '~/ducks/hooks';
 import { getProtocolOwnedHere } from '~/ducks/modules/app';
+import {
+  useNestedEditorOpen,
+  useStageDraft,
+} from '~/protocolBuilder/editorDrafts';
 import { getProtocol } from '~/selectors/protocol';
 
 import { isStageEditorPath } from './useProtocolNavGuard';
@@ -66,7 +68,7 @@ export const useProtocolAccessMode = (): ProtocolAccessMode => {
   const hasProtocol = useAppSelector((state) => getProtocol(state) !== null);
   const ownedHere = useAppSelector(getProtocolOwnedHere);
   const nestedEditorOpen = useNestedEditorOpen();
-  const stageEditorGranted = useStageDraft((beacon) => beacon.editing);
+  const stageEditorGranted = useStageDraft((draft) => draft.editing);
 
   if (!hasProtocol) return 'no-protocol';
   if (ownedHere) return 'editable';

@@ -7,6 +7,7 @@ import type { RootState } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
 
 import { createArchitectEditorHost } from './architectEditorHost.ts';
+import { nestedDrafts, openStage } from './editorDrafts.ts';
 import { useArchitectClient } from './useArchitectClient.ts';
 import { useOtherTabName } from './useOtherTabName.ts';
 
@@ -20,7 +21,15 @@ const OpenProtocolHost = ({ children }: ProviderProps) => {
     () => createArchitectEditorHost({ store, adapter, navigate }),
     [store, adapter, navigate],
   );
-  return <EditorHostProvider host={host}>{children}</EditorHostProvider>;
+  return (
+    <EditorHostProvider
+      host={host}
+      openStage={openStage}
+      nestedDrafts={nestedDrafts}
+    >
+      {children}
+    </EditorHostProvider>
+  );
 };
 
 /**

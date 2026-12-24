@@ -4,9 +4,8 @@ import type {
   ElsewhereProblem,
   StageCheckResult,
   StageCheckSnapshot,
-} from '@codaco/protocol-builder/stage-editor-contract';
-
-import { previewBlockOf } from '../previewBlock';
+} from '../../stage-editor-contract.ts';
+import { previewBlockOf } from '../previewBlock.ts';
 
 const refused = (
   elsewhere: readonly ElsewhereProblem[] = [],

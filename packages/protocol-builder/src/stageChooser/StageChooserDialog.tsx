@@ -288,7 +288,7 @@ const StageChooserDialog = ({
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Heading
-              level="h4"
+              level="h3"
               margin="none"
               className="shrink-0 text-sm font-semibold"
             >

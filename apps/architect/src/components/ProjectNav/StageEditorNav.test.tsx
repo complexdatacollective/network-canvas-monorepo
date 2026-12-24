@@ -15,7 +15,7 @@ import type {
   StageSection,
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
-import type { PreviewBlock } from '~/components/StageEditor/previewBlock';
+import type { PreviewBlock } from '@codaco/protocol-builder/stagePage/previewBlock';
 
 import { ActionToolbarProvider } from './ActionToolbar';
 import { StageEditorToolbar } from './StageEditorNav';
@@ -25,7 +25,7 @@ import { StageEditorToolbar } from './StageEditorNav';
 vi.mock('@codaco/protocol-builder/form/stageEditorContext', () => ({
   useStageEditorForm: () => ({ creation: undefined }),
 }));
-vi.mock('~/components/StageEditor/stageDraftBeacon', () => ({
+vi.mock('~/protocolBuilder/editorDrafts', () => ({
   useStageDraft: () => false,
 }));
 vi.mock('~/components/ProtocolReview/ReviewProtocolAction', () => ({

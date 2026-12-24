@@ -1,8 +1,12 @@
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { useNestedDraftRegistry } from '../../stagePage/nestedDrafts.ts';
 import {
+  createNestedDraftRegistry,
+  useNestedDraftRegistry,
+} from '../../stagePage/nestedDrafts.ts';
+import {
+  createOpenStageStore,
   type OpenStageStore,
   useOpenStageStore,
 } from '../../stagePage/openStageStore.ts';
@@ -75,6 +79,27 @@ describe('EditorHostProvider', () => {
     first.publish({ ...first.getSnapshot(), open: true, dirty: true });
     expect(first.getSnapshot().dirty).toBe(true);
     expect(second.getSnapshot()).toMatchObject({ open: false, dirty: false });
+  });
+
+  it('gives the pages the open stage and drafts that the host holds', () => {
+    const openStage = createOpenStageStore();
+    const nestedDrafts = createNestedDraftRegistry();
+    const seen: unknown[] = [];
+    function Reader() {
+      seen.push(useOpenStageStore(), useNestedDraftRegistry());
+      return null;
+    }
+    render(
+      <EditorHostProvider
+        host={createMemoryEditorHost({ protocol })}
+        openStage={openStage}
+        nestedDrafts={nestedDrafts}
+      >
+        <Reader />
+      </EditorHostProvider>,
+    );
+    expect(seen[0]).toBe(openStage);
+    expect(seen[1]).toBe(nestedDrafts);
   });
 
   it.each([

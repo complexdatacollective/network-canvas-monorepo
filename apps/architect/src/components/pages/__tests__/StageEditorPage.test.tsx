@@ -1,0 +1,132 @@
+import { Toast } from '@base-ui/react/toast';
+import { configureStore } from '@reduxjs/toolkit';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Route } from 'wouter';
+
+import {
+  type CurrentProtocol,
+  CurrentProtocolSchema,
+} from '@codaco/protocol-validation';
+import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
+import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
+import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
+import { setActiveProtocolId } from '~/ducks/modules/app';
+import { rootReducer } from '~/ducks/modules/root';
+import { openStage } from '~/protocolBuilder/editorDrafts';
+import { getProtocol } from '~/selectors/protocol';
+
+import StageEditorPage from '../StageEditorPage';
+
+const protocol: CurrentProtocol = CurrentProtocolSchema.parse(allInterfaces);
+const index = protocol.stages.findIndex(({ type }) => type === 'Information');
+const stage = protocol.stages[index];
+if (stage === undefined) throw new Error('The fixture needs a stage');
+
+const { openDialog } = globalThis.__architectDialogMocks;
+
+/** The page at its own address, over a store with the protocol open. */
+const openPage = async () => {
+  window.history.replaceState(null, '', `/protocol/stage/${stage.id}`);
+  const store = configureStore({
+    reducer: rootReducer,
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({ serializableCheck: false }),
+  });
+  store.dispatch(setActiveProtocolId('library-row-1'));
+  store.dispatch(setActiveProtocol(protocol));
+  render(
+    <Provider store={store}>
+      <Toast.Provider>
+        <ActionToolbarProvider>
+          <Route path="/protocol/stage/:stageId">
+            <StageEditorPage />
+          </Route>
+        </ActionToolbarProvider>
+      </Toast.Provider>
+    </Provider>,
+  );
+  const name = await screen.findByRole('textbox', { name: 'Stage name' });
+  await waitFor(() => expect(name).not.toHaveAttribute('readonly'));
+  return {
+    store,
+    name,
+    user: userEvent.setup(),
+    cancel: () => screen.getByRole('button', { name: 'Cancel' }),
+  };
+};
+
+beforeEach(() => {
+  openDialog.mockReset();
+});
+
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+});
+
+describe('the stage editor’s page', () => {
+  it('draws the shared parts, filled in by Architect', async () => {
+    await openPage();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: stage.label }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(`Stage ${index + 1} of ${protocol.stages.length}`),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Walkthrough' }),
+    ).toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole('navigation', { name: 'Stage sections' }),
+      ).getAllByRole('button').length,
+    ).toBeGreaterThan(0);
+    expect(openStage.openStageId()).toBe(stage.id);
+  });
+
+  it('leaves at once when Cancel has nothing to lose', async () => {
+    const { user, cancel } = await openPage();
+
+    await user.click(cancel());
+
+    await waitFor(() => expect(window.location.pathname).toBe('/protocol'));
+    expect(openDialog).not.toHaveBeenCalled();
+  });
+
+  it('asks before Cancel discards changes, and stays when it is refused', async () => {
+    const { store, user, name, cancel } = await openPage();
+    await user.type(name, ' 2');
+    await waitFor(() => expect(openStage.getSnapshot().dirty).toBe(true));
+
+    openDialog.mockResolvedValueOnce(false);
+    await user.click(cancel());
+    await waitFor(() => expect(openDialog).toHaveBeenCalledTimes(1));
+    expect(window.location.pathname).toBe(`/protocol/stage/${stage.id}`);
+    expect(name).toHaveValue(`${stage.label} 2`);
+
+    openDialog.mockResolvedValueOnce(true);
+    await user.click(cancel());
+    await waitFor(() => expect(window.location.pathname).toBe('/protocol'));
+    expect(openStage.getSnapshot().open).toBe(false);
+    expect(getProtocol(store.getState())?.stages[index]).toEqual(
+      protocol.stages[index],
+    );
+  });
+
+  it('saves the change and returns to the timeline', async () => {
+    const { store, user, name } = await openPage();
+    await user.type(name, ' 2');
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Finished Editing' }),
+    );
+
+    await waitFor(() => expect(window.location.pathname).toBe('/protocol'));
+    expect(getProtocol(store.getState())?.stages[index]?.label).toBe(
+      `${stage.label} 2`,
+    );
+  });
+});
