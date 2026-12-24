@@ -245,7 +245,7 @@ export class InMemoryProtocolStore {
         reason:
           owner.userId === principal.userId
             ? { kind: 'ownOtherTab' }
-            : { kind: 'person', displayName: owner.displayName },
+            : { kind: 'person', displayName: Redacted.make(owner.displayName) },
       };
     }
     this.#locks.set(id, principal);

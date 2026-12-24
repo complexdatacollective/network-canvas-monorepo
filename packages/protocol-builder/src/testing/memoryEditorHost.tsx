@@ -1,4 +1,4 @@
-import { Effect, Redacted } from 'effect';
+import { Effect } from 'effect';
 import { isEqual } from 'es-toolkit';
 import type { MouseEvent } from 'react';
 import { v4 as uuid } from 'uuid';
@@ -480,10 +480,6 @@ export function createMemoryEditorHost({
   };
 }
 
-/**
- * The section host as another editor's session sees it: that editor has every
- * section open, so nothing can be written.
- */
 /** The protocol to read, with every write refused for `reason`. */
 function readOnlyAdapter(
   { adapterWith, handle }: ReturnType<typeof createInMemoryHost>,
@@ -521,7 +517,7 @@ function holderFor(reason: ReadOnlyReason): Presence | undefined {
     : {
         sessionId: 'another-session',
         userId: 'another-user',
-        displayName: Redacted.make(reason.displayName),
+        displayName: reason.displayName,
         mode: 'editing',
       };
 }

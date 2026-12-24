@@ -1,4 +1,6 @@
-import { Exit, Schema } from 'effect';
+import { inspect } from 'node:util';
+
+import { Exit, Redacted, Schema } from 'effect';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { developmentProtocol } from '../../__tests__/developmentProtocol.ts';
@@ -122,14 +124,20 @@ const refusals: readonly OperationRefusal[] = [
 ];
 
 const reasons: readonly ReadOnlyReason[] = [
-  { kind: 'person', displayName: 'Ada' },
+  { kind: 'person', displayName: Redacted.make('Ada') },
   { kind: 'ownOtherTab' },
   { kind: 'leaseLost' },
-  { kind: 'leaseLost', displayName: 'Ada' },
+  { kind: 'leaseLost', displayName: Redacted.make('Ada') },
   { kind: 'publishedVersion', versionNumber: 3 },
   { kind: 'olderSchema', schemaVersion: 8 },
   { kind: 'unavailable' },
 ];
+
+const nameIn = (reason: ReadOnlyReason) =>
+  (reason.kind === 'person' || reason.kind === 'leaseLost') &&
+  reason.displayName !== undefined
+    ? Redacted.value(reason.displayName)
+    : undefined;
 
 describe('the editing group', () => {
   it('has the four procedures, each behind the host session', () => {
@@ -183,10 +191,25 @@ describe('the editing group', () => {
   });
 
   it.each(reasons)('carries the read-only reason $kind', (reason) => {
-    expect(overJson(ReadOnlyReasonSchema, reason)).toEqual(reason);
-    expect(overJson(NotEditing, new NotEditing({ reason })).reason).toEqual(
-      reason,
-    );
+    const carried = [
+      overJson(ReadOnlyReasonSchema, reason),
+      overJson(NotEditing, new NotEditing({ reason })).reason,
+    ];
+    for (const each of carried) {
+      expect(each).toEqual(reason);
+      expect(nameIn(each)).toBe(nameIn(reason));
+    }
+  });
+
+  it.each([
+    { kind: 'person', displayName: 'Ada' },
+    { kind: 'leaseLost', displayName: 'Ada' },
+  ])('hides the name in the reason $kind when it is printed', (sent) => {
+    const reason = Schema.decodeUnknownSync(
+      Schema.toCodecJson(ReadOnlyReasonSchema),
+    )(sent);
+    expect(nameIn(reason)).toBe('Ada');
+    expect(`${JSON.stringify(reason)} ${inspect(reason)}`).not.toContain('Ada');
   });
 
   it.each([

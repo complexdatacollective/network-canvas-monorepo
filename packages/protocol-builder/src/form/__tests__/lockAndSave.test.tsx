@@ -100,7 +100,7 @@ describe('a stage that the host opens read-only for a reason', () => {
 
   const cases: readonly (readonly [ReadOnlyReason, string])[] = [
     [
-      { kind: 'person', displayName: 'Ada' },
+      { kind: 'person', displayName: Redacted.make('Ada') },
       'Ada is editing this stage, so you can read it but not change it.',
     ],
     [
@@ -112,7 +112,7 @@ describe('a stage that the host opens read-only for a reason', () => {
       'You are no longer editing this protocol, so you can read this stage but not change it.',
     ],
     [
-      { kind: 'leaseLost', displayName: 'Ada' },
+      { kind: 'leaseLost', displayName: Redacted.make('Ada') },
       'Ada is now editing this protocol, so you can read this stage but not change it.',
     ],
     [

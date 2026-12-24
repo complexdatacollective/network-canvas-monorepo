@@ -128,12 +128,12 @@ export const AcquireLockInputSchema = Schema.Struct({
 export const ReadOnlyReasonSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal('person'),
-    displayName: NonEmptyString,
+    displayName: Schema.RedactedFromValue(NonEmptyString),
   }),
   Schema.Struct({ kind: Schema.Literal('ownOtherTab') }),
   Schema.Struct({
     kind: Schema.Literal('leaseLost'),
-    displayName: Schema.optionalKey(NonEmptyString),
+    displayName: Schema.optionalKey(Schema.RedactedFromValue(NonEmptyString)),
   }),
   Schema.Struct({
     kind: Schema.Literal('publishedVersion'),

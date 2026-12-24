@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Redacted } from 'effect';
 import { useState } from 'react';
 import { expect } from 'storybook/test';
 
@@ -29,7 +30,7 @@ function HostSummary() {
       <Heading level="h2">{name}</Heading>
       <Paragraph>{`This protocol has ${stages} stages.`}</Paragraph>
       {access.state === 'readOnly' && access.reason.kind === 'person' && (
-        <Paragraph>{`${access.reason.displayName} is editing this protocol.`}</Paragraph>
+        <Paragraph>{`${Redacted.value(access.reason.displayName)} is editing this protocol.`}</Paragraph>
       )}
       <div className="flex gap-4">
         <Button
@@ -91,7 +92,7 @@ export const ReadOnly: Story = {
   args: {
     access: {
       state: 'readOnly',
-      reason: { kind: 'person', displayName: 'Ada' },
+      reason: { kind: 'person', displayName: Redacted.make('Ada') },
     },
   },
   play: async ({ canvas }) => {

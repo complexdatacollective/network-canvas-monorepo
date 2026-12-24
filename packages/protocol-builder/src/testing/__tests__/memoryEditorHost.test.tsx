@@ -100,7 +100,10 @@ describe('createMemoryEditorHost', () => {
   });
 
   it('refuses every write when the protocol is read-only', async () => {
-    const reason = { kind: 'person', displayName: 'Ada' } as const;
+    const reason = {
+      kind: 'person',
+      displayName: Redacted.make('Ada'),
+    } as const;
     const host = createMemoryEditorHost({
       protocol,
       access: { state: 'readOnly', reason },
@@ -148,7 +151,10 @@ describe('createMemoryEditorHost', () => {
       reason: published,
       holder: undefined,
     });
-    const person = { kind: 'person', displayName: 'Ada' } as const;
+    const person = {
+      kind: 'person',
+      displayName: Redacted.make('Ada'),
+    } as const;
     expect(await acquire(person)).toEqual({ reason: person, holder: 'Ada' });
   });
 

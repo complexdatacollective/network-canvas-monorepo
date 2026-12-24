@@ -82,7 +82,7 @@ export function stageReadOnlyNotice(
   switch (reason.kind) {
     case 'person':
       return intl.formatMessage(messages.heldBy, {
-        holder: reason.displayName,
+        holder: Redacted.value(reason.displayName),
       });
     case 'ownOtherTab':
       return intl.formatMessage(messages.ownOtherTab);
@@ -90,7 +90,7 @@ export function stageReadOnlyNotice(
       return reason.displayName === undefined
         ? intl.formatMessage(messages.leaseLost)
         : intl.formatMessage(messages.leaseLostTo, {
-            holder: reason.displayName,
+            holder: Redacted.value(reason.displayName),
           });
     case 'publishedVersion':
       return intl.formatMessage(messages.publishedVersion, {
