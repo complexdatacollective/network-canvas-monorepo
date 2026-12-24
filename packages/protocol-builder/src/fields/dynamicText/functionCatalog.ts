@@ -14,6 +14,7 @@ import {
   type FunctionUse,
   FunctionUseSchema,
   type FunctionValueType,
+  isValidDateAtResolution,
 } from '@codaco/protocol-validation';
 import {
   functionMessages,
@@ -301,9 +302,14 @@ const NO_VALUE_NAMES: FunctionValueNames = {
   nodeTypeName: (type) => type,
 };
 
-/** A stored date (`YYYY-MM-DD`), in words. */
+/**
+ * A date (`YYYY-MM-DD`) in words. One that is still being typed, so that it is
+ * not a date yet, is given as it is.
+ */
 export const dateText = (intl: IntlShape, date: string): string =>
-  intl.formatDate(date, { dateStyle: 'long', timeZone: 'UTC' });
+  isValidDateAtResolution(date, 'full')
+    ? intl.formatDate(date, { dateStyle: 'long', timeZone: 'UTC' })
+    : date;
 
 /**
  * A parameter's value in words: its text, a regular expression between
@@ -319,6 +325,7 @@ export const parameterValueText = (
   if (typeof value === 'string') return names.nodeTypeName(value);
   if ('text' in value) return value.text;
   if ('pattern' in value) return `/${value.pattern}/`;
+  if ('numberText' in value) return value.numberText;
   if ('number' in value) return intl.formatNumber(value.number);
   if ('date' in value) return dateText(intl, value.date);
   return names.valueName(value.value);

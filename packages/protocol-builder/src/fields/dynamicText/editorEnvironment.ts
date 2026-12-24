@@ -41,14 +41,6 @@ export type TextOwner =
       entity: 'node' | 'edge' | 'ego';
       /** The node or edge type; absent for the participant. */
       type?: string;
-      /**
-       * The key of the definition whose text is edited, as
-       * `codebookDefinitionsOf` names it: `LABEL_DEFINITION_KEY` for the
-       * Label, or a dynamic attribute's id. Its text contains the pills of
-       * its functions before the codebook does, so a function in it is never
-       * offered this definition to read.
-       */
-      definition?: string;
     }>;
 
 /** The conditions and the uses of functions that an owner declares, by id. */
@@ -121,8 +113,8 @@ export type FunctionParameterSource = Readonly<{
   entities: readonly EditorEntity[];
   codebook: Readonly<Codebook> | undefined;
   /**
-   * Whether a parameter may read a Label or a dynamic attribute. Not where a
-   * rule compares the function's result: rules cannot read either.
+   * Whether a parameter may read a dynamic attribute. Not where a rule
+   * compares the function's result.
    */
   readsDynamicAttributes: boolean;
 }>;
@@ -202,6 +194,20 @@ export type DynamicTextEnvironment = Readonly<{
   pendingLogicBlock: HTMLElement | null;
   setPendingLogicBlock: (element: HTMLElement | null) => void;
 }>;
+
+/** What the parameters of a function in a text can choose from. */
+export const parameterSourceOf = ({
+  naming,
+  choices,
+  entities,
+  codebook,
+}: DynamicTextEnvironment): FunctionParameterSource => ({
+  naming,
+  choices,
+  entities,
+  codebook,
+  readsDynamicAttributes: true,
+});
 
 export const DynamicTextEnvironmentContext =
   createContext<DynamicTextEnvironment | null>(null);

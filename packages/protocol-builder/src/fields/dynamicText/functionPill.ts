@@ -11,9 +11,10 @@ import type {
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import {
   type Codebook,
-  codebookDefinitionsOf,
   createFunctionId,
-  dynamicAttributeValueNames,
+  definitionMayRead,
+  type DefinitionOwner,
+  type DefinitionRef,
   type DynamicValueRole,
   dynamicValueNameFor,
   FUNCTION_DEFINITIONS,
@@ -29,7 +30,7 @@ import {
   type FunctionUse,
   FunctionUseSchema,
   functionInputs,
-  LABEL_DEFINITION_KEY,
+  labelRef,
   parseDynamicValueName,
   valueReadsFunction,
 } from '@codaco/protocol-validation';
@@ -40,6 +41,7 @@ import {
   type FunctionValueNames,
   functionParameterMessages,
   functionPieces,
+  functionReading,
   functionUseWords,
   parameterValueText,
 } from './functionCatalog.ts';
@@ -54,8 +56,20 @@ import {
  * valid (`pillUses`).
  */
 
-/** A parameter's value while it is written: a stored value, or a node type's key. */
-export type FunctionParameterDraft = FunctionParameterValue | string;
+/**
+ * A parameter's value while it is written: a stored value, a node type's key,
+ * or a number as far as it is typed, where that is not yet how the number is
+ * written (`-`, `1.`, `1.50`).
+ */
+export type FunctionParameterDraft =
+  | FunctionParameterValue
+  | Readonly<{ numberText: string }>
+  | string;
+
+/** A parameter's value, or, for a parameter that is a list, its values. */
+type ParameterDrafts =
+  | FunctionParameterDraft
+  | readonly FunctionParameterDraft[];
 
 /**
  * A use of a function while its parameters are written: any parameter may
@@ -69,7 +83,7 @@ export type FunctionUseDraft = Readonly<{
    * from that entity's group before the parameter is chosen. Not stored.
    */
   role?: DynamicValueRole;
-  parameters: Readonly<Partial<Record<string, FunctionParameterDraft>>>;
+  parameters: Readonly<Partial<Record<string, ParameterDrafts>>>;
 }>;
 
 /**
@@ -111,9 +125,105 @@ const asParameterDraft = (
   if (typeof value.text === 'string') return { text: value.text };
   if (typeof value.pattern === 'string') return { pattern: value.pattern };
   if (typeof value.number === 'number') return { number: value.number };
+  if (typeof value.numberText === 'string') {
+    return { numberText: value.numberText };
+  }
+  if (typeof value.date === 'string') return { date: value.date };
   if (typeof value.value === 'string') return { value: value.value };
   return undefined;
 };
+
+/** A literal that a parameter is written as. */
+export type LiteralKind = Exclude<
+  FunctionParameterDefinition['literals'][number],
+  'nodeType'
+>;
+
+/** The literals that a parameter can be typed as. */
+export const typedLiterals = (
+  parameter: FunctionParameterDefinition,
+): readonly LiteralKind[] =>
+  parameter.literals.flatMap((literal): LiteralKind[] =>
+    literal === 'nodeType' ? [] : [literal],
+  );
+
+/**
+ * An empty value of a parameter, which keeps its place in a list: an empty
+ * literal of its first kind, or no value chosen.
+ */
+const emptyDraftOf = (
+  parameter: FunctionParameterDefinition,
+): FunctionParameterDraft => {
+  switch (typedLiterals(parameter)[0]) {
+    case 'text':
+      return { text: '' };
+    case 'pattern':
+      return { pattern: '' };
+    case 'number':
+      return { numberText: '' };
+    case 'date':
+      return { date: '' };
+    case undefined:
+    default:
+      return { value: '' };
+  }
+};
+
+const isDraftList = (
+  value: ParameterDrafts | undefined,
+): value is readonly FunctionParameterDraft[] => Array.isArray(value);
+
+/**
+ * The values of a parameter of a use, each as its own field and its own slot:
+ * the one value of an ordinary parameter, which may be missing, or those of a
+ * list, of which there are always at least as many as the function needs.
+ */
+export const parameterValuesOf = (
+  use: Pick<FunctionUseDraft, 'parameters'>,
+  parameter: FunctionParameterDefinition,
+): readonly (FunctionParameterDraft | undefined)[] => {
+  if (parameter.repeated === undefined) {
+    return [parameterValueOf(use, parameter.key)];
+  }
+  const given = Object.hasOwn(use.parameters, parameter.key)
+    ? use.parameters[parameter.key]
+    : undefined;
+  const values = isDraftList(given)
+    ? given
+    : given === undefined
+      ? []
+      : [given];
+  return Array.from(
+    { length: Math.max(values.length, parameter.repeated.min) },
+    (_, index) => values[index] ?? emptyDraftOf(parameter),
+  );
+};
+
+/** The value of the parameter `key` of a use, where it is not a list. */
+export const parameterValueOf = (
+  use: Pick<FunctionUseDraft, 'parameters'>,
+  key: string,
+): FunctionParameterDraft | undefined => {
+  const given = Object.hasOwn(use.parameters, key)
+    ? use.parameters[key]
+    : undefined;
+  return isDraftList(given) ? undefined : given;
+};
+
+/** Every value that a use's parameters have, those of a list one by one. */
+const draftsIn = (draft: FunctionUseDraft): FunctionParameterDraft[] =>
+  Object.values(draft.parameters).flatMap((given) =>
+    given === undefined ? [] : isDraftList(given) ? [...given] : [given],
+  );
+
+/** A parameter's stored or pasted value, read leniently. */
+const asParameterDrafts = (
+  parameter: FunctionParameterDefinition,
+  value: unknown,
+): ParameterDrafts | undefined =>
+  parameter.repeated !== undefined && Array.isArray(value)
+    ? value.map((each) => asParameterDraft(each) ?? emptyDraftOf(parameter))
+    : asParameterDraft(value);
 
 const asUseDraft = (value: unknown): FunctionUseDraft | undefined => {
   if (!isRecord(value) || !isFunctionKind(value.function)) return undefined;
@@ -121,9 +231,9 @@ const asUseDraft = (value: unknown): FunctionUseDraft | undefined => {
   const role =
     asNodeRole(value.role) ?? (value.role === 'ego' ? 'ego' : undefined);
   const stored = isRecord(value.parameters) ? value.parameters : {};
-  const parameters: Record<string, FunctionParameterDraft> = {};
+  const parameters: Record<string, ParameterDrafts> = {};
   for (const parameter of definitionOf(value.function).parameters) {
-    const draft = asParameterDraft(stored[parameter.key]);
+    const draft = asParameterDrafts(parameter, stored[parameter.key]);
     if (draft !== undefined) parameters[parameter.key] = draft;
   }
   return {
@@ -150,10 +260,10 @@ export const functionPillDataOf = (
 
 /** A stored use, as it is written. */
 export const draftOfUse = (use: FunctionUse): FunctionUseDraft => {
-  const parameters: Record<string, FunctionParameterDraft> = {};
+  const parameters: Record<string, ParameterDrafts> = {};
   for (const parameter of definitionOf(use.function).parameters) {
     const stored = Object.hasOwn(use, parameter.key)
-      ? asParameterDraft(Reflect.get(use, parameter.key))
+      ? asParameterDrafts(parameter, Reflect.get(use, parameter.key))
       : undefined;
     if (stored !== undefined) parameters[parameter.key] = stored;
   }
@@ -164,26 +274,93 @@ export const draftOfUse = (use: FunctionUse): FunctionUseDraft => {
   };
 };
 
+/**
+ * What is typed for a number, as it is kept: digits, with a minus sign and one
+ * decimal point where the parameter takes a number that is not whole. A comma
+ * is read as the decimal point that it is on many keyboards.
+ */
+const numberTextOf = (
+  { limits }: FunctionParameterDefinition,
+  text: string,
+): string => {
+  if (limits?.whole === true) return text.replace(/\D/gu, '');
+  const kept = text
+    .replace(/[,٫]/gu, '.')
+    .replace(/[−–]/gu, '-')
+    .replace(/[^\d.-]/gu, '');
+  const sign = kept.startsWith('-') ? '-' : '';
+  const [whole = '', ...decimals] = kept.replaceAll('-', '').split('.');
+  return `${sign}${whole}${decimals.length === 0 ? '' : `.${decimals.join('')}`}`;
+};
+
+/** A stored number, as it is typed: never with an exponent (`1e21`). */
+const typedNumber = (value: number): string => {
+  const text = String(value);
+  return text.includes('e')
+    ? value.toLocaleString('en-US', {
+        useGrouping: false,
+        maximumFractionDigits: 20,
+      })
+    : text;
+};
+
+/** The number that `text` is, or undefined while it is not one. */
+const numberIn = (text: string): number | undefined => {
+  if (!/\d/u.test(text)) return undefined;
+  const value = Number(text);
+  // -0 is 0.
+  return Number.isFinite(value) ? value + 0 : undefined;
+};
+
+/** A number as far as it is typed; undefined where nothing of one is left. */
+const numberDraftOf = (
+  parameter: FunctionParameterDefinition,
+  text: string,
+): FunctionParameterDraft | undefined => {
+  const kept = numberTextOf(parameter, text);
+  if (kept === '') return undefined;
+  if (parameter.limits?.whole === true) return { number: Number(kept) };
+  const value = numberIn(kept);
+  return value !== undefined && typedNumber(value) === kept
+    ? { number: value }
+    : { numberText: kept };
+};
+
+/** A value as it is stored, which a number that is still typed may not be. */
+const storedDraftOf = (draft: FunctionParameterDraft): unknown => {
+  if (typeof draft === 'string' || !('numberText' in draft)) return draft;
+  const value = numberIn(draft.numberText);
+  return value === undefined ? undefined : { number: value };
+};
+
 /** The use that a draft describes, or undefined while it is not valid. */
 const storedUseOf = (draft: FunctionUseDraft): FunctionUse | undefined => {
   const parsed = FunctionUseSchema.safeParse({
     function: draft.function,
     ...(draft.about !== undefined && { about: draft.about }),
-    ...draft.parameters,
+    ...Object.fromEntries(
+      Object.entries(draft.parameters).map(([key, given]) => [
+        key,
+        given === undefined
+          ? undefined
+          : isDraftList(given)
+            ? given.map(storedDraftOf)
+            : storedDraftOf(given),
+      ]),
+    ),
   });
   return parsed.success ? parsed.data : undefined;
 };
 
 /** The uses that a draft reads through its parameters, by id. */
 const nestedIdsOf = (draft: FunctionUseDraft): string[] =>
-  Object.values(draft.parameters).flatMap((value) =>
-    value !== undefined && typeof value !== 'string' && 'value' in value
-      ? (() => {
-          const id = functionIdOf(value.value);
-          return id === undefined ? [] : [id];
-        })()
-      : [],
-  );
+  draftsIn(draft).flatMap((value) => {
+    const id =
+      typeof value !== 'string' && 'value' in value
+        ? functionIdOf(value.value)
+        : undefined;
+    return id === undefined ? [] : [id];
+  });
 
 /**
  * The ids of the uses of `data` that the use `rootId` reaches through its
@@ -248,20 +425,24 @@ export const pillDataFor = (
 /**
  * The entity whose values a use's subject parameter offers: the entity that
  * it was put in from, the node that it is read on, or the entity of the
- * value that its subject parameter reads now (through a nested function).
+ * value that its subject parameter reads now (through a nested function). A
+ * function that is not of one entity, such as Add, offers those of every
+ * entity.
  */
 export const subjectRoleOf = (
   use: FunctionUseDraft,
   data: FunctionPillData,
   seen: ReadonlySet<FunctionUseDraft> = new Set(),
 ): DynamicValueRole | undefined => {
+  if (functionReading(use.function) === 'none') return undefined;
   if (use.role !== undefined) return use.role;
   if (use.about !== undefined) return use.about;
   if (seen.has(use)) return undefined;
   const subject = definitionOf(use.function).parameters.find(
     (parameter) => parameter.effect === 'subject',
   );
-  const value = subject === undefined ? undefined : use.parameters[subject.key];
+  const value =
+    subject === undefined ? undefined : parameterValueOf(use, subject.key);
   if (value === undefined || typeof value === 'string' || !('value' in value)) {
     return undefined;
   }
@@ -276,46 +457,54 @@ export const subjectRoleOf = (
   return parsed !== undefined && 'role' in parsed ? parsed.role : undefined;
 };
 
-/**
- * The values that the text of the owner's Label or dynamic attribute
- * `name` shows, for a codebook owner, read from the codebook. The
- * definition being edited is read as showing the pill `rootId`, which it
- * contains before the codebook does. A stage's functions are never shown by
- * a definition, whose text declares its own.
- */
-const ownDefinitionReads =
-  (
-    owner: TextOwner,
-    codebook: Readonly<Codebook> | undefined,
-    rootId: string,
-  ) =>
-  (name: string): readonly string[] => {
-    if (owner.kind !== 'codebook') return [];
-    const parsed = parseDynamicValueName(name);
-    const key =
-      parsed?.kind === 'label' && parsed.role === owner.entity
-        ? LABEL_DEFINITION_KEY
-        : parsed?.kind === 'dynamicAttribute' && parsed.role === owner.entity
-          ? parsed.id
-          : undefined;
-    if (key === undefined) return [];
-    if (key === owner.definition) return [functionValueName(rootId)];
-    const entityDefinition =
-      owner.entity === 'ego'
-        ? codebook?.ego
-        : owner.type === undefined
-          ? undefined
-          : codebook?.[owner.entity]?.[owner.type];
-    const definitions = codebookDefinitionsOf(entityDefinition);
-    return Object.hasOwn(definitions, key)
-      ? dynamicAttributeValueNames(definitions[key])
-      : [];
-  };
+/** The codebook's owner that a text belongs to; undefined for a stage. */
+const definitionOwnerOf = (owner: TextOwner): DefinitionOwner | undefined => {
+  if (owner.kind !== 'codebook') return undefined;
+  if (owner.entity === 'ego') return { entity: 'ego' };
+  return owner.type === undefined
+    ? undefined
+    : { entity: owner.entity, type: owner.type };
+};
+
+/** The definition that `name` names in a text of the codebook's `owner`. */
+const definitionNamed = (
+  owner: DefinitionOwner,
+  name: string,
+): DefinitionRef | undefined => {
+  const parsed = parseDynamicValueName(name);
+  switch (parsed?.kind) {
+    case 'function':
+      return { owner, kind: 'function', id: parsed.id };
+    case 'dynamicAttribute':
+      return parsed.role === owner.entity
+        ? { owner, kind: 'dynamicAttribute', id: parsed.id }
+        : undefined;
+    case 'interviewDynamicAttribute':
+      return {
+        owner: { entity: 'interview' },
+        kind: 'dynamicAttribute',
+        id: parsed.id,
+      };
+    case 'label':
+      return owner.entity === 'node' && parsed.role === 'node'
+        ? labelRef(owner.type)
+        : undefined;
+    case 'attribute':
+    case 'condition':
+    case 'contextual':
+    case 'intrinsic':
+    case undefined:
+    default:
+      return undefined;
+  }
+};
 
 /**
  * Whether a value reads the pill `rootId`, so that none of the pill's
- * parameters can read it: a function that reads it, or a Label or dynamic
- * attribute of a codebook owner whose text shows it.
+ * parameters can read it: the function itself, a function that reads it, or,
+ * for a codebook owner, a dynamic attribute or a Label that does. A stage's
+ * functions are never read by a definition of the codebook, which declares its
+ * own.
  */
 export const readsPill =
   (
@@ -324,13 +513,20 @@ export const readsPill =
     owner: TextOwner,
     codebook: Readonly<Codebook> | undefined,
   ) =>
-  (name: string): boolean =>
-    valueReadsFunction(
-      name,
-      rootId,
-      functions,
-      ownDefinitionReads(owner, codebook, rootId),
+  (name: string): boolean => {
+    if (valueReadsFunction(name, rootId, functions)) return true;
+    const definitionOwner = definitionOwnerOf(owner);
+    if (definitionOwner === undefined) return false;
+    const read = definitionNamed(definitionOwner, name);
+    return (
+      read !== undefined &&
+      !definitionMayRead(
+        codebook ?? {},
+        { owner: definitionOwner, kind: 'function', id: rootId },
+        read,
+      )
     );
+  };
 
 /**
  * The uses of the pill `rootId`, ready to store, when every use that it
@@ -360,7 +556,8 @@ export const pillUses = (
  * A new use of `kind`, read on the entity `role` (its `about`, or the entity
  * whose values its subject parameter offers), with the initial values of its
  * parameters. A node type to count is chosen already where the codebook has
- * only one.
+ * only one. A list starts with as many empty values as the function needs
+ * (`parameterValuesOf`).
  */
 const newUseDraft = (
   kind: FunctionKind,
@@ -385,7 +582,7 @@ const newUseDraft = (
   return {
     function: kind,
     ...(about !== undefined && { about }),
-    ...(!definition.about && role !== undefined && { role }),
+    ...(functionReading(kind) === 'value' && role !== undefined && { role }),
     parameters,
   };
 };
@@ -404,37 +601,77 @@ export const newPill = (
 // Slots: where each parameter is written
 // ---------------------------------------------------------------------------
 
-/** The key of the slot of the parameter `key` of the use `useId`. */
-export const slotKeyOf = (useId: string, key: string): string =>
-  `${useId}:${key}`;
+/**
+ * The key of the slot of the parameter `key` of the use `useId`, and, for a
+ * parameter that is a list, of its value at `index`.
+ */
+export const slotKeyOf = (
+  useId: string,
+  key: string,
+  index?: number,
+): string =>
+  index === undefined ? `${useId}:${key}` : `${useId}:${key}:${index}`;
 
-/** The use and the parameter of a slot. */
-export const parseSlotKey = (
-  slotKey: string,
-): Readonly<{ useId: string; key: string }> => {
-  const at = slotKey.lastIndexOf(':');
-  return { useId: slotKey.slice(0, at), key: slotKey.slice(at + 1) };
-};
-
-/** A literal that a parameter is written as. */
-type LiteralKind = 'text' | 'pattern' | 'number';
-
-const typedLiterals = (
+/** The key of a parameter's value at `index`, a list's or its only one. */
+const slotKeyAt = (
+  useId: string,
   parameter: FunctionParameterDefinition,
-): readonly LiteralKind[] =>
-  parameter.literals.flatMap((literal): LiteralKind[] =>
-    literal === 'nodeType' ? [] : [literal],
+  index: number,
+): string =>
+  slotKeyOf(
+    useId,
+    parameter.key,
+    parameter.repeated === undefined ? undefined : index,
   );
 
+/** The use, the parameter, and the place in its list, of a slot. */
+const parseSlotKey = (
+  slotKey: string,
+): Readonly<{ useId: string; key: string; index: number }> => {
+  const [useId = '', key = '', index = '0'] = slotKey.split(':');
+  return { useId, key, index: Number(index) };
+};
+
 /** The literal that a value is, if it is one. */
-const literalOf = (
+export const literalOf = (
   value: FunctionParameterDraft | undefined,
 ): LiteralKind | undefined => {
   if (value === undefined || typeof value === 'string') return undefined;
   if ('text' in value) return 'text';
   if ('pattern' in value) return 'pattern';
-  if ('number' in value) return 'number';
+  if ('number' in value || 'numberText' in value) return 'number';
+  if ('date' in value) return 'date';
   return undefined;
+};
+
+/** What a literal shows where it is typed. */
+const literalText = (value: FunctionParameterDraft | undefined): string => {
+  if (value === undefined || typeof value === 'string') return '';
+  if ('text' in value) return value.text;
+  if ('pattern' in value) return value.pattern;
+  if ('number' in value) return typedNumber(value.number);
+  if ('numberText' in value) return value.numberText;
+  if ('date' in value) return value.date;
+  return '';
+};
+
+/** What a slot of a kind contains once `text` is typed into it. */
+const typedDraft = (
+  parameter: FunctionParameterDefinition,
+  literal: LiteralKind,
+  text: string,
+): FunctionParameterDraft | undefined => {
+  switch (literal) {
+    case 'number':
+      return numberDraftOf(parameter, text);
+    case 'pattern':
+      return { pattern: text };
+    case 'date':
+      return { date: text.trim() };
+    case 'text':
+    default:
+      return { text };
+  }
 };
 
 /**
@@ -463,22 +700,15 @@ export const slotShapeOf = (
     if (nested !== undefined && Object.hasOwn(data.uses, nested)) {
       return { kind: 'nested', id: nested };
     }
-    return { kind: 'value', name: value.value };
+    return {
+      kind: 'value',
+      name: value.value === '' ? undefined : value.value,
+    };
   }
   const literal = literalOf(value) ?? typedLiterals(parameter)[0];
-  if (literal === undefined) return { kind: 'value', name: undefined };
-  if (value === undefined || typeof value === 'string') {
-    return { kind: 'literal', literal, text: '' };
-  }
-  const text =
-    'text' in value
-      ? value.text
-      : 'pattern' in value
-        ? value.pattern
-        : 'number' in value
-          ? String(value.number)
-          : '';
-  return { kind: 'literal', literal, text };
+  return literal === undefined
+    ? { kind: 'value', name: undefined }
+    : { kind: 'literal', literal, text: literalText(value) };
 };
 
 /** Why a parameter's value is refused, as the editor names it. */
@@ -490,6 +720,10 @@ export type ParameterProblemCode =
   | 'patternInvalid'
   | 'patternTooLong'
   | 'countInvalid'
+  | 'numberRequired'
+  | 'numberZero'
+  | 'dateRequired'
+  | 'dateInvalid'
   | 'valueRequired'
   | 'nodeTypeRequired';
 
@@ -511,10 +745,21 @@ export const parameterProblemOf = (
   }
   if (value === undefined || typeof value === 'string') {
     const first = typedLiterals(parameter)[0];
-    if (first === 'number') return { code: 'countInvalid', limits };
+    if (first === 'number') {
+      return limits?.whole === true
+        ? { code: 'countInvalid', limits }
+        : { code: 'numberRequired' };
+    }
+    if (first === 'date') return { code: 'dateRequired' };
     if (first === 'text') return { code: 'searchRequired' };
     if (first === 'pattern') return { code: 'patternRequired' };
     return { code: 'valueRequired' };
+  }
+  if ('numberText' in value) {
+    const typed = numberIn(value.numberText);
+    return typed === undefined
+      ? { code: 'numberRequired' }
+      : parameterProblemOf(parameter, { number: typed });
   }
   const problem = functionParameterProblem(parameter, value);
   if (problem === undefined) return undefined;
@@ -523,7 +768,17 @@ export const parameterProblemOf = (
     if (problem.code === 'tooLong') return { code: 'patternTooLong', limits };
     return { code: 'patternInvalid' };
   }
-  if ('number' in value) return { code: 'countInvalid', limits };
+  if ('number' in value) {
+    if (problem.code === 'zero') return { code: 'numberZero' };
+    return limits?.whole === true
+      ? { code: 'countInvalid', limits }
+      : { code: 'numberRequired' };
+  }
+  if ('date' in value) {
+    return {
+      code: problem.code === 'required' ? 'dateRequired' : 'dateInvalid',
+    };
+  }
   if ('value' in value) return { code: 'valueRequired' };
   if (problem.code === 'spaces') return { code: 'searchHasSpaces' };
   if (problem.code === 'tooLong') return { code: 'searchTooLong', limits };
@@ -575,6 +830,31 @@ const parameterProblemMessages = defineMessages({
     description:
       'Shown under the field for the number of letters that the function First letters keeps, when what is entered is not a whole number in the range that the protocol allows. min and max are the smallest and largest numbers allowed, such as 1 and 100.',
   },
+  numberRequired: {
+    id: 'protocolBuilder.functions.numberRequired',
+    defaultMessage: 'Enter a number or choose an attribute.',
+    description:
+      'Shown under a number that a function such as Add, Subtract or Divide calculates with, while it is empty or is not a number yet. The researcher can type a number, or choose an attribute whose answer is a number.',
+  },
+  numberZero: {
+    id: 'protocolBuilder.functions.numberZero',
+    defaultMessage: 'A number cannot be divided by 0.',
+    description:
+      'Shown under the number that the function Divide divides by, when it is 0.',
+  },
+  dateRequired: {
+    id: 'protocolBuilder.functions.dateRequired',
+    defaultMessage: 'Enter a date or choose an attribute.',
+    description:
+      'Shown under the date from which the function Years since counts, while it is empty. The researcher can type a date, or choose an attribute whose answer is a date.',
+  },
+  dateInvalid: {
+    id: 'protocolBuilder.functions.dateInvalid',
+    defaultMessage:
+      'Enter a date that exists, as year-month-day, such as 1990-12-31.',
+    description:
+      'Shown under the date from which the function Years since counts, when what is typed is not a date of the calendar written with four digits for the year, two for the month and two for the day. Keep the example date as it is.',
+  },
   valueRequired: {
     id: 'protocolBuilder.functions.valueRequired',
     defaultMessage: 'Choose an attribute.',
@@ -611,6 +891,10 @@ const PROBLEM_REASONS: Readonly<Record<ParameterProblemCode, string>> = {
   patternInvalid: 'the regular expression is not valid',
   patternTooLong: 'the regular expression is too long',
   countInvalid: 'the number of letters must be a whole number from 1 to 100',
+  numberRequired: 'it needs a number or an attribute',
+  numberZero: 'a number cannot be divided by 0',
+  dateRequired: 'it needs a date or an attribute',
+  dateInvalid: 'its date is not a calendar date',
   valueRequired: 'it needs an attribute',
   nodeTypeRequired: 'it needs a node type',
 };
@@ -624,11 +908,10 @@ const firstProblemOf = (
     const use = data.uses[id];
     if (use === undefined) continue;
     for (const parameter of definitionOf(use.function).parameters) {
-      const problem = parameterProblemOf(
-        parameter,
-        use.parameters[parameter.key],
-      );
-      if (problem !== undefined) return problem;
+      for (const value of parameterValuesOf(use, parameter)) {
+        const problem = parameterProblemOf(parameter, value);
+        if (problem !== undefined) return problem;
+      }
     }
   }
   return undefined;
@@ -691,11 +974,11 @@ const withParameter = (
   data: FunctionPillData,
   useId: string,
   key: string,
-  value: FunctionParameterDraft | undefined,
+  value: ParameterDrafts | undefined,
 ): FunctionPillData => {
   const use = data.uses[useId];
   if (use === undefined) return data;
-  const parameters: Record<string, FunctionParameterDraft> = {};
+  const parameters: Record<string, ParameterDrafts> = {};
   for (const [each, given] of Object.entries(use.parameters)) {
     if (each !== key && given !== undefined) parameters[each] = given;
   }
@@ -703,31 +986,103 @@ const withParameter = (
   return { uses: { ...data.uses, [useId]: { ...use, parameters } } };
 };
 
-const parameterOf = (
+/** A slot of a pill: whose it is, and what it contains. */
+type FoundSlot = Readonly<{
+  useId: string;
+  use: FunctionUseDraft;
+  parameter: FunctionParameterDefinition;
+  /** The place of its value in a parameter that is a list; 0 in any other. */
+  index: number;
+  value: FunctionParameterDraft | undefined;
+}>;
+
+/** The slot `slotKey` of a pill, or undefined where the pill has none. */
+export const slotAt = (
   data: FunctionPillData,
   slotKey: string,
-):
-  | Readonly<{
-      useId: string;
-      use: FunctionUseDraft;
-      parameter: FunctionParameterDefinition;
-      value: FunctionParameterDraft | undefined;
-    }>
-  | undefined => {
-  const { useId, key } = parseSlotKey(slotKey);
+): FoundSlot | undefined => {
+  const { useId, key, index } = parseSlotKey(slotKey);
   const use = Object.hasOwn(data.uses, useId) ? data.uses[useId] : undefined;
   if (use === undefined) return undefined;
   const parameter = definitionOf(use.function).parameters.find(
     (each) => each.key === key,
   );
   if (parameter === undefined) return undefined;
-  return { useId, use, parameter, value: use.parameters[key] };
+  const values = parameterValuesOf(use, parameter);
+  return index < values.length
+    ? { useId, use, parameter, index, value: values[index] }
+    : undefined;
+};
+
+/**
+ * The data with a slot set to `value`. An empty value of a list keeps its
+ * place.
+ */
+const withSlot = (
+  data: FunctionPillData,
+  { useId, use, parameter, index }: FoundSlot,
+  value: FunctionParameterDraft | undefined,
+): FunctionPillData =>
+  withParameter(
+    data,
+    useId,
+    parameter.key,
+    parameter.repeated === undefined
+      ? value
+      : parameterValuesOf(use, parameter).map((given, at) =>
+          at === index
+            ? (value ?? emptyDraftOf(parameter))
+            : (given ?? emptyDraftOf(parameter)),
+        ),
+  );
+
+/** The data with an empty value added at the end of the list `key`. */
+export const withAddedValue = (
+  data: FunctionPillData,
+  useId: string,
+  key: string,
+): FunctionPillData => {
+  const found = slotAt(data, slotKeyOf(useId, key, 0));
+  if (found?.parameter.repeated === undefined) return data;
+  const empty = emptyDraftOf(found.parameter);
+  return withParameter(data, useId, key, [
+    ...parameterValuesOf(found.use, found.parameter).map(
+      (value) => value ?? empty,
+    ),
+    empty,
+  ]);
+};
+
+/**
+ * The data without the value of a slot of a list, and without the functions
+ * nested in it. The same data where the function needs the value's place.
+ */
+export const withoutValueAt = (
+  rootId: string,
+  data: FunctionPillData,
+  slotKey: string,
+): FunctionPillData => {
+  const found = slotAt(data, slotKey);
+  if (found?.parameter.repeated === undefined) return data;
+  const values = parameterValuesOf(found.use, found.parameter);
+  if (values.length <= found.parameter.repeated.min) return data;
+  return withoutUnreached(
+    rootId,
+    withParameter(
+      data,
+      found.useId,
+      found.parameter.key,
+      values.flatMap((value, at) =>
+        at === found.index ? [] : [value ?? emptyDraftOf(found.parameter)],
+      ),
+    ),
+  );
 };
 
 /**
  * The data after `text` is typed into a slot: the literal that the slot is
- * written as, with what was typed. A number keeps only its digits; with none
- * left, the slot is empty.
+ * written as, with what was typed. A number keeps only what a number can have
+ * (`numberTextOf`); with nothing left, the slot is empty.
  */
 export const typedIntoSlot = (
   rootId: string,
@@ -735,21 +1090,14 @@ export const typedIntoSlot = (
   slotKey: string,
   text: string,
 ): FunctionPillData => {
-  const found = parameterOf(data, slotKey);
+  const found = slotAt(data, slotKey);
   if (found === undefined) return data;
-  const { useId, parameter, value } = found;
+  const { parameter, value } = found;
   const literal = literalOf(value) ?? typedLiterals(parameter)[0];
   if (literal === undefined) return data;
-  let next: FunctionParameterDraft | undefined;
-  if (literal === 'number') {
-    const digits = text.replace(/\D/gu, '');
-    next = digits === '' ? undefined : { number: Number(digits) };
-  } else {
-    next = literal === 'text' ? { text } : { pattern: text };
-  }
   return withoutUnreached(
     rootId,
-    withParameter(data, useId, parameter.key, next),
+    withSlot(data, found, typedDraft(parameter, literal, text)),
   );
 };
 
@@ -763,19 +1111,14 @@ export const clearedSlot = (
   data: FunctionPillData,
   slotKey: string,
 ): FunctionPillData => {
-  const found = parameterOf(data, slotKey);
+  const found = slotAt(data, slotKey);
   if (found === undefined) return data;
   const literal = typedLiterals(found.parameter)[0];
-  const next: FunctionParameterDraft | undefined =
-    literal === 'text'
-      ? { text: '' }
-      : literal === 'pattern'
-        ? { pattern: '' }
-        : undefined;
-  return withoutUnreached(
-    rootId,
-    withParameter(data, found.useId, found.parameter.key, next),
-  );
+  const next =
+    literal === undefined
+      ? undefined
+      : typedDraft(found.parameter, literal, '');
+  return withoutUnreached(rootId, withSlot(data, found, next));
 };
 
 /** What can be chosen in a slot's menu (`FunctionParameterMenu`). */
@@ -802,27 +1145,17 @@ export const chosenInSlot = (
   choice: SlotChoice,
   nodeTypes: readonly string[],
 ): Readonly<{ data: FunctionPillData; focus: string }> => {
-  const found = parameterOf(data, slotKey);
+  const found = slotAt(data, slotKey);
   if (found === undefined) return { data, focus: slotKey };
-  const { useId, parameter, value } = found;
+  const { parameter, value } = found;
   const set = (next: FunctionParameterDraft | undefined, into = data) =>
-    withoutUnreached(rootId, withParameter(into, useId, parameter.key, next));
+    withoutUnreached(rootId, withSlot(into, found, next));
   switch (choice.kind) {
-    case 'literal': {
-      const shape = slotShapeOf(parameter, value, data);
-      const text = shape.kind === 'literal' ? shape.text : '';
-      if (choice.literal === 'number') {
-        const digits = text.replace(/\D/gu, '');
-        return {
-          data: set(digits === '' ? undefined : { number: Number(digits) }),
-          focus: slotKey,
-        };
-      }
+    case 'literal':
       return {
-        data: set(choice.literal === 'text' ? { text } : { pattern: text }),
+        data: set(typedDraft(parameter, choice.literal, literalText(value))),
         focus: slotKey,
       };
-    }
     case 'value':
       return { data: set({ value: choice.name }), focus: slotKey };
     case 'nodeType':
@@ -841,7 +1174,7 @@ export const chosenInSlot = (
       const first = definitionOf(choice.function).parameters[0];
       return {
         data: next,
-        focus: first === undefined ? slotKey : slotKeyOf(id, first.key),
+        focus: first === undefined ? slotKey : slotKeyAt(id, first, 0),
       };
     }
   }
@@ -870,12 +1203,10 @@ export const pastedPill = (
   const renamed = new Map(
     reachedUses(rootId, data).map((id) => [id, createFunctionId()]),
   );
-  const rename = (draftValue: FunctionParameterDraft | undefined) => {
-    if (
-      draftValue === undefined ||
-      typeof draftValue === 'string' ||
-      !('value' in draftValue)
-    ) {
+  const rename = (
+    draftValue: FunctionParameterDraft,
+  ): FunctionParameterDraft => {
+    if (typeof draftValue === 'string' || !('value' in draftValue)) {
       return draftValue;
     }
     const nested = functionIdOf(draftValue.value);
@@ -891,7 +1222,11 @@ export const pastedPill = (
       parameters: Object.fromEntries(
         Object.entries(use.parameters).map(([key, given]) => [
           key,
-          rename(given),
+          given === undefined
+            ? undefined
+            : isDraftList(given)
+              ? given.map(rename)
+              : rename(given),
         ]),
       ),
     };
@@ -935,7 +1270,13 @@ const partsOfUse = (
 ): InlineValuePart[] => {
   const use = data.uses[useId];
   if (use === undefined) return [];
-  const { parameters } = definitionOf(use.function);
+  // One place for each value, those of a list one by one, as
+  // `functionUseWords` gives their words.
+  const places = definitionOf(use.function).parameters.flatMap((parameter) =>
+    parameterValuesOf(use, parameter).map((_, index) =>
+      slotKeyAt(useId, parameter, index),
+    ),
+  );
   // The words that join the parameters are chosen by what each slot shows,
   // as in the pill that cannot be edited (`functionUseText`).
   const parts: InlineValuePart[] = functionPieces(
@@ -944,10 +1285,8 @@ const partsOfUse = (
     functionUseWords(drawing.intl, use, drawing.names),
   ).map((piece) => {
     if (typeof piece === 'string') return piece;
-    const parameter = parameters[piece];
-    return parameter === undefined
-      ? ''
-      : { slot: slotKeyOf(useId, parameter.key) };
+    const slot = places[piece];
+    return slot === undefined ? '' : { slot };
   });
   if (use.about === undefined) return parts;
   // On one of two nodes, the words say which, round the whole function.
@@ -964,16 +1303,16 @@ export const pillParts = (
   drawing: PillDrawing,
 ): readonly InlineValuePart[] => partsOfUse(rootId, data, drawing);
 
-/** Plain English: the slot's parameter, its function, and those it is in. */
-const slotLabelOf = (
+/**
+ * Plain English: a parameter and its function ("Divide by, Divide"), with the
+ * number of the value where the parameter is a list ("Value 2, Add").
+ */
+const slotNameOf = (
   parameter: FunctionParameterDefinition,
+  index: number,
   use: FunctionUseDraft,
-  within: readonly string[],
 ): string =>
-  [
-    `${parameter.label}, ${definitionOf(use.function).name}`,
-    ...within.map((outer) => `in ${outer}`),
-  ].join(', ');
+  `${parameter.label}${parameter.repeated === undefined ? '' : ` ${index + 1}`}, ${definitionOf(use.function).name}`;
 
 /** Every slot of the pill `rootId`, nested ones too, in order. */
 export const pillSlots = (
@@ -992,12 +1331,21 @@ export const pillSlots = (
     seen.add(useId);
     const use = data.uses[useId];
     if (use === undefined) return;
-    const definition = definitionOf(use.function);
-    for (const parameter of definition.parameters) {
-      const value = use.parameters[parameter.key];
+    const { parameters } = definitionOf(use.function);
+    const given = parameters.flatMap((parameter) =>
+      parameterValuesOf(use, parameter).map((value, index) => ({
+        parameter,
+        value,
+        index,
+      })),
+    );
+    for (const { parameter, value, index } of given) {
       const shape = slotShapeOf(parameter, value, data);
-      const key = slotKeyOf(useId, parameter.key);
-      const label = slotLabelOf(parameter, use, within);
+      const key = slotKeyAt(useId, parameter, index);
+      const ownName = slotNameOf(parameter, index, use);
+      const label = [ownName, ...within.map((outer) => `in ${outer}`)].join(
+        ', ',
+      );
       const problem = parameterProblemOf(parameter, value);
       const placeholderMessage = functionParameterMessages(
         use.function,
@@ -1014,7 +1362,7 @@ export const pillSlots = (
       const common = {
         key,
         menu,
-        menuLabel: `Choose a value for ${parameter.label}, ${definition.name}`,
+        menuLabel: `Choose a value for ${ownName}`,
         ...(drawing.note !== undefined && { note: drawing.note }),
       };
       const problemText =
@@ -1029,7 +1377,10 @@ export const pillSlots = (
               kind: 'text',
               value: shape.text,
               placeholder,
-              ...(shape.literal === 'number' && { inputMode: 'numeric' }),
+              ...(shape.literal === 'number' && {
+                inputMode:
+                  parameter.limits?.whole === true ? 'numeric' : 'decimal',
+              }),
               ...(shape.literal === 'pattern' && { prefix: '/', suffix: '/' }),
               ...(parameter.limits?.maxLength !== undefined && {
                 maxLength: parameter.limits.maxLength,
@@ -1049,11 +1400,7 @@ export const pillSlots = (
             },
           });
           if (nested !== undefined) {
-            visit(
-              shape.id,
-              [`${parameter.label}, ${definition.name}`, ...within],
-              seen,
-            );
+            visit(shape.id, [ownName, ...within], seen);
           }
           break;
         }

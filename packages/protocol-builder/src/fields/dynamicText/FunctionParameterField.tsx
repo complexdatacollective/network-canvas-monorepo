@@ -1,10 +1,11 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Plus } from 'lucide-react';
 import { type ReactNode, useContext, useId, useRef, useState } from 'react';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
+import DatePickerField from '@codaco/fresco-ui/form/fields/DatePicker';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
@@ -12,7 +13,6 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   findAttributeCandidates,
-  FUNCTION_DEFINITIONS,
   type FunctionKind,
   type FunctionParameterDefinition,
 } from '@codaco/protocol-validation';
@@ -40,16 +40,19 @@ import {
 import {
   chosenInSlot,
   clearedSlot,
-  type FunctionParameterDraft,
   type FunctionPillData,
   type FunctionUseDraft,
-  subjectRoleOf,
   parameterProblemOf,
   parameterProblemText,
+  parameterValueOf,
+  parameterValuesOf,
   type SlotChoice,
   slotKeyOf,
   slotShapeOf,
+  subjectRoleOf,
   typedIntoSlot,
+  withAddedValue,
+  withoutValueAt,
 } from './functionPill.ts';
 import { PillPopoverHeading } from './PillPopoverContent.tsx';
 
@@ -110,6 +113,24 @@ const messages = defineMessages({
     defaultMessage: 'Remove',
     description:
       'Button beside the value chosen for a parameter of a function, which takes the value out of the parameter.',
+  },
+  listedValue: {
+    id: 'protocolBuilder.functions.listedValue',
+    defaultMessage: '{label} {number}',
+    description:
+      'Label of one of the values of a function that takes several, such as each number that the function Add adds: “Value 1”, “Value 2” and so on. label is the name of the parameter, such as “Value”; number is the place of the value among the others.',
+  },
+  addValue: {
+    id: 'protocolBuilder.functions.addValue',
+    defaultMessage: 'Add a value',
+    description:
+      'Button under the values of a function that takes several, such as the numbers that the function Add adds. It adds a field for one more value.',
+  },
+  deleteValue: {
+    id: 'protocolBuilder.functions.deleteValue',
+    defaultMessage: 'Delete value {number}',
+    description:
+      'Button beside one of the values of a function that takes several, such as the numbers that the function Add adds. It deletes the field and its value. number is the place of the value among the others, as in its label “Value 3”.',
   },
   nodeTypePlaceholder: {
     id: 'protocolBuilder.functions.nodeTypePlaceholder',
@@ -302,7 +323,7 @@ const exampleOf = (
     return { example, result: initialsOf(example, locale) };
   }
   const example = say(messages.exampleName);
-  const count = use.parameters.count;
+  const count = parameterValueOf(use, 'count');
   const letters =
     count !== undefined && typeof count !== 'string' && 'number' in count
       ? count.number
@@ -327,14 +348,78 @@ function UseParameters(props: UseParametersProps) {
   if (use === undefined) return null;
   return (
     <>
-      {FUNCTION_DEFINITIONS[use.function].parameters.map((parameter) => (
+      {functionParameters(use.function).map((parameter) => {
+        const ParameterField =
+          parameter.repeated === undefined
+            ? FunctionParameterField
+            : RepeatedParameterFields;
+        return (
+          <ParameterField
+            key={parameter.key}
+            {...props}
+            use={use}
+            parameter={parameter}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+type ParameterProps = UseParametersProps &
+  Readonly<{
+    use: FunctionUseDraft;
+    parameter: FunctionParameterDefinition;
+  }>;
+
+/**
+ * The fields of a parameter that is a list of values (`repeated`): one for
+ * each value, numbered, and a button that adds one more. A value that the
+ * function can do without has a button that deletes it.
+ */
+function RepeatedParameterFields(props: ParameterProps) {
+  const intl = useAppIntl();
+  const { rootId, ofUse, use, parameter, data, onChange, onFieldBlur } = props;
+  const addButton = useRef<HTMLButtonElement>(null);
+  const places = parameterValuesOf(use, parameter).map((_, index) => index);
+  const removable = places.length > (parameter.repeated?.min ?? 0);
+  return (
+    <>
+      {places.map((index) => (
         <FunctionParameterField
-          key={parameter.key}
+          key={index}
           {...props}
-          use={use}
-          parameter={parameter}
+          index={index}
+          {...(removable && {
+            onDelete: () => {
+              onChange(
+                withoutValueAt(
+                  rootId,
+                  data,
+                  slotKeyOf(ofUse, parameter.key, index),
+                ),
+              );
+              onFieldBlur?.();
+              // The button that was pressed may be gone.
+              addButton.current?.focus();
+            },
+          })}
         />
       ))}
+      {!props.readOnly && (
+        <Button
+          ref={addButton}
+          type="button"
+          className="not-last:mb-8"
+          icon={<Plus aria-hidden />}
+          onClick={() => {
+            onChange(withAddedValue(data, ofUse, parameter.key));
+            onFieldBlur?.();
+          }}
+        >
+          {intl.formatMessage(messages.addValue)}
+        </Button>
+      )}
     </>
   );
 }
@@ -342,11 +427,12 @@ function UseParameters(props: UseParametersProps) {
 /**
  * One parameter's field, by the kinds that it accepts: a box for text, a
  * regular expression or a number (with a choice between text and a regular
- * expression where it takes both); a node type; and, where it can read a
+ * expression where it takes both), or a date; a node type; and, where it can read a
  * value, a button that opens the menu of values of its type
  * (`FunctionParameterMenu`). A chosen value is drawn as its pill with
  * Remove, which goes back to typing. A function chosen as the value has its
- * own fields beneath it.
+ * own fields beneath it. For a parameter that is a list, it is the field of
+ * the value at `index`, with its number in its label.
  */
 function FunctionParameterField({
   rootId,
@@ -359,10 +445,14 @@ function FunctionParameterField({
   source,
   refuses,
   readOnly,
-}: UseParametersProps &
+  index,
+  onDelete,
+}: ParameterProps &
   Readonly<{
-    use: FunctionUseDraft;
-    parameter: FunctionParameterDefinition;
+    /** The place of the value, for a parameter that is a list. */
+    index?: number;
+    /** Deletes the value and its place in the list, where it can be. */
+    onDelete?: () => void;
   }>) {
   const intl = useAppIntl();
   const id = useId();
@@ -371,15 +461,21 @@ function FunctionParameterField({
   const hasHost = useHasProtocolBuilderHost();
   const stageForm = useContext(StageEditorFormContext);
   const kind: FunctionKind = use.function;
-  const value: FunctionParameterDraft | undefined =
-    use.parameters[parameter.key];
+  const slotKey = slotKeyOf(ofUse, parameter.key, index);
+  const value = parameterValuesOf(use, parameter)[index ?? 0];
   const shape = slotShapeOf(parameter, value, data);
-  const slotKey = slotKeyOf(ofUse, parameter.key);
   const parameterMessages = functionParameterMessages(kind, parameter.key);
-  const label =
+  const parameterLabel =
     parameterMessages === undefined
       ? parameter.label
       : intl.formatMessage(parameterMessages.label);
+  const label =
+    index === undefined
+      ? parameterLabel
+      : intl.formatMessage(messages.listedValue, {
+          label: parameterLabel,
+          number: index + 1,
+        });
   const problem = parameterProblemOf(parameter, value);
   const errors =
     problem === undefined ? [] : [parameterProblemText(intl, problem)];
@@ -413,8 +509,6 @@ function FunctionParameterField({
     <Button
       ref={menuButton}
       type="button"
-      // Spaced from what follows as a field is (`fieldSpacingVariants`).
-      className="not-last:mb-8"
       aria-haspopup="listbox"
       aria-expanded={menuAnchor !== null}
       onClick={(event) => setMenuAnchor(event.currentTarget)}
@@ -424,6 +518,11 @@ function FunctionParameterField({
           ? messages.anyValue
           : messages.chooseValue,
       )}
+    </Button>
+  );
+  const deleteButton = onDelete !== undefined && !readOnly && (
+    <Button type="button" onClick={onDelete}>
+      {intl.formatMessage(messages.deleteValue, { number: (index ?? 0) + 1 })}
     </Button>
   );
 
@@ -476,6 +575,15 @@ function FunctionParameterField({
     const both =
       parameter.literals.includes('text') &&
       parameter.literals.includes('pattern');
+    const typedField = {
+      name: `${id}-value`,
+      label,
+      readOnly,
+      errors,
+      showErrors: problem !== undefined,
+      onChange: (next: string | undefined) =>
+        onChange(typedIntoSlot(rootId, data, slotKey, next ?? '')),
+    };
     return (
       <div onBlur={onFieldBlur} className="not-last:mb-8">
         {both && (
@@ -503,20 +611,33 @@ function FunctionParameterField({
             }}
           />
         )}
-        <UnconnectedField
-          name={`${id}-value`}
-          label={label}
-          component={InputField}
-          value={shape.text}
-          readOnly={readOnly}
-          inputMode={shape.literal === 'number' ? 'numeric' : 'text'}
-          errors={errors}
-          showErrors={problem !== undefined}
-          onChange={(next: string | undefined) =>
-            onChange(typedIntoSlot(rootId, data, slotKey, next ?? ''))
-          }
-        />
-        {valueButton}
+        {shape.literal === 'date' ? (
+          <UnconnectedField
+            {...typedField}
+            component={DatePickerField}
+            value={shape.text}
+          />
+        ) : (
+          <UnconnectedField
+            {...typedField}
+            component={InputField}
+            value={shape.text}
+            inputMode={
+              shape.literal !== 'number'
+                ? 'text'
+                : parameter.limits?.whole === true
+                  ? 'numeric'
+                  : 'decimal'
+            }
+          />
+        )}
+        {(valueButton !== false || deleteButton !== false) && (
+          // Spaced from what follows as a field is (`fieldSpacingVariants`).
+          <div className="flex flex-wrap items-start gap-2 not-last:mb-8">
+            {valueButton}
+            {deleteButton}
+          </div>
+        )}
         {menu}
         {kind === 'findAttribute' && (
           <FindAttributePreview use={use} source={source} />
@@ -570,6 +691,7 @@ function FunctionParameterField({
         ) : (
           valueButton
         )}
+        {deleteButton}
       </div>
       {problem !== undefined && (
         <Paragraph
@@ -617,7 +739,7 @@ function FindAttributePreview({
   const type = source.entities.find((each) => each.role === use.about)?.type;
   const definition =
     type === undefined ? undefined : source.codebook?.node?.[type];
-  const search = use.parameters.search;
+  const search = parameterValueOf(use, 'search');
   if (
     definition === undefined ||
     type === undefined ||

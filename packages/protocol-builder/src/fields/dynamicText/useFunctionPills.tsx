@@ -11,7 +11,10 @@ import { isRecord } from '@codaco/shared-consts';
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 import type { RichTextContent } from '../../markdown/markdownAdapter.ts';
 import { type VariablePillProps, variablePillSpec } from '../VariablePill.tsx';
-import type { DynamicTextEnvironment } from './editorEnvironment.ts';
+import {
+  type DynamicTextEnvironment,
+  parameterSourceOf,
+} from './editorEnvironment.ts';
 import { functionsOf } from './functionCatalog.ts';
 import { languagesNoteMessage } from './FunctionParameterField.tsx';
 import {
@@ -137,13 +140,7 @@ export function useFunctionPills({
     focusedPillIn,
     controlsFor,
   } = useFunctionSlots({
-    source: {
-      naming: environment.naming,
-      choices: environment.choices,
-      entities: environment.entities,
-      codebook: environment.codebook,
-      readsDynamicAttributes: true,
-    },
+    source: parameterSourceOf(environment),
     stored,
     refusesFor: (rootId) =>
       readsPill(rootId, stored, environment.owner, environment.codebook),

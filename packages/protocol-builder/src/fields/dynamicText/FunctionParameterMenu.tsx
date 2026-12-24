@@ -14,14 +14,20 @@ import VariablePickerList, {
 } from '../VariablePickerList.tsx';
 import type { FunctionParameterSource } from './editorEnvironment.ts';
 import { entityGroups, parseFunctionRow } from './entityGroups.ts';
-import type { FunctionParameterDraft, SlotChoice } from './functionPill.ts';
+import {
+  type FunctionParameterDraft,
+  type LiteralKind,
+  literalOf,
+  type SlotChoice,
+  typedLiterals,
+} from './functionPill.ts';
 
 const messages = defineMessages({
   kindGroup: {
     id: 'protocolBuilder.functions.parameterKind',
     defaultMessage: 'Value that you type',
     description:
-      'Heading of the first group in the list of values for a parameter of a function. Its entries let the researcher type the value of the parameter: as text, as a regular expression or as a number.',
+      'Heading of the first group in the list of values for a parameter of a function. Its entries let the researcher type the value of the parameter: as text, as a regular expression, as a number or as a date.',
   },
   nodeTypes: {
     id: 'protocolBuilder.functions.nodeTypes',
@@ -61,9 +67,22 @@ export const literalMessages = defineMessages({
     id: 'protocolBuilder.functions.literalNumber',
     defaultMessage: 'Number',
     description:
-      'Entry in the list of values for a parameter of a function, such as how many letters the function First letters keeps: the parameter is a whole number that the researcher types.',
+      'Entry in the list of values for a parameter of a function, such as how many letters the function First letters keeps, or a number that the function Add adds: the parameter is a number that the researcher types.',
   },
-});
+  date: {
+    id: 'protocolBuilder.functions.literalDate',
+    defaultMessage: 'Date',
+    description:
+      'Entry in the list of values for the parameter of the function Years since: the parameter is a date that the researcher types.',
+  },
+}) satisfies Record<LiteralKind, unknown>;
+
+const LITERAL_KINDS: readonly LiteralKind[] = [
+  'text',
+  'pattern',
+  'number',
+  'date',
+];
 
 /** The accessible name of the menu: English. */
 const MENU_LABEL = 'Choose a value';
@@ -73,17 +92,6 @@ const SEARCH_LABEL = 'Find a value';
 // The rows that are not values: a literal kind, or a node type.
 const LITERAL_ROW = 'literal:';
 const NODE_TYPE_ROW = 'nodeType:';
-
-/** The literal that a parameter's value is written as now, if any. */
-const currentLiteral = (
-  value: FunctionParameterDraft | undefined,
-): 'text' | 'pattern' | 'number' | undefined => {
-  if (value === undefined || typeof value === 'string') return undefined;
-  if ('text' in value) return 'text';
-  if ('pattern' in value) return 'pattern';
-  if ('number' in value) return 'number';
-  return undefined;
-};
 
 /**
  * The groups of a parameter's menu: how it is typed (where it can be typed
@@ -112,13 +120,10 @@ export const parameterMenuGroups = (
       },
     ];
   }
-  const literals = parameter.literals.flatMap(
-    (literal): ('text' | 'pattern' | 'number')[] =>
-      literal === 'nodeType' ? [] : [literal],
-  );
-  const now = currentLiteral(value);
+  const literals = typedLiterals(parameter);
   const kinds =
-    literals.length > 1 || (literals.length > 0 && now === undefined)
+    literals.length > 1 ||
+    (literals.length > 0 && literalOf(value) === undefined)
       ? [
           {
             id: 'literal',
@@ -151,10 +156,10 @@ export const parameterMenuGroups = (
 /** What a row of a parameter's menu chooses (`parameterMenuGroups`). */
 const choiceOfRow = (row: string): SlotChoice | undefined => {
   if (row.startsWith(LITERAL_ROW)) {
-    const literal = row.slice(LITERAL_ROW.length);
-    return literal === 'text' || literal === 'pattern' || literal === 'number'
-      ? { kind: 'literal', literal }
-      : undefined;
+    const literal = LITERAL_KINDS.find(
+      (kind) => kind === row.slice(LITERAL_ROW.length),
+    );
+    return literal === undefined ? undefined : { kind: 'literal', literal };
   }
   if (row.startsWith(NODE_TYPE_ROW)) {
     return { kind: 'nodeType', type: row.slice(NODE_TYPE_ROW.length) };
@@ -176,8 +181,8 @@ const currentRow = (
 ): string | undefined => {
   if (value === undefined) return undefined;
   if (typeof value === 'string') return `${NODE_TYPE_ROW}${value}`;
-  if ('value' in value) return value.value;
-  const literal = currentLiteral(value);
+  if ('value' in value) return value.value === '' ? undefined : value.value;
+  const literal = literalOf(value);
   return literal === undefined ? undefined : `${LITERAL_ROW}${literal}`;
 };
 

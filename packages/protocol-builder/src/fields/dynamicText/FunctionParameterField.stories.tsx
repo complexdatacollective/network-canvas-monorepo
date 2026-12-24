@@ -188,6 +188,58 @@ export const SeveralLanguages: Story = {
   },
 };
 
+/**
+ * Add takes several values: a field for each, numbered, and a button that adds
+ * one more. Those beyond the two that it needs can be deleted.
+ */
+export const SeveralValues: Story = {
+  args: { kind: 'add' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(
+      await canvas.findByRole('textbox', { name: /^Value 1/ }),
+      '1.5',
+    );
+    await userEvent.type(
+      canvas.getByRole('textbox', { name: /^Value 2/ }),
+      '-2',
+    );
+    await expect(
+      canvas.queryByRole('button', { name: /^Delete value/ }),
+    ).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Add a value' }));
+    await userEvent.type(
+      canvas.getByRole('textbox', { name: /^Value 3/ }),
+      '3',
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Delete value 2' }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByTestId('parameters')).toHaveTextContent(
+        '{"values":[{"number":1.5},{"number":3}]}',
+      ),
+    );
+  },
+};
+
+/** Years since takes a date, typed or read from a value. */
+export const ADate: Story = {
+  args: { kind: 'yearsSince' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText('Enter a date or choose an attribute.'),
+    ).toBeVisible();
+    await userEvent.type(canvas.getByLabelText(/^Date/), '1990-12-31');
+    await waitFor(() =>
+      expect(canvas.getByTestId('parameters')).toHaveTextContent(
+        '{"date":{"date":"1990-12-31"}}',
+      ),
+    );
+  },
+};
+
 /** Node number has no parameters, and says so. */
 export const NoParameters: Story = {
   args: { kind: 'nodeNumber' },

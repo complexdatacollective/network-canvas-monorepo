@@ -1,4 +1,10 @@
-import { render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -72,17 +78,26 @@ const FUNCTIONS: Readonly<Record<string, FunctionUse>> = {
 };
 
 /**
- * The Person type, whose Nickname shows B (which reads A) and whose Title
- * shows only Name.
+ * The Person type, whose Nickname is the result of B (which reads A) and whose
+ * Title is Name.
  */
 const CODEBOOK: Codebook = {
   node: {
     [PERSON]: nodeTypeFixture({
       name: 'Person',
       variables: NODE_VARIABLES,
+      functions: FUNCTIONS,
       dynamicAttributes: {
-        [NICKNAME]: { name: 'Nickname', text: { en: `{${fn(B)}}` } },
-        [TITLE]: { name: 'Title', text: { en: `{${NAME_VALUE}}` } },
+        [NICKNAME]: {
+          name: 'Nickname',
+          type: 'text',
+          value: { value: fn(B) },
+        },
+        [TITLE]: {
+          name: 'Title',
+          type: 'text',
+          value: { value: NAME_VALUE },
+        },
       },
     }),
   },
@@ -95,8 +110,8 @@ const source: FunctionParameterSource = (() => {
     entityTypeOf: () => PERSON,
     variablesFor: () => NODE_VARIABLES,
     dynamicAttributesFor: () => ({
-      [NICKNAME]: { name: 'Nickname' },
-      [TITLE]: { name: 'Title' },
+      [NICKNAME]: { name: 'Nickname', type: 'text' },
+      [TITLE]: { name: 'Title', type: 'text' },
     }),
     functions: FUNCTIONS,
   };
@@ -113,7 +128,6 @@ const LABEL_OWNER: TextOwner = {
   kind: 'codebook',
   entity: 'node',
   type: PERSON,
-  definition: 'label',
 };
 
 describe('the values that read a function’s pill', () => {
@@ -125,11 +139,9 @@ describe('the values that read a function’s pill', () => {
     expect(reads(NAME_VALUE)).toBe(false);
   });
 
-  it('are, for a codebook owner, the definition being edited and each one whose text shows the use', () => {
+  it('are, for a codebook owner, the dynamic attributes whose values read the use', () => {
     const reads = readsPill(A, FUNCTIONS, LABEL_OWNER, CODEBOOK);
-    // The Label is being edited, and contains A's pill.
-    expect(reads(LABEL_VALUE)).toBe(true);
-    // Nickname shows B, which reads A.
+    // Nickname is the result of B, which reads A.
     expect(reads(NICKNAME_VALUE)).toBe(true);
     expect(reads(TITLE_VALUE)).toBe(false);
   });
@@ -269,6 +281,89 @@ describe('the parameters of a function', () => {
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     expect(lastUse(onChange)?.parameters.from).toBeUndefined();
     expect(screen.getByText('Choose an attribute.')).toBeVisible();
+  });
+
+  it('have a field for each value of a list, one more with each “Add a value”, and never fewer than the function needs', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(<Parameters kind="add" onChange={onChange} />);
+    const values = () => screen.getAllByRole('textbox', { name: /^Value \d/ });
+    expect(values()).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Delete value/ })).toBeNull();
+
+    await user.type(values()[0]!, '1.5');
+    await user.type(values()[1]!, '-2');
+    await user.click(screen.getByRole('button', { name: 'Add a value' }));
+    await user.type(values()[2]!, '3');
+    expect(lastUse(onChange)?.parameters.values).toEqual([
+      { number: 1.5 },
+      { number: -2 },
+      { number: 3 },
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Delete value 2' }));
+    expect(lastUse(onChange)?.parameters.values).toEqual([
+      { number: 1.5 },
+      { number: 3 },
+    ]);
+    expect(values()).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Delete value/ })).toBeNull();
+    // The button that was pressed is gone: the keyboard stays in the fields.
+    expect(screen.getByRole('button', { name: 'Add a value' })).toHaveFocus();
+  });
+
+  it('nest a function in one value of a list, with its fields beneath it', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(<Parameters kind="add" onChange={onChange} />);
+    const [, second] = screen.getAllByRole('button', { name: 'Use a value' });
+    await user.click(second!);
+    const menu = await screen.findByRole('listbox', { name: 'Choose a value' });
+    await user.click(
+      within(menu).getByRole('option', { name: /^Years since/ }),
+    );
+
+    const data = onChange.mock.lastCall?.[0] as FunctionPillData;
+    const uses = Object.entries(data.uses);
+    const nested = uses.find(([, use]) => use.function === 'yearsSince');
+    expect(lastUse(onChange)?.parameters.values).toEqual([
+      expect.anything(),
+      { value: fn(nested![0]) },
+    ]);
+    expect(
+      screen.getByText('Enter a date or choose an attribute.'),
+    ).toBeVisible();
+  });
+
+  it('take a date', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(<Parameters kind="yearsSince" onChange={onChange} />);
+    expect(
+      screen.getByText('Enter a date or choose an attribute.'),
+    ).toBeVisible();
+    fireEvent.change(screen.getByLabelText(/^Date/), {
+      target: { value: '1990-12-31' },
+    });
+    expect(lastUse(onChange)?.parameters.date).toEqual({ date: '1990-12-31' });
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Enter a date or choose an attribute.'),
+      ).toBeNull(),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Use a value' }));
+    const menu = await screen.findByRole('listbox', { name: 'Choose a value' });
+    expect(
+      within(menu).getByRole('option', { name: /^Today’s date/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('refuse to divide by 0', async () => {
+    const user = userEvent.setup();
+    render(<Parameters kind="divide" />);
+    await user.type(screen.getByRole('textbox', { name: /^Divide by/ }), '0');
+    expect(screen.getByText('A number cannot be divided by 0.')).toBeVisible();
   });
 
   it('say that they are the same in every language, in a protocol of more than one', () => {

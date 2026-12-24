@@ -33,6 +33,7 @@ import { useEditorEnvironment } from './useEditorEnvironment.ts';
 
 const PERSON = testTypeId('person');
 const FIND = testId('function/find');
+const TODAY = testId('function/today');
 const NODE_VARIABLES = {
   [testVariableId('first-name')]: { name: 'First name', type: 'text' },
   [testVariableId('name')]: { name: 'Name', type: 'text' },
@@ -142,6 +143,7 @@ function PopoverHarness({ valueName }: Readonly<{ valueName: string }>) {
         about: 'node',
         search: { text: 'name' },
       },
+      [TODAY]: { function: 'today' },
     },
   });
   const owner: EditorOwner = {
@@ -291,7 +293,7 @@ export const ReopenedAfterRefusedEdit: Story = {
 
 /** Today's date: what it shows, and no parameters. */
 export const TodaysDate: Story = {
-  args: { valueName: 'now' },
+  args: { valueName: functionValueName(TODAY) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
