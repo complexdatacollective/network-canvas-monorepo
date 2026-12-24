@@ -1,0 +1,44 @@
+import { Prisma, type PrismaClient } from '~/lib/db/generated/client';
+
+// PostgreSQL's own clock, in UTC as Prisma stores every date. A bare now()
+// would be stored as the local time of the server's time zone.
+export const DATABASE_NOW = Prisma.sql`timezone('utc', clock_timestamp())`;
+
+/**
+ * Deletes the files that are due, and the changes of drafts that are older than
+ * 30 days. Returns the number of files. When storage fails it throws, and the
+ * files are tried again by the first sweep after 10 minutes.
+ *
+ * `scripts/setup-database.ts` uses this module, so it must not import anything
+ * that only runs inside Next.js.
+ */
+export async function sweepFiles(
+  client: Pick<PrismaClient, '$executeRaw' | '$queryRaw'>,
+  deleteFiles: (keys: string[]) => Promise<void>,
+): Promise<number> {
+  await client.$executeRaw`
+    DELETE FROM "ProtocolDraftEvent"
+    WHERE "createdAt" < ${DATABASE_NOW} - interval '30 days'`;
+
+  const claimed = await client.$queryRaw<{ key: string }[]>`
+    UPDATE "UnreferencedFile" SET "claimedAt" = ${DATABASE_NOW}
+    WHERE key IN (
+      SELECT f.key FROM "UnreferencedFile" f
+      WHERE f."deleteAfter" <= ${DATABASE_NOW}
+        AND (f."claimedAt" IS NULL
+             OR f."claimedAt" < ${DATABASE_NOW} - interval '10 minutes')
+        AND NOT EXISTS (SELECT 1 FROM "Asset" a WHERE a.key = f.key)
+        AND NOT EXISTS (
+          SELECT 1 FROM "Protocol" p WHERE p."originalFileKey" = f.key
+        )
+      FOR UPDATE OF f SKIP LOCKED
+    )
+    RETURNING key`;
+  if (claimed.length === 0) return 0;
+
+  const keys = claimed.map(({ key }) => key);
+  await deleteFiles(keys);
+  await client.$executeRaw`
+    DELETE FROM "UnreferencedFile" WHERE key = ANY(${keys}::text[])`;
+  return keys.length;
+}

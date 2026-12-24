@@ -1,12 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 
-import {
-  DeleteObjectsCommand,
-  GetObjectCommand,
-  PutObjectCommand,
-  type S3Client,
-} from '@aws-sdk/client-s3';
+import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Effect, Layer } from 'effect';
 
@@ -16,6 +11,7 @@ import {
   getS3PublicClient,
   getS3ServerClient,
 } from '~/lib/storage/layers/S3Client';
+import { deleteFromS3 } from '~/lib/storage/s3';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
 function generateS3Key(fileName: string): string {
@@ -25,26 +21,6 @@ function generateS3Key(fileName: string): string {
     .toLowerCase()
     .replace(/[^.a-z0-9]/g, '');
   return `${randomUUID()}${ext}`;
-}
-
-// The most that one DeleteObjects request accepts.
-const MAX_KEYS_PER_DELETE = 1000;
-
-async function deleteBatch(client: S3Client, bucket: string, keys: string[]) {
-  const { Errors = [] } = await client.send(
-    new DeleteObjectsCommand({
-      Bucket: bucket,
-      Delete: { Objects: keys.map((key) => ({ Key: key })) },
-    }),
-  );
-  // S3 answers 200 even when it deleted nothing. Some stores also report a file
-  // that is not there, such as one whose upload URL was never used.
-  const failures = Errors.filter(({ Code }) => Code !== 'NoSuchKey');
-  if (failures.length > 0) {
-    throw new Error(
-      `${failures.length} files were not deleted: ${failures[0]?.Code}`,
-    );
-  }
 }
 
 export const S3AssetStorage = Layer.succeed(AssetStorage, {
@@ -124,15 +100,7 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
       });
 
       yield* Effect.tryPromise({
-        try: async () => {
-          for (let i = 0; i < keys.length; i += MAX_KEYS_PER_DELETE) {
-            await deleteBatch(
-              client,
-              bucket,
-              keys.slice(i, i + MAX_KEYS_PER_DELETE),
-            );
-          }
-        },
+        try: () => deleteFromS3(client, bucket, keys),
         catch: (error) =>
           new AssetStorageError({
             cause: error,

@@ -1,5 +1,6 @@
 import { Effect, Layer } from 'effect';
 
+import { deleteFromUploadThing } from '~/lib/storage/deleteStoredFiles';
 import { AssetStorageError } from '~/lib/storage/errors';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { getUTApi } from '~/lib/uploadthing/server-helpers';
@@ -49,23 +50,14 @@ export const UploadThingAssetStorage = Layer.succeed(AssetStorage, {
           }),
       });
 
-      const response = yield* Effect.tryPromise({
-        try: () => utapi.deleteFiles(keys),
+      yield* Effect.tryPromise({
+        try: () => deleteFromUploadThing(utapi, keys),
         catch: (error) =>
           new AssetStorageError({
             cause: error,
             userMessage: 'Failed to delete assets from storage.',
           }),
       });
-
-      if (!response.success) {
-        return yield* Effect.fail(
-          new AssetStorageError({
-            cause: new Error('Delete returned unsuccessful'),
-            userMessage: 'Failed to delete assets from storage.',
-          }),
-        );
-      }
 
       return undefined;
     }),

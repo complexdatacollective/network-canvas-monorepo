@@ -2,9 +2,9 @@ import { Effect } from 'effect';
 import { after } from 'next/server';
 
 import { prisma, type TransactionClient } from '~/lib/db';
-import { Prisma } from '~/lib/db/generated/client';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { DATABASE_NOW, sweepFiles } from '~/lib/storage/sweepFiles';
 
 /**
  * An `UnreferencedFile` row is a file in storage that no asset and no protocol
@@ -15,10 +15,6 @@ import { AssetStorage } from '~/lib/storage/services/AssetStorage';
  * One of the two therefore always sees the other.
  */
 
-// PostgreSQL's own clock, in UTC as Prisma stores every date. A bare now()
-// would be stored as the local time of the server's time zone.
-const NOW = Prisma.sql`timezone('utc', clock_timestamp())`;
-
 const uniqueKeys = (keys: string[]) => [
   ...new Set(keys.filter((key) => key.length > 0)),
 ];
@@ -27,7 +23,7 @@ const uniqueKeys = (keys: string[]) => [
 export async function recordUpload(keys: string[]): Promise<void> {
   await prisma.$executeRaw`
     INSERT INTO "UnreferencedFile" (key, "deleteAfter")
-    SELECT key, ${NOW} + interval '24 hours'
+    SELECT key, ${DATABASE_NOW} + interval '24 hours'
     FROM unnest(${uniqueKeys(keys)}::text[]) AS key
     ON CONFLICT (key) DO NOTHING`;
 }
@@ -66,7 +62,7 @@ export async function releaseFiles(
 ): Promise<void> {
   await tx.$executeRaw`
     INSERT INTO "UnreferencedFile" (key, "deleteAfter")
-    SELECT released.key, ${NOW}
+    SELECT released.key, ${DATABASE_NOW}
     FROM unnest(${uniqueKeys(keys)}::text[]) AS released(key)
     WHERE NOT EXISTS (SELECT 1 FROM "Asset" a WHERE a.key = released.key)
       AND NOT EXISTS (
@@ -76,41 +72,15 @@ export async function releaseFiles(
     ON CONFLICT (key) DO UPDATE SET "deleteAfter" = EXCLUDED."deleteAfter"`;
 }
 
-/**
- * Deletes the files that are due, and the changes of drafts that are older than
- * 30 days. Returns the number of files. When storage fails it throws, and the
- * files are tried again by the first sweep after 10 minutes.
- */
-export async function sweepUnreferencedFiles(): Promise<number> {
-  await prisma.$executeRaw`
-    DELETE FROM "ProtocolDraftEvent"
-    WHERE "createdAt" < ${NOW} - interval '30 days'`;
-
-  const claimed = await prisma.$queryRaw<{ key: string }[]>`
-    UPDATE "UnreferencedFile" SET "claimedAt" = ${NOW}
-    WHERE key IN (
-      SELECT f.key FROM "UnreferencedFile" f
-      WHERE f."deleteAfter" <= ${NOW}
-        AND (f."claimedAt" IS NULL
-             OR f."claimedAt" < ${NOW} - interval '10 minutes')
-        AND NOT EXISTS (SELECT 1 FROM "Asset" a WHERE a.key = f.key)
-        AND NOT EXISTS (
-          SELECT 1 FROM "Protocol" p WHERE p."originalFileKey" = f.key
-        )
-      FOR UPDATE OF f SKIP LOCKED
-    )
-    RETURNING key`;
-  if (claimed.length === 0) return 0;
-
-  const keys = claimed.map(({ key }) => key);
-  const storageLayer = await getStorageLayer();
-  await Effect.gen(function* () {
-    const assetStorage = yield* AssetStorage;
-    yield* assetStorage.deleteAssets(keys);
-  }).pipe(Effect.provide(storageLayer), Effect.runPromise);
-
-  await prisma.unreferencedFile.deleteMany({ where: { key: { in: keys } } });
-  return keys.length;
+/** `sweepFiles`, with the storage that Fresco is set up to use. */
+export function sweepUnreferencedFiles(): Promise<number> {
+  return sweepFiles(prisma, async (keys) => {
+    const storageLayer = await getStorageLayer();
+    await Effect.gen(function* () {
+      const assetStorage = yield* AssetStorage;
+      yield* assetStorage.deleteAssets(keys);
+    }).pipe(Effect.provide(storageLayer), Effect.runPromise);
+  });
 }
 
 /** Sweeps once the response has been sent, so that nobody waits for storage. */
