@@ -17,7 +17,10 @@ import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { hostBarsStyle } from '@codaco/protocol-builder/fields/hostBars';
-import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
+import {
+  useEditorAccess,
+  useEditorHost,
+} from '@codaco/protocol-builder/host/EditorHostProvider';
 import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-editor-contract';
@@ -207,6 +210,7 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
   const formId = useId();
   const { push } = useGuardedRouter();
   const { adapter, protocol: stored } = useEditorHost();
+  const editorAccess = useEditorAccess();
   const [protocolId] = useState(() => stored.getSnapshot().protocolId);
   const { register } = useNestedDraftRegistry();
   const { summary, source, client, protocol, readOnly } = useProtocol();
@@ -310,6 +314,11 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
               <ProtocolBuilder
                 adapter={adapter}
                 protocolId={protocolId}
+                readOnlyReason={
+                  editorAccess.state === 'readOnly'
+                    ? editorAccess.reason
+                    : undefined
+                }
                 dialogDraftRegistrar={register}
               >
                 {stageId === undefined ? (

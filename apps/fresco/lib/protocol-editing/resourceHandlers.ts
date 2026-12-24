@@ -11,7 +11,7 @@ import {
   readRosterCsv,
 } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
-import type { Draft } from '~/lib/protocol-draft/draftStore';
+import { type Draft, readDraft } from '~/lib/protocol-draft/draftStore';
 import {
   discardStaged,
   type Edit,
@@ -24,6 +24,34 @@ import {
 import { callingPerson, ownLease } from '~/lib/protocol-editing/draftWrites';
 import { failed } from '~/lib/protocol-editing/resourceFailure';
 import { runOnServer } from '~/lib/protocol-editing/runOnServer';
+import { versionIdIn } from '~/lib/protocol-editing/versionProtocolId';
+import { StoredManifestSchema } from '~/lib/protocol/storedManifest';
+import { readVersionDocument } from '~/lib/protocol/versionDocument';
+
+/** The draft or the published version that some resources belong to. */
+type ResourceOwner = Pick<Draft, 'lineageId' | 'sections' | 'assets'>;
+
+/** What a request about resources is about, or null when it does not exist. */
+export async function readResourceOwner(
+  protocolId: string,
+): Promise<ResourceOwner | null> {
+  const versionId = versionIdIn(protocolId);
+  if (versionId === null) return readDraft(protocolId);
+  const version = await readVersionDocument(versionId);
+  if (version.status !== 'ok') return null;
+  return {
+    lineageId: protocolId,
+    sections: {
+      [ASSETS_SECTION]: {
+        document: StoredManifestSchema.parse(
+          version.document.assetManifest ?? {},
+        ),
+        sequence: '0',
+      },
+    },
+    assets: version.assets,
+  };
+}
 
 /** A resource, with where its file is. An API key has no file. */
 type Described = Readonly<{
@@ -75,7 +103,7 @@ function describe(
 const describeStaged = (resource: StagedResource): Described[] =>
   describe(resource.id, 'staged', resource, resource);
 
-function committedIn(draft: Draft): Described[] {
+function committedIn(draft: ResourceOwner): Described[] {
   const assets = new Map(draft.assets.map((asset) => [asset.assetId, asset]));
   return Object.entries(draft.sections[ASSETS_SECTION]?.document ?? {}).flatMap(
     ([id, entry]) =>
@@ -91,7 +119,7 @@ const editOf = Effect.fnUntraced(function* (lineageId: string, editId: string) {
 
 /** The resources of the draft, and those that this dialog has staged. */
 const resourcesFor = Effect.fnUntraced(function* (
-  draft: Draft,
+  draft: ResourceOwner,
   editId: string | undefined,
 ) {
   const committed = committedIn(draft);
@@ -102,7 +130,7 @@ const resourcesFor = Effect.fnUntraced(function* (
 });
 
 export const listResources = Effect.fnUntraced(function* (
-  draft: Draft,
+  draft: ResourceOwner,
   input: Readonly<{
     editId?: string;
     kinds?: readonly ResourceDescriptor['kind'][];
@@ -259,7 +287,7 @@ function readLayerProperties(content: string): string[] | null {
 type ResourceInput = Readonly<{ editId?: string; resourceId: string }>;
 
 const findResource = Effect.fnUntraced(function* (
-  draft: Draft,
+  draft: ResourceOwner,
   { editId, resourceId }: ResourceInput,
 ) {
   const resources = yield* resourcesFor(draft, editId);
@@ -268,7 +296,7 @@ const findResource = Effect.fnUntraced(function* (
 
 /** Describes a resource. It leaves out the value of an API key on purpose. */
 export const inspectResource = Effect.fnUntraced(function* (
-  draft: Draft,
+  draft: ResourceOwner,
   input: ResourceInput,
 ) {
   const { resourceId } = input;
@@ -310,7 +338,7 @@ export const inspectResource = Effect.fnUntraced(function* (
 });
 
 export const previewResource = Effect.fnUntraced(function* (
-  draft: Draft,
+  draft: ResourceOwner,
   input: ResourceInput,
 ) {
   const { resourceId } = input;

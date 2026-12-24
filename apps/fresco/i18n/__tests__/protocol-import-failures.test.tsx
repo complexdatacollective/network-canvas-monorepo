@@ -29,8 +29,8 @@ const { inspectImport, importProtocol, uploadAssets, cleanupUploadedFiles } =
   }));
 vi.mock('~/actions/importProtocol', () => ({ inspectImport, importProtocol }));
 vi.mock('~/actions/protocols', () => ({ cleanupUploadedFiles }));
-vi.mock('~/hooks/useUploadAssets', () => ({
-  useUploadAssets: () => ({ uploadAssets }),
+vi.mock('~/lib/uploadAssets', () => ({
+  uploadAssets,
 }));
 vi.mock('~/lib/posthog-client', () => ({
   captureClientEvent: vi.fn(),

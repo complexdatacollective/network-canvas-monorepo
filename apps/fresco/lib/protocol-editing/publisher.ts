@@ -1,0 +1,191 @@
+import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import type {
+  CurrentProtocol,
+  ProtocolValidationIssue,
+} from '@codaco/protocol-validation';
+import { publishProtocol, reviewPublication } from '~/actions/protocolVersions';
+import type { ShapeChange } from '~/lib/protocol/shapeChanges';
+
+import type { ProtocolEditingClient } from './client';
+import { noAnswer } from './noAnswer';
+import type { FrescoPlace, Issue, PublishReview } from './viewModels';
+
+const messages = defineMessages({
+  unchanged: {
+    id: 'fresco.publisher.unchanged',
+    defaultMessage: 'The draft has no changes to publish.',
+    description:
+      'Reason why the draft of a protocol was not published: it is the same as the version that it started from.',
+  },
+  missingFile: {
+    id: 'fresco.publisher.missingFile',
+    defaultMessage:
+      'The file of the resource “{name}” is missing. Replace it with a new file.',
+    description:
+      'Problem that prevents the publication of a protocol. name is the name of an image, a video, a sound, a map layer or a data file in the protocol.',
+  },
+  typeRemoved: {
+    id: 'fresco.publisher.typeRemoved',
+    defaultMessage:
+      '{entity, select, node {New interviews will not include the node type “{type}”.} other {New interviews will not include the edge type “{type}”.}}',
+    description:
+      'Shown before a protocol is published. A node type or an edge type of the version that is used now is not in the draft. type is its name.',
+  },
+  attributeRemoved: {
+    id: 'fresco.publisher.attributeRemoved',
+    defaultMessage:
+      '{entity, select, node {New interviews will not collect the attribute “{attribute}” of the node type “{type}”.} edge {New interviews will not collect the attribute “{attribute}” of the edge type “{type}”.} other {New interviews will not collect the attribute “{attribute}” of ego.}}',
+    description:
+      'Shown before a protocol is published. An attribute of the version that is used now is not in the draft. attribute is its name, and type is the name of the node type or edge type that it belongs to. Ego is the participant.',
+  },
+  attributeTypeChanged: {
+    id: 'fresco.publisher.attributeTypeChanged',
+    defaultMessage:
+      '{entity, select, node {The attribute “{attribute}” of the node type “{type}” will have a different attribute type in new interviews.} edge {The attribute “{attribute}” of the edge type “{type}” will have a different attribute type in new interviews.} other {The attribute “{attribute}” of ego will have a different attribute type in new interviews.}}',
+    description:
+      'Shown before a protocol is published. An attribute has another type, for example number in place of text, in the draft than in the version that is used now. attribute is its name, and type is the name of the node type or edge type that it belongs to. Ego is the participant.',
+  },
+  optionRemoved: {
+    id: 'fresco.publisher.optionRemoved',
+    defaultMessage:
+      '{entity, select, node {The attribute “{attribute}” of the node type “{type}” will not have the option “{value}” in new interviews.} edge {The attribute “{attribute}” of the edge type “{type}” will not have the option “{value}” in new interviews.} other {The attribute “{attribute}” of ego will not have the option “{value}” in new interviews.}}',
+    description:
+      'Shown before a protocol is published. An option of an attribute in the version that is used now is not in the draft. value is the stored value of the option, attribute is the name of the attribute, and type is the name of the node type or edge type that it belongs to. Ego is the participant.',
+  },
+});
+
+const describeDataChange = (change: ShapeChange, intl: IntlShape) =>
+  intl.formatMessage(messages[change.kind], {
+    entity: change.entity,
+    type: change.entity === 'ego' ? '' : change.typeName,
+    attribute: change.kind === 'typeRemoved' ? '' : change.attributeName,
+    value: change.kind === 'optionRemoved' ? String(change.value) : '',
+  });
+
+/** The page where the person can correct what is wrong at `path`. */
+const placeOfIssue = (
+  [area, index]: ProtocolValidationIssue['path'],
+  { stages }: CurrentProtocol,
+): FrescoPlace => {
+  switch (area) {
+    case 'stages': {
+      const stage = stages[Number(index)];
+      return stage === undefined
+        ? { page: 'stages' }
+        : { page: 'stage', stageId: stage.id };
+    }
+    case 'codebook':
+      return { page: 'codebook' };
+    case 'assetManifest':
+      return { page: 'resources' };
+    case 'localization':
+      return { page: 'languages' };
+    case undefined:
+    default:
+      return { page: 'details' };
+  }
+};
+
+type PublisherOptions = Readonly<{
+  lineageId: string;
+  tabId: () => Promise<string>;
+  fence: () => bigint | null;
+  protocol: () => CurrentProtocol;
+  intl: () => IntlShape;
+  reportError: (error: unknown, context: string) => void;
+}>;
+
+export function createPublisher({
+  lineageId,
+  tabId,
+  fence,
+  protocol,
+  intl,
+  reportError,
+}: PublisherOptions): ProtocolEditingClient['publish'] {
+  const failed = (error: unknown, context: string) => {
+    reportError(error, context);
+    return { data: null, error: noAnswer(intl()) } as const;
+  };
+
+  return {
+    review: async () => {
+      try {
+        const review = await reviewPublication(lineageId);
+        if (review === null) throw new Error('The protocol has no draft');
+        const { live, based } = review;
+        const invalid = review.issues.map(({ code, path, message }): Issue => ({
+          id: `${code}:${path.join('.')}`,
+          severity: 'blocks-publishing',
+          message,
+          place: placeOfIssue(path, protocol()),
+          dismissible: false,
+        }));
+        const missing = review.missingFiles.map(({ assetId, name }): Issue => ({
+          id: `missingFile:${assetId}`,
+          severity: 'blocks-publishing',
+          message: intl().formatMessage(messages.missingFile, { name }),
+          place: { page: 'resources', resourceId: assetId },
+          dismissible: false,
+        }));
+        const data: PublishReview = {
+          sequence: Number(review.sequence),
+          nextVersion: review.nextVersion,
+          issues: [...invalid, ...missing],
+          changes: [],
+          dataChanges: review.dataChanges.map((change) =>
+            describeDataChange(change, intl()),
+          ),
+          basedOnOlderThanLive:
+            review.basedOnOlderThanLive && based !== null && live !== null
+              ? { based: based.versionNumber, live: live.versionNumber }
+              : null,
+          staying: review.staying,
+        };
+        return { data, error: null };
+      } catch (error) {
+        return failed(error, 'reviewPublication');
+      }
+    },
+    confirm: async ({ reviewedSequence, note, requestId }) => {
+      const lease = fence();
+      if (lease === null) return { data: null, error: 'not-editor' };
+      try {
+        const outcome = await publishProtocol({
+          lineageId,
+          tabId: await tabId(),
+          fence: lease,
+          requestId,
+          reviewedSequence: BigInt(reviewedSequence),
+          note,
+        });
+        switch (outcome.status) {
+          case 'published':
+          case 'repeated':
+            return {
+              data: { versionNumber: outcome.versionNumber },
+              error: null,
+            };
+          case 'leaseLost':
+            return { data: null, error: 'not-editor' };
+          // A review of the same draft shows both, so the draft is another one.
+          case 'invalid':
+          case 'missingFiles':
+          case 'changed':
+            return { data: null, error: 'draft-changed' };
+          case 'unchanged':
+            return {
+              data: null,
+              error: intl().formatMessage(messages.unchanged),
+            };
+          case 'noDraft':
+          case 'requestIdTaken':
+          default:
+            return failed(new Error(outcome.status), 'publishProtocol');
+        }
+      } catch (error) {
+        return failed(error, 'publishProtocol');
+      }
+    },
+  };
+}

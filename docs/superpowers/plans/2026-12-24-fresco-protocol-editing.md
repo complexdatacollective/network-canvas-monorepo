@@ -194,8 +194,19 @@ None of these checks has been completed. For the first two, the rules for the la
      ```
 
 3. **The size of a protocol (Review Focus 5, from 5.2, done when the pages are connected to the remote adapter in 3.2).** Import a protocol with 200 stages and 500 attributes into a production build of Fresco (`next build`, then `next start`) with its database. Open the map, move the view, zoom, move a stage, undo, duplicate and delete, and record the longest task in the browser for each action. None may be longer than 200 ms.
-   - Until `connectProtocolClient` returns a client, the page cannot open in the running app. Only the interface has been measured, in a production build of Storybook with the fake client, on the development machine in Chromium at 1440 by 900. The longest tasks in three runs were 138 ms to open the map, 0 ms to move the view, 57 ms to zoom, 146 ms to move a stage, 95 ms to undo, 166 ms to duplicate and 162 ms to delete. A value of 0 means that no task reached 50 ms.
-   - These numbers do not include the server, the network or the remote adapter. The story `Long` cannot be used to measure opening, because its test script runs while the map opens.
+   - Done in 3.2, in a production build with its database, on the development machine, in headless Chromium at 1440 by 900. No action is over the limit, so nothing was changed. The protocol was written to the draft tables, because the import of a protocol belongs to 5.7. The longest tasks in milliseconds, in three runs, where 0 means that no task reached 50 ms:
+
+     | Action        | Run 1 | Run 2 | Run 3 |
+     | ------------- | ----- | ----- | ----- |
+     | Open the map  | 96    | 106   | 109   |
+     | Move the view | 0     | 0     | 0     |
+     | Zoom          | 63    | 71    | 69    |
+     | Move a stage  | 60    | 62    | 63    |
+     | Undo          | 0     | 0     | 0     |
+     | Duplicate     | 53    | 0     | 54    |
+     | Delete        | 86    | 85    | 98    |
+
+   - The time for each action includes the answer of the server and the next question for changes, which the page asks every 3 seconds.
 
 ## Coverage of the design
 

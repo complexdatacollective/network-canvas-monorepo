@@ -1,16 +1,383 @@
+import { Stream } from 'effect';
+
+import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import type {
+  ProtocolEditorHost,
+  Readable,
+} from '@codaco/protocol-builder/host/editorHost';
+import {
+  readApiKeyOrigins,
+  readVersionForEditor,
+} from '~/actions/protocolEditing';
+import {
+  captureClientEvent,
+  captureClientException,
+} from '~/lib/posthog-client';
+import {
+  createPreferences,
+  createPreviewOptions,
+  reviewStorage,
+} from '~/lib/protocol-editing/browserChoices';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
-import type { SourceId } from '~/lib/protocol-editing/viewModels';
+import { createValue } from '~/lib/protocol-editing/createValue';
+import { createDraftFeed } from '~/lib/protocol-editing/draftFeed';
+import {
+  createDraftHost,
+  type HostBasics,
+} from '~/lib/protocol-editing/draftHost';
+import { createDraftWriter } from '~/lib/protocol-editing/draftWriter';
+import { createLeaseClient } from '~/lib/protocol-editing/leaseClient';
+import { noAnswer } from '~/lib/protocol-editing/noAnswer';
+import { createPublisher } from '~/lib/protocol-editing/publisher';
+import { createRemoteAdapter } from '~/lib/protocol-editing/remoteAdapter';
+import { connectRemote } from '~/lib/protocol-editing/remoteConnection';
+import { tabId } from '~/lib/protocol-editing/tabId';
+import { createVersionHost } from '~/lib/protocol-editing/versionHost';
+import type {
+  LeaseView,
+  Outcome,
+  ProtocolSummary,
+  SaveState,
+  SourceId,
+} from '~/lib/protocol-editing/viewModels';
+
+import { createProtocolLinks, type ProtocolRouter } from './protocolLinks';
+
+const messages = defineMessages({
+  activeAgain: {
+    id: 'fresco.connectProtocolClient.activeAgain',
+    defaultMessage:
+      'You cannot start editing now, because {username} is active again.',
+    description:
+      'Shown when a person tried to edit the draft of a protocol in place of another person who seemed to be inactive. username is the full user name of the other person.',
+  },
+  notStarted: {
+    id: 'fresco.connectProtocolClient.notStarted',
+    defaultMessage: 'You cannot start editing now. Try again in a moment.',
+    description:
+      'Shown when a person tried to edit the draft of a protocol in place of another person, and that was not possible.',
+  },
+});
+
+const RPC_URL = '/api/protocol-editing/rpc';
+
+/** How often a page asks for the changes of other people. */
+const WATCH_INTERVAL_MS = 3000;
+
+/** How often a page says that it still edits, or asks who does. */
+const LEASE_INTERVAL_MS = 10_000;
+
+const DONE: Outcome<null> = { data: null, error: null };
+
+const reportError = (error: unknown, context: string) => {
+  captureClientException(error, { context });
+};
 
 type ConnectionOptions = Readonly<{
-  lineageId: string;
+  summary: Pick<ProtocolSummary, 'lineageId' | 'name' | 'versions'>;
   source: SourceId;
-  /** The change after which the client begins to follow the draft. */
-  initialCursor: string;
+  router: ProtocolRouter;
+  intl: IntlShape;
 }>;
 
-/** The connection of one page to the server that stores the protocol. */
-export const connectProtocolClient = ({
-  lineageId,
-}: ConnectionOptions): ProtocolEditingClient => {
-  throw new Error(`There is no connection to the protocol ${lineageId} yet`);
+type ProtocolConnection = Readonly<{
+  client: ProtocolEditingClient;
+  /** Resolves when `client.host` can be called. */
+  loaded: Promise<void>;
+  /** Whether the person must sign in again before anything can be saved. */
+  signedOut: Readable<boolean>;
+  /** Called with the address that the router shows. */
+  moved: (address: string) => void;
+  /** The language of the sentences from now on. */
+  setIntl: (intl: IntlShape) => void;
+  /** Follows the protocol until the returned function is called. */
+  connect: () => () => void;
+}>;
+
+type SourceConnection = Omit<ProtocolConnection, 'moved' | 'setIntl'>;
+
+type SourceOptions = Omit<ConnectionOptions, 'router' | 'intl'> &
+  Readonly<{ basics: HostBasics; intl: () => IntlShape }>;
+
+/** What a page of a draft or of a version needs from the server. */
+export function connectProtocolClient({
+  summary,
+  source,
+  router,
+  intl: initialIntl,
+}: ConnectionOptions): ProtocolConnection {
+  let intl = initialIntl;
+  let shown: string | undefined;
+  const { lineageId } = summary;
+  const { links, refresh, listen } = createProtocolLinks({
+    lineageId,
+    source,
+    router,
+  });
+  const basics: HostBasics = {
+    appName: 'Fresco',
+    links,
+    preview: {
+      ...createPreviewOptions(),
+      open: () => Promise.reject(new Error('A preview cannot be opened yet')),
+    },
+    preferences: createPreferences(lineageId),
+    review: { storage: reviewStorage },
+    reportError,
+    recordEvent: ({ name, ...properties }) =>
+      captureClientEvent(name, properties),
+  };
+  const connectSource = source === 'draft' ? connectDraft : connectVersion;
+  const connection = connectSource({
+    summary,
+    source,
+    basics,
+    intl: () => intl,
+  });
+  return {
+    ...connection,
+    moved: (address) => {
+      if (address === shown) return;
+      shown = address;
+      refresh();
+    },
+    setIntl: (next) => {
+      intl = next;
+    },
+    connect: () => {
+      const stopListening = listen();
+      const disconnect = connection.connect();
+      return () => {
+        stopListening();
+        disconnect();
+      };
+    },
+  };
+}
+
+const hostOf = (host: ProtocolEditorHost | undefined) => {
+  if (host === undefined) throw new Error('The protocol is not loaded yet');
+  return host;
 };
+
+function connectDraft({
+  summary: { lineageId },
+  basics,
+  intl,
+}: SourceOptions): SourceConnection {
+  const remote = connectRemote({
+    url: RPC_URL,
+    tabId,
+    fence: () => lease.fence(),
+  });
+  const feed = createDraftFeed({
+    intervalMs: WATCH_INTERVAL_MS,
+    watch: (since) =>
+      remote.run((client) =>
+        Stream.runCollect(
+          client('WatchProtocol', {
+            protocolId: lineageId,
+            ...(since !== undefined && { since }),
+          }),
+        ),
+      ),
+    listSections: async () => {
+      const { sectionIds } = await remote.run((client) =>
+        client('ListSections', { protocolId: lineageId }),
+      );
+      return sectionIds;
+    },
+  });
+  const lease = createLeaseClient({
+    protocolId: lineageId,
+    run: remote.run,
+    catchUp: async () => {
+      await feed.refresh();
+      void writer.loadHistory();
+    },
+  });
+  const writer = createDraftWriter({
+    protocolId: lineageId,
+    connection: remote,
+    feed,
+    lease,
+    reportError,
+  });
+  const adapter = createRemoteAdapter({
+    connection: remote,
+    feed,
+    lease,
+    write: writer.write,
+  });
+
+  let host: ProtocolEditorHost | undefined;
+  const load = async () => {
+    await feed.ready;
+    host = createDraftHost({
+      lineageId,
+      basics,
+      adapter,
+      connection: remote,
+      feed,
+      writer,
+      lease,
+      readApiKeyOrigins: () => readApiKeyOrigins(lineageId),
+      intl,
+    });
+  };
+  const loaded = load();
+  loaded.catch(() => undefined);
+
+  const answer = async (
+    call: () => Promise<LeaseView['status']>,
+  ): Promise<Outcome<LeaseView['status']>> => {
+    try {
+      return { data: await call(), error: null };
+    } catch (error) {
+      reportError(error, 'lease');
+      return { data: null, error: noAnswer(intl()) };
+    }
+  };
+  const done = async (
+    call: () => Promise<LeaseView['status']>,
+  ): Promise<Outcome<null>> => {
+    const { error } = await answer(call);
+    return error === null ? DONE : { data: null, error };
+  };
+
+  const startNow = async (): Promise<Outcome<null>> => {
+    const { data: status, error } = await answer(lease.startNow);
+    if (error !== null) return { data: null, error };
+    if (status === 'editing') return DONE;
+    const view = lease.view.getSnapshot();
+    return {
+      data: null,
+      error:
+        view.status === 'following' && view.tab === 'other-user'
+          ? intl().formatMessage(messages.activeAgain, {
+              username: view.editor.username,
+            })
+          : intl().formatMessage(messages.notStarted),
+    };
+  };
+
+  return {
+    client: {
+      host: () => hostOf(host),
+      lease: {
+        ...lease.view,
+        acquire: lease.acquire,
+        release: lease.release,
+        request: () => done(lease.request),
+        answer: (give) => done(() => lease.answer(give)),
+        startNow,
+        reportActivity: lease.reportActivity,
+        reportOpenStage: lease.reportOpenStage,
+      },
+      saves: writer.saves,
+      publish: createPublisher({
+        lineageId,
+        tabId,
+        fence: lease.fence,
+        protocol: () => hostOf(host).protocol.getSnapshot().protocol,
+        intl,
+        reportError,
+      }),
+    },
+    loaded,
+    signedOut: remote.signedOut,
+    connect: () => {
+      const stopFeed = feed.connect();
+      const stopPresence = feed.subscribe((events) => {
+        if (events.some(({ type }) => type === 'presence')) void lease.check();
+      });
+      const renewal = setInterval(() => void lease.check(), LEASE_INTERVAL_MS);
+      // A computer that wakes has old timers, and may have lost the lease.
+      const catchUp = () => {
+        if (document.visibilityState === 'hidden') return;
+        void feed.poll();
+        void lease.check();
+      };
+      document.addEventListener('visibilitychange', catchUp);
+      window.addEventListener('focus', catchUp);
+      window.addEventListener('online', catchUp);
+      return () => {
+        stopFeed();
+        stopPresence();
+        clearInterval(renewal);
+        document.removeEventListener('visibilitychange', catchUp);
+        window.removeEventListener('focus', catchUp);
+        window.removeEventListener('online', catchUp);
+      };
+    },
+  };
+}
+
+const refuse = () =>
+  Promise.resolve({ data: null, error: 'not-editor' } as const);
+
+function connectVersion({
+  summary: { name, versions },
+  source,
+  basics,
+  intl,
+}: SourceOptions): SourceConnection {
+  const version = versions.find(
+    ({ versionNumber }) => source === `v${versionNumber}`,
+  );
+  if (version === undefined) throw new Error(`There is no version ${source}`);
+
+  const remote = connectRemote({ url: RPC_URL, tabId, fence: () => null });
+  let host: ProtocolEditorHost | undefined;
+  const loaded = Promise.withResolvers<void>();
+  loaded.promise.catch(() => undefined);
+  let isLoading = false;
+
+  // Not before the page is shown: a server action cannot begin while it renders.
+  const load = async () => {
+    if (isLoading) return;
+    isLoading = true;
+    try {
+      const content = await readVersionForEditor(version.rowId);
+      if (content === null) throw new Error('The version cannot be read');
+      host = createVersionHost({
+        version,
+        name,
+        content,
+        basics,
+        connection: remote,
+        intl,
+      });
+      loaded.resolve();
+    } catch (error) {
+      loaded.reject(error);
+    }
+  };
+
+  return {
+    client: {
+      host: () => hostOf(host),
+      lease: {
+        ...createValue<LeaseView>({ status: 'version' }).readable,
+        acquire: () => undefined,
+        release: () => undefined,
+        request: refuse,
+        answer: refuse,
+        startNow: refuse,
+        reportActivity: () => undefined,
+        reportOpenStage: () => undefined,
+      },
+      saves: {
+        ...createValue<SaveState>('saved').readable,
+        settled: () => Promise.resolve(true),
+      },
+      publish: { review: refuse, confirm: refuse },
+    },
+    loaded: loaded.promise,
+    signedOut: remote.signedOut,
+    connect: () => {
+      void load();
+      return () => undefined;
+    },
+  };
+}

@@ -23,6 +23,7 @@ const NonEmptyString = Schema.String.check(Schema.isMinLength(1));
 const LeaseStateSchema = Schema.Struct({
   holder: Schema.NullOr(
     Schema.Struct({
+      userId: Schema.String,
       username: Schema.String,
       isYou: Schema.Boolean,
       sameTab: Schema.Boolean,
@@ -31,12 +32,15 @@ const LeaseStateSchema = Schema.Struct({
   expiresInMs: Schema.Finite,
   idleMs: Schema.Finite,
   openSectionId: Schema.NullOr(Schema.String),
+  savedAt: Schema.NullOr(Schema.DateFromString),
   canStartNow: Schema.Boolean,
   request: Schema.NullOr(
     Schema.Struct({
+      userId: Schema.String,
       username: Schema.String,
       isYou: Schema.Boolean,
       state: Schema.Literals(['waiting', 'kept']),
+      requestedAt: Schema.DateFromString,
     }),
   ),
 });

@@ -216,12 +216,21 @@ function EditingStage({
   children: ReactNode;
 }>) {
   const formId = useFormId(requestedFormId);
-  const { adapter, protocolId } = useProtocolBuilderContext();
+  const {
+    adapter,
+    protocolId,
+    readOnlyReason: hostReason,
+  } = useProtocolBuilderContext();
   const section = useSectionMutation(sectionId);
   const staged = useStagedResources();
   const resourceClient = useResourceClient();
   const localization = useProtocolLocalization();
-  const { submit, access, holder, reason: readOnlyReason } = section;
+  const { submit, holder } = section;
+  const access =
+    section.access === 'editing' && hostReason !== undefined
+      ? 'readOnly'
+      : section.access;
+  const readOnlyReason = hostReason ?? section.reason;
 
   const opened = useMemo(
     () =>
@@ -343,7 +352,7 @@ function CreatingStage({
   children: ReactNode;
 }>) {
   const formId = useFormId(requestedFormId);
-  const { adapter, protocolId } = useProtocolBuilderContext();
+  const { adapter, protocolId, readOnlyReason } = useProtocolBuilderContext();
   const staged = useStagedResources();
   const resourceClient = useResourceClient();
   const queryClient = useQueryClient();
@@ -470,12 +479,12 @@ function CreatingStage({
       committedFields,
       // No lock to wait for: the host mints the section and serialises the
       // call, so a stage being added is editable from its first keystroke.
-      access: 'editing',
+      access: readOnlyReason === undefined ? 'editing' : 'readOnly',
       holder: undefined,
-      readOnlyReason: undefined,
+      readOnlyReason,
       save,
     }),
-    [committedFields, creation, formId, identity, save],
+    [committedFields, creation, formId, identity, readOnlyReason, save],
   );
 
   return <StageEditContext value={edit}>{children}</StageEditContext>;

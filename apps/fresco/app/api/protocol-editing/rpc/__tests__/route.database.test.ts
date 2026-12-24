@@ -15,6 +15,10 @@ import {
   STAGE_ORDER_SECTION,
 } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  createDefaultFinishSessionStage,
+  createProtocolObjectId,
+} from '@codaco/protocol-validation';
 import { POST } from '~/app/api/protocol-editing/rpc/route';
 import { SESSION_COOKIE_NAME } from '~/lib/auth/session';
 import { prisma } from '~/lib/db';
@@ -28,6 +32,7 @@ import {
 import { readDraft } from '~/lib/protocol-draft/draftStore';
 import { acquireLease, releaseLease } from '~/lib/protocol-draft/lease';
 import { FrescoRpcGroup } from '~/lib/protocol-editing/frescoRpcGroup';
+import { versionProtocolId } from '~/lib/protocol-editing/versionProtocolId';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
@@ -1042,6 +1047,72 @@ describe('resources', () => {
       status: 'failed',
       failure: { reason: 'invalid-content' },
     });
+  });
+
+  it('reads the resources of a published version, which nobody can change', async () => {
+    const localization = { defaultLocale: 'en', locales: ['en'] };
+    files.set('people.csv', new TextEncoder().encode('name\nAda\n'));
+    await prisma.protocol.create({
+      data: {
+        // The first version has the same id as the draft.
+        id: LINEAGE,
+        hash: 'hash',
+        name: 'Study',
+        schemaVersion: 9,
+        lastModified: new Date(),
+        stages: [
+          createDefaultFinishSessionStage({
+            id: createProtocolObjectId(),
+            localization,
+          }),
+        ],
+        codebook: {},
+        localization,
+        assetManifest: {
+          people: { type: 'network', name: 'People', source: 'people.csv' },
+          key: { type: 'apikey', name: 'Mapbox' },
+        },
+        assets: {
+          create: [
+            { key: 'people.csv', assetId: 'people', type: 'network' },
+            { key: 'key', assetId: 'key', type: 'apikey', value: KEY_VALUE },
+          ].map((asset) => ({
+            ...asset,
+            name: asset.key,
+            url: `/api/assets/${asset.key}`,
+            size: 9,
+          })),
+        },
+      },
+    });
+    const version = { protocolId: versionProtocolId(LINEAGE) };
+
+    expect(
+      await answer((client) => client('ResourcesList', version)),
+    ).toMatchObject({
+      data: { resources: [{ id: 'key' }, { id: 'people', byteLength: 9 }] },
+    });
+    expect(
+      await answer((client) =>
+        client('ResourcesInspect', { ...version, resourceId: 'people' }),
+      ),
+    ).toMatchObject({ data: { counts: { nodes: 1 } } });
+    expect(
+      await answer((client) =>
+        client('ResourcesPreview', { ...version, resourceId: 'people' }),
+      ),
+    ).toMatchObject({ status: 'ok' });
+    expect(
+      await refusal((client) =>
+        client('AcquireLease', { ...version, takeOver: true }),
+      ),
+    ).toMatchObject({ _tag: 'ProtocolNotFound' });
+    expect(
+      await refusal((client) =>
+        client('ResourcesList', { protocolId: versionProtocolId('unknown') }),
+      ),
+    ).toMatchObject({ _tag: 'ProtocolNotFound' });
+    for (const { body } of responses) expect(body).not.toContain(KEY_VALUE);
   });
 
   it('stages nothing for somebody who is not editing', async () => {

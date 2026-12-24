@@ -266,18 +266,32 @@ describe('releaseLease', () => {
   });
 });
 
+describe('readLease', () => {
+  it('says who edits and when the draft was last saved', async () => {
+    await take(ada);
+    expect(await readLease(LINEAGE, ben)).toMatchObject({
+      holder: { userId: 'ada', username: 'ada' },
+      savedAt: new Date('2026-01-01'),
+    });
+  });
+});
+
 describe('a request for the lease', () => {
   it('is seen by both people, and as declined after "keep"', async () => {
     const { editor } = await take(ada);
     expect((await requestLease(LINEAGE, ben)).request).toEqual({
+      userId: 'ben',
       username: 'ben',
       isYou: true,
       state: 'waiting',
+      requestedAt: expect.any(Date),
     });
     expect((await readLease(LINEAGE, ada)).request).toEqual({
+      userId: 'ben',
       username: 'ben',
       isYou: false,
       state: 'waiting',
+      requestedAt: expect.any(Date),
     });
 
     expect(await answerLeaseRequest(LINEAGE, editor, 'keep')).toMatchObject({

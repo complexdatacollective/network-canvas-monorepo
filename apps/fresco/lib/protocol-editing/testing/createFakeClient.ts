@@ -1,9 +1,4 @@
-import { Redacted } from 'effect';
-
-import type {
-  EditorAccess,
-  Readable,
-} from '@codaco/protocol-builder/host/editorHost';
+import type { EditorAccess } from '@codaco/protocol-builder/host/editorHost';
 import {
   createMemoryEditorHost,
   type MemoryEditorHost,
@@ -11,6 +6,8 @@ import {
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type { ProtocolEditingClient } from '../client';
+import { createValue } from '../createValue';
+import { accessFor } from '../leaseAccess';
 import type {
   LeaseView,
   Outcome,
@@ -41,51 +38,6 @@ type FakeClient = Omit<ProtocolEditingClient, 'host'> &
 
 const DONE: Outcome<null> = { data: null, error: null };
 const EDITING: LeaseView = { status: 'editing', request: null };
-
-const createValue = <T>(initial: T) => {
-  const listeners = new Set<() => void>();
-  let value = initial;
-  const readable: Readable<T> = {
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    getSnapshot: () => value,
-  };
-  return {
-    readable,
-    set: (next: T) => {
-      value = next;
-      for (const listener of Array.from(listeners)) listener();
-    },
-  };
-};
-
-const accessFor = (lease: LeaseView): EditorAccess => {
-  switch (lease.status) {
-    case 'connecting':
-      return { state: 'pending' };
-    case 'editing':
-      return { state: 'editing' };
-    case 'following':
-      return {
-        state: 'readOnly',
-        reason:
-          lease.tab === 'own-other-tab'
-            ? { kind: 'ownOtherTab' }
-            : {
-                kind: 'person',
-                displayName: Redacted.make(lease.editor.username),
-              },
-      };
-    case 'free':
-    case 'version':
-    default:
-      return { state: 'readOnly', reason: { kind: 'unavailable' } };
-  }
-};
 
 /**
  * A `ProtocolEditingClient` that keeps everything in memory, for tests and

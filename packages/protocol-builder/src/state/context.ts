@@ -13,6 +13,8 @@ export type ProtocolBuilderAdapter = RpcAdapter<ProtocolBuilderRpcs>;
 export type ProtocolBuilderContextValue = Readonly<{
   adapter: ProtocolBuilderAdapter;
   protocolId: string;
+  /** Why no stage may be changed at present, whatever its own lock says. */
+  readOnlyReason?: ReadOnlyReason;
 }>;
 
 const ProtocolBuilderContext = createContext<

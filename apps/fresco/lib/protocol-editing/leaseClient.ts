@@ -1,0 +1,166 @@
+import { isEqual } from 'es-toolkit';
+
+import {
+  parseSectionId,
+  sectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+
+import { createValue } from './createValue';
+import type { LeaseAnswer } from './frescoRpcGroup';
+import type { RemoteConnection } from './remoteConnection';
+import type { LeaseView } from './viewModels';
+
+const stageIdOf = (openSectionId: string | null) => {
+  if (openSectionId === null) return null;
+  const ref = parseSectionId(openSectionId);
+  return ref.kind === 'stage' ? ref.stageId : null;
+};
+
+const viewOf = ({ lease, fence }: LeaseAnswer): LeaseView => {
+  const { holder, request } = lease;
+  if (holder === null) return { status: 'free' };
+  if (fence !== null) {
+    return {
+      status: 'editing',
+      request:
+        request?.state === 'waiting'
+          ? {
+              person: { userId: request.userId, username: request.username },
+              requestedAt: request.requestedAt.toISOString(),
+            }
+          : null,
+    };
+  }
+  return {
+    status: 'following',
+    editor: { userId: holder.userId, username: holder.username },
+    tab: holder.isYou ? 'own-other-tab' : 'other-user',
+    openStageId: stageIdOf(lease.openSectionId),
+    savedAt: lease.savedAt?.toISOString() ?? null,
+    canStartNow: lease.canStartNow,
+    requested: request?.isYou === true && request.state === 'waiting',
+  };
+};
+
+type LeaseClientOptions = Readonly<{
+  protocolId: string;
+  run: RemoteConnection['run'];
+  /**
+   * Called with a new lease, before this tab can write with it: another person
+   * may have changed what the page has.
+   */
+  catchUp: () => Promise<void>;
+}>;
+
+/** The right to edit one draft, as this tab has it. */
+export function createLeaseClient({
+  protocolId,
+  run,
+  catchUp,
+}: LeaseClientOptions) {
+  const view = createValue<LeaseView>({ status: 'connecting' });
+  let fence: bigint | null = null;
+  let wanted = false;
+  let active = false;
+  let openStageId: string | null = null;
+  let last: Promise<unknown> = Promise.resolve();
+
+  const accept = async (answer: LeaseAnswer) => {
+    if (answer.fence !== null && answer.fence !== fence) {
+      fence = null;
+      await catchUp();
+    }
+    fence = answer.fence;
+    const next = viewOf(answer);
+    if (!isEqual(next, view.readable.getSnapshot())) view.set(next);
+  };
+
+  /** One call at a time, so that an old answer never replaces a new one. */
+  const call = (
+    ask: () => Promise<LeaseAnswer>,
+  ): Promise<LeaseView['status']> => {
+    const answered = last.then(async () => {
+      const before = fence;
+      await accept(await ask());
+      if (fence !== null && fence !== before && openStageId !== null) {
+        void renew();
+      }
+      return view.readable.getSnapshot().status;
+    });
+    last = answered.catch(() => undefined);
+    return answered;
+  };
+
+  const ask = (takeOver: boolean) =>
+    run((client) => client('AcquireLease', { protocolId, takeOver }));
+
+  /** Keeps the lease, or asks who has it. Asks for it until an answer comes. */
+  const renew = () =>
+    call(async () => {
+      if (view.readable.getSnapshot().status === 'connecting') {
+        return ask(false);
+      }
+      const wasActive = active;
+      active = false;
+      try {
+        return await run((client) =>
+          client('RenewLease', {
+            protocolId,
+            active: wasActive,
+            openSectionId:
+              openStageId === null
+                ? null
+                : sectionId({ kind: 'stage', stageId: openStageId }),
+          }),
+        );
+      } catch (error) {
+        active ||= wasActive;
+        throw error;
+      }
+    }).catch(() => undefined);
+
+  return {
+    view: view.readable,
+    fence: () => fence,
+    acquire: () => {
+      wanted = true;
+      // Without an answer, the next `check` asks again.
+      call(() => ask(false)).catch(() => undefined);
+    },
+    release: () => {
+      wanted = false;
+      // A page that is only drawn again asks for the lease at once.
+      queueMicrotask(() => {
+        if (wanted) return;
+        call(() =>
+          run((client) => client('ReleaseLease', { protocolId })),
+        ).catch(() => undefined);
+      });
+    },
+    check: async () => {
+      if (wanted) await renew();
+    },
+    request: () =>
+      call(() => run((client) => client('RequestLease', { protocolId }))),
+    answer: (give: boolean) =>
+      call(() =>
+        run((client) =>
+          client('AnswerLeaseRequest', {
+            protocolId,
+            answer: give ? 'handOver' : 'keep',
+          }),
+        ),
+      ),
+    startNow: () => call(() => ask(true)),
+    reportActivity: () => {
+      active = true;
+    },
+    reportOpenStage: (stageId: string | null) => {
+      if (stageId === openStageId) return;
+      openStageId = stageId;
+      if (fence !== null) void renew();
+    },
+  };
+}
+
+export type LeaseClient = ReturnType<typeof createLeaseClient>;
