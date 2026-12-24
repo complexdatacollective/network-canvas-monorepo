@@ -1,11 +1,10 @@
+import type { ReviewProvider } from '@codaco/protocol-builder-core/review/contract';
 /**
  * The service's fixed settings. None of them is read from the environment:
  * a limit or a price that could be changed without a code review could be
  * changed by mistake, and the budget is the thing this Worker exists to
  * defend.
  */
-
-import type { ReviewProvider } from './contract.ts';
 
 /**
  * The most the service may spend with one provider in one UTC calendar month,
@@ -94,9 +93,6 @@ export const PROVIDER_MODELS = {
  * answer at $0.80.
  */
 export const MAX_OUTPUT_TOKENS = 40_000;
-
-/** The most findings one review returns. */
-export const MAX_FINDINGS = 12;
 
 /**
  * How long one review may take before it is abandoned, in milliseconds. A

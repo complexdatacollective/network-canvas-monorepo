@@ -728,7 +728,7 @@ Tests for every A task: the moved suite runs under `renderWithEditorHost`; the m
 
 **I2. Clean-up.** `knip.json`, the REDCap overlay's imports and its type check, `scripts/buildtime/check-mapbox-tokens.mjs`, the wording editor (it scans `packages/`, so it should find the moved strings), CSP and CI tests that name the Worker. Changesets: one for the normal lane if anything is visible to users; a separate one for the Worker.
 
-**I3. Proof that Architect is unchanged.** Architect e2e: codebook-and-summary, protocol-languages, translation-table-forms, resources, issues-panel, preview-finish, protocol-review, stage-editor-transactions, stage-undo-redo, timeline, toolbar-room, responsive, arabic, variable-role-conflicts. **No visual baseline may change.** A changed picture is a defect of the move, not a baseline to accept.
+**I3. Proof that Architect is unchanged.** Architect e2e: codebook-and-summary, protocol-languages, translation-table-forms, resources, app-language, issues-panel, preview-finish, protocol-review, stage-editor-transactions, stage-undo-redo, timeline, toolbar-room, responsive, arabic, variable-role-conflicts. **No visual baseline may change.** A changed picture is a defect of the move, not a baseline to accept.
 
 ## 8. Risks
 

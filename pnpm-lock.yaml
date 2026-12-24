@@ -499,9 +499,6 @@ importers:
       react-dropzone:
         specifier: 'catalog:'
         version: 20.1.4(@types/react@19.3.0)(react@19.3.1)
-      react-recompose:
-        specifier: ^0.33.0
-        version: 0.33.0(react@19.3.1)
       react-redux:
         specifier: 'catalog:'
         version: 9.3.0(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1)
@@ -569,9 +566,6 @@ importers:
       '@types/react-dom':
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.0)
-      '@types/recompose':
-        specifier: ^0.30.15
-        version: 0.30.15
       '@vite-pwa/assets-generator':
         specifier: ^2.0.0
         version: 2.0.0(@types/node@24.19.2)
@@ -2927,6 +2921,9 @@ importers:
       '@base-ui/react':
         specifier: 'catalog:'
         version: 1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@codaco/art':
+        specifier: workspace:^
+        version: link:../art
       '@codaco/effect-query':
         specifier: workspace:^
         version: link:../effect-query
@@ -2936,6 +2933,9 @@ importers:
       '@codaco/protocol-builder-core':
         specifier: workspace:^
         version: link:../protocol-builder-core
+      '@codaco/protocol-utilities':
+        specifier: workspace:^
+        version: link:../protocol-utilities
       '@codaco/protocol-validation':
         specifier: workspace:^
         version: link:../protocol-validation
@@ -3494,6 +3494,9 @@ importers:
       '@anthropic-ai/sdk':
         specifier: 1.1.0
         version: 1.1.0(zod@4.6.7)
+      '@codaco/protocol-builder-core':
+        specifier: workspace:^
+        version: link:../../packages/protocol-builder-core
       '@codaco/shared-consts':
         specifier: workspace:^
         version: link:../../packages/shared-consts
@@ -9233,9 +9236,6 @@ packages:
   '@types/picomatch@4.0.3':
     resolution: {integrity: sha512-iG0T6+nYJ9FAPmx9SsUlnwcq1ZVRuCXcVEvWnntoPlrOpwtSTKNDC9uVAxTsC3PUvJ+99n4RpAcNgBbHX3JSnQ==}
 
-  '@types/prop-types@15.7.15':
-    resolution: {integrity: sha512-F6bEyamV9jKGAFBEmlQnesRPGOQqS2+Uwi0Em15xenOxHaf2hv6L8YCVn3rPdPJOiJfPiCnLIRyvwVaqMY3MIw==}
-
   '@types/qrcode@1.5.6':
     resolution: {integrity: sha512-te7NQcV2BOvdj2b1hCAHzAoMNuj65kNBMz0KBaxM6c3VGBOhU0dURQKOtH8CFNI/dsKkwlv32p26qYQTWoB5bw==}
 
@@ -9254,9 +9254,6 @@ packages:
 
   '@types/react@19.3.0':
     resolution: {integrity: sha512-N0rFCuH9YoxG9/m61l9MfpJKfmLOVU0em7ipIz6TRgSSkvReLB9vL85GB+yr8Bs5leqpvg96JSwF4ZS1s4viQg==}
-
-  '@types/recompose@0.30.15':
-    resolution: {integrity: sha512-glX9JbRTG4WSaWxDrsHlinoRC1YRb0vNr+ocPBgBTJgMawkYx8fqwuduahzy25XBSc3xfG/k9b5XPyW6FuHVkw==}
 
   '@types/redux-logger@3.0.13':
     resolution: {integrity: sha512-jylqZXQfMxahkuPcO8J12AKSSCQngdEWQrw7UiLUJzMBcv1r4Qg77P6mjGLjM27e5gFQDPD8vwUMJ9AyVxFSsg==}
@@ -14920,11 +14917,6 @@ packages:
   react-merge-refs@1.1.0:
     resolution: {integrity: sha512-alTKsjEL0dKH/ru1Iyn7vliS2QRcBp9zZPGoWxUOvRGWPUYgjo+V01is7p04It6KhgrzhJGnIj9GgX8W4bZoCQ==}
 
-  react-recompose@0.33.0:
-    resolution: {integrity: sha512-Z5Pzfg3jBGboS2bFtFeZNJplTQ8xqmIeUXo0suTFgZDdb+H7l75GPwjrOndtHzoFsmDMGNHnullX3r9mc0aUqA==}
-    peerDependencies:
-      react: ^16.2.0 || ^17.0.0 || ^18.0.0
-
   react-redux@7.2.9:
     resolution: {integrity: sha512-Gx4L3uM182jEEayZfRbI/G11ZpYdNAnBs70lFVMNdHJI76XYtR+7m0MN+eAs7UHBPhWXcnFPaS+9owSCJQHNpQ==}
     peerDependencies:
@@ -16106,10 +16098,6 @@ packages:
   symbol-observable@1.2.0:
     resolution: {integrity: sha512-e900nM8RRtGhlV36KGEU9k65K3mPb1WV70OdjfxlG2EAuM1noi/E/BaW/uMhL7bPEssK8QV57vN3esixjUvcXQ==}
     engines: {node: '>=0.10.0'}
-
-  symbol-observable@4.0.0:
-    resolution: {integrity: sha512-b19dMThMV4HVFynSAM1++gBHAbk2Tc/osgLIBZMKsyqh34jb2e8Os7T6ZW/Bt3pJFdBTd2JwAnAAEQV7rSNvcQ==}
-    engines: {node: '>=0.10'}
 
   sync-child-process@1.0.2:
     resolution: {integrity: sha512-8lD+t2KrrScJ/7KXCSyfhT3/hRq78rC0wBFqNJXv3mZyn6hW2ypM05JmlSvtqRbeq6jqA94oHbxAr2vYsJ8vDA==}
@@ -23148,8 +23136,6 @@ snapshots:
 
   '@types/picomatch@4.0.3': {}
 
-  '@types/prop-types@15.7.15': {}
-
   '@types/qrcode@1.5.6':
     dependencies:
       '@types/node': 24.19.2
@@ -23172,11 +23158,6 @@ snapshots:
   '@types/react@19.3.0':
     dependencies:
       csstype: 3.2.3
-
-  '@types/recompose@0.30.15':
-    dependencies:
-      '@types/prop-types': 15.7.15
-      '@types/react': 19.3.0
 
   '@types/redux-logger@3.0.13':
     dependencies:
@@ -29906,15 +29887,6 @@ snapshots:
 
   react-merge-refs@1.1.0: {}
 
-  react-recompose@0.33.0(react@19.3.1):
-    dependencies:
-      '@babel/runtime': 7.29.7
-      change-emitter: 0.1.6
-      hoist-non-react-statics: 2.5.5
-      react: 19.3.1
-      react-lifecycles-compat: 3.0.4
-      symbol-observable: 4.0.0
-
   react-redux@7.2.9(react-dom@16.14.0(react@16.14.0))(react@16.14.0):
     dependencies:
       '@babel/runtime': 7.29.7
@@ -31360,8 +31332,6 @@ snapshots:
       use-sync-external-store: 1.7.0(react@19.3.1)
 
   symbol-observable@1.2.0: {}
-
-  symbol-observable@4.0.0: {}
 
   sync-child-process@1.0.2:
     dependencies:

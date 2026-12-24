@@ -163,7 +163,9 @@ export default function ResourceCard({
 
   return (
     <Surface
-      as="article"
+      // An article cannot be an option of a list, which an item of a
+      // `Collection` is.
+      as={itemProps?.role === undefined ? 'article' : 'div'}
       noContainer
       spacing="none"
       shadow="sm"

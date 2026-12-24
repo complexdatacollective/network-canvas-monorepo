@@ -1,4 +1,4 @@
-// Previews in AssetCard fall back to the bundled copy of an asset when the
+// Previews of resources fall back to the bundled copy of an asset when the
 // library has no Blob for it. Only the Sample protocol's and the templates'
 // media are globbed here: an eager `?url` glob emits every matched file into
 // the build, so listing the Development protocol's assets here would ship them

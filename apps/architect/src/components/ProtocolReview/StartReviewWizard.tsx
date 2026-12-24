@@ -22,6 +22,7 @@ import {
 } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { FinalFocusTarget } from '@codaco/fresco-ui/utils/finalFocus';
+import { REVIEW_PROVIDERS } from '@codaco/protocol-builder-core/review/contract';
 import {
   OWN_MODEL,
   type OwnModelSettings,
@@ -34,7 +35,6 @@ import {
 import {
   REVIEW_LIMITS,
   REVIEW_PROVIDER_NAMES,
-  REVIEW_PROVIDERS,
 } from '@codaco/protocol-review-worker/contract';
 import {
   STUDY_ADMINISTRATION_MODES,

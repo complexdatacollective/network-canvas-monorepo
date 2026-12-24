@@ -19,11 +19,11 @@ import { refusedCommitMessage } from '~/utils/protocolLockMessages';
 
 import reducer, { importAssetAsync, test } from '../assetManifest';
 
-vi.mock('~/utils/protocols/assetTools', () => ({
+vi.mock('@codaco/protocol-builder-core/resources/assetTools', () => ({
   validateAsset: vi.fn(),
 }));
 
-vi.mock('~/utils/protocols/importAsset', () => ({
+vi.mock('@codaco/protocol-builder-core/resources/importAsset', () => ({
   getSupportedAssetType: vi.fn(() => 'network'),
 }));
 
@@ -31,7 +31,8 @@ vi.mock('~/utils/assetUtils', () => ({
   saveAssetWithFallback: vi.fn(() => Promise.resolve({ persisted: true })),
 }));
 
-const { validateAsset } = await import('~/utils/protocols/assetTools');
+const { validateAsset } =
+  await import('@codaco/protocol-builder-core/resources/assetTools');
 const mockedValidateAsset = vi.mocked(validateAsset);
 const { saveAssetWithFallback } = await import('~/utils/assetUtils');
 const mockedSaveAssetWithFallback = vi.mocked(saveAssetWithFallback);

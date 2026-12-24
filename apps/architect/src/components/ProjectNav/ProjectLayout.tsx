@@ -1,4 +1,5 @@
 import {
+  type ComponentProps,
   type KeyboardEvent,
   type UIEvent,
   useLayoutEffect,
@@ -7,6 +8,7 @@ import {
 import type React from 'react';
 import { useLocation } from 'wouter';
 
+import { usePrintProtocol } from '@codaco/protocol-builder/summary/usePrintProtocol';
 import ProjectNav from '~/components/ProjectNav/ProjectNav';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
 import StorageUnavailableBanner from '~/components/StorageUnavailableBanner';
@@ -47,6 +49,35 @@ const scrollTopAfterKey = (key: string, scroller: HTMLElement) => {
     default:
       return null;
   }
+};
+
+type LayoutActionsProps = Pick<
+  ComponentProps<typeof ProjectActions>,
+  'mode' | 'additionalActions'
+> & { printable: boolean };
+
+/**
+ * The toolbar draws its actions outside the editor's host, so what prints the
+ * protocol is read here, inside it.
+ */
+const LayoutActions = ({
+  mode,
+  additionalActions,
+  printable,
+}: LayoutActionsProps) => {
+  const { print } = usePrintProtocol();
+  return (
+    <ProjectActions
+      mode={mode}
+      additionalActions={
+        printable ? (
+          <PrintProtocolAction key="print" onPrint={print} />
+        ) : (
+          additionalActions
+        )
+      }
+    />
+  );
 };
 
 const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
@@ -137,15 +168,10 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
           />
           <StorageUnavailableBanner />
           {children}
-          <ProjectActions
+          <LayoutActions
             mode={mode}
-            additionalActions={
-              location === '/protocol/summary' ? (
-                <PrintProtocolAction key="print" />
-              ) : (
-                reviewAction
-              )
-            }
+            additionalActions={reviewAction}
+            printable={location === '/protocol/summary'}
           />
         </div>
       </div>

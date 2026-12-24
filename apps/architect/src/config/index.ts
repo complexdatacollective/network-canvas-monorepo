@@ -42,12 +42,3 @@ export const APP_SCHEMA_VERSION: typeof CURRENT_SCHEMA_VERSION =
 // never rewritten on load. An over-limit name renders bounded and stays
 // editable — only edits that push its count FURTHER over the limit are refused.
 export const PROTOCOL_NAME_MAX_LENGTH = 100;
-
-// Maps for supported asset types within the app. Used by asset chooser.
-export const SUPPORTED_EXTENSION_TYPE_MAP = {
-  network: ['.csv', '.json'],
-  image: ['.jpg', '.jpeg', '.gif', '.png', '.svg'],
-  audio: ['.mp3', '.aiff', '.m4a'],
-  video: ['.mov', '.mp4'],
-  geojson: ['.geojson'],
-};

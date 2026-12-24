@@ -1,6 +1,17 @@
+import type { Finding } from '@codaco/protocol-builder-core/review/contract';
+import {
+  findArrayMember,
+  formatPath,
+  isJsonObject,
+  parsePath,
+  readPath,
+} from '@codaco/protocol-builder-core/review/fixPath';
+import {
+  isLocalizedValue,
+  writesPlaceholder,
+} from '@codaco/protocol-builder-core/review/protocolFix';
 import type { StoredOperation } from '@codaco/protocol-builder-core/review/record';
 import { isValidationWithNumberValue } from '@codaco/protocol-builder/codebook/variableValidation';
-import type { Finding } from '@codaco/protocol-review-worker/contract';
 import {
   collectLocalizedStrings,
   type CurrentProtocol,
@@ -9,15 +20,6 @@ import {
   messageText,
 } from '@codaco/protocol-validation';
 import { placeToPath } from '~/protocolBuilder/editorPlaces';
-
-import {
-  findArrayMember,
-  formatPath,
-  isJsonObject,
-  parsePath,
-  readPath,
-} from './fixPath';
-import { isLocalizedValue, writesPlaceholder } from './protocolFix';
 
 /**
  * What a fix and a finding mean on screen, as data: the UI turns it into

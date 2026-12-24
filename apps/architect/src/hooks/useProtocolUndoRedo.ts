@@ -4,7 +4,6 @@ import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
 import { confirmDiscardNestedDraft } from '@codaco/protocol-builder/stagePage/confirmDiscardNestedDraft';
 import { useSingleFlight } from '@codaco/protocol-builder/stagePage/useSingleFlight';
-import { clearCodebookView } from '~/components/Codebook/codebookView';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   redoWithNavigation,
@@ -15,6 +14,7 @@ import {
   nestedDrafts,
 } from '~/protocolBuilder/editorDrafts';
 import { getCanRedo, getCanUndo } from '~/selectors/protocol';
+import { codebookView } from '~/utils/codebookView';
 
 type ProtocolUndoRedo = {
   canUndo: boolean;
@@ -67,7 +67,7 @@ const redoAnnouncement = (navigatedTo: string | null): string => {
  * see.
  */
 const showWholeCodebook = (navigatedTo: string | null) => {
-  if (navigatedTo === '/protocol/codebook') clearCodebookView();
+  if (navigatedTo === '/protocol/codebook') codebookView.clear();
 };
 
 /**

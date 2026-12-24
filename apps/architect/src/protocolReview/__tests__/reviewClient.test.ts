@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  PROTOCOL_REVIEW_SERVICE_URL,
-  type ReviewEvent,
   type ReviewRequest,
   type ReviewResult,
+} from '@codaco/protocol-builder-core/review/contract';
+import {
+  PROTOCOL_REVIEW_SERVICE_URL,
+  type ReviewEvent,
 } from '@codaco/protocol-review-worker/contract';
 
 import {

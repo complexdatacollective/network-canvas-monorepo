@@ -17,15 +17,15 @@ import SegmentedSwitcher from '@codaco/fresco-ui/SegmentedSwitcher';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
+  type ReviewErrorCode,
+  type ReviewProvider,
+} from '@codaco/protocol-builder-core/review/contract';
+import {
   OWN_MODEL,
   type OwnModelErrorCode,
 } from '@codaco/protocol-builder-core/review/ownModel';
 import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
-import {
-  REVIEW_PROVIDER_NAMES,
-  type ReviewErrorCode,
-  type ReviewProvider,
-} from '@codaco/protocol-review-worker/contract';
+import { REVIEW_PROVIDER_NAMES } from '@codaco/protocol-review-worker/contract';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   cancelReview,

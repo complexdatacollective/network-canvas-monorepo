@@ -1,3 +1,5 @@
+import type { ReviewProvider } from '@codaco/protocol-builder-core/review/contract';
+
 import {
   DAILY_SPEND_CEILING_USD,
   MAX_OUTPUT_TOKENS,
@@ -5,7 +7,6 @@ import {
   PROVIDER_MODELS,
   RESERVATION_OVERHEAD_TOKENS,
 } from './constants.ts';
-import type { ReviewProvider } from './contract.ts';
 
 /**
  * Money is counted in whole millionths of a US dollar ("micro-dollars"), so

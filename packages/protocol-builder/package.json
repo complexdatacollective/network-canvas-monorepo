@@ -204,9 +204,11 @@
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
+    "@codaco/art": "workspace:^",
     "@codaco/effect-query": "workspace:^",
     "@codaco/interface-images": "workspace:^",
     "@codaco/protocol-builder-core": "workspace:^",
+    "@codaco/protocol-utilities": "workspace:^",
     "@codaco/protocol-validation": "workspace:^",
     "@codaco/shared-consts": "workspace:^",
     "@tanstack/react-query": "catalog:",

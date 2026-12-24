@@ -5,16 +5,14 @@ import { Provider } from 'react-redux';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import { testProtocol } from '~/__tests__/helpers';
-import Codebook from '~/components/Codebook/Codebook';
-import {
-  clearCodebookView,
-  setCodebookView,
-} from '~/components/Codebook/codebookView';
+import CodebookPage from '~/components/pages/CodebookPage';
 import VariableRoleConflictsAlert from '~/components/VariableRoleConflictsAlert';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import { architectCatalogSource } from '~/locales/catalogs';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
+import { codebookView } from '~/utils/codebookView';
 
 import { ArchitectI18nProvider } from '../ArchitectI18nProvider';
 import { ARCHITECT_LOCALE_KEY } from '../preference';
@@ -45,7 +43,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  clearCodebookView();
+  codebookView.clear();
   vi.restoreAllMocks();
 });
 
@@ -73,7 +71,7 @@ it('formats the Codebook counts and the sibling conflict count in the active loc
   );
   store.dispatch(setActiveProtocolId('protocol-1'));
   // The rows themselves are not what this is about.
-  setCodebookView({
+  codebookView.set({
     search: '',
     unusedOnly: false,
     collapsed: new Set(['ego']),
@@ -82,7 +80,9 @@ it('formats the Codebook counts and the sibling conflict count in the active loc
     <Provider store={store}>
       <QueryClientProvider client={new QueryClient()}>
         <ArchitectI18nProvider>
-          <Codebook />
+          <ArchitectEditorHostProvider>
+            <CodebookPage />
+          </ArchitectEditorHostProvider>
           <VariableRoleConflictsAlert />
         </ArchitectI18nProvider>
       </QueryClientProvider>

@@ -10,7 +10,7 @@ import { actionCreators as protocolActions } from '~/ducks/modules/activeProtoco
 import { rootReducer } from '~/ducks/modules/root';
 import { protocolWithReachableLayouts } from '~/templates/__tests__/layoutReadFixtures';
 
-import { UnusedAssetsIssue } from '../AssetBrowser/UnusedAssetsAlert';
+import { UnusedAssetsIssue } from '../UnusedAssetsIssue';
 
 const renderIssue = (assetManifest: CurrentProtocol['assetManifest']) => {
   const store = configureStore({

@@ -1,3 +1,9 @@
+import {
+  FINDING_SEVERITIES,
+  type Finding,
+  type FindingCategory,
+  type FindingSeverity,
+} from '@codaco/protocol-builder-core/review/contract';
 import type {
   ReviewFailure,
   ReviewWriter,
@@ -8,12 +14,6 @@ import type {
   FeedbackReason,
   FindingFeedback,
 } from '@codaco/protocol-builder-core/review/reviewFeedback';
-import {
-  FINDING_SEVERITIES,
-  type Finding,
-  type FindingCategory,
-  type FindingSeverity,
-} from '@codaco/protocol-review-worker/contract';
 import { posthog, sendFeedbackEvent } from '~/analytics';
 
 /**

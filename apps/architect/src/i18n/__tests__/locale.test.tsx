@@ -20,7 +20,7 @@ import { useAppIntl, useAppLocale } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Form from '@codaco/fresco-ui/form/Form';
-import { VARIABLE_TYPES } from '~/config/variables';
+import { TIMELINE_SCRIPT } from '~/components/Home/timelineScript';
 import { architectCatalogSource } from '~/locales/catalogs';
 
 import { ArchitectI18nProvider } from '../ArchitectI18nProvider';
@@ -38,7 +38,7 @@ function Harness() {
     <>
       <output data-testid="locale">{locale}</output>
       <output data-testid="label">
-        {formatConfig(VARIABLE_TYPES.number, intl).label}
+        {formatConfig(TIMELINE_SCRIPT, intl)[0]?.label}
       </output>
       <button onClick={() => setLocale('es')}>Spanish</button>
       <button onClick={() => setLocale('en-GB')}>British</button>
@@ -91,7 +91,7 @@ describe('Architect device language', () => {
       );
     });
     expect(await screen.findByTestId('locale')).toHaveTextContent('es');
-    expect(screen.getByTestId('label')).toHaveTextContent('Número');
+    expect(screen.getByTestId('label')).toHaveTextContent('Bienvenida');
     expect(document.documentElement).toHaveAttribute('lang', 'es');
     expect(document.documentElement).toHaveAttribute('dir', 'ltr');
   });
@@ -107,7 +107,7 @@ describe('Architect device language', () => {
       await screen.findByText('Enter at most 3 characters.'),
     ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Spanish' }));
-    expect(screen.getByTestId('label')).toHaveTextContent('Número');
+    expect(screen.getByTestId('label')).toHaveTextContent('Bienvenida');
     expect(
       await screen.findByText('Introduce como máximo 3 caracteres.'),
     ).toBeVisible();

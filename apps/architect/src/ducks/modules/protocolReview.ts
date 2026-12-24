@@ -5,11 +5,35 @@ import {
 } from '@reduxjs/toolkit';
 
 import {
+  type Finding,
+  type FindingCategory,
+  type FindingSeverity,
+  type ProviderAvailability,
+  REVIEW_PROVIDERS,
+  type ReviewProvider,
+  type ReviewQuota,
+} from '@codaco/protocol-builder-core/review/contract';
+import {
+  applyOperations,
+  fixFits,
+  fixInEffect,
+  writtenHolds,
+  writtenStands,
+} from '@codaco/protocol-builder-core/review/fixEngine';
+import {
   OWN_MODEL,
   type OwnModelSettings,
   type ReviewFailure,
   type ReviewWriter,
 } from '@codaco/protocol-builder-core/review/ownModel';
+import { requestOwnModelReview } from '@codaco/protocol-builder-core/review/ownModelClient';
+import {
+  editProtocol,
+  fixStaysInBounds,
+  protocolAsReviewed,
+  protocolReplacement,
+  recordFix,
+} from '@codaco/protocol-builder-core/review/protocolFix';
 import type {
   StoredOperation,
   FindingDecision,
@@ -24,16 +48,8 @@ import {
   type FeedbackReason,
   type FindingFeedback,
 } from '@codaco/protocol-builder-core/review/reviewFeedback';
-import {
-  type Finding,
-  type FindingCategory,
-  type FindingSeverity,
-  type ProviderAvailability,
-  REVIEW_LIMITS,
-  REVIEW_PROVIDERS,
-  type ReviewProvider,
-  type ReviewQuota,
-} from '@codaco/protocol-review-worker/contract';
+import { currentStageReferences } from '@codaco/protocol-builder-core/review/stageReferences';
+import { REVIEW_LIMITS } from '@codaco/protocol-review-worker/contract';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { randomUUID } from '@codaco/shared-consts';
 import type { AppDispatch } from '~/ducks/store';
@@ -62,21 +78,6 @@ import {
   resolveFixPlace,
 } from '~/protocolReview/describeFix';
 import {
-  applyOperations,
-  fixFits,
-  fixInEffect,
-  writtenHolds,
-  writtenStands,
-} from '~/protocolReview/fixEngine';
-import { requestOwnModelReview } from '~/protocolReview/ownModelClient';
-import {
-  editProtocol,
-  fixStaysInBounds,
-  protocolAsReviewed,
-  protocolReplacement,
-  recordFix,
-} from '~/protocolReview/protocolFix';
-import {
   sendFindingFeedback,
   sendReviewComment,
   captureReviewCompleted,
@@ -95,7 +96,6 @@ import {
   readReviewRecord,
   writeReviewRecord,
 } from '~/protocolReview/reviewStore';
-import { currentStageReferences } from '~/protocolReview/stageReferences';
 import {
   getIsProtocolReviewEnabled,
   getProtocol,

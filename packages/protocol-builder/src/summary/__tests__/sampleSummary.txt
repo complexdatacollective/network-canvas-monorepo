@@ -1,0 +1,5068 @@
+<h2>
+Protocol Summary Document
+<picture> A Network Canvas project
+Network Canvas
+<div aria-hidden="true">
+<div aria-hidden="true">
+<h2 dir="auto">
+Sample Protocol
+<div dir="auto">
+This is a demonstration protocol designed to illustrate the features of the Network Canvas Interviewer app
+Last Modified: 11/22/2022, 8:28:58 PM
+Schema Version: 9
+<br>
+<br>
+<br>
+<p>
+Document Created: 1/2/2026, 3:04:05 AM
+<h1>
+Contents
+<ol>
+<li>
+Stages
+<ol>
+<li>
+<a href="#stage-3a352ae0-32e3-11eb-8503-3b4fa95b8bc6">
+1.
+<bdi>
+Welcome
+<li>
+<a href="#stage-426884b0-3594-11eb-8030-7590bae3c8d1">
+2.
+<bdi>
+Information Interface
+<li>
+<a href="#stage-3bc23580-acdf-11eb-a565-f3cb02ccfc34">
+3.
+<bdi>
+Ego Form Introduction
+<li>
+<a href="#stage-400b9810-9dc2-11eb-8192-d9f6b822b280">
+4.
+<bdi>
+Consent Form
+<li>
+<a href="#stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
+5.
+<bdi>
+Ego Form
+<li>
+<a href="#stage-33a5faa0-32e4-11eb-8503-3b4fa95b8bc6">
+6.
+<bdi>
+Generating Nodes
+<li>
+<a href="#stage-f6cff4b0-32e7-11eb-8503-3b4fa95b8bc6">
+7.
+<bdi>
+Quick Add Name Generator
+<li>
+<a href="#stage-73f13080-32e8-11eb-8503-3b4fa95b8bc6">
+8.
+<bdi>
+Name Generation Using a Side Panel
+<li>
+<a href="#stage-39e14c40-32e8-11eb-8503-3b4fa95b8bc6">
+9.
+<bdi>
+Quick Add with Sidepanel
+<li>
+<a href="#stage-501a9420-32e9-11eb-8503-3b4fa95b8bc6">
+10.
+<bdi>
+Name Generator using Forms
+<li>
+<a href="#stage-1aa15990-32ea-11eb-8503-3b4fa95b8bc6">
+11.
+<bdi>
+Clinic or Health Care Provider Name Generator
+<li>
+<a href="#stage-ae3f75f0-32eb-11eb-8503-3b4fa95b8bc6">
+12.
+<bdi>
+Name Generator with Roster Info
+<li>
+<a href="#stage-01455ba0-32ee-11eb-8503-3b4fa95b8bc6">
+13.
+<bdi>
+Small Roster - Classroom
+<li>
+<a href="#stage-dfde4a90-32ec-11eb-8503-3b4fa95b8bc6">
+14.
+<bdi>
+University Roster
+<li>
+<a href="#stage-d194abe6-e9c8-5c58-ae16-280832df308b">
+15.
+<bdi>
+University Per-alter Form
+<li>
+<a href="#stage-3ca90480-32f8-11eb-8503-3b4fa95b8bc6">
+16.
+<bdi>
+University Per Alter Form
+<li>
+<a href="#stage-36e08b20-3b06-11eb-9e09-d7e61d6a0624">
+17.
+<bdi>
+Sociogram Information
+<li>
+<a href="#stage-73ac2120-32fc-11eb-8503-3b4fa95b8bc6">
+18.
+<bdi>
+Person Sociogram
+<li>
+<a href="#stage-8dcc71c0-32fe-11eb-8503-3b4fa95b8bc6">
+19.
+<bdi>
+Person Sociogram with Background Image
+<li>
+<a href="#stage-0f0dbd20-32ff-11eb-8982-61526ca14943">
+20.
+<bdi>
+Information about Edge Creation Between Alters
+<li>
+<a href="#stage-692ce010-32ff-11eb-8982-61526ca14943">
+21.
+<bdi>
+Sociogram Edge Creation
+<li>
+<a href="#stage-5a3edf81-3cc5-47b5-8bcd-c5dcb388a718">
+22.
+<bdi>
+Several Node Types on One Stage
+<li>
+<a href="#stage-0ed5f260-226a-4a1d-b4d7-451a3ea2aa84">
+23.
+<bdi>
+People Visiting Clinics
+<li>
+<a href="#stage-2d01b855-3f56-48eb-b9d1-90de86106ff6">
+24.
+<bdi>
+People and Clinics Sociogram
+<li>
+<a href="#stage-903709bb-8e63-5216-8d64-20f49dc3d855">
+25.
+<bdi>
+Dyad Census
+<li>
+<a href="#stage-b267f9e0-32ff-11eb-8982-61526ca14943">
+26.
+<bdi>
+Classmates Dyad Census
+<li>
+<a href="#stage-5d1c3b80-3300-11eb-8982-61526ca14943">
+27.
+<bdi>
+Dyad Census Skipped
+<li>
+<a href="#stage-82824a20-3302-11eb-8982-61526ca14943">
+28.
+<bdi>
+Name Interpreter Introduction
+<li>
+<a href="#stage-0f43c470-3303-11eb-8982-61526ca14943">
+29.
+<bdi>
+Sociogram Attribute Nomination
+<li>
+<a href="#stage-3b85fcc0-3302-11eb-8982-61526ca14943">
+30.
+<bdi>
+Contact Frequency
+<li>
+<a href="#stage-44cbe790-330c-11eb-8982-61526ca14943">
+31.
+<bdi>
+Categorical Group Membership
+<li>
+<a href="#stage-cd76d7f0-32fb-11eb-8503-3b4fa95b8bc6">
+32.
+<bdi>
+Skip Logic and Filtering Info
+<li>
+<a href="#stage-8acc7f90-32fb-11eb-8503-3b4fa95b8bc6">
+33.
+<bdi>
+Relationship Type
+<li>
+<a href="#stage-8f07cf90-330c-11eb-8982-61526ca14943">
+34.
+<bdi>
+Narrative Introduction
+<li>
+<a href="#stage-7fb3b540-330c-11eb-8982-61526ca14943">
+35.
+<bdi>
+Narrative Interface
+<li>
+<a href="#stage-01f266fd-047a-55f9-8324-292f8a544899">
+36.
+<bdi>
+Finish Interview
+<li>
+<a href="#stage-d3e0747e-bcf7-563e-a7fc-5dbf4f67b959">
+37.
+<bdi>
+Not Taking Part
+<li>
+Codebook
+<ul>
+<li>
+<a href="#ego">
+Ego
+<li>
+Node types
+<ul>
+<li>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<li>
+<a href="#entity-14a93cae-06c6-4d40-9c19-66c9ac434d34">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Clinic
+<li>
+<a href="#entity-a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+University
+<li>
+<a href="#entity-83c596f7-2244-425c-b2ed-4186dbf4c815">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Classmate
+<li>
+Edge types
+<ul>
+<li>
+<a href="#entity-a489e869-2555-4896-a760-2d38046b54f9">
+<bdi>
+know
+<li>
+<a href="#entity-8487418e-cd64-452b-9064-b46ffff28a79">
+<bdi>
+conflict
+<li>
+<a href="#entity-df6ff8e9-b20a-4fe7-b293-17ec8b23604f">
+<bdi>
+asks_for_help
+<li>
+<a href="#entity-157d8e4a-f48c-4b80-afe8-d2a3a498f782">
+<bdi>
+visits
+<li>
+Layouts
+<ul>
+<li>
+<a href="#layout-ee090c9b-2b70-4648-a6db-328d4ef4dbfe">
+<bdi>
+sociogram_layout
+<li>
+<a href="#layout-88271ba2-301d-402c-8407-cfa89446ca1d">
+<bdi>
+box_layout
+<li>
+<a href="#layout-820e7722-59db-4878-a017-928502270abd">
+<bdi>
+clinic_sociogram_layout
+<li>
+Assets
+<ul>
+<li>
+Image
+<ul>
+<li>
+<a href="#asset-89aab5e0-8cc9-43de-b564-770aafa87b28">
+<bdi>
+NC-Type and Mark Pos@4x.png
+<li>
+<a href="#asset-ed673344-caac-4702-b029-7fa4b842af75">
+<bdi>
+responsive-political-compass.svg
+<li>
+Network
+<ul>
+<li>
+<a href="#asset-d94b5dae-4ed5-42bf-9d1c-b6585fbe078d">
+<bdi>
+world-universities.csv
+<li>
+<a href="#asset-86b7feeb-b71a-4c15-8eb4-25a75491d512">
+<bdi>
+class roster.csv
+<li>
+Video
+<ul>
+<li>
+<a href="#asset-9e85e738-ebd3-40d5-952e-62f6aef95615">
+<bdi>
+01.mov
+<li>
+<a href="#asset-a1f8d707-c9f2-4990-a544-8cf1148c8ad4">
+<bdi>
+02.mov
+<li>
+<a href="#asset-fd0ec703-7091-448d-a3ff-ec40a6e0256d">
+<bdi>
+03.mov
+<li>
+<a href="#asset-02a6cd2a-8ca1-4126-a847-b3913b312ad4">
+<bdi>
+05.mov
+<li>
+<a href="#asset-1b5d57eb-f86c-4e7d-b8a8-9b4d09e821f4">
+<bdi>
+06.mov
+<li>
+<a href="#asset-f502aa5b-13d3-400f-97fa-2c363d076478">
+<bdi>
+07.mov
+<li>
+<a href="#interface-text">
+Interview wording
+<div id="stage-3a352ae0-32e3-11eb-8503-3b4fa95b8bc6">
+<div data-number="1">
+<h1>
+<bdi>
+Welcome
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Welcome to the Sample Protocol
+<p>
+We developed this sample interview protocol to provide an overview of the features of Interviewer, and give examples of the key tasks associated with conducting a personal network interview. Specifically, we will be discussing:
+<ul>
+<li>
+Options for name generation within Interviewer, including the use of existing roster data
+<li>
+Name interpreter functionality, including dedicated interfaces for certain types of data, and general purpose "form" interfaces for everything else
+<li>
+The use of the Sociogram Interface, and other methods of creating edges
+<li>
+The use of skip logic and network filtering on a stage to minimize response burden
+<li>
+The Narrative Interface as a tool for qualitative network interviewing
+<p>
+To move through this protocol, use the arrows on the left hand side of the screen. When you are ready to continue, click the down arrow.
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Type
+<td>
+Image
+<tr>
+<td>
+Name
+<td>
+<a href="#asset-89aab5e0-8cc9-43de-b564-770aafa87b28">
+<bdi>
+NC-Type and Mark Pos@4x.png
+<tr>
+<td>
+Block Size
+<td>
+Small
+<h2>
+Interviewer Script
+<div id="stage-426884b0-3594-11eb-8030-7590bae3c8d1">
+<div data-number="2">
+<h1>
+<bdi>
+Information Interface
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Information Interface
+<p>
+The screen you are currently viewing was built using the
+<strong>
+Information Interface
+within Architect.
+<p>
+Unlike other interfaces, this interface captures no data from the participant. Instead, researchers are able to include explanatory
+<strong>
+text
+and
+<strong>
+image
+,
+<strong>
+audio
+, and
+<strong>
+video
+files to assist in the administration of Network Canvas Interviews.
+<p>
+While these screens are helpful in guiding interviews, it should be noted that Interviewer has been designed to conduct interviews in a face-to-face setting, where tasks on each screen are able to be fully explained to the participant by the researcher.
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Type
+<td>
+Image
+<tr>
+<td>
+Name
+<td>
+<a href="#asset-89aab5e0-8cc9-43de-b564-770aafa87b28">
+<bdi>
+NC-Type and Mark Pos@4x.png
+<tr>
+<td>
+Block Size
+<td>
+Small
+<h2>
+Interviewer Script
+<div id="stage-3bc23580-acdf-11eb-a565-f3cb02ccfc34">
+<div data-number="3">
+<h1>
+<bdi>
+Ego Form Introduction
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Introducing the Ego Form
+<p>
+Interviewer supports collecting arbitrary data from the participant, through the use of the
+<strong>
+Ego Form
+interface. This interface allows you to present as many questions as you wish to the participant. Answers given are stored separately from node and edge attribute data, and can be exported along with other data.
+<p>
+The next screen uses the Ego Form interface to create an example of a consent form.
+<h2>
+Interviewer Script
+<div id="stage-400b9810-9dc2-11eb-8192-d9f6b822b280">
+<div data-number="4">
+<h1>
+<bdi>
+Consent Form
+<table>
+<tbody>
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-09306238-68e4-498c-8c12-923eb2eec760">
+<bdi dir="ltr">
+participant_consent
+<h2>
+Form
+<span lang="en" dir="ltr">
+<h1>
+Sample Consent Form
+<p>
+<strong>
+STUDY TITLE:
+A Sample Network Canvas Study
+<p>
+<strong>
+RESEARCHER DETAILS:
+Joshua Melville, Northwestern University
+<p>
+<strong>
+PURPOSE OF STUDY:
+Demonstration
+<p>
+By answering
+<strong>
+yes
+below, you confirm the following:
+<ol>
+<li>
+I have read the information sheet, have asked questions and received satisfactory answers
+<li>
+I understand that this project has been reviewed by, and received ethics clearance through, <IRB OR ETHICS BOARD HERE>
+<li>
+I understand that my participation is voluntary and that I am free to withdraw myself or my data at any time, without giving any reason, and without any adverse consequences
+<li>
+I understand who will have access to personal data provided
+<li>
+I understand how personal data will be stored and what will happen to the data at the end of the project
+<li>
+I understand that the research will be written up and published in the public domain.
+<li>
+I understand how to raise concerns or make a complaint
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+Do you consent to participate in this study in accordance with the terms above?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-09306238-68e4-498c-8c12-923eb2eec760">
+<data value="participant_consent" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+participant_consent
+<span lang="en">
+(attribute type: Boolean)
+<tr>
+<td>
+Input control
+<td>
+Boolean Choice
+<h2>
+Interviewer Script
+<div id="stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
+<div data-number="5">
+<h1>
+<bdi>
+Ego Form
+<table>
+<tbody>
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-198bdb95-9556-4775-9c82-22531a382aa5">
+<bdi dir="ltr">
+dob
+,
+<a href="#variable-aa418971-ce17-4f0f-8060-438197298a82">
+<bdi dir="ltr">
+existing_software
+,
+<a href="#variable-4ab18994-a252-47cb-ba19-20b6ffc0e927">
+<bdi dir="ltr">
+first_name
+,
+<a href="#variable-92326a8e-f5a1-4918-8717-a4d6917a9264">
+<bdi dir="ltr">
+languages_spoken
+,
+<a href="#variable-3b5197a9-d024-421c-8663-1e06e0587999">
+<bdi dir="ltr">
+last_name
+,
+<a href="#variable-3609188b-dfbe-482a-995c-d71387e22054">
+<bdi dir="ltr">
+operation_pain
+,
+<a href="#variable-5a77b483-8120-4a64-aff1-c8c5d4ac33d1">
+<bdi dir="ltr">
+other_info
+,
+<a href="#variable-09306238-68e4-498c-8c12-923eb2eec760">
+<bdi dir="ltr">
+participant_consent
+,
+<a href="#variable-835ea5b5-1fbf-472d-ad3a-df74ec1d6870">
+<bdi dir="ltr">
+preferred_contact_method
+, and
+<a href="#variable-d2ac00d6-337a-4ce4-87de-028eccd81617">
+<bdi dir="ltr">
+research_support
+<h2>
+Skip Logic
+<table>
+<tbody>
+<tr>
+<td>
+Action
+<td>
+SKIP
+<tr>
+<td>
+Destination
+<td>
+Stage 37 —
+<bdi>
+Not Taking Part
+<tr>
+<td>
+Rules
+<td>
+<strong>
+Participant
+has
+<span data-rule-part="attribute">
+<data value="participant_consent" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+participant_consent
+<span data-rule-part="operator">
+that is exactly equal to
+<span data-rule-part="operand">
+<bdi dir="ltr" data-rule-part="value">
+false
+<h2>
+Form
+<span lang="en" dir="ltr">
+<h1>
+Conventional Ego Data Collection Example
+<p>
+This screen shows an example of a more conventional participant-level data collection form. Note the collection of many different types of data, and the use of touch optimized input controls alongside more familiar text entry.
+<p>
+Interviewer is not intended to replace dedicated participant-level survey tools. However, it can be used to collect basic ego data, and is especially useful if you need to collect information that can link your participant to survey data collected through a different platform.
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+What is your first name?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-4ab18994-a252-47cb-ba19-20b6ffc0e927">
+<data value="first_name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+first_name
+<span lang="en">
+(attribute type: Text)
+<tr>
+<td>
+Input control
+<td>
+Text Input
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+What is your last name?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-3b5197a9-d024-421c-8663-1e06e0587999">
+<data value="last_name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+last_name
+<span lang="en">
+(attribute type: Text)
+<tr>
+<td>
+Input control
+<td>
+Text Input
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+What is your date of birth?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-198bdb95-9556-4775-9c82-22531a382aa5">
+<data value="dob" data-attribute-type="datetime">
+<span aria-hidden="true">
+<span dir="auto">
+dob
+<span lang="en">
+(attribute type: Date)
+<tr>
+<td>
+Input control
+<td>
+Date Picker
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+Which of the following languages do you speak fluently?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-92326a8e-f5a1-4918-8717-a4d6917a9264">
+<data value="languages_spoken" data-attribute-type="categorical">
+<span aria-hidden="true">
+<span dir="auto">
+languages_spoken
+<span lang="en">
+(attribute type: Categorical)
+<tr>
+<td>
+Input control
+<td>
+Toggle Button Group
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+Overall, how satisfied are you with existing social network analysis software?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-aa418971-ce17-4f0f-8060-438197298a82">
+<data value="existing_software" data-attribute-type="ordinal">
+<span aria-hidden="true">
+<span dir="auto">
+existing_software
+<span lang="en">
+(attribute type: Ordinal)
+<tr>
+<td>
+Input control
+<td>
+Radio Group
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+How satisfied are you with the level of support you receive?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-d2ac00d6-337a-4ce4-87de-028eccd81617">
+<data value="research_support" data-attribute-type="ordinal">
+<span aria-hidden="true">
+<span dir="auto">
+research_support
+<span lang="en">
+(attribute type: Ordinal)
+<tr>
+<td>
+Input control
+<td>
+Likert Scale
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+Thinking back to your last medical procedure, how much pain do you feel you experienced?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-3609188b-dfbe-482a-995c-d71387e22054">
+<data value="operation_pain" data-attribute-type="scalar">
+<span aria-hidden="true">
+<span dir="auto">
+operation_pain
+<span lang="en">
+(attribute type: Scalar)
+<tr>
+<td>
+Input control
+<td>
+Visual Analog Scale
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+How would you prefer to be contacted about your next interview?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-835ea5b5-1fbf-472d-ad3a-df74ec1d6870">
+<data value="preferred_contact_method" data-attribute-type="categorical">
+<span aria-hidden="true">
+<span dir="auto">
+preferred_contact_method
+<span lang="en">
+(attribute type: Categorical)
+<tr>
+<td>
+Input control
+<td>
+Checkbox Group
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+Is there any other information you would like to provide at this time?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-5a77b483-8120-4a64-aff1-c8c5d4ac33d1">
+<data value="other_info" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+other_info
+<span lang="en">
+(attribute type: Text)
+<tr>
+<td>
+Input control
+<td>
+Text Area
+<h2>
+Interviewer Script
+<div id="stage-33a5faa0-32e4-11eb-8503-3b4fa95b8bc6">
+<div data-number="6">
+<h1>
+<bdi>
+Generating Nodes
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Generating Nodes
+<p>
+The first key step within a social network interview is the generation of the network members - or nodes. On the next screen you will see an example of a Name Generator Interface using
+<strong>
+Quick Add
+, which asks you to enter the names of any individuals whom you have felt close to or have discussed important personal matters with.
+<p>
+Enter the names of these individuals by pressing the
+<strong>
+‘Add a Person’ Icon
+at the bottom right corner of the screen. Type the name of the individual and press enter. Numerous individuals can be entered in rapid succession.
+<p>
+Researchers are able to choose from four types of name generator interfaces based on their priorities and needs. A researcher might choose this 'quick add' name generator if they wish to prioritize the elicitation of many names as quickly as possible. If a mistake is made, nodes can be easily deleted by dragging them toward the bottom of the screen into the garbage bin that appears.
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Type
+<td>
+Video
+<tr>
+<td>
+Name
+<td>
+<a href="#asset-9e85e738-ebd3-40d5-952e-62f6aef95615">
+<bdi>
+01.mov
+<tr>
+<td>
+Block Size
+<td>
+Medium
+<tr>
+<td>
+Playback
+<td>
+Starts automatically and repeats
+<h2>
+Interviewer Script
+<div id="stage-f6cff4b0-32e7-11eb-8503-3b4fa95b8bc6">
+<div data-number="7">
+<h1>
+<bdi>
+Quick Add Name Generator
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-c7053a78-bcd5-44bb-bfca-36c8aefa793f">
+<bdi dir="ltr">
+name
+<h2>
+Quick Add
+<table>
+<tbody>
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-c7053a78-bcd5-44bb-bfca-36c8aefa793f">
+<data value="name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+name
+<span lang="en">
+(attribute type: Text)
+<tr>
+<td>
+Type
+<td>
+Text
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Within the
+<strong>
+past 6 months
+, who have you felt
+<strong>
+close to
+, or discussed
+<strong>
+important personal matters
+with?
+<h2>
+Customize built-in wording
+<table>
+<tbody>
+<tr>
+<td>
+Quick-add placeholder
+<td>
+<span lang="en" dir="ltr">
+Type a name, then press Enter
+<h2>
+Interviewer Script
+<div id="stage-73f13080-32e8-11eb-8503-3b4fa95b8bc6">
+<div data-number="8">
+<h1>
+<bdi>
+Name Generation Using a Side Panel
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Name Generation Using a Side Panel
+<p>
+Sometimes the individuals named within network interviews have multiple relationships with the interviewee that are important to the researcher. For example, someone might be a
+<em>
+close friend
+but also a
+<em>
+co-worker
+. Instead of having the research participant enter these names twice, researchers can use
+<strong>
+Side Panels
+to allow the participant to select and drag over nodes already entered from the in-progress interview. The use of Side Panels speeds data entry, and can be used for simple name interpreter functionality.
+<p>
+Side panels can also be populated before the interview (when building the protocol within Architect) by adding a network data file containing a roster of individuals from which all participants would be able to select - such as a classroom. This is the first of three locations where roster data can be used in your protocol.
+<p>
+On the next screen - add individuals by clicking the ‘Add a Person' Icon or dragging individuals from the side panel.
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Type
+<td>
+Video
+<tr>
+<td>
+Name
+<td>
+<a href="#asset-a1f8d707-c9f2-4990-a544-8cf1148c8ad4">
+<bdi>
+02.mov
+<tr>
+<td>
+Block Size
+<td>
+Medium
+<tr>
+<td>
+Playback
+<td>
+Starts automatically and repeats
+<h2>
+Interviewer Script
+<div id="stage-39e14c40-32e8-11eb-8503-3b4fa95b8bc6">
+<div data-number="9">
+<h1>
+<bdi>
+Quick Add with Sidepanel
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-1d6a2675-3cff-4740-8c56-d5f26982eaeb">
+<bdi dir="ltr">
+discuss_network_research
+and
+<a href="#variable-c7053a78-bcd5-44bb-bfca-36c8aefa793f">
+<bdi dir="ltr">
+name
+<h2>
+Quick Add
+<table>
+<tbody>
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-c7053a78-bcd5-44bb-bfca-36c8aefa793f">
+<data value="name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+name
+<span lang="en">
+(attribute type: Text)
+<tr>
+<td>
+Type
+<td>
+Text
+<h2>
+Panels
+<ol>
+<li>
+<table>
+<tbody>
+<tr>
+<td>
+Title
+<td>
+<span lang="en" dir="ltr">
+People you have already mentioned
+<tr>
+<td>
+Data Source
+<td>
+<p>
+<em>
+Existing network
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Within the
+<strong>
+past 6 months
+, who have you discussed
+<strong>
+social networks research
+with?
+<table>
+<thead>
+<tr>
+<th>
+Attribute
+<th>
+Value
+<tbody>
+<tr>
+<td>
+<a href="#variable-1d6a2675-3cff-4740-8c56-d5f26982eaeb">
+<data value="discuss_network_research" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+discuss_network_research
+<span lang="en">
+(attribute type: Boolean)
+<td>
+<em>
+TRUE
+<h2>
+Customize built-in wording
+<table>
+<tbody>
+<tr>
+<td>
+Quick-add placeholder
+<td>
+<span lang="en" dir="ltr">
+Type a name, then press Enter
+<h2>
+Interviewer Script
+<div id="stage-501a9420-32e9-11eb-8503-3b4fa95b8bc6">
+<div data-number="10">
+<h1>
+<bdi>
+Name Generator using Forms
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Name Generation using Forms
+<p>
+The previous two name generator tasks have used the
+<strong>
+Quick Add
+version of our Name Generator, which means that the participant only needed to enter a name for the alter in order to add them to the interview.
+<p>
+For more in-depth data collection about alters as they are collected, we provide a version of the name generator that uses
+<strong>
+Forms
+. A form is a collection of one or more variables which is shown to the participant each time they click the 'Add a Person' Icon on the name generator.
+<p>
+For example, on the next screen, Clinics or Health Care Providers visited within the past 12 months are entered. Names are required, along with date of visit and a text description of the purpose of the visit.
+<p>
+The choice of name generation interface should depend on the priorities of the researcher. The
+<em>
+Quick Add
+version back-loads the burden of name interpreter tasks, whereas the
+<em>
+Name Generator using Forms
+front-loads some of that burden.
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Type
+<td>
+Video
+<tr>
+<td>
+Name
+<td>
+<a href="#asset-fd0ec703-7091-448d-a3ff-ec40a6e0256d">
+<bdi>
+03.mov
+<tr>
+<td>
+Block Size
+<td>
+Medium
+<tr>
+<td>
+Playback
+<td>
+Starts automatically and repeats
+<h2>
+Interviewer Script
+<div id="stage-1aa15990-32ea-11eb-8503-3b4fa95b8bc6">
+<div data-number="11">
+<h1>
+<bdi>
+Clinic or Health Care Provider Name Generator
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-14a93cae-06c6-4d40-9c19-66c9ac434d34">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Clinic
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-1d1460f2-8c11-4f66-8647-83801116aebf">
+<bdi dir="ltr">
+last_visit
+,
+<a href="#variable-45a62b9c-42ec-4735-bf1a-4074a2001d2c">
+<bdi dir="ltr">
+name
+, and
+<a href="#variable-37fb19da-3ec0-4427-bb4b-3b59003a7e60">
+<bdi dir="ltr">
+visit_purpose
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Within
+<strong>
+the past 12 months
+, which
+<strong>
+clinics
+or
+<strong>
+healthcare providers
+have you visited?
+<h2>
+Form
+<h3>
+Title:
+<span lang="en" dir="ltr">
+Add a Clinic or Health Care Provider
+<span lang="en" dir="ltr">
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+What is the name of this clinic or health care provider?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-45a62b9c-42ec-4735-bf1a-4074a2001d2c">
+<data value="name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+name
+<span lang="en">
+(attribute type: Text)
+<tr>
+<td>
+Input control
+<td>
+Text Input
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+When was your visit?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-1d1460f2-8c11-4f66-8647-83801116aebf">
+<data value="last_visit" data-attribute-type="datetime">
+<span aria-hidden="true">
+<span dir="auto">
+last_visit
+<span lang="en">
+(attribute type: Date)
+<tr>
+<td>
+Input control
+<td>
+Date Picker
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+In your own words, what was the purpose of your visit?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-37fb19da-3ec0-4427-bb4b-3b59003a7e60">
+<data value="visit_purpose" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+visit_purpose
+<span lang="en">
+(attribute type: Text)
+<tr>
+<td>
+Input control
+<td>
+Text Area
+<h2>
+Interviewer Script
+<div id="stage-ae3f75f0-32eb-11eb-8503-3b4fa95b8bc6">
+<div data-number="12">
+<h1>
+<bdi>
+Name Generator with Roster Info
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Name Generation Using Roster Data
+<p>
+Interviewer also supports the use of rosters containing pre-populated lists of names. The name generator you saw earlier featuring a side panel for "people already mentioned" is one place this roster data can be used, but the following two screens demonstrate our dedicated interface for this type of data.
+<p>
+The roster interface is split into two panels. One panel displays 'cards' that represent each item in your roster. The other panel represents nodes in the interview, and will initially be empty.
+<strong>
+To nominate an alter
+, the participant must drag a card from the first panel, into the second. This card will then be removed from the card list, and a node will be created representing the roster member in the interview network.
+<p>
+The interface supports configurable options for sorting cards, searching for cards, and displaying cards.
+<p>
+The first screen you will see shows a smaller roster. Alters elicited on this stage will be used on a later stage (Dyad Census) which requires at
+<em>
+at least two nodes be nominated.
+Please be sure to
+<strong>
+nominate at least two classmates from the roster.
+<p>
+The second screen shows a larger roster. Where the roster is above 100 members in size, the participant must use the search function before any cards are shown.
+<h2>
+Interviewer Script
+<div id="stage-01455ba0-32ee-11eb-8503-3b4fa95b8bc6">
+<div data-number="13">
+<h1>
+<bdi>
+Small Roster - Classroom
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-83c596f7-2244-425c-b2ed-4186dbf4c815">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Classmate
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-f2d1248f-89b4-500d-9628-955812bb5ba5">
+<bdi dir="ltr">
+first_language
+,
+<a href="#variable-8d222a50-e5aa-55f1-8826-215a75f5c1f0">
+<bdi dir="ltr">
+first_name
+,
+<a href="#variable-5a9169fc-a227-5e88-9cf7-2eaa7b5c69b7">
+<bdi dir="ltr">
+last_name
+, and
+<a href="#variable-aaea6771-82a2-5fb9-87be-ead0fc85998a">
+<bdi dir="ltr">
+name
+<h2>
+DataSource
+<table>
+<tbody>
+<tr>
+<td>
+Type
+<td>
+Network
+<tr>
+<td>
+Name
+<td>
+<a href="#asset-86b7feeb-b71a-4c15-8eb4-25a75491d512">
+<bdi>
+class roster.csv
+<h2>
+Roster panel
+<table>
+<tbody>
+<tr>
+<td>
+Title
+<td>
+<span lang="en" dir="ltr">
+Available to add
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Please select any members of your class that you spend time with
+<strong>
+other than when studying
+. Tap a card to select, and press the
+<strong>
+down arrow
+when you are finished.
+<h2>
+Customize built-in wording
+<table>
+<tbody>
+<tr>
+<td>
+Everything added
+<td>
+<span lang="en" dir="ltr">
+There is nothing left to add from this list.
+<h2>
+Interviewer Script
+<div id="stage-dfde4a90-32ec-11eb-8503-3b4fa95b8bc6">
+<div data-number="14">
+<h1>
+<bdi>
+University Roster
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+University
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-1fa1d09b-2964-5ca5-8bf5-06361de28469">
+<bdi dir="ltr">
+country
+,
+<a href="#variable-aea43d4f-4170-50ab-99d5-45fb454cf678">
+<bdi dir="ltr">
+name
+, and
+<a href="#variable-6ac7fbc7-e0e9-5873-910d-dfe9917177d5">
+<bdi dir="ltr">
+website
+<h2>
+DataSource
+<table>
+<tbody>
+<tr>
+<td>
+Type
+<td>
+Network
+<tr>
+<td>
+Name
+<td>
+<a href="#asset-d94b5dae-4ed5-42bf-9d1c-b6585fbe078d">
+<bdi>
+world-universities.csv
+<h2>
+Roster panel
+<table>
+<tbody>
+<tr>
+<td>
+Title
+<td>
+<span lang="en" dir="ltr">
+Available to add
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Which universities have you either
+<strong>
+visited
+or
+<strong>
+studied at
+?
+<h2>
+Customize built-in wording
+<table>
+<tbody>
+<tr>
+<td>
+Everything added
+<td>
+<span lang="en" dir="ltr">
+There is nothing left to add from this list.
+<h2>
+Interviewer Script
+<div id="stage-d194abe6-e9c8-5c58-ae16-280832df308b">
+<div data-number="15">
+<h1>
+<bdi>
+University Per-alter Form
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+University Per-alter Form
+<p>
+Name interpreter interfaces can also be used to capture data about the network members named. On the next screens, we will first demonstrate how data might be captured utilizing a
+<strong>
+Per Alter Form
+, which shows a form for each alter - in this case, University - that the participant named.
+<h2>
+Interviewer Script
+<div id="stage-3ca90480-32f8-11eb-8503-3b4fa95b8bc6">
+<div data-number="16">
+<h1>
+<bdi>
+University Per Alter Form
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+University
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-d91ca102-954d-4da1-b8b8-d9490c7bca44">
+<bdi dir="ltr">
+overall_review
+and
+<a href="#variable-95c5bb4d-5ac2-4ddd-8dd9-fca518f15748">
+<bdi dir="ltr">
+visited
+<h2>
+Form
+<span lang="en" dir="ltr">
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+Did you visit
+<data value="label" data-attribute-type="dynamic">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+label
+or study there?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-95c5bb4d-5ac2-4ddd-8dd9-fca518f15748">
+<data value="visited" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+visited
+<span lang="en">
+(attribute type: Boolean)
+<tr>
+<td>
+Input control
+<td>
+Boolean Choice
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Question
+<td>
+<span lang="en" dir="ltr">
+<p>
+Overall, how would you describe your experience at
+<data value="label" data-attribute-type="dynamic">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+label
+?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-d91ca102-954d-4da1-b8b8-d9490c7bca44">
+<data value="overall_review" data-attribute-type="ordinal">
+<span aria-hidden="true">
+<span dir="auto">
+overall_review
+<span lang="en">
+(attribute type: Ordinal)
+<tr>
+<td>
+Input control
+<td>
+Likert Scale
+<h2>
+Interviewer Script
+<div id="stage-36e08b20-3b06-11eb-9e09-d7e61d6a0624">
+<div data-number="17">
+<h1>
+<bdi>
+Sociogram Information
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Using the Sociogram
+<p>
+The next interface we will introduce is the
+<strong>
+Sociogram
+. Participants use this interface to position their alters on the screen, create ties between them, and to nominate alters as having a given attribute.
+<p>
+On the next two screens you will be asked to position alters onto the Sociogram screen, first onto a default image of concentric circles, placing folks who know each other closer together and those who do not know each other farther away. On the second screen, you will see an example of a customized responsive background image, using the political compass diagram. We included this image by adding it as a resource when we were building the protocol within Architect. This allows the researcher immense flexibility in how the Sociogram might be utilized.
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Type
+<td>
+Video
+<tr>
+<td>
+Name
+<td>
+<a href="#asset-02a6cd2a-8ca1-4126-a847-b3913b312ad4">
+<bdi>
+05.mov
+<tr>
+<td>
+Block Size
+<td>
+Medium
+<tr>
+<td>
+Playback
+<td>
+Starts automatically and repeats
+<h2>
+Interviewer Script
+<div id="stage-73ac2120-32fc-11eb-8503-3b4fa95b8bc6">
+<div data-number="18">
+<h1>
+<bdi>
+Person Sociogram
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<tr>
+<td>
+Layout
+<td>
+<bdi>
+sociogram_layout
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Please position the people you have named amongst the concentric circles. Place people who know each other together, and put people you are closer to towards the center of the circles.
+<tr>
+<td>
+Task
+<td>
+Position nodes
+<h2>
+Interviewer Script
+<div id="stage-8dcc71c0-32fe-11eb-8503-3b4fa95b8bc6">
+<div data-number="19">
+<h1>
+<bdi>
+Person Sociogram with Background Image
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<tr>
+<td>
+Layout
+<td>
+<bdi>
+box_layout
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Please position the people you have named in the boxes according to which group you feel they most belong to
+<tr>
+<td>
+Task
+<td>
+Position nodes
+<h2>
+Interviewer Script
+<div id="stage-0f0dbd20-32ff-11eb-8982-61526ca14943">
+<div data-number="20">
+<h1>
+<bdi>
+Information about Edge Creation Between Alters
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Creating Edges on the Sociogram
+<p>
+Once alters have been positioned on the screen, the
+<em>
+Sociogram Interface
+can also be used to measure relationships between alters.
+<p>
+On the next screens you will be asked to create connections or
+<strong>
+edges
+between individuals who have a certain relationship with each other. To do this, you tap one node and then tap a second node. You can go through this process again to remove a tie.
+<p>
+Multiple kinds of edges can be created. While on the first screen we ask you to connect any two people who might spend time together without you being there, on the second screen we ask you to connect individuals are have conflict or who do not get along with each other well.
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Type
+<td>
+Video
+<tr>
+<td>
+Name
+<td>
+<a href="#asset-1b5d57eb-f86c-4e7d-b8a8-9b4d09e821f4">
+<bdi>
+06.mov
+<tr>
+<td>
+Block Size
+<td>
+Medium
+<tr>
+<td>
+Playback
+<td>
+Starts automatically and repeats
+<h2>
+Interviewer Script
+<div id="stage-692ce010-32ff-11eb-8982-61526ca14943">
+<div data-number="21">
+<h1>
+<bdi>
+Sociogram Edge Creation
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<tr>
+<td>
+Layout
+<td>
+<bdi>
+sociogram_layout
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Please connect any two people who might spend time together without you being there
+<tr>
+<td>
+Task
+<td>
+Connect nodes
+<tr>
+<td>
+Allow positioning
+<td>
+Yes
+<tr>
+<td>
+Creates edge
+<td>
+<a href="#entity-a489e869-2555-4896-a760-2d38046b54f9">
+<bdi>
+know
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Please connect any two people who have conflict, or who don't get on well with each other
+<tr>
+<td>
+Task
+<td>
+Connect nodes
+<tr>
+<td>
+Allow positioning
+<td>
+Yes
+<tr>
+<td>
+Creates edge
+<td>
+<a href="#entity-8487418e-cd64-452b-9064-b46ffff28a79">
+<bdi>
+conflict
+<h2>
+Interviewer Script
+<div id="stage-5a3edf81-3cc5-47b5-8bcd-c5dcb388a718">
+<div data-number="22">
+<h1>
+<bdi>
+Several Node Types on One Stage
+<h2>
+Skip Logic
+<table>
+<tbody>
+<tr>
+<td>
+Action
+<td>
+SKIP
+<tr>
+<td>
+Destination
+<td>
+Next available stage
+<tr>
+<td>
+Rules
+<td>
+<span aria-hidden="true">
+<span aria-hidden="true">
+<span dir="auto">
+<strong>
+<bdi dir="ltr">
+Clinic
+<span data-rule-part="operator">
+does not exist
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Several Node Types on One Stage
+<p>
+Until now, each screen has shown one type of node. A single stage can also include
+<strong>
+more than one node type
+. Here, it can show both the
+<em>
+people
+you named and the
+<em>
+clinics or health care providers
+you named.
+<p>
+An edge type can be limited to certain pairs of node types, and it can have a
+<strong>
+direction
+. A directed edge is drawn as an arrow from one node to another. The edge type on the next screens is called
+<em>
+visits
+. It can only go from a person to a clinic, and it points from the person to the clinic.
+<p>
+Because of this, the next screen shows one person at a time. The clinics are listed for you to tap, and tapping a clinic creates the
+<em>
+visits
+edge from that person to the clinic. Clinics never take a turn as the focal node, because a clinic cannot visit a person.
+<p>
+The
+<em>
+Sociogram
+that follows places everyone on the screen automatically, so you do not need to drag any nodes. You will be asked to tap the people and clinics that you would trust for advice about your health.
+<h2>
+Interviewer Script
+<div id="stage-0ed5f260-226a-4a1d-b4d7-451a3ea2aa84">
+<div data-number="23">
+<h1>
+<bdi>
+People Visiting Clinics
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Tap each clinic or health care provider that
+<data value="label" data-attribute-type="dynamic">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+label
+has visited.
+<tr>
+<td>
+Creates edge
+<td>
+<a href="#entity-157d8e4a-f48c-4b80-afe8-d2a3a498f782">
+<bdi>
+visits
+<tr>
+<td>
+Focal node types
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<tr>
+<td>
+Listed node types
+<td>
+<a href="#entity-14a93cae-06c6-4d40-9c19-66c9ac434d34">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Clinic
+<tr>
+<td>
+Edge direction
+<td>
+From the focal node to the listed nodes
+<h2>
+Interviewer Script
+<div id="stage-2d01b855-3f56-48eb-b9d1-90de86106ff6">
+<div data-number="24">
+<h1>
+<bdi>
+People and Clinics Sociogram
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<a href="#entity-14a93cae-06c6-4d40-9c19-66c9ac434d34">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Clinic
+<tr>
+<td>
+Layout
+<td>
+<bdi>
+clinic_sociogram_layout
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-06daf49b-b40d-4f8d-a887-a43c117e0647">
+<bdi dir="ltr">
+trusted_health_advice
+and
+<a href="#variable-39ba708a-5b44-4ea7-b6fb-dca86ef9c6f8">
+<bdi dir="ltr">
+trusted_health_advice
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Tap each person, clinic or health care provider that you would trust for advice about your health.
+<tr>
+<td>
+Task
+<td>
+Nominate nodes
+<tr>
+<td>
+Allow positioning
+<td>
+Yes
+<tr>
+<td>
+Nomination attribute
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<a href="#variable-06daf49b-b40d-4f8d-a887-a43c117e0647">
+<data value="trusted_health_advice" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+trusted_health_advice
+<span lang="en">
+(attribute type: Boolean)
+<tr>
+<td>
+Nomination attribute
+<td>
+<a href="#entity-14a93cae-06c6-4d40-9c19-66c9ac434d34">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Clinic
+<a href="#variable-39ba708a-5b44-4ea7-b6fb-dca86ef9c6f8">
+<data value="trusted_health_advice" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+trusted_health_advice
+<span lang="en">
+(attribute type: Boolean)
+<h2>
+Behaviours
+<table>
+<tbody>
+<tr>
+<td>
+Automatic layout enabled
+<td>
+<em>
+TRUE
+<h2>
+Interviewer Script
+<div id="stage-903709bb-8e63-5216-8d64-20f49dc3d855">
+<div data-number="25">
+<h1>
+<bdi>
+Dyad Census
+<h2>
+Skip Logic
+<table>
+<tbody>
+<tr>
+<td>
+Action
+<td>
+SKIP
+<tr>
+<td>
+Destination
+<td>
+Next available stage
+<tr>
+<td>
+Rules
+<td>
+<span aria-hidden="true">
+<span aria-hidden="true">
+<span dir="auto">
+<strong>
+<bdi dir="ltr">
+Classmate
+<span data-rule-part="operator">
+does not exist
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Dyad Census
+<p>
+Edges can also be made between alters using something called the
+<strong>
+Dyad Census Interface
+.
+<p>
+While before we showed how ties can be captured by placing and drawing edges between nodes on the
+<em>
+Sociogram
+itself, some researchers might want each potential edge between alters to be systematically queried.
+<p>
+In the next screens, if you selected two or more classmate alters on the prior
+<em>
+Small Roster Name Generator
+, then you will be systematically presented every possible pair of alters. By answering 'Yes' to if these two individuals spend time together outside of class, an edge between both alters will then be created.
+<p>
+The second question uses a directed edge type, so the order of the pair matters. Each pair is shown twice, once in each order, and answering 'Yes' creates an edge that points from the first classmate to the second.
+<h2>
+Interviewer Script
+<div id="stage-b267f9e0-32ff-11eb-8982-61526ca14943">
+<div data-number="26">
+<h1>
+<bdi>
+Classmates Dyad Census
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+To the best of your knowledge, do
+<data value="First node: label" data-attribute-type="dynamic">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+First node: label
+and
+<data value="Second node: label" data-attribute-type="dynamic">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Second node: label
+spend time together outside of class?
+<tr>
+<td>
+Creates edge
+<td>
+<a href="#entity-a489e869-2555-4896-a760-2d38046b54f9">
+<bdi>
+know
+<tr>
+<td>
+Node types
+<td>
+<a href="#entity-83c596f7-2244-425c-b2ed-4186dbf4c815">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Classmate
+<tr>
+<td>
+Pairs that the participant is asked about
+<td>
+<ul>
+<li>
+<a href="#entity-83c596f7-2244-425c-b2ed-4186dbf4c815">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Classmate
+<a href="#entity-83c596f7-2244-425c-b2ed-4186dbf4c815">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Classmate
+<small>
+One question about each pair
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+To the best of your knowledge, does
+<data value="First node: label" data-attribute-type="dynamic">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+First node: label
+ask
+<data value="Second node: label" data-attribute-type="dynamic">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Second node: label
+for help with schoolwork?
+<tr>
+<td>
+Creates edge
+<td>
+<a href="#entity-df6ff8e9-b20a-4fe7-b293-17ec8b23604f">
+<bdi>
+asks_for_help
+<tr>
+<td>
+Node types
+<td>
+<a href="#entity-83c596f7-2244-425c-b2ed-4186dbf4c815">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Classmate
+<tr>
+<td>
+Pairs that the participant is asked about
+<td>
+<ul>
+<li>
+<a href="#entity-83c596f7-2244-425c-b2ed-4186dbf4c815">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Classmate
+<a href="#entity-83c596f7-2244-425c-b2ed-4186dbf4c815">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Classmate
+<small>
+Two questions about each pair, one for each direction
+<h2>
+Interviewer Script
+<div id="stage-5d1c3b80-3300-11eb-8982-61526ca14943">
+<div data-number="27">
+<h1>
+<bdi>
+Dyad Census Skipped
+<h2>
+Skip Logic
+<table>
+<tbody>
+<tr>
+<td>
+Action
+<td>
+SKIP
+<tr>
+<td>
+Destination
+<td>
+Next available stage
+<tr>
+<td>
+Rules
+<td>
+<span aria-hidden="true">
+<span aria-hidden="true">
+<span dir="auto">
+<strong>
+<bdi dir="ltr">
+Classmate
+<span data-rule-part="operator">
+exists
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Please create some "classmate" nodes
+<p>
+The dyad census interface was not shown because you do not have any "classmates" in this interview network.
+<p>
+To see the dyad census interface:
+<ol>
+<li>
+Click the timeline on the left to show the interview timeline
+<li>
+Click on Stage "10. Small Roster - Classroom"
+<li>
+Add two or more classmates
+<li>
+Return to Stage "19. Classmates Dyad Census"
+<h2>
+Interviewer Script
+<div id="stage-82824a20-3302-11eb-8982-61526ca14943">
+<div data-number="28">
+<h1>
+<bdi>
+Name Interpreter Introduction
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Name Interpreter Techniques
+<p>
+On the next series of screens, we will demonstrate several ways that information can be gathered about numerous alters at once using either the
+<em>
+Sociogram Interface
+or by using various
+<strong>
+Name Interpreter Interfaces
+<p>
+When a researcher wants to ask a question where the answer is either
+<em>
+Yes
+or
+<em>
+No
+, they may wish to utilize a sociogram screen so participants just select particular individuals. For example, on this screen we ask to select anyone whom you have asked for advice within the prior 6 months.
+<p>
+Following the
+<em>
+Sociogram
+, we demonstrate the
+<strong>
+Ordinal Bin Interface
+, where nodes appear at the top and can be quickly sorted into the correct category, and rearranged at any point. Next, the
+<strong>
+Categorical Bin Interface
+is demonstrated, where nodes can again be sorted into the most appropriate category. Bins can be clicked on to move nodes after they have been placed.
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Type
+<td>
+Video
+<tr>
+<td>
+Name
+<td>
+<a href="#asset-f502aa5b-13d3-400f-97fa-2c363d076478">
+<bdi>
+07.mov
+<tr>
+<td>
+Block Size
+<td>
+Medium
+<tr>
+<td>
+Playback
+<td>
+Starts automatically and repeats
+<h2>
+Interviewer Script
+<div id="stage-0f43c470-3303-11eb-8982-61526ca14943">
+<div data-number="29">
+<h1>
+<bdi>
+Sociogram Attribute Nomination
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<tr>
+<td>
+Layout
+<td>
+<bdi>
+sociogram_layout
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-7e84034b-9aa5-4996-a1c4-2deb3e38c645">
+<bdi dir="ltr">
+provides_advice
+and
+<a href="#variable-20cf8ab4-9356-4568-81e2-8460258e1b45">
+<bdi dir="ltr">
+provides_material_support
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Please select anyone who you have asked for advice within the previous 6 months
+<tr>
+<td>
+Task
+<td>
+Nominate nodes
+<tr>
+<td>
+Allow positioning
+<td>
+Yes
+<tr>
+<td>
+Nomination attribute
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<a href="#variable-7e84034b-9aa5-4996-a1c4-2deb3e38c645">
+<data value="provides_advice" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+provides_advice
+<span lang="en">
+(attribute type: Boolean)
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Please select anyone who has supported you financially within the previous 6 months
+<tr>
+<td>
+Task
+<td>
+Nominate nodes
+<tr>
+<td>
+Allow positioning
+<td>
+Yes
+<tr>
+<td>
+Nomination attribute
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<a href="#variable-20cf8ab4-9356-4568-81e2-8460258e1b45">
+<data value="provides_material_support" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+provides_material_support
+<span lang="en">
+(attribute type: Boolean)
+<h2>
+Interviewer Script
+<div id="stage-3b85fcc0-3302-11eb-8982-61526ca14943">
+<div data-number="30">
+<h1>
+<bdi>
+Contact Frequency
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-6637c4a8-c383-4a54-bfd8-7f093a1cb4e1">
+<bdi dir="ltr">
+communication_freq
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+When was the last time that you communicated with each of the people you named?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-6637c4a8-c383-4a54-bfd8-7f093a1cb4e1">
+<data value="communication_freq" data-attribute-type="ordinal">
+<span aria-hidden="true">
+<span dir="auto">
+communication_freq
+<span lang="en">
+(attribute type: Ordinal)
+<h2>
+Interviewer Script
+<div id="stage-44cbe790-330c-11eb-8982-61526ca14943">
+<div data-number="31">
+<h1>
+<bdi>
+Categorical Group Membership
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-132ad372-2ef2-4eec-820e-9eae91829e53">
+<bdi dir="ltr">
+group
+and
+<a href="#variable-1380a661-ae08-4477-8e53-253f6c928ed9">
+<bdi dir="ltr">
+group_other
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Which of these options best describes how you know this person?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-132ad372-2ef2-4eec-820e-9eae91829e53">
+<data value="group" data-attribute-type="categorical">
+<span aria-hidden="true">
+<span dir="auto">
+group
+<span lang="en">
+(attribute type: Categorical)
+<tr>
+<td>
+Other attribute
+<td>
+<a href="#variable-1380a661-ae08-4477-8e53-253f6c928ed9">
+<data value="group_other" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+group_other
+<span lang="en">
+(attribute type: Text)
+<tr>
+<td>
+Other attribute prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+Which context best describes how you know this person?
+<tr>
+<td>
+Other option label
+<td>
+<span lang="en" dir="ltr">
+<p>
+Other
+<h2>
+Interviewer Script
+<div id="stage-cd76d7f0-32fb-11eb-8503-3b4fa95b8bc6">
+<div data-number="32">
+<h1>
+<bdi>
+Skip Logic and Filtering Info
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Skip Logic and Network Filtering
+<p>
+On the next screen, we have implemented both skip logic and network filtering for the stage.
+<p>
+Skip logic is a feature that allows you to conditionally skip or show a stage within an interview, based on information previously provided by a participant. By implementing skip logic, a participant will bypass information not relevant to them, thus making for a more streamlined interview process. Skip logic rules can be based on
+<em>
+ego, alter,
+or
+<em>
+edges
+and resolve to either
+<strong>
+true
+or
+<strong>
+false
+which determines whether the stage is shown.
+<p>
+Network filtering refers to a feature that allows you to define rules that determine which nodes or edges should be shown on a given stage. It can be used to only show a subset of a network, based on node type, node attributes, and edge types.
+<p>
+In summary,
+<em>
+skip logic
+determines if a stage should be shown at all and
+<em>
+network filtering
+determines which nodes should be shown on a given stage.
+<div lang="en" dir="ltr">
+<table>
+<tbody>
+<tr>
+<td>
+Type
+<td>
+Image
+<tr>
+<td>
+Name
+<td>
+<a href="#asset-89aab5e0-8cc9-43de-b564-770aafa87b28">
+<bdi>
+NC-Type and Mark Pos@4x.png
+<tr>
+<td>
+Block Size
+<td>
+Small
+<h2>
+Interviewer Script
+<div id="stage-8acc7f90-32fb-11eb-8503-3b4fa95b8bc6">
+<div data-number="33">
+<h1>
+<bdi>
+Relationship Type
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-1d6a2675-3cff-4740-8c56-d5f26982eaeb">
+<bdi dir="ltr">
+discuss_network_research
+,
+<a href="#variable-2bee574a-a12e-4ee0-8610-263130299a2d">
+<bdi dir="ltr">
+social_network_research_relationship_other
+, and
+<a href="#variable-52138688-e1e9-418b-9c33-ec9f3def499b">
+<bdi dir="ltr">
+social_networks_research_relationship
+<h2>
+Network Filtering
+<table>
+<tbody>
+<tr>
+<td>
+Rules
+<td>
+<span aria-hidden="true">
+<span aria-hidden="true">
+<span dir="auto">
+<strong>
+<bdi dir="ltr">
+Person
+where
+<span data-rule-part="attribute">
+<data value="discuss_network_research" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+discuss_network_research
+<span data-rule-part="operator">
+is exactly equal to
+<span data-rule-part="operand">
+<bdi dir="ltr" data-rule-part="value">
+true
+<h2>
+Skip Logic
+<table>
+<tbody>
+<tr>
+<td>
+Action
+<td>
+SHOW
+<tr>
+<td>
+Destination
+<td>
+Next available stage
+<tr>
+<td>
+Rules
+<td>
+<span aria-hidden="true">
+<span aria-hidden="true">
+<span dir="auto">
+<strong>
+<bdi dir="ltr">
+Person
+<span data-rule-part="operator">
+exists
+and
+<span aria-hidden="true">
+<span aria-hidden="true">
+<span dir="auto">
+<strong>
+<bdi dir="ltr">
+Person
+where
+<span data-rule-part="attribute">
+<data value="discuss_network_research" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+discuss_network_research
+<span data-rule-part="operator">
+is exactly equal to
+<span data-rule-part="operand">
+<bdi dir="ltr" data-rule-part="value">
+true
+<h2>
+Prompts
+<table>
+<tbody>
+<tr>
+<td>
+Prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+You indicated that you've discussed social networks research with these people. Which category best describes your relationship with each person?
+<tr>
+<td>
+Attribute
+<td>
+<a href="#variable-52138688-e1e9-418b-9c33-ec9f3def499b">
+<data value="social_networks_research_relationship" data-attribute-type="categorical">
+<span aria-hidden="true">
+<span dir="auto">
+social_networks_research_relationship
+<span lang="en">
+(attribute type: Categorical)
+<tr>
+<td>
+Other attribute
+<td>
+<a href="#variable-2bee574a-a12e-4ee0-8610-263130299a2d">
+<data value="social_network_research_relationship_other" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+social_network_research_relationship_other
+<span lang="en">
+(attribute type: Text)
+<tr>
+<td>
+Other attribute prompt
+<td>
+<span lang="en" dir="ltr">
+<p>
+What is your relationship with this person?
+<tr>
+<td>
+Other option label
+<td>
+<span lang="en" dir="ltr">
+<p>
+Other
+<h2>
+Interviewer Script
+<div id="stage-8f07cf90-330c-11eb-8982-61526ca14943">
+<div data-number="34">
+<h1>
+<bdi>
+Narrative Introduction
+<h2>
+Page Content
+<span lang="en" dir="ltr">
+<h1>
+Narrative Interface
+<p>
+While we've already demonstrated how the
+<em>
+Sociogram Interface
+can be used to place nodes, draw edges, and select particular nodes, the
+<strong>
+Narrative Interface
+is able to display information on the sociogram in a way to elicit qualitative data from the participant about their network.
+<p>
+Researchers are able to configure display presets that are then able to be toggled on and off to reveal colored convex hulls which represent group-level data, to highlight nodes of a certain type, or to display different edge types.
+<p>
+Participants can interact with this screen by drawing, freezing, and erasing lines. Unlike many other screens, no data is collected on this Interface.
+<h2>
+Interviewer Script
+<div id="stage-7fb3b540-330c-11eb-8982-61526ca14943">
+<div data-number="35">
+<h1>
+<bdi>
+Narrative Interface
+<table>
+<tbody>
+<tr>
+<td>
+Subject
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<tr>
+<td>
+Attributes
+<td>
+<a href="#variable-132ad372-2ef2-4eec-820e-9eae91829e53">
+<bdi dir="ltr">
+group
+,
+<a href="#variable-7e84034b-9aa5-4996-a1c4-2deb3e38c645">
+<bdi dir="ltr">
+provides_advice
+, and
+<a href="#variable-20cf8ab4-9356-4568-81e2-8460258e1b45">
+<bdi dir="ltr">
+provides_material_support
+<h2>
+Behaviours
+<table>
+<tbody>
+<tr>
+<td>
+Repositioning enabled
+<td>
+<em>
+TRUE
+<tr>
+<td>
+Freedraw enabled
+<td>
+<em>
+TRUE
+<h2>
+Presets
+<h2>
+<span lang="en" dir="ltr">
+Sample Preset
+<table>
+<tbody>
+<tr>
+<td>
+Layout
+<td>
+<bdi>
+sociogram_layout
+<tr>
+<td>
+Show edges
+<td>
+<ul>
+<li>
+<span lang="en" dir="ltr">
+know
+<a href="#entity-a489e869-2555-4896-a760-2d38046b54f9">
+<bdi>
+know
+<li>
+<span lang="en" dir="ltr">
+conflict
+<a href="#entity-8487418e-cd64-452b-9064-b46ffff28a79">
+<bdi>
+conflict
+<tr>
+<td>
+Group attribute
+<td>
+<a href="#variable-132ad372-2ef2-4eec-820e-9eae91829e53">
+<data value="group" data-attribute-type="categorical">
+<span aria-hidden="true">
+<span dir="auto">
+group
+<span lang="en">
+(attribute type: Categorical)
+<tr>
+<td>
+Highlight attributes
+<td>
+<ul>
+<li>
+<span lang="en" dir="ltr">
+provides_advice
+<ul>
+<li>
+<a href="#variable-7e84034b-9aa5-4996-a1c4-2deb3e38c645">
+<data value="provides_advice" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+provides_advice
+<span lang="en">
+(attribute type: Boolean)
+<li>
+<span lang="en" dir="ltr">
+provides_material_support
+<ul>
+<li>
+<a href="#variable-20cf8ab4-9356-4568-81e2-8460258e1b45">
+<data value="provides_material_support" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+provides_material_support
+<span lang="en">
+(attribute type: Boolean)
+<h2>
+Customize built-in wording
+<table>
+<tbody>
+<tr>
+<td>
+Attributes heading
+<td>
+<span lang="en" dir="ltr">
+Attributes
+<tr>
+<td>
+Links heading
+<td>
+<span lang="en" dir="ltr">
+Links
+<tr>
+<td>
+Groups heading
+<td>
+<span lang="en" dir="ltr">
+Groups
+<h2>
+Interviewer Script
+<div id="stage-01f266fd-047a-55f9-8324-292f8a544899">
+<div data-number="36">
+<h1>
+<bdi>
+Finish Interview
+<h2>
+Finishing
+<p>
+Participants confirm
+<h2>
+Closing text
+<span lang="en" dir="ltr">
+<h1>
+Finish Interview
+<p>
+You have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.
+<h2>
+Finished text
+<span lang="en" dir="ltr">
+<h1>
+Interview Finished
+<p>
+Thank you for participating!
+<h2>
+Customize built-in wording
+<table>
+<tbody>
+<tr>
+<td>
+Finish button
+<td>
+<span lang="en" dir="ltr">
+Finish
+<tr>
+<td>
+Confirmation question
+<td>
+<span lang="en" dir="ltr">
+Are you sure you want to finish the interview?
+<tr>
+<td>
+If finishing fails
+<td>
+<span lang="en" dir="ltr">
+The interview could not be finished. Please try again. If the problem continues, contact the study organizer.
+<h2>
+How the interview ended
+<p>
+Completed
+<h2>
+Interviewer Script
+<div id="stage-d3e0747e-bcf7-563e-a7fc-5dbf4f67b959">
+<div data-number="37">
+<h1>
+<bdi>
+Not Taking Part
+<h2>
+Finishing
+<p>
+Participants confirm
+<h2>
+Closing text
+<span lang="en" dir="ltr">
+<h1>
+You Chose Not to Take Part
+<p>
+Thank you for your time. Because you chose not to take part in this study, the interview ends here. If you chose this by mistake, go back and change your answer. Otherwise, press Finish.
+<h2>
+Finished text
+<span lang="en" dir="ltr">
+<h1>
+Interview Finished
+<p>
+Thank you for your time.
+<h2>
+Customize built-in wording
+<table>
+<tbody>
+<tr>
+<td>
+Finish button
+<td>
+<span lang="en" dir="ltr">
+Finish
+<tr>
+<td>
+Confirmation question
+<td>
+<span lang="en" dir="ltr">
+Are you sure you want to finish the interview?
+<tr>
+<td>
+If finishing fails
+<td>
+<span lang="en" dir="ltr">
+The interview could not be finished. Please try again. If the problem continues, contact the study organizer.
+<h2>
+How the interview ended
+<p>
+Ended early
+<h2>
+Interviewer Script
+<div id="ego">
+<h1>
+Ego
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Type
+<th>
+Used In
+<tbody>
+<tr id="variable-198bdb95-9556-4775-9c82-22531a382aa5">
+<td>
+<data value="dob" data-attribute-type="datetime">
+<span aria-hidden="true">
+<span dir="auto">
+dob
+<span lang="en">
+(attribute type: Date)
+<td>
+Date
+<br>
+<br>
+<td>
+<a href="#stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Ego Form
+<br>
+<tr id="variable-aa418971-ce17-4f0f-8060-438197298a82">
+<td>
+<data value="existing_software" data-attribute-type="ordinal">
+<span aria-hidden="true">
+<span dir="auto">
+existing_software
+<span lang="en">
+(attribute type: Ordinal)
+<td>
+Ordinal
+<br>
+<br>
+<table>
+<thead>
+<tr>
+<th>
+Value
+<th>
+Label
+<tbody>
+<tr>
+<td>
+5
+<td>
+<span lang="en" dir="ltr">
+<p>
+Very Satisfied
+<tr>
+<td>
+4
+<td>
+<span lang="en" dir="ltr">
+<p>
+Somewhat Satisfied
+<tr>
+<td>
+3
+<td>
+<span lang="en" dir="ltr">
+<p>
+Neither Satisfied or Dissatisfied
+<tr>
+<td>
+2
+<td>
+<span lang="en" dir="ltr">
+<p>
+Somewhat Dissatisfied
+<tr>
+<td>
+1
+<td>
+<span lang="en" dir="ltr">
+<p>
+Very Dissatisfied
+<td>
+<a href="#stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Ego Form
+<br>
+<tr id="variable-4ab18994-a252-47cb-ba19-20b6ffc0e927">
+<td>
+<data value="first_name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+first_name
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Ego Form
+<br>
+<tr id="variable-92326a8e-f5a1-4918-8717-a4d6917a9264">
+<td>
+<data value="languages_spoken" data-attribute-type="categorical">
+<span aria-hidden="true">
+<span dir="auto">
+languages_spoken
+<span lang="en">
+(attribute type: Categorical)
+<td>
+Categorical
+<br>
+<br>
+<table>
+<thead>
+<tr>
+<th>
+Value
+<th>
+Label
+<tbody>
+<tr>
+<td>
+<bdi>
+english
+<td>
+<span lang="en" dir="ltr">
+<p>
+English
+<tr>
+<td>
+<bdi>
+mandarin-chinese
+<td>
+<span lang="en" dir="ltr">
+<p>
+Mandarin Chinese
+<tr>
+<td>
+<bdi>
+hindi
+<td>
+<span lang="en" dir="ltr">
+<p>
+Hindi
+<tr>
+<td>
+<bdi>
+spanish
+<td>
+<span lang="en" dir="ltr">
+<p>
+Spanish
+<tr>
+<td>
+<bdi>
+french
+<td>
+<span lang="en" dir="ltr">
+<p>
+French
+<tr>
+<td>
+<bdi>
+arabic
+<td>
+<span lang="en" dir="ltr">
+<p>
+Arabic
+<tr>
+<td>
+<bdi>
+bengali
+<td>
+<span lang="en" dir="ltr">
+<p>
+Bengali
+<tr>
+<td>
+<bdi>
+russian
+<td>
+<span lang="en" dir="ltr">
+<p>
+Russian
+<td>
+<a href="#stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Ego Form
+<br>
+<tr id="variable-3b5197a9-d024-421c-8663-1e06e0587999">
+<td>
+<data value="last_name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+last_name
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Ego Form
+<br>
+<tr id="variable-3609188b-dfbe-482a-995c-d71387e22054">
+<td>
+<data value="operation_pain" data-attribute-type="scalar">
+<span aria-hidden="true">
+<span dir="auto">
+operation_pain
+<span lang="en">
+(attribute type: Scalar)
+<td>
+Scalar
+<br>
+<br>
+<td>
+<a href="#stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Ego Form
+<br>
+<tr id="variable-5a77b483-8120-4a64-aff1-c8c5d4ac33d1">
+<td>
+<data value="other_info" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+other_info
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Ego Form
+<br>
+<tr id="variable-09306238-68e4-498c-8c12-923eb2eec760">
+<td>
+<data value="participant_consent" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+participant_consent
+<span lang="en">
+(attribute type: Boolean)
+<td>
+Boolean
+<br>
+<br>
+<table>
+<thead>
+<tr>
+<th>
+Value
+<th>
+Label
+<tbody>
+<tr>
+<td>
+<em>
+TRUE
+<td>
+<span lang="en" dir="ltr">
+<p>
+<strong>
+Yes
+. I wish to participate in the study in accordance with the terms outlined above.
+<tr>
+<td>
+<em>
+FALSE
+<td>
+<span lang="en" dir="ltr">
+<p>
+<strong>
+No
+. I decline to participate, and wish to immediately withdraw from this study.
+<td>
+<a href="#stage-400b9810-9dc2-11eb-8192-d9f6b822b280">
+<bdi>
+Consent Form
+<br>
+<a href="#stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Ego Form
+<br>
+<tr id="variable-835ea5b5-1fbf-472d-ad3a-df74ec1d6870">
+<td>
+<data value="preferred_contact_method" data-attribute-type="categorical">
+<span aria-hidden="true">
+<span dir="auto">
+preferred_contact_method
+<span lang="en">
+(attribute type: Categorical)
+<td>
+Categorical
+<br>
+<br>
+<table>
+<thead>
+<tr>
+<th>
+Value
+<th>
+Label
+<tbody>
+<tr>
+<td>
+<bdi>
+email
+<td>
+<span lang="en" dir="ltr">
+<p>
+Email
+<tr>
+<td>
+<bdi>
+post
+<td>
+<span lang="en" dir="ltr">
+<p>
+Post
+<tr>
+<td>
+<bdi>
+sms
+<td>
+<span lang="en" dir="ltr">
+<p>
+SMS
+<tr>
+<td>
+<bdi>
+phone
+<td>
+<span lang="en" dir="ltr">
+<p>
+Phonecall
+<td>
+<a href="#stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Ego Form
+<br>
+<tr id="variable-d2ac00d6-337a-4ce4-87de-028eccd81617">
+<td>
+<data value="research_support" data-attribute-type="ordinal">
+<span aria-hidden="true">
+<span dir="auto">
+research_support
+<span lang="en">
+(attribute type: Ordinal)
+<td>
+Ordinal
+<br>
+<br>
+<table>
+<thead>
+<tr>
+<th>
+Value
+<th>
+Label
+<tbody>
+<tr>
+<td>
+2
+<td>
+<span lang="en" dir="ltr">
+<p>
+Very Satisfied
+<tr>
+<td>
+1
+<td>
+<span lang="en" dir="ltr">
+<p>
+Somewhat Satisfied
+<tr>
+<td>
+0
+<td>
+<span lang="en" dir="ltr">
+<p>
+Neither Satisfied or Dissatisfied
+<tr>
+<td>
+-1
+<td>
+<span lang="en" dir="ltr">
+<p>
+Somewhat Dissatisfied
+<tr>
+<td>
+-2
+<td>
+<span lang="en" dir="ltr">
+<p>
+Very Dissatisfied
+<td>
+<a href="#stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Ego Form
+<br>
+<div id="entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<h2>
+<bdi>
+Person
+<table>
+<tbody>
+<tr>
+<td>
+Layouts
+<td>
+<a href="#layout-ee090c9b-2b70-4648-a6db-328d4ef4dbfe">
+<bdi>
+sociogram_layout
+<a href="#layout-88271ba2-301d-402c-8407-cfa89446ca1d">
+<bdi>
+box_layout
+<a href="#layout-820e7722-59db-4878-a017-928502270abd">
+<bdi>
+clinic_sociogram_layout
+<h2>
+Dynamic attributes
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Value
+<tbody>
+<tr>
+<td>
+<span id="dynamic-attribute-label">
+<data value="label" data-attribute-type="dynamic">
+<span aria-hidden="true">
+<span dir="auto">
+label
+<span dir="auto">
+Text shown on the node
+<td>
+<span lang="en" dir="ltr">
+<p>
+<data value="Find attribute (name)" data-attribute-type="function">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Find attribute (name)
+<span aria-hidden="true">
+/
+<data value="Find attribute (label)" data-attribute-type="function">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Find attribute (label)
+<span aria-hidden="true">
+/
+Node
+<data value="Node number" data-attribute-type="function">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Node number
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Type
+<th>
+Used In
+<tbody>
+<tr id="variable-6637c4a8-c383-4a54-bfd8-7f093a1cb4e1">
+<td>
+<data value="communication_freq" data-attribute-type="ordinal">
+<span aria-hidden="true">
+<span dir="auto">
+communication_freq
+<span lang="en">
+(attribute type: Ordinal)
+<td>
+Ordinal
+<br>
+<br>
+<table>
+<thead>
+<tr>
+<th>
+Value
+<th>
+Label
+<tbody>
+<tr>
+<td>
+5
+<td>
+<span lang="en" dir="ltr">
+<p>
+Last 24 hours
+<tr>
+<td>
+4
+<td>
+<span lang="en" dir="ltr">
+<p>
+Last week
+<tr>
+<td>
+3
+<td>
+<span lang="en" dir="ltr">
+<p>
+Last six months
+<tr>
+<td>
+2
+<td>
+<span lang="en" dir="ltr">
+<p>
+Last two years
+<tr>
+<td>
+-1
+<td>
+<span lang="en" dir="ltr">
+<p>
+Over two years ago
+<td>
+<a href="#stage-3b85fcc0-3302-11eb-8982-61526ca14943">
+<bdi>
+Contact Frequency
+<br>
+<tr id="variable-1d6a2675-3cff-4740-8c56-d5f26982eaeb">
+<td>
+<data value="discuss_network_research" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+discuss_network_research
+<span lang="en">
+(attribute type: Boolean)
+<td>
+Boolean
+<br>
+<br>
+<td>
+<a href="#stage-39e14c40-32e8-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Quick Add with Sidepanel
+<br>
+<a href="#stage-8acc7f90-32fb-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Relationship Type
+<br>
+<tr id="variable-132ad372-2ef2-4eec-820e-9eae91829e53">
+<td>
+<data value="group" data-attribute-type="categorical">
+<span aria-hidden="true">
+<span dir="auto">
+group
+<span lang="en">
+(attribute type: Categorical)
+<td>
+Categorical
+<br>
+<br>
+<table>
+<thead>
+<tr>
+<th>
+Value
+<th>
+Label
+<tbody>
+<tr>
+<td>
+<bdi>
+family
+<td>
+<span lang="en" dir="ltr">
+<p>
+Family Member
+<tr>
+<td>
+<bdi>
+friends
+<td>
+<span lang="en" dir="ltr">
+<p>
+Friends
+<tr>
+<td>
+<bdi>
+colleague
+<td>
+<span lang="en" dir="ltr">
+<p>
+Work Colleague
+<tr>
+<td>
+<bdi>
+school
+<td>
+<span lang="en" dir="ltr">
+<p>
+School
+<td>
+<a href="#stage-44cbe790-330c-11eb-8982-61526ca14943">
+<bdi>
+Categorical Group Membership
+<br>
+<a href="#stage-7fb3b540-330c-11eb-8982-61526ca14943">
+<bdi>
+Narrative Interface
+<br>
+<tr id="variable-1380a661-ae08-4477-8e53-253f6c928ed9">
+<td>
+<data value="group_other" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+group_other
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-44cbe790-330c-11eb-8982-61526ca14943">
+<bdi>
+Categorical Group Membership
+<br>
+<tr id="variable-c7053a78-bcd5-44bb-bfca-36c8aefa793f">
+<td>
+<data value="name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+name
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-f6cff4b0-32e7-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Quick Add Name Generator
+<br>
+<a href="#stage-39e14c40-32e8-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Quick Add with Sidepanel
+<br>
+<tr id="variable-7e84034b-9aa5-4996-a1c4-2deb3e38c645">
+<td>
+<data value="provides_advice" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+provides_advice
+<span lang="en">
+(attribute type: Boolean)
+<td>
+Boolean
+<br>
+<br>
+<td>
+<a href="#stage-0f43c470-3303-11eb-8982-61526ca14943">
+<bdi>
+Sociogram Attribute Nomination
+<br>
+<a href="#stage-7fb3b540-330c-11eb-8982-61526ca14943">
+<bdi>
+Narrative Interface
+<br>
+<tr id="variable-20cf8ab4-9356-4568-81e2-8460258e1b45">
+<td>
+<data value="provides_material_support" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+provides_material_support
+<span lang="en">
+(attribute type: Boolean)
+<td>
+Boolean
+<br>
+<br>
+<td>
+<a href="#stage-0f43c470-3303-11eb-8982-61526ca14943">
+<bdi>
+Sociogram Attribute Nomination
+<br>
+<a href="#stage-7fb3b540-330c-11eb-8982-61526ca14943">
+<bdi>
+Narrative Interface
+<br>
+<tr id="variable-2bee574a-a12e-4ee0-8610-263130299a2d">
+<td>
+<data value="social_network_research_relationship_other" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+social_network_research_relationship_other
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-8acc7f90-32fb-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Relationship Type
+<br>
+<tr id="variable-52138688-e1e9-418b-9c33-ec9f3def499b">
+<td>
+<data value="social_networks_research_relationship" data-attribute-type="categorical">
+<span aria-hidden="true">
+<span dir="auto">
+social_networks_research_relationship
+<span lang="en">
+(attribute type: Categorical)
+<td>
+Categorical
+<br>
+<br>
+<table>
+<thead>
+<tr>
+<th>
+Value
+<th>
+Label
+<tbody>
+<tr>
+<td>
+<bdi>
+Work_Colleague
+<td>
+<span lang="en" dir="ltr">
+<p>
+Work Colleague
+<tr>
+<td>
+<bdi>
+Classmate
+<td>
+<span lang="en" dir="ltr">
+<p>
+Classmate
+<tr>
+<td>
+<bdi>
+Co-author
+<td>
+<span lang="en" dir="ltr">
+<p>
+Co-author
+<tr>
+<td>
+<bdi>
+Supervisor
+<td>
+<span lang="en" dir="ltr">
+<p>
+Supervisor
+<td>
+<a href="#stage-8acc7f90-32fb-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Relationship Type
+<br>
+<tr id="variable-06daf49b-b40d-4f8d-a887-a43c117e0647">
+<td>
+<data value="trusted_health_advice" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+trusted_health_advice
+<span lang="en">
+(attribute type: Boolean)
+<td>
+Boolean
+<br>
+<br>
+<td>
+<a href="#stage-2d01b855-3f56-48eb-b9d1-90de86106ff6">
+<bdi>
+People and Clinics Sociogram
+<br>
+<div id="entity-14a93cae-06c6-4d40-9c19-66c9ac434d34">
+<span aria-hidden="true">
+<span dir="auto">
+<h2>
+<bdi>
+Clinic
+<table>
+<tbody>
+<tr>
+<td>
+Layouts
+<td>
+<a href="#layout-820e7722-59db-4878-a017-928502270abd">
+<bdi>
+clinic_sociogram_layout
+<h2>
+Dynamic attributes
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Value
+<tbody>
+<tr>
+<td>
+<span id="dynamic-attribute-label">
+<data value="label" data-attribute-type="dynamic">
+<span aria-hidden="true">
+<span dir="auto">
+label
+<span dir="auto">
+Text shown on the node
+<td>
+<span lang="en" dir="ltr">
+<p>
+<data value="Find attribute (name)" data-attribute-type="function">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Find attribute (name)
+<span aria-hidden="true">
+/
+<data value="Find attribute (label)" data-attribute-type="function">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Find attribute (label)
+<span aria-hidden="true">
+/
+Node
+<data value="Node number" data-attribute-type="function">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Node number
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Type
+<th>
+Used In
+<tbody>
+<tr id="variable-1d1460f2-8c11-4f66-8647-83801116aebf">
+<td>
+<data value="last_visit" data-attribute-type="datetime">
+<span aria-hidden="true">
+<span dir="auto">
+last_visit
+<span lang="en">
+(attribute type: Date)
+<td>
+Date
+<br>
+<br>
+<td>
+<a href="#stage-1aa15990-32ea-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Clinic or Health Care Provider Name Generator
+<br>
+<tr id="variable-45a62b9c-42ec-4735-bf1a-4074a2001d2c">
+<td>
+<data value="name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+name
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-1aa15990-32ea-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Clinic or Health Care Provider Name Generator
+<br>
+<tr id="variable-39ba708a-5b44-4ea7-b6fb-dca86ef9c6f8">
+<td>
+<data value="trusted_health_advice" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+trusted_health_advice
+<span lang="en">
+(attribute type: Boolean)
+<td>
+Boolean
+<br>
+<br>
+<td>
+<a href="#stage-2d01b855-3f56-48eb-b9d1-90de86106ff6">
+<bdi>
+People and Clinics Sociogram
+<br>
+<tr id="variable-37fb19da-3ec0-4427-bb4b-3b59003a7e60">
+<td>
+<data value="visit_purpose" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+visit_purpose
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-1aa15990-32ea-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Clinic or Health Care Provider Name Generator
+<br>
+<div id="entity-a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32">
+<span aria-hidden="true">
+<span dir="auto">
+<h2>
+<bdi>
+University
+<h2>
+Dynamic attributes
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Value
+<tbody>
+<tr>
+<td>
+<span id="dynamic-attribute-label">
+<data value="label" data-attribute-type="dynamic">
+<span aria-hidden="true">
+<span dir="auto">
+label
+<span dir="auto">
+Text shown on the node
+<td>
+<span lang="en" dir="ltr">
+<p>
+<data value="Find attribute (name)" data-attribute-type="function">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Find attribute (name)
+<span aria-hidden="true">
+/
+<data value="Find attribute (label)" data-attribute-type="function">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Find attribute (label)
+<span aria-hidden="true">
+/
+Node
+<data value="Node number" data-attribute-type="function">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Node number
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Type
+<th>
+Used In
+<tbody>
+<tr id="variable-1fa1d09b-2964-5ca5-8bf5-06361de28469">
+<td>
+<data value="country" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+country
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-dfde4a90-32ec-11eb-8503-3b4fa95b8bc6">
+<bdi>
+University Roster
+<br>
+<tr id="variable-aea43d4f-4170-50ab-99d5-45fb454cf678">
+<td>
+<data value="name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+name
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-dfde4a90-32ec-11eb-8503-3b4fa95b8bc6">
+<bdi>
+University Roster
+<br>
+<tr id="variable-d91ca102-954d-4da1-b8b8-d9490c7bca44">
+<td>
+<data value="overall_review" data-attribute-type="ordinal">
+<span aria-hidden="true">
+<span dir="auto">
+overall_review
+<span lang="en">
+(attribute type: Ordinal)
+<td>
+Ordinal
+<br>
+<br>
+<table>
+<thead>
+<tr>
+<th>
+Value
+<th>
+Label
+<tbody>
+<tr>
+<td>
+5
+<td>
+<span lang="en" dir="ltr">
+<p>
+Excellent
+<tr>
+<td>
+4
+<td>
+<span lang="en" dir="ltr">
+<p>
+Above Average
+<tr>
+<td>
+3
+<td>
+<span lang="en" dir="ltr">
+<p>
+Average
+<tr>
+<td>
+2
+<td>
+<span lang="en" dir="ltr">
+<p>
+Below Average
+<tr>
+<td>
+1
+<td>
+<span lang="en" dir="ltr">
+<p>
+Poor
+<td>
+<a href="#stage-3ca90480-32f8-11eb-8503-3b4fa95b8bc6">
+<bdi>
+University Per Alter Form
+<br>
+<tr id="variable-95c5bb4d-5ac2-4ddd-8dd9-fca518f15748">
+<td>
+<data value="visited" data-attribute-type="boolean">
+<span aria-hidden="true">
+<span dir="auto">
+visited
+<span lang="en">
+(attribute type: Boolean)
+<td>
+Boolean
+<br>
+<br>
+<table>
+<thead>
+<tr>
+<th>
+Value
+<th>
+Label
+<tbody>
+<tr>
+<td>
+<em>
+TRUE
+<td>
+<span lang="en" dir="ltr">
+<p>
+Visited
+<tr>
+<td>
+<em>
+FALSE
+<td>
+<span lang="en" dir="ltr">
+<p>
+Studied
+<td>
+<a href="#stage-3ca90480-32f8-11eb-8503-3b4fa95b8bc6">
+<bdi>
+University Per Alter Form
+<br>
+<tr id="variable-6ac7fbc7-e0e9-5873-910d-dfe9917177d5">
+<td>
+<data value="website" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+website
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-dfde4a90-32ec-11eb-8503-3b4fa95b8bc6">
+<bdi>
+University Roster
+<br>
+<div id="entity-83c596f7-2244-425c-b2ed-4186dbf4c815">
+<span aria-hidden="true">
+<span dir="auto">
+<h2>
+<bdi>
+Classmate
+<h2>
+Dynamic attributes
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Value
+<tbody>
+<tr>
+<td>
+<span id="dynamic-attribute-label">
+<data value="label" data-attribute-type="dynamic">
+<span aria-hidden="true">
+<span dir="auto">
+label
+<span dir="auto">
+Text shown on the node
+<td>
+<span lang="en" dir="ltr">
+<p>
+<data value="Find attribute (name)" data-attribute-type="function">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Find attribute (name)
+<span aria-hidden="true">
+/
+<data value="Find attribute (label)" data-attribute-type="function">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Find attribute (label)
+<span aria-hidden="true">
+/
+Node
+<data value="Node number" data-attribute-type="function">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Node number
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Type
+<th>
+Used In
+<tbody>
+<tr id="variable-f2d1248f-89b4-500d-9628-955812bb5ba5">
+<td>
+<data value="first_language" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+first_language
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-01455ba0-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Small Roster - Classroom
+<br>
+<tr id="variable-8d222a50-e5aa-55f1-8826-215a75f5c1f0">
+<td>
+<data value="first_name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+first_name
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-01455ba0-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Small Roster - Classroom
+<br>
+<tr id="variable-5a9169fc-a227-5e88-9cf7-2eaa7b5c69b7">
+<td>
+<data value="last_name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+last_name
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-01455ba0-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Small Roster - Classroom
+<br>
+<tr id="variable-aaea6771-82a2-5fb9-87be-ead0fc85998a">
+<td>
+<data value="name" data-attribute-type="text">
+<span aria-hidden="true">
+<span dir="auto">
+name
+<span lang="en">
+(attribute type: Text)
+<td>
+Text
+<br>
+<br>
+<td>
+<a href="#stage-01455ba0-32ee-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Small Roster - Classroom
+<br>
+<div id="entity-a489e869-2555-4896-a760-2d38046b54f9">
+<h2>
+<bdi>
+know
+<table>
+<tbody>
+<tr>
+<td>
+Direction
+<td>
+Undirected
+<tr>
+<td>
+Allowed connections
+<td>
+Any two node types
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Type
+<th>
+Used In
+<tbody>
+<tr>
+<td colspan="3">
+No attributes to display.
+<div id="entity-8487418e-cd64-452b-9064-b46ffff28a79">
+<h2>
+<bdi>
+conflict
+<table>
+<tbody>
+<tr>
+<td>
+Direction
+<td>
+Undirected
+<tr>
+<td>
+Allowed connections
+<td>
+Any two node types
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Type
+<th>
+Used In
+<tbody>
+<tr>
+<td colspan="3">
+No attributes to display.
+<div id="entity-df6ff8e9-b20a-4fe7-b293-17ec8b23604f">
+<h2>
+<bdi>
+asks_for_help
+<table>
+<tbody>
+<tr>
+<td>
+Direction
+<td>
+Directed
+<tr>
+<td>
+Allowed connections
+<td>
+Any two node types
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Type
+<th>
+Used In
+<tbody>
+<tr>
+<td colspan="3">
+No attributes to display.
+<div id="entity-157d8e4a-f48c-4b80-afe8-d2a3a498f782">
+<h2>
+<bdi>
+visits
+<table>
+<tbody>
+<tr>
+<td>
+Direction
+<td>
+Directed
+<tr>
+<td>
+Allowed connections
+<td>
+<ul>
+<li>
+Person to Clinic
+<span aria-hidden="true">
+<div dir="auto">
+<span aria-hidden="true">
+Person
+<div dir="auto">
+<span aria-hidden="true">
+Clinic
+<table>
+<thead>
+<tr>
+<th>
+Name
+<th>
+Type
+<th>
+Used In
+<tbody>
+<tr>
+<td colspan="3">
+No attributes to display.
+<div id="layouts">
+<h1>
+Layouts
+<div id="layout-ee090c9b-2b70-4648-a6db-328d4ef4dbfe">
+<h2>
+<bdi>
+sociogram_layout
+<table>
+<tbody>
+<tr>
+<td>
+Created on
+<td>
+<a href="#stage-73ac2120-32fc-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Person Sociogram
+<a href="#stage-692ce010-32ff-11eb-8982-61526ca14943">
+<bdi>
+Sociogram Edge Creation
+<a href="#stage-0f43c470-3303-11eb-8982-61526ca14943">
+<bdi>
+Sociogram Attribute Nomination
+<tr>
+<td>
+Shown on
+<td>
+<a href="#stage-7fb3b540-330c-11eb-8982-61526ca14943">
+<bdi>
+Narrative Interface
+<tr>
+<td>
+Applied to
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<div id="layout-88271ba2-301d-402c-8407-cfa89446ca1d">
+<h2>
+<bdi>
+box_layout
+<table>
+<tbody>
+<tr>
+<td>
+Created on
+<td>
+<a href="#stage-8dcc71c0-32fe-11eb-8503-3b4fa95b8bc6">
+<bdi>
+Person Sociogram with Background Image
+<tr>
+<td>
+Applied to
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<div id="layout-820e7722-59db-4878-a017-928502270abd">
+<h2>
+<bdi>
+clinic_sociogram_layout
+<table>
+<tbody>
+<tr>
+<td>
+Created on
+<td>
+<a href="#stage-2d01b855-3f56-48eb-b9d1-90de86106ff6">
+<bdi>
+People and Clinics Sociogram
+<tr>
+<td>
+Applied to
+<td>
+<a href="#entity-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Person
+<a href="#entity-14a93cae-06c6-4d40-9c19-66c9ac434d34">
+<span aria-hidden="true">
+<span dir="auto">
+<bdi>
+Clinic
+<h1>
+Resource Library
+<h2>
+Image
+<div id="asset-89aab5e0-8cc9-43de-b564-770aafa87b28">
+<table>
+<tbody>
+<tr>
+<td>
+Name
+<td>
+<bdi>
+NC-Type and Mark Pos@4x.png
+<tr>
+<td>
+Type
+<td>
+Image
+<tr>
+<td>
+Preview
+<td>
+<picture> NC-Type and Mark Pos@4x.png
+<div id="asset-ed673344-caac-4702-b029-7fa4b842af75">
+<table>
+<tbody>
+<tr>
+<td>
+Name
+<td>
+<bdi>
+responsive-political-compass.svg
+<tr>
+<td>
+Type
+<td>
+Image
+<tr>
+<td>
+Preview
+<td>
+<picture> responsive-political-compass.svg
+<h2>
+Network
+<div id="asset-d94b5dae-4ed5-42bf-9d1c-b6585fbe078d">
+<div id="asset-86b7feeb-b71a-4c15-8eb4-25a75491d512">
+<h2>
+Video
+<div id="asset-9e85e738-ebd3-40d5-952e-62f6aef95615">
+<table>
+<tbody>
+<tr>
+<td>
+Name
+<td>
+<bdi>
+01.mov
+<tr>
+<td>
+Type
+<td>
+Video
+<tr>
+<td>
+Duration
+<td>
+0s
+<tr>
+<td>
+Preview
+<td>
+<video>
+<track>
+<div id="asset-a1f8d707-c9f2-4990-a544-8cf1148c8ad4">
+<table>
+<tbody>
+<tr>
+<td>
+Name
+<td>
+<bdi>
+02.mov
+<tr>
+<td>
+Type
+<td>
+Video
+<tr>
+<td>
+Duration
+<td>
+0s
+<tr>
+<td>
+Preview
+<td>
+<video>
+<track>
+<div id="asset-fd0ec703-7091-448d-a3ff-ec40a6e0256d">
+<table>
+<tbody>
+<tr>
+<td>
+Name
+<td>
+<bdi>
+03.mov
+<tr>
+<td>
+Type
+<td>
+Video
+<tr>
+<td>
+Duration
+<td>
+0s
+<tr>
+<td>
+Preview
+<td>
+<video>
+<track>
+<div id="asset-02a6cd2a-8ca1-4126-a847-b3913b312ad4">
+<table>
+<tbody>
+<tr>
+<td>
+Name
+<td>
+<bdi>
+05.mov
+<tr>
+<td>
+Type
+<td>
+Video
+<tr>
+<td>
+Duration
+<td>
+0s
+<tr>
+<td>
+Preview
+<td>
+<video>
+<track>
+<div id="asset-1b5d57eb-f86c-4e7d-b8a8-9b4d09e821f4">
+<table>
+<tbody>
+<tr>
+<td>
+Name
+<td>
+<bdi>
+06.mov
+<tr>
+<td>
+Type
+<td>
+Video
+<tr>
+<td>
+Duration
+<td>
+0s
+<tr>
+<td>
+Preview
+<td>
+<video>
+<track>
+<div id="asset-f502aa5b-13d3-400f-97fa-2c363d076478">
+<table>
+<tbody>
+<tr>
+<td>
+Name
+<td>
+<bdi>
+07.mov
+<tr>
+<td>
+Type
+<td>
+Video
+<tr>
+<td>
+Duration
+<td>
+0s
+<tr>
+<td>
+Preview
+<td>
+<video>
+<track>
+<div id="interface-text">
+<h1>
+Interview wording
+<h2>
+Interview navigation
+<table>
+<tbody>
+<tr>
+<td>
+Exit interview button
+<td>
+<span lang="en" dir="ltr">
+Exit interview
+<tr>
+<td>
+Exit interview explanation
+<td>
+<span lang="en" dir="ltr">
+Your answers so far will be saved and you can continue later.
+<tr>
+<td>
+Back button
+<td>
+<span lang="en" dir="ltr">
+Back
+<tr>
+<td>
+Continue button
+<td>
+<span lang="en" dir="ltr">
+Continue
+<tr>
+<td>
+Exit failed message
+<td>
+<span lang="en" dir="ltr">
+Your answers could not be saved, so the interview has not been closed. Please try again. If the problem continues, contact the study organizer.
+<tr>
+<td>
+Text size field
+<td>
+<span lang="en" dir="ltr">
+Text size
+<tr>
+<td>
+Language field
+<td>
+<span lang="en" dir="ltr">
+Language
+<h2>
+Interviewer controls
+<table>
+<tbody>
+<tr>
+<td>
+Exit review button
+<td>
+<span lang="en" dir="ltr">
+Exit review
+<tr>
+<td>
+Exit review question
+<td>
+<span lang="en" dir="ltr">
+Exit this review?
+<tr>
+<td>
+Exit review explanation
+<td>
+<span lang="en" dir="ltr">
+Changes made during this review will not be saved.
+<tr>
+<td>
+Show screen question
+<td>
+<span lang="en" dir="ltr">
+Show this screen?
+<tr>
+<td>
+Hidden screen explanation
+<td>
+<span lang="en" dir="ltr">
+This screen is hidden based on the answers given so far. Do you want to show it anyway?
+<tr>
+<td>
+Screen outside the interview path explanation
+<td>
+<span lang="en" dir="ltr">
+This screen is outside the current interview path based on the answers given so far. Do you want to show it anyway?
+<tr>
+<td>
+Show screen button
+<td>
+<span lang="en" dir="ltr">
+Show screen
+<h2>
+Buttons
+<table>
+<tbody>
+<tr>
+<td>
+Cancel button
+<td>
+<span lang="en" dir="ltr">
+Cancel
+<tr>
+<td>
+Done button
+<td>
+<span lang="en" dir="ltr">
+Done
+<tr>
+<td>
+Yes answer
+<td>
+<span lang="en" dir="ltr">
+Yes
+<tr>
+<td>
+No answer
+<td>
+<span lang="en" dir="ltr">
+No
+<tr>
+<td>
+Save button
+<td>
+<span lang="en" dir="ltr">
+Save
+<tr>
+<td>
+Pause automatic layout button
+<td>
+<span lang="en" dir="ltr">
+Pause automatic layout
+<tr>
+<td>
+Resume automatic layout button
+<td>
+<span lang="en" dir="ltr">
+Resume automatic layout
+<tr>
+<td>
+Copy button
+<td>
+<span lang="en" dir="ltr">
+Copy
+<tr>
+<td>
+Copied message
+<td>
+<span lang="en" dir="ltr">
+Copied
+<h2>
+Messages
+<table>
+<tbody>
+<tr>
+<td>
+Screen could not be displayed message
+<td>
+<span lang="en" dir="ltr">
+<h1>
+There was an error
+<p>
+There was an error with the interview software, and this task could not be displayed.
+<p>
+Some tasks, such as maps, need an internet connection, so check your connection and then try refreshing the page.
+<p>
+If the problem persists, please contact the study organizer and send them the debug information, which you can copy with the button below. You may be able to continue your interview by clicking the next button.
+<tr>
+<td>
+Item could not be displayed message
+<td>
+<span lang="en" dir="ltr">
+This item could not be displayed.
+<tr>
+<td>
+Error message
+<td>
+<span lang="en" dir="ltr">
+An error occurred.
+<tr>
+<td>
+External data error message
+<td>
+<span lang="en" dir="ltr">
+External data could not be loaded.
+<tr>
+<td>
+Loading message
+<td>
+<span lang="en" dir="ltr">
+Loading…
+<h2>
+Search
+<table>
+<tbody>
+<tr>
+<td>
+Search field
+<td>
+<span lang="en" dir="ltr">
+Search
+<tr>
+<td>
+No results message
+<td>
+<span lang="en" dir="ltr">
+Nothing matched your search term.
+<h2>
+Forms
+<table>
+<tbody>
+<tr>
+<td>
+Discard changes question
+<td>
+<span lang="en" dir="ltr">
+Discard changes?
+<tr>
+<td>
+Discard changes explanation
+<td>
+<span lang="en" dir="ltr">
+Do you want to discard your changes?
+<h2>
+Validation messages
+<table>
+<tbody>
+<tr>
+<td>
+Required answer message
+<td>
+<span lang="en" dir="ltr">
+You must answer this question before continuing.
+<tr>
+<td>
+Too early message
+<td>
+<span lang="en" dir="ltr">
+Must be on or after
+<data value="Earliest date" data-attribute-type="text">
+<span aria-hidden="true">
+<span lang="en" dir="ltr">
+Earliest date
+.
+<h2>
+Name Generator (quick add)
+<table>
+<tbody>
+<tr>
+<td>
+Quick-add hint
+<td>
+<span lang="en" dir="ltr">
+Press Enter when you are finished.
+<h2>
+Narrative
+<table>
+<tbody>
+<tr>
+<td>
+Toggle drawing tooltip
+<td>
+<span lang="en" dir="ltr">
+Toggle drawing
+<tr>
+<td>
+Toggle freezing annotations tooltip
+<td>
+<span lang="en" dir="ltr">
+Toggle freezing annotations
+<tr>
+<td>
+Reset annotations tooltip
+<td>
+<span lang="en" dir="ltr">
+Reset annotations

@@ -7,7 +7,6 @@ import {
   MAX_COMPRESSED_BYTES,
   NetcanvasTooLargeError,
 } from '@codaco/protocol-builder-core/protocolFile/sizeGuard';
-import { VARIABLE_TYPES, getVariableTypeLabel } from '~/config/variables';
 import { architectCatalogSource } from '~/locales/catalogs';
 import { describeImportFailure } from '~/utils/importFailure';
 
@@ -23,14 +22,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-});
-
-it('translates attribute type labels while preserving stable type identifiers', () => {
-  expect(getVariableTypeLabel('datetime', spanish)).toBe('Fecha');
-  expect(getVariableTypeLabel('Unrecognized_Research_Type', spanish)).toBe(
-    'Unrecognized_Research_Type',
-  );
-  expect(VARIABLE_TYPES.datetime.value).toBe('datetime');
 });
 
 it('preserves the byte boundary and provides complete localized oversized-file guidance', () => {

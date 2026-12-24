@@ -9,7 +9,7 @@ import {
 import type {
   FindingCategory,
   FindingSeverity,
-} from '@codaco/protocol-review-worker/contract';
+} from '@codaco/protocol-builder-core/review/contract';
 import type { FindingLocation, FixPlace } from '~/protocolReview/describeFix';
 import { cx } from '~/utils/cva';
 

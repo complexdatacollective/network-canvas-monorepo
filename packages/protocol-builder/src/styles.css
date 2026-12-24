@@ -26,6 +26,8 @@
  */
 
 @source './**/*.{js,ts,tsx}';
+/* The scenes of the stage walkthroughs are drawn with the art package. */
+@source '../../art/src/illustration/**/*.{ts,tsx}';
 
 /* The default is in the fallback, not a declaration on `:root`, so that it
    follows `--accent` inside a themed region. */

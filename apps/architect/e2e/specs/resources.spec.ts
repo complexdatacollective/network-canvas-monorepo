@@ -73,8 +73,8 @@ test('adds a new resource via the dropzone and lists it', async ({
     .locator('input[type="file"]');
   await fileInput.setInputFiles(TEST_IMAGE_PATH);
 
-  // Assets.tsx's Collection is `role="listbox" aria-label="Resource
-  // library"`; each AssetCard's name renders as an `h4` (ResourceCard.tsx).
+  // ResourceList.tsx's Collection is `role="listbox" aria-label="Resource
+  // library"`; each card's name renders as an `h4` (ResourceCard.tsx).
   const assetList = architectPage.getByRole('listbox', {
     name: 'Resource library',
   });
@@ -106,11 +106,11 @@ test('refuses to delete a resource that is used by a stage', async ({
   ).toBeVisible();
 
   // Delete is offered for a resource in use too: choosing it routes through
-  // AssetBrowser's `handleDelete(id, isUsed=true)` guard rather than the
+  // ResourceLibrary's `handleDelete(id)` guard rather than the
   // destructive confirm.
   await chooseAction(architectPage, 'Regions', 'Delete resource');
 
-  // AssetBrowser.tsx's `isUsed` branch opens an `acknowledge`/info dialog
+  // ResourceLibrary.tsx's `inUse` branch opens an `acknowledge`/info dialog
   // titled "Cannot delete resource" with a single OK action (no cancel) —
   // confirmed against the real component's `openDialog` call, not assumed.
   const guardDialog = architectPage.getByRole('dialog', {
@@ -170,13 +170,13 @@ test('deletes an unused resource and removes it from the asset manifest', async 
     )
     .toBe(true);
 
-  // Unused, so Delete routes through AssetBrowser's destructive `confirm(...)`
+  // Unused, so Delete routes through ResourceLibrary's destructive `confirm(...)`
   // rather than the acknowledge guard.
   await chooseAction(architectPage, TEST_IMAGE_NAME, 'Delete resource');
 
   // `confirm(...)`'s title is "Delete Resource?" with `confirmLabel: 'Delete
   // Resource'` on the `dialog-primary` action — confirmed against
-  // AssetBrowser.tsx's real `handleDelete` call, not assumed.
+  // ResourceLibrary.tsx's real `handleDelete` call, not assumed.
   const confirmDialog = architectPage.getByRole('dialog', {
     name: 'Delete Resource?',
   });

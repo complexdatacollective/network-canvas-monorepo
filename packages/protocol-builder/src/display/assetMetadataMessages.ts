@@ -45,6 +45,16 @@ export const assetMetadataMessages = defineMessages({
   },
 });
 
+export const resourceUseMessages = defineMessages({
+  unused: {
+    id: 'protocolBuilder.assetBrowser.unusedAssetsAlert.unused',
+    defaultMessage:
+      '{count, plural, one {# unused resource} other {# unused resources}}',
+    description:
+      'Title of the warning at the top of the resource library, and in the Issues panel of the toolbar, when some resources are not used by any stage. count is the number of unused resources (uploaded files or API keys).',
+  },
+});
+
 /** Format a stable resource type while preserving unknown imported identifiers. */
 export function formatAssetType(type: string | undefined, intl: IntlShape) {
   const descriptor = Object.entries(assetMetadataMessages).find(

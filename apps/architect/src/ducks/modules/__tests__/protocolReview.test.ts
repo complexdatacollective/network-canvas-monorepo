@@ -3,7 +3,6 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { withSuppliedWording } from '@codaco/interview/supplied-wording';
-import { FINDING_DECISIONS } from '@codaco/protocol-builder-core/review/record';
 import {
   FINDING_CATEGORIES,
   FINDING_SEVERITIES,
@@ -11,9 +10,10 @@ import {
   type ProviderAvailability,
   REVIEW_ERROR_CODES,
   REVIEW_PROVIDERS,
-  type ReviewEvent,
   type ReviewResult,
-} from '@codaco/protocol-review-worker/contract';
+} from '@codaco/protocol-builder-core/review/contract';
+import { FINDING_DECISIONS } from '@codaco/protocol-builder-core/review/record';
+import { type ReviewEvent } from '@codaco/protocol-review-worker/contract';
 import { posthog } from '~/analytics';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import {

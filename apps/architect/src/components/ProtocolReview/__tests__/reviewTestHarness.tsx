@@ -12,7 +12,7 @@ import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type {
   Finding,
   ReviewResult,
-} from '@codaco/protocol-review-worker/contract';
+} from '@codaco/protocol-builder-core/review/contract';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
   ActionToolbarProvider,

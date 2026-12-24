@@ -13,16 +13,18 @@ fix written as edits to the protocol.
 The service exists so that no API key ships inside Architect, and so that the
 spending on each provider can be limited in one place.
 
-The wire contract (the request, the events, the error codes and the limits)
-is `src/contract.ts`. Architect imports it as
-`@codaco/protocol-review-worker/contract`.
+The wire contract is in two modules. The request, the findings and the error
+codes are in `@codaco/protocol-builder-core/review/contract`. The events, the
+limits and the addresses of the service are in `src/contract.ts`, which
+Architect imports as `@codaco/protocol-review-worker/contract`.
 
 Architect can also send a review to a model endpoint of the researcher's own,
-straight from the browser and never through this service. For that it imports
-the prompt (`@codaco/protocol-review-worker/prompt`, `src/prompt/build.ts`) and
-the answer reader (`@codaco/protocol-review-worker/findings`,
-`src/findings.ts`), so both kinds of review are asked for and read by the same
-rules. Those two modules and the contract must stay free of Worker-only APIs.
+straight from the browser and never through this service. The prompt
+(`@codaco/protocol-builder-core/review/prompt/build`) and the answer reader
+(`@codaco/protocol-builder-core/review/findings`) are therefore in a package
+that this service and Architect both use, so that both kinds of review are
+asked for and read by the same rules. Those modules and `src/contract.ts` must
+stay free of Worker-only APIs.
 
 ## How it works
 
@@ -35,8 +37,9 @@ rules. Those two modules and the contract must stay free of Worker-only APIs.
    ceilings are checked, and the most the review could cost is reserved from
    that provider's budget.
 4. The provider's model (see "Providers") reviews the protocol, guided by the
-   rubric in `src/prompt/rubric.ts` and the protocol reference in
-   `src/prompt/protocol-reference.ts`. Both providers get the same
+   rubric in `prompt/rubric.ts` and the protocol reference in
+   `prompt/protocol-reference.ts`, both in
+   `packages/protocol-builder-core/src/review`. Both providers get the same
    instructions and must answer in the same schema. While the model thinks and
    then writes, the service sends `progress` events, each counting the
    characters of its thinking and of its answer that have arrived so far; when
@@ -119,7 +122,7 @@ header itself, which is what the limits are for.
 | Spending on a provider a month | US $200 each (UTC calendar month) | `MONTHLY_SPEND_CEILING_USD`, constants.ts              |
 | Spending on a provider a day   | US $20 each (UTC day)             | `DAILY_SPEND_CEILING_USD`, constants.ts                |
 | Answer length                  | 40,000 tokens, thinking included  | `MAX_OUTPUT_TOKENS`, constants.ts                      |
-| Findings per review            | 12                                | `MAX_FINDINGS`, constants.ts                           |
+| Findings per review            | 12                                | `MAX_FINDINGS`, findings.ts in protocol-builder-core   |
 | Time per review                | 8 minutes                         | `MODEL_TIMEOUT_MS`, constants.ts                       |
 
 An hourly window starts at the first review counted against an installation
@@ -324,9 +327,17 @@ update both together.
 | `src/sql-store.ts`                   | The limiter's state in the Durable Object's SQLite storage.         |
 | `src/anthropic-model.ts`             | The streamed call to Claude, and how its errors are classified.     |
 | `src/openai-model.ts`                | The streamed call to OpenAI's Responses API, likewise.              |
-| `src/findings.ts`                    | The answer's JSON schema, and checking, ordering and numbering.     |
-| `src/prompt/rubric.ts`               | The reviewer's brief and the review rubric.                         |
-| `src/prompt/protocol-reference.ts`   | The schema 9 shapes and fix syntax the model writes fixes in.       |
 | `src/pricing.ts`, `src/constants.ts` | Prices, limits and the ceiling.                                     |
-| `src/contract.ts`                    | The wire contract shared with Architect.                            |
+| `src/contract.ts`                    | The events, limits and addresses, shared with Architect.            |
 | `src/deployment-check.ts`            | Whether the deployed service answers Architect and lists providers. |
+
+The parts that Architect also uses are in
+`packages/protocol-builder-core/src/review`:
+
+| File                           | What it does                                                    |
+| ------------------------------ | --------------------------------------------------------------- |
+| `contract.ts`                  | The request, the findings and the error codes.                  |
+| `findings.ts`                  | The answer's JSON schema, and checking, ordering and numbering. |
+| `prompt/build.ts`              | The system prompt and the message that contains the protocol.   |
+| `prompt/rubric.ts`             | The reviewer's brief and the review rubric.                     |
+| `prompt/protocol-reference.ts` | The schema 9 shapes and fix syntax the model writes fixes in.   |
