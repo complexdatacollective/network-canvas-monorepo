@@ -168,6 +168,7 @@ describe('ProjectLayout', () => {
 
   describe('keys that scroll, pressed while the navigation bar has focus', () => {
     const renderScroller = () => {
+      openProtocolWithHistory(store);
       renderLayout(store);
       const scroller = screen.getByTestId('page').parentElement!;
       Object.defineProperty(scroller, 'clientHeight', { value: 500 });

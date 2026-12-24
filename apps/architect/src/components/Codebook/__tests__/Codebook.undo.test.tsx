@@ -6,6 +6,9 @@ vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
 
 import { Toast } from '@base-ui/react/toast';
 
+import { EditorHostProvider } from '@codaco/protocol-builder/host/EditorHostProvider';
+import { createMemoryEditorHost } from '@codaco/protocol-builder/testing/memoryEditorHost';
+import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
 import { testId } from '@codaco/protocol-builder/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
@@ -37,6 +40,8 @@ const CONTACT_FREQ = templateVariableId(
   'contactFreq',
 );
 
+const editorHost = createMemoryEditorHost({ protocol: fixtureProtocol() });
+
 const renderPage = (prepare?: (protocol: CurrentProtocol) => void) => {
   const page = renderCodebook({
     ...(prepare === undefined ? {} : { prepare }),
@@ -45,7 +50,9 @@ const renderPage = (prepare?: (protocol: CurrentProtocol) => void) => {
         <h1 {...routeFocusTargetProps}>Codebook</h1>
         <Toast.Provider>
           <ActionToolbarProvider>
-            <ProjectActions />
+            <EditorHostProvider host={editorHost}>
+              <ProjectActions />
+            </EditorHostProvider>
           </ActionToolbarProvider>
         </Toast.Provider>
       </>
