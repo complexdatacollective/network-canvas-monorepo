@@ -45,8 +45,8 @@ function takes the section documents and what the caller may write
 revision, or the reason why the write is refused. The functions store nothing
 and never change the documents that they are given, so a host can call them
 inside a database transaction. A host that lets one person edit the whole
-protocol passes a `WriteAccess` in which nothing is blocked and the caller holds
-every section.
+protocol passes a `WriteAccess` in which nothing is blocked and the caller may
+write every section.
 
 Every module in this package can be imported by a plain Node process, without
 React or a DOM. A test in `@codaco/protocol-builder` checks this

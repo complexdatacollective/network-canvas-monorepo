@@ -22,8 +22,8 @@ Architect can also send a review to a model endpoint of the researcher's own,
 straight from the browser and never through this service. The prompt
 (`@codaco/protocol-builder-core/review/prompt/build`) and the answer reader
 (`@codaco/protocol-builder-core/review/findings`) are therefore in a package
-that this service and Architect both use, so that both kinds of review are
-asked for and read by the same rules. Those modules and `src/contract.ts` must
+that this service and Architect both use, so that the same rules apply to both
+kinds of review. Those modules and `src/contract.ts` must
 stay free of Worker-only APIs.
 
 ## How it works
@@ -334,10 +334,10 @@ update both together.
 The parts that Architect also uses are in
 `packages/protocol-builder-core/src/review`:
 
-| File                           | What it does                                                    |
-| ------------------------------ | --------------------------------------------------------------- |
-| `contract.ts`                  | The request, the findings and the error codes.                  |
-| `findings.ts`                  | The answer's JSON schema, and checking, ordering and numbering. |
-| `prompt/build.ts`              | The system prompt and the message that contains the protocol.   |
-| `prompt/rubric.ts`             | The reviewer's brief and the review rubric.                     |
-| `prompt/protocol-reference.ts` | The schema 9 shapes and fix syntax the model writes fixes in.   |
+| File                           | What it does                                                         |
+| ------------------------------ | -------------------------------------------------------------------- |
+| `contract.ts`                  | The request, the findings and the error codes.                       |
+| `findings.ts`                  | The answer's JSON schema, and checking, ordering and numbering.      |
+| `prompt/build.ts`              | The system prompt and the message that contains the protocol.        |
+| `prompt/rubric.ts`             | The reviewer's brief and the review rubric.                          |
+| `prompt/protocol-reference.ts` | The schema 9 shapes, and the syntax in which the model writes fixes. |
