@@ -87,10 +87,12 @@ const buttonSpecificVariants = cva({
     },
     color: {
       // Takes its colour from the text around it and its fill from the
-      // surface behind it, so it reads on any surface it is placed on.
+      // surface behind it, so it reads on any surface it is placed on. Any
+      // more of the text's color in the fill, and white text on Architect's
+      // slate blue would have a contrast below 4.5:1.
       // `text-current` outranks every variant's own text colour.
       default:
-        'text-current [--component-bg:currentColor] [--component-text:color-mix(in_oklab,var(--published-bg,var(--background)),currentColor_8%)]',
+        'text-current [--component-bg:currentColor] [--component-text:color-mix(in_oklab,var(--published-bg,var(--background)),currentColor_7%)]',
       primary:
         'focus:outline-primary [--component-bg:var(--primary-contrast)] [--component-text:var(--primary)]',
       secondary:
