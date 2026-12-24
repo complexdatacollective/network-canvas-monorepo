@@ -8,7 +8,6 @@ import { readProtocolJson } from '../helpers/read-store.js';
 import { selectOrCreateNodeType } from '../pageobjects/editor-sections/entity-types.js';
 import { configureStageFilter } from '../pageobjects/editor-sections/filter.js';
 import { configureSkipLogic } from '../pageobjects/editor-sections/skip-logic.js';
-import { chooseFromInsertMenu } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
 
@@ -187,23 +186,21 @@ test('rules in a node type’s label compare a function and never ask whether th
     name: 'Edit this dynamic attribute',
   });
 
-  // The Label becomes one word, made inline logic.
+  // The Label becomes one word, made conditional text.
   const label = labelDialog.getByRole('textbox', { name: /Value/ });
   await label.click();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('Friend');
   await page.keyboard.press('Shift+Home');
-  await chooseFromInsertMenu(labelDialog, /^Logic Change/);
-  const logic = new TextAttributes(page).logicPopover();
-  await expect(logic.getByRole('combobox', { name: 'Logic' })).toHaveText(
-    'If … else',
-  );
+  const attributes = new TextAttributes(page);
+  await attributes.insertLogic('Value', 'Rules');
+  const logic = attributes.logicSettings();
 
   const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
   // The Label is shown wherever the node appears, and whether a node is the
   // participant is known only in a Family Pedigree stage’s person form, so
   // a rule about the node offers only its attributes and its presence.
-  await logic.getByRole('button', { name: 'Add new rule' }).click();
+  await logic.getByRole('button', { name: 'Add a rule' }).click();
   const nodeTarget = rule.getByRole('radio', { name: /^Node - / });
   await expect(nodeTarget).toHaveCount(1);
   await nodeTarget.check({ force: true });
@@ -281,15 +278,13 @@ test('rules in a node type’s dynamic attribute never ask whether the node is t
   });
   await create.getByRole('textbox', { name: 'Name' }).fill('Address');
 
-  // The value becomes one word, made inline logic.
+  // The value becomes one word, made conditional text.
   await create.getByRole('textbox', { name: 'Value' }).click();
   await page.keyboard.type('you');
   await page.keyboard.press('Shift+Home');
-  await chooseFromInsertMenu(create, /^Logic Change/);
-  const logic = new TextAttributes(page).logicPopover();
-  await expect(logic.getByRole('combobox', { name: 'Logic' })).toHaveText(
-    'If … else',
-  );
+  const attributes = new TextAttributes(page);
+  await attributes.insertLogic('Value', 'Rules');
+  const logic = attributes.logicSettings();
 
   // Codebook text has no stage, so it never knows whether its node is the
   // participant: only the fields of a Family Pedigree stage’s person form
@@ -297,7 +292,7 @@ test('rules in a node type’s dynamic attribute never ask whether the node is t
   // about the node offers only its attributes and its presence, as in the
   // Label.
   const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
-  await logic.getByRole('button', { name: 'Add new rule' }).click();
+  await logic.getByRole('button', { name: 'Add a rule' }).click();
   const nodeTarget = rule.getByRole('radio', { name: /^Node - / });
   await expect(nodeTarget).toHaveCount(1);
   await nodeTarget.check({ force: true });

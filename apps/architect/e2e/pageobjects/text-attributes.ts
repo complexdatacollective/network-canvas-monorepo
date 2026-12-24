@@ -98,50 +98,50 @@ export class TextAttributes {
     }
   }
 
-  /** Chooses the logic of a logic block, in `within`. */
-  async chooseLogic(within: Locator, logic: string): Promise<void> {
-    await within.getByRole('combobox', { name: 'Logic' }).click();
-    await this.page.getByRole('option', { name: logic, exact: true }).click();
-    await expect(within.getByRole('combobox', { name: 'Logic' })).toHaveText(
-      logic,
-    );
+  /**
+   * Chooses what the cases of conditional text or of a conditional section
+   * depend on, in its settings: "Rules", "An answer" or "A number".
+   */
+  async chooseLogic(settings: Locator, kind: string): Promise<void> {
+    const control = settings.getByRole('combobox', {
+      name: 'Cases depend on',
+    });
+    await control.click();
+    await this.page
+      .getByRole('option', { name: new RegExp(`^${kind}`) })
+      .click();
+    await expect(control).toHaveText(kind);
   }
 
   /**
-   * Chooses another kind of logic for logic whose versions have wording,
-   * confirming that the wording is deleted.
+   * Puts conditional text in at the caret, from the Insert menu, and chooses
+   * what its cases depend on: "Rules", "An answer" or "A number".
    */
-  async chooseLogicDiscardingWording(
-    within: Locator,
-    logic: string,
-  ): Promise<void> {
-    await within.getByRole('combobox', { name: 'Logic' }).click();
-    await this.page.getByRole('option', { name: logic, exact: true }).click();
-    const confirm = this.page.getByRole('dialog', { name: 'Delete wording?' });
-    await confirm.getByRole('button', { name: 'Delete wording' }).click();
-    await expect(confirm).toBeHidden();
-    await expect(within.getByRole('combobox', { name: 'Logic' })).toHaveText(
-      logic,
-    );
+  async insertLogic(label: string, kind: string): Promise<void> {
+    await chooseFromInsertMenu(this.field(label), /^Conditional text/);
+    await this.logicSettings()
+      .getByRole('option', { name: new RegExp(`^${kind}`) })
+      .click();
+    await expect(
+      this.logicSettings().getByRole('combobox', { name: 'Cases depend on' }),
+    ).toHaveText(kind);
   }
 
-  /** Inserts inline logic at the caret, from the Insert menu. */
-  async insertLogic(label: string): Promise<void> {
-    await chooseFromInsertMenu(this.field(label), /^Logic Change/);
-  }
-
-  /** The popover that sets up inline logic. */
-  logicPopover(): Locator {
-    return this.page.getByRole('dialog', { name: 'Logic', exact: true });
+  /** The settings of conditional text, which open under its line. */
+  logicSettings(): Locator {
+    return this.page.getByRole('group', {
+      name: 'Conditional text settings',
+      exact: true,
+    });
   }
 
   /**
-   * The pills of the inline logic in the text. Each is named by its kind
-   * and its versions ("Different wording for each answer: happy / sad").
+   * The pills of the conditional text in the text. Each is named by the words
+   * of its cases ("Conditional text: happy / sad").
    */
-  logicPills(label: string, kind: string): Locator {
+  logicPills(label: string): Locator {
     return this.textbox(label).getByRole('button', {
-      name: new RegExp(`^${kind}: `),
+      name: /^Conditional text: /,
     });
   }
 }

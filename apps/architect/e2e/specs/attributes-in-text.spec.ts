@@ -24,10 +24,7 @@ import {
 import { switchesIn } from '../helpers/message-switches.js';
 import { readProtocolJson, readStageJson } from '../helpers/read-store.js';
 import { allowErroneousWriteToLand } from '../helpers/refusal.js';
-import {
-  placeCaretAtEnd,
-  chooseFromInsertMenu,
-} from '../pageobjects/rich-text.js';
+import { placeCaretAtEnd } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
 
@@ -352,12 +349,13 @@ test.describe('deleting an attribute that stage text shows', () => {
   });
 });
 
-const EACH_ANSWER = 'Different wording for each answer';
+/** What the cases of conditional text depend on, for one for each answer. */
+const EACH_ANSWER = 'An answer';
 
 /** The participant's mood, as stored text names it. */
 const MOOD = egoName(EGO_MOOD_ID);
 
-test.describe('inline logic', () => {
+test.describe('conditional text', () => {
   test('is inserted from the Insert menu, words each answer of an attribute, and is edited from its pill', async ({
     architectPage: page,
     seed,
@@ -366,28 +364,29 @@ test.describe('inline logic', () => {
     await seed(pipedTextProtocol());
     await openStage(page, INFO_STAGE_ID);
 
-    // A new last word of the text, made inline logic: the selection is the
-    // first version's wording.
+    // A new last word of the text, made conditional text, whose cases depend
+    // on an answer: the selection is the words of the first case.
     await attributes.focusEnd(PAGE_TEXT);
     await page.keyboard.type(', friend');
     for (let letter = 0; letter < 'friend'.length; letter += 1) {
       await page.keyboard.press('Shift+ArrowLeft');
     }
-    await attributes.insertLogic(PAGE_TEXT);
-    const logic = attributes.logicPopover();
-    await expect(logic).toBeVisible();
-    await expect(logic.getByRole('textbox', { name: 'Show: If' })).toHaveText(
+    await attributes.insertLogic(PAGE_TEXT, EACH_ANSWER);
+    const logic = attributes.logicSettings();
+    await expect(logic.getByRole('textbox', { name: /^Show: / })).toHaveText([
       'friend',
-    );
-    // Another kind of logic has other versions, so the wording goes, after
-    // a confirmation.
-    await attributes.chooseLogicDiscardingWording(logic, EACH_ANSWER);
-    // The participant's one categorical attribute is chosen, with a version
-    // for each of its answers, one for no answer and one for any other.
+      '',
+      '',
+      '',
+      '',
+    ]);
+    // The participant's one categorical attribute is chosen, with a case for
+    // each of its answers, one for any other and one for no answer.
     await expect(
       logic.getByRole('combobox', { name: 'Attribute mood' }),
     ).toBeVisible();
     await logic.getByRole('textbox', { name: 'Show: Happy' }).click();
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('happy friend');
     await logic.getByRole('textbox', { name: 'Show: Sad' }).click();
     await page.keyboard.type('friend, take care');
@@ -395,7 +394,7 @@ test.describe('inline logic', () => {
     await expect(logic).toBeHidden();
 
     // The pill shows its versions.
-    const pill = attributes.logicPills(PAGE_TEXT, EACH_ANSWER);
+    const pill = attributes.logicPills(PAGE_TEXT);
     await expect(pill).toHaveCount(1);
     await expect(pill).toHaveAccessibleName(/happy friend.*friend, take care/);
 
@@ -421,7 +420,7 @@ test.describe('inline logic', () => {
 
     // Edited from its pill.
     await openStage(page, INFO_STAGE_ID);
-    await attributes.logicPills(PAGE_TEXT, EACH_ANSWER).click();
+    await attributes.logicPills(PAGE_TEXT).click();
     await expect(logic).toBeVisible();
     const sadVersion = logic.getByRole('textbox', { name: 'Show: Sad' });
     await placeCaretAtEnd(sadVersion);
@@ -541,10 +540,8 @@ test.describe('a dynamic attribute', () => {
 
     // Its value is one line, here only inline logic on the mood.
     await dialog.getByRole('textbox', { name: 'Value' }).click();
-    await chooseFromInsertMenu(dialog, /^Logic Change/);
-    const logic = attributes.logicPopover();
-    await expect(logic).toBeVisible();
-    await attributes.chooseLogic(logic, EACH_ANSWER);
+    await attributes.insertLogic('Value', EACH_ANSWER);
+    const logic = attributes.logicSettings();
     await logic.getByRole('textbox', { name: 'Show: Happy' }).click();
     await page.keyboard.type('cheerful');
     await logic

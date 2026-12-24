@@ -855,7 +855,7 @@ test.describe('the label of a node type', () => {
     const value = dialog.getByRole('textbox', { name: /^Label/ });
     await expect(
       value.getByRole('button', {
-        name: /^If … else: Find attribute \(name\)/,
+        name: /^Conditional text: Find attribute \(name\)/,
       }),
     ).toBeVisible();
     await placeCaretAtEnd(value);

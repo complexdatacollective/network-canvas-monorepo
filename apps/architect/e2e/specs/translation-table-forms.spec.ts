@@ -437,19 +437,19 @@ test.describe('the translation table, for text that differs between languages', 
     });
     const attributes = new TextAttributes(page);
 
-    // A logic block whose rules are written here.
-    await chooseFromInsertMenu(text, /^Logic block/);
+    // A conditional section whose rules are written here.
+    await chooseFromInsertMenu(text, /^Conditional section/);
     const block = page.getByRole('group', {
       name: 'Logic block settings',
       exact: true,
     });
     await expect(block).toBeVisible();
-    await attributes.chooseLogic(block, 'If … else');
-    await block.getByRole('button', { name: 'Add new rule' }).click();
+    await attributes.chooseLogic(block, 'Rules');
+    await block.getByRole('button', { name: 'Add a rule' }).click();
     const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
     await expect(rule).toBeVisible();
     await expectDrawnOver(rule, block);
-    await rule.getByRole('radio', { name: /^Participant/ }).click();
+    await rule.getByRole('radio', { name: /^Ego - / }).click();
     await chooseAttribute(
       rule.locator('[data-field-name="options.attribute"]'),
       'first_name',
@@ -460,9 +460,9 @@ test.describe('the translation table, for text that differs between languages', 
     await rule.getByRole('textbox', { name: 'Attribute value' }).fill('Sam');
     await rule.getByRole('button', { name: 'Finish and Close' }).click();
     await rule.waitFor({ state: 'detached' });
-    await expect(block.getByRole('button', { name: /^Edit rule/ })).toHaveCount(
-      1,
-    );
+    await expect(
+      block.getByRole('button', { name: 'first_name is Sam', exact: true }),
+    ).toBeVisible();
 
     await translationTable(page)
       .getByRole('button', { name: 'Save', exact: true })
@@ -516,6 +516,14 @@ test.describe('the translation table, for the codebook', () => {
     ]);
     const cheerful = row(rows, CHEERFUL);
     await expect(cheerful.getByRole('cell').first()).toContainText('cheerful');
+
+    // Escape leaves the cell that is being edited, and not the table.
+    await opened.getByRole('button', { name: SPANISH_CELL }).click();
+    const cellText = opened.getByRole('textbox', { name: SPANISH_CELL });
+    await expect(cellText).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(cellText).toBeHidden();
+    await expect(opened).toBeVisible();
 
     await opened.getByRole('button', { name: SPANISH_CELL }).click();
     const box = opened.getByRole('textbox', { name: SPANISH_CELL });
