@@ -377,7 +377,7 @@
   },
   "protocolBuilder.attributeGroups.dynamic": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading in the list of what can be inserted into text, above the dynamic attributes of one node, edge or the participant. A node’s label, the text shown on it during the interview, is listed here first. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant, such as a nickname or a short description, and that can be shown wherever an attribute can be shown."
+    "description": "Heading in the list of what can be inserted into text, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown."
   },
   "protocolBuilder.attributeGroups.earlierAnswers": {
     "defaultMessage": "Answers from earlier stages",
@@ -1137,15 +1137,7 @@
   },
   "protocolBuilder.codebookDefinitionPopover.remove": {
     "defaultMessage": "Remove from this wording",
-    "description": "Button in the popover that opens when the researcher selects a pill in a text editor (the settings of a node’s label or a dynamic attribute, or the parameters of a function), which takes the pill out of the text. The label or dynamic attribute itself stays in the codebook."
-  },
-  "protocolBuilder.codebookDefinitionPopover.savedOnClose": {
-    "defaultMessage": "Your changes are saved to the codebook when you close these settings.",
-    "description": "Note in the settings of a node type’s label or a dynamic attribute, opened from its pill in a text editor outside a stage editor."
-  },
-  "protocolBuilder.codebookDefinitionPopover.savedWithStage": {
-    "defaultMessage": "Your changes are saved to the codebook when you save this stage.",
-    "description": "Note in the settings of a node type’s label or a dynamic attribute, opened from its pill in a text editor inside a stage editor. The codebook is where the protocol defines its node types, edge types and the participant."
+    "description": "Button in the popover that opens when the researcher selects a pill in a text editor (the parameters of a function, or, in the table of translations, the wording of a node’s label), which takes the pill out of the text. The label itself stays in the codebook."
   },
   "protocolBuilder.codebookEditing.createVariableRefused": {
     "defaultMessage": "This attribute could not be created, so nothing was changed. Try again.",
@@ -2339,14 +2331,6 @@
     "defaultMessage": "the number of whole years since {date}",
     "description": "The value of a dynamic attribute in words, such as “the number of whole years since date of birth”. date is the name of a date attribute, or a date in words."
   },
-  "protocolBuilder.dynamicAttributePopover.appliesEverywhere": {
-    "defaultMessage": "Changes apply everywhere that this dynamic attribute is used.",
-    "description": "Note in the settings of a dynamic attribute, which open when the researcher selects its pill in a text editor. The dynamic attribute belongs to the codebook, so a change appears in every string that shows it."
-  },
-  "protocolBuilder.dynamicAttributePopover.of": {
-    "defaultMessage": "{entity, select, node {Dynamic attribute of {type} nodes} edge {Dynamic attribute of {type} edges} other {Dynamic attribute of the participant}}",
-    "description": "Second line of the heading of the settings of a dynamic attribute, which open when the researcher selects its pill in a text editor. It says what the dynamic attribute belongs to. entity is node, edge or ego (the participant); type is the name of the node or edge type, such as “Person” or “Knows”."
-  },
   "protocolBuilder.dynamicAttributeProblem.conditionUnknown": {
     "defaultMessage": "It uses rules that no longer exist.",
     "description": "Says what is wrong with a dynamic attribute, after its name."
@@ -2473,7 +2457,7 @@
   },
   "protocolBuilder.dynamicText.deletedDynamicAttribute": {
     "defaultMessage": "Deleted dynamic attribute",
-    "description": "Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the codebook. A dynamic attribute shows a short word or phrase, such as a nickname, that is worked out for each node, edge or participant."
+    "description": "Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the codebook. A dynamic attribute is a value, such as a nickname or an age, that is worked out during the interview from other values."
   },
   "protocolBuilder.dynamicText.deletedFunction": {
     "defaultMessage": "Deleted function",
@@ -2517,7 +2501,7 @@
   },
   "protocolBuilder.dynamicText.label": {
     "defaultMessage": "label",
-    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): the label of a node, which is shown on the node during the interview. Every node type has a label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: label” or “Second node: label” for one of two nodes. Written in lowercase, like the names that researchers give to dynamic attributes. A node is one entity in the network, which may not be a person."
+    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): the label of a node, which is shown on the node during the interview. Every node type has a label, which the researcher can change. Shown on its own for the node that the text refers to, and as “First node: label” or “Second node: label” for one of two nodes. Written in lowercase, like the names that researchers give to attributes. A node is one entity in the network, which may not be a person."
   },
   "protocolBuilder.dynamicText.logicBlockButton": {
     "defaultMessage": "Logic block",
@@ -2663,6 +2647,10 @@
     "defaultMessage": "The new dynamic attribute is added to the {type} edge type.",
     "description": "Second line of the row that creates a dynamic attribute, naming where it is created. type is the name of the edge type, such as “Friends”."
   },
+  "protocolBuilder.entityGroups.addsToInterview": {
+    "defaultMessage": "The new dynamic attribute is added to the interview.",
+    "description": "Second line of the row that creates a dynamic attribute, when it is created for the interview itself, so that it belongs to no node, edge or participant."
+  },
   "protocolBuilder.entityGroups.addsToNodeType": {
     "defaultMessage": "The new dynamic attribute is added to the {type} node type.",
     "description": "Second line of the row that creates a dynamic attribute, naming where it is created. type is the name of the node type, such as “Person”."
@@ -2677,7 +2665,7 @@
   },
   "protocolBuilder.entityGroups.choosesVersion": {
     "defaultMessage": "Use Logic to show different wording for each case",
-    "description": "Shown under an entry in the list of what can be inserted into built-in wording that cannot be chosen. The entry is a Boolean contextual attribute, or a contextual attribute that has several cases, such as whether a person is the participant. It cannot be shown as words; Logic in the wording can show a different version for each case."
+    "description": "Shown under an entry in the list of what can be inserted into text that cannot be chosen. The entry is a Boolean dynamic attribute, or, in built-in wording, a contextual attribute that is Boolean or has several cases, such as whether a person is the participant. It cannot be shown as words; Logic in the wording can show a different version for each case."
   },
   "protocolBuilder.entityGroups.contextual": {
     "defaultMessage": "Contextual attributes",
@@ -2685,7 +2673,7 @@
   },
   "protocolBuilder.entityGroups.createDynamicAttribute": {
     "defaultMessage": "Create dynamic attribute",
-    "description": "Row at the end of the dynamic attributes of one node, edge or the participant, in the list of what can be inserted into text. Choosing it creates a new dynamic attribute and inserts it. A dynamic attribute is wording that the codebook defines for a node type, an edge type or the participant."
+    "description": "Row at the end of the dynamic attributes of one node, of one edge, of the participant or of the interview, in the list of what can be inserted into text. Choosing it creates a new dynamic attribute and inserts it. A dynamic attribute is a value that the codebook defines, and that is worked out during the interview from other values."
   },
   "protocolBuilder.entityGroups.edge": {
     "defaultMessage": "Edge",
@@ -2705,7 +2693,7 @@
   },
   "protocolBuilder.entityGroups.interview": {
     "defaultMessage": "Interview",
-    "description": "Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its attributes, such as the interview ID and the protocol name, and functions such as Today’s date."
+    "description": "Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its dynamic attributes, its attributes, such as the interview ID and the protocol name, and functions such as Today’s date."
   },
   "protocolBuilder.entityGroups.labelDescription": {
     "defaultMessage": "Text shown on the node",
@@ -3367,6 +3355,10 @@
     "defaultMessage": "Adds two or more numbers together.",
     "description": "Explains the function Add above its parameters, and under its name in lists of attributes and functions."
   },
+  "protocolBuilder.functions.addValue": {
+    "defaultMessage": "Add a value",
+    "description": "Button under the values of a function that takes several, such as the numbers that the function Add adds. It adds a field for one more value."
+  },
   "protocolBuilder.functions.averageDescription": {
     "defaultMessage": "Gives the average (mean) of two or more numbers.",
     "description": "Explains the function Average above its parameters, and under its name in lists of attributes and functions."
@@ -3379,13 +3371,25 @@
     "defaultMessage": "Enter a whole number from {min} to {max}.",
     "description": "Shown under the field for the number of letters that the function First letters keeps, when what is entered is not a whole number in the range that the protocol allows. min and max are the smallest and largest numbers allowed, such as 1 and 100."
   },
+  "protocolBuilder.functions.dateInvalid": {
+    "defaultMessage": "Enter a date that exists, as year-month-day, such as 1990-12-31.",
+    "description": "Shown under the date from which the function Years since counts, when what is typed is not a date of the calendar written with four digits for the year, two for the month and two for the day. Keep the example date as it is."
+  },
+  "protocolBuilder.functions.dateRequired": {
+    "defaultMessage": "Enter a date or choose an attribute.",
+    "description": "Shown under the date from which the function Years since counts, while it is empty. The researcher can type a date, or choose an attribute whose answer is a date."
+  },
+  "protocolBuilder.functions.deleteValue": {
+    "defaultMessage": "Delete value {number}",
+    "description": "Button beside one of the values of a function that takes several, such as the numbers that the function Add adds. It deletes the field and its value. number is the place of the value among the others, as in its label “Value 3”."
+  },
   "protocolBuilder.functions.divideDescription": {
     "defaultMessage": "Divides one number by another.",
     "description": "Explains the function Divide above its parameters, and under its name in lists of attributes and functions."
   },
   "protocolBuilder.functions.encryptedControl": {
     "defaultMessage": "An encrypted attribute cannot be used for this parameter.",
-    "description": "Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a label or dynamic attribute that may show one. Its answer cannot be read before the participant enters their passphrase, so it cannot be used for a parameter that determines which answer the function reads."
+    "description": "Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a dynamic attribute that reads one. Its answer cannot be read before the participant enters their passphrase, so it cannot be used for a parameter that determines which answer the function reads."
   },
   "protocolBuilder.functions.example": {
     "defaultMessage": "For example, <b>{example}</b> becomes <b>{result}</b>.",
@@ -3423,9 +3427,17 @@
     "defaultMessage": "The parameters are the same in every language.",
     "description": "Note under the parameters of a function, in a protocol with more than one language: a change to a parameter in one language changes it in every language."
   },
+  "protocolBuilder.functions.listedValue": {
+    "defaultMessage": "{label} {number}",
+    "description": "Label of one of the values of a function that takes several, such as each number that the function Add adds: “Value 1”, “Value 2” and so on. label is the name of the parameter, such as “Value”; number is the place of the value among the others."
+  },
+  "protocolBuilder.functions.literalDate": {
+    "defaultMessage": "Date",
+    "description": "Entry in the list of values for the parameter of the function Years since: the parameter is a date that the researcher types."
+  },
   "protocolBuilder.functions.literalNumber": {
     "defaultMessage": "Number",
-    "description": "Entry in the list of values for a parameter of a function, such as how many letters the function First letters keeps: the parameter is a whole number that the researcher types."
+    "description": "Entry in the list of values for a parameter of a function, such as how many letters the function First letters keeps, or a number that the function Add adds: the parameter is a number that the researcher types."
   },
   "protocolBuilder.functions.literalPattern": {
     "defaultMessage": "Regular expression",
@@ -3483,9 +3495,17 @@
     "defaultMessage": "How many nodes of the chosen type the network contains.",
     "description": "Explains the function Number of nodes above its parameters, and under its name in lists of attributes and functions."
   },
+  "protocolBuilder.functions.numberRequired": {
+    "defaultMessage": "Enter a number or choose an attribute.",
+    "description": "Shown under a number that a function such as Add, Subtract or Divide calculates with, while it is empty or is not a number yet. The researcher can type a number, or choose an attribute whose answer is a number."
+  },
+  "protocolBuilder.functions.numberZero": {
+    "defaultMessage": "A number cannot be divided by 0.",
+    "description": "Shown under the number that the function Divide divides by, when it is 0."
+  },
   "protocolBuilder.functions.parameterKind": {
     "defaultMessage": "Value that you type",
-    "description": "Heading of the first group in the list of values for a parameter of a function. Its entries let the researcher type the value of the parameter: as text, as a regular expression or as a number."
+    "description": "Heading of the first group in the list of values for a parameter of a function. Its entries let the researcher type the value of the parameter: as text, as a regular expression, as a number or as a date."
   },
   "protocolBuilder.functions.patternInvalid": {
     "defaultMessage": "This regular expression is not valid.",
@@ -4026,6 +4046,10 @@
   "protocolBuilder.interviewerGuidance.title": {
     "defaultMessage": "Interviewer guidance",
     "description": "Heading of the section holding notes written for the person running the interview. Never shown to a participant."
+  },
+  "protocolBuilder.labelDialog.label": {
+    "defaultMessage": "Label",
+    "description": "Name of the field of the dialog in which the researcher edits the label of a node type: the text shown on each of its nodes during the interview. The dialog opens when the researcher selects a label pill in a text editor."
   },
   "protocolBuilder.labelPopover.chooseDescription": {
     "defaultMessage": "{end, select, first {The first node of a {edge} edge can be a node of any of these types. Changes apply to every node of the type that you choose.} other {The second node of a {edge} edge can be a node of any of these types. Changes apply to every node of the type that you choose.}}",
@@ -6779,13 +6803,13 @@
     "defaultMessage": "Relationship kind attribute",
     "description": "Label of the control choosing the categorical attribute that records what kind of relationship each edge is: a partnership, or a kind of parenthood."
   },
+  "protocolBuilder.pedigree.nameAttributeHint": {
+    "defaultMessage": "Select an attribute to store each family member’s name. If a name is left blank, a description of the family member’s relationship to the participant, such as “Maternal aunt”, is stored as their name when the participant leaves the stage. Its wording depends on the “Words for family members” setting.",
+    "description": "Guidance under the control where the researcher chooses the attribute that stores each family member’s name. During the stage, a family member whose name is blank is described by their relationship to the participant; that description is stored in the attribute when the participant leaves the stage. “Words for family members” is the name of a setting of this stage that affects how these descriptions are worded, and is translated as it is on that setting."
+  },
   "protocolBuilder.pedigree.nameCreateLabel": {
     "defaultMessage": "Create a new name attribute",
     "description": "Title of the dialog that creates a new text attribute for family members’ names."
-  },
-  "protocolBuilder.pedigree.nameHint": {
-    "defaultMessage": "Select an attribute to store the family member's name. If a name is left blank, a value based on their relationship to the participant, taking into account the “Words for family members” setting, will be stored.",
-    "description": "Guidance under the control where the researcher chooses the attribute that stores each family member’s name. A family member whose name is left blank is given a label during the interview that describes their relationship to the participant, such as “Maternal aunt”. “Words for family members” is the name of a setting of this stage that affects how these labels are worded, and is translated as it is on that setting."
   },
   "protocolBuilder.pedigree.nameHintTextHint": {
     "defaultMessage": "Shown under the name box, for example to say that a nickname will do. It starts with wording Network Canvas supplies, which you can change.",
@@ -6799,6 +6823,10 @@
     "defaultMessage": "Name",
     "description": "Label of the control choosing the text attribute that holds each family member’s name."
   },
+  "protocolBuilder.pedigree.nameNeverRequired": {
+    "defaultMessage": "Not available for this stage. Participants can leave a name blank. A description of the family member’s relationship to the participant is stored as their name when the participant leaves the stage.",
+    "description": "Shown beneath the \"required\" validation rule of the family members’ name attribute, which the researcher cannot check in this stage. The attribute has a value for every family member once the participant leaves the stage: the name that the participant typed, or a description such as “Maternal aunt”. The participant is the person being interviewed."
+  },
   "protocolBuilder.pedigree.namePromptHint": {
     "defaultMessage": "Shown above the box where participants type a family member’s name. It starts with wording Network Canvas supplies, which you can change.",
     "description": "Guidance under the name-question box. The question starts with supplied wording in each of the protocol’s languages that Network Canvas has it in."
@@ -6806,10 +6834,6 @@
   "protocolBuilder.pedigree.namePromptLabel": {
     "defaultMessage": "Name question",
     "description": "Label of the box holding the words above the name box in the side panel, where the participant types a family member’s name."
-  },
-  "protocolBuilder.pedigree.nameRequiredUnavailable": {
-    "defaultMessage": "Not available for this stage. Every family member is always given a name, either the one provided by the participant, or a label based on their relationship to the participant that is automatically generated.",
-    "description": "Shown beneath the \"required\" validation rule of the family members’ name attribute, which the researcher cannot check in this stage. Every family member is given a name during the interview, so requiring one would never stop the participant. The participant is the person being interviewed."
   },
   "protocolBuilder.pedigree.nominationAddLabel": {
     "defaultMessage": "Create new nomination prompt",
@@ -7323,6 +7347,10 @@
     "defaultMessage": "Parent partner question",
     "description": "Label of the question asking whether a parent is the partner of another parent."
   },
+  "protocolBuilder.pedigree.wording.participantWithoutName": {
+    "defaultMessage": "Participant without a name",
+    "description": "Label of the words that stand for the participant among the family members when no name has been given for the participant, such as “You”."
+  },
   "protocolBuilder.pedigree.wording.placeholderParentsNote": {
     "defaultMessage": "Note about added parents",
     "description": "Label of the note explaining the placeholder parents added for a set of siblings, and which of them a new sibling shares."
@@ -7458,10 +7486,6 @@
   "protocolBuilder.pedigree.wording.unavailableSameSexGeneticParent": {
     "defaultMessage": "Unavailable answers hint: same sex at birth as the other genetic parent",
     "description": "Label of the hint explaining that answers are unavailable because the child’s other genetic parent is recorded with the same sex at birth."
-  },
-  "protocolBuilder.pedigree.wording.you": {
-    "defaultMessage": "Participant’s own name",
-    "description": "Label of the words shown for the participant when they appear as a family member."
   },
   "protocolBuilder.pedigree.wording.zygosityFraternal": {
     "defaultMessage": "Fraternal option",
