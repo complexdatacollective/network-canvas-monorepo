@@ -864,15 +864,18 @@ export const layOut = (
   };
 };
 
-const towards = (from: number, to: number, distance: number) =>
-  from + Math.sign(to - from) * distance;
+const towards = ([x, y]: MapPoint, to: MapPoint, distance: number) => {
+  const part = distance / (Math.hypot(to[0] - x, to[1] - y) || 1);
+  return `${x + (to[0] - x) * part} ${y + (to[1] - y) * part}`;
+};
 
 /** An SVG path through the points, with rounded corners. */
 export const linePath = (points: readonly MapPoint[], radius = 16): string =>
   points
-    .map(([x, y], index) => {
+    .map((point, index) => {
       const before = points[index - 1];
       const after = points[index + 1];
+      const [x, y] = point;
       if (before === undefined) return `M${x} ${y}`;
       if (after === undefined) return `L${x} ${y}`;
       const r = Math.min(
@@ -880,6 +883,6 @@ export const linePath = (points: readonly MapPoint[], radius = 16): string =>
         Math.hypot(x - before[0], y - before[1]) / 2,
         Math.hypot(after[0] - x, after[1] - y) / 2,
       );
-      return `L${towards(x, before[0], r)} ${towards(y, before[1], r)}Q${x} ${y} ${towards(x, after[0], r)} ${towards(y, after[1], r)}`;
+      return `L${towards(point, before, r)}Q${x} ${y} ${towards(point, after, r)}`;
     })
     .join('');

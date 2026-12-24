@@ -73,11 +73,30 @@ const branching: readonly MapItem[] = [
   stage('ineligible'),
 ];
 
+const decision = (id: string, ...to: string[]): MapItem => ({
+  kind: 'decision',
+  id,
+  links: [...to, 'next'].map((next) => ({ to: next })),
+});
+
+/** The line of a branch would go through the card of another branch, unless
+ * one of the two cards moves along the path. */
+const crowded: readonly MapItem[] = [
+  decision('age', 'adult', 'older'),
+  decision('consent', 'older', 'older'),
+  stage('child', 'ending'),
+  stage('adult', 'next'),
+  decision('older', 'ending'),
+  stage('retired', 'next'),
+  stage('ending'),
+];
+
 const examples = [
   ...exampleProtocols.map(
     ([name, protocol]) => [name, mapItems(protocol)] as const,
   ),
   ['a branching interview', branching] as const,
+  ['a crowded interview', crowded] as const,
 ];
 
 const overlaps = (
@@ -160,6 +179,35 @@ describe('layOut', () => {
     expect(edges[0]).toMatchObject({ id: FIRST_EDGE, to: items[0]?.id });
   });
 
+  it.each(examples)('draws no line of %s through an item', (_, items) => {
+    const { nodes, edges } = layOut(items, metrics);
+    for (const { id, from, to, points } of edges) {
+      for (const [index, [x, y]] of points.entries()) {
+        const [beforeX, beforeY] = points[index - 1] ?? [x, y];
+        const line = {
+          x: Math.min(x, beforeX),
+          y: Math.min(y, beforeY),
+          width: Math.abs(x - beforeX),
+          height: Math.abs(y - beforeY),
+        };
+        const met = nodes.filter(
+          (node) =>
+            node.item.kind !== 'group' &&
+            node.id !== from &&
+            node.id !== to &&
+            line.x < node.x + node.width &&
+            node.x < line.x + line.width &&
+            line.y < node.y + node.height &&
+            node.y < line.y + line.height,
+        );
+        expect(
+          met.map((node) => node.id),
+          id,
+        ).toEqual([]);
+      }
+    }
+  });
+
   it.each(examples)('mirrors %s from right to left', (_, items) => {
     const ltr = layOut(items, metrics);
     const rtl = layOut(items, rightToLeft);
@@ -218,5 +266,15 @@ describe('linePath', () => {
         [100, 50],
       ]),
     ).toBe('M0 0L84 0Q100 0 100 16L100 50');
+  });
+
+  it('keeps the rounding of a slanted corner on its lines', () => {
+    expect(
+      linePath([
+        [0, 0],
+        [30, 40],
+        [60, 0],
+      ]),
+    ).toBe('M0 0L20.4 27.2Q30 40 39.6 27.2L60 0');
   });
 });
