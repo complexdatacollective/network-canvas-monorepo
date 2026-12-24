@@ -21,9 +21,12 @@ import { describe, expect, it } from 'vitest';
  * export uses, so the exporter's source imports only types from the root
  * entry. What the export needs at run time it imports from subpaths that load
  * only the modules it uses: the edge type rules (`./edge-type-rules`,
- * `src/utils/edgeTypeRules.ts`), and what reading a node's Label for GraphML
- * needs (`./label-reading`, `src/labelReading.ts`), which the exporter reaches
- * directly and through `@codaco/network-query/label-reading`.
+ * `src/utils/edgeTypeRules.ts`), the attributes that each file has columns for,
+ * dynamic attributes included (`./exported-attributes`,
+ * `src/utils/exportedAttributes.ts`), and what reading the values of dynamic
+ * attributes and a node's Label for GraphML needs (`./label-reading`,
+ * `src/labelReading.ts`), which the exporter reaches directly and through
+ * `@codaco/network-query/label-reading`.
  *
  * A worker has no `document`. Reading a Label strips Markdown from its text
  * (`inlineMarkdownText`), so the worker loads the Markdown parser
@@ -93,15 +96,21 @@ const PERMITTED_PROTOCOL_VALIDATION_MODULES = [
   'packages/protocol-validation/src/schemas/9/localized-string.ts',
   'packages/protocol-validation/src/schemas/9/supplied-text.ts',
 
-  // What a Label reads: its dynamic values (`dynamicValueNameFor`,
-  // `parseDynamicValueName`, `dynamicValueReferencesIn`,
-  // `dynamicValueCaseOf`), its functions (`functionInputs`,
-  // `findAttributeCandidates`), its conditions (`isEdgeCountRule`, with the
-  // filter rules that a condition uses), what its text reads (`textReads`),
-  // and the default Label (`nodeLabelDefinition`, `isDefaultNodeLabel`).
+  // What a Label and a dynamic attribute read: their dynamic values
+  // (`dynamicValueNameFor`, `parseDynamicValueName`,
+  // `dynamicValueReferencesIn`, `dynamicValueCaseOf`), the cases of a dynamic
+  // attribute (`isValueCases`), their functions (`functionInputs`,
+  // `findAttributeCandidates`), their conditions (`isEdgeCountRule`, with the
+  // filter rules that a condition uses, and `resolveRuleAttribute`, which says
+  // whether a rule names an attribute or a dynamic attribute), what they read
+  // in turn (`textReads`, which takes the names in a definition from
+  // `definition-graph.ts`), and the default Label (`nodeLabelDefinition`,
+  // `isDefaultNodeLabel`).
   'packages/protocol-validation/src/schemas/9/conditions.ts',
   'packages/protocol-validation/src/schemas/9/contextual-values.ts',
   'packages/protocol-validation/src/schemas/9/default-node-label.ts',
+  'packages/protocol-validation/src/schemas/9/definition-graph.ts',
+  'packages/protocol-validation/src/schemas/9/dynamic-attribute-reference.ts',
   'packages/protocol-validation/src/schemas/9/dynamic-attributes.ts',
   'packages/protocol-validation/src/schemas/9/dynamic-value-names.ts',
   'packages/protocol-validation/src/schemas/9/dynamic-values.ts',
@@ -112,6 +121,7 @@ const PERMITTED_PROTOCOL_VALIDATION_MODULES = [
   'packages/protocol-validation/src/schemas/9/filters/sort.ts',
   'packages/protocol-validation/src/schemas/9/functions.ts',
   'packages/protocol-validation/src/schemas/9/protocol-object-id.ts',
+  'packages/protocol-validation/src/schemas/9/rule-attributes.ts',
   'packages/protocol-validation/src/schemas/9/text-reads.ts',
 
   // The definition of a variable, for the comparison of an answer with an
@@ -136,6 +146,11 @@ const PERMITTED_PROTOCOL_VALIDATION_MODULES = [
   // The edge type rules (`./edge-type-rules`), which the CSV adjacency matrix
   // and the GraphML edges read to tell a directed edge type.
   'packages/protocol-validation/src/utils/edgeTypeRules.ts',
+
+  // The attributes and dynamic attributes that are written to each file
+  // (`./exported-attributes`), from which the exporter makes its columns. The
+  // module has no imports.
+  'packages/protocol-validation/src/utils/exportedAttributes.ts',
 ].toSorted((a, b) => a.localeCompare(b));
 
 const isTestFile = (name) => /\.(test|spec)\.tsx?$/.test(name);

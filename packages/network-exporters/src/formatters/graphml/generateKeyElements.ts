@@ -1,6 +1,6 @@
 import { DOMImplementation, type DocumentFragment } from '@xmldom/xmldom';
 
-import type { Codebook, Variable } from '@codaco/protocol-validation';
+import type { ExportedAttribute } from '@codaco/protocol-validation/exported-attributes';
 import {
   type ExportColumnEntity,
   type ExportColumnOrigin,
@@ -17,6 +17,11 @@ import type {
   ExportCodebook,
 } from '../../input';
 import type { ExportOptions } from '../../options';
+import {
+  type ColumnAttributes,
+  type ColumnCodebook,
+  columnCodebook,
+} from '../../utils/columnCodebook';
 import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
 import { getEntityAttributes, getOwn } from '../../utils/general';
 import { layoutsOfNodeType } from '../../utils/layouts';
@@ -46,7 +51,7 @@ type GraphMLKeyOwner = {
 };
 
 type KeySlot =
-  | { readonly variable: Variable; readonly index: number }
+  | { readonly variable: ExportedAttribute; readonly index: number }
   | { readonly layoutId: string; readonly index: number };
 
 type GraphMLKey = {
@@ -107,16 +112,16 @@ const scopeOf = ({ entity, typeId }: GraphMLKeyOwner) =>
 
 // The ego, then each node type, then each edge type, in codebook order.
 const getDeclaredTypes = (
-  codebook: Codebook,
-): { owner: GraphMLKeyOwner; variables: Record<string, Variable> }[] => [
+  columns: ColumnCodebook,
+): { owner: GraphMLKeyOwner; variables: ColumnAttributes }[] => [
   {
     owner: { entity: 'ego' },
-    variables: codebook.ego?.variables ?? {},
+    variables: columns.ego?.variables ?? {},
   },
   ...(['node', 'edge'] as const).flatMap((entity) =>
-    Object.entries(codebook[entity] ?? {}).map(([typeId, definition]) => ({
-      owner: { entity, typeId, typeName: definition.name },
-      variables: definition.variables ?? {},
+    Object.entries(columns[entity]).map(([typeId, { name, variables }]) => ({
+      owner: { entity, typeId, typeName: name },
+      variables,
     })),
   ),
 ];
@@ -124,17 +129,17 @@ const getDeclaredTypes = (
 const getCodebookVariables = (
   entityKind: ExportColumnEntity,
   entity: GraphMLEntity,
-  codebook: Codebook,
-): Record<string, Variable> => {
+  columns: ColumnCodebook,
+): ColumnAttributes => {
   if (entityKind === 'ego') {
-    return codebook.ego?.variables ?? {};
+    return columns.ego?.variables ?? {};
   }
 
   if (!('type' in entity) || typeof entity.type !== 'string') {
     return {};
   }
 
-  return getOwn(codebook[entityKind], entity.type)?.variables ?? {};
+  return getOwn(columns[entityKind], entity.type)?.variables ?? {};
 };
 
 const mergeTargets = (
@@ -154,7 +159,7 @@ const getGraphMLTypeForDeclaredVariable = (
     : fallbackType;
 
 const getGraphMLTypeForVariable = (
-  variable: Variable,
+  variable: ExportedAttribute,
   variableId: string,
   entities: readonly GraphMLEntity[],
 ): string => {
@@ -171,15 +176,17 @@ const getGraphMLTypeForVariable = (
     case 'boolean':
     case 'categorical':
       return 'boolean';
-    case 'ordinal':
+    case 'ordinal': {
+      const options = variable.options ?? [];
       return getGraphMLTypeForDeclaredVariable(
         entities,
         variableId,
-        variable.options.length > 0 &&
-          variable.options.every((option) => typeof option.value === 'number')
+        options.length > 0 &&
+          options.every((option) => typeof option.value === 'number')
           ? 'int'
           : 'string',
       );
+    }
     case 'number':
       return getGraphMLTypeForDeclaredVariable(entities, variableId, 'double');
     case 'scalar':
@@ -252,6 +259,7 @@ export default function getKeyElementGenerator(
   codebook: ExportCodebook,
   exportOptions: ExportOptions,
 ) {
+  const columns = columnCodebook(codebook);
   return async (
     entitiesByKind: GraphMLEntitiesByKind,
   ): Promise<GeneratedGraphMLKeys> => {
@@ -290,7 +298,7 @@ export default function getKeyElementGenerator(
       });
     }
 
-    for (const { owner, variables } of getDeclaredTypes(codebook)) {
+    for (const { owner, variables } of getDeclaredTypes(columns)) {
       const entities = entitiesByKind[owner.entity];
       for (const [variableId, variable] of Object.entries(variables)) {
         const entries = variableExportColumnEntries(variable, {
@@ -300,7 +308,7 @@ export default function getKeyElementGenerator(
         });
         const type = getGraphMLTypeForVariable(variable, variableId, entities);
         const occurrences = new Map<string, number>();
-        const columns = await Promise.all(
+        const variableColumns = await Promise.all(
           entries.map(async ({ column, origin }, index) => {
             const originKey = JSON.stringify(originIdentity(origin));
             const occurrence = occurrences.get(originKey) ?? 0;
@@ -319,9 +327,12 @@ export default function getKeyElementGenerator(
             };
           }),
         );
-        for (const { column, index, identity, preferredId } of columns.toSorted(
-          byDeclarationOrder,
-        )) {
+        for (const {
+          column,
+          index,
+          identity,
+          preferredId,
+        } of variableColumns.toSorted(byDeclarationOrder)) {
           addKey(
             {
               identity,
@@ -391,7 +402,7 @@ export default function getKeyElementGenerator(
         const codebookVariables = getCodebookVariables(
           entityKind,
           entity,
-          codebook,
+          columns,
         );
         const typeId =
           'type' in entity && typeof entity.type === 'string'
@@ -403,7 +414,7 @@ export default function getKeyElementGenerator(
             : {
                 entity: entityKind,
                 typeId,
-                typeName: getOwn(codebook[entityKind], typeId)?.name ?? typeId,
+                typeName: getOwn(columns[entityKind], typeId)?.name ?? typeId,
               };
 
         for (const attribute of Object.keys(getEntityAttributes(entity))) {
@@ -411,7 +422,7 @@ export default function getKeyElementGenerator(
           if (
             entityKind === 'node' &&
             typeId !== undefined &&
-            getOwn(codebook.node, typeId) !== undefined &&
+            getOwn(columns.node, typeId) !== undefined &&
             getOwn(codebook.layouts, attribute) !== undefined
           ) {
             continue;
@@ -448,7 +459,7 @@ export default function getKeyElementGenerator(
     const allocator = createKeyIdAllocator(
       [...keys.values()].map(({ preferredId }) => preferredId),
     );
-    const variableKeyIds = new Map<Variable, string[]>();
+    const variableKeyIds = new Map<ExportedAttribute, string[]>();
     const layoutKeyIds = new Map<string, string[]>();
     const externalKeyIds = new Map<string, string>();
     const declared: (GraphMLKey & {

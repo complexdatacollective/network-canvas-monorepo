@@ -1,4 +1,4 @@
-import type { Variable } from '@codaco/protocol-validation';
+import type { ExportedAttribute } from '@codaco/protocol-validation/exported-attributes';
 import {
   graphMLLabelKey,
   ncSourceUUID,
@@ -28,11 +28,11 @@ export const builtInKeys: readonly GraphMLBuiltInKey[] = [
 
 export type GraphMLKeyIds = {
   /**
-   * The key id of each column of a codebook variable, in the order
-   * `variableExportColumnEntries` lists them, looked up by the variable's
-   * record in the codebook.
+   * The key id of each column of an attribute, in the order
+   * `variableExportColumnEntries` lists them, looked up by the attribute's
+   * record in the codebook that columns are made from (`columnCodebook`).
    */
-  readonly variable: ReadonlyMap<Variable, readonly string[]>;
+  readonly variable: ReadonlyMap<ExportedAttribute, readonly string[]>;
   /**
    * The key id of each column of a layout, in the order
    * `variableExportColumnEntries` lists a layout's columns, by layout id.

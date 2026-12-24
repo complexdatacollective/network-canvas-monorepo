@@ -114,9 +114,12 @@ export type ProtocolExportInput =
   | CurrentProtocolExportInput;
 
 /**
- * The codebook as the formatters read it, with each layout's node types. The
- * export pipeline always gives them; a formatter called on its own without
- * them exports the layouts that rows hold positions in.
+ * The protocol's own codebook, with each layout's node types. The formatters
+ * read a node's Label with it, and make their columns from the codebook that
+ * `columnCodebook` derives from it, which has the dynamic attributes among the
+ * attributes. The export pipeline always gives the node types; a formatter
+ * called on its own without them exports the layouts in which rows have
+ * positions.
  */
 export type ExportCodebook = Codebook &
   Partial<Pick<ProtocolExportInput, 'layoutNodeTypes'>>;

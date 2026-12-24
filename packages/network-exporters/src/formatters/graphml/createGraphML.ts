@@ -11,23 +11,12 @@ import {
 import type { ExportOptions } from '../../options';
 import type { ExportWarning } from '../../output';
 import type { ExportFileNetwork } from '../../session/exportFile';
+import { interviewDate } from '../../utils/interviewDate';
 import getDataElementGenerator from './generateDataElements';
 import getKeyElementGenerator from './generateKeyElements';
 import { caseIdAttribute, setUpXml } from './helpers';
 import { type LabelledProtocol, nodeLabeller } from './nodeLabel';
 import { scrubXmlDocument } from './xmlScrub';
-
-/**
- * The calendar date, in UTC, of an ISO instant (`2025-01-02` for
- * `2025-01-02T03:00:00.000Z`); undefined for anything that is not one.
- */
-const utcCalendarDate = (instant: string | undefined): string | undefined => {
-  if (instant === undefined) return undefined;
-  const date = new Date(instant);
-  return Number.isNaN(date.getTime())
-    ? undefined
-    : date.toISOString().slice(0, 10);
-};
 
 /**
  * Generator function to supply XML content in chunks to both string and stream producers
@@ -79,14 +68,6 @@ async function graphMLGenerator(
     });
   }
 
-  // A Label's Today's date is the date of the interview: the day it
-  // finished, or the day it started if it has not. The session records only
-  // the instant, not the participant's time zone, so it is the date in UTC,
-  // which every host that runs the export writes the same.
-  const interviewTime =
-    network.sessionVariables[sessionFinishTimeProperty] ??
-    network.sessionVariables[sessionStartTimeProperty];
-  const interviewDate = utcCalendarDate(interviewTime);
   const generateDataElements = getDataElementGenerator(
     codebook,
     exportOptions,
@@ -94,7 +75,11 @@ async function graphMLGenerator(
     nodeLabeller(protocol, {
       nodes: network.nodes,
       edges: network.edges,
-      ...(interviewDate !== undefined && { interviewDate }),
+      ego: network.ego,
+      date: interviewDate({
+        start: network.sessionVariables[sessionStartTimeProperty],
+        finish: network.sessionVariables[sessionFinishTimeProperty],
+      }),
     }),
   );
   graphElement.appendChild(generateDataElements(network.ego));

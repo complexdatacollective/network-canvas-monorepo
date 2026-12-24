@@ -88,7 +88,15 @@ const labelsOf = async (
     protocol.codebook,
     exportOptions,
     keyIds,
-    nodeLabeller(protocol, { nodes, edges: [] }),
+    nodeLabeller(protocol, {
+      nodes,
+      edges: [],
+      ego: {
+        [entityPrimaryKeyProperty]: 'ego-1',
+        [entityAttributesProperty]: {},
+      },
+      date: undefined,
+    }),
   )(nodes);
   return Array.from(fragment.children).map((nodeElement) => {
     const labels = Array.from(nodeElement.getElementsByTagName('data')).filter(

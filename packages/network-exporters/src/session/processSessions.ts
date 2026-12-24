@@ -13,6 +13,8 @@ import type {
 import type { ExportOptions } from '../options';
 import type { ExportFailure } from '../output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
+import { interviewDate } from '../utils/interviewDate';
+import { addDynamicAttributeValues } from './addDynamicAttributeValues';
 import { collectProtocolHashes } from './collectProtocolHashes';
 import groupByProtocolProperty from './groupByProtocolProperty';
 import { insertEgoIntoSessionNetwork } from './insertEgoIntoSessionNetworks';
@@ -62,7 +64,16 @@ export const processSessions = (
           }
           const parsedSession = {
             ...s,
-            network: NcNetworkSchema.parse(s.network),
+            network: addDynamicAttributeValues(
+              NcNetworkSchema.parse(s.network),
+              protocol,
+              {
+                date: interviewDate({
+                  start: s.startTime.toISOString(),
+                  finish: s.finishTime?.toISOString(),
+                }),
+              },
+            ),
           };
           return formatExportableSession(
             parsedSession,

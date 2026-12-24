@@ -1,6 +1,5 @@
 import { DOMImplementation } from '@xmldom/xmldom';
 
-import type { Codebook } from '@codaco/protocol-validation';
 import {
   type NcEgo,
   type NcEntity,
@@ -19,21 +18,25 @@ import {
 
 import type { EdgeWithResequencedID, NodeWithResequencedID } from '../../input';
 import type { ExportFileNetwork } from '../../session/exportFile';
+import type {
+  ColumnAttributes,
+  ColumnCodebook,
+} from '../../utils/columnCodebook';
 import { getEntityAttributes, getOwn } from '../../utils/general';
 
 export function getCodebookVariablesForEntity(
   entity: NodeWithResequencedID | EdgeWithResequencedID | NcEgo,
-  codebook: Codebook,
-) {
+  columns: ColumnCodebook,
+): ColumnAttributes {
   if (!('type' in entity)) {
-    return codebook.ego?.variables ?? {};
+    return columns.ego?.variables ?? {};
   }
 
   if (edgeSourceProperty in entity) {
-    return getOwn(codebook.edge, entity.type)?.variables ?? {};
+    return getOwn(columns.edge, entity.type)?.variables ?? {};
   }
 
-  return getOwn(codebook.node, entity.type)?.variables ?? {};
+  return getOwn(columns.node, entity.type)?.variables ?? {};
 }
 
 export function createDocumentFragment() {

@@ -144,17 +144,58 @@ default language, as the participant would see it during the interview:
 
 - A Label that shows an encrypted answer is written as `Encrypted`.
 - A Label that comes out blank has no `label`.
-- Today's date in a Label is the date on which the interview finished (or
-  started, if it has not finished), in UTC. The export input contains only the
-  time at which the interview finished, not the participant's time zone, so for
-  an interview that finished near midnight the date can differ from the date
-  that the participant saw.
+- Today's date in a Label is the date described in
+  [Dynamic attributes](#dynamic-attributes).
+
+A Label is not a dynamic attribute. It is written only in GraphML files, never
+in a CSV column.
 
 The host must pass the protocol's `localization`, which names its default
 language.
 
 A schema 8 protocol has no Labels. Pass it with `schemaVersion: 8`, and its
 nodes are labelled from the codebook alone, as they were before schema 9.
+
+### Dynamic attributes
+
+A protocol of the current schema can define dynamic attributes for a node type,
+an edge type, the participant and the interview. Their values are not stored
+with an interview. The exporter works them out from the codebook and the
+network that the host passes, so they need no additional input. It then writes
+each one in the same way as an attribute of its type:
+
+| Owner           | CSV                            | GraphML                           |
+| --------------- | ------------------------------ | --------------------------------- |
+| Node type       | The attribute list of the type | `<data>` in each `<node>`         |
+| Edge type       | The edge list of the type      | `<data>` in each `<edge>`         |
+| The participant | The ego file                   | `<data>` in the `<graph>` element |
+| The interview   | The ego file                   | `<data>` in the `<graph>` element |
+
+- **Columns**: the columns of a file are, in this order, the built-in columns,
+  the attributes, the dynamic attributes, the dynamic attributes of the
+  interview (in the ego file), the layouts, and the attributes that the
+  codebook does not declare. Names have no prefix. If two columns would have
+  the same name, the first one keeps it, and the later one is renamed and
+  reported as a `column-renamed` warning. A column of the interview is reported
+  with the entity `ego`.
+- **When the values are worked out**: once for each interview, from its whole
+  network, before the network is divided into files. A dynamic attribute that
+  counts nodes therefore has the same value in every file. The value can differ
+  from the one that a rule read at an earlier point in the interview.
+- **Today's date**: the date on which the interview finished (or started, if it
+  has not finished), in UTC. The export input contains only the times at which
+  the interview started and finished, not the participant's time zone, so for
+  an interview that finished near midnight the date can differ from the date
+  that the participant saw.
+- **No value**: the CSV cells are empty, including the cell of every option of a
+  Categorical dynamic attribute, and GraphML has no `<data>` element. The column
+  and the `<key>` are always declared.
+- **Encrypted answers**: a Text dynamic attribute whose value comes from an
+  encrypted answer is written as `ENCRYPTED`. A dynamic attribute that only
+  tests whether an encrypted answer exists is written normally.
+
+If the dynamic attributes of an interview cannot be worked out, that interview
+is a `session-processing` failure.
 
 ### Directed edge types
 
@@ -306,9 +347,9 @@ changes to its codebook. First, move each node layout variable (a variable of
 type `layout`) out of the variables of its node types and into
 `codebook.layouts`, with the variable's name as the layout's name. In
 `layoutNodeTypes`, list the node types that declared the variable. Second,
-remove the layout variables of ego and of edge types. Third, remove `directed`
-and `endpointRules` from every edge type, because a schema 8 edge type is
-undirected. Interviewer's `schema8ExportInput` makes these changes.
+remove the layout variables of ego and of edge types. Third, remove `directed`,
+`endpointRules` and `dynamicAttributes` from every edge type, because a
+schema 8 edge type is undirected and has no dynamic attributes. Interviewer's `schema8ExportInput` makes these changes.
 
 The pipeline calls `getProtocols` once per run with the deduplicated hash set extracted from the session list. Hashes the host doesn't return are treated as missing — sessions referencing them are routed to `failedExports` with `kind: "protocol-missing"` rather than aborting the run.
 
@@ -475,12 +516,12 @@ const result = await Effect.scoped(
 
 ## Pipeline stages
 
-| Stage        | What happens                                                                                                                                                                                 | Event emitted                                                                                             |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `fetching`   | `InterviewRepository.getForExport(ids)` resolves to `InterviewExportInput[]`                                                                                                                 | `{ type: "stage", stage: "fetching" }`                                                                    |
-| `formatting` | Per-stage Effects: `getProtocols`, partition missing, build session variables, insert ego, group by protocol hash, resequence ids. Per-session catches route bad sessions to `failedExports` | `{ type: "stage", stage: "formatting" }`                                                                  |
-| `generating` | Per-file fan-out (CSV generators + GraphML doc), bounded concurrency, each producing an `AsyncIterable<Uint8Array>`                                                                          | `{ type: "stage", stage: "generating" }` plus `{ type: "progress", stage: "generating", current, total }` |
-| `outputting` | `Output.begin()`, then `Output.writeEntry(handle, entry)` per successful file, then `Output.end(handle)`                                                                                     | `{ type: "stage", stage: "outputting" }` plus `{ type: "progress", stage: "outputting", current, total }` |
+| Stage        | What happens                                                                                                                                                                                                              | Event emitted                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `fetching`   | `InterviewRepository.getForExport(ids)` resolves to `InterviewExportInput[]`                                                                                                                                              | `{ type: "stage", stage: "fetching" }`                                                                    |
+| `formatting` | Per-stage Effects: `getProtocols`, partition missing, work out dynamic attributes, build session variables, insert ego, group by protocol hash, resequence ids. Per-session catches route bad sessions to `failedExports` | `{ type: "stage", stage: "formatting" }`                                                                  |
+| `generating` | Per-file fan-out (CSV generators + GraphML doc), bounded concurrency, each producing an `AsyncIterable<Uint8Array>`                                                                                                       | `{ type: "stage", stage: "generating" }` plus `{ type: "progress", stage: "generating", current, total }` |
+| `outputting` | `Output.begin()`, then `Output.writeEntry(handle, entry)` per successful file, then `Output.end(handle)`                                                                                                                  | `{ type: "stage", stage: "outputting" }` plus `{ type: "progress", stage: "outputting", current, total }` |
 
 Four stages, four `stage` event values. `outputting` covers `begin`, every `writeEntry`, and `end`. The pipeline allocates no persistent state — there is no separate cleanup phase.
 

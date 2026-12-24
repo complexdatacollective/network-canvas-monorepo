@@ -7,7 +7,11 @@ import {
 } from '@xmldom/xmldom';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
+import {
+  type Codebook,
+  dynamicValueNameFor,
+  type NodeDefinition,
+} from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
@@ -22,6 +26,7 @@ import {
 } from '@codaco/shared-consts';
 
 import {
+  testObjectId,
   testOptionId,
   testTypeId,
   testVariableId,
@@ -234,13 +239,17 @@ describe('buildGraphML', () => {
     if (!protocolNetwork) throw new Error('Missing protocol network');
     const datedType = codebook.node?.[testTypeId('mock-node-type')];
     if (!datedType) throw new Error('Missing node type');
+    const TODAY = testObjectId('today');
     const datedCodebook: Codebook = {
       ...codebook,
       node: {
         ...codebook.node,
         [testTypeId('mock-node-type')]: {
           ...datedType,
-          label: { en: 'Added {now}' },
+          label: {
+            en: `Added {${dynamicValueNameFor({ kind: 'function', id: TODAY })}}`,
+          },
+          functions: { [TODAY]: { function: 'today' } },
         },
       },
     };

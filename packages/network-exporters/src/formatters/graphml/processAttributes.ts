@@ -13,7 +13,11 @@ import type {
   ExportCodebook,
 } from '../../input';
 import type { ExportOptions } from '../../options';
-import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
+import { columnCodebook } from '../../utils/columnCodebook';
+import {
+  ENCRYPTED_VALUE,
+  isEncryptedAttribute,
+} from '../../utils/encryptedAttribute';
 import {
   getEntityAttributes,
   getOwn,
@@ -67,7 +71,10 @@ function processAttributes(
     fragment.appendChild(dataElement);
   };
 
-  const variables = getCodebookVariablesForEntity(entity, codebook);
+  const variables = getCodebookVariablesForEntity(
+    entity,
+    columnCodebook(codebook),
+  );
   const entityAttributes = getEntityAttributes(entity);
 
   for (const [key, value] of Object.entries(entityAttributes)) {
@@ -96,7 +103,7 @@ function processAttributes(
         if (encrypted) {
           // An encrypted position writes the marker for its coordinates only.
           if (origin.axis === 'x' || origin.axis === 'y') {
-            createDomDataElement(id, 'ENCRYPTED');
+            createDomDataElement(id, ENCRYPTED_VALUE);
           }
           continue;
         }
@@ -117,7 +124,7 @@ function processAttributes(
       }
       createDomDataElement(
         externalKey,
-        encrypted ? 'ENCRYPTED' : stringifyValue(value),
+        encrypted ? ENCRYPTED_VALUE : stringifyValue(value),
       );
       continue;
     }
@@ -138,7 +145,7 @@ function processAttributes(
     if (encrypted) {
       // An encrypted value is never exported.
       for (const { id } of columns) {
-        createDomDataElement(id, 'ENCRYPTED');
+        createDomDataElement(id, ENCRYPTED_VALUE);
       }
       continue;
     }

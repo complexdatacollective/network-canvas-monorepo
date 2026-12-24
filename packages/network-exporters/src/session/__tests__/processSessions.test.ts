@@ -1,13 +1,18 @@
 import { Effect, Layer } from 'effect';
 import { describe, expect, it } from 'vitest';
 
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entitySecureAttributesMeta,
 } from '@codaco/shared-consts';
 
 import { currentProtocolLanguages } from '../../__tests__/protocolLanguagesFixture';
-import { testTypeId, testVariableId } from '../../__tests__/testIds';
+import {
+  testObjectId,
+  testTypeId,
+  testVariableId,
+} from '../../__tests__/testIds';
 import { DatabaseError } from '../../errors';
 import type { InterviewExportInput, ProtocolExportInput } from '../../input';
 import type { ExportOptions } from '../../options';
@@ -68,6 +73,38 @@ describe('processSessions', () => {
     expect(protocols.hA?.hash).toBe('hA');
     expect(Object.keys(grouped)).toEqual(['hA']);
     expect(grouped.hA).toHaveLength(2);
+  });
+
+  it('adds the values of dynamic attributes before the network is numbered and divided', async () => {
+    const TODAY = testObjectId('today');
+    const DAY = testObjectId('day');
+    const repo = mkRepo({
+      hA: {
+        ...protocol('hA'),
+        codebook: {
+          interview: {
+            dynamicAttributes: {
+              [DAY]: {
+                name: 'day',
+                type: 'datetime',
+                value: {
+                  value: dynamicValueNameFor({ kind: 'function', id: TODAY }),
+                },
+              },
+            },
+            functions: { [TODAY]: { function: 'today' } },
+          },
+        },
+      },
+    });
+
+    const { grouped } = await Effect.runPromise(
+      processSessions([mkSession('s1', 'hA')], opts).pipe(Effect.provide(repo)),
+    );
+
+    expect(grouped.hA?.[0]?.ego[entityAttributesProperty]).toEqual({
+      [DAY]: '2025-01-01',
+    });
   });
 
   it('routes sessions whose protocols are missing into failures with kind=protocol-missing', async () => {
