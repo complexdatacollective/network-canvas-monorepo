@@ -8,7 +8,7 @@ import {
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { testVariableId } from '../../testing/testId.ts';
+import { testId, testVariableId } from '../../testing/testId.ts';
 import { DynamicMessageSummary } from '../dynamicText/DynamicMessageSummary.tsx';
 import type { DynamicMessageSite } from '../dynamicText/messageSite.ts';
 
@@ -28,6 +28,9 @@ const TEAM = dynamicValueNameFor({
   role: 'ego',
   variableId: TEAM_ID,
 });
+
+const TODAY_ID = testId('function/today');
+const TODAY = dynamicValueNameFor({ kind: 'function', id: TODAY_ID });
 
 const CONDITION = dynamicValueNameFor({
   kind: 'condition',
@@ -182,7 +185,7 @@ describe('DynamicMessageSummary pills', () => {
       <ProtocolLocalizationProvider localization={ENGLISH}>
         <div data-testid="summary">
           <DynamicMessageSummary
-            message={`{${TEAM}} {now}`}
+            message={`{${TEAM}} {${TODAY}}`}
             markdown={false}
             multiline={false}
             locale={LOCALE}
@@ -193,6 +196,7 @@ describe('DynamicMessageSummary pills', () => {
                   role === 'ego'
                     ? { [TEAM_ID]: { name: 'team-b!', type: 'text' } }
                     : undefined,
+                functions: { [TODAY_ID]: { function: 'today' } },
               },
             }}
           />
@@ -209,7 +213,7 @@ describe('DynamicMessageSummary pills', () => {
       'team-b!',
     );
 
-    // Today’s date, which the interview supplies, drawn as a function.
+    // Today’s date, a function of the stage.
     expect(
       summary.querySelector('data[data-attribute-type="function"]'),
     ).toBeInTheDocument();

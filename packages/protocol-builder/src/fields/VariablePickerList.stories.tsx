@@ -6,7 +6,7 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 
 import {
   ANOTHER_FIELD,
-  dynamicPill,
+  attributePill,
   useAttributeGroups,
 } from '../testing/attributePickerGroups.ts';
 import VariablePickerList, {
@@ -22,7 +22,7 @@ function ListHarness() {
       <Surface floating spacing="none" noContainer>
         <VariablePickerList
           groups={groups}
-          optionPill={dynamicPill}
+          optionPill={attributePill}
           onSelect={setChosen}
           onOpenChange={(open) => {
             if (!open) setCloseRequests((count) => count + 1);
@@ -136,6 +136,12 @@ function EntityGroupsHarness() {
   const node = { id: 'node', label: 'Node', color: 'oklch(0.7 0.15 30)' };
   const groups: VariablePickerGroup[] = [
     {
+      id: 'node-label',
+      entity: node,
+      ordered: true,
+      options: [{ value: 'node_label', label: 'label', type: 'text' }],
+    },
+    {
       id: 'node-attributes',
       label: 'Attributes',
       entity: node,
@@ -150,7 +156,7 @@ function EntityGroupsHarness() {
       label: 'Dynamic attributes',
       entity: node,
       ordered: true,
-      options: [{ value: 'node_label', label: 'label' }],
+      options: [{ value: 'node_nickname', label: 'Nickname', type: 'text' }],
       action: {
         label: 'Create dynamic attribute',
         description:
@@ -199,7 +205,7 @@ function EntityGroupsHarness() {
 
 /**
  * The Insert attribute menu's groups: an entity's heading, in the colour of
- * its type, above all of its groups, each group named with the entity; a
+ * its type, above its label and all of its groups, each group named with the entity; a
  * row that creates a dynamic attribute; and a function that has parameters,
  * which are written in its pill after it is chosen.
  */
@@ -210,13 +216,19 @@ export const GroupedByEntity: Story = {
     await canvas.findByRole('combobox', {
       name: 'Find an attribute or function',
     });
-    // One heading for the node, above its three groups.
+    // One heading for the node, above its label and its three groups.
     await expect(
       canvasElement.querySelectorAll('[data-entity-heading="node"]'),
     ).toHaveLength(1);
     await expect(
       canvasElement.querySelectorAll('[data-entity="node"]'),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
+    // The label has no heading of its own: its group is named for the node.
+    await expect(
+      within(canvas.getByRole('group', { name: 'Node' })).getAllByRole(
+        'option',
+      ),
+    ).toHaveLength(1);
     await expect(canvas.getByText('Interview')).toBeVisible();
     // Each group is named with its entity, the first (under the entity's
     // heading) as well as the others.

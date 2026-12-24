@@ -77,7 +77,7 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.label',
     defaultMessage: 'label',
     description:
-      'Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): the label of a node, which is shown on the node during the interview. Every node type has a label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: label” or “Second node: label” for one of two nodes. Written in lowercase, like the names that researchers give to dynamic attributes. A node is one entity in the network, which may not be a person.',
+      'Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): the label of a node, which is shown on the node during the interview. Every node type has a label, which the researcher can change. Shown on its own for the node that the text refers to, and as “First node: label” or “Second node: label” for one of two nodes. Written in lowercase, like the names that researchers give to attributes. A node is one entity in the network, which may not be a person.',
   },
   deletedAttribute: {
     id: 'protocolBuilder.dynamicText.deletedAttribute',
@@ -89,7 +89,7 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.deletedDynamicAttribute',
     defaultMessage: 'Deleted dynamic attribute',
     description:
-      'Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the codebook. A dynamic attribute shows a short word or phrase, such as a nickname, that is worked out for each node, edge or participant.',
+      'Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the codebook. A dynamic attribute is a value, such as a nickname or an age, that is worked out during the interview from other values.',
   },
   deletedOption: {
     id: 'protocolBuilder.dynamicText.deletedOption',
@@ -273,6 +273,16 @@ export const namingFor = (
       ? atSite
       : codebookVariable(sources.codebook, parsed.variableId);
   };
+  /** The options of the attribute or the dynamic attribute that `name` names. */
+  const optionsOf = (name: string): readonly unknown[] => {
+    const parsed = parseDynamicValueName(name);
+    const options =
+      parsed?.kind === 'dynamicAttribute' ||
+      parsed?.kind === 'interviewDynamicAttribute'
+        ? codebookDynamicAttribute(parsed)?.options
+        : variableOfParsed(parsed)?.options;
+    return Array.isArray(options) ? options : [];
+  };
   // An option's label as the protocol words it, in the language that it is
   // read in, or the researcher's own words where nobody recorded one.
   const optionLabel = (label: unknown): PresentationalText | undefined => {
@@ -407,11 +417,7 @@ export const namingFor = (
       return contextualCaseLabel(intl, contextual.value, key);
     }
     if (key === TRUE_CASE || key === FALSE_CASE) {
-      const variable = variableOfParsed(parseDynamicValueName(argument));
-      const options: unknown[] = Array.isArray(variable?.options)
-        ? variable.options
-        : [];
-      const option = options.find(
+      const option = optionsOf(argument).find(
         (each) => isRecord(each) && each.value === (key === TRUE_CASE),
       );
       const label = isRecord(option) ? optionLabel(option.label) : undefined;
@@ -422,11 +428,7 @@ export const namingFor = (
     }
     const optionId = optionIdFromCaseKey(key);
     if (optionId === undefined) return undefined;
-    const variable = variableOfParsed(parseDynamicValueName(argument));
-    const options: unknown[] = Array.isArray(variable?.options)
-      ? variable.options
-      : [];
-    const option = options.find(
+    const option = optionsOf(argument).find(
       (each) => isRecord(each) && each.id === optionId,
     );
     if (!isRecord(option)) {

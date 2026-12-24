@@ -71,7 +71,7 @@ export const InsertingAValue: Story = {
 
     await waitFor(async () => {
       await expect(
-        editor.querySelector('[data-inline-value="now"]'),
+        editor.querySelector('[data-inline-value^="function_"]'),
       ).not.toBeNull();
     });
 
@@ -79,7 +79,7 @@ export const InsertingAValue: Story = {
     await waitFor(async () => {
       await expect(
         canvas.getByRole('status', { name: 'Save status' }),
-      ).toHaveTextContent('{now}');
+      ).toHaveTextContent(/\{function_[0-9a-f_]+\}/);
     });
   },
 };
@@ -98,17 +98,23 @@ export const UndoingAValue: Story = {
       await body.findByRole('option', { name: /^Today’s date/ }),
     );
     await waitFor(() =>
-      expect(editor.querySelector('[data-inline-value="now"]')).not.toBeNull(),
+      expect(
+        editor.querySelector('[data-inline-value^="function_"]'),
+      ).not.toBeNull(),
     );
     await waitFor(() => expect(editor).toHaveFocus());
 
     await userEvent.keyboard(withMod('z'));
     await waitFor(() =>
-      expect(editor.querySelector('[data-inline-value="now"]')).toBeNull(),
+      expect(
+        editor.querySelector('[data-inline-value^="function_"]'),
+      ).toBeNull(),
     );
     await userEvent.keyboard(withMod('{Shift>}z{/Shift}'));
     await waitFor(() =>
-      expect(editor.querySelector('[data-inline-value="now"]')).not.toBeNull(),
+      expect(
+        editor.querySelector('[data-inline-value^="function_"]'),
+      ).not.toBeNull(),
     );
   },
 };

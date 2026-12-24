@@ -21,7 +21,9 @@ export const entryOf = <T>(
 /** What every owner in the codebook has, and the attributes of all but one. */
 type OwnedDefinitions = Readonly<{
   name?: string;
-  variables?: Readonly<Record<string, Readonly<{ name: string }>>>;
+  variables?: Readonly<
+    Record<string, Readonly<{ name: string; encrypted?: boolean }>>
+  >;
   dynamicAttributes?: CodebookDynamicAttributes;
   conditions?: InterviewDefinition['conditions'];
   functions?: InterviewDefinition['functions'];

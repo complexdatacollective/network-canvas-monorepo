@@ -2,16 +2,24 @@ import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
   DYNAMIC_VALUE_ROLES,
+  dynamicAttributeReadsEncrypted,
   type DynamicValueRole,
   type DynamicValueWithholding,
   dynamicValueNameFor,
   type FunctionKind,
   type FunctionValueType,
+  isAttributeDynamicValueRole,
   isLabelledDynamicValueRole,
+  valueTypeFits,
 } from '@codaco/protocol-validation';
 
+import { codebookOwnerOf } from '../../codebook/codebookOwners.ts';
 import { nodeLabelNameMessages } from '../../codebook/components/DynamicAttributeList.tsx';
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
+import type {
+  AttributeSubject,
+  CodebookSubject,
+} from '../../protocol-context.ts';
 import {
   attributeGroupMessages,
   entityGroupMessages,
@@ -22,7 +30,6 @@ import {
 import type { VariablePickerOption } from '../VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../VariablePickerList.tsx';
 import { variablePillKindOf } from '../VariablePill.tsx';
-import type { DynamicAttributeOwner } from './codebookDefinitionSlot.ts';
 import type {
   EditorEntity,
   FunctionParameterSource,
@@ -45,7 +52,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.entityGroups.createDynamicAttribute',
     defaultMessage: 'Create dynamic attribute',
     description:
-      'Row at the end of the dynamic attributes of one node, edge or the participant, in the list of what can be inserted into text. Choosing it creates a new dynamic attribute and inserts it. A dynamic attribute is wording that the codebook defines for a node type, an edge type or the participant.',
+      'Row at the end of the dynamic attributes of one node, of one edge, of the participant or of the interview, in the list of what can be inserted into text. Choosing it creates a new dynamic attribute and inserts it. A dynamic attribute is a value that the codebook defines, and that is worked out during the interview from other values.',
   },
   addsToNodeType: {
     id: 'protocolBuilder.entityGroups.addsToNodeType',
@@ -66,6 +73,12 @@ const messages = defineMessages({
     defaultMessage: 'The new dynamic attribute is added to the participant.',
     description:
       'Second line of the row that creates a dynamic attribute, when it is created for the participant (the person being interviewed).',
+  },
+  addsToInterview: {
+    id: 'protocolBuilder.entityGroups.addsToInterview',
+    defaultMessage: 'The new dynamic attribute is added to the interview.',
+    description:
+      'Second line of the row that creates a dynamic attribute, when it is created for the interview itself, so that it belongs to no node, edge or participant.',
   },
   needsAnswerLabels: {
     id: 'protocolBuilder.dynamicText.needsAnswerLabels',
@@ -90,13 +103,13 @@ const messages = defineMessages({
     id: 'protocolBuilder.entityGroups.choosesVersion',
     defaultMessage: 'Use Logic to show different wording for each case',
     description:
-      'Shown under an entry in the list of what can be inserted into built-in wording that cannot be chosen. The entry is a Boolean contextual attribute, or a contextual attribute that has several cases, such as whether a person is the participant. It cannot be shown as words; Logic in the wording can show a different version for each case.',
+      'Shown under an entry in the list of what can be inserted into text that cannot be chosen. The entry is a Boolean dynamic attribute, or, in built-in wording, a contextual attribute that is Boolean or has several cases, such as whether a person is the participant. It cannot be shown as words; Logic in the wording can show a different version for each case.',
   },
   encryptedControl: {
     id: 'protocolBuilder.functions.encryptedControl',
     defaultMessage: 'An encrypted attribute cannot be used for this parameter.',
     description:
-      'Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a label or dynamic attribute that may show one. Its answer cannot be read before the participant enters their passphrase, so it cannot be used for a parameter that determines which answer the function reads.',
+      'Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a dynamic attribute that reads one. Its answer cannot be read before the participant enters their passphrase, so it cannot be used for a parameter that determines which answer the function reads.',
   },
   placesByDragging: {
     id: 'protocolBuilder.entityGroups.placesByDragging',
@@ -234,16 +247,15 @@ const functionOption = (
 
 /**
  * Whether `choice` is a value whose answer a function's subject parameter
- * can read: an attribute that text can show, a Label or a dynamic attribute
- * (unless the source reads none), or a function.
+ * can read: an attribute that text can show, a dynamic attribute (unless the
+ * source reads none), or a function. Never a Label, which is wording.
  */
 const readableBySubject = (
   source: FunctionParameterSource,
   choice: DynamicValueChoice,
 ): boolean =>
   (choice.kind === 'attribute' && choice.unshowable === undefined) ||
-  (source.readsDynamicAttributes &&
-    (choice.kind === 'label' || choice.kind === 'dynamicAttribute')) ||
+  (source.readsDynamicAttributes && choice.kind === 'dynamicAttribute') ||
   choice.kind === 'function';
 
 /** The functions read on an entity that the menu offers for it. */
@@ -254,10 +266,9 @@ const entityFunctions = (
   ENTITY_FUNCTIONS.filter((kind) => {
     const reads = functionReading(kind);
     if (reads === 'node') return entity.entity === 'node';
-    // First letters and Initials, where there is something on the entity
-    // that they can read. On the ends of an edge that is only their Label:
-    // the ends can be of any type, so their attributes and other dynamic
-    // attributes are not offered.
+    // First letters and Initials, where there is some text on the entity that
+    // they can read. The ends of an edge can be of any type, so none of their
+    // attributes is offered, and nor are these functions.
     return source.choices.some(
       (choice) =>
         choice.role === entity.role &&
@@ -272,7 +283,7 @@ const entityFunctions = (
  * else narrows what it lists.
  */
 export type ParameterAccepts = Readonly<{
-  /** Only values of this type are listed (shared model 3). */
+  /** Only values that fit this type are listed (`valueTypeFits`). */
   type: FunctionValueType;
   /**
    * For a subject parameter: only the values of this entity, the one that
@@ -280,8 +291,8 @@ export type ParameterAccepts = Readonly<{
    */
   role?: DynamicValueRole;
   /**
-   * For a control parameter: an encrypted attribute, and a Label or dynamic
-   * attribute that may show one, are listed but cannot be chosen.
+   * For a control parameter: an encrypted attribute, and a dynamic attribute
+   * that reads one, are listed but cannot be chosen.
    */
   refusesEncrypted: boolean;
   /**
@@ -304,10 +315,14 @@ export type EntityGroupsOptions = Readonly<{
    */
   functions: boolean;
   /**
-   * Creates a dynamic attribute on the entity type of `owner`, where the
-   * codebook's editors offer it (`CodebookDefinitionSlot`).
+   * Creates a dynamic attribute of `owner`, where the codebook's editors
+   * offer it (`CodebookDefinitionSlot`). `nameOf` gives the name that text
+   * here uses for the dynamic attribute of that owner with the id `id`.
    */
-  createDynamicAttribute?: (owner: DynamicAttributeOwner) => void;
+  createDynamicAttribute?: (
+    owner: CodebookSubject,
+    nameOf: (id: string) => string,
+  ) => void;
   /**
    * The entities that the stage offers in another setting, listed in their
    * place with their Label disabled and the reason (design §21.3).
@@ -330,16 +345,16 @@ const INTERVIEW_ORDER: readonly string[] = [
 /**
  * The groups of the Insert attribute menu (design §6, §21): for built-in
  * wording, first its contextual attributes, in the order in which its
- * binding names them; then for each entity
- * in context, its attributes, then its dynamic attributes (a node's Label
- * first, with what it is, then the others by name, then the row that creates
- * one), then the functions read on it; then the same for the interview: its
- * attributes, then the functions that are about no entity (Number of nodes,
- * Today's date). The interview has no dynamic attributes, because the
- * codebook defines them only for its entities. An entity that the stage offers in another setting is
- * listed in its place with its Label disabled and the reason. Without
- * `values`, the same groups with the functions alone, for the rule editor.
- * A value that cannot be shown is listed in its place and carries the reason.
+ * binding names them; then for each entity in context, a node's Label by
+ * itself, its attributes, its dynamic attributes by name with the row that
+ * creates one, and the functions read on it; then the same for the interview:
+ * its dynamic attributes, its attributes, and the functions that are about no
+ * entity (Number of nodes, Add, Today's date). An entity that the stage offers
+ * in another setting is listed in its place with its Label disabled and the
+ * reason. Without `values`, the same groups with the functions alone, for the
+ * rule editor. A value that cannot be shown is listed in its place and carries
+ * the reason. The Label is wording rather than a value, so the parameter of a
+ * function (`accepts`) never offers it.
  */
 export const entityGroups = (
   intl: IntlShape,
@@ -361,22 +376,35 @@ export const entityGroups = (
         choice.role === role &&
         kinds.includes(choice.kind) &&
         (accepts === undefined ||
-          (choice.variableType === accepts.type &&
+          (choice.kind !== 'label' &&
+            valueTypeFits(choice.variableType, accepts.type) &&
             accepts.refuses?.(choice.name) !== true &&
             (source.readsDynamicAttributes ||
-              (choice.kind !== 'label' &&
-                choice.kind !== 'dynamicAttribute')))),
+              choice.kind !== 'dynamicAttribute'))),
     );
   // For a control parameter, why a value cannot decide what a function
-  // reads: it is, or may show, an encrypted attribute.
+  // reads: it is, or reads, an encrypted attribute.
   const refusedOf = (choice: DynamicValueChoice): string | undefined =>
-    accepts?.refusesEncrypted === true && showsEncrypted(source, choice)
+    accepts?.refusesEncrypted === true && readsEncrypted(source, choice)
       ? intl.formatMessage(messages.encryptedControl)
       : undefined;
   const optionFor = (choice: DynamicValueChoice) =>
     optionOf(intl, source, choice, refusedOf(choice));
   const offersFunction = (kind: FunctionKind) =>
     accepts === undefined || functionResult(kind) === accepts.type;
+  // The row that creates a dynamic attribute of `owner`, where one can be.
+  const creationOf = (
+    owner: CodebookSubject,
+    description: string,
+    nameOf: (id: string) => string,
+  ): VariablePickerGroup['action'] =>
+    !values || accepts !== undefined || createDynamicAttribute === undefined
+      ? undefined
+      : {
+          label: intl.formatMessage(messages.createDynamicAttribute),
+          description,
+          onAction: () => createDynamicAttribute(owner, nameOf),
+        };
   const withheldGroups = (entity: WithheldEntity): VariablePickerGroup[] => {
     if (!values || !isLabelledDynamicValueRole(entity.role)) return [];
     const heading = entityHeading(
@@ -386,8 +414,7 @@ export const entityGroups = (
     );
     return [
       {
-        id: `${entity.role}-dynamic`,
-        label: intl.formatMessage(attributeGroupMessages.dynamic),
+        id: `${entity.role}-label`,
         entity: heading,
         ordered: true,
         options: [
@@ -426,23 +453,34 @@ export const entityGroups = (
     const attributes = values
       ? choicesOf(entity.role, ['attribute']).map(optionFor)
       : [];
-    // The label is a dynamic attribute of every node, listed before the others.
     const dynamicAttributes = values
-      ? [
-          ...label,
-          ...choicesOf(entity.role, ['dynamicAttribute']).map(optionFor),
-        ]
+      ? choicesOf(entity.role, ['dynamicAttribute']).map(optionFor)
       : [];
+    const owner = ownerOf(entity);
+    const { role } = entity;
+    // Not for the ends of an edge, which have no attributes of their own here.
     const creation =
-      values && accepts === undefined
-        ? creationOf(intl, source, entity)
-        : undefined;
+      owner === undefined || !isAttributeDynamicValueRole(role)
+        ? undefined
+        : creationOf(owner, addsTo(intl, source, owner), (id) =>
+            dynamicValueNameFor({ kind: 'dynamicAttribute', role, id }),
+          );
     const functions = offersFunctions
       ? entityFunctions(source, entity)
           .filter(offersFunction)
           .map((kind) => functionOption(intl, kind, entity.role))
       : [];
     return [
+      ...(label.length > 0
+        ? [
+            {
+              id: `${entity.role}-label`,
+              entity: heading,
+              ordered: true,
+              options: label,
+            },
+          ]
+        : []),
       ...(attributes.length > 0
         ? [
             {
@@ -454,8 +492,7 @@ export const entityGroups = (
             },
           ]
         : []),
-      ...(dynamicAttributes.length > 0 ||
-      (creation !== undefined && createDynamicAttribute !== undefined)
+      ...(dynamicAttributes.length > 0 || creation !== undefined
         ? [
             {
               id: `${entity.role}-dynamic`,
@@ -463,14 +500,7 @@ export const entityGroups = (
               entity: heading,
               ordered: true,
               options: dynamicAttributes,
-              ...(creation !== undefined &&
-                createDynamicAttribute !== undefined && {
-                  action: {
-                    label: intl.formatMessage(messages.createDynamicAttribute),
-                    description: creation.description,
-                    onAction: () => createDynamicAttribute(creation.owner),
-                  },
-                }),
+              ...(creation !== undefined && { action: creation }),
             },
           ]
         : []),
@@ -494,6 +524,15 @@ export const entityGroups = (
     values && !ownEntityOnly
       ? choicesOf(undefined, ['contextual']).map(optionFor)
       : [];
+  const interviewDynamic =
+    values && !ownEntityOnly
+      ? choicesOf(undefined, ['dynamicAttribute']).map(optionFor)
+      : [];
+  const interviewCreation = creationOf(
+    { entity: 'interview' },
+    intl.formatMessage(messages.addsToInterview),
+    (id) => dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id }),
+  );
   const interview =
     values && !ownEntityOnly
       ? choicesOf(undefined, ['intrinsic'])
@@ -525,6 +564,20 @@ export const entityGroups = (
         ]
       : []),
     ...groups,
+    ...(interviewDynamic.length > 0 || interviewCreation !== undefined
+      ? [
+          {
+            id: 'interview-dynamic',
+            label: intl.formatMessage(attributeGroupMessages.dynamic),
+            entity: interviewHeading(intl),
+            ordered: true,
+            options: interviewDynamic,
+            ...(interviewCreation !== undefined && {
+              action: interviewCreation,
+            }),
+          },
+        ]
+      : []),
     ...(interview.length > 0
       ? [
           {
@@ -551,61 +604,63 @@ export const entityGroups = (
 };
 
 /**
- * Where a dynamic attribute created from an entity's group is created, and
- * what its row says about it: the entity's type in the codebook. Not for
- * the ends of an edge, whose type is not known.
+ * What the codebook has of an entity: the owner of its attributes and dynamic
+ * attributes. Undefined for the ends of an edge, whose type is not known.
  */
-const creationOf = (
+const ownerOf = (entity: EditorEntity): AttributeSubject | undefined => {
+  if (entity.entity === 'ego') return { entity: 'ego' };
+  return entity.type === undefined
+    ? undefined
+    : { entity: entity.entity, type: entity.type };
+};
+
+/** What the row that creates a dynamic attribute of `owner` says of it. */
+const addsTo = (
   intl: IntlShape,
   source: FunctionParameterSource,
-  entity: EditorEntity,
-):
-  | Readonly<{ owner: DynamicAttributeOwner; description: string }>
-  | undefined => {
-  if (entity.entity === 'ego') {
-    return {
-      owner: { role: entity.role, entity: 'ego' },
-      description: intl.formatMessage(messages.addsToParticipant),
-    };
+  owner: AttributeSubject,
+): string => {
+  if (owner.entity === 'ego') {
+    return intl.formatMessage(messages.addsToParticipant);
   }
-  if (entity.type === undefined) return undefined;
-  const definition =
-    entity.entity === 'node'
-      ? source.codebook?.node?.[entity.type]
-      : source.codebook?.edge?.[entity.type];
-  const typeName =
-    typeof definition?.name === 'string' ? definition.name : entity.type;
-  return {
-    owner: { role: entity.role, entity: entity.entity, type: entity.type },
-    description: intl.formatMessage(
-      entity.entity === 'node'
-        ? messages.addsToNodeType
-        : messages.addsToEdgeType,
-      { type: typeName },
-    ),
-  };
+  const name =
+    source.codebook === undefined
+      ? undefined
+      : codebookOwnerOf(source.codebook, owner)?.name;
+  return intl.formatMessage(
+    owner.entity === 'node' ? messages.addsToNodeType : messages.addsToEdgeType,
+    { type: name ?? owner.type },
+  );
 };
 
 /**
- * Whether `choice` is, or may show, an encrypted attribute: an encrypted
- * attribute itself, or a Label or dynamic attribute of an entity type that
- * has one, whose text may show it. Validation decides exactly
- * (`function-validation.ts`); the menu refuses what may.
+ * Whether `choice` is an encrypted attribute, or a dynamic attribute that
+ * reads one, as the codebook has them. Validation refuses the same
+ * (`function-validation.ts`).
  */
-const showsEncrypted = (
-  source: FunctionParameterSource,
+const readsEncrypted = (
+  { codebook, entities }: FunctionParameterSource,
   choice: DynamicValueChoice,
 ): boolean => {
-  if (choice.kind === 'attribute') {
-    return source.naming.variableOf(choice.name)?.encrypted === true;
+  if (codebook === undefined) return false;
+  const entity = entities.find(({ role }) => role === choice.role);
+  const owner: CodebookSubject | undefined =
+    choice.role === undefined
+      ? { entity: 'interview' }
+      : entity === undefined
+        ? undefined
+        : ownerOf(entity);
+  if (owner === undefined) return false;
+  if (choice.kind === 'dynamicAttribute') {
+    return dynamicAttributeReadsEncrypted(codebook, {
+      owner,
+      kind: 'dynamicAttribute',
+      id: choice.variableId,
+    });
   }
-  if (choice.kind !== 'label' && choice.kind !== 'dynamicAttribute') {
-    return false;
-  }
-  return source.choices.some(
-    (other) =>
-      other.kind === 'attribute' &&
-      other.role === choice.role &&
-      source.naming.variableOf(other.name)?.encrypted === true,
+  return (
+    choice.kind === 'attribute' &&
+    codebookOwnerOf(codebook, owner)?.variables?.[choice.variableId]
+      ?.encrypted === true
   );
 };

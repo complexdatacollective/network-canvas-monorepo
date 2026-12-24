@@ -32,7 +32,7 @@ const context: DynamicValueSiteContext = {
   dynamicAttributesFor: (role) =>
     role === 'edge' || role === 'ego'
       ? undefined
-      : { [NICKNAME]: { name: 'Nickname' } },
+      : { [NICKNAME]: { name: 'Nickname', type: 'text' } },
 };
 
 const naming = namingFor(enIntl, { context });
@@ -50,11 +50,9 @@ describe('the names of a node’s label and dynamic attributes', () => {
   ])('names the label of %s as “%s”', (role, shown) => {
     const name = dynamicValueNameFor({ kind: 'label', role });
     expect(read(name)).toBe(shown);
-    // Drawn as the dynamic attribute that it is.
-    expect(naming.pillFor(name)).toMatchObject({
-      name: shown,
-      kind: 'dynamic',
-    });
+    const pill = naming.pillFor(name);
+    expect(pill).toMatchObject({ name: shown, kind: 'label' });
+    expect(pill).not.toHaveProperty('dynamic');
   });
 
   it.each<readonly [AttributeDynamicValueRole, string]>([
@@ -71,7 +69,11 @@ describe('the names of a node’s label and dynamic attributes', () => {
       });
       expect(read(name)).toBe(shown);
       const pill = naming.pillFor(name);
-      expect(pill).toMatchObject({ name: shown, kind: 'dynamic' });
+      expect(pill).toMatchObject({
+        name: shown,
+        kind: 'text',
+        dynamic: true,
+      });
       expect(pill).not.toHaveProperty('missing');
     },
   );
@@ -83,10 +85,10 @@ describe('the names of a node’s label and dynamic attributes', () => {
       id: GONE,
     });
     expect(read(name)).toBe('Deleted dynamic attribute');
-    expect(naming.pillFor(name)).toMatchObject({
-      kind: 'dynamic',
-      missing: true,
-    });
+    const pill = naming.pillFor(name);
+    expect(pill).toMatchObject({ missing: true });
+    // Nothing says what type it had.
+    expect(pill).not.toHaveProperty('kind');
   });
 });
 
@@ -141,7 +143,11 @@ describe('the names of the uses of functions', () => {
   });
 
   it('draws Today’s date as a function, and the interview’s other values as text', () => {
-    expect(naming.pillFor('now')).toMatchObject({
+    const TODAY = testId('function/today');
+    const withToday = namingFor(enIntl, {
+      context: { ...context, functions: { [TODAY]: { function: 'today' } } },
+    });
+    expect(withToday.pillFor(name(TODAY))).toMatchObject({
       name: 'Today’s date',
       kind: 'function',
     });

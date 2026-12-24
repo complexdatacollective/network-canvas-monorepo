@@ -36,7 +36,7 @@ export const attributeGroupMessages = defineMessages({
     id: 'protocolBuilder.attributeGroups.dynamic',
     defaultMessage: 'Dynamic attributes',
     description:
-      'Heading in the list of what can be inserted into text, above the dynamic attributes of one node, edge or the participant. A node’s label, the text shown on it during the interview, is listed here first. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
+      'Heading in the list of what can be inserted into text, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown.',
   },
 });
 
@@ -104,7 +104,7 @@ export const entityGroupMessages = defineMessages({
     id: 'protocolBuilder.entityGroups.interview',
     defaultMessage: 'Interview',
     description:
-      'Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its attributes, such as the interview ID and the protocol name, and functions such as Today’s date.',
+      'Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its dynamic attributes, its attributes, such as the interview ID and the protocol name, and functions such as Today’s date.',
   },
 });
 

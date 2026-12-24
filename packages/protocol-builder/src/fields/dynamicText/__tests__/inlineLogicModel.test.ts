@@ -171,7 +171,7 @@ describe('removing a value from one version of inline logic', () => {
   const words = (text: string) => ({ type: 'text', text });
 
   it('takes every use of the value out of that version, inside marks too, and leaves the other versions', () => {
-    const otherwise = [words('Off '), value('now')];
+    const otherwise = [words('Off '), value('interviewId')];
     const change = versionWithoutValue(
       {
         label: 'Logic',
@@ -182,8 +182,8 @@ describe('removing a value from one version of inline logic', () => {
             label: 'If',
             content: [
               words('On '),
-              value('now'),
-              { type: 'span', content: [value('now'), words('!')] },
+              value('interviewId'),
+              { type: 'span', content: [value('interviewId'), words('!')] },
               value('name'),
             ],
           },
@@ -191,7 +191,7 @@ describe('removing a value from one version of inline logic', () => {
         ],
       },
       'if',
-      'now',
+      'interviewId',
     );
     expect(change.versions).toEqual([
       {

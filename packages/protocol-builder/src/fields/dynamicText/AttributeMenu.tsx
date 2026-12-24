@@ -13,8 +13,7 @@ import {
 } from './AttributeMenuPopover.tsx';
 import { useCodebookDefinitionSlot } from './codebookDefinitionSlot.ts';
 import {
-  type DynamicTextEnvironment,
-  type FunctionParameterSource,
+  parameterSourceOf,
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
 import { entityGroups, parseFunctionRow } from './entityGroups.ts';
@@ -101,17 +100,6 @@ export function AttributeMenu({
   );
 }
 
-/** What the parameters of a function in text can choose from. */
-const parameterSourceOf = (
-  environment: DynamicTextEnvironment,
-): FunctionParameterSource => ({
-  naming: environment.naming,
-  choices: environment.choices,
-  entities: environment.entities,
-  codebook: environment.codebook,
-  readsDynamicAttributes: true,
-});
-
 /** The search box's name, as a screen reader says it: English. */
 const SEARCH_LABEL = 'Find an attribute or function';
 
@@ -145,8 +133,8 @@ function AttributeList({
     }),
     ...(createDynamicAttribute !== undefined &&
       environment.editable && {
-        createDynamicAttribute: (owner) =>
-          createDynamicAttribute(owner, onCreated),
+        createDynamicAttribute: (owner, nameOf) =>
+          createDynamicAttribute(owner, (id) => onCreated(nameOf(id))),
       }),
   });
   const groups: VariablePickerGroup[] =

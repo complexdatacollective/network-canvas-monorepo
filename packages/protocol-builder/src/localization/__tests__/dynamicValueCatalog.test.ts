@@ -7,7 +7,7 @@ import {
   dynamicValueNameFor,
   dynamicValueRolesAt,
   type LabelledDynamicValueRole,
-  codebookDefinitionValueContext,
+  labelValueContext,
   optionCaseKey,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
@@ -102,7 +102,6 @@ describe('dynamicValueChoices', () => {
       attribute('ego', SMOKES),
       attribute('ego', VAPES),
       attribute('ego', DRINKS),
-      'now',
       'protocolName',
       'interviewLanguage',
       'interviewId',
@@ -128,14 +127,13 @@ describe('dynamicValueChoices', () => {
         .slice(0, firstEgo)
         .every((name) => roleOf(name)?.startsWith('dyad') === true),
     ).toBe(true);
-    const firstInterview = names.indexOf('now');
+    const firstInterview = names.indexOf('protocolName');
     expect(
       names
         .slice(firstEgo, firstInterview)
         .every((name) => roleOf(name) === 'ego'),
     ).toBe(true);
     expect(names.slice(firstInterview)).toEqual([
-      'now',
       'protocolName',
       'interviewLanguage',
       'interviewId',
@@ -149,7 +147,10 @@ describe('dynamicValueChoices', () => {
       ...contextFor('DyadCensus', 'prompt'),
       dynamicAttributesFor: (role) =>
         role === 'dyadSource' || role === 'dyadTarget'
-          ? { [SHORT]: { name: 'Short name' }, [ALIAS]: { name: 'Alias' } }
+          ? {
+              [SHORT]: { name: 'Short name', type: 'number' },
+              [ALIAS]: { name: 'Alias', type: 'text' },
+            }
           : undefined,
     };
     const choices = dynamicValueChoices(context).filter(
@@ -173,8 +174,40 @@ describe('dynamicValueChoices', () => {
     expect(choices.at(-1)).toMatchObject({
       kind: 'dynamicAttribute',
       variableName: 'Short name',
-      variableType: 'text',
+      variableType: 'number',
     });
+  });
+
+  it('offers the interview’s dynamic attributes after the entities’ values, and its Boolean ones only to Logic', () => {
+    const TOTAL = testId('dynamic/total');
+    const ADULTS = testId('dynamic/adults-only');
+    const context: DynamicValueSiteContext = {
+      ...contextFor('Information', 'stageText'),
+      interviewDynamicAttributes: {
+        [TOTAL]: { name: 'Total', type: 'number' },
+        [ADULTS]: { name: 'Adults only', type: 'boolean' },
+      },
+    };
+    const choices = dynamicValueChoices(context);
+    const names = choices.map((choice) => choice.name);
+    const nameOf = (id: string) =>
+      dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id });
+    expect(names.slice(names.indexOf(attribute('ego', DRINKS)) + 1)).toEqual([
+      nameOf(ADULTS),
+      nameOf(TOTAL),
+      'protocolName',
+      'interviewLanguage',
+      'interviewId',
+    ]);
+    expect(choices.find(({ name }) => name === nameOf(TOTAL))).toMatchObject({
+      kind: 'dynamicAttribute',
+      role: undefined,
+      variableType: 'number',
+      unshowable: undefined,
+    });
+    expect(
+      choices.find(({ name }) => name === nameOf(ADULTS))?.unshowable,
+    ).toBe('chooses');
   });
 
   it('offers each use of a function declared beside the text, on the entity that it reads', () => {
@@ -356,7 +389,6 @@ describe('dynamicValueChoices', () => {
       ),
     );
     expect(unshowable).toEqual({
-      now: undefined,
       [attribute('ego', NAME)]: undefined,
       [attribute('ego', CHILDREN)]: undefined,
       [attribute('ego', SMOKES)]: 'needsLabels',
@@ -366,8 +398,8 @@ describe('dynamicValueChoices', () => {
   });
 });
 
-describe('what the text of a node type’s definitions can show', () => {
-  const context = codebookDefinitionValueContext({
+describe('what the text of a node type’s label can show', () => {
+  const context = labelValueContext({
     codebook: {
       node: {
         [PERSON]: {
@@ -396,7 +428,6 @@ describe('what the text of a node type’s definitions can show', () => {
       },
       edge: { [KNOWS]: { name: 'Knows' }, [LIKES]: { name: 'Likes a lot' } },
     },
-    entity: 'node',
     type: PERSON,
   });
   const choices = dynamicValueChoices(context);

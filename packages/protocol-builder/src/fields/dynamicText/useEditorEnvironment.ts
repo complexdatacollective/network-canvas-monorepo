@@ -303,6 +303,7 @@ export function useEditorEnvironment({
         // show, and of every use of a function, which its pill shows with its
         // settings.
         [...context.roles].map((role) => context.dynamicAttributesFor?.(role)),
+        context.interviewDynamicAttributes,
         Object.keys(context.functions ?? {}).map((id) =>
           presentationalTextValue(
             naming.recordedLabel(dynamicValueNameFor({ kind: 'function', id })),

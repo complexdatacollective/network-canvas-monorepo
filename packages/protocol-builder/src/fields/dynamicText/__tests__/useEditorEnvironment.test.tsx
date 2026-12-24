@@ -42,7 +42,7 @@ const siteWith = (name: string): DynamicMessageSite => {
     roles: new Set<DynamicValueRole>(['node']),
     variablesFor: () => ({}),
     dynamicAttributesFor: (role) =>
-      role === 'node' ? { [NICKNAME]: { name } } : undefined,
+      role === 'node' ? { [NICKNAME]: { name, type: 'text' } } : undefined,
   };
   return { context };
 };
