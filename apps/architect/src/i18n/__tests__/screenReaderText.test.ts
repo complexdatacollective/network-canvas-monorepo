@@ -20,6 +20,8 @@ const srcDir = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const SHOWN_AS_WELL: Record<string, string> = {
   'components/StageEditor/walkthrough/StageWalkthrough.tsx: messages.collapse':
     'the same text is the button tooltip',
+  'components/Codebook/CodebookSidebar.tsx: messages.search':
+    'the same text is the search field placeholder',
   'components/Home/LibraryPanel.tsx: messages.clearAllLocallySavedProtocols':
     'the button has the same text as a visible tooltip',
   'components/Localization/LanguageList.tsx: messages.editTranslations':
@@ -38,8 +40,6 @@ const SHOWN_AS_WELL: Record<string, string> = {
     'each rating icon button shows its name as a tooltip',
   'components/Screens/NewStageScreen/NewStageScreen.tsx: messages.clearSearch':
     'the same text is the button title and tooltip',
-  'components/VariablePill.tsx: messages.editAttributeName':
-    'the same text is the pill tooltip',
 };
 
 describe('text only a screen reader reads', () => {
