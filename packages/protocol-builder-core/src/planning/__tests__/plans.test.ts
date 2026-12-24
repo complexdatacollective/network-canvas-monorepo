@@ -270,6 +270,56 @@ describe('planOperation', () => {
     expect(JSON.stringify(plan)).not.toContain('placeholder');
   });
 
+  it.each([
+    ['a new asset', 'new-key', undefined],
+    [
+      'an asset of another type',
+      'was-an-image',
+      { type: 'image', name: 'Map', source: 'map.png' },
+    ],
+    ['a key stored without its value', KEY, { type: 'apikey', name: 'Map' }],
+  ])(
+    'never writes the value of an API key that a replacement gives to %s',
+    (_case, assetId, storedAsset) => {
+      const { [assetId]: _replaced, ...others } =
+        documents[ASSETS_SECTION] ?? {};
+      const storedAssets =
+        storedAsset === undefined
+          ? others
+          : { ...others, [assetId]: storedAsset };
+      const current = assembledCurrentProtocol(documents);
+      const plan = planned(
+        planOperation(
+          {
+            ...context(),
+            documents: { ...documents, [ASSETS_SECTION]: storedAssets },
+          },
+          {
+            type: 'replaceProtocol',
+            base: '1',
+            protocol: {
+              ...current,
+              assetManifest: {
+                ...current.assetManifest,
+                [assetId]: {
+                  type: 'apikey',
+                  name: 'Renamed',
+                  value: 'submitted-value',
+                },
+              },
+            },
+          },
+          '1',
+        ),
+      );
+      expect(JSON.stringify(plan)).not.toContain('submitted-value');
+      expect(new Map(plan.writes).get(ASSETS_SECTION)?.[assetId]).toEqual({
+        type: 'apikey',
+        name: 'Renamed',
+      });
+    },
+  );
+
   it('refuses a replacement that no section can store', () => {
     const current = assembledCurrentProtocol(documents);
     expect(

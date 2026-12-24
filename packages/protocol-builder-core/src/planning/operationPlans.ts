@@ -1,4 +1,4 @@
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 
 import { applyProtocolOperation } from '../operations/applyProtocolOperation.ts';
 import type {
@@ -40,23 +40,22 @@ export function planOperation(
   | Blocked
   | InvalidSection {
   const before = assembledCurrentProtocol(documents);
-  const result = applyProtocolOperation(
-    before,
-    operation.type === 'replaceProtocol'
-      ? {
-          ...operation,
-          protocol: withStoredKeyValues(operation.protocol, before),
-        }
-      : operation,
-    { revision },
-  );
+  const result = applyProtocolOperation(before, operation, { revision });
   if (result.status === 'refused') return result;
   // Both sides are split from a whole protocol, because assembling one leaves
   // out shared words that no stage shows, which this operation did not change.
-  const writes = changedSections(
-    protocolSections(before),
-    protocolSections(result.protocol),
-  );
+  const sectionsBefore = protocolSections(before);
+  const sectionsAfter = protocolSections(result.protocol);
+  if (operation.type === 'replaceProtocol') {
+    sectionsAfter.set(
+      ASSETS_SECTION,
+      withStoredKeyValues(
+        sectionsAfter.get(ASSETS_SECTION) ?? {},
+        sectionsBefore.get(ASSETS_SECTION) ?? {},
+      ),
+    );
+  }
+  const writes = changedSections(sectionsBefore, sectionsAfter);
   if (operation.type === 'replaceProtocol') {
     // The only operation whose documents the client wrote.
     for (const [id, document] of writes) {
@@ -113,25 +112,23 @@ function changedSections(
 }
 
 /**
- * `next` with the value of each API key as the host stores it. A host may
- * give its clients a placeholder instead of the value, or no value, and no
- * replacement of a protocol changes a key.
+ * The submitted `assets` section without any value that it gives to an API
+ * key. A stored key stays as the host stores it, and a key that is not stored
+ * is written without a value, because only a staged resource supplies one.
  */
 function withStoredKeyValues(
-  next: CurrentProtocol,
-  stored: CurrentProtocol,
-): CurrentProtocol {
-  if (next.assetManifest === undefined) return next;
-  const assetManifest = Object.fromEntries(
-    Object.entries(next.assetManifest).map(([id, asset]) => {
-      const previous = stored.assetManifest?.[id];
-      return [
-        id,
-        asset.type === 'apikey' && previous?.type === 'apikey'
-          ? { ...previous, name: asset.name }
-          : asset,
-      ];
+  submitted: SectionDoc,
+  stored: SectionDoc,
+): SectionDoc {
+  return Object.fromEntries(
+    Object.entries(submitted).map(([id, asset]) => {
+      if (!isRecord(asset) || asset.type !== 'apikey') return [id, asset];
+      const previous = Object.hasOwn(stored, id) ? stored[id] : undefined;
+      if (isRecord(previous) && previous.type === 'apikey') {
+        return [id, { ...previous, name: asset.name }];
+      }
+      const { value: _submitted, ...withoutValue } = asset;
+      return [id, withoutValue];
     }),
   );
-  return { ...next, assetManifest };
 }
