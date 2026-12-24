@@ -49,7 +49,7 @@ import { isStageEditorPath } from './useProtocolNavGuard';
  *   `Dialog`, and fresco-ui's `Modal` makes the rest of the document `inert` while one
  *   is open, so nothing behind it is reachable by pointer, keyboard or
  *   assistive technology; and the editor's own commit — the one control that
- *   IS reachable — is refused (`useRefusedNestedCommit`). The exception is the
+ *   IS reachable — is refused (`refusedCommitError`). The exception is the
  *   open row of the Codebook page, which makes the rest of that page read-only
  *   itself (`Codebook`), as any other editor that is not modal would have to. Once it closes, the page behind it is
  *   `read-only` like any other.

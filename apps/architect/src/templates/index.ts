@@ -2,9 +2,9 @@ import type {
   CurrentProtocol,
   ExtractedAsset,
 } from '@codaco/protocol-validation';
-import protocolManifestJson from '@codaco/protocols/manifest.json';
 
-import { loadTemplateAssets } from './template-assets';
+import { catalogue } from '../../../../packages/protocols/catalogue';
+import { loadCatalogueAssets } from './template-assets';
 
 export type ProtocolKind = 'template' | 'sample' | 'development' | 'e2e';
 
@@ -12,8 +12,6 @@ export type ProtocolSourceRef = {
   kind: ProtocolKind;
   id: string;
 };
-
-type ProtocolManifestKind = ProtocolKind | 'documentation';
 
 export type BundledTemplate = {
   id: string;
@@ -26,23 +24,6 @@ export type BundledTemplate = {
   // without assets omit it.
   loadAssets?: () => Promise<ExtractedAsset[]>;
 };
-
-type ProtocolManifestEntry = {
-  id: string;
-  kind: ProtocolManifestKind;
-  name: string;
-  description: string;
-  protocolPath: string;
-  assetDir: string;
-  architectTemplate: boolean;
-};
-
-type ProtocolManifest = {
-  protocols: ProtocolManifestEntry[];
-};
-
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- bundled manifest JSON from @codaco/protocols: TypeScript widens its string literals (each entry's kind), so it cannot be checked against ProtocolManifest statically; manifest.test.ts covers its entries
-const protocolManifest = protocolManifestJson as ProtocolManifest;
 
 const templateProtocolModules = import.meta.glob<CurrentProtocol>(
   '../../../../packages/protocols/templates/*/protocol.json',
@@ -59,17 +40,12 @@ const templateProtocolsById = new Map(
   }),
 );
 
-const hasFileAssets = (protocol: CurrentProtocol): boolean =>
-  Object.values(protocol.assetManifest ?? {}).some(
-    (entry) => entry.type !== 'apikey' && Boolean(entry.source),
-  );
-
 // Research-grounded starting points shown in Architect's "Templates" tab. The
 // canonical, validated source for each template lives in
 // `packages/protocols/templates/<id>/protocol.json`; the Vite glob above bundles
 // those files directly so there are no generated JSON copies to drift.
-export const BUNDLED_TEMPLATES: BundledTemplate[] = protocolManifest.protocols
-  .filter((entry) => entry.kind === 'template' && entry.architectTemplate)
+export const BUNDLED_TEMPLATES: BundledTemplate[] = catalogue
+  .filter((entry) => entry.kind === 'template')
   .map((entry) => {
     const protocol = templateProtocolsById.get(entry.id);
     if (!protocol) {
@@ -82,8 +58,8 @@ export const BUNDLED_TEMPLATES: BundledTemplate[] = protocolManifest.protocols
       description: protocol.description?.trim() || entry.description,
       protocol,
       sourceRef: { kind: 'template', id: entry.id },
-      loadAssets: hasFileAssets(protocol)
-        ? () => loadTemplateAssets(entry.id, protocol)
+      loadAssets: entry.files.length
+        ? () => loadCatalogueAssets(entry)
         : undefined,
     };
   });

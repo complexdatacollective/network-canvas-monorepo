@@ -3,6 +3,10 @@ import { createElement, type ReactNode } from 'react';
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { AppErrorMessage, AppMessage } from '@codaco/app-i18n/react';
 import type { DialogContextType } from '@codaco/fresco-ui/dialogs/DialogProvider';
+import {
+  DownloadRefusedError,
+  UnresolvedAssetsError,
+} from '@codaco/protocol-builder-core/download/bundleProtocol';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { posthog } from '~/analytics';
 import {
@@ -10,13 +14,9 @@ import {
   DownloadRefusalTitle,
 } from '~/components/DefaultLanguageTextAlert';
 
-import {
-  bundleProtocol,
-  DownloadRefusedError,
-  UnresolvedAssetsError,
-} from './bundleProtocol';
 import { beginExport } from './criticalOperation';
 import { preparingTheFileFailedMessage } from './downloadActiveProtocol';
+import { bundleStoredProtocol } from './downloadNetcanvas';
 import { deliverToInterviewer, openInterviewerTab } from './interviewerHandoff';
 import { reportError } from './reportError';
 
@@ -107,7 +107,7 @@ export const sendProtocolToInterviewer = async (
   try {
     const prepared = (async () => {
       const read = await readProtocol();
-      const blob = await bundleProtocol(read.protocol, read.protocolId);
+      const blob = await bundleStoredProtocol(read.protocol, read.protocolId);
       return { protocol: read.protocol, blob };
     })();
     // Listening starts now, while the protocol is still being bundled; see

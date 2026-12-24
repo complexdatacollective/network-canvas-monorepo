@@ -22,6 +22,7 @@ import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import type { ArchitectStore } from '~/protocolBuilder/architectStore';
 import { useArchitectClient } from '~/protocolBuilder/useArchitectClient';
 import { getProtocol } from '~/selectors/protocol';
@@ -157,7 +158,12 @@ const mountEditor = async (
     <Provider store={store}>
       <Toast.Provider>
         <ActionToolbarProvider>
-          <Editor store={store} {...(target === undefined ? {} : { target })} />
+          <ArchitectEditorHostProvider>
+            <Editor
+              store={store}
+              {...(target === undefined ? {} : { target })}
+            />
+          </ArchitectEditorHostProvider>
         </ActionToolbarProvider>
       </Toast.Provider>
     </Provider>,

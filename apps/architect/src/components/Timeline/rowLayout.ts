@@ -15,7 +15,7 @@
  *
  * `w-full max-w-3xl` replaces a hard `w-2xl` (672px): the fixed width was the
  * binding constraint on the horizontal overflow at phone widths, and 3xl lines
- * the rows up with `ProtocolInfoCard` above them. The gap closes up below 40rem
+ * the rows up with `ProtocolDetailsCard` above them. The gap closes up below 40rem
  * of container width so the thumbnail and label keep usable room on a phone.
  */
 export const timelineRowGrid =

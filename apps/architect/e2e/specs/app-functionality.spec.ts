@@ -163,7 +163,7 @@ test('downloads the active protocol as a .netcanvas', async ({
   ]);
 
   // Filename format is built in `downloadProtocolAsNetcanvas`
-  // (apps/architect/src/utils/bundleProtocol.ts): the protocol name with
+  // (apps/architect/src/utils/downloadNetcanvas.ts): the protocol name with
   // spaces replaced by underscores, then a local `YYYY-MM-DD_HH-MM` timestamp.
   expect(download.suggestedFilename()).toMatch(
     /^All_Interfaces-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.netcanvas$/,

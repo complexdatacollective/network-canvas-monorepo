@@ -99,11 +99,6 @@ const activeProtocolSlice = createSlice({
       state,
       action: PayloadAction<{ locale: string }>,
     ) => applyOperation(state, { type: 'setDefaultLocale', ...action.payload }),
-    setProtocolFallbackLocale: (
-      state,
-      action: PayloadAction<{ locale: string }>,
-    ) =>
-      applyOperation(state, { type: 'setFallbackLocale', ...action.payload }),
     changeProtocolLocale: (
       state,
       action: PayloadAction<{ from: string; to: string }>,
@@ -263,7 +258,6 @@ export const {
   addProtocolLocales,
   removeProtocolLocale,
   setProtocolDefaultLocale,
-  setProtocolFallbackLocale,
   changeProtocolLocale,
   setProtocolTranslation,
   setProtocolLocalizedStrings,

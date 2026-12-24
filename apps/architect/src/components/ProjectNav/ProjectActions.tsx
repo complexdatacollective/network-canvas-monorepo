@@ -28,6 +28,7 @@ import {
   ToolbarMenu,
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
+import { ProtocolFailureDetails } from '@codaco/protocol-builder/protocolFile/ImportRefusal';
 import { useProtocolIssuesToolbarControl } from '~/components/Issues';
 import { usePreviewLauncher } from '~/components/PreviewHost/usePreviewLauncher';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
@@ -48,7 +49,6 @@ import { getStoredProtocol } from '~/utils/protocolLibrary';
 import { reportError } from '~/utils/reportError';
 import { sendProtocolToInterviewer } from '~/utils/sendToInterviewer';
 
-import { ProtocolFailureDetails } from '../protocolOpenDialogs';
 import { useActionToolbar } from './ActionToolbar';
 import { HistoryToolbarControls } from './historyToolbarItems';
 import { usePreviewToolbarGroup } from './PreviewToolbarGroup';

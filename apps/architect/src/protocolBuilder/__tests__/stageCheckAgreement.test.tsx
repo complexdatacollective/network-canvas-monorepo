@@ -41,6 +41,7 @@ import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
 
+import { ArchitectEditorHostProvider } from '../ArchitectEditorHostProvider';
 import type { ArchitectStore } from '../architectStore';
 import { useArchitectClient } from '../useArchitectClient';
 
@@ -126,7 +127,9 @@ const mount = (protocol: CurrentProtocol, stageId: string) => {
     <Provider store={store}>
       <Toast.Provider>
         <ActionToolbarProvider>
-          <Editor store={store} />
+          <ArchitectEditorHostProvider>
+            <Editor store={store} />
+          </ArchitectEditorHostProvider>
         </ActionToolbarProvider>
       </Toast.Provider>
     </Provider>,

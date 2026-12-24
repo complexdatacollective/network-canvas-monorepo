@@ -17,11 +17,11 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Form from '@codaco/fresco-ui/form/Form';
 import { ruleMapIssue } from '@codaco/protocol-builder/codebook/variableValidation';
+import { describeMigrationFailure } from '@codaco/protocol-builder/protocolFile/describeMigrationFailure';
 import { showProtocolOpenResultDialog } from '~/components/protocolOpenDialogs';
 import { VARIABLE_TYPES } from '~/config/variables';
 import { rootReducer } from '~/ducks/modules/root';
 import { guardState, promptLeaveEditor } from '~/hooks/useProtocolNavGuard';
-import { describeMigrationFailure } from '~/utils/describeMigrationFailure';
 
 import { ArchitectI18nProvider } from '../ArchitectI18nProvider';
 import { formatConfig } from '../formatConfig';

@@ -82,10 +82,10 @@ export function checkBuiltProtocol(built, readAsset) {
   }
 
   // Export names each file after its asset id (`entryNameFor` in
-  // apps/architect/src/utils/bundleProtocol.ts) so two uploads that share a
-  // filename cannot overwrite each other in the zip: every source must be
-  // that id-derived name, unique and present, with an extension that fits
-  // its type and truly describes its content.
+  // packages/protocol-builder-core/src/download/bundleProtocol.ts) so two
+  // uploads that share a filename cannot overwrite each other in the zip:
+  // every source must be that id-derived name, unique and present, with an
+  // extension that fits its type and truly describes its content.
   const manifest = isRecord(built.assetManifest) ? built.assetManifest : {};
   const sources = new Set();
   for (const [id, entry] of Object.entries(manifest)) {

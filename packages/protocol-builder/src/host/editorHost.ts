@@ -30,7 +30,15 @@ export type Readable<T> = Readonly<{
 export type EditorAccess =
   | Readonly<{ state: 'pending' }>
   | Readonly<{ state: 'editing' }>
-  | Readonly<{ state: 'readOnly'; reason: ReadOnlyReason }>;
+  | Readonly<{
+      state: 'readOnly';
+      reason: ReadOnlyReason;
+      /**
+       * What an open editor says when it is not allowed to save, as an error
+       * message (`createMessageError`). Absent: a sentence for `reason`.
+       */
+      saveRefusal?: string;
+    }>;
 
 export type ProtocolSnapshot = Readonly<{
   protocolId: string;

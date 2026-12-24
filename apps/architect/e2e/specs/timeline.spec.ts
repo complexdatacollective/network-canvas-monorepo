@@ -65,7 +65,7 @@ function stagesOf(protocol: CurrentProtocol): Stage[] {
   }));
 }
 
-// The persisting edit this route offers `settleAfterRefusal`: ProtocolInfoCard
+// The persisting edit this route offers `settleAfterRefusal`: ProtocolDetailsCard
 // sits above the timeline, and its description field commits on blur. It
 // touches nothing the refusal specs assert on — stage order, stage count, and
 // the announcements they read are all untouched by a description change.
