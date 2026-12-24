@@ -882,6 +882,10 @@ jobs:
           # which otherwise first runs when its release PR has merged. The dry
           # run bundles it the same way and needs no Cloudflare credentials.
           pnpm --filter=@codaco/protocol-review-worker bundle
+      - name: Check that the built packages work for a consumer
+        id: built_packages
+        continue-on-error: true
+        run: node scripts/release/check-built-packages.mjs
       # The build step above skips the Storybooks, because a source-first
       # package has no `build` script, and Chromatic builds three of them only
       # when someone requests a release review. So without this step nothing
@@ -918,6 +922,7 @@ jobs:
           SCRIPTS_OUTCOME: ${{ steps.scripts.outcome }}
           INVARIANTS_OUTCOME: ${{ steps.invariants.outcome }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
+          BUILT_PACKAGES_OUTCOME: ${{ steps.built_packages.outcome }}
           STORYBOOKS_OUTCOME: ${{ steps.storybooks.outcome }}
           TYPECHECK_OUTCOME: ${{ steps.typecheck.outcome }}
         run: |
@@ -934,6 +939,7 @@ jobs:
             "scripts=$SCRIPTS_OUTCOME" \
             "invariants=$INVARIANTS_OUTCOME" \
             "build=$BUILD_OUTCOME" \
+            "built-packages=$BUILT_PACKAGES_OUTCOME" \
             "storybooks=$STORYBOOKS_OUTCOME" \
             "typecheck=$TYPECHECK_OUTCOME"; do
             echo "$result"
@@ -3012,6 +3018,8 @@ jobs:
         # `src` and every referenced file exists — guarding the swap before the
         # changesets/action publish below.
         run: node scripts/release/verify-publish-exports.mjs
+      - name: Check that the built packages work for a consumer
+        run: node scripts/release/check-built-packages.mjs
       - name: Hide separately gated product changesets from the normal release
         # Documentation, Website, and protocol review Worker changesets persist
         # until their own release PR consumes them. Normal-lane apps
