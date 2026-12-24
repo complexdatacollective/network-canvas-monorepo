@@ -11,12 +11,13 @@ import {
   Waypoints,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import GuardedLink from '~/components/navigation/GuardedLink';
+import { mapItems, stagesOf } from '~/lib/protocol-editing/map/mapItems';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
 import { useProtocol } from './ProtocolContext';
@@ -120,7 +121,12 @@ export default function ProtocolMenu({
   const intl = useAppIntl();
   const { summary, source, version, protocol, readOnly } = useProtocol();
   const { section: current, stageId, isStageOpen } = placeOf(usePathname());
-  const stageCount = protocol?.stages.length ?? version?.stageCount ?? 0;
+  const items = useMemo(
+    () => (protocol === null ? null : mapItems(protocol)),
+    [protocol],
+  );
+  const stageCount =
+    items === null ? (version?.stageCount ?? 0) : stagesOf(items).length;
   const isEditingStage = isStageOpen && !readOnly;
 
   return (
@@ -206,8 +212,8 @@ export default function ProtocolMenu({
                     </>
                   )}
                 </GuardedLink>
-                {isOpened && protocol !== null && (
-                  <StageList stages={protocol.stages} openStageId={stageId} />
+                {isOpened && items !== null && (
+                  <StageList items={items} openStageId={stageId} />
                 )}
               </li>
             );

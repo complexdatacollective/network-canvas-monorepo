@@ -6,6 +6,9 @@ import type { StageType } from '@codaco/protocol-validation';
 
 import type { FrescoPlace, SourceId } from './viewModels';
 
+/** What an address has after `#` when it leads to the skip logic of a stage. */
+export const SKIP_LOGIC_PART = 'skip-logic';
+
 const isSource = (value: string): value is SourceId =>
   value === 'draft' || /^v[1-9]\d*$/u.test(value);
 
@@ -72,6 +75,24 @@ export const protocolPath = (
   place: FrescoPlace,
 ): Route => {
   const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/${source}/${pagePath(place)}`;
+  if (!isRoute(path)) throw new Error(`${path} is not an address`);
+  return path;
+};
+
+/** The address of the skip logic of a stage, in the editor of the stage. */
+export const skipLogicPath = (
+  lineageId: string,
+  source: SourceId,
+  stageId: string,
+): Route => {
+  const path = `${protocolPath(lineageId, source, { page: 'stage', stageId })}#${SKIP_LOGIC_PART}`;
+  if (!isRoute(path)) throw new Error(`${path} is not an address`);
+  return path;
+};
+
+/** The address where a person chooses the interface of a stage to add. */
+export const chooseInterfacePath = (lineageId: string, at: number): Route => {
+  const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/draft/stages/new?at=${at}`;
   if (!isRoute(path)) throw new Error(`${path} is not an address`);
   return path;
 };

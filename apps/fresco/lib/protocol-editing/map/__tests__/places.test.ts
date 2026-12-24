@@ -7,7 +7,12 @@ import {
 import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
-import { deletionBlock, placesFor } from '../places';
+import {
+  deletionBlock,
+  placesFor,
+  withMoves,
+  withoutSkipLogic,
+} from '../places';
 import { exampleProtocols } from './protocols';
 
 const named = (name: string): CurrentProtocol => {
@@ -75,13 +80,12 @@ describe('placesFor', () => {
     const protocol: CurrentProtocol = {
       ...transnational,
       stages: [
-        {
-          ...first,
+        Object.assign(structuredClone(first), {
           skipLogic: {
             ...source.skipLogic,
             destination: { type: 'stage', stageId: third.id },
           },
-        },
+        }),
         second,
         third,
         ...transnational.stages.slice(3),
@@ -130,5 +134,52 @@ describe('deletionBlock', () => {
 
   it('allows any other stage', () => {
     expect(deletionBlock(transnational, ids[0] ?? '')).toBeNull();
+  });
+});
+
+describe('withMoves', () => {
+  const order = (protocol: CurrentProtocol) =>
+    protocol.stages.map(({ id }) => id);
+  const [first = '', second = '', third = '', ...rest] = ids;
+
+  it('moves each stage in turn', () => {
+    expect(
+      order(
+        withMoves(transnational, [
+          { stageId: first, beforeId: third },
+          { stageId: third, beforeId: second },
+        ]),
+      ),
+    ).toEqual([third, second, first, ...rest]);
+  });
+
+  it('moves a stage to the end', () => {
+    expect(
+      order(withMoves(transnational, [{ stageId: first, beforeId: null }])),
+    ).toEqual([second, third, ...rest, first]);
+  });
+
+  it('changes nothing when a stage of the move was deleted', () => {
+    expect(
+      withMoves(transnational, [
+        { stageId: 'deleted', beforeId: first },
+        { stageId: first, beforeId: 'deleted' },
+      ]),
+    ).toEqual(transnational);
+  });
+});
+
+describe('withoutSkipLogic', () => {
+  it('removes the skip logic of one stage and nothing else', () => {
+    const sample = named('sample');
+    const skipping = sample.stages.filter(({ skipLogic }) => skipLogic);
+    const [one] = skipping;
+    if (one === undefined) throw new Error('The sample has no skip logic');
+    const changed = withoutSkipLogic(sample, one.id);
+    expect(changed.stages.filter(({ skipLogic }) => skipLogic)).toEqual(
+      skipping.slice(1),
+    );
+    const { skipLogic: _, ...expected } = one;
+    expect(changed.stages.find(({ id }) => id === one.id)).toEqual(expected);
   });
 });

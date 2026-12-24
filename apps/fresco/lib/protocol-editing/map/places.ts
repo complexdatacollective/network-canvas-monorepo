@@ -56,6 +56,37 @@ export const placesFor = (
   });
 };
 
+export type StageMove = Readonly<{ stageId: string; beforeId: string | null }>;
+
+/** The protocol as it will be when the moves are stored. */
+export const withMoves = (
+  protocol: CurrentProtocol,
+  moves: readonly StageMove[],
+): CurrentProtocol =>
+  moves.reduce((current, { stageId, beforeId }) => {
+    const moved = current.stages.find(({ id }) => id === stageId);
+    const others = current.stages.filter(({ id }) => id !== stageId);
+    const at =
+      beforeId === null
+        ? others.length
+        : others.findIndex(({ id }) => id === beforeId);
+    return moved === undefined || at === -1
+      ? current
+      : { ...current, stages: others.toSpliced(at, 0, moved) };
+  }, protocol);
+
+export const withoutSkipLogic = (
+  protocol: CurrentProtocol,
+  stageId: string,
+): CurrentProtocol => ({
+  ...protocol,
+  stages: protocol.stages.map((stage) => {
+    if (stage.id !== stageId || !('skipLogic' in stage)) return stage;
+    const { skipLogic: _, ...rest } = stage;
+    return rest;
+  }),
+});
+
 /** Why a stage cannot be deleted. */
 export type DeletionBlock =
   | Readonly<{ kind: 'lastFinish' }>

@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertCircle, Check, Circle, Lock, MinusCircle } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -11,6 +11,7 @@ import type {
   StageSectionsStore,
   StageSectionStatus,
 } from '@codaco/protocol-builder/stage-editor-contract';
+import { SKIP_LOGIC_PART } from '~/lib/protocol-editing/paths';
 
 const messages = defineMessages({
   label: {
@@ -62,6 +63,16 @@ const presentation = {
   Readonly<{ icon: typeof Check; className: string }>
 >;
 
+/** Goes to the skip logic when the address asks for it. */
+const useSkipLogicAddress = (sectionId: string | undefined) => {
+  useEffect(() => {
+    if (sectionId === undefined) return;
+    if (window.location.hash === `#${SKIP_LOGIC_PART}`) {
+      focusStageSection(sectionId);
+    }
+  }, [sectionId]);
+};
+
 /**
  * Leads to each section of the open stage, and says what is left to do in it:
  * a column beside the form, or a row above it where there is no room.
@@ -74,6 +85,9 @@ export default function StageOutline({
     sections.subscribe,
     sections.getSnapshot,
     sections.getServerSnapshot,
+  );
+  useSkipLogicAddress(
+    entries.find(({ sectionKey }) => sectionKey === 'skip-logic')?.id,
   );
   if (entries.length === 0) return null;
   return (

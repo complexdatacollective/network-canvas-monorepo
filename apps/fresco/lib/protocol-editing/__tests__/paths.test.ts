@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { newStagePath, parseSource, protocolPath } from '../paths';
+import {
+  chooseInterfacePath,
+  newStagePath,
+  parseSource,
+  protocolPath,
+  skipLogicPath,
+} from '../paths';
 
 describe('parseSource', () => {
   it.each(['draft', 'v1', 'v12'])('accepts %s', (value) => {
@@ -69,6 +75,22 @@ describe('newStagePath', () => {
   it('leads to a new stage of the draft', () => {
     expect(newStagePath('lineage', { type: 'Sociogram', at: 3 })).toBe(
       '/dashboard/protocols/lineage/draft/stages/new?type=Sociogram&at=3',
+    );
+  });
+});
+
+describe('chooseInterfacePath', () => {
+  it('leads to the choice of an interface for a position', () => {
+    expect(chooseInterfacePath('lineage', 3)).toBe(
+      '/dashboard/protocols/lineage/draft/stages/new?at=3',
+    );
+  });
+});
+
+describe('skipLogicPath', () => {
+  it('leads to the skip logic in the editor of the stage', () => {
+    expect(skipLogicPath('lineage', 'v2', 'stage')).toBe(
+      '/dashboard/protocols/lineage/v2/stages/stage#skip-logic',
     );
   });
 });

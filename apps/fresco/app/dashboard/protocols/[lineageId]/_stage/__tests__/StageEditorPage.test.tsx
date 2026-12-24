@@ -130,6 +130,7 @@ const destinations = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  Element.prototype.scrollIntoView = vi.fn();
 });
 
 describe('an open stage', () => {
@@ -151,6 +152,25 @@ describe('an open stage', () => {
     await nameField();
     const sections = screen.getByRole('navigation', { name: 'Stage sections' });
     expect(within(sections).getAllByRole('button').length).toBeGreaterThan(1);
+  });
+
+  it('opens at its skip logic when the address says so', async () => {
+    window.history.replaceState(null, '', '#skip-logic');
+    try {
+      open({ stageId });
+      await nameField();
+      await waitFor(() =>
+        expect(
+          screen.getByRole('region', { name: 'Skip logic' }),
+        ).toContainElement(
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null,
+        ),
+      );
+    } finally {
+      window.history.replaceState(null, '', '#');
+    }
   });
 
   it('saves once with Finished Editing, and returns to the stages', async () => {

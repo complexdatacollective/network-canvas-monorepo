@@ -5,6 +5,7 @@ import {
   type ReactNode,
   useContext,
   useMemo,
+  useState,
   useSyncExternalStore,
 } from 'react';
 
@@ -22,6 +23,11 @@ import type {
   SourceId,
   VersionSummary,
 } from '~/lib/protocol-editing/viewModels';
+
+import {
+  createMapViewMemory,
+  type MapViewMemory,
+} from '../_stages/mapViewMemory';
 
 const messages = defineMessages({
   connecting: {
@@ -69,6 +75,8 @@ type ProtocolContextValue = Readonly<{
   client: ProtocolEditingClient;
   /** Null for a version that is stored in an older schema. */
   protocol: CurrentProtocol | null;
+  /** Where the map of the stages was when it was last open. */
+  mapView: MapViewMemory;
 }>;
 
 const ProtocolContext = createContext<ProtocolContextValue | null>(null);
@@ -114,6 +122,7 @@ export function ProtocolContextProvider({
     store.getSnapshot,
     store.getSnapshot,
   );
+  const [mapView] = useState(createMapViewMemory);
   const readOnlyReason = useReason(lease, source);
   const version =
     summary.versions.find(
@@ -133,8 +142,18 @@ export function ProtocolContextProvider({
       readOnlyReason,
       client,
       protocol,
+      mapView,
     }),
-    [summary, source, version, lease, readOnlyReason, client, protocol],
+    [
+      summary,
+      source,
+      version,
+      lease,
+      readOnlyReason,
+      client,
+      protocol,
+      mapView,
+    ],
   );
   return (
     <ProtocolContext.Provider value={value}>

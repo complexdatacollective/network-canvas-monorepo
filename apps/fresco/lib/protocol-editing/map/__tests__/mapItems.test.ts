@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder/testing/testId';
 import type { CurrentProtocol, SkipLogic } from '@codaco/protocol-validation';
 
 import { mapItems, stagesOf } from '../mapItems';
@@ -8,23 +9,23 @@ import { exampleProtocols } from './protocols';
 const filter: SkipLogic['filter'] = { rules: [] };
 
 const information = (id: string, skipLogic?: SkipLogic) => ({
-  id,
+  id: testId(id),
   type: 'Information' as const,
   label: id,
-  title: id,
-  items: [],
+  content: { en: id },
   ...(skipLogic && { skipLogic }),
 });
 const finish = (id: string) => ({
-  id,
+  id: testId(id),
   type: 'FinishSession' as const,
   label: '',
   outcome: 'ineligible' as const,
   mode: 'automatic' as const,
+  finishedContent: { en: id },
 });
 
-const linksOf = (stages: CurrentProtocol['stages'], id: string) =>
-  mapItems({ stages }).find((item) => item.id === id)?.links;
+const skipLinksOf = (stages: CurrentProtocol['stages'], name: string) =>
+  mapItems({ stages }).find(({ id }) => id === `skip:${testId(name)}`)?.links;
 
 describe('mapItems', () => {
   it('puts a decision before a stage with skip logic', () => {
@@ -37,12 +38,12 @@ describe('mapItems', () => {
     });
 
     expect(items.map(({ kind, id }) => [kind, id])).toEqual([
-      ['stage', 'first'],
-      ['decision', 'skip:second'],
-      ['stage', 'second'],
-      ['stage', 'end'],
+      ['stage', testId('first')],
+      ['decision', `skip:${testId('second')}`],
+      ['stage', testId('second')],
+      ['stage', testId('end')],
     ]);
-    expect(items[1]).toMatchObject({ guards: 'second' });
+    expect(items[1]).toMatchObject({ guards: testId('second') });
     expect(items[3]).toMatchObject({ finish: 'ineligible', links: [] });
   });
 
@@ -53,18 +54,18 @@ describe('mapItems', () => {
       finish('end'),
     ];
 
-    expect(linksOf(stages('SKIP'), 'skip:asked')).toEqual([
-      { to: 'after', when: filter },
+    expect(skipLinksOf(stages('SKIP'), 'asked')).toEqual([
+      { to: testId('after'), when: filter },
       { to: 'next' },
     ]);
-    expect(linksOf(stages('SHOW'), 'skip:asked')).toEqual([
-      { to: 'after' },
+    expect(skipLinksOf(stages('SHOW'), 'asked')).toEqual([
+      { to: testId('after') },
       { to: 'next', when: filter },
     ]);
   });
 
   it('leads to the destination, and first to its own skip logic', () => {
-    const destination = { type: 'stage' as const, stageId: 'target' };
+    const destination = { type: 'stage' as const, stageId: testId('target') };
     const stages = [
       information('source', { action: 'SKIP', filter, destination }),
       information('between'),
@@ -72,7 +73,9 @@ describe('mapItems', () => {
       finish('end'),
     ];
 
-    expect(linksOf(stages, 'skip:source')?.[0]?.to).toBe('skip:target');
+    expect(skipLinksOf(stages, 'source')?.[0]?.to).toBe(
+      `skip:${testId('target')}`,
+    );
   });
 
   it('leads to the first finish stage for the end of the interview', () => {
@@ -84,7 +87,7 @@ describe('mapItems', () => {
       finish('other end'),
     ];
 
-    expect(linksOf(stages, 'skip:source')?.[0]?.to).toBe('end');
+    expect(skipLinksOf(stages, 'source')?.[0]?.to).toBe(testId('end'));
   });
 
   it.each(['missing', 'before', 'source'])(
@@ -95,20 +98,20 @@ describe('mapItems', () => {
         information('source', {
           action: 'SKIP',
           filter,
-          destination: { type: 'stage', stageId },
+          destination: { type: 'stage', stageId: testId(stageId) },
         }),
         information('after'),
         finish('end'),
       ];
 
-      expect(linksOf(stages, 'skip:source')?.[0]?.to).toBe('after');
+      expect(skipLinksOf(stages, 'source')?.[0]?.to).toBe(testId('after'));
     },
   );
 
   it('leads to the end when nothing comes after the stage', () => {
     const stages = [information('only', { action: 'SKIP', filter })];
 
-    expect(linksOf(stages, 'skip:only')?.[0]?.to).toBe('end');
+    expect(skipLinksOf(stages, 'only')?.[0]?.to).toBe('end');
   });
 
   it.each(exampleProtocols)(

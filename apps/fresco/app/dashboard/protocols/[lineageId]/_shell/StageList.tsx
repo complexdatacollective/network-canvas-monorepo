@@ -13,8 +13,8 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { StageBadge } from '@codaco/fresco-ui/stages/StageBadge';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
 import GuardedLink from '~/components/navigation/GuardedLink';
+import type { MapItem } from '~/lib/protocol-editing/map/mapItems';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
 import { useProtocol } from './ProtocolContext';
@@ -51,10 +51,10 @@ const Mark = ({ children }: Readonly<{ children: ReactNode }>) => (
 
 /** The stages of the protocol, around the one that is open. */
 export default function StageList({
-  stages,
+  items,
   openStageId,
 }: Readonly<{
-  stages: CurrentProtocol['stages'];
+  items: readonly MapItem[];
   openStageId: string | null;
 }>) {
   const intl = useAppIntl();
@@ -93,12 +93,12 @@ export default function StageList({
     if (list === null) return undefined;
     const observer = new ResizeObserver(look);
     observer.observe(list);
-    for (const position of stages.keys()) {
+    for (const position of items.keys()) {
       const item = list.children[position];
       if (item !== undefined) observer.observe(item);
     }
     return () => observer.disconnect();
-  }, [look, stages]);
+  }, [look, items]);
 
   return (
     <ol
@@ -111,25 +111,29 @@ export default function StageList({
         maskImage: `linear-gradient(to bottom, ${more.above ? 'transparent' : 'black'}, black 2rem, black calc(100% - 2rem), ${more.below ? 'transparent' : 'black'})`,
       }}
     >
-      {stages.map((stage) => {
-        const isOpen = stage.id === openStageId;
+      {items.map((item) => {
+        if (item.kind !== 'stage') {
+          return (
+            <li key={item.id} className={entry}>
+              <Mark>
+                <Split
+                  aria-hidden
+                  className="text-accent size-4 rotate-90 rtl:-rotate-90"
+                />
+              </Mark>
+              {item.kind === 'group'
+                ? item.label
+                : intl.formatMessage(messages.skipLogic)}
+            </li>
+          );
+        }
+        const isOpen = item.id === openStageId;
         return (
-          <li key={stage.id}>
-            {stage.skipLogic !== undefined && (
-              <span className={entry}>
-                <Mark>
-                  <Split
-                    aria-hidden
-                    className="text-accent size-4 rotate-90 rtl:-rotate-90"
-                  />
-                </Mark>
-                {intl.formatMessage(messages.skipLogic)}
-              </span>
-            )}
+          <li key={item.id}>
             <GuardedLink
               href={protocolPath(summary.lineageId, source, {
                 page: 'stage',
-                stageId: stage.id,
+                stageId: item.id,
               })}
               aria-current={isOpen ? 'page' : undefined}
               className={cx(
@@ -141,15 +145,15 @@ export default function StageList({
               )}
             >
               <Mark>
-                <StageBadge type={stage.type} size={26} />
+                <StageBadge type={item.type} size={26} />
               </Mark>
               <span
                 dir="auto"
                 className="text-match-parent min-w-0 wrap-anywhere"
               >
-                {stage.label === ''
+                {item.label === ''
                   ? intl.formatMessage(messages.unnamed)
-                  : stage.label}
+                  : item.label}
               </span>
             </GuardedLink>
           </li>
