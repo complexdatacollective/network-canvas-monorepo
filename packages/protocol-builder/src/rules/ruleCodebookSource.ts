@@ -2,15 +2,13 @@ import { createContext, useContext } from 'react';
 
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
+  attributesReadBy,
   type Codebook,
-  type DynamicValueRole,
   dynamicValueNameFor,
-  encryptedAttributeReadBy,
   FUNCTION_RESULT_TYPES,
   type Stage,
-  type Variable,
+  type TextReadPlace,
 } from '@codaco/protocol-validation';
-import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
@@ -121,48 +119,13 @@ export function useFunctionRules(): FunctionRuleSource | undefined {
   return useContext(FunctionRulesContext);
 }
 
-type Variables = Readonly<Record<string, Variable>>;
-
-/**
- * The variables of each entity type that the entity of `role` may be of,
- * among `entities` (the entities in context): the participant's, those of
- * an entity's type, or, for the ends of an edge, which can be nodes of any
- * type, those of every node type.
- */
-const variablesOfRole =
-  (
-    codebook: Readonly<Codebook> | undefined,
-    entities: FunctionRuleSource['entities'],
-  ) =>
-  (role: DynamicValueRole): readonly Variables[] => {
-    if (codebook === undefined) return [];
-    if (role === 'ego') return [codebook.ego?.variables ?? {}];
-    const entity = entities.find((candidate) => candidate.role === role);
-    if (entity === undefined || entity.entity === 'ego') return [];
-    if (entity.type === undefined) {
-      return entity.entity === 'node'
-        ? Object.values(codebook.node ?? {}).map(
-            (definition) => definition.variables ?? {},
-          )
-        : [];
-    }
-    const { type } = entity;
-    const definition =
-      entity.entity === 'edge'
-        ? codebook.edge === undefined
-          ? undefined
-          : readOwnProperty(codebook.edge, type)
-        : codebook.node === undefined
-          ? undefined
-          : readOwnProperty(codebook.node, type);
-    return [definition?.variables ?? {}];
-  };
-
 /**
  * How the rule descriptions read the uses of functions of `source`. With
  * the codebook and the entities in context, it also knows which uses read an
- * encrypted attribute (`encryptedAttributeReadBy`), whose result a rule can
- * only check for an answer.
+ * encrypted attribute, directly or through a dynamic attribute
+ * (`attributesReadBy`), whose result a rule can only check for an answer. An
+ * entity whose type is not known, such as an end of an edge, can be of any
+ * type.
  */
 export const functionRuleReadingOf = (
   source: Pick<FunctionRuleSource, 'functions' | 'naming'> &
@@ -170,11 +133,23 @@ export const functionRuleReadingOf = (
 ): FunctionRuleReading => {
   const functionUseOf = (id: string) =>
     Object.hasOwn(source.functions, id) ? source.functions[id] : undefined;
-  const variablesFor = variablesOfRole(source.codebook, source.entities ?? []);
+  const place: TextReadPlace = {
+    kind: 'stage',
+    functions: source.functions,
+    typesOf: (role) => {
+      const type = source.entities?.find((each) => each.role === role)?.type;
+      return type === undefined ? undefined : [type];
+    },
+  };
   return {
     readsEncrypted: (id) =>
-      encryptedAttributeReadBy(id, source.functions, variablesFor) !==
-      undefined,
+      attributesReadBy(
+        [{ name: dynamicValueNameFor({ kind: 'function', id }), place }],
+        source.codebook,
+      ).some(
+        ({ variable, presenceOnly }) =>
+          variable?.encrypted === true && !presenceOnly,
+      ),
     label: (id) =>
       functionUseOf(id) === undefined
         ? undefined
