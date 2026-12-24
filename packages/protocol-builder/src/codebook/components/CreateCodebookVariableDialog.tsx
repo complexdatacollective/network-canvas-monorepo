@@ -27,6 +27,8 @@ export type CreateCodebookVariableDialogProps = Readonly<{
   onClose(): void;
   /** Called once the dialog has finished animating out. */
   onExitComplete(): void;
+  /** Told the new attribute's id once it is saved, before the dialog closes. */
+  onCreated?(variableId: string): void;
   finalFocus?: DialogProps['finalFocus'];
   readOnly?: boolean;
 }>;
@@ -49,6 +51,7 @@ function CreateVariableDialog({
   session,
   onClose,
   onExitComplete,
+  onCreated,
   finalFocus,
   readOnly = false,
 }: CreateCodebookVariableDialogProps) {
@@ -90,7 +93,10 @@ function CreateVariableDialog({
           }),
         )
       }
-      onComplete={onClose}
+      onComplete={(createdId) => {
+        onCreated?.(createdId);
+        onClose();
+      }}
     />
   );
 }

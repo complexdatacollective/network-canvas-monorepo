@@ -1623,6 +1623,10 @@
     "defaultMessage": "Give this answer different words: two buttons saying the same thing cannot be told apart.",
     "description": "Refusal shown under the second of the two answers of a yes/no attribute when both have been given the same words, which leaves the participant two buttons they cannot tell apart."
   },
+  "protocolBuilder.codebookVariable.saveChangesSubmit": {
+    "defaultMessage": "Save changes",
+    "description": "Button that saves the changes to an existing attribute (a codebook variable), where the attribute is edited in its own row of the codebook table."
+  },
   "protocolBuilder.codebookVariable.saveSubmit": {
     "defaultMessage": "Save attribute",
     "description": "Button that saves the changes to an existing attribute (a codebook variable)."

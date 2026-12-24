@@ -192,6 +192,12 @@ const messages = defineMessages({
     description:
       'Button that saves a newly added attribute (a codebook variable).',
   },
+  saveChangesSubmit: {
+    id: 'protocolBuilder.codebookVariable.saveChangesSubmit',
+    defaultMessage: 'Save changes',
+    description:
+      'Button that saves the changes to an existing attribute (a codebook variable), where the attribute is edited in its own row of the codebook table.',
+  },
   saveSubmit: {
     id: 'protocolBuilder.codebookVariable.saveSubmit',
     defaultMessage: 'Save attribute',
@@ -320,10 +326,13 @@ type VariableEditorCommonProps = Readonly<{
    * one saying the same thing is what Josh's D2 is about — and hands its
    * actions to {@link footerSlot} so they sit in the dialog's fixed footer
    * with a Cancel beside them, as every other dialog in the package does.
+   * `inline` is the same for a host that opens the editor in the row it lists
+   * the attribute in: the row names the attribute, and says where the actions
+   * go with the same slot.
    */
-  chrome?: 'page' | 'dialog';
+  chrome?: 'page' | 'dialog' | 'inline';
   /**
-   * Where a dialog host wants this editor's actions rendered.
+   * Where a dialog or an inline host wants this editor's actions rendered.
    *
    * A slot rather than a rendered footer the host assembles, because what the
    * buttons say and whether they may be pressed is this editor's own state: a
@@ -332,7 +341,7 @@ type VariableEditorCommonProps = Readonly<{
    * three.
    */
   footerSlot?: HTMLElement | null;
-  /** What Cancel does, for a dialog host. */
+  /** What Cancel does, for a dialog or an inline host. */
   onCancel?: () => void;
 }> &
   VariableEditorHostOptions;
@@ -399,6 +408,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
     footerSlot = null,
     onCancel,
     typeFixed = false,
+    typeFixedNote,
     optionRowChoice,
   } = props;
   const intl = useAppIntl();
@@ -809,13 +819,14 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
   const refusalIsANotice =
     contradictions.length === 0 && failure?.held === true;
 
-  const inDialog = chrome === 'dialog';
+  // A host that names the attribute itself and says where the actions go.
+  const hosted = chrome !== 'page';
   // What the actions read, and whether they may be pressed. Assembled here
   // whichever chrome renders them: it is this editor's own state, and a host
   // that rebuilt the buttons would be keeping a second copy of it.
   const actions = (
     <>
-      {inDialog && onCancel !== undefined && (
+      {hosted && onCancel !== undefined && (
         <Button
           type="button"
           color="default"
@@ -835,7 +846,11 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
         aria-busy={busy}
       >
         {intl.formatMessage(
-          props.mode === 'create' ? messages.createSubmit : messages.saveSubmit,
+          props.mode === 'create'
+            ? messages.createSubmit
+            : chrome === 'inline'
+              ? messages.saveChangesSubmit
+              : messages.saveSubmit,
         )}
       </Button>
     </>
@@ -843,7 +858,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
 
   const content = (
     <>
-      {!inDialog && (
+      {!hosted && (
         <>
           <Heading
             id={`${statusId}-title`}
@@ -863,7 +878,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
       )}
 
       <EnclosingHeadingLevel
-        level={inDialog ? (enclosingHeadingLevel ?? 'h2') : headingTag}
+        level={hosted ? (enclosingHeadingLevel ?? 'h2') : headingTag}
       >
         {refusals.length > 0 && (
           <Alert
@@ -901,7 +916,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
         <form
           ref={formRef}
           id={formId}
-          className={inDialog ? undefined : 'mt-8'}
+          className={hosted ? undefined : 'mt-8'}
           onSubmit={(event) => void handleSubmit(event)}
         >
           <UnconnectedField
@@ -924,6 +939,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
             <UnconnectedField
               name="variable-type"
               label={intl.formatMessage(messages.typeLabel)}
+              hint={typeFixedNote}
               component={InputField}
               value={
                 typeOptions.find(({ value }) => value === selectedType)
@@ -1074,7 +1090,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
               pressed stays this editor's own state; the submit names the form
               it submits, because the browser follows the DOM rather than the
               React tree. */}
-          {inDialog ? (
+          {hosted ? (
             footerSlot !== null && createPortal(actions, footerSlot)
           ) : (
             <div className="flex justify-end">{actions}</div>
@@ -1087,8 +1103,9 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
   // Inside a dialog there is no region to name and no heading to name it with:
   // the dialog's own title is above this, and `DialogContent` has already
   // opened a heading level for what follows. Nor is there a card to draw: the
-  // dialog is the surface, and the sections sit on it.
-  if (inDialog) return <div className="w-full">{content}</div>;
+  // dialog is the surface, and the sections sit on it. An inline host is the
+  // same.
+  if (hosted) return <div className="w-full">{content}</div>;
   return (
     <Surface
       as="section"

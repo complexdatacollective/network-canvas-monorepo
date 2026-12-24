@@ -23,7 +23,6 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   type Codebook,
-  codebookTextOf,
   dynamicValueNameFor,
   isAttributeDynamicValueRole,
   LABEL_DEFINITION_KEY,
@@ -35,6 +34,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { nodeLabelNameMessages } from '../../codebook/components/DynamicAttributeList.tsx';
+import { dynamicAttributeOf } from '../../codebook/dynamicAttributeUses.ts';
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
 import { codebookDefinitionProblems } from '../../localization/dynamicAttributeProblems.ts';
 import {
@@ -171,33 +171,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
   isRecord(value) ? value : {};
-
-/** The dynamic attribute `id` of an entity type, as it is stored. */
-export const dynamicAttributeOf = (
-  entityDefinition: EntityDefinition,
-  id: string,
-): DynamicAttributeDraft | undefined => {
-  // A node type's Label is stored as its `label`, and has no name of its
-  // own to edit.
-  if (id === LABEL_DEFINITION_KEY) {
-    return { name: '', text: codebookTextOf(entityDefinition.label) };
-  }
-  const stored = recordOf(entityDefinition.dynamicAttributes)[id];
-  if (!isRecord(stored)) return undefined;
-  return {
-    name: typeof stored.name === 'string' ? stored.name : '',
-    ...(typeof stored.description === 'string' && {
-      description: stored.description,
-    }),
-    text: isRecord(stored.text)
-      ? Object.fromEntries(
-          Object.entries(stored.text).filter(
-            (entry): entry is [string, string] => typeof entry[1] === 'string',
-          ),
-        )
-      : {},
-  };
-};
 
 /** The entity type with its dynamic attribute `id` written as `draft`. */
 export const withDynamicAttribute = (

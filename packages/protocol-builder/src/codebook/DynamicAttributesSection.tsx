@@ -9,22 +9,20 @@ import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   createDynamicAttributeId,
-  definitionKeysIn,
-  dynamicAttributeValueNames,
-  dynamicValueReferencesIn,
   LABEL_DEFINITION_KEY,
-  parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
-import {
-  DynamicAttributeDialog,
-  dynamicAttributeOf,
-} from '../fields/dynamicText/DynamicAttributeDialog.tsx';
+import { DynamicAttributeDialog } from '../fields/dynamicText/DynamicAttributeDialog.tsx';
 import { VariablePill } from '../fields/VariablePill.tsx';
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
-import type { CodebookSubject } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { nodeLabelNameMessages } from './components/DynamicAttributeList.tsx';
+import {
+  dynamicAttributeOf,
+  dynamicAttributesOf,
+  placesShowing,
+  recordOf,
+} from './dynamicAttributeUses.ts';
 import type { CodebookEntityDraft } from './editing.ts';
 import type { CodebookDefinitionSectionProps } from './labelSectionSlot.ts';
 
@@ -105,85 +103,6 @@ const descriptionTags = {
       {chunks}
     </NativeLink>
   ),
-};
-
-type EntityDefinition = Readonly<Record<string, unknown>>;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
-  isRecord(value) ? value : {};
-
-/** The dynamic attributes of the entity type, by name. */
-const dynamicAttributesOf = (draft: EntityDefinition) =>
-  Object.keys(recordOf(draft.dynamicAttributes))
-    .flatMap((id) => {
-      const dynamicAttribute = dynamicAttributeOf(draft, id);
-      return dynamicAttribute === undefined
-        ? []
-        : [{ id, ...dynamicAttribute }];
-    })
-    .toSorted((first, second) => first.name.localeCompare(second.name));
-
-/** Whether `names` include the dynamic attribute `id`, by any role. */
-const namesDynamicAttribute = (names: readonly string[], id: string) =>
-  names.some((name) => {
-    const parsed = parseDynamicValueName(name);
-    return parsed?.kind === 'dynamicAttribute' && parsed.id === id;
-  });
-
-/**
- * The value names in every string of a stage: the names that its text
- * shows (`dynamicValueReferencesIn`), and a string that is itself a name,
- * such as the value that a stage's use of a function reads. Names are
- * parsed rather than searched for, because a name writes an id with
- * underscores for its hyphens.
- */
-const valueNamesIn = (value: unknown): string[] => {
-  if (typeof value === 'string') {
-    return [
-      value,
-      ...(value.includes('{')
-        ? dynamicValueReferencesIn(value).map(({ name }) => name)
-        : []),
-    ];
-  }
-  if (Array.isArray(value)) return value.flatMap(valueNamesIn);
-  return isRecord(value) ? Object.values(value).flatMap(valueNamesIn) : [];
-};
-
-/**
- * Where text shows the dynamic attribute `id`: the stages whose text names
- * it (by any role: its id is unique in the protocol), the entity type's
- * Label, and its other dynamic attributes, as the type is being edited.
- * The uses of functions that read it, directly or through other functions,
- * are counted with the text that shows them (`definitionKeysIn`).
- */
-const placesShowing = (
-  draft: EntityDefinition,
-  self: CodebookSubject['entity'],
-  stages: readonly Readonly<{ id: string; label: string }>[],
-  id: string,
-): Readonly<{
-  stages: readonly Readonly<{ id: string; label: string }>[];
-  label: boolean;
-  dynamicAttributes: readonly string[];
-}> => {
-  const owner = { self, functions: draft.functions };
-  const shows = (definition: unknown) =>
-    definitionKeysIn(dynamicAttributeValueNames(definition), owner).includes(
-      id,
-    );
-  return {
-    stages: stages.filter((stage) =>
-      namesDynamicAttribute(valueNamesIn(stage), id),
-    ),
-    label: Object.hasOwn(draft, LABEL_DEFINITION_KEY) && shows(draft.label),
-    dynamicAttributes: dynamicAttributesOf(draft).flatMap((other) =>
-      other.id !== id && shows(other.text) ? [other.name] : [],
-    ),
-  };
 };
 
 /** The entity type without its dynamic attribute `id`. */

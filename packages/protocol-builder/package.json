@@ -13,9 +13,11 @@
   "exports": {
     "./locales": "./src/locales/catalogs.ts",
     "./codebook/components/CodebookEntityEditorDialog": "./src/codebook/components/CodebookEntityEditorDialog.tsx",
+    "./codebook/components/CodebookVariableInlineEditor": "./src/codebook/components/CodebookVariableInlineEditor.tsx",
     "./codebook/components/CreateCodebookVariableDialog": "./src/codebook/components/CreateCodebookVariableDialog.tsx",
     "./codebook/components/CodebookSurface": "./src/codebook/components/CodebookSurface.tsx",
     "./codebook/components/DynamicAttributeList": "./src/codebook/components/DynamicAttributeList.tsx",
+    "./codebook/dynamicAttributeUses": "./src/codebook/dynamicAttributeUses.ts",
     "./codebook/variableValidation": "./src/codebook/variableValidation.ts",
     "./editors/defineStageEditor": "./src/editors/defineStageEditor.tsx",
     "./editors/family-pedigree/participantWordingSettings": "./src/editors/family-pedigree/sections/participantWordingSettings.ts",

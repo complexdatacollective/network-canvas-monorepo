@@ -51,6 +51,8 @@ export type VariableEditorHostOptions = Readonly<{
    * type.
    */
   typeFixed?: boolean;
+  /** Says why the type is fixed, below it. */
+  typeFixedNote?: string;
   optionRowChoice?: OptionRowChoice;
 }>;
 

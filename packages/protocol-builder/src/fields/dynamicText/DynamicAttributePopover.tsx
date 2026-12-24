@@ -11,6 +11,7 @@ import {
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
+import { dynamicAttributeOf } from '../../codebook/dynamicAttributeUses.ts';
 import { useCodebookDynamicAttributes } from '../../localization/useCodebookDynamicAttributes.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -20,7 +21,6 @@ import { definitionPopoverMessages } from './definitionPopoverMessages.ts';
 import {
   DynamicAttributeFields,
   dynamicAttributeDraftIssues,
-  dynamicAttributeOf,
   typeNameIn,
   withDynamicAttribute,
   withTextDefinitions,
