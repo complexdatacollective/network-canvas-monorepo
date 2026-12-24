@@ -99,6 +99,23 @@ These conditions are not covered by the tests in the parts. Each has a test in t
 
 If the proof in 1.11 fails, use the fallback in SC section 16, point 1, and record it here.
 
+Result of the proof (24 December 2026): it passed in Chromium 156 and in WebKit 27.2, so the leave guard is implemented and the fallback is not used. The proof was a throwaway page in a production build of Fresco (Next 16.4.6 with `cacheComponents`), driven by Playwright. **Firefox is not proven**: Playwright 1.64.1 expects build 1555 (Firefox 157), which is not installed on the build machine. The builds that are installed (137, 151 and 153) hang at launch without a visible window. Build 153 also hangs with a visible window, and with other settings for graphics and process isolation, and it does not open its port for WebDriver BiDi. The three installed builds were tried again without a visible window, with the same result. This check is still open: see "Checks that are still open" in phase 6.
+
+- A copy of the history entry can be pushed, and pushed again after Back, without a change to the address, the page or the text that was typed. `history.go(-2)` from the copy arrives at the page before.
+- `router.replace` on the copy leaves one entry for the page. `router.refresh()` on the copy keeps the text and the entries.
+- Next keeps a page that was left in the document, hidden, with its state. A link to it shows the old text again, unless the content has `key={bfcacheId}`. Back restores the text even with that key, unless a layout effect cleanup dropped it. Both measures are necessary.
+- Hidden pages keep their forms and headings in the document, so a fixed form `id` occurs several times. A submit button outside the form reached the right form by a fixed `id` only because of the order in the document. With an `id` from `useId()` it always did. Role queries find only the visible page.
+- `onNavigate` also runs for links to the same address, to a hash and to a different search.
+- With the finished guard, the same two browsers confirmed: one question for each departure, a second Back while the question is open, one Back after saving, and the prompt on reload only while there is unsaved work.
+- The proof was repeated in Chromium 156 and WebKit 27.2 after the guard was refactored and two faults were corrected. After a reload, one Back leaves a page that has no unsaved work, and "Discard changes and leave" arrives at the page before, also when `router.refresh()` ran before the reload. After an edit, a link to a place on the same page, saving and a link to another page, each press of Back shows one entry of the page, as it would without the guard. The same cases failed in both browsers in a build with the earlier guard.
+- The proof was repeated once more in the same two browsers after three further corrections. After a link to a place on the same page, then a reload or a return from another page, then more edits that are saved, each press of Back shows a different entry. After a jump in the browser's history menu to an older entry of the same page, Back asks about unsaved work, whether the edit came before or after the jump. For this, the guard forgets its copy when a move in the history arrives at an entry of the page that is neither the copy nor the original. If the page has unsaved work, it adds a new copy there. As in any page that adds an entry, the entries that Forward could reach are then removed.
+- Accepted limit: a later entry with the same address as the copy is taken for the copy. This happens after an edit, a link to a place on the same page and a link back to the address without that place. A link to another page then replaces this later entry, so Back shows one visited place less. No work is lost. The marker in the state cannot settle it, because `router.refresh()` drops the marker from the copy too.
+- Accepted limit: Next writes no state to an entry that a plain `<a href="#place">` or a typed address adds. If the first edit comes after such a link, Back makes Next reload the page. The browser's own question about leaving then appears before the question of the guard, and a refusal keeps the text. Use `Link` for links to a place on a page that has a leave check.
+- `router.refresh()` replaces the state of the current history entry and drops anything that the guard wrote there. The guard therefore marks its copy again after an edit, before a link and before the page is unloaded.
+- Changing the language is not a departure, so it does not ask. It saves the choice and calls `router.refresh()`. Checked in the dashboard layout in both browsers, signed out and signed in, with three changes of language in a row: the text, the page and the number of history entries stayed the same, and Back still asked afterwards. `apps/fresco/i18n/__tests__/language-unsaved-work.test.tsx` covers this.
+- Not proven: the rule in some browsers that their own Back button skips entries which were added without an action by the person. Playwright does not use that button. The guard adds its entry only after an edit.
+- When the page is the first entry in the tab, "Discard changes and leave" discards the changes and stays on the page, because there is no page to go back to.
+
 ### Phase 2. Server (lane data), while phase 3 runs
 
 | Task                                            | Part              | Needs     |
@@ -161,6 +178,20 @@ Faults of the approved mockup that must not be repeated: focus returns to the ca
 | 6.5 Image build and release test in Docker; Netlify deploy preview with its peak memory                            | PR 9, PE 7                  |
 | 6.6 Whole-branch review, accessibility in a real screen reader where possible, comparison with the approved mockup |                             |
 | 6.7 Pull request on top of pull request 2801                                                                       |                             |
+
+#### Checks that are still open
+
+Neither check has been run. The rules for the lanes forbid end-to-end suites and pushes, and Docker was not running on the build machine. Both can be done there after Docker is started, in the Playwright container that the end-to-end scripts use, because its image contains the matching browsers. The image must be downloaded if it is not already present. Do not make a release until both checks have passed and their results are recorded here.
+
+1. **The leave guard in Firefox (from 1.11, done in 6.1).** Run the `leave` specs of the end-to-end suite in Firefox, in CI or on a machine that has the Firefox build of the installed Playwright version. They must cover these cases of Back: one question for each departure, "Keep editing" keeps the typed text, "Discard changes and leave" arrives at the page before, a second Back while the question is open, and one Back without a question after saving. If one fails and cannot be corrected, use the fallback in SC section 16, point 1.
+2. **The pictures of the pedigree (from 1.8, done in 6.7).** Compare the FamilyPedigree and NarrativePedigree captures with the committed Linux baselines in Chromium, Firefox and WebKit. A changed picture is a defect of the move of the canvas. Do not accept it as a new baseline.
+   - CI does not run for a pull request whose base is the branch of pull request 2801, because the `pull_request` trigger covers only `main`, `integration/**` and `schema-*`. The comparison in Chromium runs when the base becomes `main`, which must happen before the merge.
+   - The `interview-e2e` job compares Firefox and WebKit only on generated release pull requests. To check them earlier, run the `Regenerate E2E Visual Snapshots` workflow on the branch with the suite `interview` and the update mode `changed`. It must produce no changed picture of a pedigree.
+   - To compare only these pictures on a machine where Docker is running, without rewriting any of them, run this command. It selects 8 tests for each browser. In Firefox and WebKit one of them is skipped, because its scenario is only for Chromium:
+
+     ```sh
+     ./packages/interview/e2e/scripts/run.sh --project=chromium-visual --project=firefox-visual --project=webkit-visual --update-snapshots=none -g 'visual (FamilyPedigree|NarrativePedigree):'
+     ```
 
 ## Coverage of the design
 

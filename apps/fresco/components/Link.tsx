@@ -1,6 +1,6 @@
-import NextLink from 'next/link';
-
 import { cx } from '@codaco/fresco-ui/utils/cva';
+
+import GuardedLink from './navigation/GuardedLink';
 
 const groupClasses =
   'group text-link focusable rounded-sm font-semibold transition-all duration-300 ease-in-out';
@@ -10,10 +10,10 @@ const spanClasses =
 export default function Link({
   className,
   ...props
-}: React.ComponentProps<typeof NextLink>) {
+}: React.ComponentProps<typeof GuardedLink>) {
   return (
-    <NextLink className={cx(groupClasses, className)} {...props}>
+    <GuardedLink className={cx(groupClasses, className)} {...props}>
       <span className={spanClasses}>{props.children}</span>
-    </NextLink>
+    </GuardedLink>
   );
 }

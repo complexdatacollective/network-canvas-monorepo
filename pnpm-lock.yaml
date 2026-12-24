@@ -150,6 +150,9 @@ catalogs:
     '@typescript/typescript6':
       specifier: ^6.0.2
       version: 6.0.2
+    '@use-gesture/react':
+      specifier: ^10.3.1
+      version: 10.3.1
     '@vitejs/plugin-react':
       specifier: ^6.1.2
       version: 6.1.2
@@ -2382,6 +2385,9 @@ importers:
       '@tiptap/starter-kit':
         specifier: ^3.32.0
         version: 3.32.0
+      '@use-gesture/react':
+        specifier: 'catalog:'
+        version: 10.3.1(react@19.3.1)
       clsx:
         specifier: 'catalog:'
         version: 2.1.1
@@ -2621,9 +2627,6 @@ importers:
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.104.5(@types/react@19.3.0)(react@19.3.1)
-      '@use-gesture/react':
-        specifier: ^10.3.1
-        version: 10.3.1(react@19.3.1)
       concaveman:
         specifier: ^2.0.0
         version: 2.0.0

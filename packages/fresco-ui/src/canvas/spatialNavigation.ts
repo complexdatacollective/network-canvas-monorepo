@@ -14,16 +14,16 @@ const LEVEL = 1;
 
 /**
  * The candidate nearest to `from` in `direction`, for arrow-key movement
- * around the family tree, given positions in layout units (unaffected by the
+ * around a canvas, given positions in layout units (unaffected by the
  * zoom, so the answer is the same at every zoom).
  *
  * Only candidates lying in that direction (within a 45° cone either side of
  * it, its edge included) are considered. Among them, the nearest row wins —
- * the next generation up or down, or the same row across — and then the
- * nearest column; so moving up prefers someone one row up and a column
- * across over someone two rows up, and moving right stays on the row. Of two
+ * the next one up or down, or the same row across — and then the
+ * nearest column; so moving up prefers something one row up and a column
+ * across over something two rows up, and moving right stays on the row. Of two
  * placed alike, the one on the left (or, moving across, the one above) wins.
- * Returns undefined when nobody lies that way.
+ * Returns undefined when nothing lies that way.
  */
 export function nearestInDirection<T extends string>(
   from: Point,

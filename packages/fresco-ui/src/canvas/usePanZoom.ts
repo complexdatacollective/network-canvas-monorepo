@@ -6,23 +6,28 @@ import {
   type AnimationPlaybackControls,
   type MotionValue,
   useMotionValue,
-  useMotionValueEvent,
 } from 'motion/react';
-import { type RefObject, useCallback, useMemo, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 
-import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
+import { useShouldSkipAnimations } from '../hooks/useSafeAnimate';
 
 const MIN_SCALE = 0.3;
 const MAX_SCALE = 2.5;
-// The most a fit (Show the whole family, and every reset of the view) zooms
-// in: people are never drawn larger than their natural size unless the
-// participant zooms in themselves. A small family is shown at its natural
-// size, and a large one zoomed out as far as it must be to fit.
+// The most a fit zooms in: things are never drawn larger than their natural
+// size unless the person zooms in themselves. Small content is shown at its
+// natural size, and large content zoomed out as far as it must be to fit.
 const FIT_MAX_SCALE = 1;
-// How much of the family stays on screen, at least, however far it is
+// How much of the content stays on screen, at least, however far it is
 // dragged away.
 const KEEP_VISIBLE = 120;
-// A press that moves less than this is a click, not a drag.
+// A press that moves less than this does not pan.
 const DRAG_THRESHOLD = 5;
 
 const SPRING = { type: 'spring', stiffness: 260, damping: 32 } as const;
@@ -70,15 +75,15 @@ const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 const MARGIN: Insets = { top: 24, right: 24, bottom: 24, left: 24 };
 
 /**
- * Keeps someone in the family on screen, whatever offset is asked for: the
+ * Keeps something of the content on screen, whatever offset is asked for: the
  * offset nearest to it at which at least `keep` pixels (or all, if they are
- * smaller) of one of `people` (boxes in the content, unscaled) lie inside the
- * part of the viewport the insets leave clear. Empty space in the family's
- * box, and the padding around it, do not count.
+ * smaller) of one of `boxes` (in the content, unscaled) lie inside the part of
+ * the viewport the insets leave clear. Empty space between the boxes, and the
+ * padding around them, do not count.
  */
 export function clampPanToKeep(
   next: View,
-  people: readonly Box[],
+  boxes: readonly Box[],
   viewport: { width: number; height: number },
   insets: Insets = NO_INSETS,
   keep = KEEP_VISIBLE,
@@ -99,7 +104,7 @@ export function clampPanToKeep(
     return min > max ? (min + max) / 2 : clamp(offset, min, max);
   };
   let best: { x: number; y: number; distance: number } | undefined;
-  for (const box of people) {
+  for (const box of boxes) {
     const x = axis(
       next.x,
       box.left,
@@ -210,10 +215,12 @@ export function viewCentredOn({
   view,
   boxes,
   area,
+  minScale = MIN_SCALE,
 }: {
   view: View;
   boxes: readonly Box[];
   area: Box;
+  minScale?: number;
 }): View {
   if (boxes.length === 0) return view;
   const all = unionOf(boxes);
@@ -225,7 +232,7 @@ export function viewCentredOn({
       areaWidth / Math.max(all.right - all.left, 1),
       areaHeight / Math.max(all.bottom - all.top, 1),
     ),
-    Math.min(MIN_SCALE, view.scale),
+    Math.min(minScale, view.scale),
     view.scale,
   );
   return {
@@ -283,35 +290,102 @@ export type PanZoom = {
   /** Where the view is headed: where a move under way will leave it, or
    * else where it is. */
   headed: () => View;
+  /** Moves the view by a distance in viewport pixels, at once, keeping some
+   * of the content on screen: one step of the scrolling at the edges while
+   * something is dragged. */
+  panBy: (dx: number, dy: number) => void;
+  /** Goes to a view, its zoom within the limits and some of the content on
+   * screen. The view it heads for. */
+  setView: (view: View, options: { animated: boolean }) => View;
 };
+
+/** How far the canvas zooms: out to `min`, in to `max`, and in to `fitMax`
+ * when content is fitted to the viewport. */
+export type ZoomLimits = { min?: number; max?: number; fitMax?: number };
 
 /** What a zoom from the keyboard keeps in view: the focused element (zoomed
  * about) and anything shown with it, clear of the given insets. */
 export type ZoomFocus = { elements: HTMLElement[]; insets?: Insets };
+
+/** The boxes of an element's children, in the units of what contains it. */
+const childBoxesOf = (parent: Element | null): Box[] =>
+  parent instanceof HTMLElement
+    ? [...parent.children]
+        .filter((child) => child instanceof HTMLElement)
+        .map((child) => {
+          const left = parent.offsetLeft + child.offsetLeft;
+          const top = parent.offsetTop + child.offsetTop;
+          return {
+            left,
+            top,
+            right: left + child.offsetWidth,
+            bottom: top + child.offsetHeight,
+          };
+        })
+    : [];
+
+export type PanZoomOptions = {
+  viewportRef: RefObject<HTMLElement | null>;
+  contentRef: RefObject<HTMLElement | null>;
+  /** How far in from each edge of the viewport overlays cover it. */
+  clearInsets?: () => Insets;
+  /** 0.3, 2.5 and 1, for those left out. */
+  limits?: ZoomLimits;
+  /** How many pixels of the content stay on screen, at least. */
+  keepVisible?: number;
+  /** Boxes, in the content and unscaled, one of which must stay in view. By
+   * default, the children of the content's first child. */
+  keepBoxes?: () => readonly Box[];
+  /** False when a press must not start a pan, for example on a card that can
+   * be dragged. */
+  startsPan?: (target: EventTarget) => boolean;
+  /** Called for every change of position that a person caused: a drag, the
+   * wheel, a pinch, a zoom control or key, or `panBy`. Not for a move that
+   * only follows something else, such as `bringIntoView`. */
+  onUserMove?: () => void;
+};
 
 /**
  * Drag to pan, wheel or pinch to zoom, for a content layer inside a clipped
  * viewport. The content is moved with a transform from its top-left corner;
  * the transform lives in motion values, so panning re-renders nothing.
  *
- * The family is the content layer's first child; the layer's padding around
- * it does not count as family when keeping some of it on screen. Some of it
+ * What is drawn is the content layer's first child; the layer's padding
+ * around it does not count when keeping some of it on screen. Some of it
  * always stays inside the part of the viewport `clearInsets` leave
  * uncovered.
  *
- * A drag that starts on a person still pans, and the click that ends it is
- * swallowed, so the person is not selected.
+ * A drag that starts on something in the content still pans, unless
+ * `startsPan` refuses it, and the click that ends the drag is swallowed, so
+ * what was pressed is not activated.
  */
 export function usePanZoom({
   viewportRef,
   contentRef,
   clearInsets,
-}: {
-  viewportRef: RefObject<HTMLElement | null>;
-  contentRef: RefObject<HTMLElement | null>;
-  /** How far in from each edge of the viewport overlays cover it. */
-  clearInsets?: () => Insets;
-}): PanZoom {
+  limits,
+  keepVisible = KEEP_VISIBLE,
+  keepBoxes,
+  startsPan,
+  onUserMove,
+}: PanZoomOptions): PanZoom {
+  const minScale = limits?.min ?? MIN_SCALE;
+  const maxScale = limits?.max ?? MAX_SCALE;
+  const fitMaxScale = limits?.fitMax ?? FIT_MAX_SCALE;
+  // Read when the view moves, so that limits or callbacks that change from
+  // one render to the next do not give the returned functions a new identity.
+  const options = {
+    minScale,
+    maxScale,
+    fitMaxScale,
+    keepVisible,
+    keepBoxes,
+    onUserMove,
+  };
+  const latest = useRef(options);
+  useLayoutEffect(() => {
+    latest.current = options;
+  });
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const scale = useMotionValue(1);
@@ -324,6 +398,7 @@ export function usePanZoom({
   const animations = useRef<AnimationPlaybackControls[]>([]);
   // Where an animated move is headed, while it is under way.
   const destination = useRef<View | null>(null);
+  // Whether the last press moved, so that the click it ends in is not one.
   const dragged = useRef(false);
 
   const stopAnimating = useCallback(() => {
@@ -332,35 +407,20 @@ export function usePanZoom({
     destination.current = null;
   }, []);
 
-  // Keeps some of the family on screen, clear of the overlays, so it cannot
+  // Keeps some of the content on screen, clear of the overlays, so it cannot
   // be lost off an edge.
   const clampPan = useCallback(
     (nextX: number, nextY: number, nextScale: number) => {
       const viewport = viewportRef.current;
       const content = contentRef.current;
       if (!viewport || !content) return { x: nextX, y: nextY };
-      // The family is the content's first child, and its people are its own
-      // children; without them, the content as a whole is kept in view.
-      const family = content.firstElementChild;
-      const people =
-        family instanceof HTMLElement
-          ? [...family.children]
-              .filter((child) => child instanceof HTMLElement)
-              .map((person) => {
-                const left = family.offsetLeft + person.offsetLeft;
-                const top = family.offsetTop + person.offsetTop;
-                return {
-                  left,
-                  top,
-                  right: left + person.offsetWidth,
-                  bottom: top + person.offsetHeight,
-                };
-              })
-          : [];
+      const { keepBoxes: boxesToKeep, keepVisible: keep } = latest.current;
+      const boxes = boxesToKeep?.() ?? childBoxesOf(content.firstElementChild);
       return clampPanToKeep(
         { x: nextX, y: nextY, scale: nextScale },
-        people.length > 0
-          ? people
+        // With nothing in it, the content as a whole is kept in view.
+        boxes.length > 0
+          ? boxes
           : [
               {
                 left: 0,
@@ -371,6 +431,7 @@ export function usePanZoom({
             ],
         { width: viewport.clientWidth, height: viewport.clientHeight },
         clearInsets?.(),
+        keep,
       );
     },
     [viewportRef, contentRef, clearInsets],
@@ -407,7 +468,11 @@ export function usePanZoom({
     (nextScale: number, clientX: number, clientY: number, animated = false) => {
       const viewport = viewportRef.current;
       if (!viewport) return;
-      const bounded = clamp(nextScale, MIN_SCALE, MAX_SCALE);
+      const bounded = clamp(
+        nextScale,
+        latest.current.minScale,
+        latest.current.maxScale,
+      );
       const box = viewport.getBoundingClientRect();
       const pointX = clientX - box.left;
       const pointY = clientY - box.top;
@@ -424,14 +489,29 @@ export function usePanZoom({
 
   useGesture(
     {
-      onDragStart: () => stopAnimating(),
       // The drag's whole movement, from where it started, is kept in view,
       // rather than each step of it from where the last left off: a step
       // clamped on its own falls back into the gap between two generations
       // (when a row is further from the next than the canvas is tall), so a
       // slow drag could never cross it, while a quick one jumped it.
-      onDrag: ({ movement: [mx, my], pinching, tap, last, memo }) => {
-        if (pinching || tap) return undefined;
+      onDrag: ({
+        movement: [mx, my],
+        pinching,
+        tap,
+        first,
+        last,
+        intentional,
+        event,
+        target,
+        memo,
+      }) => {
+        if (startsPan?.(target) === false) return undefined;
+        // A press that moved a little and is let go does not pan, and is not
+        // a click either.
+        if (event.type === 'pointerup' && !tap) dragged.current = true;
+        if (!intentional) return undefined;
+        if (first) stopAnimating();
+        if (pinching) return undefined;
         const origin: { x: number; y: number } = memo ?? {
           x: x.get() - mx,
           y: y.get() - my,
@@ -439,15 +519,17 @@ export function usePanZoom({
         dragged.current = true;
         const viewport = viewportRef.current;
         if (viewport) viewport.style.cursor = last ? '' : 'grabbing';
-        const target = clampPan(origin.x + mx, origin.y + my, scale.get());
-        x.set(target.x);
-        y.set(target.y);
+        const next = clampPan(origin.x + mx, origin.y + my, scale.get());
+        x.set(next.x);
+        y.set(next.y);
+        onUserMove?.();
         return origin;
       },
       onPinchStart: () => stopAnimating(),
       onPinch: ({ offset: [nextScale], origin: [originX, originY], event }) => {
         event.preventDefault();
         zoomAt(nextScale, originX, originY);
+        onUserMove?.();
       },
       // The gesture's closing call, a moment after the wheel stops, repeats
       // its last event; it is not more wheel.
@@ -460,9 +542,10 @@ export function usePanZoom({
           event.clientX,
           event.clientY,
         );
+        onUserMove?.();
       },
-      // A new press forgets the last drag. Capture runs before any person's
-      // own handler sees the press.
+      // A new press forgets the last drag. Capture runs before any
+      // handler of the content's own sees the press.
       onPointerDownCapture: () => {
         dragged.current = false;
       },
@@ -477,12 +560,15 @@ export function usePanZoom({
       target: viewportRef,
       eventOptions: { passive: false },
       drag: {
-        filterTaps: true,
         threshold: DRAG_THRESHOLD,
+        // `onDrag` hears of every press, and swallows the click of one that
+        // moved. The library's own filter would swallow it on something that
+        // `startsPan` refused too.
+        triggerAllEvents: true,
         // Only the primary button pans; touch and pen always count. The
-        // arrow keys move between people (and focus pans to them), so they
-        // must not also drag the canvas: a keyboard drag would mark the next
-        // click, from Enter or Space on a person, as the end of a drag and
+        // arrow keys move between the things drawn (and focus pans to them),
+        // so they must not also drag the canvas: a keyboard drag would mark
+        // the next click, from Enter or Space, as the end of a drag and
         // swallow it.
         pointer: { buttons: 1, keys: false },
       },
@@ -490,7 +576,7 @@ export function usePanZoom({
         // Wheel pinches are handled with the wheel, so trackpads and mice
         // share one sensitivity.
         pinchOnWheel: false,
-        scaleBounds: { min: MIN_SCALE, max: MAX_SCALE },
+        scaleBounds: { min: minScale, max: maxScale },
         from: () => [scale.get(), 0],
       },
     },
@@ -553,6 +639,7 @@ export function usePanZoom({
           right: right - box.left - insets.right,
           bottom: box.height - insets.bottom,
         },
+        minScale: latest.current.minScale,
       });
       moveTo(next.x, next.y, next.scale, animated);
     },
@@ -609,6 +696,7 @@ export function usePanZoom({
         true,
       );
       if (focus) bringIntoView(focus.elements, focus.insets);
+      latest.current.onUserMove?.();
     },
     [viewportRef, zoomAt, scale, bringIntoView],
   );
@@ -626,8 +714,8 @@ export function usePanZoom({
         viewport.clientHeight - insets.top - insets.bottom;
       const nextScale = clamp(
         Math.min(availableWidth / width, availableHeight / height),
-        MIN_SCALE,
-        FIT_MAX_SCALE,
+        latest.current.minScale,
+        latest.current.fitMaxScale,
       );
       return moveTo(
         insets.left + availableWidth / 2 - centre.x * nextScale,
@@ -653,6 +741,25 @@ export function usePanZoom({
     [contentPositionOf, stopAnimating, x, y, scale],
   );
 
+  const panBy = useCallback<PanZoom['panBy']>(
+    (dx, dy) => {
+      moveTo(x.get() + dx, y.get() + dy, scale.get(), false);
+      latest.current.onUserMove?.();
+    },
+    [moveTo, x, y, scale],
+  );
+
+  const setView = useCallback<PanZoom['setView']>(
+    (view, { animated }) =>
+      moveTo(
+        view.x,
+        view.y,
+        clamp(view.scale, latest.current.minScale, latest.current.maxScale),
+        animated,
+      ),
+    [moveTo],
+  );
+
   const headed = useCallback(
     () => destination.current ?? { x: x.get(), y: y.get(), scale: scale.get() },
     [x, y, scale],
@@ -671,8 +778,12 @@ export function usePanZoom({
       holdInPlace,
       contentPositionOf,
       headed,
+      panBy,
+      setView,
     }),
     [
+      panBy,
+      setView,
       headed,
       fitToView,
       x,
@@ -687,16 +798,19 @@ export function usePanZoom({
   );
 }
 
-const limitOf = (value: number) =>
-  value <= MIN_SCALE + 0.001
-    ? 'min'
-    : value >= MAX_SCALE - 0.001
-      ? 'max'
-      : null;
-
 /** Whether the zoom is at either end of its range, for the zoom buttons. */
-export function useZoomLimits(scale: MotionValue<number>) {
-  const [limit, setLimit] = useState(() => limitOf(scale.get()));
-  useMotionValueEvent(scale, 'change', (value) => setLimit(limitOf(value)));
-  return { atMin: limit === 'min', atMax: limit === 'max' };
+export function useZoomLimits(
+  scale: MotionValue<number>,
+  { min = MIN_SCALE, max = MAX_SCALE }: ZoomLimits = {},
+) {
+  const subscribe = useCallback(
+    (onChange: () => void) => scale.on('change', onChange),
+    [scale],
+  );
+  const atMin = () => scale.get() <= min + 0.001;
+  const atMax = () => scale.get() >= max - 0.001;
+  return {
+    atMin: useSyncExternalStore(subscribe, atMin, atMin),
+    atMax: useSyncExternalStore(subscribe, atMax, atMax),
+  };
 }

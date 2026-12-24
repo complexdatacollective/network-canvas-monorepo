@@ -354,13 +354,13 @@ export type LeaveCheck = { hasUnsaved: () => boolean; ask: () => Promise<boolean
 export function LeaveGuardProvider(p: { children: ReactNode }): ReactNode;   // in D/layout.tsx
 export function useLeaveCheck(check: LeaveCheck): void;                      // asked at the moment of leaving
 export function useGuardedRouter(): { push(to: Route): Promise<boolean>; replace(to: Route): Promise<boolean> };
-export function useLeavePermission(): () => Promise<boolean>;                // for sign out and language change
+export function useLeavePermission(): () => Promise<boolean>;                // for sign out
 ```
 
 `F/components/navigation/GuardedLink.tsx`: `next/link` with `onNavigate`. `F/components/Link.tsx`, the top bar and the protocol menu use it.
 
 1. **Links**: `onNavigate` prevents the navigation if a check has unsaved work, asks, then calls `router.push`.
-2. **Code**: `useGuardedRouter` in everything under `D/`. `router.refresh()` is not a departure and stays as it is.
+2. **Code**: `useGuardedRouter` in everything under `D/`. `router.refresh()` is not a departure and stays as it is. The same applies to a change of language, which only refreshes the page and keeps what was typed.
 3. **Back and Forward** (the algorithm is not obvious):
    - When the first check reports unsaved work, push one copy of the current history entry (`history.pushState(history.state, '', location.href)`). The number of copies is never more than one.
    - `popstate` on the copy means that the user pressed Back. The address has not changed, so Next shows the same page. Ask. "Keep editing" pushes the copy again. "Discard" calls `history.back()` once more with the guard off.
@@ -585,7 +585,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
 - Specs and their main assertions:
   1. `first-run`: setup to a created protocol, then the dashboard.
   2. `edit-and-publish`: add, move, duplicate and delete stages by pointer and by keyboard; publish; the participant link opens version 2; an interview that was in progress resumes on version 1.
-  3. `leave`: link, Back, reload and sign out with an unsaved stage.
+  3. `leave`: link, Back, reload and sign out with an unsaved stage. Run this spec in Chromium, Firefox and WebKit. Task 1.11 did not prove Back in Firefox; the plan lists the cases under "Checks that are still open".
   4. `undo`: undo after a reload; not after hand-over.
   5. `two-people`: follow, request, hand over, expiry, second tab.
   6. `upgrade`: schema 8 to a draft, and one refusal of each form.

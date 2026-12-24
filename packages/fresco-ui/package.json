@@ -24,6 +24,7 @@
     "./Button": "./src/Button.tsx",
     "./CloseButton": "./src/CloseButton.tsx",
     "./ContainerButtonSize": "./src/ContainerButtonSize.tsx",
+    "./ContextMenu": "./src/ContextMenu.tsx",
     "./DataTable/ColumnHeader": "./src/DataTable/ColumnHeader.tsx",
     "./DataTable/DataTable": "./src/DataTable/DataTable.tsx",
     "./DataTable/DataTableFacetedFilter": "./src/DataTable/DataTableFacetedFilter.tsx",
@@ -98,6 +99,10 @@
     "./appUpdate/registerPwaBuildLease": "./src/appUpdate/registerPwaBuildLease.ts",
     "./appUpdate/serviceWorkerUpdate": "./src/appUpdate/applyFreshLoadServiceWorkerUpdate.ts",
     "./appUpdate/useAppUpdate": "./src/appUpdate/useAppUpdate.ts",
+    "./canvas/CanvasViewport": "./src/canvas/CanvasViewport.tsx",
+    "./canvas/spatialNavigation": "./src/canvas/spatialNavigation.ts",
+    "./canvas/useCanvasZoomButtons": "./src/canvas/useCanvasZoomButtons.tsx",
+    "./canvas/usePanZoom": "./src/canvas/usePanZoom.ts",
     "./collection/components/Collection": "./src/collection/components/Collection.tsx",
     "./collection/components/CollectionFilterInput": "./src/collection/components/CollectionFilterInput.tsx",
     "./collection/components/CollectionSortButton": "./src/collection/components/CollectionSortButton.tsx",
@@ -215,6 +220,7 @@
     "./navigation/TeamAndStudySwitcher": "./src/navigation/TeamAndStudySwitcher.tsx",
     "./navigation/ThemeSwitcher": "./src/navigation/ThemeSwitcher.tsx",
     "./node/nodeShapeSvg": "./src/node/nodeShapeSvg.ts",
+    "./stages/StageBadge": "./src/stages/StageBadge.tsx",
     "./stages/StageBar": "./src/stages/StageBar.tsx",
     "./stages/stageTypes": "./src/stages/stageTypes.ts",
     "./storybook-support/awaitPassiveEffects": "./src/storybook-support/awaitPassiveEffects.ts",
@@ -273,6 +279,10 @@
       "./ContainerButtonSize": {
         "types": "./dist/ContainerButtonSize.d.ts",
         "default": "./dist/ContainerButtonSize.js"
+      },
+      "./ContextMenu": {
+        "types": "./dist/ContextMenu.d.ts",
+        "default": "./dist/ContextMenu.js"
       },
       "./DataTable/ColumnHeader": {
         "types": "./dist/DataTable/ColumnHeader.d.ts",
@@ -569,6 +579,22 @@
       "./appUpdate/useAppUpdate": {
         "types": "./dist/appUpdate/useAppUpdate.d.ts",
         "default": "./dist/appUpdate/useAppUpdate.js"
+      },
+      "./canvas/CanvasViewport": {
+        "types": "./dist/canvas/CanvasViewport.d.ts",
+        "default": "./dist/canvas/CanvasViewport.js"
+      },
+      "./canvas/spatialNavigation": {
+        "types": "./dist/canvas/spatialNavigation.d.ts",
+        "default": "./dist/canvas/spatialNavigation.js"
+      },
+      "./canvas/useCanvasZoomButtons": {
+        "types": "./dist/canvas/useCanvasZoomButtons.d.ts",
+        "default": "./dist/canvas/useCanvasZoomButtons.js"
+      },
+      "./canvas/usePanZoom": {
+        "types": "./dist/canvas/usePanZoom.d.ts",
+        "default": "./dist/canvas/usePanZoom.js"
       },
       "./collection/components/Collection": {
         "types": "./dist/collection/components/Collection.d.ts",
@@ -1038,6 +1064,10 @@
         "types": "./dist/node/nodeShapeSvg.d.ts",
         "default": "./dist/node/nodeShapeSvg.js"
       },
+      "./stages/StageBadge": {
+        "types": "./dist/stages/StageBadge.d.ts",
+        "default": "./dist/stages/StageBadge.js"
+      },
       "./stages/StageBar": {
         "types": "./dist/stages/StageBar.d.ts",
         "default": "./dist/stages/StageBar.js"
@@ -1162,6 +1192,7 @@
     "@tiptap/pm": "^3.32.0",
     "@tiptap/react": "^3.32.0",
     "@tiptap/starter-kit": "^3.32.0",
+    "@use-gesture/react": "catalog:",
     "clsx": "catalog:",
     "comlink": "^4.4.2",
     "cva": "1.0.0-beta.12",

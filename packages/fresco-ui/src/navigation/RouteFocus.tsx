@@ -7,7 +7,9 @@ import { holdsFocus } from '../utils/finalFocus';
 /**
  * Marks the element a route change should land on — the route's own `<h1>`.
  *
- * Exactly one element carries it per route. Put it on the heading rather than
+ * Exactly one element carries it per route. A router may keep the page that was
+ * left in the document, hidden, so more than one can be there at a time: the
+ * first that is shown is the current route's. Put it on the heading rather than
  * on the first control: landing in a text field starts an edit the researcher
  * did not ask for, and landing on the heading leaves the whole page ahead of
  * the next Tab.
@@ -19,6 +21,16 @@ export const routeFocusTargetProps = {
   'tabIndex': -1,
   'data-route-focus-target': '',
 } as const;
+
+const isShown = (element: Element) =>
+  // A browser that cannot tell, such as jsdom, is taken to show it.
+  typeof element.checkVisibility !== 'function' ||
+  element.checkVisibility({ visibilityProperty: true });
+
+const findRouteFocusTarget = (ownerDocument: Document) =>
+  [
+    ...ownerDocument.querySelectorAll<HTMLElement>(ROUTE_FOCUS_TARGET_SELECTOR),
+  ].find(isShown) ?? null;
 
 /**
  * Whether the route change left the document with nothing focused. Activating a
@@ -39,9 +51,13 @@ export const routeFocusTargetProps = {
  * a published component, so a consumer can render one at any time.
  * `__tests__/RouteFocus.test.tsx` pins that case and fails if this is rewritten
  * in terms of the destination helper.
+ *
+ * A control that was hidden together with the page that was left counts as
+ * lost too. The browser takes focus off it only when it next draws, so it is
+ * still the active element when the route change is handled.
  */
-const focusWasLost = (ownerDocument: Document) =>
-  !holdsFocus(ownerDocument.activeElement);
+const focusWasLost = ({ activeElement }: Document) =>
+  !holdsFocus(activeElement) || !isShown(activeElement);
 
 /**
  * Whether the current route has a landing point at all.
@@ -57,7 +73,7 @@ const focusWasLost = (ownerDocument: Document) =>
  * lands in a popped-out window that has none.
  */
 export const hasRouteFocusTarget = (ownerDocument: Document = document) =>
-  ownerDocument.querySelector(ROUTE_FOCUS_TARGET_SELECTOR) !== null;
+  findRouteFocusTarget(ownerDocument) !== null;
 
 /**
  * Lands focus on the current route's landing point, and returns it so the
@@ -81,9 +97,7 @@ export const hasRouteFocusTarget = (ownerDocument: Document = document) =>
  * the "is anything focused?" question would be answered about the wrong page.
  */
 export const focusRouteTarget = (ownerDocument: Document = document) => {
-  const target = ownerDocument.querySelector<HTMLElement>(
-    ROUTE_FOCUS_TARGET_SELECTOR,
-  );
+  const target = findRouteFocusTarget(ownerDocument);
   if (!target) return null;
 
   if (!focusWasLost(ownerDocument)) return target;
@@ -211,6 +225,9 @@ const RouteFocus = ({ location, ownerDocument }: RouteFocusProps) => {
     // parked wherever the navigation left it and the page change would never
     // be announced.
     //
+    // Or it is in the document but hidden, and is shown by a change to an
+    // attribute of the page around it.
+    //
     // Arriving late cannot take focus from anyone: `focusRouteTarget` moves it
     // only when the navigation left nothing focused, so a researcher who has
     // started using the fallback keeps what they are on. It still announces,
@@ -225,7 +242,11 @@ const RouteFocus = ({ location, ownerDocument }: RouteFocusProps) => {
     const observer = new view.MutationObserver(() => {
       if (land()) observer.disconnect();
     });
-    observer.observe(scope, { childList: true, subtree: true });
+    observer.observe(scope, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['class', 'hidden', 'style'],
+    });
     return () => observer.disconnect();
   }, [location, ownerDocument, navigationCount]);
 

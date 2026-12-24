@@ -390,6 +390,118 @@ describe('dragging a drag source by pointer', () => {
     });
   });
 
+  describe('Escape during a pointer drag', () => {
+    const escape = (type = 'keydown') => {
+      const event = new KeyboardEvent(type, {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        document.body.dispatchEvent(event);
+      });
+      return event;
+    };
+
+    function Host({
+      onDragEnd,
+      onClick,
+    }: {
+      onDragEnd: (result: unknown) => void;
+      onClick?: () => void;
+    }) {
+      const { dragProps } = useDragSource({
+        payload: () => ada,
+        announcedName: 'Ada',
+        onDragEnd,
+      });
+      return <div data-testid="source" {...dragProps} onClick={onClick} />;
+    }
+
+    it('cancels the drag, once', () => {
+      const onDragEnd = vi.fn();
+      renderWith(<Host onDragEnd={onDragEnd} />);
+      pointer('pointerdown', source());
+      pointer('pointermove', document, { x: 40 });
+      expect(dragState()).toBe('dragging');
+
+      escape();
+
+      expect(dragState()).toBe('idle');
+      expect(source().style.visibility).toBe('');
+      expect(onDragEnd.mock.calls).toEqual([
+        [{ cancelled: true, droppedOnTarget: false }],
+      ]);
+
+      // The pointer is still down: moving and releasing it do nothing more.
+      pointer('pointermove', document, { x: 80 });
+      expect(dragState()).toBe('idle');
+      pointer('pointerup', document, { x: 80 });
+      expect(onDragEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it('is used up by the drag, so that nothing around it closes', () => {
+      const closes = vi.fn();
+      const listener = (event: KeyboardEvent) => closes(event.key);
+      document.addEventListener('keydown', listener);
+      renderWith(<Host onDragEnd={vi.fn()} />);
+
+      pointer('pointerdown', source());
+      pointer('pointermove', document, { x: 40 });
+      expect(escape().defaultPrevented).toBe(true);
+      expect(closes).not.toHaveBeenCalled();
+
+      // With no drag under way, Escape belongs to whatever wants it, whether
+      // or not the pointer is still down.
+      expect(escape().defaultPrevented).toBe(false);
+      pointer('pointerup', document, { x: 40 });
+      expect(escape().defaultPrevented).toBe(false);
+      expect(closes).toHaveBeenCalledTimes(2);
+      document.removeEventListener('keydown', listener);
+    });
+
+    it('leaves a press that is not a drag to end by itself', () => {
+      const onClick = vi.fn();
+      renderWith(<Host onDragEnd={vi.fn()} onClick={onClick} />);
+      pointer('pointerdown', source());
+      expect(escape().defaultPrevented).toBe(false);
+      pointer('pointerup', source());
+      act(() => source().click());
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('swallows the click of the cancelled press, and not the next one', async () => {
+      const onClick = vi.fn();
+      renderWith(<Host onDragEnd={vi.fn()} onClick={onClick} />);
+      pointer('pointerdown', source());
+      pointer('pointermove', document, { x: 40 });
+      escape();
+      // The button is let go of some time after the key.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      pointer('pointerup', source(), { x: 40 });
+      act(() => source().click());
+      expect(onClick).not.toHaveBeenCalled();
+
+      pointer('pointerdown', source());
+      pointer('pointerup', source());
+      act(() => source().click());
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not swallow a click made after the cancelled press ended without one', async () => {
+      const onClick = vi.fn();
+      renderWith(<Host onDragEnd={vi.fn()} onClick={onClick} />);
+      pointer('pointerdown', source());
+      pointer('pointermove', document, { x: 40 });
+      escape();
+      pointer('pointerup', document, { x: 40 });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      act(() => source().click());
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('keeps its ref when the host rebuilds the payload every render', () => {
     const seen = new Set<unknown>();
     function Host({ tick }: { tick: number }) {
