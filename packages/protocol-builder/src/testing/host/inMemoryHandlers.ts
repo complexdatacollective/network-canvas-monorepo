@@ -2,9 +2,10 @@ import { Cause, Effect, Queue, Redacted, Stream } from 'effect';
 
 import { ProtocolBuilderGroup } from '@codaco/protocol-builder-core/contract';
 import { ProtocolEditingGroup } from '@codaco/protocol-builder-core/contract/editingGroup';
-import type {
-  ApplyResult,
-  HistoryResult,
+import {
+  type ApplyResult,
+  type HistoryResult,
+  protocolOperationOf,
 } from '@codaco/protocol-builder-core/contract/editingSchemas';
 import {
   InvalidShape,
@@ -509,7 +510,10 @@ export function buildEditingHandlers(
         promoted = manifest.data.promoted;
         outcome = store.commitResources(manifest.data.entries, principal);
       } else {
-        outcome = store.applyOperation(operation, principal);
+        outcome = store.applyOperation(
+          protocolOperationOf(operation),
+          principal,
+        );
       }
       if (outcome.status === 'refused') {
         return yield* new OperationRefused({ refusal: outcome.refusal });

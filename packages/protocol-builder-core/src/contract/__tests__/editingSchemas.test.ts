@@ -3,6 +3,8 @@ import { inspect } from 'node:util';
 import { Exit, Redacted, Schema } from 'effect';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
+import { ConditionsSchema, type Functions } from '@codaco/protocol-validation';
+
 import { developmentProtocol } from '../../__tests__/developmentProtocol.ts';
 import { testId } from '../../__tests__/testId.ts';
 import type {
@@ -13,6 +15,7 @@ import { ProtocolEditingGroup } from '../editingGroup.ts';
 import {
   ApplyInputSchema,
   type OperationRefusalSchema,
+  protocolOperationOf,
   ProtocolOperationSchema,
 } from '../editingSchemas.ts';
 import { NotEditing, OperationRefused } from '../errors.ts';
@@ -42,10 +45,27 @@ const accepts = (schema: Contract, value: unknown) =>
 
 const protocol = developmentProtocol();
 
+type WireOperation = typeof ProtocolOperationSchema.Type;
+
 type OperationOf<Type extends ProtocolOperation['type']> = Extract<
-  ProtocolOperation,
+  WireOperation,
   { type: Type }
 >;
+
+const conditions = ConditionsSchema.parse({
+  [testId('condition')]: {
+    rules: [
+      {
+        id: testId('rule'),
+        type: 'ego',
+        options: { attribute: testId('attribute'), operator: 'EXISTS' },
+      },
+    ],
+  },
+});
+const functions: Functions = {
+  [testId('function')]: { function: 'nodeNumber', about: 'node' },
+};
 
 const operations: {
   [Type in ProtocolOperation['type']]: readonly OperationOf<Type>[];
@@ -66,11 +86,11 @@ const operations: {
         { path: ['stages', 1, 'label'] },
       ],
       definitions: [
-        { owner: ['stages', 0], key: 'conditions', value: { a: { b: [1] } } },
+        { owner: ['stages', 0], key: 'conditions', value: conditions },
         {
           owner: ['codebook', 'node', 'person'],
           key: 'functions',
-          value: {},
+          value: functions,
         },
         { owner: ['codebook', 'ego'], key: 'functions', value: {} },
       ],
@@ -109,7 +129,9 @@ const operations: {
   replaceResource: [
     { type: 'replaceResource', resourceId: 'a', replacementId: 'b' },
   ],
-  replaceProtocol: [{ type: 'replaceProtocol', base: '1', protocol }],
+  replaceProtocol: [
+    { type: 'replaceProtocol', base: '1', protocol: Redacted.make(protocol) },
+  ],
 };
 
 const refusals: readonly OperationRefusal[] = [
@@ -153,10 +175,17 @@ describe('the editing group', () => {
   });
 
   it('describes the same operations and refusals as the implementation', () => {
-    type WireOperation = typeof ProtocolOperationSchema.Type;
     type WireRefusal = typeof OperationRefusalSchema.Type;
-    expectTypeOf<WireOperation>().toExtend<ProtocolOperation>();
-    expectTypeOf<ProtocolOperation>().toExtend<WireOperation>();
+    type NotCarriedAsItIs = { type: 'replaceProtocol' | 'setLocalizedStrings' };
+    expectTypeOf<WireOperation['type']>().toEqualTypeOf<
+      ProtocolOperation['type']
+    >();
+    expectTypeOf(
+      protocolOperationOf,
+    ).returns.toEqualTypeOf<ProtocolOperation>();
+    expectTypeOf<
+      Exclude<ProtocolOperation, NotCarriedAsItIs>
+    >().toExtend<WireOperation>();
     expectTypeOf<WireRefusal>().toExtend<OperationRefusal>();
     expectTypeOf<OperationRefusal>().toExtend<WireRefusal>();
   });
@@ -165,9 +194,26 @@ describe('the editing group', () => {
     'carries $type unchanged',
     (operation) => {
       const input = { protocolId: 'p', requestId: 'r', operation };
-      expect(overJson(ApplyInputSchema, input)).toEqual(input);
+      const { operation: carried, ...rest } = overJson(ApplyInputSchema, input);
+      expect(rest).toEqual({ protocolId: 'p', requestId: 'r' });
+      if (carried.type === 'commitResources') throw new Error('Not carried');
+      expect(protocolOperationOf(carried)).toEqual(
+        protocolOperationOf(operation),
+      );
     },
   );
+
+  it('gives the host the protocol of a replaceProtocol, which it never prints', () => {
+    const named = { ...protocol, name: 'A private study' };
+    const sent = { type: 'replaceProtocol', base: '1', protocol: named };
+    const operation = Schema.decodeUnknownSync(
+      Schema.toCodecJson(ProtocolOperationSchema),
+    )(sent);
+    expect(`${JSON.stringify(operation)} ${inspect(operation)}`).not.toContain(
+      named.name,
+    );
+    expect(protocolOperationOf(operation)).toEqual(sent);
+  });
 
   it('carries the commit of staged resources', () => {
     const input = {
@@ -224,6 +270,46 @@ describe('the editing group', () => {
       },
     ],
     [
+      'a malformed condition',
+      {
+        type: 'setLocalizedStrings',
+        updates: [],
+        definitions: [
+          {
+            owner: ['stages', 0],
+            key: 'conditions',
+            value: { [testId('condition')]: { rules: 'all' } },
+          },
+        ],
+      },
+    ],
+    [
+      'a malformed function',
+      {
+        type: 'setLocalizedStrings',
+        updates: [],
+        definitions: [
+          {
+            owner: ['stages', 0],
+            key: 'functions',
+            value: {
+              [testId('function')]: { function: 'nodeNumber', about: 'edge' },
+            },
+          },
+        ],
+      },
+    ],
+    [
+      'a condition where a function belongs',
+      {
+        type: 'setLocalizedStrings',
+        updates: [],
+        definitions: [
+          { owner: ['stages', 0], key: 'functions', value: conditions },
+        ],
+      },
+    ],
+    [
       'a study without its synopsis',
       { type: 'setReviewStudyContext', studyContext: { population: 'x' } },
     ],
@@ -244,7 +330,9 @@ describe('the editing group', () => {
       },
     ],
   ])('refuses %s', (_name, operation) => {
-    expect(accepts(ProtocolOperationSchema, operation)).toBe(false);
+    expect(
+      accepts(Schema.toCodecJson(ProtocolOperationSchema), operation),
+    ).toBe(false);
   });
 });
 

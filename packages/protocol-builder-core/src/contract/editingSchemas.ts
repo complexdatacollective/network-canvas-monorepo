@@ -1,7 +1,11 @@
-import { Schema } from 'effect';
+import { Redacted, Schema } from 'effect';
 
 import {
+  type Conditions,
+  ConditionsSchema,
   type CurrentProtocol,
+  type Functions,
+  FunctionsSchema,
   isProtocolObjectId,
 } from '@codaco/protocol-validation';
 import {
@@ -10,6 +14,7 @@ import {
   StudyContextSchema as StudyContextZodSchema,
 } from '@codaco/shared-consts';
 
+import type { ProtocolOperation } from '../operations/types.ts';
 import {
   DocumentPathSchema,
   ProtocolIdSchema,
@@ -66,13 +71,40 @@ const TextOwnerPathSchema = Schema.Union([
   Schema.Tuple([Schema.Literal('codebook'), Schema.Literal('ego')]),
 ]);
 
+const TextDefinitionsSchema = Schema.Union([
+  Schema.Struct({
+    owner: TextOwnerPathSchema,
+    key: Schema.Literal('conditions'),
+    value: Schema.Unknown.pipe(
+      Schema.refine(
+        (value): value is Conditions =>
+          ConditionsSchema.safeParse(value).success,
+        { message: 'not conditions' },
+      ),
+    ),
+  }),
+  Schema.Struct({
+    owner: TextOwnerPathSchema,
+    key: Schema.Literal('functions'),
+    value: Schema.Unknown.pipe(
+      Schema.refine(
+        (value): value is Functions => FunctionsSchema.safeParse(value).success,
+        { message: 'not uses of functions' },
+      ),
+    ),
+  }),
+]);
+
 const NewStageIdSchema = Schema.String.check(
   Schema.makeFilter((value) => isProtocolObjectId(value), {
     message: 'not a protocol object id',
   }),
 );
 
-/** Every `ProtocolOperation`, as it crosses the wire. */
+/**
+ * Every `ProtocolOperation`, as it crosses the wire. `protocolOperationOf`
+ * gives the operation to apply.
+ */
 export const ProtocolOperationSchema = Schema.Union([
   Schema.Struct({
     type: Schema.Literal('addLocales'),
@@ -103,15 +135,7 @@ export const ProtocolOperationSchema = Schema.Union([
         value: Schema.optional(Schema.Record(Schema.String, Schema.String)),
       }),
     ),
-    definitions: Schema.optional(
-      Schema.Array(
-        Schema.Struct({
-          owner: TextOwnerPathSchema,
-          key: Schema.Literals(['conditions', 'functions']),
-          value: Schema.Record(Schema.String, Schema.Unknown),
-        }),
-      ),
-    ),
+    definitions: Schema.optional(Schema.Array(TextDefinitionsSchema)),
   }),
   Schema.Struct({
     type: Schema.Literal('setDetails'),
@@ -147,9 +171,17 @@ export const ProtocolOperationSchema = Schema.Union([
   Schema.Struct({
     type: Schema.Literal('replaceProtocol'),
     base: Schema.String,
-    protocol: ProtocolDocumentSchema,
+    protocol: Schema.RedactedFromValue(ProtocolDocumentSchema),
   }),
 ]);
+
+/** The operation that a host applies for one that crossed the wire. */
+export const protocolOperationOf = (
+  operation: typeof ProtocolOperationSchema.Type,
+): ProtocolOperation =>
+  operation.type === 'replaceProtocol'
+    ? { ...operation, protocol: Redacted.value(operation.protocol) }
+    : operation;
 
 export const OperationRefusalSchema = Schema.Union([
   Schema.Struct({

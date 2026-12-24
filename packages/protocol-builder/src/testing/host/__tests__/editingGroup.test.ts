@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { withoutSuppliedWording } from '@codaco/interview/supplied-wording';
 import { ProtocolEditingGroup } from '@codaco/protocol-builder-core/contract/editingGroup';
-import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
+import type { ApplyInputSchema } from '@codaco/protocol-builder-core/contract/editingSchemas';
 import {
   ASSETS_SECTION,
   protocolSections,
@@ -40,7 +40,7 @@ const INFORMATION_SECTION = sectionId({ kind: 'stage', stageId: INFORMATION });
 const PROTOCOL = 'protocol-1';
 const EDIT = 'edit-1';
 
-const RENAME: ProtocolOperation = { type: 'setDetails', name: 'Renamed' };
+const RENAME: ApplyOperation = { type: 'setDetails', name: 'Renamed' };
 
 // As a host stores it, so that an operation changes only what it is about.
 const stored = withoutSuppliedWording(
@@ -96,9 +96,7 @@ function editorOf(host: InMemoryHost, principal: HostPrincipal = ADA) {
 }
 
 type EditingRpcs = RpcGroup.Rpcs<typeof ProtocolEditingGroup>;
-type ApplyOperation =
-  | ProtocolOperation
-  | { type: 'commitResources'; editId: string; resourceIds: [string] };
+type ApplyOperation = (typeof ApplyInputSchema.Type)['operation'];
 
 const everySection = (host: InMemoryHost) =>
   Object.fromEntries(
@@ -155,7 +153,7 @@ describe('Apply', () => {
   it('writes once for a repeated request and gives the first answer', async () => {
     const host = open();
     const editor = editorOf(host);
-    const operation: ProtocolOperation = {
+    const operation: ApplyOperation = {
       type: 'moveStage',
       stageId: INFORMATION,
       beforeStageId: fixtureStageId('name-generator-quick-add-1'),
@@ -222,14 +220,18 @@ describe('Apply', () => {
     const base = host.store.revision();
     await editor.apply(RENAME);
     await expect(
-      editor.apply({ type: 'replaceProtocol', base, protocol }),
+      editor.apply({
+        type: 'replaceProtocol',
+        base,
+        protocol: Redacted.make(protocol),
+      }),
     ).rejects.toMatchObject({ refusal: { kind: 'stale' } });
     expect(nameOf(host)).toBe('Renamed');
 
     await editor.apply({
       type: 'replaceProtocol',
       base: host.store.revision(),
-      protocol,
+      protocol: Redacted.make(protocol),
     });
     expect(nameOf(host)).toBe('Fixed');
   });
@@ -245,7 +247,7 @@ describe('Apply', () => {
     await editor.apply({
       type: 'replaceProtocol',
       base: String(unchanged.revision.sequence),
-      protocol: { ...stored, name: 'Fixed' },
+      protocol: Redacted.make({ ...stored, name: 'Fixed' }),
     });
     expect(nameOf(host)).toBe('Fixed');
   });
