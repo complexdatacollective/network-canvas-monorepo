@@ -357,6 +357,10 @@ export function DynamicMessageEditor({
       open: true,
       opening: (last?.opening ?? 0) + 1,
     }));
+  // The editor of a pill in a Show field takes the keyboard out of the settings
+  // of the logic, which stay open under it.
+  const opensFromLogic =
+    openValue?.open === true && openValue.placedIn !== 'text';
   // What a close takes out of the text is part of what put it there, for the
   // stage's Undo, not a deletion.
   const join = useJoinStageStep();
@@ -690,7 +694,7 @@ export function DynamicMessageEditor({
             handle={openLogic}
             open
             onOpenChange={(next, closing) => {
-              if (!next) closeLogic(openLogic, closing);
+              if (!next && !opensFromLogic) closeLogic(openLogic, closing);
             }}
             justPutIn={putInLogic?.handle === openLogic}
           />

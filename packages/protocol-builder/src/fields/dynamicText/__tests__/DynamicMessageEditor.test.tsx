@@ -1314,8 +1314,13 @@ describe('a pill that opens settings of its own', () => {
         `Hi {${TODAY}} {${CONDITION}, select, true {On } other {Off {${TODAY}}}}`,
       ),
     );
-    await waitFor(() => expect(pillIn(show, TODAY)).toBeNull());
-    expect(screen.getByRole('dialog', { name: 'Logic' })).toBeInTheDocument();
+    // Found again: the field may have been drawn anew since it was opened.
+    const open = screen.getByRole('dialog', { name: 'Logic' });
+    await waitFor(() =>
+      expect(
+        pillIn(within(open).getByRole('textbox', { name: 'Show: If' }), TODAY),
+      ).toBeNull(),
+    );
   });
 
   it.each([
