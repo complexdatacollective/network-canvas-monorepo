@@ -17,7 +17,6 @@ const presignResponseSchema = z.discriminatedUnion('provider', [
       z.object({
         uploadUrl: z.string(),
         fileKey: z.string(),
-        publicUrl: z.string(),
       }) satisfies z.ZodMiniType<PresignedUploadUrl>,
     ),
   }),
@@ -119,7 +118,6 @@ async function uploadViaS3(
 
     return {
       key: presigned.fileKey,
-      url: presigned.publicUrl,
       name: file.name,
       size: file.size,
     };

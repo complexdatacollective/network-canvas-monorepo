@@ -20,6 +20,7 @@ import {
 } from '@codaco/shared-consts';
 import { parseStoredInterviewSession } from '~/lib/db/storedInterviewSession';
 import { parseStoredProtocol } from '~/lib/db/storedProtocol';
+import { hasFile } from '~/lib/storage/storedFile';
 import type { GetInterviewByIdQuery } from '~/queries/interviews';
 
 type MappedInterview =
@@ -242,7 +243,9 @@ export function mapInterviewPayload(
   // Built with fromEntries so that an asset ID such as `__proto__` stays an
   // entry of its own rather than reaching the prototype setter.
   const assetUrls: Record<string, string> = Object.fromEntries(
-    protocol.assets.filter((a) => a.url).map((a) => [a.assetId, a.url]),
+    protocol.assets
+      .filter((a) => hasFile(a) && a.url)
+      .map((a) => [a.assetId, a.url]),
   );
 
   const payload: InterviewPayload = {

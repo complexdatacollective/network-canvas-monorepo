@@ -6,6 +6,7 @@ import { prisma } from '~/lib/db';
 import { type Asset } from '~/lib/db/generated/client';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { hasFile } from '~/lib/storage/storedFile';
 
 /**
  * Fills in the content hash of each file that has none yet. An API key has no
@@ -14,7 +15,7 @@ import { AssetStorage } from '~/lib/storage/services/AssetStorage';
  */
 export async function ensureAssetHashes(assets: Asset[]): Promise<Asset[]> {
   const unhashed = assets.filter(
-    ({ type, sha256 }) => type !== 'apikey' && sha256 === null,
+    (asset) => hasFile(asset) && asset.sha256 === null,
   );
   if (unhashed.length === 0) return assets;
 

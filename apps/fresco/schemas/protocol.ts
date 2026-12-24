@@ -9,7 +9,6 @@ const assetInsertSchema = z.object({
   assetId: z.string().min(1),
   name: z.string(),
   type: z.string(),
-  url: z.string(),
   size: z.number().int().nonnegative(),
   value: z.string().optional(),
 });
@@ -25,10 +24,7 @@ export const protocolInsertSchema = z.object({
   protocolName: z.string().min(1),
   newAssets: z.array(assetInsertSchema),
   existingAssetIds: z.array(z.string().min(1)),
-  originalFile: z.object({
-    key: z.string().min(1),
-    url: z.string(),
-  }),
+  originalFile: z.object({ key: z.string().min(1) }),
 });
 
 /**

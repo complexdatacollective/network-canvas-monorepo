@@ -12,6 +12,7 @@ import { prisma } from '~/lib/db';
 import { resetDatabase } from '~/lib/db/resetDatabase';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { HAS_FILE } from '~/lib/storage/storedFile';
 
 export const resetAppSettings = async (): Promise<void> => {
   if (env.NODE_ENV !== 'development') {
@@ -21,6 +22,7 @@ export const resetAppSettings = async (): Promise<void> => {
   try {
     const [allAssets, allProtocols, unreferencedFiles] = await Promise.all([
       prisma.asset.findMany({
+        where: HAS_FILE,
         select: { key: true },
       }),
       // Protocol imports also upload the original .netcanvas file, whose key is

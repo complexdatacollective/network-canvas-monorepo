@@ -57,7 +57,6 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
           return {
             uploadUrl,
             fileKey,
-            publicUrl: `/api/assets/${fileKey}`,
           };
         }),
       );

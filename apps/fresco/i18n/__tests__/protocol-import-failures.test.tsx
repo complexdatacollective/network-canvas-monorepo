@@ -81,7 +81,6 @@ beforeEach(() => {
     {
       name: 'fixture.netcanvas',
       key: 'fixture-key',
-      url: 'https://example.test/fixture.netcanvas',
     },
   ]);
 });

@@ -20,7 +20,6 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
             files.map(({ name }) => ({
               uploadUrl: `https://storage.test/${name}`,
               fileKey: `key-${name}`,
-              publicUrl: `/api/assets/key-${name}`,
             })),
           ),
         readAsset: () => Effect.die('not used'),

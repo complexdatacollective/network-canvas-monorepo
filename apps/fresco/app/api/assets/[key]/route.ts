@@ -4,6 +4,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { getAdmittedSession } from '~/lib/auth/guards';
 import { prisma } from '~/lib/db';
 import { getS3Bucket, getS3PublicClient } from '~/lib/storage/layers/S3Client';
+import { HAS_FILE } from '~/lib/storage/storedFile';
 
 // Must exceed the longest plausible interview session so cached redirect
 // targets keep working for ranged media requests.
@@ -68,7 +69,7 @@ function getExtension(key: string): string {
 
 async function isPermitted(key: string): Promise<boolean> {
   const asset = await prisma.asset.findUnique({
-    where: { key },
+    where: { key, ...HAS_FILE },
     select: { key: true },
   });
   if (asset) return true;

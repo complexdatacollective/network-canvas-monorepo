@@ -445,7 +445,6 @@ export const useProtocolImport = () => {
           assetId: asset.assetId,
           name: asset.name,
           type: asset.type,
-          url: uploadedAsset.url,
           size: uploadedAsset.size,
         };
       });
@@ -457,10 +456,7 @@ export const useProtocolImport = () => {
         protocolName: fileName,
         newAssets: [...newAssetsWithCombinedMetadata, ...newApikeyAssets],
         existingAssetIds: existingAssetIds,
-        originalFile: {
-          key: uploadedOriginalFile.key,
-          url: uploadedOriginalFile.url,
-        },
+        originalFile: { key: uploadedOriginalFile.key },
       });
 
       if (result.error) {

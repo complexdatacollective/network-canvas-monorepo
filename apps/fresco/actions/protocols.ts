@@ -14,6 +14,8 @@ import { lockLineages, lockProtocolHash } from '~/lib/protocol/lineageLock';
 import { parseProtocolInsert } from '~/lib/protocol/parseProtocolInsert';
 import { StoredManifestSchema } from '~/lib/protocol/storedManifest';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
+import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
+import { hasFile } from '~/lib/storage/storedFile';
 import {
   claimUploads,
   releaseFiles,
@@ -148,10 +150,7 @@ export async function deleteProtocols(lineageIds: string[]) {
           });
 
           await releaseFiles(tx, [
-            // An API key is an asset without a file.
-            ...assets
-              .filter(({ type }) => type !== 'apikey')
-              .map(({ key }) => key),
+            ...assets.filter(hasFile).map(({ key }) => key),
             ...selected.flatMap(({ originalFileKey }) => originalFileKey ?? []),
           ]);
           return { protocolsToBeDeleted: selected, deletedProtocols: deleted };
@@ -247,6 +246,8 @@ export async function insertProtocol(input: ProtocolInsert) {
       : hashProtocol(protocol);
     const name = protocol.name ?? protocolName.replace(/\.netcanvas$/i, '');
 
+    const fileUrl = await createFileUrlBuilder();
+
     const data: Prisma.ProtocolCreateInput = {
       hash: protocolHash,
       lastModified: protocol.lastModified ?? new Date(),
@@ -268,20 +269,20 @@ export async function insertProtocol(input: ProtocolInsert) {
           }),
       description: protocol.description,
       originalFileKey: originalFile.key,
-      originalFileUrl: originalFile.url,
+      originalFileUrl: fileUrl(originalFile.key),
       assets: {
-        create: newAssets,
+        create: newAssets.map((asset) => ({
+          ...asset,
+          url: hasFile(asset) ? fileUrl(asset.key) : '',
+        })),
         connect: existingAssetIds.map((assetId: string) => ({ assetId })),
       },
       experiments: protocol.experiments ?? Prisma.JsonNull,
     };
 
-    // An API key is an asset without a file.
     const uploads = [
       originalFile.key,
-      ...newAssets
-        .filter(({ type }) => type !== 'apikey')
-        .map(({ key }) => key),
+      ...newAssets.filter(hasFile).map(({ key }) => key),
     ];
 
     const outcome = await prisma.$transaction(
@@ -294,12 +295,23 @@ export async function insertProtocol(input: ProtocolInsert) {
         if (existing) return 'exists';
 
         // Locked, so that a deletion cannot remove one before it is connected.
-        const existingAssets = await tx.$queryRaw<{ assetId: string }[]>`
-          SELECT "assetId" FROM "Asset"
+        const existingAssets = await tx.$queryRaw<
+          { assetId: string; type: string }[]
+        >`
+          SELECT "assetId", type FROM "Asset"
           WHERE "assetId" = ANY(${existingAssetIds}::text[])
           ORDER BY key
           FOR KEY SHARE`;
-        if (existingAssets.length !== existingAssetIds.length) return 'missing';
+        const stored = new Map(
+          existingAssets.map(({ assetId, type }) => [assetId, type]),
+        );
+        if (
+          existingAssetIds.some(
+            (id) => stored.get(id) !== protocol.assetManifest?.[id]?.type,
+          )
+        ) {
+          return 'missing';
+        }
 
         const claim = await claimUploads(tx, uploads);
         if (claim.status === 'expired') return 'expired';
@@ -323,7 +335,9 @@ export async function insertProtocol(input: ProtocolInsert) {
       return refuse('An uploaded file is unknown, or was deleted');
     }
     if (outcome === 'missing') {
-      return refuse('A resource that was already stored no longer exists');
+      return refuse(
+        'A resource that was already stored no longer exists, or has another type',
+      );
     }
 
     sweepAfterResponse();

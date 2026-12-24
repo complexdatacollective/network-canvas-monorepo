@@ -103,4 +103,20 @@ describe('mapLegacyInterviewPayload', () => {
       'https://files.example/photo.jpg',
     );
   });
+
+  it('gives no address for an API key, even when its row has one', () => {
+    const source = makeSource();
+    source.protocol.assets = ['image', 'apikey'].map((type) => ({
+      assetId: type,
+      name: 'Resource',
+      type,
+      url: `/api/assets/${type}`,
+      value: null,
+    }));
+
+    const result = mapLegacyInterviewPayload(source);
+    if (!result.success) throw new Error('Expected a readable interview');
+
+    expect(result.assetUrls).toEqual({ image: '/api/assets/image' });
+  });
 });

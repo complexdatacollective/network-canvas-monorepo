@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { prisma } from '~/lib/db';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { hasFile } from '~/lib/storage/storedFile';
 
 import { readVersionDocument } from './versionDocument';
 
@@ -56,7 +57,7 @@ export async function readVersionFile(versionId: string): Promise<VersionFile> {
       continue;
     }
     const asset = assets.get(assetId);
-    if (!asset) {
+    if (!asset || !hasFile(asset)) {
       return {
         status: 'unreadable',
         reason: `The file of the resource "${entry.name}" is missing`,

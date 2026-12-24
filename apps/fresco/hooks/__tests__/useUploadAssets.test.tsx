@@ -59,7 +59,6 @@ describe('useUploadAssets (UploadThing batching)', () => {
       Promise.resolve(
         files.map((file) => ({
           key: `key-${file.name}`,
-          url: `url-${file.name}`,
           name: file.name,
           size: file.size,
         })),

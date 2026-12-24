@@ -2,9 +2,11 @@ import { Effect } from 'effect';
 import { after } from 'next/server';
 
 import { prisma, type TransactionClient } from '~/lib/db';
+import { Prisma } from '~/lib/db/generated/client';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { isStorageShared } from '~/lib/storage/sharedStorage';
+import { isFileInUse } from '~/lib/storage/storedFile';
 import { DATABASE_NOW, sweepFiles } from '~/lib/storage/sweepFiles';
 
 /**
@@ -65,10 +67,7 @@ export async function releaseFiles(
     INSERT INTO "UnreferencedFile" (key, "deleteAfter")
     SELECT released.key, ${DATABASE_NOW}
     FROM unnest(${uniqueKeys(keys)}::text[]) AS released(key)
-    WHERE NOT EXISTS (SELECT 1 FROM "Asset" a WHERE a.key = released.key)
-      AND NOT EXISTS (
-        SELECT 1 FROM "Protocol" p WHERE p."originalFileKey" = released.key
-      )
+    WHERE NOT ${isFileInUse(Prisma.sql`released.key`)}
     ORDER BY released.key
     ON CONFLICT (key) DO UPDATE SET "deleteAfter" = EXCLUDED."deleteAfter"`;
 }

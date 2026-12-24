@@ -144,7 +144,7 @@ const paths: Record<string, { run: () => Promise<void>; deletes: string[] }> = {
           protocolName: 'Fixture',
           newAssets: [],
           existingAssetIds: [],
-          originalFile: { key: 'original', url: '' },
+          originalFile: { key: 'original' },
         }),
       ).toMatchObject({ success: true });
       for (const task of afterResponse) await task();
@@ -181,6 +181,19 @@ describe.each(Object.entries(paths))('%s', (_, { run, deletes }) => {
 });
 
 describe('a reset', () => {
+  it('deletes the files of resources, but no object that an API key names', async () => {
+    preview.branch = undefined;
+    await prisma.asset.createMany({
+      data: [
+        { key: 'image.png', assetId: 'image', type: 'image' },
+        { key: 'backup.sql', assetId: 'backup.sql', type: 'apikey' },
+      ].map((asset) => ({ ...asset, name: 'Resource', url: '', size: 0 })),
+    });
+    await resetAppSettings();
+    expect(deletedKeys).toEqual(['image.png']);
+    expect(await prisma.asset.count()).toBe(0);
+  });
+
   it.each([
     [undefined, ['due']],
     ['preview/a-branch', []],

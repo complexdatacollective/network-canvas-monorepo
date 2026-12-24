@@ -124,6 +124,21 @@ describe('mapInterviewPayload', () => {
     expect(assetUrls['__proto__']).toBe('https://files.example/photo.jpg');
   });
 
+  it('gives no address for an API key, even when its row has one', () => {
+    const source = makeSource(COMPATIBLE_PROTOCOL_SCHEMA_VERSION);
+    source.protocol.assets = ['image', 'apikey'].map((type) => ({
+      assetId: type,
+      name: 'Resource',
+      type,
+      url: `/api/assets/${type}`,
+      value: null,
+    }));
+
+    const { assetUrls } = mapReady(source);
+
+    expect(assetUrls).toEqual({ image: '/api/assets/image' });
+  });
+
   it('offers every declared locale, with its text direction', () => {
     const source = makeSource(COMPATIBLE_PROTOCOL_SCHEMA_VERSION);
     const { payload } = mapReady({

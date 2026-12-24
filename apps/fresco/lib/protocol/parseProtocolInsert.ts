@@ -1,11 +1,12 @@
 import { validateImportedProtocol } from '~/lib/protocol/validateImportedProtocol';
 import { validateImportedLegacyProtocol } from '~/lib/schema-8/validateImportedProtocol';
 import { isLegacySchemaVersion } from '~/lib/schema-8/version';
+import { hasFile } from '~/lib/storage/storedFile';
 import { type ProtocolInsert, protocolInsertSchema } from '~/schemas/protocol';
 
 /**
- * The resources must be those that the protocol names. An API key is stored
- * without claiming a file, so a file must not be passed off as one.
+ * The resources must be exactly those that the protocol names. An API key is
+ * stored without claiming a file, so a file must not be passed off as one.
  */
 function matchesManifest({
   protocol,
@@ -15,12 +16,13 @@ function matchesManifest({
   const manifest = new Map(Object.entries(protocol.assetManifest ?? {}));
   const ids = [...newAssets.map(({ assetId }) => assetId), ...existingAssetIds];
   return (
+    ids.length === manifest.size &&
     new Set(ids).size === ids.length &&
     ids.every((id) => manifest.has(id)) &&
     newAssets.every(
       ({ assetId, key, type }) =>
         manifest.get(assetId)?.type === type &&
-        (type !== 'apikey' || key === assetId),
+        (hasFile({ type }) || key === assetId),
     )
   );
 }

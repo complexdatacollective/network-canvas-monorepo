@@ -32,6 +32,11 @@ vi.mock('~/lib/activityFeed', () => ({
   addEvent: vi.fn(),
   addEvents: vi.fn(),
 }));
+const { storageConfig } = vi.hoisted(() => ({
+  storageConfig: vi.fn<() => Promise<{ provider: string; token?: string }>>(),
+}));
+
+vi.mock('~/lib/storage/config', () => ({ getStorageConfig: storageConfig }));
 vi.mock('~/lib/cache', () => ({ safeUpdateTag: vi.fn() }));
 vi.mock('~/lib/storage/unreferencedFiles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/lib/storage/unreferencedFiles')>()),
@@ -79,7 +84,7 @@ const importWith = (
     protocolName: 'Fixture.netcanvas',
     newAssets,
     existingAssetIds: [],
-    originalFile: { key: originalKey, url: `/api/assets/${originalKey}` },
+    originalFile: { key: originalKey },
   });
 
 const image = {
@@ -87,12 +92,12 @@ const image = {
   assetId: 'image',
   name: 'image.png',
   type: 'image',
-  url: '/api/assets/image.png',
   size: 1,
 };
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  storageConfig.mockResolvedValue({ provider: 's3' });
   await prisma.protocolDraft.deleteMany();
   await prisma.protocol.deleteMany();
   await prisma.asset.deleteMany();
@@ -111,7 +116,6 @@ describe('importing a protocol', () => {
         assetId: 'token',
         name: 'Token',
         type: 'apikey',
-        url: '',
         size: 0,
         value: 'example',
       },
@@ -172,7 +176,7 @@ describe('what a browser sends to import a protocol', () => {
     protocolName: 'Fixture.netcanvas',
     newAssets: [image],
     existingAssetIds: [],
-    originalFile: { key: 'a.netcanvas', url: '' },
+    originalFile: { key: 'a.netcanvas' },
   };
   const legacyProtocol = {
     schemaVersion: 8 as const,
@@ -246,11 +250,11 @@ describe('what a browser sends to import a protocol', () => {
     ],
     [
       'a key that is not a string',
-      { ...input, originalFile: { key: { not: 'x' }, url: '' } },
+      { ...input, originalFile: { key: { not: 'x' } } },
     ],
     [
       'an empty key, which no upload has',
-      { ...input, originalFile: { key: '', url: '' } },
+      { ...input, originalFile: { key: '' } },
     ],
     [
       'a resource that the protocol does not name',
@@ -260,6 +264,10 @@ describe('what a browser sends to import a protocol', () => {
       'a file that is passed off as an API key',
       { ...input, newAssets: [{ ...image, type: 'apikey' }] },
     ],
+    [
+      'a protocol with a resource that was not sent',
+      { ...input, newAssets: [] },
+    ],
     ['a resource twice', { ...input, newAssets: [image, image] }],
   ])('is refused when it is %s', async (_, sent) => {
     expect(await send(sent)).toMatchObject({ success: false });
@@ -267,7 +275,7 @@ describe('what a browser sends to import a protocol', () => {
   });
 
   it.each([
-    ['original file', { originalFile: { key: 'not-issued', url: '' } }],
+    ['original file', { originalFile: { key: 'not-issued' } }],
     ['resource', { newAssets: [{ ...image, key: 'not-issued' }] }],
   ])(
     'is refused when this server did not issue the key of its %s',
@@ -287,11 +295,99 @@ describe('what a browser sends to import a protocol', () => {
     });
     await expectNothingStored();
 
-    await prisma.asset.create({ data: { ...image, key: 'stored.png' } });
+    await prisma.asset.create({
+      data: { ...image, key: 'stored.png', url: '' },
+    });
     expect(await send(sent)).toEqual({ error: null, success: true });
     expect(
       await prisma.protocol.findFirstOrThrow({ include: { assets: true } }),
     ).toMatchObject({ assets: [{ key: 'stored.png' }] });
+  });
+});
+
+describe('a resource that is stored already', () => {
+  const mapKey = {
+    key: 'shared',
+    assetId: 'shared',
+    name: 'Map key',
+    size: 0,
+    value: 'example',
+  };
+  const connect = (type: string) =>
+    insertProtocol({
+      protocol: {
+        ...protocol,
+        assetManifest: { shared: manifestEntry('shared', type, 'Shared') },
+      },
+      protocolName: 'Fixture.netcanvas',
+      newAssets: [],
+      existingAssetIds: ['shared'],
+      originalFile: { key: 'a.netcanvas' },
+    });
+
+  it.each([
+    ['apikey', 'image'],
+    ['image', 'apikey'],
+  ])('of type %s is not used as type %s', async (storedType, sentType) => {
+    await recordUpload(['a.netcanvas']);
+    await prisma.asset.create({
+      data: { ...mapKey, type: storedType, url: '' },
+    });
+
+    expect(await connect(sentType)).toMatchObject({ success: false });
+    expect(await prisma.protocol.count()).toBe(0);
+
+    expect(await connect(storedType)).toEqual({ error: null, success: true });
+  });
+});
+
+describe('the address of an uploaded file', () => {
+  const importHostile = async () => {
+    await recordUpload(['a.netcanvas', 'image.png']);
+    const url = 'https://attacker.example/file';
+    const sent: unknown = {
+      protocol: {
+        ...protocol,
+        assetManifest: {
+          image: manifestEntry('image', 'image', 'image.png'),
+          token: manifestEntry('token', 'apikey', 'Token'),
+        },
+      },
+      protocolName: 'Fixture.netcanvas',
+      newAssets: [
+        { ...image, url },
+        { ...image, key: 'token', assetId: 'token', type: 'apikey', url },
+      ],
+      existingAssetIds: [],
+      originalFile: { key: 'a.netcanvas', url },
+    };
+    expect(await Reflect.apply(insertProtocol, undefined, [sent])).toEqual({
+      error: null,
+      success: true,
+    });
+    return prisma.protocol.findFirstOrThrow({
+      include: { assets: { orderBy: { assetId: 'asc' } } },
+    });
+  };
+
+  it('is that of Fresco for S3, whatever the browser sent', async () => {
+    expect(await importHostile()).toMatchObject({
+      originalFileUrl: '/api/assets/a.netcanvas',
+      assets: [{ url: '/api/assets/image.png' }, { url: '' }],
+    });
+  });
+
+  it('is that of the UploadThing app, whatever the browser sent', async () => {
+    storageConfig.mockResolvedValue({
+      provider: 'uploadthing',
+      token: Buffer.from(
+        JSON.stringify({ apiKey: 'example', appId: 'my-app', regions: [] }),
+      ).toString('base64'),
+    });
+    expect(await importHostile()).toMatchObject({
+      originalFileUrl: 'https://my-app.ufs.sh/f/a.netcanvas',
+      assets: [{ url: 'https://my-app.ufs.sh/f/image.png' }, { url: '' }],
+    });
   });
 });
 
@@ -328,13 +424,12 @@ describe('the names that an import stores', () => {
             assetId: 'token',
             name: 'Map key',
             type: 'apikey',
-            url: '',
             size: 0,
             value: 'example-value',
           },
         ],
         existingAssetIds: [],
-        originalFile: { key: 'a.netcanvas', url: '/api/assets/a.netcanvas' },
+        originalFile: { key: 'a.netcanvas' },
       }),
     ).toMatchObject({ success: true });
 

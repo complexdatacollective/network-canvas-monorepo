@@ -44,13 +44,13 @@ const storedKeys = async () =>
     ({ key }) => key,
   );
 
-const storeAsset = (key: string) =>
+const storeAsset = (key: string, type = 'image') =>
   prisma.asset.create({
     data: {
       key,
       assetId: `asset-${key}`,
       name: key,
-      type: 'image',
+      type,
       url: '',
       size: 1,
     },
@@ -199,6 +199,15 @@ describe('releaseFiles', () => {
   });
 });
 
+describe('releaseFiles and an API key', () => {
+  it('releases a file that has the same key as an API key', async () => {
+    await storeAsset('api-key', 'apikey');
+    await storeAsset('image');
+    await release(['api-key', 'image']);
+    expect(await storedKeys()).toEqual(['api-key']);
+  });
+});
+
 describe('sweepUnreferencedFiles', () => {
   it('does not delete a file that came into use after it was released', async () => {
     await release(['asset', 'original', 'unused']);
@@ -207,6 +216,20 @@ describe('sweepUnreferencedFiles', () => {
 
     expect(await sweepUnreferencedFiles()).toBe(1);
     expect(deleteFromStorage.mock.calls).toEqual([[['unused']]]);
+  });
+
+  it('deletes a waiting file that has the same key as an API key', async () => {
+    await storeAsset('api-key', 'apikey');
+    await storeAsset('image');
+    await prisma.unreferencedFile.createMany({
+      data: ['api-key', 'image'].map((key) => ({
+        key,
+        deleteAfter: fromNow(-1000),
+      })),
+    });
+
+    expect(await sweepUnreferencedFiles()).toBe(1);
+    expect(deleteFromStorage.mock.calls).toEqual([[['api-key']]]);
   });
 
   it('keeps the row when storage fails, and tries again after 10 minutes', async () => {

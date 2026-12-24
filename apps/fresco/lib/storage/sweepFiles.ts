@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from '~/lib/db/generated/client';
 import { isStorageShared } from '~/lib/storage/sharedStorage';
+import { isFileInUse } from '~/lib/storage/storedFile';
 
 // PostgreSQL's own clock, in UTC as Prisma stores every date. A bare now()
 // would be stored as the local time of the server's time zone.
@@ -37,10 +38,7 @@ export async function sweepFiles(
                  AND (f."claimedAt" IS NULL
                       OR f."claimedAt"
                          < ${DATABASE_NOW} - interval '10 minutes')))
-        AND NOT EXISTS (SELECT 1 FROM "Asset" a WHERE a.key = f.key)
-        AND NOT EXISTS (
-          SELECT 1 FROM "Protocol" p WHERE p."originalFileKey" = f.key
-        )
+        AND NOT ${isFileInUse(Prisma.sql`f.key`)}
       FOR UPDATE OF f SKIP LOCKED
     )
     RETURNING key`;

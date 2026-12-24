@@ -5,7 +5,6 @@ import type { AssetStorageError } from '~/lib/storage/errors';
 export type PresignedUploadUrl = {
   uploadUrl: string;
   fileKey: string;
-  publicUrl: string;
 };
 
 export class AssetStorage extends Context.Service<
