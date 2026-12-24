@@ -70,8 +70,6 @@ export default defineConfig({
           // 5s default under peak load.
           testTimeout: 20_000,
           include: [
-            // The cards of the summary draw @codaco/art's blobs.
-            '@codaco/art > blobs/v2/animate',
             'src/**/*.{test,spec}.{ts,tsx}',
             'src/**/__tests__/**/*.{test,spec}.{ts,tsx}',
           ],
