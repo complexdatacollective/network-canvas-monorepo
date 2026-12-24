@@ -542,7 +542,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
 
 - Create: `[source]/{overview,compare}/page.tsx`, `_versions/{OverviewPage,VersionRow,ParticipantLinks,DiscardDraftDialog,ComparePage,ChangeList,PublishDialog,PublishRefused,UseForNewInterviewsDialog}.tsx`.
 - Interfaces: `PublishDialog({ open, onOpenChange })`; `ChangeList({ changes })`, used by Compare and Publish.
-- Tests: blocking problems and advice are in separate groups and each opens its place; a second click on Publish sends the same `requestId`; `draft-changed` keeps the note and shows the new review; no changes shows "No changes to publish"; the warning appears when the base is older than the live version; per-version interview counts are shown; the dialog says "You are no longer editing" when the lease goes; Compare matches by id and shows Moved apart from Edited; "Use for new interviews" names the version and says that existing interviews do not change; the participant link does not change after publishing.
+- Tests: blocking problems and advice are in separate groups and each opens its place; a second click on Publish sends the same `requestId`; `draft-changed` keeps the note and shows the new review; no changes shows "No changes to publish"; the warning appears when the base is older than the live version; per-version interview counts are shown; the dialog says "You are no longer editing" when the lease goes; Compare matches by id and shows Moved apart from Edited; "Use for new interviews" names the version and says that existing interviews do not change; the participant link does not change after publishing; Overview downloads every version, and downloads the draft when `downloadRefusal` allows it or else lists the reasons (the list of protocols offers only the live version).
 
 ### Group 6. Two people and issues (one agent)
 
@@ -564,6 +564,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
 - Change: `D/protocols/page.tsx`, `DeleteProtocolsDialog.tsx` (lineage id, per-version counts), `F/components/ProtocolImport/*`, `F/hooks/useProtocolImport.tsx`, `Setup.tsx`. Delete: `ProtocolsTable/*`, `UploadProtocol.tsx`.
 - Interface: `FirstRun({ storageReady: boolean; onCreated(lineageId: string): void })`.
 - Tests: two versions are one row; deletion sends the lineage id and states totals, not exported, in progress, current editor and unpublished changes; a matching file says "Already here", a resembling file asks for next version or separate protocol; a file with missing resources becomes a draft with a list; retry removes the old notice; without storage two choices are disabled with the reason and eight templates work; the wizard reaches step 4 with and without a protocol.
+- After `PB/issues` (B1) is merged: `ImportProblemsDialog` describes the content problems of an imported draft with `describeProtocolProblems`, in place of a count with technical details.
 
 **8.2 Schema upgrade**
 
@@ -585,7 +586,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
 - Create: `F/e2e/{playwright.config.ts,tsconfig.json,global-setup.ts,fixtures/{app,db,protocols}.ts,pageobjects/{ProtocolShell,StagesMap,StageEditor,PublishDialog}.ts,scripts/run.sh,specs/*.spec.ts}`. Change: `F/package.json` scripts `test:e2e`, `test:e2e:native`, `test:e2e:headed`, `W/turbo.json`, `F/knip.config.ts`, `.github/workflows/ci-and-release.yml` (read the `ci-and-e2e-policy` skill first).
 - Model: `W/apps/architect/e2e` and its `run.sh` with the pinned Playwright image. One `next build`; Postgres and object storage in containers on free ports chosen at run time (never 3940, 3950 or 55439); one server; a fresh protocol for each test; specs that change installation settings run in series. Two people are two browser contexts. Lease expiry is tested by changing the row's expiry in the test database, so production code needs no test setting.
 - Specs and their main assertions:
-  1. `first-run`: setup to a created protocol, then the dashboard.
+  1. `first-run`: setup to a created protocol, then the dashboard. Create the sample protocol and the Transnational Networks template too, open each draft from the list, and check that their files can be read from the object storage. Unit tests replace the storage client, so this is the first check with real S3 storage. UploadThing needs an account and must be checked by hand before the release.
   2. `edit-and-publish`: add, move, duplicate and delete stages by pointer and by keyboard; publish; the participant link opens version 2; an interview that was in progress resumes on version 1.
   3. `leave`: link, Back, reload and sign out with an unsaved stage. Run this spec in Chromium, Firefox and WebKit. Task 1.11 did not prove Back in Firefox; the plan lists the cases under "Checks that are still open".
   4. `undo`: undo after a reload; not after hand-over.
@@ -596,7 +597,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
      - A change that was made while the follower was offline arrives when the follower is online again.
      - The same journey passes on the standalone server (`.next/standalone`), which is what the Docker image runs.
   6. `upgrade`: schema 8 to a draft, and one refusal of each form.
-  7. `import-export`: match, resemblance, missing files, archive with `protocols.csv`.
+  7. `import-export`: an import whose files are read back from the object storage, match, resemblance, missing files, archive with `protocols.csv`.
   8. `versions`: read only, compare, use for new interviews, delete with counts.
   9. `preview`: unsaved stage, no interview row in the database.
   10. `accessibility`: axe on each route; the whole of `edit-and-publish` with the keyboard only.
