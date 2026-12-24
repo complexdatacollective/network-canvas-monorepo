@@ -9,7 +9,7 @@ import {
   lineageIdOf,
   versionNumberOf,
 } from '~/lib/protocol/lineage';
-import { fillInRoot, withLineageLock } from '~/lib/protocol/lineageLock';
+import { withLineageLock } from '~/lib/protocol/lineageLock';
 import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
 
 /**
@@ -42,7 +42,6 @@ export async function makeVersionLive({
     if (!version || lineageIdOf(version) !== lineageId) return null;
     const live = await resolveLiveVersion(lineageId, tx);
     if (live?.id === versionId) return { version, changed: false };
-    await fillInRoot(tx, lineageId);
     await makeLive(tx, lineageId, versionId);
     return { version, changed: true };
   });
