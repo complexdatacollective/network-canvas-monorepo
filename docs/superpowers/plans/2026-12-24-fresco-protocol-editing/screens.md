@@ -69,6 +69,7 @@ Next keeps up to three pages that the user has left in a hidden `<Activity>`: st
 - Lease renewal, polling, gesture listeners and window key handlers start in effects and stop in their cleanup. Leaving the protocol area thereby stops renewal; the layout's cleanup also calls `releaseLease`.
 - `UI/navigation/RouteFocus.tsx` finds its target with `document.querySelector`, which can return the heading of a hidden page. Task 1.3 fixes it.
 - Tests use role queries, never bare test ids or `querySelector`.
+- The top bar shows "Skip to the protocol menu" while an element with the id `protocol-menu` is in the document and is not in a hidden page. `TopBar.tsx` recognises a hidden page by the inline `display: none` that React sets.
 - Sign out by full page load, so no hidden page of the previous user remains.
 
 ## 4. Interfaces that all groups share (task 0.1)
@@ -500,7 +501,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
 
 - Create: `page.tsx`, `[source]/layout.tsx`, `[source]/loading.tsx`, and all of `_shell/` (section 5); `D/protocols/_components/status/*`.
 - Interfaces: `useProtocol`, `useStageToolbar`, `usePreviewSource`; `StatusBadge({ status: 'live' | 'draft' | 'earlier' | 'editing' | 'older-schema'; person?; schema? })`; `VersionChip({ version, neutral? })`; `PersonMark({ person })`; `ProtocolMenu({ children slots: issues, preview, primaryAction })`, so groups 5, 6 and 7 supply those without editing the menu.
-- Tests: an unknown source or id gives not found; `v2` shows no undo toolbar, no issues button and "Edit from this version"; a follower sees the full user name and "Ask to edit"; Undo calls the stage history while a stage is open and the protocol history otherwise; after protocol undo the router is at the returned place; the opening issue count is not announced and a change is; the chip is named "Version 3"; the stage list brings the open stage into view; below 1024 px the drawer closes after navigation; at 1280 × 640 the foot is in the window.
+- Tests: an unknown source or id gives not found; `v2` shows no undo toolbar, no issues button and "Edit from this version"; a follower sees the full user name and "Ask to edit"; Undo calls the stage history while a stage is open and the protocol history otherwise; after protocol undo the router is at the returned place; the opening issue count is not announced and a change is; the chip is named "Version 3"; the stage list brings the open stage into view; below 1024 px the drawer closes after navigation; at 1280 × 640 the foot is in the window; the real `aside` is beside `main`, not inside it; "Skip to the protocol menu" moves focus to the `aside` (`id="protocol-menu"`, `tabIndex={-1}`) and, below 1024 px, to the button that opens the drawer; the link is gone after leaving the protocol.
 - Stories: Draft, Follower, Version, Stage open, 60 stages, Long names, Phone, No issues.
 
 ### Group 3. Map (one agent; two if `mapItems` and `layOut` go to a second)

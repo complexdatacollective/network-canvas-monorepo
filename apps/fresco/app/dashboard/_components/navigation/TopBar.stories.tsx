@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { Activity } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import Heading from '@codaco/fresco-ui/typography/Heading';
@@ -208,5 +209,32 @@ export const SkipLinks: Story = {
     await expect(toMenu).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('complementary')).toHaveFocus();
+  },
+};
+
+/** The router keeps a page that was left in the document, hidden. */
+export const SkipLinkAfterLeavingAProtocol: Story = {
+  decorators: [
+    (Story) => (
+      <>
+        <Story />
+        <Activity mode="hidden">
+          <aside id="protocol-menu" tabIndex={-1} aria-label="Example protocol">
+            Protocol menu
+          </aside>
+        </Activity>
+      </>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const menu = await canvas.findByText('Protocol menu');
+    await expect(menu).not.toBeVisible();
+    await userEvent.tab();
+    await expect(
+      canvas.getByRole('link', { name: 'Skip to the content' }),
+    ).toHaveFocus();
+    await userEvent.tab();
+    await expect(canvas.getByRole('link', { name: 'Fresco' })).toHaveFocus();
   },
 };

@@ -104,9 +104,10 @@ export default function TopBar() {
       <SkipLink targetId="main-content">
         {intl.formatMessage(messages.skipToContent)}
       </SkipLink>
+      {/* The router keeps pages that were left, hidden by an inline `display: none`. */}
       <SkipLink
         targetId="protocol-menu"
-        className="hidden [body:has(#protocol-menu)_&]:block"
+        className="hidden [body:has(#protocol-menu:not([style*='display:_none']_*,[style*='display:_none']))_&]:block"
       >
         {intl.formatMessage(messages.skipToProtocolMenu)}
       </SkipLink>
