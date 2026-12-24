@@ -52,6 +52,26 @@ describe('createOpenStageStore', () => {
     expect(carry).toHaveBeenCalledTimes(1);
   });
 
+  it('carries nothing for a stage that the change removed', () => {
+    const store = createOpenStageStore();
+    const carry = vi.fn();
+    store.registerStage(first.id, carry);
+    store.carryIntoOpenStage(protocol, {
+      ...protocol,
+      stages: protocol.stages.filter((stage) => stage.id !== first.id),
+    });
+    expect(carry).not.toHaveBeenCalled();
+  });
+
+  it('names the registered stage, until it leaves', () => {
+    const store = createOpenStageStore();
+    expect(store.openStageId()).toBeNull();
+    const unregister = store.registerStage(first.id, vi.fn());
+    expect(store.openStageId()).toBe(first.id);
+    unregister();
+    expect(store.openStageId()).toBeNull();
+  });
+
   it('keeps the stage that was registered last when an earlier one leaves', () => {
     const store = createOpenStageStore();
     const carry = vi.fn();

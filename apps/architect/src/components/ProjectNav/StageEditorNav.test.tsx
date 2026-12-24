@@ -9,13 +9,16 @@ import { describe, expect, it, type Mock, vi } from 'vitest';
 import FormStoreProvider, {
   FormStoreContext,
 } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import { EditorHostProvider } from '@codaco/protocol-builder/host/EditorHostProvider';
 import type {
   StageHistoryStore,
   StageProblemsStore,
   StageSection,
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
-import type { PreviewBlock } from '~/components/StageEditor/previewBlock';
+import type { PreviewBlock } from '@codaco/protocol-builder/stagePage/previewBlock';
+import { createMemoryEditorHost } from '@codaco/protocol-builder/testing/memoryEditorHost';
+import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
 
 import { ActionToolbarProvider } from './ActionToolbar';
 import { StageEditorToolbar } from './StageEditorNav';
@@ -25,7 +28,7 @@ import { StageEditorToolbar } from './StageEditorNav';
 vi.mock('@codaco/protocol-builder/form/stageEditorContext', () => ({
   useStageEditorForm: () => ({ creation: undefined }),
 }));
-vi.mock('~/components/StageEditor/stageDraftBeacon', () => ({
+vi.mock('~/protocolBuilder/editorDrafts', () => ({
   useStageDraft: () => false,
 }));
 vi.mock('~/components/ProtocolReview/ReviewProtocolAction', () => ({
@@ -34,6 +37,8 @@ vi.mock('~/components/ProtocolReview/ReviewProtocolAction', () => ({
 vi.mock('~/hooks/useProtocolAccessMode', () => ({
   useProtocolAccessMode: () => 'editable',
 }));
+
+const editorHost = createMemoryEditorHost({ protocol: fixtureProtocol() });
 
 const NO_PROBLEMS: readonly string[] = Object.freeze([]);
 const NO_SECTIONS: readonly StageSection[] = Object.freeze([]);
@@ -95,7 +100,11 @@ const renderToolbar = ({
       <FormStoreProvider>
         <Probe />
         <Toast.Provider>
-          <ActionToolbarProvider>{children}</ActionToolbarProvider>
+          <ActionToolbarProvider>
+            <EditorHostProvider host={editorHost}>
+              {children}
+            </EditorHostProvider>
+          </ActionToolbarProvider>
         </Toast.Provider>
       </FormStoreProvider>
     </Provider>

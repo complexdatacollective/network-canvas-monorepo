@@ -4,7 +4,8 @@ import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
 import type { DialogContextType } from '@codaco/fresco-ui/dialogs/DialogProvider';
-const utilityMessages = defineMessages({
+
+const messages = defineMessages({
   unsavedChanges: {
     id: 'protocolBuilder.stagePage.confirmDiscardNestedDraft.unsavedChanges',
     defaultMessage: 'Unsaved Changes',
@@ -43,16 +44,16 @@ export const confirmDiscardNestedDraft = async (
     type: 'choice',
     intent: 'warning',
     title: createElement(AppMessage, {
-      message: utilityMessages.unsavedChanges,
+      message: messages.unsavedChanges,
     }),
     description: createElement(AppMessage, {
-      message: utilityMessages.youHaveUnsavedChangesInThis,
+      message: messages.youHaveUnsavedChangesInThis,
     }),
     size: 'readable',
     actions: {
       primary: {
         label: createElement(AppMessage, {
-          message: utilityMessages.closeWithoutSaving,
+          message: messages.closeWithoutSaving,
         }),
         value: true,
       },

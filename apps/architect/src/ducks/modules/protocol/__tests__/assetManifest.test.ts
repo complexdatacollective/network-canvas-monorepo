@@ -5,16 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createProtocolObjectId } from '@codaco/protocol-validation';
 import type { Stage } from '@codaco/protocol-validation';
-import { useNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
-import {
-  closeStageDraft,
-  publishStageDraft,
-} from '~/components/StageEditor/stageDraftBeacon';
 import appReducer, {
   getStorageUnavailable,
   setProtocolLockState,
   setStorageUnavailable,
 } from '~/ducks/modules/app';
+import {
+  closeStageDraft,
+  publishStageDraft,
+  useNestedDraft,
+} from '~/test/editorDrafts';
 import { refusedCommitMessage } from '~/utils/protocolLockMessages';
 
 import reducer, { importAssetAsync, test } from '../assetManifest';
@@ -104,7 +104,7 @@ describe('protocol/assetManifest', () => {
       store = createTestStore();
       vi.clearAllMocks();
       mockedSaveAssetWithFallback.mockResolvedValue({ persisted: true });
-      // The beacon is module state: a test that opens an editor would leave it
+      // The stage draft is module state: a test that opens an editor would leave it
       // open for the next one.
       closeStageDraft();
     });
@@ -176,7 +176,7 @@ describe('protocol/assetManifest', () => {
       // A stage editor open, with a nested editor open inside it: the exact
       // pair the old discriminator answered backwards.
       publishStageDraft({ stage: openStage, unsaved: false, editing: true });
-      const nestedEditor = renderHook(() => useNestedDraft(true, () => true));
+      const nestedEditor = renderHook(() => useNestedDraft(() => true));
       store.dispatch(setProtocolLockState('reclaim-blocked'));
 
       const result = await store.dispatch(

@@ -5,13 +5,13 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
-import { useNestedEditorOpen } from '~/components/DialogForm/nestedDraftRegistry';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   getProtocolLockState,
   requestProtocolReclaimChoice,
 } from '~/ducks/modules/app';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
+import { useNestedEditorOpen } from '~/protocolBuilder/editorDrafts';
 const chromeMessages = defineMessages({
   theOtherTabHasBeenClosed: {
     id: 'architect.chrome.protocolLockBanner.theOtherTabHasBeenClosed',
@@ -121,7 +121,7 @@ const ProtocolLockBanner = () => {
   const readOnly = mode === 'read-only';
   const conflictPending = lockState === 'reclaim-blocked';
   // An open nested editor is what has to be resolved first — whether or not
-  // anything has been typed into it, see `hasOpenNestedEditor` — so it decides
+  // anything has been typed into it, see `useNestedEditorOpen` — so it decides
   // both what this says and which action goes with it.
   const nestedBlocking = conflictPending && nestedEditorOpen;
 

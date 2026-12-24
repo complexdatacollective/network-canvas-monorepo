@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { decodeCharacterReferences, typeInlineRun } from './rich-text.js';
 
 // Verified against real source (not just the task brief's guesses):
-// - `createNew`'s URL/query params match exactly how NewStageScreen.tsx
+// - `createNew`'s URL/query params match exactly how Timeline.tsx
 //   navigates (`params.set('type', ...)`, `params.set('insertAtIndex', ...)`,
 //   `/protocol/stage/new?...`), and `/protocol/stage/:stageId` (Routes.tsx)
 //   matches `stageId="new"` to StageEditorPage.

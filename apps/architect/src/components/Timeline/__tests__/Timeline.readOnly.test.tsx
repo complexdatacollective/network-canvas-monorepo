@@ -20,21 +20,6 @@ import { developmentProtocol } from '~/templates/development-protocol';
 
 import Timeline from '../Timeline';
 
-// The new-stage screen is a full wizard; what matters here is only whether the
-// timeline asked for it to open, and where.
-vi.mock('../../Screens/NewStageScreen', () => ({
-  default: ({
-    open,
-    insertAtIndex,
-  }: {
-    open: boolean;
-    insertAtIndex?: number;
-  }) =>
-    open ? (
-      <div data-testid="new-stage-screen">{`insert at ${insertAtIndex}`}</div>
-    ) : null,
-}));
-
 // jsdom does no layout, so motion's pointer gesture never decides that a row
 // has crossed its neighbour and never ends a drag. The real Reorder components
 // stay; these wrappers only record what that gesture would call on them, so a
@@ -159,6 +144,9 @@ const nth = <T,>(items: readonly T[], index: number): T => {
   return item;
 };
 
+const stageChooser = () =>
+  screen.queryByRole('dialog', { name: 'Select an Interface Type' });
+
 const addAfterLastButton = () =>
   screen.getByRole('button', { name: 'Add new stage' });
 // By label, not by role: an accessible name is empty for a node hidden from
@@ -192,7 +180,7 @@ describe('Timeline while another tab owns the protocol', () => {
     expect(announced.some((label) => label?.startsWith('Add stage here'))).toBe(
       false,
     );
-    expect(screen.queryByTestId('new-stage-screen')).not.toBeInTheDocument();
+    expect(stageChooser()).not.toBeInTheDocument();
   });
 
   it('cannot be reordered from the keyboard', () => {
@@ -219,17 +207,17 @@ describe('Timeline while another tab owns the protocol', () => {
     expect(stageIds(store)).toEqual(before);
   });
 
-  it('closes a new-stage screen that was open when another tab took over', () => {
+  it('closes a stage chooser that was open when another tab took over', async () => {
     const { setReadOnly } = renderTimeline(false);
     fireEvent.click(addAfterLastButton());
-    expect(screen.getByTestId('new-stage-screen')).toBeInTheDocument();
+    expect(stageChooser()).toBeInTheDocument();
 
     setReadOnly(true);
-    expect(screen.queryByTestId('new-stage-screen')).not.toBeInTheDocument();
+    await waitFor(() => expect(stageChooser()).not.toBeInTheDocument());
 
     // And it stays closed when this tab can edit again.
     setReadOnly(false);
-    expect(screen.queryByTestId('new-stage-screen')).not.toBeInTheDocument();
+    expect(stageChooser()).not.toBeInTheDocument();
   });
 
   it('still lets every stage be opened', () => {
@@ -267,13 +255,15 @@ describe('Timeline while another tab owns the protocol', () => {
 });
 
 describe('Timeline outside the guard', () => {
-  it('opens the new-stage screen from the add control and from an insertion point', () => {
+  it('goes to a new stage of the chosen type, at the place it was asked for', async () => {
+    window.history.replaceState(null, '', '/protocol');
     renderTimeline(null);
 
     fireEvent.click(addAfterLastButton());
-    expect(screen.getByTestId('new-stage-screen')).toHaveTextContent(
-      'insert at 3',
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sociogram' }));
+    expect(window.location.pathname).toBe('/protocol/stage/new');
+    expect(window.location.search).toBe('?type=Sociogram&insertAtIndex=3');
+    await waitFor(() => expect(stageChooser()).not.toBeInTheDocument());
 
     expect(insertButtons()).toHaveLength(3);
     for (const insert of insertButtons()) {
@@ -281,9 +271,8 @@ describe('Timeline outside the guard', () => {
       expect(insert).not.toHaveAttribute('aria-hidden');
     }
     fireEvent.click(nth(insertButtons(), 1));
-    expect(screen.getByTestId('new-stage-screen')).toHaveTextContent(
-      'insert at 1',
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ego Form' }));
+    expect(window.location.search).toBe('?type=EgoForm&insertAtIndex=1');
   });
 
   it('moves a stage down from the keyboard', () => {

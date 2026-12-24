@@ -9,13 +9,13 @@ import { v4 as uuid } from 'uuid';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import type { LocalizedText } from '@codaco/protocol-builder/protocolFile/importFailureText';
 import type { ExtractedAsset } from '@codaco/protocol-validation';
-import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
 import {
   getProtocolLockState,
   setStorageUnavailable,
 } from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/modules/root';
 import { getArchitectIntl } from '~/i18n/imperative';
+import { nestedDrafts } from '~/protocolBuilder/editorDrafts';
 import { deleteStoredAsset, saveAssetWithFallback } from '~/utils/assetUtils';
 import {
   refusedCommitDescriptor,
@@ -322,7 +322,7 @@ export const importAssetAsync = createAsyncThunk<
     const refuseIfNotOwned = () => {
       const refusal = refusedCommitMessage(
         getProtocolLockState(getState()),
-        assetImportSurface(hasOpenNestedEditor()),
+        assetImportSurface(nestedDrafts.hasOpen()),
         getArchitectIntl(),
       );
       return refusal
@@ -333,7 +333,7 @@ export const importAssetAsync = createAsyncThunk<
             localizedMessage: {
               message: refusedCommitDescriptor(
                 getProtocolLockState(getState()),
-                assetImportSurface(hasOpenNestedEditor()),
+                assetImportSurface(nestedDrafts.hasOpen()),
               )!,
             },
           } satisfies ImportAssetErrorInfo)

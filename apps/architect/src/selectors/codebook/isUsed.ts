@@ -4,8 +4,8 @@ import {
   type IsUsedMap,
   variableUsageOf,
 } from '@codaco/protocol-builder-core/derived/usage';
-import { readStageDraft } from '~/components/StageEditor/stageDraftBeacon';
 import type { RootState } from '~/ducks/store';
+import { openStage } from '~/protocolBuilder/editorDrafts';
 
 import { getProtocol } from '../protocol';
 
@@ -25,13 +25,13 @@ const isUsedMapEquals = (a: IsUsedMap, b: IsUsedMap): boolean => {
  * The stage the editor is holding, if one is open.
  *
  * Not Redux state: the editor is the protocol-builder package's and its
- * document lives in that form's own store, published to a beacon as it changes
- * (`stageDraftBeacon`). Read as an input selector so that every evaluation of
+ * document lives in that form's own store, published to a store as it changes
+ * (`openStage`). Read as an input selector so that every evaluation of
  * this selector — including the ones a codebook refusal makes from a thunk —
  * sees the draft as it stands, and so that a new reading invalidates the memo
  * the way a Redux input would.
  */
-const getLiveStageValues = (_state: RootState) => readStageDraft().stage;
+const getLiveStageValues = (_state: RootState) => openStage.getSnapshot().stage;
 
 /**
  * Gets a key value object describing which variables are in use, including by
@@ -54,7 +54,7 @@ export const getIsUsed = createSelector(
     memoizeOptions: { resultEqualityCheck: isUsedMapEquals },
     // No memo on the ARGUMENT. One of this selector's inputs is not in the
     // state it is handed — the stage the editor is holding is published to a
-    // beacon, and the editor changes it without dispatching anything — so a
+    // store, and the editor changes it without dispatching anything — so a
     // cache keyed on the state object would answer a question about the
     // protocol as it stood when that object was made. The inputs are memoised
     // selectors and the result is compared by content, so what this costs is

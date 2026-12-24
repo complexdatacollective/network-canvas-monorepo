@@ -1,0 +1,7 @@
+{
+  "architect.stageEditor.languages.description": "protocolBuilder.stageLanguages.description",
+  "architect.stageEditor.languages.title": "protocolBuilder.stageLanguages.title",
+  "architect.stageEditor.stageTitle.documentation": "protocolBuilder.stageTitle.documentation",
+  "architect.stageEditor.stageTitle.position": "protocolBuilder.stageTitle.position",
+  "architect.stageEditor.stageTitle.stageType": "protocolBuilder.stageTitle.stageType"
+}

@@ -38,7 +38,6 @@ import {
 } from '@codaco/protocol-builder-core/sections/validation';
 import { WriteLedger } from '@codaco/protocol-builder/host/writeLedger';
 import { EdgeDefinitionSchema } from '@codaco/protocol-validation';
-import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
 import { getActiveProtocolId, getProtocolLockState } from '~/ducks/modules/app';
 import {
   deleteTypeAsync,
@@ -50,6 +49,7 @@ import {
   stagesRewrittenByDirection,
 } from '~/ducks/modules/protocol/setEdgeTypeDirection';
 import type { RootState } from '~/ducks/modules/root';
+import { nestedDrafts } from '~/protocolBuilder/editorDrafts';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
 import {
   getEntityTypeUsageHitsById,
@@ -673,7 +673,7 @@ export const ArchitectHandlers = (
             yield* requireOpen(input.protocolId);
             const importRefusal = refusedCommitError(
               getProtocolLockState(store.getState()),
-              assetImportSurface(hasOpenNestedEditor()),
+              assetImportSurface(nestedDrafts.hasOpen()),
             );
             if (importRefusal !== null) {
               return {

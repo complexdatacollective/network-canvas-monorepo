@@ -1,9 +1,9 @@
 import { defineStageEditor } from '@codaco/protocol-builder/editors/defineStageEditor';
 import { languageChooserWording } from '@codaco/protocol-builder/editors/language-chooser/languageChooserWording';
+import { ProtocolLanguages } from '@codaco/protocol-builder/languages/ProtocolLanguages';
 import { interviewerGuidance } from '@codaco/protocol-builder/sections/interviewer-guidance/interviewerGuidance';
 import { skipLogic } from '@codaco/protocol-builder/sections/skip-logic/skipLogic';
-
-import StageLanguagesSection from './StageLanguagesSection';
+import StageLanguagesSection from '@codaco/protocol-builder/stagePage/StageLanguagesSection';
 
 /**
  * Architect's own stage editors, over the package's.
@@ -14,7 +14,11 @@ import StageLanguagesSection from './StageLanguagesSection';
  */
 export const architectStageEditors = defineStageEditor('LanguageChooser', [
   languageChooserWording(),
-  () => <StageLanguagesSection />,
+  () => (
+    <StageLanguagesSection
+      renderLanguages={(draft) => <ProtocolLanguages draft={draft} />}
+    />
+  ),
   skipLogic(),
   interviewerGuidance(),
 ]);

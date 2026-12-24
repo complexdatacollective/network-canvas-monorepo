@@ -10,20 +10,20 @@ import { protocolSections } from '@codaco/protocol-builder-core/sections/protoco
 import { stageDraftProtocol } from '@codaco/protocol-builder/form/stageCheck/stageDraftProtocol';
 import { stageDraftFromDocument } from '@codaco/protocol-builder/stageDocument';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import {
-  hasOpenNestedEditor,
-  useNestedEditorOpen,
-} from '~/components/DialogForm/nestedDraftRegistry';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   getProtocolLockState,
   getProtocolReclaimChoiceRequest,
 } from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/store';
+import {
+  nestedDrafts,
+  openStage,
+  useNestedEditorOpen,
+} from '~/protocolBuilder/editorDrafts';
 import { getProtocol } from '~/selectors/protocol';
 import { downloadActiveProtocol } from '~/utils/downloadActiveProtocol';
 
-import { readStageDraft } from './stageDraftBeacon';
 const messages = defineMessages({
   downloadACopy: {
     id: 'architect.stageEditor.stageDraftConflictDialog.downloadACopy',
@@ -111,7 +111,7 @@ const StageDraftConflictDialog = ({
   //
   // Open, not dirty, because that is the condition `useProtocolTabLock` itself
   // stops on — an untouched editor is seeded from the buffer a reclaim
-  // replaces, so it is no safer (see `hasOpenNestedEditor`). Gating this on
+  // replaces, so it is no safer (see `useNestedEditorOpen`). Gating this on
   // dirtiness instead put both dialogs on screen at once for a pristine open
   // editor, each telling the researcher to do something different.
   const nestedEditorOpen = useNestedEditorOpen();
@@ -160,7 +160,7 @@ const StageDraftConflictDialog = ({
     // registry decides. Returning here is not a dead end: that re-render is
     // already scheduled, and the close that eventually resolves the editor
     // flips `stageConflictPending` back on and re-runs this.
-    if (hasOpenNestedEditor()) return undefined;
+    if (nestedDrafts.hasOpen()) return undefined;
     let cancelled = false;
 
     // The protocol as it stands in this tab, with the draft applied exactly
@@ -181,7 +181,7 @@ const StageDraftConflictDialog = ({
       // Read at the moment the copy is built, from the editor's own form, so
       // the one download offered to save this work is not missing the last few
       // seconds of typing.
-      const { stage, interfaceText, codebook } = readStageDraft();
+      const { stage, interfaceText, codebook } = openStage.getSnapshot();
       const withDraft =
         stage === undefined
           ? protocol
@@ -254,7 +254,7 @@ const StageDraftConflictDialog = ({
         if (choice === 'discard') {
           // Leaving the editor IS discarding the draft — it lives in that
           // form and nowhere else — and it is also what releases the blocked
-          // reclaim: `useProtocolTabLock` sees the beacon close, re-reads the
+          // reclaim: `useProtocolTabLock` sees the draft close, re-reads the
           // saved copy, and hands editing back.
           latest.current.setLocation('/protocol');
         }
@@ -289,14 +289,14 @@ export default StageDraftConflictDialog;
  */
 function protocolWithDraft(
   protocol: CurrentProtocol,
-  stage: NonNullable<ReturnType<typeof readStageDraft>['stage']>,
+  stage: NonNullable<ReturnType<typeof openStage.getSnapshot>['stage']>,
   {
     wording,
     staged,
     creation,
   }: Readonly<{
-    wording: ReturnType<typeof readStageDraft>['interfaceText'];
-    staged: ReturnType<typeof readStageDraft>['codebook'];
+    wording: ReturnType<typeof openStage.getSnapshot>['interfaceText'];
+    staged: ReturnType<typeof openStage.getSnapshot>['codebook'];
     creation: Readonly<{ position?: number | undefined }> | undefined;
   }>,
 ): CurrentProtocol {

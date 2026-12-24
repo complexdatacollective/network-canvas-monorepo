@@ -18,8 +18,16 @@ const SHOWN_AS_WELL: Record<string, string> = {
     'the same text is the button tooltip',
   'languages/table/TranslationTable.tsx: messages.search':
     'the same text is the search field placeholder',
+  'preview/PreviewControls.tsx: previewControlMessages.preview':
+    'the same text is the label of the button in the group',
+  'preview/PreviewControls.tsx: previewControlMessages.previewSettings':
+    'the same message is the tooltip of the settings button in Architect’s toolbar',
   'resources/components/ResourceBrowserDialog.tsx: messages.libraryTitle':
     'the same words are the visible title of the library section the region is named after',
+  'stageChooser/StageChooserDialog.tsx: messages.clearSearch':
+    'the same text is the button title and tooltip',
+  'walkthrough/StageWalkthrough.tsx: messages.collapse':
+    'the same text is the button title and tooltip',
 };
 
 describe('text only a screen reader reads', () => {

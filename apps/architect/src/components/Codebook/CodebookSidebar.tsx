@@ -19,7 +19,7 @@ import {
 } from '@codaco/fresco-ui/Tooltip';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import SectionOutlineItem from '~/components/SectionOutlineItem';
+import SectionOutlineItem from '@codaco/protocol-builder/stagePage/SectionOutlineItem';
 
 import {
   type CodebookFilter,

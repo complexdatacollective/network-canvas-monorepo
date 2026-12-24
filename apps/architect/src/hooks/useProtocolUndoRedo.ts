@@ -3,17 +3,17 @@ import { useCallback, useMemo } from 'react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
 import { confirmDiscardNestedDraft } from '@codaco/protocol-builder/stagePage/confirmDiscardNestedDraft';
+import { useSingleFlight } from '@codaco/protocol-builder/stagePage/useSingleFlight';
 import { clearCodebookView } from '~/components/Codebook/codebookView';
-import {
-  discardNestedDrafts,
-  hasDirtyNestedDraft,
-} from '~/components/DialogForm/nestedDraftRegistry';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   redoWithNavigation,
   undoWithNavigation,
 } from '~/ducks/modules/activeProtocol';
-import { useSingleFlight } from '~/hooks/useSingleFlight';
+import {
+  hasDirtyNestedDraft,
+  nestedDrafts,
+} from '~/protocolBuilder/editorDrafts';
 import { getCanRedo, getCanUndo } from '~/selectors/protocol';
 
 type ProtocolUndoRedo = {
@@ -99,7 +99,7 @@ export const useProtocolUndoRedo = (): ProtocolUndoRedo => {
     useCallback(
       async (operation: () => void) => {
         if (!(await confirmDiscardNestedDraft(openDialog))) return;
-        discardNestedDrafts();
+        nestedDrafts.discardAll();
         operation();
       },
       [openDialog],

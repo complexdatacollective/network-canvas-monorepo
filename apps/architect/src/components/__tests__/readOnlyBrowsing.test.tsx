@@ -9,9 +9,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
+import { hasWalkthrough } from '@codaco/protocol-builder/walkthrough/parseWalkthrough';
 import { loadProtocolRoutes } from '~/components/protocolRoutesLoader';
 import Routes from '~/components/Routes';
-import { hasWalkthrough } from '~/components/StageEditor/walkthrough/parseWalkthrough';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import {
   type ProtocolLockState,
