@@ -32,6 +32,11 @@ export const env = createEnv({
     // is an equal administrator, so a requirement switchable from the
     // dashboard could be switched off by any of them.
     REQUIRE_TWO_FACTOR: z.stringbool().optional(),
+    // Set for a pull request preview that has a database of its own.
+    PREVIEW_DATABASE_BRANCH: z.preprocess(
+      emptyToUndefined,
+      z.string().optional(),
+    ),
   },
 
   /**
@@ -79,6 +84,7 @@ export const env = createEnv({
     S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY,
     UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,
     REQUIRE_TWO_FACTOR: process.env.REQUIRE_TWO_FACTOR,
+    PREVIEW_DATABASE_BRANCH: process.env.PREVIEW_DATABASE_BRANCH,
   },
   /**
    * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation. This is especially

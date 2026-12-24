@@ -1,6 +1,7 @@
 import { DeleteObjectsCommand, S3Client } from '@aws-sdk/client-s3';
 
 import { type S3StorageConfig } from '~/lib/storage/resolveStorageConfig';
+import { assertStorageIsNotShared } from '~/lib/storage/sharedStorage';
 
 // `scripts/setup-database.ts` uses this module, so it must not import anything
 // that only runs inside Next.js.
@@ -51,6 +52,7 @@ export async function deleteFromS3(
   bucket: string,
   keys: string[],
 ): Promise<void> {
+  assertStorageIsNotShared();
   for (let i = 0; i < keys.length; i += MAX_KEYS_PER_DELETE) {
     await deleteBatch(client, bucket, keys.slice(i, i + MAX_KEYS_PER_DELETE));
   }

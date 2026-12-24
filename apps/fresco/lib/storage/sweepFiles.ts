@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from '~/lib/db/generated/client';
+import { isStorageShared } from '~/lib/storage/sharedStorage';
 
 // PostgreSQL's own clock, in UTC as Prisma stores every date. A bare now()
 // would be stored as the local time of the server's time zone.
@@ -7,7 +8,11 @@ export const DATABASE_NOW = Prisma.sql`timezone('utc', clock_timestamp())`;
 /**
  * Deletes the files that are due, and the changes of drafts that are older than
  * 30 days. Returns the number of files. When storage fails it throws, and the
- * files are tried again by the first sweep after 10 minutes.
+ * files are tried again by the first sweep after 10 minutes. A preview deletes
+ * no files, and marks none.
+ *
+ * `includeWaiting` also takes the uploads that still have time left, and the
+ * files that another sweep has marked.
  *
  * `scripts/setup-database.ts` uses this module, so it must not import anything
  * that only runs inside Next.js.
@@ -15,18 +20,23 @@ export const DATABASE_NOW = Prisma.sql`timezone('utc', clock_timestamp())`;
 export async function sweepFiles(
   client: Pick<PrismaClient, '$executeRaw' | '$queryRaw'>,
   deleteFiles: (keys: string[]) => Promise<void>,
+  { includeWaiting = false }: { includeWaiting?: boolean } = {},
 ): Promise<number> {
   await client.$executeRaw`
     DELETE FROM "ProtocolDraftEvent"
     WHERE "createdAt" < ${DATABASE_NOW} - interval '30 days'`;
 
+  if (isStorageShared()) return 0;
+
   const claimed = await client.$queryRaw<{ key: string }[]>`
     UPDATE "UnreferencedFile" SET "claimedAt" = ${DATABASE_NOW}
     WHERE key IN (
       SELECT f.key FROM "UnreferencedFile" f
-      WHERE f."deleteAfter" <= ${DATABASE_NOW}
-        AND (f."claimedAt" IS NULL
-             OR f."claimedAt" < ${DATABASE_NOW} - interval '10 minutes')
+      WHERE (${includeWaiting}::boolean
+             OR (f."deleteAfter" <= ${DATABASE_NOW}
+                 AND (f."claimedAt" IS NULL
+                      OR f."claimedAt"
+                         < ${DATABASE_NOW} - interval '10 minutes')))
         AND NOT EXISTS (SELECT 1 FROM "Asset" a WHERE a.key = f.key)
         AND NOT EXISTS (
           SELECT 1 FROM "Protocol" p WHERE p."originalFileKey" = f.key

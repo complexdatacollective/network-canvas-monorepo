@@ -165,10 +165,7 @@ try {
     { timeout: DATA_MIGRATION_TIMEOUT_MS },
   );
 
-  await sweepAtSetup(prisma, {
-    // eslint-disable-next-line no-process-env
-    previewDatabaseBranch: process.env.PREVIEW_DATABASE_BRANCH,
-  });
+  await sweepAtSetup(prisma);
 } catch (error) {
   console.error('Error during database setup:', error);
   setupFailed = true;

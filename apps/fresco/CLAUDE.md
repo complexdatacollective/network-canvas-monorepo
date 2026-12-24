@@ -172,6 +172,15 @@ deployment whose previews share its production database therefore never
 migrates it from a preview. A pull request into a branch that has no preview
 database gets none, and its preview is skipped by `netlify-should-build.sh`.
 
+The copied database includes the storage settings, so a preview reads and
+writes the bucket of its base. While `PREVIEW_DATABASE_BRANCH` is set, Fresco
+therefore deletes no stored file and marks no `UnreferencedFile` row for
+deletion. `lib/storage/sharedStorage.ts` makes that decision. The sweep
+(`lib/storage/sweepFiles.ts`) and the two functions that send a deletion to S3
+or UploadThing (`deleteFromS3`, `deleteFromUploadThing`) call it, so every path
+is covered. Delete stored files only through those functions. The files that a
+preview uploads stay in the bucket.
+
 ## Hotfix releases (when main is ahead)
 
 The normal lane always mirrors `main`, so it can only ship a patch together
@@ -737,7 +746,10 @@ lib/
   schema 7 protocol is brought up to schema 8 (as Fresco 4 did), and anything
   older is refused (`OLDEST_SUPPORTED_SCHEMA_VERSION` in `fresco.config.ts`).
   `migrate-and-start.sh` runs `scripts/setup-database.ts`, which applies the
-  Prisma migrations and a categorical-answer clean-up, in one transaction. The
+  Prisma migrations, then runs a categorical-answer clean-up in one
+  transaction, and then deletes the stored files that nothing uses
+  (`scripts/sweep-at-setup.ts`). A failure to delete files does not stop the
+  startup, and a preview deletes none. The
   pinned packages and the vendoring overrides of the release test and hotfix
   lanes are scoped so pending code never replaces them (`overrideSelector`
   and `schema8StackEdges` in `scripts/release/vendor-workspace-packages.mjs`).

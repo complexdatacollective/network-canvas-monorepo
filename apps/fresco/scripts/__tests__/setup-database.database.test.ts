@@ -219,10 +219,7 @@ it('gives up when storage does not answer', async () => {
   answer = null;
   const client = connectTo(env.DATABASE_URL ?? '');
   try {
-    await sweepAtSetup(client, {
-      previewDatabaseBranch: undefined,
-      timeoutMs: 1000,
-    });
+    await sweepAtSetup(client, { timeoutMs: 1000 });
   } finally {
     await client.$disconnect();
     storage.closeAllConnections();
