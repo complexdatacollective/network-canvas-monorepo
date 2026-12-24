@@ -50,7 +50,7 @@ export type MigrationPreview = Readonly<{
 
 type Refused = { status: 'refused'; refusal: MigrationRefusal };
 
-const sectionsOf = (
+export const sectionsOf = (
   document: CurrentProtocol,
 ): Map<ProtocolSectionId, SectionDoc> =>
   new Map(
