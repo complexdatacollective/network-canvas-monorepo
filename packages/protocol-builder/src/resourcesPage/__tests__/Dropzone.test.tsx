@@ -111,7 +111,7 @@ describe('Dropzone', () => {
     expect(dropzone).not.toHaveAttribute('aria-busy');
   });
 
-  it('does not accept files while disabled', () => {
+  it('does not accept files while disabled', async () => {
     const onDrop = vi.fn(() => Promise.resolve());
     render(<Dropzone accepts={['.json']} onDrop={onDrop} disabled />);
     const dropzone = screen.getByRole('button', { name: 'Upload file' });
@@ -121,6 +121,8 @@ describe('Dropzone', () => {
       dropzone,
       new File(['{}'], 'data.json', { type: 'application/octet-stream' }),
     );
+    // A drop is read asynchronously.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(onDrop).not.toHaveBeenCalled();
   });
 

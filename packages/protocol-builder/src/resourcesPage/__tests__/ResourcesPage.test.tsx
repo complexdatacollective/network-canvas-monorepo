@@ -357,7 +357,6 @@ describe('while files cannot be added', () => {
     expect(upload()).toHaveAttribute('aria-disabled', 'true');
     expect(upload()).toHaveAccessibleDescription(REASON);
     expect(picker()).toBeDisabled();
-    drop(csv());
     fireEvent.click(await getCard('participants.csv'));
     await Promise.resolve();
     expect(openPicker).not.toHaveBeenCalled();
@@ -372,6 +371,45 @@ describe('while files cannot be added', () => {
     expect(
       screen.getByRole('menuitem', { name: 'Delete resource' }),
     ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('ignores a dropped file, and accepts one once files can be added', async () => {
+    const editing = makeHost();
+    const importFile = vi.fn(editing.resources.importFile);
+    let reason: string | null = REASON;
+    let notify = () => {};
+    renderPage(
+      withResources(editing, {
+        importFile,
+        importUnavailable: {
+          subscribe: (listener) => {
+            const previous = notify;
+            notify = () => {
+              previous();
+              listener();
+            };
+            return () => {};
+          },
+          getSnapshot: () => reason,
+        },
+      }),
+    );
+
+    drop(csv('refused.csv'));
+    // A drop is read asynchronously, so one that was not ignored would only be
+    // imported after this.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(importFile).not.toHaveBeenCalled();
+
+    act(() => {
+      reason = null;
+      notify();
+    });
+    drop(csv('roster.csv'));
+    await getCard('roster.csv');
+    expect(importFile.mock.calls.map(([{ file }]) => file.name)).toEqual([
+      'roster.csv',
+    ]);
   });
 });
 
