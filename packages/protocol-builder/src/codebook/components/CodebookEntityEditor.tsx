@@ -1418,6 +1418,8 @@ function EntityEditor({
         // rather than leaving a control on screen that does nothing.
         dismissible={!busy}
         closeDialog={requestClose}
+        // Opened to a definition, its section takes the focus itself.
+        {...(focus === undefined ? {} : { initialFocus: false })}
         {...(dialog.finalFocus === undefined
           ? {}
           : { finalFocus: dialog.finalFocus })}

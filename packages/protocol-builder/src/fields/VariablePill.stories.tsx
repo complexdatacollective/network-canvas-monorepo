@@ -54,7 +54,7 @@ export const OneAttribute: Story = {};
 /**
  * The nine kinds of value that the protocol schema defines, a function and a
  * node’s Label, each in its own colour and with its own mark, except that a
- * Label, which is text, has the mark of Text.
+ * Label, which is text, has those of Text.
  */
 export const EveryKind: Story = {
   render: () => (
@@ -79,7 +79,7 @@ export const EveryKind: Story = {
       // a missing asset decodes to a zero-width image.
       const background = getComputedStyle(root).backgroundColor;
       await expect(background).not.toBe('rgba(0, 0, 0, 0)');
-      // Each kind has an accent of its own.
+      // Each kind but the Label has an accent of its own.
       backgrounds.add(background);
 
       const icon = root.querySelector('img');
@@ -89,7 +89,7 @@ export const EveryKind: Story = {
       icons.add(icon.currentSrc || icon.src);
     }
 
-    await expect(backgrounds.size).toBe(EVERY_KIND.length);
+    await expect(backgrounds.size).toBe(EVERY_KIND.length - 1);
     await expect(icons.size).toBe(EVERY_KIND.length - 1);
   },
 };

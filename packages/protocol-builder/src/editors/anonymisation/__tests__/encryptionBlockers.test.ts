@@ -16,6 +16,7 @@ const FRIENDS = testTypeId('friends');
 /** The attributes that are to be encrypted: one of text, and one a number. */
 const SECRET = testVariableId('secret');
 const AMOUNT = testVariableId('amount');
+const OTHER = testVariableId('other');
 const WRITTEN = testId('dynamic attribute/written');
 const COUNTED = testId('dynamic attribute/counted');
 const CONDITION = testId('condition');
@@ -60,6 +61,7 @@ const codebookWith = ({
         variables: {
           [SECRET]: { name: 'secret', type: 'text' },
           [AMOUNT]: { name: 'amount', type: 'number' },
+          [OTHER]: { name: 'other', type: 'text' },
         },
         ...person,
       },
@@ -320,6 +322,38 @@ describe('what keeps an attribute from being encrypted', () => {
     });
     // One of type Text shows the encrypted answer.
     expect(blockersOf({ codebook, attribute: SECRET })).toEqual(NOTHING);
+  });
+
+  it('is nothing that reads it only to test whether it is answered, however it is compared', () => {
+    const present = {
+      name: 'Written',
+      type: 'text',
+      value: {
+        cases: [
+          {
+            conditionId: CONDITION,
+            when: 'met',
+            value: { value: ofNode(OTHER) },
+          },
+        ],
+      },
+    };
+    const codebook = codebookWith({
+      person: {
+        dynamicAttributes: { [WRITTEN]: present },
+        conditions: conditionOf(nodeRule(SECRET, 'EXISTS'), 'node'),
+      },
+    });
+    const stage = stageWith({
+      filter: { rules: [nodeRule(WRITTEN)] },
+      conditions: conditionOf(functionRule()),
+      functions: { [FUNCTION]: { function: 'initials', from: written } },
+    });
+    expect(blockersOf({ stage, codebook })).toEqual(NOTHING);
+    // The answer that the dynamic attribute gives is compared.
+    expect(
+      blockersOf({ stage, codebook, attribute: OTHER }).stageRules,
+    ).toEqual([{ stage, count: 2 }]);
   });
 
   it('is nothing that only tests whether it is answered', () => {

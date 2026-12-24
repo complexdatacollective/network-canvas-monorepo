@@ -508,25 +508,40 @@ export const AddingAShape: Story = {
   },
 };
 
+/** The dialog of a node type, opened to its Label or a dynamic attribute. */
+const renderOpenedTo = (focus: string) => () => (
+  <CodebookEntityEditor
+    mode="update"
+    sessionKey={`storybook-opened-to-${focus}`}
+    dialog={{ title: 'Edit this node type', open: true }}
+    subject={{ entity: 'node', type: PERSON_ID }}
+    focus={focus}
+    initialDraft={PERSON_WITH_DYNAMIC_ATTRIBUTES}
+    authoritativeDocument={PERSON_WITH_DYNAMIC_ATTRIBUTES}
+    existingEntityNames={['Place']}
+    onCancel={() => undefined}
+    onSubmit={refuseToSave}
+  />
+);
+
+/** An editor opened to a dynamic attribute has the focus on its button. */
+export const OpenedToADynamicAttribute: Story = {
+  render: renderOpenedTo(UNUSED_ID),
+  play: async () => {
+    const dialog = within(await screen.findByRole('dialog'));
+    const button = await dialog.findByRole('button', {
+      name: 'Delete dynamic attribute Unused',
+    });
+    await waitFor(() => expect(button).toHaveFocus());
+  },
+};
+
 /**
  * The Label: a section of its own before the dynamic attributes, with a text
  * editor. An editor opened to the label has the focus in that text editor.
  */
 export const Label: Story = {
-  render: () => (
-    <CodebookEntityEditor
-      mode="update"
-      sessionKey="storybook-opened-to-label"
-      dialog={{ title: 'Edit this node type', open: true }}
-      subject={{ entity: 'node', type: PERSON_ID }}
-      focus="label"
-      initialDraft={PERSON_WITH_DYNAMIC_ATTRIBUTES}
-      authoritativeDocument={PERSON_WITH_DYNAMIC_ATTRIBUTES}
-      existingEntityNames={['Place']}
-      onCancel={() => undefined}
-      onSubmit={refuseToSave}
-    />
-  ),
+  render: renderOpenedTo('label'),
   play: async () => {
     const dialog = within(await screen.findByRole('dialog'));
     const field = await dialog.findByRole('textbox', { name: 'Label' });
