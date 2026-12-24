@@ -5,6 +5,7 @@ import { withoutSuppliedWording } from '@codaco/interview/supplied-wording';
 
 import { developmentProtocol } from '../../__tests__/developmentProtocol.ts';
 import { testId } from '../../__tests__/testId.ts';
+import type { ProtocolOperation } from '../../operations/types.ts';
 import type { SectionDoc } from '../../sections/apply.ts';
 import {
   ASSETS_SECTION,
@@ -13,6 +14,7 @@ import {
   STAGE_ORDER_SECTION,
 } from '../../sections/protocolSections.ts';
 import { sectionId, type ProtocolSectionId } from '../../sections/taxonomy.ts';
+import { sectionShapeIssues } from '../../sections/validation.ts';
 import { assembledCurrentProtocol } from '../assembledCurrentProtocol.ts';
 import {
   planDeleteEntityType,
@@ -76,6 +78,8 @@ const stage = development.stages.find(({ type }) => type === 'Information');
 if (stage === undefined) throw new Error('No Information stage');
 const STAGE = sectionId({ kind: 'stage', stageId: stage.id });
 const stageDocument = documents[STAGE] ?? {};
+const contentOwner = ['stages', development.stages.indexOf(stage)] as const;
+const contentPath = [...contentOwner, 'content'] as const;
 
 describe('planSubmit', () => {
   it('writes the section, its resources, its words and its codebook in order', () => {
@@ -333,6 +337,285 @@ describe('planOperation', () => {
         '1',
       ),
     ).toMatchObject({ status: 'invalidShape', sectionId: SETTINGS_SECTION });
+  });
+
+  const image = { type: 'image', name: 'Second duck', source: 'duck-2.png' };
+  const withReview = {
+    ...documents,
+    [ASSETS_SECTION]: { ...documents[ASSETS_SECTION], replacement: image },
+    [SETTINGS_SECTION]: {
+      ...documents[SETTINGS_SECTION],
+      experiments: { protocolReview: {} },
+    },
+  };
+  const everyOperation: {
+    [Type in ProtocolOperation['type']]: Extract<
+      ProtocolOperation,
+      { type: Type }
+    >;
+  } = {
+    addLocales: { type: 'addLocales', locales: ['fr'] },
+    removeLocale: { type: 'removeLocale', locale: 'es' },
+    changeLocale: { type: 'changeLocale', from: 'es', to: 'es-MX' },
+    setDefaultLocale: { type: 'setDefaultLocale', locale: 'es' },
+    setFallbackLocale: { type: 'setFallbackLocale', locale: 'en' },
+    setLocalizedStrings: {
+      type: 'setLocalizedStrings',
+      updates: [{ path: contentPath, value: { en: 'Changed' } }],
+      definitions: [
+        {
+          owner: contentOwner,
+          key: 'conditions',
+          value: stage.conditions ?? {},
+        },
+      ],
+    },
+    setDetails: { type: 'setDetails', name: 'Renamed', description: 'About' },
+    enableProtocolReview: { type: 'enableProtocolReview' },
+    disableProtocolReview: { type: 'disableProtocolReview' },
+    setReviewStudyContext: {
+      type: 'setReviewStudyContext',
+      studyContext: {
+        synopsis: 'A study',
+        population: 'Adults',
+        administration: 'face_to_face',
+        researchQuestions: ['Who supports whom?'],
+      },
+    },
+    moveStage: {
+      type: 'moveStage',
+      stageId: stage.id,
+      beforeStageId: development.stages[0]?.id ?? null,
+    },
+    duplicateStage: {
+      type: 'duplicateStage',
+      stageId: stage.id,
+      newStageId: testId('copy'),
+      label: 'Copy',
+    },
+    removeResource: { type: 'removeResource', resourceId: 'rubberduck' },
+    replaceResource: {
+      type: 'replaceResource',
+      resourceId: 'rubberduck',
+      replacementId: 'replacement',
+    },
+    replaceProtocol: {
+      type: 'replaceProtocol',
+      base: '1',
+      protocol: { ...assembledCurrentProtocol(withReview), name: 'Fixed' },
+    },
+  };
+  const startingFrom: Partial<
+    Record<ProtocolOperation['type'], PlanContext['documents']>
+  > = {
+    enableProtocolReview: documents,
+    setFallbackLocale: {
+      ...withReview,
+      [SETTINGS_SECTION]: {
+        ...withReview[SETTINGS_SECTION],
+        localization: { defaultLocale: 'yua', locales: ['yua', 'en', 'es'] },
+      },
+    },
+  };
+
+  it.each(Object.values(everyOperation))(
+    'takes a well-formed operation of the type $type',
+    (operation) => {
+      const plan = planned(
+        planOperation(
+          {
+            ...context(),
+            documents: startingFrom[operation.type] ?? withReview,
+          },
+          operation,
+          '1',
+        ),
+      );
+      expect(plan.writes).not.toEqual([]);
+    },
+  );
+
+  it('refuses text definitions that make a section malformed', () => {
+    const [conditionId = ''] = Object.keys(stage.conditions ?? {});
+    expect(
+      planOperation(
+        context(),
+        {
+          type: 'setLocalizedStrings',
+          updates: [],
+          definitions: [
+            {
+              owner: contentOwner,
+              key: 'conditions',
+              value: { [conditionId]: { rules: 'all' } },
+            },
+          ],
+        },
+        '1',
+      ),
+    ).toMatchObject({ status: 'invalidShape', sectionId: STAGE });
+  });
+
+  describe('when a stored section is already malformed', () => {
+    const form = development.stages.find(({ type }) => type === 'EgoForm');
+    if (form?.type !== 'EgoForm') throw new Error('No form');
+    const FORM = sectionId({ kind: 'stage', stageId: form.id });
+    const { fields } = form.form;
+    const malformed = (stageId: string, changes: SectionDoc): PlanContext => {
+      const id = sectionId({ kind: 'stage', stageId });
+      return {
+        ...context(),
+        documents: { ...documents, [id]: { ...documents[id], ...changes } },
+      };
+    };
+    const badFields = (...bad: number[]) => ({
+      ...form.form,
+      fields: fields.map((field, index) =>
+        bad.includes(index) ? { ...field, hint: 5 } : field,
+      ),
+    });
+    const replacedBy = (
+      from: PlanContext,
+      stageId: string,
+      changes: SectionDoc,
+    ) => {
+      const current = assembledCurrentProtocol(from.documents);
+      return planOperation(
+        from,
+        {
+          type: 'replaceProtocol',
+          base: '1',
+          protocol: {
+            ...current,
+            stages: current.stages.map((each) =>
+              each.id === stageId ? Object.assign({}, each, changes) : each,
+            ),
+          },
+        },
+        '1',
+      );
+    };
+
+    it('starts from faults that the check reports', () => {
+      const from = malformed(form.id, { form: badFields(0, 1) });
+      const issues = sectionShapeIssues(FORM, from.documents[FORM] ?? {});
+      expect(issues.map(({ path }) => path)).toEqual([
+        ['form', 'fields', 0, 'hint'],
+        ['form', 'fields', 1, 'hint'],
+      ]);
+    });
+
+    it.each([
+      everyOperation.addLocales,
+      everyOperation.changeLocale,
+      everyOperation.setDetails,
+      everyOperation.setLocalizedStrings,
+      everyOperation.moveStage,
+      everyOperation.removeResource,
+    ])('still takes $type, which does not add the fault', (operation) => {
+      const from = malformed(stage.id, {
+        skipLogic: { action: 'NEVER' },
+        label: '',
+      });
+      expect(planOperation(from, operation, '1').status).toBe('ok');
+    });
+
+    it('takes a change of the language that a malformed translation is in', () => {
+      const from = malformed(stage.id, { content: { en: 'Text', es: '{' } });
+      const pathsOf = (held: PlanContext['documents']) =>
+        sectionShapeIssues(STAGE, held[STAGE] ?? {}).map(({ path }) => path);
+      expect(pathsOf(from.documents)).toEqual([['content', 'es']]);
+      const { writes } = planned(
+        planOperation(from, everyOperation.changeLocale, '1'),
+      );
+      expect(pathsOf(documentsAfter(from.documents, writes))).toEqual([
+        ['content', 'es-MX'],
+      ]);
+    });
+
+    it('takes a repair of one fault of two', () => {
+      const from = malformed(form.id, { form: badFields(0, 1) });
+      expect(replacedBy(from, form.id, { form: badFields(1) }).status).toBe(
+        'ok',
+      );
+    });
+
+    it('takes the removal of an item before a malformed one', () => {
+      const from = malformed(form.id, { form: badFields(1) });
+      const { fields: held } = badFields(1);
+      expect(
+        replacedBy(from, form.id, {
+          form: { ...form.form, fields: held.slice(1) },
+        }).status,
+      ).toBe('ok');
+    });
+
+    it('takes a repair that lets the check see a fault that was there', () => {
+      // The check compares the fields only once each of them is well formed.
+      const withRepeat = (list: readonly unknown[]) => ({
+        form: {
+          ...form.form,
+          fields: [...list, { ...fields[1], id: testId('repeat') }],
+        },
+      });
+      const from = malformed(form.id, withRepeat(badFields(0).fields));
+      const repaired = withRepeat(fields);
+      const pathsOf = (document: SectionDoc) =>
+        sectionShapeIssues(FORM, document).map(({ path }) => path);
+      expect(pathsOf(from.documents[FORM] ?? {})).toEqual([
+        ['form', 'fields', 0, 'hint'],
+      ]);
+      expect(pathsOf({ ...documents[FORM], ...repaired })).toEqual([
+        ['form', 'fields', fields.length, 'variable'],
+      ]);
+      expect(replacedBy(from, form.id, repaired).status).toBe('ok');
+    });
+
+    it('refuses another fault, and reports that one only', () => {
+      const from = malformed(form.id, { form: badFields(0) });
+      expect(replacedBy(from, form.id, { form: badFields(0, 1) })).toEqual({
+        status: 'invalidShape',
+        sectionId: FORM,
+        issues: [
+          expect.objectContaining({ path: ['form', 'fields', 1, 'hint'] }),
+        ],
+      });
+    });
+
+    it('refuses the same fault in another place, although one is repaired', () => {
+      const from = malformed(form.id, { form: badFields(0) });
+      expect(replacedBy(from, form.id, { form: badFields(1) })).toMatchObject({
+        status: 'invalidShape',
+        sectionId: FORM,
+      });
+    });
+
+    it('refuses a copy of a malformed stage, which would add its faults', () => {
+      const from = malformed(stage.id, { skipLogic: { action: 'NEVER' } });
+      expect(
+        planOperation(from, everyOperation.duplicateStage, '1'),
+      ).toMatchObject({
+        status: 'invalidShape',
+        sectionId: sectionId({ kind: 'stage', stageId: testId('copy') }),
+      });
+    });
+
+    it('takes the removal of a malformed resource', () => {
+      const from = {
+        ...context(),
+        documents: {
+          ...documents,
+          [ASSETS_SECTION]: {
+            ...documents[ASSETS_SECTION],
+            rubberduck: { type: 'image', name: 'Duck' },
+            other: { type: 'image', name: 'Also without a source' },
+          },
+        },
+      };
+      expect(
+        planOperation(from, everyOperation.removeResource, '1').status,
+      ).toBe('ok');
+    });
   });
 
   it('is blocked by a section that somebody edits, and not by others', () => {
