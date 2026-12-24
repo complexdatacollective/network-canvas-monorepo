@@ -433,6 +433,39 @@ describe('what a dynamic attribute can read', () => {
     expect(tied('a')).toBe(false);
   });
 
+  it('compares a node that is not in the network yet with the nodes of its type', () => {
+    const FEWEST = testId('condition has the fewest ties');
+    const codebook = codebookWith(
+      { [RESULT]: { name: 'x', type: 'boolean', conditionId: FEWEST } },
+      {
+        conditions: {
+          [FEWEST]: {
+            about: 'node',
+            rules: [
+              {
+                type: 'edge',
+                id: testId('rule fewest'),
+                options: { count: 'FEWEST' },
+              },
+            ],
+          },
+        },
+      },
+    );
+    // Person b has a tie and person a has none.
+    const connectivity = buildConnectivityIndex(NODES, [
+      { _uid: 'e', type: KNOWS, from: 'b', to: 'c', attributes: {} },
+    ]);
+    expect(
+      valueOf(
+        readDynamicValue(
+          { kind: 'dynamicAttribute', role: 'node', id: RESULT },
+          onScreen(codebook, {}, { connectivity, entityIds: {} }),
+        ),
+      ),
+    ).toBe(true);
+  });
+
   it('is its node’s number, whether the host or the network gives it', () => {
     const NUMBER = testId('function number');
     const codebook = codebookWith(

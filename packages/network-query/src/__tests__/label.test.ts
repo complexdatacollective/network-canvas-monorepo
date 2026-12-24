@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   asEntityAttributeReference,
@@ -20,6 +20,7 @@ import {
   labelPlan,
 } from '../label.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
+import { createValueCache } from '../valueCache.ts';
 import {
   attributeName,
   formattersIn,
@@ -463,6 +464,35 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
     expect(labelOf({ [ALIAS]: 'Ace' }, definition, { codebook }).text).toBe(
       'Ac of 2',
     );
+  });
+
+  it('works out a value of the interview once for all the Labels that share a cache', () => {
+    const SIZE = testId('dynamic size');
+    const COUNT = testId('function count');
+    const definition = customType({ en: `{${interviewName(SIZE)}}` });
+    const codebook: ValuesCodebook = {
+      ...codebookWith(definition),
+      interview: {
+        functions: { [COUNT]: { function: 'numberOfNodes', nodeType: PERSON } },
+        dynamicAttributes: {
+          [SIZE]: {
+            name: 'size',
+            type: 'number',
+            value: { value: functionName(COUNT) },
+          },
+        },
+      },
+    };
+    const index = createNetworkIndex(nodes);
+    const countOf = vi.fn(index.countOf);
+    const shared = {
+      codebook,
+      network: { ...index, countOf },
+      values: createValueCache(),
+    };
+    expect(labelOf({}, definition, shared).text).toBe('2');
+    expect(labelOf({}, definition, shared).text).toBe('2');
+    expect(countOf).toHaveBeenCalledTimes(1);
   });
 
   it('shows today’s date as it is given', () => {

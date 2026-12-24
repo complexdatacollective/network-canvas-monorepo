@@ -291,6 +291,23 @@ describe('parameters that read a value', () => {
     ).toBeUndefined();
   });
 
+  it('finds nothing by an answer that is not decrypted yet', () => {
+    const UNDEFINED = testVariableId('undefined');
+    expect(
+      valueOf(searchingFor, {
+        attributes: {
+          node: { [UNDEFINED]: 'found' },
+          ego: { [EGO_TEXT]: [1, 2] },
+        },
+        // The name is the word that a value which is not there is written as.
+        variablesFor: (role) =>
+          role === 'node'
+            ? { [UNDEFINED]: { name: 'undefined', type: 'text' } }
+            : { [EGO_TEXT]: { name: 'which', type: 'text', encrypted: true } },
+      }),
+    ).toBeUndefined();
+  });
+
   it('looks for a regular expression, ignoring case', () => {
     expect(
       valueOf(
@@ -436,6 +453,10 @@ describe('calculations with numbers', () => {
     );
     expect(
       evaluateFunction(uses.multiply, given({ a: 1e200, b: 1e200 })).missing,
+    ).toBe(true);
+    // A finite result that rounding to 15 digits makes too large.
+    expect(
+      evaluateFunction(uses.add, given({ a: Number.MAX_VALUE, b: 0 })).missing,
     ).toBe(true);
   });
 

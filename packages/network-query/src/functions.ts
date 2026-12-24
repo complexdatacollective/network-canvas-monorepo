@@ -157,10 +157,9 @@ const calculated = (
 ): DynamicValueReading => {
   const known = numbers.filter((number) => number !== undefined);
   if (known.length < numbers.length) return MISSING;
-  const result = calculate(known);
-  return Number.isFinite(result)
-    ? present(Number(result.toPrecision(15)))
-    : MISSING;
+  // Rounding can take the largest numbers past what a number can be.
+  const result = Number(calculate(known).toPrecision(15));
+  return Number.isFinite(result) ? present(result) : MISSING;
 };
 
 const sumOf = (numbers: readonly number[]): number =>

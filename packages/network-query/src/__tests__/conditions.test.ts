@@ -71,15 +71,14 @@ describe('function rules', () => {
   });
 
   it('counts an encrypted answer as an answer, even before it is decrypted', () => {
-    expect(
-      conditionHolds(
-        functionRule(FIND, 'EXISTS'),
-        sources(
-          { [NAME]: [1, 2] },
-          { readAttribute: () => ({ kind: 'encrypted' }) },
-        ),
-      ),
-    ).toBe(true);
+    const locked = sources(
+      { [NAME]: [1, 2] },
+      { readAttribute: () => ({ kind: 'encrypted' }) },
+    );
+    expect(conditionHolds(functionRule(FIND, 'EXISTS'), locked)).toBe(true);
+    expect(conditionHolds(functionRule(FIND, 'NOT_EXISTS'), locked)).toBe(
+      false,
+    );
   });
 
   it('compares a function’s result with a number', () => {
