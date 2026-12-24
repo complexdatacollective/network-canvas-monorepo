@@ -18,7 +18,6 @@ import {
   type ProtocolValidationError,
   validateProtocol,
 } from '@codaco/protocol-validation';
-import { protocolFileErrorMessages } from '@codaco/protocol-validation/messages';
 import { ensureError } from '@codaco/shared-consts';
 import { posthog } from '~/analytics';
 import { APP_SCHEMA_VERSION } from '~/config';
@@ -65,6 +64,7 @@ import {
   putStoredProtocol,
   writeUpgradedLegacyCopy,
 } from '~/utils/protocolLibrary';
+import type { ProtocolValidationFailure } from '~/utils/protocolValidationFailure';
 import { reportError } from '~/utils/reportError';
 import { isStorageUnavailableError } from '~/utils/storageErrors';
 import { admitStoredProtocol } from '~/utils/storedProtocolAdmission';
@@ -153,16 +153,10 @@ export type ProtocolOpenResult =
     }
   | {
       status: 'validation-error';
-      /** Each issue, in English, for the dialog's details. */
+      /** What went wrong, in English, for the researcher to copy. */
       message: string;
-      /** Replace the dialog's general title and sentence when present. */
-      localizedTitle?: LocalizedText;
-      localizedMessage?: LocalizedText;
-      /**
-       * Show the issues without the researcher opening the details: true when
-       * they are what the researcher has to correct, not a record for support.
-       */
-      showDetails?: boolean;
+      /** What the dialog explains to the researcher. */
+      failure: ProtocolValidationFailure;
     }
   | {
       status: 'migration-required';
@@ -195,11 +189,7 @@ const describeThrownMigration = (
     return {
       status: 'validation-error',
       message: formatRefusedContent(caught.problems),
-      localizedTitle: { message: extraMessages.failed },
-      localizedMessage: {
-        message: protocolFileErrorMessages.upgradeRefusedContent,
-      },
-      showDetails: true,
+      failure: { reason: 'refused-content', problems: caught.problems },
     };
   }
   const { title, message, detail } = describeMigrationFailure(
@@ -209,6 +199,15 @@ const describeThrownMigration = (
   );
   return { status: 'error', title, message, detail };
 };
+
+const validationErrorResult = (
+  error: ProtocolValidationError,
+  protocol: unknown,
+): Extract<ProtocolOpenResult, { status: 'validation-error' }> => ({
+  status: 'validation-error',
+  message: error.message,
+  failure: { reason: 'issues', protocol, issues: error.issues },
+});
 
 // A protocol failed schema validation during import. This is an expected
 // outcome for an old or malformed file, so we record an analytics event
@@ -474,8 +473,7 @@ export const openLocalNetcanvas = createAppAsyncThunk(
 
       if (!validationResult.success) {
         trackImportValidationFailure('local', validationResult.error);
-        const errorMessage = ensureError(validationResult.error).message;
-        return { status: 'validation-error', message: errorMessage };
+        return validationErrorResult(validationResult.error, migratedProtocol);
       }
 
       const finalProtocol = migratedProtocol as CurrentProtocol;
@@ -734,8 +732,7 @@ const openInMemoryProtocol = async (
 
     if (!validationResult.success) {
       trackImportValidationFailure(source, validationResult.error);
-      const errorMessage = ensureError(validationResult.error).message;
-      return { status: 'validation-error', message: errorMessage };
+      return validationErrorResult(validationResult.error, finalProtocol);
     }
 
     const finalName = name ?? protocol.name;
@@ -830,6 +827,11 @@ export const openSketchProtocol = createAppAsyncThunk(
       return {
         status: 'validation-error',
         message: `Sketch sent a schema ${protocol.schemaVersion} protocol; this Architect expects schema ${APP_SCHEMA_VERSION}.`,
+        failure: {
+          reason: 'schema-version',
+          found: protocol.schemaVersion,
+          expected: APP_SCHEMA_VERSION,
+        },
       };
     }
     const result = await openInMemoryProtocol(
@@ -1121,10 +1123,7 @@ export const upgradeLegacyProtocol = createAppAsyncThunk(
       const validation = await validateProtocol(protocol, { draft: true });
       if (!validation.success) {
         trackImportValidationFailure('legacy-library', validation.error);
-        return {
-          status: 'validation-error',
-          message: ensureError(validation.error).message,
-        };
+        return validationErrorResult(validation.error, protocol);
       }
 
       const copy = await writeUpgradedLegacyCopy({

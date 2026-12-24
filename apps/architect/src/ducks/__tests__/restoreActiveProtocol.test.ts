@@ -186,6 +186,7 @@ describe('restoreActiveProtocolFromLibrary', () => {
     const refusal = {
       status: 'validation-error',
       message: 'Legacy protocol is invalid',
+      failure: { reason: 'issues', protocol: legacy, issues: [] },
     } as const;
     const admit = vi.fn().mockResolvedValue({
       success: false,
@@ -247,6 +248,11 @@ describe('restoreActiveProtocolFromLibrary', () => {
       expect(onInvalid).toHaveBeenCalledWith({
         status: 'validation-error',
         message: expect.stringContaining('schema version 8'),
+        failure: {
+          reason: 'schema-version',
+          found: 8,
+          expected: APP_SCHEMA_VERSION,
+        },
       });
       expect(replaceProtocolRoute).toHaveBeenCalledTimes(1);
     });

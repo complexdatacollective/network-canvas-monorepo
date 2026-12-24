@@ -65,7 +65,7 @@
   },
   "architect.additional.protocolOpenDialogs.protocolValidationFailed": {
     "defaultMessage": "Protocol Validation Failed",
-    "description": "Title of the error dialog shown when a protocol file could not be opened because it failed validation against the protocol schema."
+    "description": "Title of the dialog shown when a protocol file cannot be opened because it is not valid, and when the latest change made the open protocol invalid."
   },
   "architect.additional.protocolOpenDialogs.resourcesMissingDescription": {
     "defaultMessage": "This protocol refers to files that were not included in it: {assetList}. Everything else opened normally. Add the files again in Resources — until you do, the protocol cannot be downloaded.",
@@ -74,10 +74,6 @@
   "architect.additional.protocolOpenDialogs.resourcesMissingTitle": {
     "defaultMessage": "Some resources are missing",
     "description": "Title of the warning dialog shown after a protocol opens but some of the resource files (images, video, audio, network data) it refers to were not included in the protocol file."
-  },
-  "architect.additional.protocolOpenDialogs.theProtocolCouldNotBeOpened": {
-    "defaultMessage": "The protocol could not be opened due to validation errors:",
-    "description": "Introductory sentence in the validation error dialog, shown above the technical details of the validation errors found in the protocol file."
   },
   "architect.additional.protocolOpenDialogs.thisProtocolIsNotCompatibleWith": {
     "defaultMessage": "This protocol is not compatible with the current version of Architect.",
@@ -887,6 +883,194 @@
     "defaultMessage": "These changes cannot be saved over the version the other tab saved. The study details you entered are kept. First choose whether to keep or discard this tab’s unsaved changes elsewhere in the protocol, then try again.",
     "description": "Error on the last step of the study details dialog for the automated protocol review, when saving is refused: the other tab saved the protocol meanwhile and this tab has other unsaved changes waiting for a decision. The dialog stays open with what the researcher entered."
   },
+  "architect.copyButton.couldNotCopy": {
+    "defaultMessage": "Could not copy",
+    "description": "Label of a button that copies technical details, for the two seconds after the browser refused to copy them to the clipboard."
+  },
+  "architect.describeProtocolProblems.additionalAttributes": {
+    "defaultMessage": "Additional attributes",
+    "description": "Names the attributes that a prompt assigns to each node, in the list of problems found in a protocol."
+  },
+  "architect.describeProtocolProblems.attributeNamed": {
+    "defaultMessage": "Attribute “{name}”",
+    "description": "Names one attribute of the codebook in the list of problems found in a protocol. name is the researcher’s name for it."
+  },
+  "architect.describeProtocolProblems.attributeUnnamed": {
+    "defaultMessage": "An attribute without a name",
+    "description": "As attributeNamed, for an attribute of the codebook that has no name."
+  },
+  "architect.describeProtocolProblems.background": {
+    "defaultMessage": "Background",
+    "description": "Names the background setting of a stage in the list of problems found in a protocol."
+  },
+  "architect.describeProtocolProblems.cardOptions": {
+    "defaultMessage": "Card display",
+    "description": "Names the settings for what a roster card shows, in the list of problems found in a protocol."
+  },
+  "architect.describeProtocolProblems.color": {
+    "defaultMessage": "Color",
+    "description": "Names the color setting of a node type, edge type or prompt in the list of problems found in a protocol."
+  },
+  "architect.describeProtocolProblems.columnMapping": {
+    "defaultMessage": "Data file columns",
+    "description": "Names the setting that maps the columns of a data file to attributes, in the list of problems found in a protocol."
+  },
+  "architect.describeProtocolProblems.connectionRule": {
+    "defaultMessage": "Allowed connection {position, number}",
+    "description": "Names one entry in an edge type’s list of allowed connections (which node types the edge type may connect), in the list of problems found in a protocol. position is counted from 1."
+  },
+  "architect.describeProtocolProblems.disease": {
+    "defaultMessage": "Disease {position, number}",
+    "description": "Names one disease of a pedigree stage in the list of problems found in a protocol. position is counted from 1."
+  },
+  "architect.describeProtocolProblems.duplicateId": {
+    "defaultMessage": "This has the same internal ID as another part of the protocol.",
+    "description": "A problem found in a protocol, shown after the name of the part that has the problem. An internal ID is a code that Architect gives to each part of a protocol, which researchers do not see."
+  },
+  "architect.describeProtocolProblems.field": {
+    "defaultMessage": "Field {position, number}",
+    "description": "Names one field of a form in the list of problems found in a protocol. position is counted from 1."
+  },
+  "architect.describeProtocolProblems.filter": {
+    "defaultMessage": "Filter",
+    "description": "Names the network filter of a stage or side panel in the list of problems found in a protocol. Noun."
+  },
+  "architect.describeProtocolProblems.form": {
+    "defaultMessage": "Form",
+    "description": "Names the form of a stage in the list of problems found in a protocol."
+  },
+  "architect.describeProtocolProblems.functionNamed": {
+    "defaultMessage": "Function “{name}”",
+    "description": "Names one function of the codebook (which calculates a value, such as the number of nodes) in the list of problems found in a protocol. name is the researcher’s name for it."
+  },
+  "architect.describeProtocolProblems.functionUnnamed": {
+    "defaultMessage": "A function without a name",
+    "description": "As functionNamed, for a function that has no name of its own."
+  },
+  "architect.describeProtocolProblems.highlighting": {
+    "defaultMessage": "Highlighting",
+    "description": "Names the settings for which nodes are highlighted, in the list of problems found in a protocol. Noun."
+  },
+  "architect.describeProtocolProblems.invalidId": {
+    "defaultMessage": "The internal ID is missing or not valid.",
+    "description": "A problem found in a protocol, shown after the name of the part that has the problem. An internal ID is a code that Architect gives to each part of a protocol, which researchers do not see."
+  },
+  "architect.describeProtocolProblems.item": {
+    "defaultMessage": "Item {position, number}",
+    "description": "Names one content item of a stage in the list of problems found in a protocol. position is counted from 1."
+  },
+  "architect.describeProtocolProblems.label": {
+    "defaultMessage": "Label",
+    "description": "Names the label of a node type, edge type or answer option in the list of problems found in a protocol. Noun."
+  },
+  "architect.describeProtocolProblems.languages": {
+    "defaultMessage": "Languages",
+    "description": "Names the settings for a protocol’s languages in the list of problems found in a protocol."
+  },
+  "architect.describeProtocolProblems.layout": {
+    "defaultMessage": "Layout",
+    "description": "Names the layout setting of a stage in the list of problems found in a protocol."
+  },
+  "architect.describeProtocolProblems.layoutMissing": {
+    "defaultMessage": "This uses a layout that is not in the codebook.",
+    "description": "A problem found in a protocol, shown after the name of the part that has the problem, such as “Prompt 2”."
+  },
+  "architect.describeProtocolProblems.layoutNamed": {
+    "defaultMessage": "Layout “{name}”",
+    "description": "Names one layout of the codebook in the list of problems found in a protocol. name is the researcher’s name for it."
+  },
+  "architect.describeProtocolProblems.layoutUnnamed": {
+    "defaultMessage": "A layout without a name",
+    "description": "As layoutNamed, for a layout that has no name."
+  },
+  "architect.describeProtocolProblems.logic": {
+    "defaultMessage": "Logic",
+    "description": "Names the logic that chooses which version of some wording is shown, in the list of problems found in a protocol. Noun."
+  },
+  "architect.describeProtocolProblems.missing": {
+    "defaultMessage": "A required value is missing.",
+    "description": "A problem found in a protocol, shown after the name of the setting that has no value."
+  },
+  "architect.describeProtocolProblems.name": {
+    "defaultMessage": "Name",
+    "description": "Names the name of a stage, codebook entry or protocol in the list of problems found in a protocol. Noun."
+  },
+  "architect.describeProtocolProblems.notAllowed": {
+    "defaultMessage": "The value is not allowed.",
+    "description": "A problem found in a protocol, shown after the name of the setting whose value is not allowed."
+  },
+  "architect.describeProtocolProblems.notSetUpCorrectly": {
+    "defaultMessage": "Some of its settings are missing or not allowed.",
+    "description": "A problem found in a protocol, shown after the name of the part that has the problem, such as “Prompt 2”."
+  },
+  "architect.describeProtocolProblems.option": {
+    "defaultMessage": "Option {position, number}",
+    "description": "Names one answer option of an attribute in the list of problems found in a protocol. position is counted from 1."
+  },
+  "architect.describeProtocolProblems.panel": {
+    "defaultMessage": "Side panel {position, number}",
+    "description": "Names one side panel of a name generator stage in the list of problems found in a protocol. position is counted from 1."
+  },
+  "architect.describeProtocolProblems.preset": {
+    "defaultMessage": "Preset {position, number}",
+    "description": "Names one preset of a Narrative stage in the list of problems found in a protocol. position is counted from 1."
+  },
+  "architect.describeProtocolProblems.prompt": {
+    "defaultMessage": "Prompt {position, number}",
+    "description": "Names one prompt of a stage in the list of problems found in a protocol. position is counted from 1. A prompt is a question or instruction shown to the participant."
+  },
+  "architect.describeProtocolProblems.quickAdd": {
+    "defaultMessage": "Quick add",
+    "description": "Names the quick add setting of a name generator stage in the list of problems found in a protocol."
+  },
+  "architect.describeProtocolProblems.resourceNamed": {
+    "defaultMessage": "Resource “{name}”",
+    "description": "Names one resource (an image, audio, video or data file) in the list of problems found in a protocol. name is the researcher’s name for it."
+  },
+  "architect.describeProtocolProblems.resourceUnnamed": {
+    "defaultMessage": "A resource without a name",
+    "description": "As resourceNamed, for a resource that has no name."
+  },
+  "architect.describeProtocolProblems.rule": {
+    "defaultMessage": "Rule {position, number}",
+    "description": "Names one rule of a filter, or of skip logic, in the list of problems found in a protocol. position is counted from 1."
+  },
+  "architect.describeProtocolProblems.search": {
+    "defaultMessage": "Search",
+    "description": "Names the settings for searching a roster, in the list of problems found in a protocol. Noun."
+  },
+  "architect.describeProtocolProblems.settingMissing": {
+    "defaultMessage": "The required setting “{setting}” has no value.",
+    "description": "A problem found in a protocol. setting is the English name of the setting in the protocol file, such as “mode”."
+  },
+  "architect.describeProtocolProblems.settingNotAllowed": {
+    "defaultMessage": "The setting “{setting}” has a value that is not allowed.",
+    "description": "A problem found in a protocol. setting is the English name of the setting in the protocol file, such as “mode”."
+  },
+  "architect.describeProtocolProblems.shape": {
+    "defaultMessage": "Shape",
+    "description": "Names the shape setting of a node type in the list of problems found in a protocol."
+  },
+  "architect.describeProtocolProblems.skipLogic": {
+    "defaultMessage": "Skip logic",
+    "description": "Names the skip logic of a stage (the rules that decide whether the stage is skipped) in the list of problems found in a protocol."
+  },
+  "architect.describeProtocolProblems.sorting": {
+    "defaultMessage": "Sorting",
+    "description": "Names the settings for how nodes are sorted, in the list of problems found in a protocol. Noun."
+  },
+  "architect.describeProtocolProblems.typeMissing": {
+    "defaultMessage": "This uses a node or edge type that is not in the codebook.",
+    "description": "A problem found in a protocol, shown after the name of the part that has the problem, such as “Prompt 2”."
+  },
+  "architect.describeProtocolProblems.unrecognized": {
+    "defaultMessage": "{count, plural, one {Architect does not recognize this setting: {settings}.} other {Architect does not recognize these settings: {settings}.}}",
+    "description": "A problem found in a protocol file: it contains settings that do not exist. settings is a list of the names written in the file, each in quotation marks; count is how many there are."
+  },
+  "architect.describeProtocolProblems.validation": {
+    "defaultMessage": "Validation",
+    "description": "Names the validation rules of an attribute in the list of problems found in a protocol. Noun."
+  },
   "architect.document.previewTitle": {
     "defaultMessage": "Architect Preview",
     "description": "Browser tab title for the separate interview preview window. Architect is the product name."
@@ -901,7 +1085,7 @@
   },
   "architect.errors.appErrorBoundary.copied": {
     "defaultMessage": "Copied!",
-    "description": "Label of the Copy error button in the error dialog for the two seconds after the error details have been copied to the clipboard."
+    "description": "Label of a button that copies technical details, for the two seconds after they have been copied to the clipboard."
   },
   "architect.errors.appErrorBoundary.copyError": {
     "defaultMessage": "Copy error",
@@ -3603,25 +3787,37 @@
     "defaultMessage": "Used In",
     "description": "Column header in the table of variables of the printable protocol summary; each row lists the stages that use the variable."
   },
-  "architect.protocolValidationDialogReporter.misconfiguredProtocol": {
-    "defaultMessage": "Misconfigured Protocol",
-    "description": "Title of the dialog shown when the latest change left the open protocol invalid and editing cannot continue."
-  },
   "architect.protocolValidationDialogReporter.returnToStartScreen": {
     "defaultMessage": "Return to Start Screen",
     "description": "Button that leaves the current screen for Architect's start screen."
   },
   "architect.protocolValidationDialogReporter.revertToLastValidState": {
     "defaultMessage": "Revert to Last Valid State",
-    "description": "Button in the Misconfigured Protocol dialog. Pressing it undoes the latest change by restoring the last valid state of the protocol so editing can continue."
+    "description": "Button in the dialog titled Protocol Validation Failed. Pressing it undoes the latest change by restoring the last valid state of the protocol so editing can continue."
   },
-  "architect.protocolValidationDialogReporter.theLatestChangeMadeThisProtocol": {
-    "defaultMessage": "The latest change made this protocol invalid. Revert to the last valid state to continue editing, or return to the start screen.",
-    "description": "Body of the dialog titled Misconfigured Protocol. It offers two buttons: one reverts the protocol to its last valid state, the other returns to the start screen."
+  "architect.protocolValidationFailed.checkFailed": {
+    "defaultMessage": "Architect could not check whether this protocol is still valid after the latest change. Revert to the last valid state to continue editing, or return to the start screen.",
+    "description": "Shown in the dialog titled Protocol Validation Failed, when the check of an edit did not finish. The dialog has two buttons: one reverts the protocol to its last valid state, the other returns to the start screen."
   },
-  "architect.protocolValidationDialogReporter.theProtocolContainsValidationErrors": {
-    "defaultMessage": "Technical details (English):",
-    "description": "Label above the box of technical validation errors in the Misconfigured Protocol dialog. The error text itself is always shown in English, which is what the word in brackets tells the reader."
+  "architect.protocolValidationFailed.copyTechnicalDetails": {
+    "defaultMessage": "Copy technical details",
+    "description": "Button in the dialog titled Protocol Validation Failed that copies the technical description of the problems, which is always in English, to the clipboard."
+  },
+  "architect.protocolValidationFailed.editingIssues": {
+    "defaultMessage": "The latest change made this protocol invalid. Revert to the last valid state to continue editing, or return to the start screen. The change caused the following problems:",
+    "description": "Introduces the list of problems in the dialog titled Protocol Validation Failed, when an edit made the open protocol invalid. The dialog has two buttons: one reverts the protocol to its last valid state, the other returns to the start screen."
+  },
+  "architect.protocolValidationFailed.openingIssues": {
+    "defaultMessage": "This protocol cannot be opened, because it has the following problems:",
+    "description": "Introduces the list of problems in the dialog titled Protocol Validation Failed, when the researcher tried to open a protocol."
+  },
+  "architect.protocolValidationFailed.openingSchemaVersion": {
+    "defaultMessage": "This protocol cannot be opened, because it uses schema version {found, number} and Architect expected schema version {expected, number}.",
+    "description": "Shown in the dialog titled Protocol Validation Failed. A schema version is the version of the protocol file format, not of the app."
+  },
+  "architect.protocolValidationFailed.support": {
+    "defaultMessage": "If you need help, copy the technical details and post them on our <ExternalLink>community website</ExternalLink>.",
+    "description": "Small print in the dialog titled Protocol Validation Failed. The <ExternalLink> tag wraps the words that link to the Network Canvas community website. “Copy technical details” is a button below this sentence."
   },
   "architect.query.sentence.join": {
     "defaultMessage": "{join, select, AND {and} OR {or} other {}}",

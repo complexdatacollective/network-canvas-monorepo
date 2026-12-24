@@ -2,11 +2,11 @@ import {
   type CurrentProtocol,
   validateProtocol,
 } from '@codaco/protocol-validation';
-import { ensureError } from '@codaco/shared-consts';
 import { APP_SCHEMA_VERSION } from '~/config';
 
 import type { StoredProtocolRow } from './assetDB';
 import { markStoredProtocolValidated } from './protocolLibrary';
+import type { ProtocolValidationFailure } from './protocolValidationFailure';
 
 /**
  * Why a stored row was refused, already shaped as the app's protocol-open
@@ -20,7 +20,11 @@ import { markStoredProtocolValidated } from './protocolLibrary';
  * imported so this module stays free of any dependency on the ducks.
  */
 export type StoredProtocolRefusal =
-  | { status: 'validation-error'; message: string }
+  | {
+      status: 'validation-error';
+      message: string;
+      failure: ProtocolValidationFailure;
+    }
   | { status: 'app-upgrade-required'; protocolSchemaVersion: number }
   | { status: 'error'; title: string; message: string; detail?: string };
 
@@ -83,6 +87,11 @@ export const admitStoredProtocol = async (
       refusal: {
         status: 'validation-error',
         message: `The library row records schema version ${row.schemaVersion}, but this library holds only schema version ${APP_SCHEMA_VERSION} protocols.`,
+        failure: {
+          reason: 'schema-version',
+          found: row.schemaVersion,
+          expected: APP_SCHEMA_VERSION,
+        },
       },
     };
   }
@@ -98,7 +107,12 @@ export const admitStoredProtocol = async (
       success: false,
       refusal: {
         status: 'validation-error',
-        message: ensureError(result.error).message,
+        message: result.error.message,
+        failure: {
+          reason: 'issues',
+          protocol: row.protocol,
+          issues: result.error.issues,
+        },
       },
     };
   }

@@ -316,7 +316,7 @@ test('reload restores the canonical protocol instead of a legacy session body', 
     architectPage.getByRole('textbox', { name: 'Protocol name' }),
   ).toHaveValue('Canonical Reload');
   await expect(
-    architectPage.getByRole('dialog', { name: 'Misconfigured Protocol' }),
+    architectPage.getByRole('dialog', { name: 'Protocol Validation Failed' }),
   ).toHaveCount(0);
 });
 

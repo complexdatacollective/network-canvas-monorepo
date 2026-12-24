@@ -36,6 +36,9 @@ import {
 } from '~/utils/legacyArchitect';
 
 import { legacyProtocolMessages } from './legacyProtocolMessages';
+import ProtocolValidationFailedDetails, {
+  protocolValidationFailedTitle,
+} from './ProtocolValidationFailedDetails';
 
 const additionalMessages = defineMessages({
   resourcesMissingTitle: {
@@ -136,19 +139,6 @@ const additionalMessages = defineMessages({
     defaultMessage: 'OK',
     description:
       'Button that dismisses an error or warning dialog shown when opening a protocol.',
-  },
-  protocolValidationFailed: {
-    id: 'architect.additional.protocolOpenDialogs.protocolValidationFailed',
-    defaultMessage: 'Protocol Validation Failed',
-    description:
-      'Title of the error dialog shown when a protocol file could not be opened because it failed validation against the protocol schema.',
-  },
-  theProtocolCouldNotBeOpened: {
-    id: 'architect.additional.protocolOpenDialogs.theProtocolCouldNotBeOpened',
-    defaultMessage:
-      'The protocol could not be opened due to validation errors:',
-    description:
-      'Introductory sentence in the validation error dialog, shown above the technical details of the validation errors found in the protocol file.',
   },
   ifTheProblemPersistsReachOut: {
     id: 'architect.additional.protocolOpenDialogs.ifTheProblemPersistsReachOut',
@@ -390,41 +380,13 @@ export const showProtocolOpenResultDialog = async ({
       type: 'acknowledge',
       intent: 'destructive',
       finalFocus,
-      title: result.localizedTitle ? (
-        <AppMessage {...result.localizedTitle} />
-      ) : (
-        createElement(AppMessage, {
-          message: additionalMessages.protocolValidationFailed,
-        })
-      ),
+      title: <AppMessage message={protocolValidationFailedTitle} />,
       children: (
-        <>
-          <Paragraph>
-            {result.localizedMessage ? (
-              <AppMessage {...result.localizedMessage} />
-            ) : (
-              createElement(AppMessage, {
-                message: additionalMessages.theProtocolCouldNotBeOpened,
-              })
-            )}
-          </Paragraph>
-          <ProtocolFailureDetails
-            detail={result.message}
-            open={result.showDetails}
-          />
-          <Paragraph intent="smallText">
-            {createElement(AppMessage, {
-              message: additionalMessages.ifTheProblemPersistsReachOut,
-              values: {
-                ExternalLink: (chunks) => (
-                  <ExternalLink href={COMMUNITY_FORUM_URL}>
-                    {chunks}
-                  </ExternalLink>
-                ),
-              },
-            })}
-          </Paragraph>
-        </>
+        <ProtocolValidationFailedDetails
+          failure={result.failure}
+          technicalDetails={result.message}
+          context="opening"
+        />
       ),
       actions: {
         primary: {
@@ -484,27 +446,15 @@ export const showProtocolOpenResultDialog = async ({
  * whoever reads the bug report, not for the person who just wanted to open
  * their protocol — the dialog above it says everything they need in order to
  * decide what to do next.
- *
- * `open` starts it expanded, for details the researcher acts on: the problems
- * an upgrade refused, which the dialog asks them to correct.
  */
-export const ProtocolFailureDetails = ({
-  detail,
-  open = false,
-}: {
-  detail?: string;
-  open?: boolean;
-}) => {
+export const ProtocolFailureDetails = ({ detail }: { detail?: string }) => {
   const intl = useAppIntl();
   if (!detail) {
     return null;
   }
 
   return (
-    <Accordion
-      className="mt-4"
-      defaultValue={open ? ['technical-details'] : undefined}
-    >
+    <Accordion className="mt-4">
       <AccordionItem value="technical-details">
         <AccordionHeader>
           <AccordionTrigger>

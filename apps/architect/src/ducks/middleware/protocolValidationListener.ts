@@ -13,6 +13,7 @@ import { getProtocol, getTimelineLocus } from '~/selectors/protocol';
 import { disarmInMemoryUnloadGuard } from '~/utils/beforeUnloadGuard';
 import { beginProtocolCommit } from '~/utils/criticalOperation';
 import { enqueueProtocolValidationDialogEvent } from '~/utils/protocolValidationDialogQueue';
+import type { ProtocolValidationFailure } from '~/utils/protocolValidationFailure';
 
 import {
   clearActiveProtocol,
@@ -111,7 +112,8 @@ const resetInvalidProtocolSession = (listenerApi: AppListenerApi): void => {
 const openInvalidDialog = (
   listenerApi: AppListenerApi,
   candidate: ProtocolCommitCandidate,
-  errorMessage: string,
+  failure: ProtocolValidationFailure,
+  technicalDetails: string,
 ): void => {
   latestInvalidSession = candidate.session;
   if (invalidDialogId) return;
@@ -121,7 +123,8 @@ const openInvalidDialog = (
   enqueueProtocolValidationDialogEvent({
     type: 'open',
     id: dialogId,
-    errorMessage,
+    failure,
+    technicalDetails,
     onRevert: () => {
       if (
         invalidDialogId !== dialogId ||
@@ -169,7 +172,12 @@ const processCandidate = async (
         openInvalidDialog(
           listenerApi,
           candidate,
-          ensureError(validationResult.result.error).message,
+          {
+            reason: 'issues',
+            protocol: candidate.protocol,
+            issues: validationResult.result.error.issues,
+          },
+          validationResult.result.error.message,
         );
       }
       return;
@@ -226,6 +234,7 @@ const processCandidate = async (
       openInvalidDialog(
         listenerApi,
         candidate,
+        { reason: 'check-failed' },
         `Protocol validation could not be completed: ${
           typeof error === 'string' ? error : ensureError(error).message
         }`,

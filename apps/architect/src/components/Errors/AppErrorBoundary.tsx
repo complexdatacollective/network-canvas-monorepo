@@ -1,11 +1,4 @@
-import { Check, Copy } from 'lucide-react';
-import {
-  Component,
-  type ReactNode,
-  useCallback,
-  useLayoutEffect,
-  useState,
-} from 'react';
+import { Component, type ReactNode, useLayoutEffect } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -15,18 +8,14 @@ import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { ensureError } from '@codaco/shared-consts';
 import { posthog } from '~/analytics';
+import CopyButton from '~/components/CopyButton';
+
 const messages = defineMessages({
   details: {
     id: 'architect.errors.appErrorBoundary.details',
     defaultMessage: 'Technical details (English)',
     description:
       'Introduces technical error details in the application error dialog. The error message itself is a diagnostic.',
-  },
-  copied: {
-    id: 'architect.errors.appErrorBoundary.copied',
-    defaultMessage: 'Copied!',
-    description:
-      'Label of the Copy error button in the error dialog for the two seconds after the error details have been copied to the clipboard.',
   },
   copyError: {
     id: 'architect.errors.appErrorBoundary.copyError',
@@ -41,30 +30,6 @@ type AppErrorBoundaryProps = {
   /** Only the provider-free root fallback may take document locale ownership. */
   manageDocumentLocale?: boolean;
 };
-function CopyButton({ value }: { value: string }) {
-  const intl = useAppIntl();
-  const [copied, setCopied] = useState(false);
-  const handleCopy = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      posthog.captureException(ensureError(err));
-    }
-  }, [value]);
-  return (
-    <Button
-      color="default"
-      icon={copied ? <Check /> : <Copy />}
-      onClick={handleCopy}
-    >
-      {copied
-        ? intl.formatMessage(messages.copied)
-        : intl.formatMessage(messages.copyError)}
-    </Button>
-  );
-}
 type AppErrorBoundaryState = {
   error: Error | null;
 };
@@ -102,7 +67,11 @@ function ErrorContents({
       size="editor"
       footer={
         <>
-          <CopyButton value={error.stack ?? error.message} />
+          <CopyButton
+            color="default"
+            label={intl.formatMessage(messages.copyError)}
+            value={error.stack ?? error.message}
+          />
           <Button color="default" onClick={resetError}>
             {intl.formatMessage(commonMessages.confirm)}
           </Button>

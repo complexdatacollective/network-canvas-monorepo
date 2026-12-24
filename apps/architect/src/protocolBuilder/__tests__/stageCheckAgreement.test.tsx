@@ -49,8 +49,8 @@ import { useArchitectClient } from '../useArchitectClient';
  *
  * The check judges a protocol it assembles itself: the stage as the form
  * holds it, placed and pruned as a save would leave it. Architect's own
- * validation (`validateProtocolAsync`, which raises the Misconfigured
- * Protocol dialog) judges the protocol that the save actually left. The two
+ * validation (`validateProtocolAsync`, which raises the Protocol Validation
+ * Failed dialog) judges the protocol that the save actually left. The two
  * have to agree, or a save the check accepted is refused afterwards, and the
  * researcher has no way back. So for every stage of the all-interfaces
  * fixture, saved through Architect's own host into its store: the check
