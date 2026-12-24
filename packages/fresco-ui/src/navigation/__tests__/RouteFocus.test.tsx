@@ -4,6 +4,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 
 import RouteFocus, {
   focusRouteTarget,
+  hasRouteFocusTarget,
   routeFocusTargetProps,
 } from '../RouteFocus';
 
@@ -532,5 +533,105 @@ describe('focusRouteTarget', () => {
 
     expect(focusRouteTarget()).toBe(heading);
     expect(heading).toHaveFocus();
+  });
+});
+
+/**
+ * A router can keep the page that was left in the document, hidden, so that
+ * going back to it is immediate (Next's cache components do). Each such page
+ * still has its own landing point.
+ */
+describe('a landing point that is not shown', () => {
+  /** jsdom draws nothing, so it cannot say what is drawn. */
+  const declareVisibility = () => {
+    const isShown = (element: Element | null): boolean =>
+      element === null ||
+      (getComputedStyle(element).display !== 'none' &&
+        isShown(element.parentElement));
+    Object.defineProperty(Element.prototype, 'checkVisibility', {
+      configurable: true,
+      value(this: Element) {
+        return isShown(this);
+      },
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, 'checkVisibility');
+    });
+  };
+
+  const page = (title: string, shown: boolean) => (
+    <div style={{ display: shown ? undefined : 'none' }}>
+      <h1 {...routeFocusTargetProps}>{title}</h1>
+    </div>
+  );
+  const titled = (name: string) => screen.getByRole('heading', { name });
+
+  it('is passed over for the one that is', () => {
+    declareVisibility();
+    render(
+      <>
+        {page('Stages', false)}
+        {page('Codebook', true)}
+      </>,
+    );
+    expect(hasRouteFocusTarget()).toBe(true);
+    expect(focusRouteTarget()).toBe(titled('Codebook'));
+    expect(titled('Codebook')).toHaveFocus();
+  });
+
+  it('takes focus from a control that was hidden with the page that was left', () => {
+    declareVisibility();
+    const pages = (stagesShown: boolean) => (
+      <>
+        <div style={{ display: stagesShown ? undefined : 'none' }}>
+          <button type="button">Open Codebook</button>
+        </div>
+        {page('Codebook', !stagesShown)}
+      </>
+    );
+    const { rerender } = render(pages(true));
+    const control = screen.getByRole('button', { name: 'Open Codebook' });
+    control.focus();
+    rerender(pages(false));
+    // A browser takes focus off a hidden control only when it next draws.
+    expect(control).toHaveFocus();
+
+    focusRouteTarget();
+    expect(titled('Codebook')).toHaveFocus();
+  });
+
+  it('is no landing point when there is no other', () => {
+    declareVisibility();
+    render(page('Stages', false));
+    expect(hasRouteFocusTarget()).toBe(false);
+    expect(focusRouteTarget()).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('is landed on, and announced, once it is shown', async () => {
+    declareVisibility();
+    const at = (location: string, shown: boolean) => (
+      <RouterHarness location={location}>
+        {page('Codebook', shown)}
+      </RouterHarness>
+    );
+    const { rerender } = render(at(START_PATH, false));
+    rerender(at(NEXT_PATH, false));
+    expect(announcement()).toBe('');
+
+    // Only the style of the page changes: nothing is added to the document.
+    await act(async () => {
+      rerender(at(NEXT_PATH, true));
+      await Promise.resolve();
+    });
+    expect(titled('Codebook')).toHaveFocus();
+    expect(announcement()).toBe('Codebook');
+  });
+
+  it('is taken to be shown where the browser cannot tell', () => {
+    render(page('Codebook', true));
+    expect('checkVisibility' in Element.prototype).toBe(false);
+    expect(hasRouteFocusTarget()).toBe(true);
+    expect(focusRouteTarget()).toBe(titled('Codebook'));
   });
 });

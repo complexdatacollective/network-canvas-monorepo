@@ -220,6 +220,7 @@
     "./navigation/TeamAndStudySwitcher": "./src/navigation/TeamAndStudySwitcher.tsx",
     "./navigation/ThemeSwitcher": "./src/navigation/ThemeSwitcher.tsx",
     "./node/nodeShapeSvg": "./src/node/nodeShapeSvg.ts",
+    "./stages/StageBadge": "./src/stages/StageBadge.tsx",
     "./stages/StageBar": "./src/stages/StageBar.tsx",
     "./stages/stageTypes": "./src/stages/stageTypes.ts",
     "./storybook-support/awaitPassiveEffects": "./src/storybook-support/awaitPassiveEffects.ts",
@@ -1062,6 +1063,10 @@
       "./node/nodeShapeSvg": {
         "types": "./dist/node/nodeShapeSvg.d.ts",
         "default": "./dist/node/nodeShapeSvg.js"
+      },
+      "./stages/StageBadge": {
+        "types": "./dist/stages/StageBadge.d.ts",
+        "default": "./dist/stages/StageBadge.js"
       },
       "./stages/StageBar": {
         "types": "./dist/stages/StageBar.d.ts",
