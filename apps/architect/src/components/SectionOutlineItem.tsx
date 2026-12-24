@@ -30,7 +30,7 @@ const SectionOutlineItem = ({
     // giving it a horizontal scrollbar.
     className={cx(
       'focusable relative flex w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-2 text-start text-sm hover:bg-current/5',
-      current !== undefined && 'bg-selected/15 hover:bg-selected/15',
+      current !== undefined && 'bg-selected/12 hover:bg-selected/12',
     )}
   >
     {children}

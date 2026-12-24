@@ -163,7 +163,7 @@ export const RowFrame = ({
       className={cx(
         'h-12 transition-none',
         !disabled && 'cursor-pointer',
-        expanded === true && 'bg-selected/15 hover:bg-selected/15! border-b-0',
+        expanded === true && 'bg-selected/12 hover:bg-selected/12! border-b-0',
         highlighted && 'bg-selected/35 hover:bg-selected/35!',
       )}
     >
@@ -411,19 +411,16 @@ export const RowDetails = ({
   columnCount,
   children,
 }: Readonly<{ id: string; columnCount: number; children: ReactNode }>) => (
-  <TableRow className="bg-selected/15 hover:bg-selected/15! h-auto transition-none">
+  <TableRow className="h-auto transition-none">
     <TableCell
       id={id}
       colSpan={columnCount}
-      className="w-auto px-4 pt-0 pb-4 whitespace-normal"
+      // The tint of the open row, mixed with the surface so that what is in the
+      // cell takes its own colors from what is seen. The theme's color for links
+      // has too little contrast on it, so they are underlined instead.
+      className="publish-colors w-auto bg-[color-mix(in_srgb,var(--selected)_12%,var(--surface))] px-4 pt-4 pb-6 whitespace-normal [--link-underline-active:100%_3px] [--link-underline-rest:100%_1px] [--link:currentColor]"
     >
-      <EnclosingHeadingLevel level="h2">
-        {/* The page's own surface rather than one nested in the row: the
-            editor's sections are cards on it, as in a dialog. */}
-        <div className="bg-surface text-surface-contrast publish-colors rounded p-6">
-          {children}
-        </div>
-      </EnclosingHeadingLevel>
+      <EnclosingHeadingLevel level="h2">{children}</EnclosingHeadingLevel>
     </TableCell>
   </TableRow>
 );

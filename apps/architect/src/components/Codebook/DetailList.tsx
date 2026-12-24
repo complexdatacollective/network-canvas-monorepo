@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import Eyebrow from '@codaco/fresco-ui/typography/Eyebrow';
+import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 /**
@@ -30,7 +30,9 @@ export const DetailRow = ({
   children: ReactNode;
 }) => (
   <div className="grid items-baseline gap-y-1 @xs:col-span-2 @xs:grid-cols-subgrid">
-    <Eyebrow render={<dt />}>{label}</Eyebrow>
+    <Heading level="label" margin="none" render={<dt />}>
+      {label}
+    </Heading>
     <dd className="min-w-0">{children}</dd>
   </div>
 );
