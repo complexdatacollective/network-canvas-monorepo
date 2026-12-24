@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@codaco/fresco-ui/DropdownMenu';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { readDraftSummary } from '~/actions/draftSummary';
 import StatusBadge from '~/app/dashboard/protocols/_components/status/StatusBadge';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import { parseSource, protocolPath } from '~/lib/protocol-editing/paths';
@@ -102,6 +103,28 @@ const useDetails = () => {
   };
 };
 
+/**
+ * The draft of the page, and a way to read it again. The page has the draft as
+ * it was when it opened, and does not follow the edits.
+ */
+const useLatestDraft = () => {
+  const { client, summary } = useProtocol();
+  const { lineageId, draft } = summary;
+  const [read, setRead] = useState({ from: draft, latest: draft });
+
+  const update = async () => {
+    try {
+      await client.saves.settled();
+      const latest = await readDraftSummary(lineageId);
+      if (latest) setRead({ from: draft, latest });
+    } catch {
+      // Without an answer, the draft that is shown stays.
+    }
+  };
+
+  return { draft: read.from === draft ? read.latest : draft, update };
+};
+
 /** Says whether the draft or a version is shown, and opens another one. */
 export default function SourceSelector({
   section,
@@ -113,12 +136,19 @@ export default function SourceSelector({
   const [open, setOpen] = useState(false);
   const { push } = useGuardedRouter();
   const { summary, source } = useProtocol();
-  const { lineageId, draft, versions } = summary;
+  const { lineageId, versions } = summary;
+  const { draft, update } = useLatestDraft();
   const nameOf = useSourceName();
   const details = useDetails();
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next && draft !== null) void update();
+      }}
+    >
       <DropdownMenuTrigger
         className={cx(
           'focusable flex w-full cursor-pointer items-center gap-2 rounded-sm border-2 px-3 py-2 text-start text-sm font-bold [@media(max-height:800px)]:py-1.5',

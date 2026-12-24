@@ -35,7 +35,8 @@ import { useProtocol } from '../ProtocolContext';
 import ProtocolWorkspace from '../ProtocolWorkspace';
 import { ana, studySummary } from './summaries';
 
-const { pathname, router } = vi.hoisted(() => ({
+const { pathname, router, readDraftSummary } = vi.hoisted(() => ({
+  readDraftSummary: vi.fn(),
   pathname: { current: '' },
   router: {
     push: vi.fn(),
@@ -82,6 +83,7 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
+vi.mock('~/actions/draftSummary', () => ({ readDraftSummary }));
 
 const following: LeaseView = {
   status: 'following',
@@ -191,6 +193,7 @@ const OpenStage = ({ changed }: { changed: boolean }) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  readDraftSummary.mockReset().mockResolvedValue(studySummary.draft);
 });
 
 describe('the menu of a protocol', () => {
@@ -252,6 +255,49 @@ describe('the menu of a protocol', () => {
         '/dashboard/protocols/study/v2/codebook',
       ),
     );
+  });
+
+  const openSources = async (
+    menu: Awaited<ReturnType<typeof open>>['menu'],
+  ) => {
+    fireEvent.click(menu.getByRole('button', { name: /^Draft of version 4/ }));
+    return within(await screen.findByRole('menu')).getByRole('menuitemradio', {
+      name: /^Draft/,
+    });
+  };
+
+  it('counts the changes again when the sources open, after the last one is saved', async () => {
+    const { client, menu } = await open();
+    let settle: (saved: boolean) => void = () => undefined;
+    vi.spyOn(client.saves, 'settled').mockReturnValue(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+    readDraftSummary.mockResolvedValue({
+      ...studySummary.draft,
+      sequence: 14,
+      changedSincePublish: 8,
+    });
+    const draft = await openSources(menu);
+    await act(async () => Promise.resolve());
+    expect(readDraftSummary).not.toHaveBeenCalled();
+    expect(draft).toHaveTextContent('6 changes since version 3');
+
+    act(() => settle(true));
+    await waitFor(() =>
+      expect(draft).toHaveTextContent('8 changes since version 3'),
+    );
+    expect(readDraftSummary).toHaveBeenCalledExactlyOnceWith('study');
+  });
+
+  it('keeps the number that it has when the server does not answer', async () => {
+    readDraftSummary.mockRejectedValue(new Error('offline'));
+    const { menu } = await open();
+    const draft = await openSources(menu);
+    await waitFor(() => expect(readDraftSummary).toHaveBeenCalledOnce());
+    await act(async () => Promise.resolve());
+    expect(draft).toHaveTextContent('6 changes since version 3');
   });
 
   it('opens the menu of the protocol from a button on a narrow screen', async () => {
