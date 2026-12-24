@@ -275,7 +275,7 @@ type LogicKindRowProps = LogicPartProps &
  * what draws the row spaces it from the cases, the same for every kind. The
  * field stays where it is, with focus in it, as it changes.
  */
-export function LogicKindRow({
+function LogicKindRow({
   name,
   subject,
   state,
@@ -410,7 +410,7 @@ type LogicCaseControlProps = LogicPartProps &
  * number, its name. A case that can be removed has a button for that, at the
  * end of the row whatever wraps before it.
  */
-export function LogicCaseControl({
+function LogicCaseControl({
   name,
   state,
   apply,
@@ -599,7 +599,7 @@ const useAddCase = ({
  * Draws nothing where it has neither. Its own padding keeps the buttons, with
  * the ring of the one that has focus, clear of the edge of whatever scrolls.
  */
-export function LogicFooter({
+function LogicFooter({
   state,
   apply,
   className,

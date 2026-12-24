@@ -870,9 +870,7 @@ describe('Protocol Summary text that reads by a number answer', () => {
     // The block is named by its logic and the number's pill, and each form
     // of the number in the protocol's language is a labelled branch.
     const block = document.querySelector('[data-logic-summary="number"]');
-    expect(block).toHaveTextContent(
-      'Content for singular or plural numbers: Hours',
-    );
+    expect(block).toHaveTextContent('Conditional section Hours');
     expect(
       block?.querySelector('data[data-attribute-type="number"]'),
     ).toHaveTextContent('Hours');
@@ -880,7 +878,7 @@ describe('Protocol Summary text that reads by a number answer', () => {
       [...(block?.querySelectorAll('[data-branch-summary]') ?? [])].map(
         (branch) => branch.getAttribute('data-branch-summary'),
       ),
-    ).toEqual(['missing', 'one', 'few', 'many', 'other']);
+    ).toEqual(['one', 'few', 'many', 'other', 'missing']);
     expect(
       block?.querySelector('[data-branch-summary="few"]'),
     ).toHaveTextContent('When it is 2, 3, 4Několik hodin.');

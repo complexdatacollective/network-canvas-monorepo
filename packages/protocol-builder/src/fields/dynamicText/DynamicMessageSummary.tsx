@@ -764,7 +764,7 @@ export function DynamicMessageSummary({
                   logicChooses === 'content'
                     ? logicBlockTitle
                     : inlineLogicTitle,
-                )}
+                )}{' '}
                 {(meta.kind === 'answers' || meta.kind === 'number') && (
                   <VariablePill {...valuePill(meta.value)} size="inline" />
                 )}
