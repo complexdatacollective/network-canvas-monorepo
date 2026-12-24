@@ -17,6 +17,9 @@ COPY lib/db/schema.prisma ./lib/db/schema.prisma
 # The schema 8 interview Fresco bundles is a local package (`file:./schema-8`),
 # so its manifest has to be present for the install to resolve it.
 COPY schema-8 ./schema-8
+# The packages that scripts/release/mirror-app.mjs copies here because npm does
+# not have them: private ones as workspace members, and any tarballs.
+COPY vendor ./vendor
 
 # Install pnpm and dependencies with cache mount for faster builds
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
@@ -34,6 +37,9 @@ RUN apk add --no-cache git
 
 # Copy node_modules from deps stage
 COPY --from=deps /app/node_modules ./node_modules
+# Each workspace member has a node_modules of its own, with links into the one
+# above. `COPY . .` merges the sources over them.
+COPY --from=deps /app/vendor ./vendor
 
 # Copy source code
 COPY . .

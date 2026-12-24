@@ -80,10 +80,18 @@ import {
   resolveManifest,
 } from './resolve-manifest.mjs';
 import {
+  collectSourceMembers,
+  memberPath,
+  vendorSourceMembers,
+  withWorkspaceMembers,
+} from './vendor-source-members.mjs';
+import {
   assertBranchResolutionsCarried,
+  assertMembersShareInstances,
   assertSpecifierDrivenChanges,
   assertVendoredLockfile,
   collectClosure,
+  copiesVendor,
   packagesChangedSince,
   previouslyVendoredPackages,
   vendorPackages,
@@ -489,6 +497,8 @@ export function vendorSharedVitestConfig(staging, manifest, dropped) {
         `Expected ${dockerfilePath} to copy dependency files before installing; the vendored Vitest config would be unavailable.`,
       );
     }
+    // Only a hotfix branch cut from an older release still needs the line.
+    if (copiesVendor(dockerfile)) return;
     writeFileSync(
       dockerfilePath,
       dockerfile.replace(
@@ -636,7 +646,20 @@ function stage({
     cpSync(source, destination);
   }
 
-  const { manifest: resolved, dropped } = resolveManifest(appDir);
+  // Only Fresco builds its image from the mirrored tree with pnpm, so only it
+  // can have workspace members; for any other app a private runtime dependency
+  // is an error in resolveManifest.
+  const workspacePackages = readWorkspacePackages();
+  const sourceMembers =
+    appName === 'fresco' ? collectSourceMembers(workspacePackages, app) : [];
+  const { manifest: resolved, dropped } = resolveManifest(appDir, {
+    keepPrivate: new Set(sourceMembers),
+  });
+  vendorSourceMembers({
+    staging,
+    members: sourceMembers,
+    wsPackages: workspacePackages,
+  });
   if (overrides.restorePackageManager) {
     const root = JSON.parse(
       readFileSync(join(repoRoot, 'package.json'), 'utf8'),
@@ -702,6 +725,23 @@ function stage({
     }
   }
 
+  const memberPaths = sourceMembers.map((name) =>
+    memberPath(name, workspacePackages),
+  );
+  if (appName === 'fresco') {
+    // After seeding: the released policy lists that release's members.
+    const policyPath = join(staging, 'pnpm-workspace.yaml');
+    writeFileSync(
+      policyPath,
+      withWorkspaceMembers(readFileSync(policyPath, 'utf8'), memberPaths),
+    );
+    if (sourceMembers.length) {
+      console.error(
+        `[mirror] vendored private packages as source: ${sourceMembers.join(', ')}`,
+      );
+    }
+  }
+
   let vendorManifest = null;
   let rootLocks = null;
   if (vendorChangedSince) {
@@ -717,10 +757,11 @@ function stage({
     if (!withLockfile) {
       throw new Error('--vendor-changed-since requires --with-lockfile.');
     }
-    const wsPackages = readWorkspacePackages();
+    const wsPackages = workspacePackages;
     const closure = collectClosure(wsPackages, app);
     assertSpecifierDrivenChanges(vendorChangedSince, app, closure, wsPackages, {
       mirrorCatalogEntries: mirrorCatalogEntries(),
+      members: sourceMembers,
     });
     // The root lockfile is several megabytes, past spawnSync's default
     // buffer. Read once here; the carried-changes check below reuses it.
@@ -734,12 +775,14 @@ function stage({
       ),
       headLock: readFileSync(join(repoRoot, 'pnpm-lock.yaml'), 'utf8'),
     };
-    const changed = packagesChangedSince(
+    const changedPackages = packagesChangedSince(
       vendorChangedSince,
-      closure,
+      [...closure, ...sourceMembers],
       wsPackages,
       rootLocks,
     );
+    // A changed member needs no tarball: its source is in the tree already.
+    const changed = changedPackages.filter((name) => closure.includes(name));
     // A previous hotfix's vendored packages, still unpublished, that the
     // seeded policy points at tarballs this stage does not have yet.
     const carried = previouslyVendoredPackages(staging).filter((name) =>
@@ -752,6 +795,9 @@ function stage({
     );
     console.error(
       `[mirror] vendoring packages changed since ${vendorChangedSince}: ${changed.join(', ') || 'none'}` +
+        (changedPackages.length > changed.length
+          ? `; changed members, in the tree as source: ${changedPackages.filter((name) => !changed.includes(name)).join(', ')}`
+          : '') +
         (carried.length
           ? `; still unpublished from the previous hotfix: ${carried.join(', ')}`
           : ''),
@@ -776,13 +822,17 @@ function stage({
       run('pnpm', ['install', '--lockfile-only', '--ignore-scripts'], {
         cwd: staging,
       });
+      assertMembersShareInstances(
+        readFileSync(join(staging, 'pnpm-lock.yaml'), 'utf8'),
+        memberPaths,
+      );
       if (vendorManifest) {
         console.error(
           `[mirror] vendoring guard OK: ${assertVendoredLockfile(staging, vendorManifest)}`,
         );
       }
       if (vendorChangedSince) {
-        const wsPackages = readWorkspacePackages();
+        const wsPackages = workspacePackages;
         const closure = collectClosure(wsPackages, app);
         assertBranchResolutionsCarried({
           ...rootLocks,
@@ -790,6 +840,12 @@ function stage({
           appImporter: app,
           closureImporters: Object.fromEntries(
             closure.map((name) => [wsPackages[name].dir, name]),
+          ),
+          memberImporters: Object.fromEntries(
+            sourceMembers.map((name, index) => [
+              wsPackages[name].dir,
+              memberPaths[index],
+            ]),
           ),
           workspaceNames: new Set(Object.keys(wsPackages)),
         });

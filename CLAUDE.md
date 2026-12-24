@@ -246,8 +246,12 @@ every `workspace:`/`catalog:` specifier to a registry version
 external repository is a mirror, never a source of truth — changes made there
 are overwritten by the next release.
 
-Fresco additionally gets a generated single-package `pnpm-workspace.yaml` and a
-pnpm lockfile, because its `Dockerfile` builds the mirrored tree directly. The
+Fresco additionally gets a generated `pnpm-workspace.yaml` and a
+pnpm lockfile, because its `Dockerfile` builds the mirrored tree directly. A
+private workspace package that Fresco uses at runtime is not on npm, so the
+mirror copies its source to `vendor/<directory name>` as a workspace member; see
+"Private packages in the image" in `apps/fresco/CLAUDE.md`. For any other app, a
+private package in `dependencies` stops the release. The
 push to the Fresco repo's `main` is what triggers its container image build and
 push to GHCR; see `apps-release-fresco` in `.github/workflows/ci-and-release.yml`
 and `apps/fresco/CLAUDE.md`. The lane is tag-driven and self-healing like the
