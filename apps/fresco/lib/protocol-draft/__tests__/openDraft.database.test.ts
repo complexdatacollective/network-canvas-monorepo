@@ -37,6 +37,8 @@ import {
 import type { Editor } from '../types';
 import { ada, ben, clearDrafts, wait } from './draftFixture';
 
+vi.mock('server-only', () => ({}));
+
 const { readFromStorage } = vi.hoisted(() => ({
   readFromStorage: vi.fn<(key: string) => Promise<Uint8Array>>(),
 }));

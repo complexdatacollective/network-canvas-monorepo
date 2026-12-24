@@ -107,6 +107,21 @@ export async function readLease(
   };
 }
 
+export type LeaseHolder = Editor & Readonly<{ openSectionId: string | null }>;
+
+/** Who has the lease now, with its number. Only for code on the server. */
+export async function readHolder(
+  lineageId: string,
+): Promise<LeaseHolder | null> {
+  const [holder] = await prisma.$queryRaw<LeaseHolder[]>`
+    SELECT "userId", username, "tabId", fence, "openSectionId"
+    FROM "ProtocolEditLease"
+    WHERE "lineageId" = ${lineageId}
+      AND "userId" IS NOT NULL
+      AND "expiresAt" > ${DATABASE_NOW}`;
+  return holder ?? null;
+}
+
 /** The sequence after which this tab can undo, while it has the lease. */
 export async function readUndoFrom(
   lineageId: string,

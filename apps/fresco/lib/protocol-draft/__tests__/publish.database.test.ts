@@ -27,6 +27,8 @@ import { publishDraft, reviewDraft } from '../publish';
 import type { Editor, Person } from '../types';
 import { ada, ben, clearDrafts, expireLease } from './draftFixture';
 
+vi.mock('server-only', () => ({}));
+
 const { readFromStorage } = vi.hoisted(() => ({
   readFromStorage: vi.fn<(key: string) => Promise<Uint8Array>>(),
 }));

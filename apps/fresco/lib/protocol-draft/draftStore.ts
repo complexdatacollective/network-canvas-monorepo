@@ -13,7 +13,7 @@ import {
 import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { isRecord } from '@codaco/shared-consts';
 import { prisma, type TransactionClient } from '~/lib/db';
-import type { Asset } from '~/lib/db/generated/client';
+import { type Asset, Prisma } from '~/lib/db/generated/client';
 import { foldUndoHistory } from '~/lib/protocol-draft/foldUndoHistory';
 import {
   checkLease,
@@ -21,6 +21,12 @@ import {
   readLease,
   readUndoFrom,
 } from '~/lib/protocol-draft/lease';
+import {
+  makeAssets,
+  manifestEntriesOf,
+  readChosen,
+  type StagedResource,
+} from '~/lib/protocol-draft/stagedResources';
 import {
   type DraftOperation,
   DraftOperationSchema,
@@ -85,6 +91,9 @@ export type NotWritten =
   /** Somebody else already used the id of this request. */
   | { status: 'requestIdTaken' };
 
+/** A resource that the write uses is not staged any more, or never was. */
+type PromotionFailed = { status: 'promotionFailed'; resourceId: string };
+
 type Repeated = { status: 'repeated'; result: unknown };
 
 /** `null` when the protocol has no draft, or does not exist. */
@@ -110,6 +119,15 @@ export async function readDraft(
     lineageId,
     sections: StoredSectionsSchema.parse(row.sections),
   };
+}
+
+/** Whether the protocol has a draft, without reading it. */
+export async function hasDraft(lineageId: string): Promise<boolean> {
+  const draft = await prisma.protocolDraft.findFirst({
+    where: { lineageId, sections: { not: Prisma.AnyNull } },
+    select: { lineageId: true },
+  });
+  return draft !== null;
 }
 
 const documentsOf = (sections: StoredSections): Record<string, SectionDoc> =>
@@ -381,6 +399,23 @@ async function disconnectUnusedAssets(
   });
 }
 
+/** What a write tells about a resource that it added to the protocol. */
+const promotedOf = ({
+  id,
+  type,
+  name,
+  source,
+  size,
+  contentType,
+}: StagedResource) => ({
+  id,
+  type,
+  name,
+  source: source ?? undefined,
+  size: size ?? undefined,
+  contentType: contentType ?? undefined,
+});
+
 const isRefusal = <P extends Plan>(
   plan: P,
 ): plan is P & Exclude<P, { status: 'ok' }> => plan.writes === undefined;
@@ -391,6 +426,10 @@ const isRefusal = <P extends Plan>(
  * `plan` must be synchronous and pure: it runs while the lineage is locked. A
  * plan with an empty list of writes changes nothing and stores nothing, and its
  * revision has the sequence of the whole draft.
+ *
+ * `promote` names resources that were staged in one dialog. The plan gets their
+ * entries for the asset manifest, and the write makes them assets of the draft.
+ * The result then has their descriptions in `details.promoted`.
  */
 export async function applyToDraft<P extends Plan>(
   request: WriteRequest &
@@ -401,23 +440,52 @@ export async function applyToDraft<P extends Plan>(
       >;
       /** Refuses the write when the draft has another sequence. */
       expectedSequence?: bigint;
-      plan: (draft: Draft) => P;
+      promote?:
+        | Readonly<{ editId: string; resourceIds: readonly string[] }>
+        | undefined;
+      plan: (
+        draft: Draft,
+        assetEntries: Readonly<Record<string, unknown>>,
+      ) => P;
     }>,
 ): Promise<
   | { status: 'applied' | 'repeated'; result: WriteResult }
   | { status: 'changed'; sequence: bigint }
   | { status: 'refused'; refusal: Exclude<P, { status: 'ok' }> }
+  | PromotionFailed
   | NotWritten
 > {
-  const { operation, expectedSequence, plan: planFor } = request;
+  const { operation, expectedSequence, promote, plan: planFor } = request;
   const outcome = await writeOnce(request, operation, async (tx, draft) => {
     if (expectedSequence !== undefined && expectedSequence !== draft.sequence) {
       return { status: 'changed' as const, sequence: draft.sequence };
     }
-    const plan = planFor(draft);
+    const chosen = promote
+      ? await readChosen(
+          tx,
+          { ...request.editor, lineageId: draft.lineageId, ...promote },
+          promote.resourceIds,
+        )
+      : { status: 'ok' as const, resources: [] };
+    if (chosen.status === 'missing') {
+      const { resourceId } = chosen;
+      return { status: 'promotionFailed' as const, resourceId };
+    }
+    const { resources } = chosen;
+    const plan = planFor(draft, manifestEntriesOf(resources));
     if (isRefusal(plan)) return { status: 'refused' as const, refusal: plan };
 
-    const { writes = [], assets, sectionId, details } = plan;
+    // Everything that can refuse the write must come before the first change,
+    // because the transaction is not rolled back for a refusal.
+    const made = await makeAssets(tx, resources);
+    if (made.status === 'missing') {
+      const { resourceId } = made;
+      return { status: 'promotionFailed' as const, resourceId };
+    }
+    const { writes = [], assets = [], sectionId } = plan;
+    const details = promote
+      ? { ...plan.details, promoted: resources.map(promotedOf) }
+      : plan.details;
     if (writes.length === 0) {
       return {
         status: 'applied' as const,
@@ -437,7 +505,7 @@ export async function applyToDraft<P extends Plan>(
     const result = await store(tx, draft, request, {
       operation,
       writes,
-      assets,
+      assets: [...assets, ...made.keys],
       revisionOf: sectionId,
       resultWith: { sectionId, details },
     });

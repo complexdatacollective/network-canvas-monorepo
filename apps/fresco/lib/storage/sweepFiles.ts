@@ -7,8 +7,8 @@ import { isFileInUse } from '~/lib/storage/storedFile';
 export const DATABASE_NOW = Prisma.sql`timezone('utc', clock_timestamp())`;
 
 /**
- * Deletes the files that are due, and the changes of drafts that are older than
- * 30 days. Returns the number of files. When storage fails it throws, and the
+ * Deletes the files that are due, the changes of drafts that are older than 30
+ * days, and the resources that were chosen a day ago but never used. Returns the number of files. When storage fails it throws, and the
  * files are tried again by the first sweep after 10 minutes. A preview deletes
  * no files, and marks none.
  *
@@ -26,6 +26,9 @@ export async function sweepFiles(
   await client.$executeRaw`
     DELETE FROM "ProtocolDraftEvent"
     WHERE "createdAt" < ${DATABASE_NOW} - interval '30 days'`;
+  await client.$executeRaw`
+    DELETE FROM "StagedResource"
+    WHERE "createdAt" < ${DATABASE_NOW} - interval '24 hours'`;
 
   if (isStorageShared()) return 0;
 

@@ -38,6 +38,8 @@ import {
   makeIdle,
 } from './draftFixture';
 
+vi.mock('server-only', () => ({}));
+
 const LINEAGE = 'study';
 const STAGE_ID = '0b5c1a52-6a3e-4c0e-9d0e-4f1f3f0b7a11';
 const STAGE = sectionId({ kind: 'stage', stageId: STAGE_ID });
