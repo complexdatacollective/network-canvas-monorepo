@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import getQuery from '../query';
-import { generateRuleConfig, getEntityGenerator } from './helpers';
+import { generateRuleConfig, getEntityGenerator, readsOf } from './helpers';
 
 const generateEntity = getEntityGenerator();
 
@@ -58,7 +58,7 @@ describe('query', () => {
     };
 
     const query = getQuery(queryConfig);
-    const result = query(network);
+    const result = query(readsOf(network));
     expect(result).toBe(true);
   });
 
@@ -86,10 +86,10 @@ describe('query', () => {
     it('works with an empty network', () => {
       const emptyNetwork = { nodes: [], edges: [], ego: {} };
 
-      const existsResult = existsQuery(emptyNetwork);
+      const existsResult = existsQuery(readsOf(emptyNetwork));
       expect(existsResult).toBe(false);
 
-      const notExistsResult = notExistsQuery(emptyNetwork);
+      const notExistsResult = notExistsQuery(readsOf(emptyNetwork));
       expect(notExistsResult).toBe(true);
     });
 
@@ -138,7 +138,7 @@ describe('query', () => {
           rules: [trueEgoRule1],
         });
 
-        expect(successfulQuery(network)).toEqual(true);
+        expect(successfulQuery(readsOf(network))).toEqual(true);
       });
 
       it('ego rules are run against the ego node (fail)', () => {
@@ -146,7 +146,7 @@ describe('query', () => {
           rules: [falseEgoRule1],
         });
 
-        expect(failingQuery(network)).toEqual(false);
+        expect(failingQuery(readsOf(network))).toEqual(false);
       });
 
       it('AND ego rules mean the ego must match BOTH ego rules (example pass)', () => {
@@ -155,7 +155,7 @@ describe('query', () => {
           rules: [trueEgoRule1, trueEgoRule2],
         });
 
-        expect(successfulQuery(network)).toEqual(true);
+        expect(successfulQuery(readsOf(network))).toEqual(true);
       });
 
       it('AND ego rules mean the ego must match BOTH ego rules (example fail)', () => {
@@ -164,7 +164,7 @@ describe('query', () => {
           rules: [falseEgoRule1, trueEgoRule2],
         });
 
-        expect(failingQuery(network)).toEqual(false);
+        expect(failingQuery(readsOf(network))).toEqual(false);
       });
     });
 
@@ -174,13 +174,13 @@ describe('query', () => {
           rules: [trueNodeRule1],
         });
 
-        expect(successfulQuery(network)).toEqual(true);
+        expect(successfulQuery(readsOf(network))).toEqual(true);
 
         const failingQuery = getQuery({
           rules: [falseNodeRule1],
         });
 
-        expect(failingQuery(network)).toEqual(false);
+        expect(failingQuery(readsOf(network))).toEqual(false);
 
         const trueNodeRule2 = generateRuleConfig('node', {
           type: 'person',
@@ -192,7 +192,7 @@ describe('query', () => {
         const successfulQuery2 = getQuery({
           rules: [trueNodeRule2],
         });
-        expect(successfulQuery2(network)).toEqual(true);
+        expect(successfulQuery2(readsOf(network))).toEqual(true);
       });
 
       it('AND alter rules mean a SINGLE NODE must match BOTH alter rules (example pass)', () => {
@@ -209,7 +209,7 @@ describe('query', () => {
           ],
         });
 
-        expect(successfulQuery(network)).toEqual(true);
+        expect(successfulQuery(readsOf(network))).toEqual(true);
       });
 
       it('AND alter rules mean a SINGLE NODE must match BOTH alter rules (example fail)', () => {
@@ -226,7 +226,7 @@ describe('query', () => {
           ],
         });
 
-        expect(failingQuery(network)).toEqual(false);
+        expect(failingQuery(readsOf(network))).toEqual(false);
       });
     });
 
@@ -238,7 +238,7 @@ describe('query', () => {
           ],
         });
 
-        expect(successfulQuery(network)).toEqual(true);
+        expect(successfulQuery(readsOf(network))).toEqual(true);
       });
 
       it('an edge NOT_EXISTS when it can NOT be found on ANY SINGLE NODE in the network', () => {
@@ -251,7 +251,7 @@ describe('query', () => {
           ],
         });
 
-        expect(failingQuery(network)).toEqual(true);
+        expect(failingQuery(readsOf(network))).toEqual(true);
       });
 
       it('AND edge rules mean a SINGLE NODE must match BOTH edge rules (example pass)', () => {
@@ -264,7 +264,7 @@ describe('query', () => {
           ],
         });
 
-        expect(andQuery(network)).toEqual(true);
+        expect(andQuery(readsOf(network))).toEqual(true);
       });
 
       it('AND edge rules mean a SINGLE NODE must match BOTH edge rules (example fail)', () => {
@@ -276,7 +276,7 @@ describe('query', () => {
           ],
         });
 
-        expect(failingAndQuery(network)).toEqual(false);
+        expect(failingAndQuery(readsOf(network))).toEqual(false);
       });
     });
 
@@ -292,7 +292,7 @@ describe('query', () => {
           rules: [trueEgoRule1, trueEgoRule2, trueNodeRule1, trueEdgeRule],
         });
 
-        expect(successfulQuery(network)).toEqual(true);
+        expect(successfulQuery(readsOf(network))).toEqual(true);
       });
 
       it('when ego and alter/edge rules are joined by AND, they are combined with their own group before those results are then combined again (example fail)', () => {
@@ -301,7 +301,7 @@ describe('query', () => {
           rules: [trueEgoRule1, trueEgoRule2, falseNodeRule1, trueEdgeRule],
         });
 
-        expect(successfulQuery(network)).toEqual(false);
+        expect(successfulQuery(readsOf(network))).toEqual(false);
       });
 
       it('when ego and alter/edge rules are joined by OR, they are combined with their own group before those results are then combined again (example pass)', () => {
@@ -310,7 +310,7 @@ describe('query', () => {
           rules: [trueEgoRule1, falseNodeRule1, trueEdgeRule],
         });
 
-        expect(successfulQuery(network)).toEqual(true);
+        expect(successfulQuery(readsOf(network))).toEqual(true);
       });
     });
 
@@ -333,9 +333,9 @@ describe('query', () => {
           generateEntity({ name: 'New type' }, 'node', null, nodeType),
         ],
       };
-      const result = query(network);
+      const result = query(readsOf(network));
       expect(result).toEqual(true);
-      const result2 = query(mockNetwork);
+      const result2 = query(readsOf(mockNetwork));
       expect(result2).toEqual(false);
     });
 
@@ -372,11 +372,11 @@ describe('query', () => {
           generateEntity({ name: 'foo' }, null, 'node', 'TYPE_A'),
         ],
       };
-      const result = query(network);
+      const result = query(readsOf(network));
       expect(result).toEqual(false);
-      const result2 = query(mockNetwork);
+      const result2 = query(readsOf(mockNetwork));
       expect(result2).toEqual(true);
-      const result3 = query(mockNetwork2);
+      const result3 = query(readsOf(mockNetwork2));
       expect(result3).toEqual(false);
     });
   });

@@ -29,6 +29,11 @@ export {
   type NodeLabelReading,
 } from './label.ts';
 export {
+  createInterviewReads,
+  type InterviewReads,
+  type RuleReads,
+} from './interviewReads.ts';
+export {
   conditionHolds,
   conditionMet,
   evaluateFunction,
@@ -43,7 +48,7 @@ export {
   operators,
 } from './predicate.ts';
 export { default as getQuery } from './query.ts';
-export { getRuleFunction, getSingleRuleFunction } from './rules.ts';
+export { dynamicAttributeReading, type RuleSubject } from './ruleValues.ts';
 export {
   isStageSkipped,
   resolveSkipLogicDestinationIndex,

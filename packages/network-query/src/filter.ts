@@ -6,22 +6,10 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import {
-  type FilterRuleRunner,
-  type NetworkRuleRunner,
-  getRuleFunction,
-} from './rules.ts';
+import type { RuleReads } from './interviewReads.ts';
+import { getRuleFunction } from './rules.ts';
 
 type NetworkRuleResult = { nodes: NcNode[]; edges: NcEdge[] };
-
-type EgoRuleRunner = Exclude<FilterRuleRunner, NetworkRuleRunner>;
-
-const isNetworkRunner = (
-  runner: FilterRuleRunner,
-): runner is NetworkRuleRunner => runner.type !== 'ego';
-
-const isEgoRunner = (runner: FilterRuleRunner): runner is EgoRuleRunner =>
-  runner.type === 'ego';
 
 // remove orphaned edges
 const trimEdges = (network: NcNetwork): NcNetwork => {
@@ -41,17 +29,19 @@ const trimEdges = (network: NcNetwork): NcNetwork => {
 
 /**
  * Returns a method which can filter the network.
- * The returned method takes a network object and returns a network object
+ * The returned method takes a network object and returns a network object.
+ * That network may be a part of the interview's (the people that a side panel
+ * can list), so what a rule compares is read from `reads`, the whole interview
+ * with the functions of the stage: the participant's answers, and each dynamic
+ * attribute and function, which can count nodes that are not in `network`.
  *
  * Example usage:
  *
  * ```
- * import getFilter from 'networkQuery/filter';
- *
  * const config = {
  *   rules: [
  *     {
- *       type: 'alter',
+ *       type: 'node',
  *       options: { type: 'person', attribute: 'name', operator: 'EXACTLY', value: 'Bill'},
  *     },
  *     {
@@ -62,32 +52,35 @@ const trimEdges = (network: NcNetwork): NcNetwork => {
  *   join: 'AND',
  * };
  *
- * const filter = getFilter(config);
+ * const filter = getFilter(config, { interview, functions });
  * const result = filter(network);
+ * ```
  *
- * A rule about the participant (an ego rule) keeps or drops the whole
- * network, because it is about no one node or edge: under AND, the network is
- * empty unless every ego rule matches the participant; under OR, the whole
- * network is kept when any ego rule matches.
+ * A rule about a function that reads a node keeps the nodes that match, of any
+ * type, as a rule about a node does; one that reads an edge keeps edges. A rule
+ * about the participant or the interview, or about a function that reads no
+ * node and no edge, keeps or drops the whole network, because it is about no
+ * one node or edge: under AND, the network is empty unless every such rule
+ * matches; under OR, the whole network is kept when any of them matches.
  */
-const filter = ({
-  rules,
-  join = 'OR',
-}: Filter): ((network: NcNetwork) => NcNetwork) => {
-  const ruleRunners = rules.map(getRuleFunction);
-  const networkRunners = ruleRunners.filter(isNetworkRunner);
-  const egoRunners = ruleRunners.filter(isEgoRunner);
+const filter = (
+  { rules, join = 'OR' }: Filter,
+  reads: RuleReads,
+): ((network: NcNetwork) => NcNetwork) => {
+  const ruleRunners = rules.map((rule) => getRuleFunction(rule, reads));
+  const networkRunners = ruleRunners.filter((rule) => rule.asks !== 'whole');
+  const wholeRunners = ruleRunners.filter((rule) => rule.asks === 'whole');
 
   return (network: NcNetwork): NcNetwork => {
-    const egoMatches = egoRunners.map((rule) => rule(network.ego));
+    const wholeMatches = wholeRunners.map((rule) => rule.holds());
 
     // AND === feed result of previous rule into next rule
     if (join === 'AND') {
-      if (egoMatches.includes(false)) {
+      if (wholeMatches.includes(false)) {
         return { ...network, nodes: [], edges: [] };
       }
       const result = networkRunners.reduce<NetworkRuleResult>(
-        (acc, rule) => rule(acc.nodes, acc.edges),
+        (acc, rule) => rule.run(acc.nodes, acc.edges),
         { nodes: network.nodes, edges: network.edges },
       );
       return trimEdges({ ...network, ...result });
@@ -108,16 +101,16 @@ const filter = ({
      * The solution (below) is to:
      */
 
-    // A rule about the participant that matches keeps every node and edge,
+    // A rule about the whole network that matches keeps every node and edge,
     // which no other rule can add to.
-    if (egoMatches.includes(true)) return trimEdges(network);
+    if (wholeMatches.includes(true)) return trimEdges(network);
 
     /**
      * 1. first run all node rules, storing the node IDs that survived.
      */
     const alterRuleNetworks = networkRunners
-      .filter((rule) => rule.type === 'node')
-      .map((rule) => rule(network.nodes, network.edges));
+      .filter((rule) => rule.asks === 'node')
+      .map((rule) => rule.run(network.nodes, network.edges));
 
     const survivingAlterIDs = new Set(
       alterRuleNetworks
@@ -145,8 +138,8 @@ const filter = ({
      *   now rule ordering issues. We should probably fix this!
      */
     const edgeRuleNetworks = networkRunners
-      .filter((rule) => rule.type === 'edge')
-      .map((rule) => rule(network.nodes, network.edges));
+      .filter((rule) => rule.asks === 'edge')
+      .map((rule) => rule.run(network.nodes, network.edges));
 
     const filteredNetworks = [
       ...ruleNetworksWithFilteredEdges,

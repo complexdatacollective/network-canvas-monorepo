@@ -1,44 +1,27 @@
-import type { FilterRule, SkipLogic } from '@codaco/protocol-validation';
-import type { NcNetwork } from '@codaco/shared-consts';
+import type { SkipLogic } from '@codaco/protocol-validation';
 
-import {
-  type EgoRule,
-  getSingleRuleFunction,
-  type RuleFunctionWithMetadata,
-  type SingleEdgeRule,
-} from './rules.ts';
+import type { RuleReads } from './interviewReads.ts';
+import { getSingleRuleFunction } from './rules.ts';
 
-type FilterTypeNotExists = 'node_not_exists' | 'edge_not_exists';
-
-const getGroup = (
-  rule: RuleFunctionWithMetadata,
-): FilterRule['type'] | FilterTypeNotExists => {
-  const { type, options } = rule;
-  if (type === 'ego') {
-    return 'ego' as const;
-  }
-
-  const attribute = 'attribute' in options ? options.attribute : undefined;
-  if (options.operator === 'NOT_EXISTS' && !attribute) {
-    return `${type}_not_exists` as const;
-  }
-
-  return type as FilterRule['type'];
-};
+/** Whether every item matches, or for any other join, whether one does. */
+const combine = <T>(
+  join: SkipLogic['filter']['join'],
+  items: readonly T[],
+  matches: (item: T) => boolean,
+): boolean => (join === 'AND' ? items.every(matches) : items.some(matches));
 
 /**
- * Returns a method which can query the network.
- * The returned method takes a network object as an argument and returns a boolean.
+ * Returns a method which can query an interview: whether its network,
+ * participant and own values match the rules. It is always asked of the whole
+ * interview, with the functions of the stage whose rules they are.
  *
  * Example usage:
  *
  * ```
- * import getQuery from 'networkQuery/query';
- *
- * const config = {
+ * const query = getQuery({
  *   rules: [
  *     {
- *       type: 'alter',
+ *       type: 'node',
  *       options: { type: 'person', attribute: 'name', operator: 'EXACTLY', value: 'Bill'},
  *     },
  *     {
@@ -47,60 +30,50 @@ const getGroup = (
  *     },
  *   ],
  *   join: 'AND',
- * };
+ * });
+ * const result = query({ interview, functions });
+ * ```
  *
- * const query = getQuery(config);
- * const result = query(network);
+ * Under AND, one and the same node must match every rule about nodes, and one
+ * and the same node must have edges that match every rule about edges.
  */
-const getQuery = ({ rules, join }: SkipLogic['filter']) => {
-  const ruleRunners = rules.map(getSingleRuleFunction).reduce(
-    (acc, rule) => {
-      const mappedType = getGroup(rule);
-
-      const typeRules = (acc[mappedType] ?? []).concat([rule]);
-
-      return {
-        ...acc,
-        [mappedType]: typeRules,
-      };
-    },
-    {} as Record<string, RuleFunctionWithMetadata[]>,
-  );
-
-  // use the built-in array methods
-  const ruleIterator =
-    join === 'AND' ? Array.prototype.every : Array.prototype.some;
-
-  // Array.every(rule([type, typeRules]))
-  return (network: NcNetwork) =>
-    ruleIterator.call(Object.entries(ruleRunners), ([type, typeRules]) => {
-      // 'ego' type rules run on a single node
-      if (type === 'ego') {
-        return ruleIterator.call(typeRules, (rule: ReturnType<EgoRule>) =>
-          rule(network.ego),
-        );
+const getQuery =
+  ({ rules, join }: SkipLogic['filter']) =>
+  (reads: RuleReads): boolean => {
+    const { nodes } = reads.interview.network;
+    const once: (() => boolean)[] = [];
+    const aboutNodes: ((node: (typeof nodes)[number]) => boolean)[] = [];
+    const aboutEdges: typeof aboutNodes = [];
+    for (const rule of rules) {
+      const runner = getSingleRuleFunction(rule, reads);
+      switch (runner.asks) {
+        case 'whole':
+          once.push(runner.holds);
+          break;
+        // That a type is absent is true of the network only when it is true of
+        // every node.
+        case 'absent':
+          once.push(() => nodes.every(runner.holds));
+          break;
+        case 'node':
+          aboutNodes.push(runner.holds);
+          break;
+        case 'edge':
+          aboutEdges.push(runner.holds);
+          break;
+        default: {
+          const unhandled: never = runner;
+          throw new Error('Unhandled rule', { cause: unhandled });
+        }
       }
-
-      // alter or edge not existing is a special case because the
-      // whole network must be evaluated
-      if (type === 'node_not_exists' || type === 'edge_not_exists') {
-        return ruleIterator.call(
-          typeRules,
-          (rule: ReturnType<SingleEdgeRule>) =>
-            network.nodes.every((node) => rule(node, network.edges)),
-        );
-      }
-
-      /*
-       * 'alter' and 'edge' type rules
-       * If any of the nodes match, this rule passes.
-       */
-      return network.nodes.some((node) =>
-        ruleIterator.call(typeRules, (rule: ReturnType<SingleEdgeRule>) =>
-          rule(node, network.edges),
-        ),
+    }
+    const ofOneNode = [aboutNodes, aboutEdges]
+      .filter((group) => group.length > 0)
+      .map(
+        (group) => () =>
+          nodes.some((node) => combine(join, group, (holds) => holds(node))),
       );
-    });
-};
+    return combine(join, [...once, ...ofOneNode], (holds) => holds());
+  };
 
 export default getQuery;

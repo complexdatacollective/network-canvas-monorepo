@@ -3,6 +3,7 @@ import type {
   ConditionRule,
   EdgeCountRule,
   ParsedDynamicValuePath,
+  ValuesCodebook,
 } from '@codaco/protocol-validation';
 import {
   isEdgeCountRule,
@@ -66,9 +67,10 @@ const compareCount = (
  * attribute) matches a rule's comparison: "has an answer" and "has no answer"
  * by whether it is missing (an encrypted answer is one, even before it is
  * decrypted), and any other comparison as `predicate` makes it, with a missing
- * value compared as no value.
+ * value compared as no value. Conditions, filters and skip logic all compare
+ * such a value here.
  */
-const resultMatches = (
+export const resultMatches = (
   result: DynamicValueReading,
   operator: string,
   other: unknown,
@@ -98,9 +100,9 @@ const sourcesOfJoiningEdge = (
 });
 
 /** Whether the attribute that a rule names is a dynamic attribute. */
-const namesDynamicAttribute = (
+export const namesDynamicAttribute = (
   rule: Parameters<typeof resolveRuleAttribute>[1],
-  { codebook }: LogicSources,
+  codebook: ValuesCodebook | undefined,
 ): boolean =>
   codebook !== undefined &&
   resolveRuleAttribute(codebook, rule)?.kind === 'dynamicAttribute';
@@ -134,7 +136,7 @@ const ruleHolds = (
   const connectivity = sources.connectivity ?? EMPTY_CONNECTIVITY;
   if (rule.type === 'ego') {
     if (isEdgeCountRule(rule) || !('attribute' in rule.options)) return false;
-    if (namesDynamicAttribute(rule, sources)) {
+    if (namesDynamicAttribute(rule, sources.codebook)) {
       return valueMatches(
         { kind: 'dynamicAttribute', role: 'ego', id: rule.options.attribute },
         rule.options,
@@ -177,7 +179,10 @@ const ruleHolds = (
     'attribute' in options && options.attribute ? options.attribute : undefined;
   const matches = predicate(options.operator);
 
-  if (attribute !== undefined && namesDynamicAttribute(rule, sources)) {
+  if (
+    attribute !== undefined &&
+    namesDynamicAttribute(rule, sources.codebook)
+  ) {
     // About a node, an edge rule asks of the edges that join it to others.
     if (rule.type === 'edge' && about !== 'edge') {
       return (
