@@ -92,8 +92,11 @@ const meta = {
             selector: '[aria-hidden="true"]:not([data-base-ui-focus-guard])',
           },
           /**
-           * A card is an option of a `Collection`, and it contains the button
-           * of its menu. The rule still reads everything else on the page.
+           * A known accessibility problem, as in Architect before the page
+           * moved here: a card is an option of a `Collection`, and it
+           * contains the button of its menu. The correction changes the roles
+           * or the keyboard use of the list. The rule still reads everything
+           * else on the page.
            */
           {
             id: 'nested-interactive',
