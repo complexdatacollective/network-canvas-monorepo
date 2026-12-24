@@ -216,6 +216,7 @@ const parameterValueProblem = (
         : 'cannot read a contextual attribute, because a node type’s label and dynamic attributes cannot use one';
     case 'label':
     case 'condition':
+    case 'interviewDynamicAttribute':
     default:
       break;
   }
@@ -483,6 +484,7 @@ const readsEncryptedAttribute = (name: string, start: ReadScope): boolean => {
       case 'condition':
       case 'intrinsic':
       case 'contextual':
+      case 'interviewDynamicAttribute':
       default:
         break;
     }
