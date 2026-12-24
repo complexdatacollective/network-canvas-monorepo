@@ -9,9 +9,8 @@ import type {
   LocaleTag,
 } from '@codaco/protocol-validation';
 
-import type { ConditionDraft } from '../../localization/conditionText.ts';
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
-import type { ConditionScope } from '../../rules/ConditionRulesControl.tsx';
+import type { ConditionScope } from '../../rules/conditionScope.ts';
 import type { ValueNaming } from './valueNaming.ts';
 
 /**
@@ -180,11 +179,9 @@ export type DynamicTextEnvironment = Readonly<{
   changesLogic: boolean;
   /** A translatable string in the language being edited, with its fallback. */
   labelText: (label: unknown) => string;
-  /** A condition's rules as one phrase, or empty for one with none. */
-  sentenceOf: (condition: ConditionDraft) => string;
   /**
    * The rules of the condition `conditionId` (of those beside the text) as
-   * one phrase, or empty for one with none.
+   * one short phrase, or empty for one with none.
    */
   conditionSentence: (conditionId: string) => string;
   /**

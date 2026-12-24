@@ -18,7 +18,7 @@ import {
 } from '../../localization/localizedText.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import type { FunctionRuleReading } from '../../rules/ruleDescription.ts';
-import { shortRuleSentence } from '../../rules/shortRuleSentence.ts';
+import { shortConditionSentence } from '../../rules/shortRuleSentence.ts';
 import { codebookOwnerOf, entryOf } from '../codebookOwners.ts';
 
 const messages = defineMessages({
@@ -310,18 +310,13 @@ class Describer {
           : FUNCTION_RESULT_TYPES[use.function];
       },
     };
-    return this.#intl.formatList(
-      condition.rules.map((rule) =>
-        shortRuleSentence(this.#intl, rule, {
-          codebook,
-          functions,
-          aboutEdge: owner.entity === 'edge',
-          ...(localization !== undefined && { localization }),
-          ...(locale !== undefined && { locale }),
-        }),
-      ),
-      { type: condition.join === 'OR' ? 'disjunction' : 'conjunction' },
-    );
+    return shortConditionSentence(this.#intl, condition, {
+      codebook,
+      functions,
+      aboutEdge: owner.entity === 'edge',
+      ...(localization !== undefined && { localization }),
+      ...(locale !== undefined && { locale }),
+    });
   }
 }
 

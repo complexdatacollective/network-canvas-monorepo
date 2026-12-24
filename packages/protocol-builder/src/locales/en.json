@@ -400,8 +400,8 @@
     "description": "Placeholder in the search box at the top of the list of what can be inserted into text: attributes, dynamic attributes, interview attributes and functions."
   },
   "protocolBuilder.attributeMenu.switchHasNoLabels": {
-    "defaultMessage": "A Toggle has no labels for its answers. Use logic that shows different wording for each answer instead.",
-    "description": "Shown under an entry in the Attribute list of a text editor that cannot be chosen. The entry is a Boolean attribute answered with a Toggle (Architect’s name for a single on/off switch, kept as the one word “Toggle” as elsewhere in Architect), which has no labels for its two answers, so the text cannot show the answer itself. Logic in the text can show different wording for each answer."
+    "defaultMessage": "A Toggle has no labels for its answers. Use conditional text to show different words for each answer instead.",
+    "description": "Shown under an entry in the Attribute list of a text editor that cannot be chosen. The entry is a Boolean attribute answered with a Toggle (Architect’s name for a single on/off switch, kept as the one word “Toggle” as elsewhere in Architect), which has no labels for its two answers, so the text cannot show the answer itself. Conditional text can show different words for each answer."
   },
   "protocolBuilder.attributeUnavailable.controlCollectsOnly": {
     "defaultMessage": "{control} collects only {typeName} attributes.",
@@ -514,6 +514,10 @@
   "protocolBuilder.cardDisplay.labelPlaceholder": {
     "defaultMessage": "Age",
     "description": "Example label shown in an empty label cell of the card-details list. An example rather than an instruction, so a translation should be an equally ordinary thing a study records about a person."
+  },
+  "protocolBuilder.caseRules.addRule": {
+    "defaultMessage": "Add a rule",
+    "description": "Button that opens the dialog where a researcher writes the first rule of a case of conditional text, of a conditional section or of a dynamic attribute. The case applies when its rules are met."
   },
   "protocolBuilder.categoricalBin.otherValidationDescription": {
     "defaultMessage": "Enable validation of the other attribute.",
@@ -1851,53 +1855,41 @@
     "defaultMessage": "This change could not be sent, and nothing was saved. Check your connection and try again.",
     "description": "Refusal shown in a codebook editor when the change never reached the application it is running in."
   },
-  "protocolBuilder.conditionRows.rules": {
-    "defaultMessage": "Rules",
-    "description": "Heading of the rules of an “If” of a dynamic attribute or a logic block that has one “If” only."
-  },
-  "protocolBuilder.conditionRows.rulesForElseIf": {
-    "defaultMessage": "Rules for “Else if” {number, number}",
-    "description": "Heading of the rules of one “Else if” of a dynamic attribute or a logic block. {number} is the position of this “Else if” among the “Else if” rows, counted from 1."
-  },
-  "protocolBuilder.conditionRows.rulesForIf": {
-    "defaultMessage": "Rules for “If”",
-    "description": "Heading of the rules of the first “If” of a dynamic attribute or a logic block that also has one or more “Else if” rows."
-  },
   "protocolBuilder.conditionRules.aboutEdge": {
     "defaultMessage": "The edge",
-    "description": "Choice in the “Check rules against” control: the one edge (relationship) that the wording refers to."
+    "description": "Choice in the “Check rules against” control: the one edge (relationship) that the text refers to."
   },
   "protocolBuilder.conditionRules.aboutFirstNode": {
     "defaultMessage": "The first node of the pair",
-    "description": "Choice in the “Check rules against” control, for wording that refers to a pair of nodes: the first node of the two."
+    "description": "Choice in the “Check rules against” control, for text that refers to a pair of nodes: the first node of the two."
   },
   "protocolBuilder.conditionRules.aboutFocalNode": {
     "defaultMessage": "The node being asked about",
-    "description": "Choice in the “Check rules against” control, for wording that is shown while the participant is asked about one particular node: that node."
+    "description": "Choice in the “Check rules against” control, for text that is shown while the participant is asked about one particular node: that node."
   },
   "protocolBuilder.conditionRules.aboutHint": {
-    "defaultMessage": "This wording refers to two nodes. Node rules and edge rules are checked against the node that you choose here.",
-    "description": "Guidance under the “Check rules against” control, where a researcher chooses which node the rules of an “If” are checked against."
+    "defaultMessage": "This text refers to two nodes. Rules about a node or an edge are checked against the node that you choose here.",
+    "description": "Guidance under the “Check rules against” control, where a researcher chooses which node the rules of a case are checked against."
   },
   "protocolBuilder.conditionRules.aboutLabel": {
     "defaultMessage": "Check rules against",
-    "description": "Label of the control where a researcher chooses which node the rules of an “If” are checked against. It is shown when the wording refers to more than one node, such as a pair of nodes."
+    "description": "Label of the control where a researcher chooses which node the rules of a case are checked against. It is shown when the text refers to more than one node, such as a pair of nodes."
   },
   "protocolBuilder.conditionRules.aboutNode": {
     "defaultMessage": "The node",
-    "description": "Choice in the “Check rules against” control: the one node (network member) that the wording refers to."
+    "description": "Choice in the “Check rules against” control: the one node (network member) that the text refers to."
   },
   "protocolBuilder.conditionRules.aboutSecondNode": {
     "defaultMessage": "The second node of the pair",
-    "description": "Choice in the “Check rules against” control, for wording that refers to a pair of nodes: the second node of the two."
-  },
-  "protocolBuilder.conditionRules.match": {
-    "defaultMessage": "Rule matching",
-    "description": "Label of the control under the rules of an “If” where a researcher chooses whether all of the rules must match or any one rule can match."
+    "description": "Choice in the “Check rules against” control, for text that refers to a pair of nodes: the second node of the two."
   },
   "protocolBuilder.conditionRules.noRules": {
     "defaultMessage": "Add at least one rule.",
-    "description": "Problem shown under the rules of an “If” in a dynamic attribute or a logic block that has no rules yet."
+    "description": "Problem shown for a case of conditional text, of a conditional section or of a dynamic attribute that has no rules yet."
+  },
+  "protocolBuilder.conditionalSection.answer": {
+    "defaultMessage": "If {attribute} is {answer}",
+    "description": "Caption of a case of conditional text or of a conditional section that applies for one answer to an attribute. attribute is the name of the attribute, such as “Gender”, and answer is the label of the answer, such as “Woman”."
   },
   "protocolBuilder.contentBlock.audioDescriptionHint": {
     "defaultMessage": "This is read aloud, in place of the file’s name, to participants who use screen reader technology.",
@@ -2439,13 +2431,9 @@
     "defaultMessage": "Dynamic attributes",
     "description": "Heading of the section of the editor of a node type, an edge type, the participant or the interview that lists its dynamic attributes: attributes whose values are calculated from other values during the interview."
   },
-  "protocolBuilder.dynamicText.addElseIf": {
-    "defaultMessage": "Add else if",
-    "description": "Button that adds an “Else if” to a dynamic attribute or a logic block: a version shown when the versions above it do not apply and new rules are met."
-  },
-  "protocolBuilder.dynamicText.byAnswer": {
-    "defaultMessage": "Different wording for each answer",
-    "description": "Choice of logic for a dynamic attribute (a short word or phrase in a sentence that changes): one version of the wording for each answer to a categorical, ordinal or Boolean attribute."
+  "protocolBuilder.dynamicText.caseShowsNothing": {
+    "defaultMessage": "nothing",
+    "description": "Stands for the cases of conditional text that show no words, in a list of what its cases show, such as “nothing / friend / friends”. Lowercase, as it is read among the words of the text."
   },
   "protocolBuilder.dynamicText.deletedAttribute": {
     "defaultMessage": "Deleted attribute",
@@ -2476,20 +2464,20 @@
     "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): an attribute, the label or a dynamic attribute of the second of two nodes that the text refers to, either the second node of a pair that a question asks about together or the second of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
   },
   "protocolBuilder.dynamicText.elseIfNotRow": {
-    "defaultMessage": "Else if not: {rules}",
-    "description": "Label of a later version of a dynamic attribute or a logic block with “If” logic: the version shown when the versions above did not apply and these rules are NOT met. rules is those rules as a phrase."
+    "defaultMessage": "Else if not {rules}",
+    "description": "Caption of a later case of conditional text or of a conditional section: the case applies when none of the cases above does and its rules are NOT met. rules is those rules as a phrase, such as “Age is at least 18”."
   },
   "protocolBuilder.dynamicText.elseIfRow": {
-    "defaultMessage": "Else if: {rules}",
-    "description": "Label of a later version of a dynamic attribute or a logic block with “If” logic: the version shown when the versions above did not apply and these rules are met. rules is those rules as a phrase, such as “Age is more than 30”."
+    "defaultMessage": "Else if {rules}",
+    "description": "Caption of a later case of conditional text or of a conditional section: the case applies when none of the cases above does and its rules are met. rules is those rules as a phrase, such as “Age is at least 18”."
   },
   "protocolBuilder.dynamicText.ifNotRow": {
-    "defaultMessage": "If not: {rules}",
-    "description": "Label of the first version of a dynamic attribute or a logic block with “If not” logic: the version shown when its rules are NOT met. rules is those rules as a phrase, such as “Age is more than 30”."
+    "defaultMessage": "If not {rules}",
+    "description": "Caption of the first case of conditional text or of a conditional section: the case applies when its rules are NOT met. rules is those rules as a phrase, such as “Age is at least 18”."
   },
   "protocolBuilder.dynamicText.ifRow": {
-    "defaultMessage": "If: {rules}",
-    "description": "Label of the first version of a dynamic attribute or a logic block with “If” logic: the version shown when its rules are met. rules is those rules as a phrase, such as “Age is more than 30” or “Friend exists and Close is true”."
+    "defaultMessage": "If {rules}",
+    "description": "Caption of the first case of conditional text or of a conditional section: the case applies when its rules are met. rules is those rules as a phrase, such as “Age is at least 18” or “Age is at least 18 and Employed is Yes”."
   },
   "protocolBuilder.dynamicText.interviewId": {
     "defaultMessage": "Interview ID",
@@ -2504,32 +2492,24 @@
     "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): the label of a node, which is shown on the node during the interview. Every node type has a label, which the researcher can change. Shown on its own for the node that the text refers to, and as “First node: label” or “Second node: label” for one of two nodes. Written in lowercase, like the names that researchers give to attributes. A node is one entity in the network, which may not be a person."
   },
   "protocolBuilder.dynamicText.logicBlockButton": {
-    "defaultMessage": "Logic block",
-    "description": "Item of a text editor’s Insert menu that puts in a logic block: content that is shown only in some cases, such as only when the participant is over 18."
+    "defaultMessage": "Conditional section",
+    "description": "Item of a text editor’s Insert menu that puts in a conditional section: paragraphs or questions that are shown only in some cases, such as only when the participant is over 18."
   },
   "protocolBuilder.dynamicText.logicBlockDescription": {
-    "defaultMessage": "Show or hide content, such as a question that only some participants answer.",
-    "description": "What “Logic block” does, under its name in the Insert menu of the editor of a form."
+    "defaultMessage": "Show paragraphs or questions only in some cases.",
+    "description": "What “Conditional section” does, under its name in the Insert menu of the editor of a form."
   },
   "protocolBuilder.dynamicText.logicBlockTextDescription": {
-    "defaultMessage": "Show or hide content, such as instructions that only some participants need.",
-    "description": "What “Logic block” does, under its name in the Insert menu of a text editor that has no form fields."
+    "defaultMessage": "Show paragraphs only in some cases.",
+    "description": "What “Conditional section” does, under its name in the Insert menu of a text editor that has no form fields."
   },
   "protocolBuilder.dynamicText.logicDescription": {
-    "defaultMessage": "Change the wording in different cases, such as “friend” or “friends”.",
-    "description": "What “Logic” does, under its name in the Insert menu of a text editor."
-  },
-  "protocolBuilder.dynamicText.logicIf": {
-    "defaultMessage": "If … else",
-    "description": "Choice of logic for a dynamic attribute or a logic block: one version is shown when rules that the researcher sets are met, and another version otherwise. The ellipsis stands for the rules."
-  },
-  "protocolBuilder.dynamicText.logicIfNot": {
-    "defaultMessage": "If not … else",
-    "description": "Choice of logic for a dynamic attribute or a logic block: one version is shown when rules that the researcher sets are NOT met, and another version otherwise. The ellipsis stands for the rules."
+    "defaultMessage": "Change words in a sentence, such as “friend” or “friends”.",
+    "description": "What “Conditional text” does, under its name in the Insert menu of a text editor."
   },
   "protocolBuilder.dynamicText.logicUnavailable": {
-    "defaultMessage": "Logic cannot be added here.",
-    "description": "Shown under “Logic” and “Logic block” in the Insert menu of a text editor in which no new logic can be added, such as a translation."
+    "defaultMessage": "Conditional text and conditional sections cannot be added here.",
+    "description": "Shown under “Conditional text” and “Conditional section” in the Insert menu of a text editor in which neither can be added, such as a translation."
   },
   "protocolBuilder.dynamicText.needsAnswerLabels": {
     "defaultMessage": "Add labels for its yes and no answers first",
@@ -2541,35 +2521,31 @@
   },
   "protocolBuilder.dynamicText.noRules": {
     "defaultMessage": "(no rules yet)",
-    "description": "Stands in for the rules of an “If” when it has none yet, in a label such as “If: (no rules yet)”."
+    "description": "Stands in for the rules of a case that has none yet, in a caption such as “If (no rules yet)”."
   },
   "protocolBuilder.dynamicText.protocolName": {
     "defaultMessage": "Protocol name",
     "description": "Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the protocol (the study’s interview) that the participant is taking."
-  },
-  "protocolBuilder.dynamicText.removeIfRow": {
-    "defaultMessage": "Remove this case",
-    "description": "Button that removes one “Else if” (its rules and its version) from a dynamic attribute or a logic block."
   },
   "protocolBuilder.dynamicText.unreadable": {
     "defaultMessage": "This wording cannot be edited here, because the editor does not support the way it is written. It is shown below as it is stored.",
     "description": "Shown in place of a text editor when the stored text cannot be opened, such as text in an imported or hand-written protocol that chooses between versions inside a sentence in a way that the editor does not recognise."
   },
   "protocolBuilder.dynamicText.versionMissing": {
-    "defaultMessage": "If not known",
-    "description": "Label of the version of a dynamic attribute or a logic block that is shown when the attribute that it depends on has no answer, such as a question the participant skipped."
+    "defaultMessage": "Not known",
+    "description": "Label of the case that applies when the attribute that the cases depend on has no answer, such as when the participant skipped the question."
   },
   "protocolBuilder.dynamicText.versionNumbers": {
     "defaultMessage": "When it is {numbers}",
-    "description": "Label of the version of a logic block that is shown for some numbers. numbers lists examples of those numbers, in the language being edited, such as “1” or “0, 2, 3, …”."
+    "description": "Label of a case that applies for some numbers. numbers lists examples of those numbers, in the language being edited, such as “1” or “0, 2, 3, …”."
   },
   "protocolBuilder.dynamicText.versionOtherAnswer": {
     "defaultMessage": "Any other answer",
-    "description": "Label of the version of a dynamic attribute or a logic block that is shown for an answer that has no version of its own."
+    "description": "Label of the case that applies for each answer that has no case of its own."
   },
   "protocolBuilder.dynamicText.versionOtherwise": {
     "defaultMessage": "Otherwise",
-    "description": "Label of the last version of a dynamic attribute or a logic block with “If” logic: the version shown when none of the versions above applied."
+    "description": "Label of the last case of conditional text, of a conditional section or of a dynamic attribute whose cases depend on rules: the case that applies when none of the cases above does."
   },
   "protocolBuilder.dynamicText.yes": {
     "defaultMessage": "Yes",
@@ -2664,8 +2640,8 @@
     "description": "Heading in the list of what can be inserted into text, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview."
   },
   "protocolBuilder.entityGroups.choosesVersion": {
-    "defaultMessage": "Use Logic to show different wording for each case",
-    "description": "Shown under an entry in the list of what can be inserted into text that cannot be chosen. The entry is a Boolean dynamic attribute, or, in built-in wording, a contextual attribute that is Boolean or has several cases, such as whether a person is the participant. It cannot be shown as words; Logic in the wording can show a different version for each case."
+    "defaultMessage": "Use conditional text to show different words for each case",
+    "description": "Shown under an entry in the list of what can be inserted into text that cannot be chosen. The entry is a Boolean dynamic attribute, or, in built-in wording, a contextual attribute that is Boolean or has several cases, such as whether a person is the participant. It cannot be shown as words; conditional text can show different words for each case."
   },
   "protocolBuilder.entityGroups.contextual": {
     "defaultMessage": "Contextual attributes",
@@ -3040,12 +3016,12 @@
     "description": "Heading of the section where a researcher chooses how an interview that ends on this screen is recorded as having ended."
   },
   "protocolBuilder.formAnswers.insideBlock": {
-    "defaultMessage": "A field inside this logic block collects the answer to this attribute, so this attribute cannot be used to choose which version of the block is shown.",
-    "description": "Why an attribute cannot be chosen for a rule of a logic block in a form: the question that collects it is inside the same logic block, so that question is shown only when the block shows the version that contains it."
+    "defaultMessage": "A field inside this conditional section collects the answer to this attribute, so the cases of the section cannot depend on this attribute.",
+    "description": "Why an attribute cannot be chosen in the settings of a conditional section of a form: the question that collects it is inside the same section, so that question is shown only in the case that contains it."
   },
   "protocolBuilder.formAnswers.otherVersion": {
-    "defaultMessage": "The answer to this attribute is collected only by fields in another version of the larger logic block that contains this one, so those fields are never shown together with this logic block.",
-    "description": "Why an attribute cannot be chosen for a rule of a logic block in a form: the logic block is inside one version of a larger logic block, and the only question that collects the attribute is in a different version of that larger block. The participant sees only one version, so that question is never shown together with this logic block. A version is one of the alternative contents of a logic block."
+    "defaultMessage": "The answer to this attribute is collected only by fields in another case of the larger conditional section that contains this one, so those fields are never shown together with this conditional section.",
+    "description": "Why an attribute cannot be chosen in the settings of a conditional section of a form: the section is inside one case of a larger conditional section, and the only question that collects the attribute is in a different case of that larger section. The participant sees only one case, so that question is never shown together with this section."
   },
   "protocolBuilder.formDocument.attributeLabel": {
     "defaultMessage": "Attribute",
@@ -3867,41 +3843,41 @@
     "defaultMessage": "Outside selectable areas",
     "description": "Label of the field holding the button that lets the participant choose a place outside the areas the map allows."
   },
-  "protocolBuilder.inlineLogic.answersWithWording": {
-    "defaultMessage": "Answers that have their own version of the wording",
-    "description": "Label of the list of the possible answers to the chosen attribute (the options of a categorical or ordinal attribute, the two answers to a Boolean attribute, or the cases of a contextual attribute), each with a checkbox. A ticked answer has its own version of the wording of logic inside a sentence, which is shown when the participant gives that answer. Every other answer shares the version under “Any other answer”. The researcher writes every version; the participant does not."
-  },
   "protocolBuilder.inlineLogic.dropConfirm": {
-    "defaultMessage": "Delete wording",
-    "description": "Button that confirms a change to logic inside a sentence that deletes the wording of some of its cases."
+    "defaultMessage": "Delete words",
+    "description": "Button that confirms a change to conditional text that deletes the words of some of its cases."
   },
   "protocolBuilder.inlineLogic.dropDescription": {
-    "defaultMessage": "This change removes {count, plural, one {a case that contains wording} other {# cases that contain wording}}. The wording is deleted with {count, plural, one {it} other {them}}.",
-    "description": "Explanation in the dialog that asks a researcher to confirm a change to logic inside a sentence. count is how many cases with wording the change removes. A case is one of the alternatives, of which the participant is shown one."
+    "defaultMessage": "This change removes {count, plural, one {a case that contains words} other {# cases that contain words}}. The words are deleted with {count, plural, one {it} other {them}}.",
+    "description": "Explanation in the dialog that asks a researcher to confirm a change to conditional text. count is how many cases with words the change removes."
   },
   "protocolBuilder.inlineLogic.dropTitle": {
-    "defaultMessage": "Delete wording?",
-    "description": "Title of the dialog that asks a researcher to confirm a change to logic inside a sentence that removes cases that contain wording. A case is one of the alternatives, of which the participant is shown one."
+    "defaultMessage": "Delete words?",
+    "description": "Title of the dialog that asks a researcher to confirm a change to conditional text that removes cases that contain words."
   },
   "protocolBuilder.inlineLogic.elseIfCase": {
     "defaultMessage": "Else if",
-    "description": "Heading of a later version of inline logic with “If” logic: the wording shown when the versions above do not apply and its rules are met."
+    "description": "Heading of a later case, which applies when none of the cases above does and its rules are met. The rules are shown beside it. It is also a choice in a control, with “Else if not”."
   },
   "protocolBuilder.inlineLogic.elseIfNotCase": {
     "defaultMessage": "Else if not",
-    "description": "Heading of a later version of inline logic with “If” logic: the wording shown when the versions above do not apply and its rules are NOT met."
+    "description": "Heading of a later case, which applies when none of the cases above does and its rules are NOT met. The rules are shown beside it. It is also a choice in a control, with “Else if”."
   },
   "protocolBuilder.inlineLogic.ifCase": {
     "defaultMessage": "If",
-    "description": "Heading of the first version of inline logic with “If” logic: the wording shown when its rules are met. Inline logic is wording inside a sentence that changes with the case."
+    "description": "Heading of the first case, which applies when its rules are met. The rules are shown beside it. It is also a choice in a control, with “If not”."
   },
   "protocolBuilder.inlineLogic.ifNotCase": {
     "defaultMessage": "If not",
-    "description": "Heading of the first version of inline logic with “If not” logic: the wording shown when its rules are NOT met."
+    "description": "Heading of the first case, which applies when its rules are NOT met. The rules are shown beside it. It is also a choice in a control, with “If”."
   },
   "protocolBuilder.inlineLogic.nothingShown": {
     "defaultMessage": "Nothing is shown",
     "description": "Shown in an empty field of the settings of logic inside a sentence: in that case, the participant sees nothing in its place."
+  },
+  "protocolBuilder.inlineLogic.otherNumber": {
+    "defaultMessage": "Any other number",
+    "description": "Label of the case that applies for each number that has no case of its own, such as every number except 1."
   },
   "protocolBuilder.inlineLogic.remove": {
     "defaultMessage": "Delete logic",
@@ -3920,8 +3896,8 @@
     "description": "Label of the field in the settings of logic inside a sentence where the researcher writes the wording that is shown in one case."
   },
   "protocolBuilder.inlineLogic.title": {
-    "defaultMessage": "Logic",
-    "description": "Heading of the popover where the settings of logic inside a sentence are edited: wording that changes with the case, such as “Are you” for the participant and “Is this person” for anyone else. Also the toolbar button that puts such logic into text."
+    "defaultMessage": "Conditional text",
+    "description": "Name of conditional text: words inside a sentence that change with the case, such as “Are you” for the participant and “Is this person” for anyone else. It is an item of a text editor’s Insert menu, which puts conditional text into a sentence, and the heading of its settings."
   },
   "protocolBuilder.inlineLogic.wordingOnly": {
     "defaultMessage": "Only the wording of each case can be changed here.",
@@ -4623,61 +4599,61 @@
     "defaultMessage": "Untitled",
     "description": "Shown in place of the name of a dynamic attribute that has no name, where the label of one of its options is listed without its translation, such as in the translation table. It follows “Dynamic attribute”, as in “Dynamic attribute › Untitled”."
   },
-  "protocolBuilder.logic.answersContent": {
-    "defaultMessage": "Different content for each answer",
-    "description": "Choice of logic for a logic block (a part of a page or form that changes): one version of the content for each answer to a categorical, ordinal or Boolean attribute."
+  "protocolBuilder.logic.addCase": {
+    "defaultMessage": "Add case",
+    "description": "Button under the cases of conditional text, of a conditional section or of a dynamic attribute. Where the cases depend on rules, it adds a case with rules of its own. Where they depend on an answer, it opens a list of the answers that have no case."
   },
-  "protocolBuilder.logic.answersOrCasesDescription": {
-    "defaultMessage": "One version for each answer to a categorical, ordinal or Boolean attribute, or for each case of a contextual attribute.",
-    "description": "Explains the logic that gives one version for each answer to an attribute, under the Logic control of a dynamic attribute or a logic block. A contextual attribute is a value that Network Canvas supplies where built-in wording is shown, such as whether a person is the participant; some contextual attributes have cases."
+  "protocolBuilder.logic.answerContentDescription": {
+    "defaultMessage": "Show different content for each answer to one question.",
+    "description": "Explains the choice “An answer” in the “Cases depend on” control, for a conditional section: paragraphs or questions that are shown only in some cases."
   },
-  "protocolBuilder.logic.ifContentDescription": {
-    "defaultMessage": "One version of the content when the rules that you set are met, and another version otherwise.",
-    "description": "Explains the “If … else” logic of a logic block, under the Logic control."
+  "protocolBuilder.logic.answerWordingDescription": {
+    "defaultMessage": "Show different words for each answer to one question.",
+    "description": "Explains the choice “An answer” in the “Cases depend on” control, for conditional text: words inside a sentence that change with the case."
   },
-  "protocolBuilder.logic.ifNotContentDescription": {
-    "defaultMessage": "One version of the content when the rules that you set are not met, and another version otherwise.",
-    "description": "Explains the “If not … else” logic of a logic block, under the Logic control."
+  "protocolBuilder.logic.kindAnswer": {
+    "defaultMessage": "An answer",
+    "description": "Choice in the “Cases depend on” control: there is a case for each answer to one question."
   },
-  "protocolBuilder.logic.ifNotWordingDescription": {
-    "defaultMessage": "One version of the wording when the rules that you set are not met, and another version otherwise.",
-    "description": "Explains the “If not … else” logic of a dynamic attribute, under the Logic control."
+  "protocolBuilder.logic.kindNumber": {
+    "defaultMessage": "A number",
+    "description": "Choice in the “Cases depend on” control: there is a case for a singular number and a case for a plural number."
   },
-  "protocolBuilder.logic.ifWordingDescription": {
-    "defaultMessage": "One version of the wording when the rules that you set are met, and another version otherwise.",
-    "description": "Explains the “If … else” logic of a dynamic attribute, under the Logic control."
+  "protocolBuilder.logic.kindRules": {
+    "defaultMessage": "Rules",
+    "description": "Choice in the “Cases depend on” control: each case has rules about the answers, and applies when they are met."
   },
   "protocolBuilder.logic.logicLabel": {
-    "defaultMessage": "Logic",
-    "description": "Label of the control where a researcher chooses how a dynamic attribute or a logic block chooses which version to show: by rules, by the answer to an attribute, or by a number."
-  },
-  "protocolBuilder.logic.logicOnAttribute": {
-    "defaultMessage": "{logic}: {attribute}",
-    "description": "Heading of a logic block whose logic chooses by an attribute. The same heading is used in the printable summary, where inline logic is listed with each of its versions. logic is the name of the logic, such as “Different content for each answer” or “Content for singular or plural numbers”. attribute is the attribute that the logic chooses by, drawn as a pill with its name."
+    "defaultMessage": "Cases depend on",
+    "description": "Label of the control where a researcher chooses what decides which case of conditional text, of a conditional section or of a dynamic attribute applies: rules, the answer to one question, or a number. The choices are “Rules”, “An answer” and “A number”."
   },
   "protocolBuilder.logic.noAnswersOrCasesUnavailable": {
     "defaultMessage": "No categorical, ordinal or Boolean attribute, and no contextual attribute with cases, can be used here.",
-    "description": "Why the logic that gives one version for each answer cannot be chosen: no attribute with a fixed set of answers, and no contextual attribute with cases (a value that Network Canvas supplies, such as whether a person is the participant), is available where the text is shown."
+    "description": "Why “An answer” cannot be chosen in the “Cases depend on” control: no attribute with a fixed set of answers, and no contextual attribute with cases (a value that Network Canvas supplies, such as whether a person is the participant), is available where the text is shown."
   },
   "protocolBuilder.logic.noNumbersUnavailable": {
     "defaultMessage": "No number attribute can be used here.",
-    "description": "Why the logic for singular or plural numbers cannot be chosen: no number attribute is available where the text is shown."
+    "description": "Why “A number” cannot be chosen in the “Cases depend on” control: no number attribute is available where the text is shown."
   },
   "protocolBuilder.logic.noRulesUnavailable": {
     "defaultMessage": "Rules cannot be used here, because there is no participant, node or edge for them to test.",
-    "description": "Why the “If … else” logic cannot be chosen for a piece of text: the text is shown where there is no participant, node or edge that a rule could test."
+    "description": "Why “Rules” cannot be chosen in the “Cases depend on” control: the text is shown where there is no participant, node or edge that a rule could test."
   },
-  "protocolBuilder.logic.numberContent": {
-    "defaultMessage": "Content for singular or plural numbers",
-    "description": "Choice of logic for a logic block: content that suits the number in an attribute, with one version for each number form that the language distinguishes."
+  "protocolBuilder.logic.numberContentDescription": {
+    "defaultMessage": "Show different content for singular and plural numbers.",
+    "description": "Explains the choice “A number” in the “Cases depend on” control, for a conditional section: paragraphs or questions that are shown only in some cases."
   },
-  "protocolBuilder.logic.numberDescription": {
-    "defaultMessage": "One version for each number form in the language that this wording is written in, such as “1 child” and “3 children”.",
-    "description": "Explains the logic that gives one version for each plural form of a number, under the Logic control of a dynamic attribute or a logic block. Each language of the protocol has its own logic, so the number forms are those of the language in which the wording that contains the logic is written. A number form is a grammatical number form, such as singular or plural; it is not a numeral."
+  "protocolBuilder.logic.numberWordingDescription": {
+    "defaultMessage": "Show singular or plural words for a number.",
+    "description": "Explains the choice “A number” in the “Cases depend on” control, for conditional text: words inside a sentence that change with the case."
   },
-  "protocolBuilder.logic.numberWording": {
-    "defaultMessage": "Wording for singular or plural numbers",
-    "description": "Choice of logic for a dynamic attribute: wording that suits the number in an attribute, such as “1 child” or “3 children”."
+  "protocolBuilder.logic.rulesContentDescription": {
+    "defaultMessage": "Show different content when rules about the answers are met.",
+    "description": "Explains the choice “Rules” in the “Cases depend on” control, for a conditional section: paragraphs or questions that are shown only in some cases."
+  },
+  "protocolBuilder.logic.rulesWordingDescription": {
+    "defaultMessage": "Show different words when rules about the answers are met.",
+    "description": "Explains the choice “Rules” in the “Cases depend on” control, for conditional text: words inside a sentence that change with the case."
   },
   "protocolBuilder.logicBlock.addAnswer": {
     "defaultMessage": "Add a version for another answer",
@@ -4687,29 +4663,25 @@
     "defaultMessage": "Add a version for each number form of {language}",
     "description": "Button at the foot of a logic block that has a version for singular or plural numbers, shown when the block lacks versions for some of the number forms of the language being edited, which can happen when the block was copied from another language. It adds the missing versions, empty. language is the name of the language being edited, such as “Arabic”."
   },
-  "protocolBuilder.logicBlock.answersWithVersions": {
-    "defaultMessage": "Answers that have their own version of the content",
-    "description": "Label of the list of the possible answers to the chosen attribute (the options of a categorical or ordinal attribute, the two answers to a Boolean attribute, or the cases of a contextual attribute), each with a checkbox. A ticked answer has its own version of the content of the logic block, which is shown when the participant gives that answer. Every other answer shares the version under “Any other answer”. The researcher writes every version; the participant does not."
-  },
   "protocolBuilder.logicBlock.attribute": {
     "defaultMessage": "Attribute",
-    "description": "Label of the control where a researcher chooses the attribute whose answer (or number) decides which version of a logic block, or of logic inside a sentence, is shown."
+    "description": "Label of the control where a researcher chooses the attribute whose answer (or number) decides which case of conditional text, of a conditional section or of a dynamic attribute applies."
   },
   "protocolBuilder.logicBlock.dropConfirm": {
     "defaultMessage": "Delete content",
-    "description": "Button that confirms a change to a logic block that deletes the content of some of its versions."
+    "description": "Button that confirms a change to a conditional section that deletes the content of some of its cases."
   },
   "protocolBuilder.logicBlock.dropDescription": {
-    "defaultMessage": "This change removes {count, plural, one {a version that contains content} other {# versions that contain content}}. The content is deleted with {count, plural, one {it} other {them}}.",
-    "description": "Explanation in the dialog that asks a researcher to confirm a change to a logic block. count is how many versions with content the change removes. A version is one of the alternatives, of which the participant is shown one."
+    "defaultMessage": "This change removes {count, plural, one {a case that contains content} other {# cases that contain content}}. The content is deleted with {count, plural, one {it} other {them}}.",
+    "description": "Explanation in the dialog that asks a researcher to confirm a change to a conditional section. count is how many cases with content the change removes. The content is paragraphs or questions."
   },
   "protocolBuilder.logicBlock.dropTitle": {
     "defaultMessage": "Delete content?",
-    "description": "Title of the dialog that asks a researcher to confirm a change to a logic block that removes versions that contain content. A version is one of the alternatives, of which the participant is shown one."
+    "description": "Title of the dialog that asks a researcher to confirm a change to a conditional section that removes cases that contain content, such as paragraphs or questions."
   },
   "protocolBuilder.logicBlock.emptyBranch": {
     "defaultMessage": "Nothing is shown.",
-    "description": "Shown in a version of a logic block that has no content: in that case, the participant sees nothing in its place."
+    "description": "Shown in a case of a conditional section that has no content: in that case, the participant sees nothing in its place."
   },
   "protocolBuilder.logicBlock.remove": {
     "defaultMessage": "Delete logic block",
@@ -4724,8 +4696,8 @@
     "description": "Title of the dialog that asks a researcher to confirm deleting a logic block that contains content."
   },
   "protocolBuilder.logicBlock.title": {
-    "defaultMessage": "Logic block",
-    "description": "Name of a logic block: content in a string that is shown only in some cases. Heading of the block in the text editor."
+    "defaultMessage": "Conditional section",
+    "description": "Name of a conditional section: paragraphs or questions in a text that are shown only in some cases. It is the heading of the section in a text editor and wherever the text is shown with all of its cases."
   },
   "protocolBuilder.multiSelect.emptyState": {
     "defaultMessage": "No items available.",
@@ -9091,10 +9063,6 @@
     "defaultMessage": "No rules have been created yet.",
     "description": "Shown in place of the list when a researcher has added no rules to a rule set yet."
   },
-  "protocolBuilder.ruleSet.addConditionRule": {
-    "defaultMessage": "Add new rule",
-    "description": "Action that adds a rule to the rules of an “If” in a piece of text that a participant reads. The text shows one wording when the rules are met and another when they are not."
-  },
   "protocolBuilder.ruleSet.addFilterRule": {
     "defaultMessage": "Add new filter rule",
     "description": "Action that adds a rule to the set narrowing which parts of the interview network a stage works on. A stage is one step of an interview. Named for its own rule set because a stage editor commonly shows two rule builders at once."
@@ -9105,19 +9073,19 @@
   },
   "protocolBuilder.ruleSet.conditionTargetEdge": {
     "defaultMessage": "Edges - whether the node has an edge, how many it has, or an attribute of one.",
-    "description": "Choice offered when a researcher starts a rule for an “If” in a piece of text: the rule will be about the edges (relationships) that join the node the text is shown with to other nodes."
+    "description": "Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule is about the edges (relationships) that join the node that the text refers to with other nodes."
   },
   "protocolBuilder.ruleSet.conditionTargetEgo": {
-    "defaultMessage": "Participant - compare one of the participant’s attributes.",
-    "description": "Choice offered when a researcher starts a rule for an “If” in a piece of text: the rule will compare an attribute recorded for the participant themselves."
+    "defaultMessage": "Ego - compare one of the attributes of the ego.",
+    "description": "Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule compares an attribute recorded for the ego, which is the term of social network analysis for the person being interviewed."
   },
   "protocolBuilder.ruleSet.conditionTargetNode": {
     "defaultMessage": "Node - compare one of the attributes of the node.",
-    "description": "Choice offered when a researcher starts a rule for an “If” in a piece of text: the rule will compare an attribute of the node (network member) the text is shown with."
+    "description": "Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule compares an attribute of the node (network member) that the text refers to."
   },
   "protocolBuilder.ruleSet.conditionTargetOwnEdge": {
     "defaultMessage": "Edge - compare one of the attributes of the edge.",
-    "description": "Choice offered when a researcher starts a rule for an “If” in a piece of text shown with one edge (a relationship between two network members): the rule will compare an attribute of that edge."
+    "description": "Choice offered when a researcher starts a rule for a case of text that refers to one edge (a relationship between two network members): the rule compares an attribute of that edge."
   },
   "protocolBuilder.ruleSet.joinAll": {
     "defaultMessage": "All rules must match",

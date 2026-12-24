@@ -29,7 +29,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Content of a page that is shown only in some cases. The frame names its logic and has a part for each case, labelled with the rules or the answer for which that part is shown; the last part is shown otherwise.',
+          'A conditional section: content of a page that is shown only in some cases. The frame has a part for each case, with a caption that says when the case applies; the last part is shown otherwise.',
       },
     },
   },
@@ -58,7 +58,7 @@ export const ABlockOfThePage: Story = {
       ).toHaveLength(2);
     });
     const frame = editor.querySelector<HTMLElement>('[data-logic-block-view]');
-    await expect(frame).toHaveTextContent(/If: .*ego_name/);
+    await expect(frame).toHaveTextContent('If ego_name has an answer');
     await expect(frame).toHaveTextContent('Otherwise');
     await expect(frame).toHaveTextContent(SHOWN_WHEN_MET);
   },
@@ -135,7 +135,7 @@ const drawnAt = (text: Text, offset: number) => {
 };
 
 /**
- * Whether `mark` (a colon, an ellipsis) in `element`'s text is drawn to the
+ * Whether `mark` (an ellipsis) in `element`'s text is drawn to the
  * right of the character before it, as English text draws it, and not at
  * the other end of the line.
  */
@@ -159,10 +159,9 @@ const expectDrawnAfterThePrecedingCharacter = async (
 
 /**
  * Arabic text is edited right to left, while the logic block's heading, the
- * labels of its versions and its button are in the interface's language,
- * English. They are drawn left to right, so that the colon after the name
- * of the logic, and the ellipsis at the end of a list of numbers, stay at
- * the end of the English words.
+ * captions of its cases and its button are in the interface's language,
+ * English. They are drawn left to right, so that the ellipsis at the end of a
+ * list of numbers stays at the end of the English words.
  */
 export const HeadingInTheInterfaceLanguage: Story = {
   args: { seedEdit: seedArabicPageWithNumberForms },
@@ -179,10 +178,7 @@ export const HeadingInTheInterfaceLanguage: Story = {
       }
       return found;
     });
-    await expect(heading).toHaveTextContent(
-      /Content for singular or plural numbers: ?children/,
-    );
-    await expectDrawnAfterThePrecedingCharacter(heading, ':');
+    await expect(heading).toHaveTextContent(/Conditional section ?children/);
 
     const labels = Array.from(
       editor.querySelectorAll('[data-logic-branch-view]'),
@@ -287,7 +283,7 @@ export const RulesInTheInterfaceLanguage: Story = {
       const found = Array.from(
         editor.querySelectorAll('[data-logic-branch-view]'),
         (branch) => branch.querySelector('[contenteditable="false"]'),
-      ).find((candidate) => candidate?.textContent?.startsWith('If:'));
+      ).find((candidate) => candidate?.textContent?.startsWith('If '));
       // Until the protocol is read, the rule names the attribute by its id.
       if (found?.textContent?.includes('contact') !== true) {
         throw new Error('No version with its rules yet');
@@ -316,7 +312,7 @@ export const RulesInTheInterfaceLanguage: Story = {
 
 /**
  * A logic block put in from the Insert menu opens its settings at once, with one
- * part for when its rules are met and one for otherwise. "Add new rule" in
+ * part for when its rules are met and one for otherwise. "Add a rule" in
  * the settings opens the rule editor over them, whether it is pressed with
  * Enter or with a click: the settings stay open behind it, the new block
  * stays in the text, and the editor is the same editor throughout.
@@ -333,12 +329,12 @@ export const PutInFromTheToolbar: Story = {
 
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await userEvent.click(editor);
-    await chooseFromInsertMenu(canvasElement, /^Logic block/);
+    await chooseFromInsertMenu(canvasElement, /^Conditional section/);
 
     const settings = await body.findByRole('group', {
       name: 'Logic block settings',
     });
-    await expect(within(settings).getByText('Logic')).toBeVisible();
+    await expect(within(settings).getByText('Cases depend on')).toBeVisible();
     await waitFor(async () => {
       await expect(editor).toHaveTextContent('Otherwise');
     });
@@ -347,7 +343,7 @@ export const PutInFromTheToolbar: Story = {
     ).toBeGreaterThanOrEqual(2);
 
     const addRule = within(settings).getByRole('button', {
-      name: 'Add new rule',
+      name: 'Add a rule',
     });
     const pressings = [
       async () => {

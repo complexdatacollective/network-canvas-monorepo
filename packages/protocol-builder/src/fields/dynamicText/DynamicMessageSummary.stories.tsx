@@ -52,7 +52,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Text that a participant reads, drawn where it cannot be edited, such as a row’s preview or the protocol summary: markdown as the participant will read it, each value as the pill that the editor shows, and each logic block with the content of each case under its label.',
+          'Text that a participant reads, drawn where it cannot be edited, such as a row’s preview or the protocol summary: markdown as the participant will read it, each value as the pill that the editor shows, and each conditional section with the content of each case under its caption.',
       },
     },
   },
@@ -68,7 +68,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The page's values as pills, and its logic block with each case labelled. */
+/** The page's values as pills, and its conditional section with a caption for each case. */
 export const APageWithLogic: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

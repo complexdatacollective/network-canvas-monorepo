@@ -274,17 +274,22 @@ const deleteSecondRule = async (
     return found;
   });
   await harness.user.click(logic);
-  const settings = await screen.findByRole('dialog', { name: 'Logic' });
+  const settings = await screen.findByRole('dialog', {
+    name: 'Conditional text',
+  });
   const deleteButtons = () =>
-    within(settings).getAllByRole('button', { name: /^Delete rule:/ });
+    within(settings).queryAllByRole('button', { name: /^Remove rule:/ });
   const [, second] = deleteButtons();
   if (second === undefined) throw new Error('The logic has one rule.');
   await harness.user.click(second);
-  await waitFor(() => expect(deleteButtons()).toHaveLength(1));
+  // The rule that is left is the only one, which has no such button.
+  await waitFor(() => expect(deleteButtons()).toHaveLength(0));
   expect(screen.queryByRole('dialog', { name: 'Are you sure?' })).toBeNull();
   await harness.user.keyboard('{Escape}');
   await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+    expect(
+      screen.queryByRole('dialog', { name: 'Conditional text' }),
+    ).toBeNull(),
   );
 };
 

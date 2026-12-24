@@ -1,19 +1,12 @@
-import type { IntlShape } from '@codaco/app-i18n/messages';
 import {
   type Codebook,
   CONDITION_ROLES,
   type ConditionRole,
   type DynamicValueSiteContext,
-  type LocaleTag,
 } from '@codaco/protocol-validation';
 
 import { isRuleDraft, type RuleDraft } from '../rules/rule.ts';
 import type { RuleTargetType } from '../rules/ruleCodebook.ts';
-import {
-  describeRule,
-  type FunctionRuleReading,
-} from '../rules/ruleDescription.ts';
-import type { ProtocolLocalization } from './localizedText.ts';
 
 /**
  * A condition as the editor holds it: the schema's `Condition`, read from a
@@ -128,44 +121,4 @@ export const conditionCodebook = (
     ...(codebook?.edge !== undefined && { edge: codebook.edge }),
     ...(ego !== undefined && { ego }),
   };
-};
-
-/**
- * A condition's rules as one phrase: each rule as its row describes it,
- * joined as the condition combines them (“Age is more than 30 and Friend
- * exists”). Empty for a condition with no rules.
- */
-export const conditionSentence = (
-  condition: ConditionDraft,
-  {
-    codebook,
-    intl,
-    localization,
-    locale,
-    functions,
-  }: Readonly<{
-    codebook: Readonly<Codebook>;
-    intl: IntlShape;
-    localization?: ProtocolLocalization | undefined;
-    locale?: LocaleTag | undefined;
-    /** How the condition's function rules name the functions that they compare. */
-    functions?: FunctionRuleReading | undefined;
-  }>,
-): string => {
-  const rules = condition.rules
-    .map(
-      (rule) =>
-        describeRule({
-          rule,
-          codebook,
-          intl,
-          ...(localization !== undefined && { localization }),
-          ...(locale !== undefined && { locale }),
-          ...(functions !== undefined && { functions }),
-        }).text,
-    )
-    .filter((text) => text !== '');
-  return intl.formatList(rules, {
-    type: condition.join === 'OR' ? 'disjunction' : 'conjunction',
-  });
 };

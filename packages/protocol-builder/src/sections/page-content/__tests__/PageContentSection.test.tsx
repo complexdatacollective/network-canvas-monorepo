@@ -34,7 +34,7 @@ describe('a page of content rather than a task', () => {
     });
   });
 
-  it('offers the toolbar for text and for putting attributes, logic blocks and media into it', async () => {
+  it('offers the toolbar for text and for putting attributes, conditional sections and media into it', async () => {
     const harness = renderStageEditor(openEditor());
     await screen.findByRole('textbox', { name: 'Create or edit content' });
 
@@ -44,7 +44,7 @@ describe('a page of content rather than a task', () => {
     await harness.user.click(screen.getByRole('button', { name: 'Insert' }));
     for (const name of [
       /^Attribute/,
-      /^Logic block/,
+      /^Conditional section/,
       /^Image/,
       /^Audio/,
       /^Video/,

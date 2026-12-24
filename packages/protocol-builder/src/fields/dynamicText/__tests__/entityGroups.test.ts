@@ -439,7 +439,7 @@ describe('the groups of the Insert attribute menu in built-in wording', () => {
       (option) => option.label === 'The person is the participant',
     );
     expect(isYou?.unavailableReason).toBe(
-      'Use Logic to show different wording for each case',
+      'Use conditional text to show different words for each case',
     );
     expect(
       contextual?.options.find((option) => option.label === 'Person’s name')

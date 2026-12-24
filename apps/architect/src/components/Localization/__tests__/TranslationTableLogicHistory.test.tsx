@@ -136,9 +136,11 @@ const deleteSamuelRuleIn = async (
   );
   if (logic === null) throw new Error('The editor shows no inline logic.');
   await user.click(logic);
-  const settings = await screen.findByRole('dialog', { name: 'Logic' });
+  const settings = await screen.findByRole('dialog', {
+    name: 'Conditional text',
+  });
   const [, samuel] = within(settings).getAllByRole('button', {
-    name: /^Delete rule:/,
+    name: /^Remove rule:/,
   });
   if (samuel === undefined) throw new Error('The logic has one rule.');
   await user.click(samuel);
@@ -147,7 +149,9 @@ const deleteSamuelRuleIn = async (
   );
   await user.keyboard('{Escape}');
   await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+    expect(
+      screen.queryByRole('dialog', { name: 'Conditional text' }),
+    ).toBeNull(),
   );
   return editor;
 };

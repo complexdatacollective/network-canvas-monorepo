@@ -265,7 +265,7 @@ describe('TranslationTable', () => {
     ]);
   });
 
-  it('draws the starting label of a node type as text with inline logic: one If … else, with the functions that it uses', () => {
+  it('draws the starting label of a node type as conditional text, with the functions that it uses', () => {
     renderTable();
 
     const row = rowHeaders()
@@ -278,11 +278,11 @@ describe('TranslationTable', () => {
       'Find attribute (name)',
       'Find attribute (label)',
       'Node number',
-      // One If … else, as any text with inline logic is drawn: each version
+      // Conditional text, as any text with inline logic is drawn: each version
       // headed by the rule that chooses it, the second as Else if.
-      'If … else',
-      'If: Find attribute (name) has an answer',
-      'Else if: Find attribute (label) has an answer',
+      'Conditional text',
+      'If Find attribute (name) has an answer',
+      'Else if Find attribute (label) has an answer',
       'Otherwise',
     ]) {
       expect(within(english).getAllByText(placeholder).length).toBeGreaterThan(
@@ -387,7 +387,7 @@ describe('TranslationTable', () => {
       row: /^Interview wording Interview navigation › Back button English$/,
       kind: 'plain wording of the interview, which can show values',
       controls: ['Insert'],
-      offered: ['Attribute', 'Logic'],
+      offered: ['Attribute', 'Conditional text'],
     },
     {
       row: /^Stage 1 .*Configure content Spanish$/,

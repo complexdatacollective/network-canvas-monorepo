@@ -15,8 +15,6 @@ import {
   asConditionDraft,
   type ConditionDraft,
   conditionAboutChoices,
-  conditionCodebook,
-  conditionSentence,
 } from '../../localization/conditionText.ts';
 import {
   type DynamicValueChoice,
@@ -24,8 +22,11 @@ import {
 } from '../../localization/dynamicValueCatalog.ts';
 import { resolveTranslation } from '../../localization/localizedText.ts';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
-import type { ConditionScope } from '../../rules/ConditionRulesControl.tsx';
-import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
+import {
+  type ConditionScope,
+  ruleReadingOf,
+} from '../../rules/conditionScope.ts';
+import { shortConditionSentence } from '../../rules/shortRuleSentence.ts';
 import { useDefinitionsHistory } from './definitionsHistory.ts';
 import {
   type DynamicTextEnvironment,
@@ -241,18 +242,11 @@ export function useEditorEnvironment({
     undoable: definitionsHistory !== null,
   };
   const sentenceOf = (condition: ConditionDraft): string =>
-    conditionSentence(condition, {
-      codebook: conditionCodebook(
-        codebook,
-        subject,
-        condition.about ?? aboutChoices[0],
-        allowEgoRules,
-      ),
+    shortConditionSentence(
       intl,
-      localization,
-      locale,
-      functions: functionRuleReadingOf(functionRules),
-    });
+      condition,
+      ruleReadingOf(scope, condition.about, { localization, locale }),
+    );
 
   const environment: DynamicTextEnvironment = {
     locale,
@@ -276,7 +270,6 @@ export function useEditorEnvironment({
     editable,
     changesLogic: editable && !ownerOnlyRead,
     labelText,
-    sentenceOf,
     conditionSentence: (conditionId) =>
       sentenceOf(
         asConditionDraft(

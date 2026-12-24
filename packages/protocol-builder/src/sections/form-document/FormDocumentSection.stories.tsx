@@ -647,16 +647,16 @@ export const MoveFieldIntoLogicBranch: Story = {
     // Selected, so that what goes in goes after it: nothing goes in with
     // the caret in a question.
     await userEvent.keyboard('{Escape}');
-    await chooseFromInsertMenu(canvasElement, /^Logic block/);
+    await chooseFromInsertMenu(canvasElement, /^Conditional section/);
     const settings = await body.findByRole('group', {
       name: 'Logic block settings',
     });
     await userEvent.click(
-      within(settings).getByRole('combobox', { name: 'Logic' }),
+      within(settings).getByRole('combobox', { name: /Cases depend on/ }),
     );
     await userEvent.click(
       await body.findByRole('option', {
-        name: /^Different content for each answer/,
+        name: /^An answer/,
       }),
     );
     await waitFor(() =>

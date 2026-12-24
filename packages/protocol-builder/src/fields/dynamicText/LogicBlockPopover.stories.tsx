@@ -13,14 +13,14 @@ import {
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 
 const meta = {
-  title: 'Protocol Builder/Fields/Dynamic text/Logic block settings',
+  title: 'Protocol Builder/Fields/Dynamic text/Conditional section settings',
   component: FieldStoryHost,
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'The settings of a logic block, opened from the button in its frame: its logic, and the rules or the attribute that decide which part is shown. A change that would delete a part with content asks first.',
+          'The settings of a conditional section, opened from the button in its frame: what its cases depend on, and what selects each case. A change that would delete a case with content asks first.',
       },
     },
   },
@@ -75,8 +75,10 @@ export const ItsLogicAndRules: Story = {
     await expect(heading.closest('[data-logic-block-view]')).toContainElement(
       popup,
     );
-    await expect(settings.getByText('Logic')).toBeVisible();
-    await expect(settings.getByText('Rules')).toBeVisible();
+    await expect(settings.getByText('Cases depend on')).toBeVisible();
+    await expect(
+      settings.getByRole('button', { name: 'ego_name has an answer' }),
+    ).toBeVisible();
     // The block is deleted from its header, not from its settings.
     await expect(
       settings.queryByRole('button', { name: 'Delete logic block' }),
@@ -163,7 +165,7 @@ export const TheRuleDialogOverTheSettings: Story = {
   play: async ({ canvasElement }) => {
     const { settings, shelf: popover } = await openSettings(canvasElement);
     await userEvent.click(
-      settings.getByRole('button', { name: 'Add new rule' }),
+      settings.getByRole('button', { name: 'Add another rule' }),
     );
     const document = canvasElement.ownerDocument;
     const rule = await within(document.body).findByRole('dialog', {
@@ -199,43 +201,23 @@ export const TheRuleDialogOverTheSettings: Story = {
 };
 
 /**
- * A version's problem is shown once its rules have been changed in the
- * settings, as a form shows a field's problem once it has been changed: a
- * new “Else if” has no rules, and is not met with an error, and the “If”
- * whose only rule is deleted says that it needs one.
+ * A case that was added here says that it needs a rule, but not as a problem:
+ * nothing has been written wrongly yet. The “If”, which has a rule, says
+ * nothing.
  */
-export const ProblemsOnceTheRulesAreChanged: Story = {
+export const ANewCaseSaysThatItNeedsARule: Story = {
   play: async ({ canvasElement }) => {
     const { settings } = await openSettings(canvasElement);
     const noRules = 'Add at least one rule.';
     await expect(settings.queryByText(noRules)).toBeNull();
 
-    await userEvent.click(
-      settings.getByRole('button', { name: 'Add else if' }),
-    );
+    await userEvent.click(settings.getByRole('button', { name: 'Add case' }));
+    const said = await settings.findByText(noRules);
+    await expect(said).toBeVisible();
+    await expect(said).not.toHaveClass('text-destructive-ink');
     await expect(
-      await settings.findByText('Rules for “Else if” 1'),
-    ).toBeVisible();
-    await expect(settings.queryByText(noRules)).toBeNull();
-
-    // Deleted without asking first, as the editor's Undo takes it back.
-    await userEvent.click(
-      settings.getByRole('button', { name: /^Delete rule:/ }),
-    );
-    await expect(await settings.findByText(noRules)).toBeVisible();
-    // Only the “If”, whose rules were changed.
-    await expect(settings.getAllByText(noRules)).toHaveLength(1);
-    await expect(
-      within(canvasElement.ownerDocument.body).queryByRole('dialog', {
-        name: 'Are you sure?',
-      }),
-    ).toBeNull();
-    // Focus stays in the settings: on the button that adds a rule to the
-    // “If”, which has no rules left.
-    const [addToIf] = settings.getAllByRole('button', { name: 'Add new rule' });
-    await waitFor(() =>
-      expect(canvasElement.ownerDocument.activeElement).toBe(addToIf),
-    );
+      settings.getAllByRole('button', { name: 'Add a rule' }),
+    ).toHaveLength(1);
   },
 };
 
@@ -248,7 +230,7 @@ export const EscapeClosesTheListFirst: Story = {
   play: async ({ canvasElement }) => {
     const { shelf, settings } = await openSettings(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    const select = settings.getByRole('combobox', { name: 'Logic' });
+    const select = settings.getByRole('combobox', { name: /Cases depend on/ });
     await userEvent.click(select);
     await body.findByRole('listbox');
     await userEvent.keyboard('{Escape}');

@@ -52,14 +52,14 @@ const seedPageWithInlineLogic = (host: InMemoryHost) => {
 };
 
 const meta = {
-  title: 'Protocol Builder/Fields/Dynamic text/Inline logic settings',
+  title: 'Protocol Builder/Fields/Dynamic text/Conditional text settings',
   component: FieldStoryHost,
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'Inline logic: wording inside a line that changes with the case. It is drawn as a pill that shows its versions, and clicking the pill opens its settings: the logic and its rules, which logic blocks share, and the wording of each case, written in a Show field with Bold, Italic, the Attribute menu and an Insert menu for emoji.',
+          'Conditional text: words inside a line that change with the case. It is drawn as a pill that shows its versions, and clicking the pill opens its settings: what the cases depend on and what selects each case, which conditional sections share, and the words of each case, written in a Show field with Bold, Italic, the Attribute menu and an Insert menu for emoji.',
       },
     },
   },
@@ -86,7 +86,9 @@ const openSettings = async (canvasElement: HTMLElement) => {
     return found;
   });
   await userEvent.click(pill);
-  const settings = await body.findByRole('dialog', { name: 'Logic' });
+  const settings = await body.findByRole('dialog', {
+    name: 'Conditional text',
+  });
   return { canvas, editor, pill, settings: within(settings) };
 };
 
@@ -140,7 +142,7 @@ export const WritingACase: Story = {
     await waitFor(async () => {
       await expect(
         within(canvasElement.ownerDocument.body).queryByRole('dialog', {
-          name: 'Logic',
+          name: 'Conditional text',
         }),
       ).toBeNull();
     });
@@ -153,7 +155,7 @@ export const WritingACase: Story = {
 };
 
 /**
- * The Insert menu’s Logic item wraps the line in new logic, whose first case shows the
+ * The Insert menu’s Conditional text item wraps the line in new logic, whose first case shows the
  * line, and opens its settings at once.
  */
 export const PuttingInLogic: Story = {
@@ -164,10 +166,10 @@ export const PuttingInLogic: Story = {
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await userEvent.click(editor);
     await userEvent.keyboard('Welcome back');
-    await chooseFromInsertMenu(canvasElement, /^Logic(?! block)/);
+    await chooseFromInsertMenu(canvasElement, /^Conditional text/);
     const settings = within(
       await within(canvasElement.ownerDocument.body).findByRole('dialog', {
-        name: 'Logic',
+        name: 'Conditional text',
       }),
     );
     await expect(
@@ -210,7 +212,7 @@ export const KeptClearOfTheHostsBars: Story = {
     const { settings } = await openSettings(canvasElement);
     const popup = await within(canvasElement.ownerDocument.body).findByRole(
       'dialog',
-      { name: 'Logic' },
+      { name: 'Conditional text' },
     );
     const window = canvasElement.ownerDocument.defaultView;
     if (window === null) throw new Error('No window');
@@ -247,7 +249,7 @@ export const KeptClearOfTheHostsBars: Story = {
     });
     // Scrolled to their end, the heading is still in sight, above what
     // scrolls.
-    const heading = within(popup).getByText('Logic', {
+    const heading = within(popup).getByText('Conditional text', {
       selector: '[data-pill-popover-heading] *',
     });
     await expect(viewport.contains(heading)).toBe(false);

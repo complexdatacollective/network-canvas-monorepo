@@ -981,8 +981,8 @@ describe('TranslationTable: inline logic', () => {
     renderTable(inlineLogicProtocol);
 
     expect(versionsIn(questionCell(0, 'English'))).toEqual([
-      expect.stringMatching(/^If: .*Sam.*Is your name still Sam\?$/),
-      expect.stringMatching(/^Else if: .*Alex.*Is your name still Alex\?$/),
+      expect.stringMatching(/^If .*Sam.*Is your name still Sam\?$/),
+      expect.stringMatching(/^Else if .*Alex.*Is your name still Alex\?$/),
       'OtherwiseWhat is your name?',
     ]);
   });
@@ -992,9 +992,7 @@ describe('TranslationTable: inline logic', () => {
 
     // The question is the only text with logic, written out by version.
     const block = document.querySelector('[data-logic-summary="answers"]');
-    expect(block?.firstElementChild).toHaveTextContent(
-      /^Different wording for each answer/,
-    );
+    expect(block?.firstElementChild).toHaveTextContent(/^Conditional text/);
   });
 
   it('starts a translation from the logic of the English text, each version empty', () => {
@@ -1006,8 +1004,8 @@ describe('TranslationTable: inline logic', () => {
     // version that has words in English waits for its translation.
     expect(td?.querySelector('[data-starting-translation]')).not.toBeNull();
     expect(versionsIn(french)).toEqual([
-      expect.stringMatching(/^If: .*Sam.*Not translated yet\.$/),
-      expect.stringMatching(/^Else if: .*Alex.*Not translated yet\.$/),
+      expect.stringMatching(/^If .*Sam.*Not translated yet\.$/),
+      expect.stringMatching(/^Else if .*Alex.*Not translated yet\.$/),
       'OtherwiseNot translated yet.',
     ]);
     expect(td).not.toHaveTextContent('Is your name still');
@@ -1038,7 +1036,9 @@ describe('TranslationTable: inline logic', () => {
     // Its settings show the English text's versions, each empty and waiting
     // for its translation.
     await user.click(logic);
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
     const shows = within(settings).getAllByRole('textbox', { name: /^Show: / });
     expect(shows.map((show) => show.getAttribute('aria-label'))).toEqual([
       'Show: If',
@@ -1087,7 +1087,9 @@ describe('TranslationTable: inline logic', () => {
     );
     if (logic === null) throw new Error('The editor shows no inline logic.');
     await user.click(logic);
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
     const [first] = within(settings).getAllByRole('textbox', {
       name: /^Show: /,
     });
@@ -1158,7 +1160,9 @@ describe('TranslationTable: inline logic', () => {
       );
       if (logic === null) throw new Error('The editor shows no inline logic.');
       await user.click(logic);
-      const settings = await screen.findByRole('dialog', { name: 'Logic' });
+      const settings = await screen.findByRole('dialog', {
+        name: 'Conditional text',
+      });
       const show = within(settings).getAllByRole('textbox', {
         name: /^Show: /,
       })[version];
@@ -1218,9 +1222,9 @@ describe('TranslationTable: inline logic', () => {
 
     const french = questionCell(1, 'French');
     expect(versionsIn(french)).toEqual([
-      expect.stringMatching(/^If: .*Sam.*Où habites-tu, Sam \?$/),
+      expect.stringMatching(/^If .*Sam.*Où habites-tu, Sam \?$/),
       // Gained by the English after the French was written.
-      expect.stringMatching(/^Else if: .*Alex.*$/),
+      expect.stringMatching(/^Else if .*Alex.*$/),
       'OtherwiseOù habitez-vous ?',
     ]);
     expect(versionsIn(french)[1]).not.toMatch(/Où|Where/);
@@ -1237,8 +1241,8 @@ describe('TranslationTable: inline logic', () => {
 
     const french = questionCell(2, 'French');
     expect(versionsIn(french)).toEqual([
-      expect.stringMatching(/^If: .*Sam.*Ta ville, Sam \?$/),
-      expect.stringMatching(/^Else if: .*Kim.*Ta ville, Kim \?$/),
+      expect.stringMatching(/^If .*Sam.*Ta ville, Sam \?$/),
+      expect.stringMatching(/^Else if .*Kim.*Ta ville, Kim \?$/),
       'OtherwiseVotre ville ?',
     ]);
     expect(
@@ -1262,7 +1266,7 @@ describe('TranslationTable: inline logic', () => {
       name: /› Question English$/,
     });
     await waitFor(() => expect(editor).toHaveFocus());
-    await chooseFromInsertMenu(user, editor, /^Logic(?! block)/);
+    await chooseFromInsertMenu(user, editor, /^Conditional text/);
 
     const field = translationFieldName(
       ['stages', 0, 'form', 'fields', 2, 'prompt'],

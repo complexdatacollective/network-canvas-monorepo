@@ -104,7 +104,7 @@ describe('DynamicMessageSummary', () => {
     const summary = getByTestId('summary');
 
     const strong = summary.querySelector('strong');
-    expect(strong).toHaveTextContent(/^Hello there\/name today$/);
+    expect(strong).toHaveTextContent(/^Hello name\/there today$/);
     expect(
       strong?.querySelector('[data-inline-logic-summary] data[value="name"]'),
     ).toBeInTheDocument();
@@ -275,8 +275,8 @@ describe('DynamicMessageSummary of a page with a logic block', () => {
 
     const branches = summary.querySelectorAll('[data-branch-summary]');
     expect([...branches].map((branch) => branch.textContent)).toEqual([
-      'If not knownNobody yet.',
       'Any other answerThanks, Deleted attribute.',
+      'Not knownNobody yet.',
     ]);
     expect(summary).toHaveTextContent(/^Before.*After$/);
   });
@@ -291,11 +291,11 @@ describe('DynamicMessageSummary of a page with a logic block', () => {
       '[data-branch-summary]',
     );
     expect([...branches].map((branch) => branch.textContent)).toEqual([
-      'If not knownNothing is shown.',
       'Any other answerThanks.',
+      'Not knownNothing is shown.',
     ]);
     // In the interface's language, and marked as no text of the protocol's.
-    const empty = branches[0]?.querySelector('[data-empty-version]');
+    const empty = branches[1]?.querySelector('[data-empty-version]');
     expect(empty).toHaveClass('italic');
   });
 
@@ -320,8 +320,8 @@ describe('DynamicMessageSummary of a page with a logic block', () => {
     );
     // Empty in the source too: nothing is shown, in any language.
     expect([...branches].map((branch) => branch.textContent)).toEqual([
-      'If not knownNothing is shown.',
       'Any other answerNot translated yet.',
+      'Not knownNothing is shown.',
     ]);
   });
 
@@ -335,7 +335,7 @@ describe('DynamicMessageSummary of a page with a logic block', () => {
 
     const branches = summary.querySelectorAll('[data-branch-summary]');
     expect(branches).toHaveLength(3);
-    for (const branch of [...branches].slice(1)) {
+    for (const branch of [...branches].slice(0, 2)) {
       expect(
         branch.querySelector('data[data-variable-pill-size]'),
       ).toBeTruthy();
@@ -346,20 +346,20 @@ describe('DynamicMessageSummary of a page with a logic block', () => {
 });
 
 describe('DynamicMessageSummary of inline logic', () => {
-  it('draws it as the pill of its versions, separated by slashes, leaving out versions that show nothing', () => {
+  it('draws it as the pill of its versions, separated by slashes, with one word for those that show nothing', () => {
     const { getByTestId } = renderSummary(
       `Hello {${CONDITION}, select, true {**you**} other {{name, select, missing {} other {{name}}}}}!`,
       true,
     );
     const summary = getByTestId('summary');
     const pill = summary.querySelector('[data-inline-logic-summary]');
-    expect(pill).toHaveTextContent(/^you\/name$/);
+    expect(pill).toHaveTextContent(/^you\/name\/nothing$/);
     expect(pill?.querySelector('strong')).toHaveTextContent('you');
     // The nested inline logic is a pill of its own, inside the outer one.
     expect(
       pill?.querySelector('[data-inline-logic-summary] data[value="name"]'),
     ).toBeInTheDocument();
-    expect(summary).toHaveTextContent(/^Hello you\/name!$/);
+    expect(summary).toHaveTextContent(/^Hello you\/name\/nothing!$/);
     expect(summary.textContent).not.toMatch(/[\u{F0000}-\u{FFFFD}]/u);
   });
 

@@ -124,13 +124,12 @@ const IN_PERSON = fixtureOptionId(PERSON_OWNER, 'contactType', 'in_person');
 const IN_PERSON_LABEL = 'شخصيا، كل يوم.';
 
 /*
- * The label of a version of a logic block is in the interface's words, but
- * the version for an answer is called by the answer's label, which is the
- * protocol's words: those keep the language and direction that the protocol
- * words them in.
+ * The caption of a case of a conditional section is a sentence in the interface's
+ * words. An answer in it is called by its label, which is the protocol's words:
+ * those keep their own direction.
  */
 describe('an answer’s label in a form written in another language', () => {
-  it('is in the protocol’s language in the label of its version', async () => {
+  it('is isolated in the caption of its case, which is in the interface’s language', async () => {
     const harness = renderStageEditor({
       stage: {
         ...FIXTURE,
@@ -193,7 +192,9 @@ describe('an answer’s label in a form written in another language', () => {
       expect(label).toHaveTextContent(IN_PERSON_LABEL);
       return label;
     });
-    expect(languageOf(answer)).toEqual({ lang: 'ar', dir: 'rtl' });
+    expect(languageOf(answer)).toEqual(ENGLISH);
+    // In the direction of its own words, inside the English ones.
+    expect(answer.textContent).toContain(`\u2068${IN_PERSON_LABEL}\u2069`);
     // The interface's words beside it stay in the interface's language.
     const other = branchLabel(OTHERWISE_VERSION);
     expect(other).toHaveTextContent('Any other answer');

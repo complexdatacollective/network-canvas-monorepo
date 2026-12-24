@@ -19,6 +19,8 @@ import {
 } from '../../localization/messageDocument.ts';
 import type { LogicBlockState } from './logicBlockModel.ts';
 
+type VersionContent = RichTextVersion['content'];
+
 /**
  * The settings of inline logic (`LogicBlockState`, which a logic block's
  * settings edit too) from what its element records: its `meta` and the keys
@@ -31,7 +33,7 @@ export const inlineLogicStateOf = (
   switch (meta.kind) {
     case 'answers':
       return {
-        option: 'answers',
+        kind: 'answers',
         conditionVersions: [],
         value: meta.value,
         answerKeys: keys.filter(
@@ -40,7 +42,7 @@ export const inlineLogicStateOf = (
       };
     case 'number':
       return {
-        option: 'number',
+        kind: 'number',
         conditionVersions: [],
         value: meta.value,
         answerKeys: [],
@@ -48,7 +50,7 @@ export const inlineLogicStateOf = (
     case 'conditions':
     default:
       return {
-        option: meta.conditionVersions[0]?.when === 'notMet' ? 'ifNot' : 'if',
+        kind: 'rules',
         conditionVersions: meta.conditionVersions,
         value: undefined,
         answerKeys: [],
@@ -65,7 +67,7 @@ export const inlineLogicOf = (
   state: LogicBlockState,
   locale: LocaleTag,
 ): Readonly<{ meta: InlineLogicMeta; keys: string[] }> => {
-  switch (state.option) {
+  switch (state.kind) {
     case 'answers': {
       const meta: InlineLogicMeta = {
         kind: 'answers',
@@ -83,8 +85,7 @@ export const inlineLogicOf = (
         keys: inlineLogicKeys(meta, [...pluralCategoriesOf(locale)]),
       };
     }
-    case 'if':
-    case 'ifNot':
+    case 'rules':
     default: {
       const meta: InlineLogicMeta = {
         kind: 'conditions',
@@ -98,26 +99,30 @@ export const inlineLogicOf = (
 /**
  * The change to an element of inline logic (`RichTextVersionsChange`) that
  * gives it the settings `state`: its logic, what it is called, and its
- * versions, each named. A version whose key the element already has keeps
- * its wording; the others start empty.
+ * versions, each named. A version is given what `content` says; without that,
+ * one whose key the element already has keeps its wording, and any other starts
+ * empty.
  */
 export const inlineLogicChange = (
   state: LogicBlockState,
   locale: LocaleTag,
   labels: InlineLogicLabels,
+  content?: (key: string) => VersionContent | undefined,
 ) => {
   const { meta, keys } = inlineLogicOf(state, locale);
   return {
     meta,
     label: labels.logicLabel(meta),
-    versions: keys.map((key) => ({
-      key,
-      label: presentationalTextValue(labels.versionLabel(meta, key)),
-    })),
+    versions: keys.map((key) => {
+      const given = content?.(key);
+      return {
+        key,
+        label: presentationalTextValue(labels.versionLabel(meta, key)),
+        ...(given !== undefined && { content: given }),
+      };
+    }),
   };
 };
-
-type VersionContent = RichTextVersion['content'];
 
 const withoutValue = (
   content: VersionContent,

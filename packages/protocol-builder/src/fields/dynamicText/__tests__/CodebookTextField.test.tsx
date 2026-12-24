@@ -163,7 +163,7 @@ describe('CodebookTextField', () => {
     });
     await user.click(conditional);
     const [, second] = await screen.findAllByRole('button', {
-      name: /^Delete rule:/,
+      name: /^Remove rule:/,
     });
     if (second === undefined) throw new Error('There is only one rule.');
     // Without asking first, as it can be undone.

@@ -71,18 +71,15 @@ import {
   inlineLogicStateOf,
   versionWithoutValue,
 } from './inlineLogicModel.ts';
-import {
-  InlineLogicPopover,
-  inlineLogicTitle,
-} from './InlineLogicSettings.tsx';
+import { InlineLogicPopover } from './InlineLogicSettings.tsx';
 import {
   type LogicBlockState,
   logicBlockOf,
-  logicBlockWithOption,
+  logicBlockWithKind,
   newConditionVersion,
 } from './logicBlockModel.ts';
 import { useLogicBlocks } from './LogicBlockView.tsx';
-import { firstAvailableLogicOption } from './logicOptions.ts';
+import { firstAvailableLogicKind } from './logicOptions.ts';
 import {
   logicWithoutRules,
   writeConditionsTo,
@@ -90,41 +87,40 @@ import {
 import type { DynamicMessageSite } from './messageSite.ts';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
 import { useFunctionPills } from './useFunctionPills.tsx';
-import { inlineLogicLabels } from './versionLabels.ts';
+import { inlineLogicLabels, inlineLogicTitle } from './versionLabels.ts';
 
 const messages = defineMessages({
   logicBlock: {
     id: 'protocolBuilder.dynamicText.logicBlockButton',
-    defaultMessage: 'Logic block',
+    defaultMessage: 'Conditional section',
     description:
-      'Item of a text editor’s Insert menu that puts in a logic block: content that is shown only in some cases, such as only when the participant is over 18.',
+      'Item of a text editor’s Insert menu that puts in a conditional section: paragraphs or questions that are shown only in some cases, such as only when the participant is over 18.',
   },
   logicBlockDescription: {
     id: 'protocolBuilder.dynamicText.logicBlockDescription',
-    defaultMessage:
-      'Show or hide content, such as a question that only some participants answer.',
+    defaultMessage: 'Show paragraphs or questions only in some cases.',
     description:
-      'What “Logic block” does, under its name in the Insert menu of the editor of a form.',
+      'What “Conditional section” does, under its name in the Insert menu of the editor of a form.',
   },
   logicBlockTextDescription: {
     id: 'protocolBuilder.dynamicText.logicBlockTextDescription',
-    defaultMessage:
-      'Show or hide content, such as instructions that only some participants need.',
+    defaultMessage: 'Show paragraphs only in some cases.',
     description:
-      'What “Logic block” does, under its name in the Insert menu of a text editor that has no form fields.',
+      'What “Conditional section” does, under its name in the Insert menu of a text editor that has no form fields.',
   },
   logicDescription: {
     id: 'protocolBuilder.dynamicText.logicDescription',
     defaultMessage:
-      'Change the wording in different cases, such as “friend” or “friends”.',
+      'Change words in a sentence, such as “friend” or “friends”.',
     description:
-      'What “Logic” does, under its name in the Insert menu of a text editor.',
+      'What “Conditional text” does, under its name in the Insert menu of a text editor.',
   },
   logicUnavailable: {
     id: 'protocolBuilder.dynamicText.logicUnavailable',
-    defaultMessage: 'Logic cannot be added here.',
+    defaultMessage:
+      'Conditional text and conditional sections cannot be added here.',
     description:
-      'Shown under “Logic” and “Logic block” in the Insert menu of a text editor in which no new logic can be added, such as a translation.',
+      'Shown under “Conditional text” and “Conditional section” in the Insert menu of a text editor in which neither can be added, such as a translation.',
   },
   unreadable: {
     id: 'protocolBuilder.dynamicText.unreadable',
@@ -481,20 +477,17 @@ export function DynamicMessageEditor({
   }
 
   const insertLogicBlock = () => {
-    const option = firstAvailableLogicOption(intl, {
-      writesConditions,
-      choices,
-    });
-    if (option === undefined) return;
+    const kind = firstAvailableLogicKind({ writesConditions, choices });
+    if (kind === undefined) return;
     const written: Record<string, ConditionDraft> = {};
     const empty: LogicBlockState = {
-      option,
+      kind,
       conditionVersions: [],
       value: undefined,
       answerKeys: [],
     };
-    const state = logicBlockWithOption(empty, option, choices, (when) => {
-      const added = newConditionVersion(when);
+    const state = logicBlockWithKind(empty, kind, choices, () => {
+      const added = newConditionVersion();
       written[added.conditionVersion.conditionId] = added.condition;
       return added.conditionVersion;
     });
@@ -520,23 +513,23 @@ export function DynamicMessageEditor({
   };
 
   // New logic only where logic can be changed (`changesLogic`).
-  const logicOption = environment.changesLogic
-    ? firstAvailableLogicOption(intl, { writesConditions, choices })
+  const logicKind = environment.changesLogic
+    ? firstAvailableLogicKind({ writesConditions, choices })
     : undefined;
 
   // Wraps the line, or what is selected, in new inline logic whose first
   // version contains it; its settings open as it is drawn.
   const insertInlineLogic = (insert: RichTextInsertAbility) => {
-    if (logicOption === undefined) return;
+    if (logicKind === undefined) return;
     const written: Record<string, ConditionDraft> = {};
     const empty: LogicBlockState = {
-      option: logicOption,
+      kind: logicKind,
       conditionVersions: [],
       value: undefined,
       answerKeys: [],
     };
-    const state = logicBlockWithOption(empty, logicOption, choices, (when) => {
-      const added = newConditionVersion(when);
+    const state = logicBlockWithKind(empty, logicKind, choices, () => {
+      const added = newConditionVersion();
       written[added.conditionVersion.conditionId] = added.condition;
       return added.conditionVersion;
     });
@@ -592,7 +585,7 @@ export function DynamicMessageEditor({
   const attributeList = (insert: RichTextInsertState) => (
     <AttributeMenu insert={insert} missing={missing} />
   );
-  const noLogic = logicOption === undefined && {
+  const noLogic = logicKind === undefined && {
     reason: intl.formatMessage(messages.logicUnavailable),
   };
   const insertItems = (
@@ -606,7 +599,7 @@ export function DynamicMessageEditor({
       icon: <LogicIcon />,
       label: intl.formatMessage(inlineLogicTitle),
       description: intl.formatMessage(messages.logicDescription),
-      disabled: !insert.canInsertVersions || logicOption === undefined,
+      disabled: !insert.canInsertVersions || logicKind === undefined,
       ...noLogic,
       onSelect: () => insertInlineLogic(insert),
     },
@@ -623,7 +616,7 @@ export function DynamicMessageEditor({
                 ? messages.logicBlockTextDescription
                 : messages.logicBlockDescription,
             ),
-            disabled: !insert.canInsertLogicBlocks || logicOption === undefined,
+            disabled: !insert.canInsertLogicBlocks || logicKind === undefined,
             ...noLogic,
             onSelect: insertLogicBlock,
           },

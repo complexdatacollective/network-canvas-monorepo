@@ -13,7 +13,6 @@ import {
   LogicBlockIcon,
   type RichTextLogicBlocks,
   type RichTextLogicBlockViewProps,
-  type RichTextLogicBranchLabelProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 
@@ -22,13 +21,8 @@ import {
   useJoinStageStep,
 } from '../../form/StageHistoryProvider.tsx';
 import { useLanguageNaming } from '../../localization/LanguageNaming.tsx';
-import {
-  logicBlockMetaOf,
-  conditionVersionMetaOf,
-} from '../../localization/messageDocument.ts';
 import { type TakeOut, takeOutNow } from '../takeOutOnClose.ts';
 import { VariablePill } from '../VariablePill.tsx';
-import { VersionLabel } from './ConditionVersions.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import {
   caseKeysOf,
@@ -37,13 +31,13 @@ import {
   numberBranchesIn,
 } from './logicBlockModel.ts';
 import {
-  logicBlockMessages,
   LogicBlockSettings,
   useLogicBlockRemoval,
 } from './LogicBlockPopover.tsx';
-import { logicHeading, logicMessages } from './logicOptions.ts';
+import { LogicCaption } from './LogicCaption.tsx';
+import { logicMessages } from './logicOptions.ts';
 import { logicWithoutRules } from './LogicSettingsControls.tsx';
-import { logicVersionLabel } from './versionLabels.ts';
+import { logicBlockTitle } from './versionLabels.ts';
 
 const messages = defineMessages({
   addAnswer: {
@@ -137,7 +131,7 @@ function LogicBlockView({
   };
   const openSettings = () => setSettingsOpen(true);
   const pill =
-    (state.option === 'answers' || state.option === 'number') &&
+    (state.kind === 'answers' || state.kind === 'number') &&
     state.value !== undefined &&
     state.value !== '' ? (
       <VariablePill
@@ -147,7 +141,7 @@ function LogicBlockView({
       />
     ) : null;
   const missingAnswers =
-    state.option === 'answers'
+    state.kind === 'answers'
       ? caseKeysOf(environment.choices, state.value).filter(
           (key) => !state.answerKeys.includes(key),
         )
@@ -155,7 +149,7 @@ function LogicBlockView({
   // Each language is its own text, so a block copied from another language
   // has that language's number forms.
   const missingNumbers =
-    state.option === 'number'
+    state.kind === 'number'
       ? missingNumberCategories(branches, environment.locale)
       : [];
 
@@ -189,7 +183,7 @@ function LogicBlockView({
           openSettings();
         }}
         className="group/logic-block flex flex-col"
-        data-logic-block={state.option}
+        data-logic-block={state.kind}
       >
         {changesLogic && (
           <BlockTab>
@@ -207,8 +201,7 @@ function LogicBlockView({
         )}
         {/*
           The heading wraps rather than cutting off what decides the block:
-          in a narrow editor the kind of logic and its attribute's pill go
-          onto the next line.
+          in a narrow editor the pill of its attribute goes onto the next line.
         */}
         <div
           {...interfaceLanguage}
@@ -218,18 +211,11 @@ function LogicBlockView({
         >
           <LogicBlockIcon className="text-info size-4 shrink-0" />
           <span className="text-info shrink-0 font-bold">
-            {intl.formatMessage(logicBlockMessages.title)}
+            {intl.formatMessage(logicBlockTitle)}
           </span>
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
-            {logicHeading(
-              intl,
-              state.option,
-              'content',
-              pill === null ? null : (
-                <span key="attribute" className="max-w-full min-w-0 shrink-0">
-                  {pill}
-                </span>
-              ),
+            {pill !== null && (
+              <span className="max-w-full min-w-0 shrink-0">{pill}</span>
             )}
           </span>
         </div>
@@ -300,39 +286,12 @@ function LogicBlockView({
   );
 }
 
-/** The label at the top of a branch: the case in which it is shown. */
-function LogicBranchLabel({
-  blockMeta,
-  branch,
-  index,
-}: RichTextLogicBranchLabelProps) {
-  const intl = useAppIntl();
-  const environment = useDynamicTextEnvironment();
-  const meta = logicBlockMetaOf(blockMeta) ?? { kind: 'conditions' };
-  const conditionVersion = conditionVersionMetaOf(branch.meta);
-  const label = logicVersionLabel(
-    {
-      intl,
-      naming: environment.naming,
-      locale: environment.locale,
-      conditionSentence: environment.conditionSentence,
-      hasCondition: (conditionId) =>
-        Object.hasOwn(environment.conditions.values, conditionId),
-    },
-    meta,
-    branch.key,
-    conditionVersion,
-    index,
-  );
-  return <VersionLabel label={label} className="text-info text-sm font-bold" />;
-}
-
 /** The logic blocks of researcher text, for `RichTextEditorField`. */
 export const useLogicBlocks = (): RichTextLogicBlocks => {
   const intl = useAppIntl();
   return {
     View: LogicBlockView,
-    BranchLabel: LogicBranchLabel,
+    BranchLabel: LogicCaption,
     emptyBranchText: intl.formatMessage(logicMessages.emptyBranch),
   };
 };

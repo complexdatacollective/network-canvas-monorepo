@@ -57,8 +57,8 @@ const MOOD = dynamicValueNameFor({
   variableId: MOOD_ID,
 });
 // The Insert menu's items are named by their label and what they do.
-const LOGIC_ITEM = /^Logic(?! block)/;
-const LOGIC_BLOCK_ITEM = /^Logic block/;
+const LOGIC_ITEM = /^Conditional text/;
+const LOGIC_BLOCK_ITEM = /^Conditional section/;
 const HAPPY = testId('option/happy');
 const HAPPY_KEY = optionCaseKey(HAPPY);
 const MOOD_VARIABLE = {
@@ -463,8 +463,9 @@ describe('a logic block', () => {
     const labels = [...editor.querySelectorAll('[data-logic-branch-view]')].map(
       (branch) => branch.getAttribute('data-key'),
     );
-    expect(labels).toEqual(['missing', HAPPY_KEY, 'otherwise']);
-    expect(editor).toHaveTextContent('If not known');
+    expect(labels).toEqual([HAPPY_KEY, 'otherwise', 'missing']);
+    expect(editor).toHaveTextContent('Not known');
+    expect(editor).toHaveTextContent('If mood is Happy');
     expect(editor).toHaveTextContent('Any other answer');
     expect(editor).toHaveTextContent('Glad to hear it.');
   });
@@ -482,7 +483,9 @@ describe('a logic block', () => {
     const popover = await screen.findByRole('group', {
       name: 'Logic block settings',
     });
-    await user.click(within(popover).getByRole('checkbox', { name: 'Happy' }));
+    await user.click(
+      within(popover).getByRole('button', { name: 'Remove the case: Happy' }),
+    );
 
     const confirm = await screen.findByRole('dialog', {
       name: 'Delete content?',
@@ -499,8 +502,8 @@ describe('a logic block', () => {
       screen.getByRole('group', { name: 'Logic block settings' }),
     ).toBeInTheDocument();
     expect(
-      within(popover).getByRole('checkbox', { name: 'Happy' }),
-    ).not.toBeChecked();
+      within(popover).queryByRole('button', { name: 'Remove the case: Happy' }),
+    ).toBeNull();
 
     // The block is deleted from its tab, beside its settings button, as
     // every block is: not from its settings.
@@ -626,16 +629,16 @@ describe('a logic block', () => {
     // A logic block's settings are in its shelf; inline logic's are in a
     // popover over the text.
     {
-      insert: 'Logic block',
+      insert: 'Conditional section',
       item: LOGIC_BLOCK_ITEM,
       settings: 'Logic block settings',
       role: 'group',
       multiLine: true,
     },
     {
-      insert: 'Logic',
+      insert: 'Conditional text',
       item: LOGIC_ITEM,
-      settings: 'Logic',
+      settings: 'Conditional text',
       role: 'dialog',
       multiLine: false,
     },
@@ -753,7 +756,7 @@ describe('a logic block for singular or plural numbers', () => {
         [...editor.querySelectorAll('[data-logic-branch-view]')].map((branch) =>
           branch.getAttribute('data-key'),
         ),
-      ).toEqual(['missing', 'zero', 'one', 'two', 'few', 'many', 'other']),
+      ).toEqual(['zero', 'one', 'two', 'few', 'many', 'other', 'missing']),
     );
     expect(held.current.message).toContain('One year');
     expect(held.current.message).toContain('Many years');
@@ -787,7 +790,7 @@ describe('logic in the Insert menu', () => {
     return screen.findByRole('menu');
   };
 
-  it('offers Logic and Logic block', async () => {
+  it('offers Conditional text and Conditional section', async () => {
     const { user } = renderHost({ message: 'Intro', multiLine: true });
     const menu = await openMenu(user);
     expect(
@@ -798,7 +801,7 @@ describe('logic in the Insert menu', () => {
     ).toBeInTheDocument();
   });
 
-  it('offers Logic but not Logic block in a one-line string', async () => {
+  it('offers Conditional text but not Conditional section in a one-line string', async () => {
     const { user } = renderHost({ message: 'Hello' });
     const menu = await openMenu(user);
     expect(
@@ -810,7 +813,7 @@ describe('logic in the Insert menu', () => {
   });
 
   it.each([
-    { length: 'one line', multiLine: false, items: [/^Logic/] },
+    { length: 'one line', multiLine: false, items: [LOGIC_ITEM] },
     {
       length: 'several lines',
       multiLine: true,
@@ -829,7 +832,9 @@ describe('logic in the Insert menu', () => {
       for (const name of items) {
         const item = screen.getByRole('menuitem', { name });
         expect(item).toHaveAttribute('aria-disabled', 'true');
-        expect(item).toHaveTextContent('Logic cannot be added here.');
+        expect(item).toHaveTextContent(
+          'Conditional text and conditional sections cannot be added here.',
+        );
       }
     },
   );
@@ -910,11 +915,13 @@ describe('inline logic', () => {
     const pill = await logicPill(editor);
     expect(pill).toHaveTextContent('Are you happy?/Is this person happy?');
     expect(pill).toHaveAccessibleName(
-      'If … else: Are you happy? / Is this person happy?',
+      'Conditional text: Are you happy? / Is this person happy?',
     );
 
     await user.click(pill);
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
     expect(within(settings).getByText('If')).toBeInTheDocument();
     expect(within(settings).getByText('Otherwise')).toBeInTheDocument();
     expect(
@@ -936,7 +943,9 @@ describe('inline logic', () => {
     });
     const editor = await screen.findByRole('textbox');
     await user.click(await logicPill(editor));
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
     const show = within(settings).getByRole('textbox', {
       name: 'Show: Otherwise',
     });
@@ -950,7 +959,9 @@ describe('inline logic', () => {
 
     await user.keyboard('{Escape}');
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+      expect(
+        screen.queryByRole('dialog', { name: 'Conditional text' }),
+      ).toBeNull(),
     );
     await user.click(editor);
     await user.keyboard('{Control>}z{/Control}');
@@ -966,7 +977,9 @@ describe('inline logic', () => {
     await user.click(editor);
     await chooseFromInsertMenu(user, LOGIC_ITEM);
 
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
     await waitFor(() =>
       expect(held.current.message).toMatch(
         /^\{condition_\w+, select, true \{Hello there\} other \{\}\}$/,
@@ -990,14 +1003,16 @@ describe('inline logic', () => {
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
     await chooseFromInsertMenu(user, LOGIC_ITEM);
-    await screen.findByRole('dialog', { name: 'Logic' });
+    await screen.findByRole('dialog', { name: 'Conditional text' });
     await waitFor(() =>
       expect(held.current.message).toMatch(/^\{condition_\w+, select,/),
     );
 
     await user.keyboard('{Escape}');
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+      expect(
+        screen.queryByRole('dialog', { name: 'Conditional text' }),
+      ).toBeNull(),
     );
     await waitFor(() => expect(held.current.message).toBe('Hello there'));
     expect(editor).toHaveTextContent('Hello there');
@@ -1019,7 +1034,7 @@ describe('inline logic', () => {
     });
     separateInHistory();
     await chooseFromInsertMenu(user, LOGIC_ITEM);
-    await screen.findByRole('dialog', { name: 'Logic' });
+    await screen.findByRole('dialog', { name: 'Conditional text' });
     await waitFor(() =>
       expect(held.current.message).toMatch(/^\{condition_\w+, select,/),
     );
@@ -1044,7 +1059,7 @@ describe('inline logic', () => {
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
     await chooseFromInsertMenu(user, LOGIC_ITEM);
-    await screen.findByRole('dialog', { name: 'Logic' });
+    await screen.findByRole('dialog', { name: 'Conditional text' });
     const conditionId = await waitFor(() => {
       const [written] = Object.keys(held.current.conditions);
       expect(written).toBeDefined();
@@ -1067,33 +1082,39 @@ describe('inline logic', () => {
 
     await user.keyboard('{Escape}');
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+      expect(
+        screen.queryByRole('dialog', { name: 'Conditional text' }),
+      ).toBeNull(),
     );
     expect(held.current.message).toMatch(
       /^\{condition_\w+, select, true \{Hello there\} other \{\}\}$/,
     );
   });
 
-  it('that the text already had stays when its settings close without rules, which they say it needs', async () => {
+  it('that the text already had stays when its settings close without rules, whose lack they show as a problem', async () => {
     const { user, held } = renderHost({
       message: IF_ELSE,
       allowEgoRules: true,
     });
     const editor = await screen.findByRole('textbox');
     await user.click(await logicPill(editor));
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
-    expect(
-      within(settings).getByText('Add at least one rule.'),
-    ).toBeInTheDocument();
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
+    expect(within(settings).getByText('Add at least one rule.')).toHaveClass(
+      'text-destructive-ink',
+    );
 
     await user.keyboard('{Escape}');
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+      expect(
+        screen.queryByRole('dialog', { name: 'Conditional text' }),
+      ).toBeNull(),
     );
     expect(held.current.message).toBe(IF_ELSE);
   });
 
-  it('just put in does not say that it needs a rule', async () => {
+  it('just put in says that it needs a rule, but not as a problem', async () => {
     const { user } = renderHost({
       message: 'Hello there',
       allowEgoRules: true,
@@ -1101,8 +1122,12 @@ describe('inline logic', () => {
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
     await chooseFromInsertMenu(user, LOGIC_ITEM);
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
-    expect(within(settings).queryByText('Add at least one rule.')).toBeNull();
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
+    expect(
+      within(settings).getByText('Add at least one rule.'),
+    ).not.toHaveClass('text-destructive-ink');
   });
 
   it('wraps only what is selected, which becomes its first version', async () => {
@@ -1119,7 +1144,9 @@ describe('inline logic', () => {
     });
     await chooseFromInsertMenu(user, LOGIC_ITEM);
 
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
     await waitFor(() =>
       expect(held.current.message).toMatch(
         /^Hello \{condition_\w+, select, true \{there\} other \{\}\}$/,
@@ -1135,7 +1162,7 @@ describe('inline logic', () => {
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
     await chooseFromInsertMenu(user, LOGIC_ITEM);
-    await screen.findByRole('dialog', { name: 'Logic' });
+    await screen.findByRole('dialog', { name: 'Conditional text' });
     await waitFor(() =>
       expect(held.current.message).toBe(
         `{${MOOD}, select, missing {} ${HAPPY_KEY} {Hello} other {}}`,
@@ -1152,7 +1179,7 @@ describe('inline logic', () => {
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
     await chooseFromInsertMenu(user, LOGIC_ITEM);
-    await screen.findByRole('dialog', { name: 'Logic' });
+    await screen.findByRole('dialog', { name: 'Conditional text' });
     await waitFor(() => expect(writeDefinitions).toHaveBeenCalled());
     const [conditionId] = Object.keys(held.current.conditions);
     expect(conditionId).toBeDefined();
@@ -1171,16 +1198,20 @@ describe('inline logic', () => {
     });
     const editor = await screen.findByRole('textbox');
     await user.click(await logicPill(editor));
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
     await user.click(
-      within(settings).getByRole('button', { name: 'Add else if' }),
+      within(settings).getByRole('button', { name: 'Add case' }),
     );
     const show = await within(settings).findByRole('textbox', {
       name: 'Show: Else if',
     });
     await user.click(show);
     await user.keyboard('Is it you?');
-    const [, added] = Object.keys(held.current.conditions);
+    const added = Object.keys(held.current.conditions).find(
+      (id) => id !== COND,
+    );
     expect(added).toBeDefined();
     await waitFor(() =>
       expect(held.current.message).toBe(
@@ -1198,17 +1229,21 @@ describe('inline logic', () => {
     });
     const editor = await screen.findByRole('textbox');
     await user.click(await logicPill(editor));
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
-    await user.click(within(settings).getByRole('checkbox', { name: 'Happy' }));
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
+    await user.click(
+      within(settings).getByRole('button', { name: 'Remove the case: Happy' }),
+    );
 
     const confirm = await screen.findByRole('dialog', {
-      name: 'Delete wording?',
+      name: 'Delete words?',
     });
     expect(confirm).toHaveTextContent(
-      'This change removes a case that contains wording. The wording is deleted with it.',
+      'This change removes a case that contains words. The words are deleted with it.',
     );
     await user.click(
-      within(confirm).getByRole('button', { name: 'Delete wording' }),
+      within(confirm).getByRole('button', { name: 'Delete words' }),
     );
     await waitFor(() =>
       expect(held.current.message).toBe(
@@ -1224,7 +1259,9 @@ describe('inline logic', () => {
     });
     const editor = await screen.findByRole('textbox');
     await user.click(await logicPill(editor));
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
     await user.click(
       within(settings).getByRole('button', { name: 'Delete logic' }),
     );
@@ -1296,7 +1333,9 @@ describe('a pill that opens settings of its own', () => {
     });
     const editor = await screen.findByRole('textbox');
     await user.click(await logicPill(editor));
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const settings = await screen.findByRole('dialog', {
+      name: 'Conditional text',
+    });
     const show = within(settings).getByRole('textbox', { name: 'Show: If' });
     const pill = await waitFor(() => {
       const found = pillIn(show, TODAY);
@@ -1315,7 +1354,7 @@ describe('a pill that opens settings of its own', () => {
       ),
     );
     // Found again: the field may have been drawn anew since it was opened.
-    const open = screen.getByRole('dialog', { name: 'Logic' });
+    const open = screen.getByRole('dialog', { name: 'Conditional text' });
     await waitFor(() =>
       expect(
         pillIn(within(open).getByRole('textbox', { name: 'Show: If' }), TODAY),

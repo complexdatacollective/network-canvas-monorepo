@@ -11,11 +11,16 @@ import type { Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
-import { operatorLabel } from '../../rules/operators.ts';
+import type { ConditionDraft } from '../../localization/conditionText.ts';
 import { enIntl } from '../../testing/i18n.ts';
 import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
-import { conditionSentence } from '../conditionText.ts';
-import type { ConditionDraft } from '../conditionText.ts';
+import { operatorLabel } from '../operators.ts';
+import { describeRule } from '../ruleDescription.ts';
+import {
+  shortConditionSentence,
+  shortRuleSentence,
+} from '../shortRuleSentence.ts';
+import { testCodebook } from './fixtures.ts';
 
 const PERSON = testTypeId('person');
 const FREQUENCY = testVariableId('frequency');
@@ -72,7 +77,7 @@ const condition = {
   ],
 };
 
-describe('conditionSentence', () => {
+describe('shortConditionSentence', () => {
   // An Arabic label that ends in a full stop: outside an isolate, an
   // English sentence draws the full stop after the Arabic words, at their
   // start rather than their end.
@@ -83,9 +88,8 @@ describe('conditionSentence', () => {
   };
 
   it('isolates the protocol’s Arabic names and labels in an English sentence', () => {
-    const sentence = conditionSentence(condition, {
+    const sentence = shortConditionSentence(enIntl, condition, {
       codebook: codebookIn(arabic),
-      intl: enIntl,
     });
 
     expect(sentence).toBe(
@@ -103,9 +107,8 @@ describe('conditionSentence', () => {
     // right-to-left sentence, which is where every value has to be isolated.
     const arabicIntl = createAppIntl({ locale: 'ar' });
 
-    const sentence = conditionSentence(condition, {
+    const sentence = shortConditionSentence(arabicIntl, condition, {
       codebook: codebookIn(english),
-      intl: arabicIntl,
     });
 
     expect(sentence).toContain(`${isolated(english.attribute)} includes`);
@@ -115,7 +118,8 @@ describe('conditionSentence', () => {
 
   it('isolates an Arabic edge type’s name that is the whole subject of its rule', () => {
     const FRIEND = testTypeId('friend');
-    const sentence = conditionSentence(
+    const sentence = shortConditionSentence(
+      enIntl,
       {
         join: 'AND',
         rules: [
@@ -130,7 +134,6 @@ describe('conditionSentence', () => {
         codebook: {
           edge: { [FRIEND]: { name: 'صديق', color: 'edge-color-seq-1' } },
         },
-        intl: enIntl,
       },
     );
 
@@ -139,7 +142,8 @@ describe('conditionSentence', () => {
 
   it('isolates each Arabic value that a function’s result is compared with', () => {
     const INITIALS = testId('function/initials');
-    const sentence = conditionSentence(
+    const sentence = shortConditionSentence(
+      enIntl,
       {
         join: 'AND',
         rules: [
@@ -156,7 +160,6 @@ describe('conditionSentence', () => {
       },
       {
         codebook: {},
-        intl: enIntl,
         functions: {
           label: (id) => (id === INITIALS ? 'Initials' : undefined),
           resultType: (id) => (id === INITIALS ? 'text' : undefined),
@@ -164,7 +167,7 @@ describe('conditionSentence', () => {
       },
     );
 
-    expect(sentence).toBe(`Initials is exactly ${isolated(arabic.option)}`);
+    expect(sentence).toBe(`Initials is ${isolated(arabic.option)}`);
   });
 
   it('reads a function rule from right to left in an Arabic sentence', async () => {
@@ -184,9 +187,17 @@ describe('conditionSentence', () => {
       options: { type: PERSON, operator: 'EXISTS' },
     };
     const sentenceOf = (rules: ConditionDraft['rules']) =>
-      conditionSentence(
-        { join: 'AND', rules },
-        { codebook: codebookIn(arabic), intl: arabicIntl, functions },
+      arabicIntl.formatList(
+        rules.map(
+          (rule) =>
+            describeRule({
+              rule,
+              codebook: codebookIn(arabic),
+              intl: arabicIntl,
+              functions,
+            }).text,
+        ),
+        { type: 'conjunction' },
       );
 
     const sentence = sentenceOf([
@@ -212,17 +223,73 @@ describe('conditionSentence', () => {
   });
 
   it('leaves English names in an English sentence as they are', () => {
-    const sentence = conditionSentence(condition, {
+    const sentence = shortConditionSentence(enIntl, condition, {
       codebook: codebookIn({
         type: 'Person',
         attribute: 'Frequency',
         option: 'Daily',
       }),
-      intl: enIntl,
     });
 
     expect(sentence).toBe(
       'Person where Frequency includes Daily and Person exists',
     );
+  });
+});
+
+describe('a rule in a few words', () => {
+  const AGE = testVariableId('age');
+  const EGO_NAME = testVariableId('egoName');
+  const FRIEND = testTypeId('friend');
+  const CLOSENESS = testVariableId('closeness');
+  const reading = { codebook: testCodebook };
+  const adult = {
+    id: testId('rule/adult'),
+    type: 'node' as const,
+    options: {
+      type: PERSON,
+      attribute: AGE,
+      operator: 'GREATER_THAN_OR_EQUAL',
+      value: 18,
+    },
+  };
+  const named = {
+    id: testId('rule/named'),
+    type: 'ego' as const,
+    options: { attribute: EGO_NAME, operator: 'EXISTS' },
+  };
+
+  it('leaves out the entity that the rule is about', () => {
+    expect(shortRuleSentence(enIntl, adult, reading)).toBe(
+      'Age is at least 18',
+    );
+  });
+
+  it('is joined with the others of its condition as the condition combines them', () => {
+    const rules = [adult, named];
+    expect(
+      shortConditionSentence(enIntl, { join: 'AND', rules }, reading),
+    ).toBe('Age is at least 18 and EgoName has an answer');
+    expect(shortConditionSentence(enIntl, { join: 'OR', rules }, reading)).toBe(
+      'Age is at least 18 or EgoName has an answer',
+    );
+    expect(shortConditionSentence(enIntl, { rules: [] }, reading)).toBe('');
+  });
+
+  it('names the type of an edge, unless the rule is about the edge that the reader knows', () => {
+    const close = {
+      id: testId('rule/close'),
+      type: 'edge' as const,
+      options: {
+        type: FRIEND,
+        attribute: CLOSENESS,
+        operator: 'GREATER_THAN',
+        value: 0.5,
+      },
+    };
+    expect(shortRuleSentence(enIntl, close, reading)).toContain('Friend');
+    expect(
+      shortRuleSentence(enIntl, close, { ...reading, aboutEdge: true }),
+    ).toBe('Closeness is greater than 0.5');
   });
 });

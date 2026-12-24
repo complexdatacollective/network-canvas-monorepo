@@ -283,7 +283,7 @@ describe('researcher text of several lines', () => {
       `{${AGE}, select, missing {} other {{${AGE}, plural, other {# years}}}}`,
       DOCUMENT,
     );
-    const branch = document.content?.[0]?.content?.[1];
+    const branch = document.content?.[0]?.content?.[0];
     expect(branch?.content?.[0]?.content?.[0]).toEqual({
       type: 'inlineValue',
       attrs: { id: AGE },
@@ -577,7 +577,7 @@ describe('inline logic in researcher text', () => {
     });
   });
 
-  it('shows the versions of answers before the version for no answer', () => {
+  it('shows the versions of answers before the version for any other answer, and that for no answer last', () => {
     const element = firstVersions(
       messageToDocument(
         `{${GENDER}, select, missing {them} ${WOMAN} {her} other {him}}`,
@@ -586,8 +586,8 @@ describe('inline logic in researcher text', () => {
     );
     expect(element?.attrs?.versions).toEqual([
       expect.objectContaining({ key: WOMAN }),
-      expect.objectContaining({ key: 'missing' }),
       expect.objectContaining({ key: 'otherwise' }),
+      expect.objectContaining({ key: 'missing' }),
     ]);
     expect(element?.attrs?.meta).toEqual({ kind: 'answers', value: GENDER });
   });

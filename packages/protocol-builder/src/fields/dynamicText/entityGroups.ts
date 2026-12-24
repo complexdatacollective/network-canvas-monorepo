@@ -89,9 +89,9 @@ const messages = defineMessages({
   switchHasNoLabels: {
     id: 'protocolBuilder.attributeMenu.switchHasNoLabels',
     defaultMessage:
-      'A Toggle has no labels for its answers. Use logic that shows different wording for each answer instead.',
+      'A Toggle has no labels for its answers. Use conditional text to show different words for each answer instead.',
     description:
-      'Shown under an entry in the Attribute list of a text editor that cannot be chosen. The entry is a Boolean attribute answered with a Toggle (Architect’s name for a single on/off switch, kept as the one word “Toggle” as elsewhere in Architect), which has no labels for its two answers, so the text cannot show the answer itself. Logic in the text can show different wording for each answer.',
+      'Shown under an entry in the Attribute list of a text editor that cannot be chosen. The entry is a Boolean attribute answered with a Toggle (Architect’s name for a single on/off switch, kept as the one word “Toggle” as elsewhere in Architect), which has no labels for its two answers, so the text cannot show the answer itself. Conditional text can show different words for each answer.',
   },
   labelDescriptionPlaced: {
     id: 'protocolBuilder.entityGroups.labelDescriptionPlaced',
@@ -101,9 +101,10 @@ const messages = defineMessages({
   },
   choosesVersion: {
     id: 'protocolBuilder.entityGroups.choosesVersion',
-    defaultMessage: 'Use Logic to show different wording for each case',
+    defaultMessage:
+      'Use conditional text to show different words for each case',
     description:
-      'Shown under an entry in the list of what can be inserted into text that cannot be chosen. The entry is a Boolean dynamic attribute, or, in built-in wording, a contextual attribute that is Boolean or has several cases, such as whether a person is the participant. It cannot be shown as words; Logic in the wording can show a different version for each case.',
+      'Shown under an entry in the list of what can be inserted into text that cannot be chosen. The entry is a Boolean dynamic attribute, or, in built-in wording, a contextual attribute that is Boolean or has several cases, such as whether a person is the participant. It cannot be shown as words; conditional text can show different words for each case.',
   },
   encryptedControl: {
     id: 'protocolBuilder.functions.encryptedControl',

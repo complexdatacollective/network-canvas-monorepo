@@ -12,16 +12,16 @@ const messages = defineMessages({
   insideBlock: {
     id: 'protocolBuilder.formAnswers.insideBlock',
     defaultMessage:
-      'A field inside this logic block collects the answer to this attribute, so this attribute cannot be used to choose which version of the block is shown.',
+      'A field inside this conditional section collects the answer to this attribute, so the cases of the section cannot depend on this attribute.',
     description:
-      'Why an attribute cannot be chosen for a rule of a logic block in a form: the question that collects it is inside the same logic block, so that question is shown only when the block shows the version that contains it.',
+      'Why an attribute cannot be chosen in the settings of a conditional section of a form: the question that collects it is inside the same section, so that question is shown only in the case that contains it.',
   },
   otherVersion: {
     id: 'protocolBuilder.formAnswers.otherVersion',
     defaultMessage:
-      'The answer to this attribute is collected only by fields in another version of the larger logic block that contains this one, so those fields are never shown together with this logic block.',
+      'The answer to this attribute is collected only by fields in another case of the larger conditional section that contains this one, so those fields are never shown together with this conditional section.',
     description:
-      'Why an attribute cannot be chosen for a rule of a logic block in a form: the logic block is inside one version of a larger logic block, and the only question that collects the attribute is in a different version of that larger block. The participant sees only one version, so that question is never shown together with this logic block. A version is one of the alternative contents of a logic block.',
+      'Why an attribute cannot be chosen in the settings of a conditional section of a form: the section is inside one case of a larger conditional section, and the only question that collects the attribute is in a different case of that larger section. The participant sees only one case, so that question is never shown together with this section.',
   },
 });
 

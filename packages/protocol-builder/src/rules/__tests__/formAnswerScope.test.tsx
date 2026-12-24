@@ -209,13 +209,13 @@ describe('formAnswerScopeOf', () => {
             value: FLAG,
             label: 'Flag',
             unavailableReason:
-              'A field inside this logic block collects the answer to this attribute, so this attribute cannot be used to choose which version of the block is shown.',
+              'A field inside this conditional section collects the answer to this attribute, so the cases of the section cannot depend on this attribute.',
           },
           {
             value: NOTE,
             label: 'Note',
             unavailableReason:
-              'The answer to this attribute is collected only by fields in another version of the larger logic block that contains this one, so those fields are never shown together with this logic block.',
+              'The answer to this attribute is collected only by fields in another case of the larger conditional section that contains this one, so those fields are never shown together with this conditional section.',
           },
         ],
       },

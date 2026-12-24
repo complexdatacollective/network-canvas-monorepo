@@ -83,7 +83,7 @@ export const FromTheToolbar: Story = {
  * that Network Canvas supplies where the notice is shown; the notice must
  * show the minimum number of nodes, which is marked until it does. Whether
  * a person is the participant, or another contextual attribute with cases,
- * is listed but chosen through Logic.
+ * is listed but chosen through conditional text.
  */
 export const BuiltInWording: Story = {
   args: {

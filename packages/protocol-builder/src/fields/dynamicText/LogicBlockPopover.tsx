@@ -15,13 +15,7 @@ import {
   writeConditionsTo,
 } from './LogicSettingsControls.tsx';
 
-export const logicBlockMessages = defineMessages({
-  title: {
-    id: 'protocolBuilder.logicBlock.title',
-    defaultMessage: 'Logic block',
-    description:
-      'Name of a logic block: content in a string that is shown only in some cases. Heading of the block in the text editor.',
-  },
+const messages = defineMessages({
   remove: {
     id: 'protocolBuilder.logicBlock.remove',
     defaultMessage: 'Delete logic block',
@@ -60,9 +54,9 @@ export const useLogicBlockRemoval = (
     if (branchesWithContent().length > 0) {
       onAsking?.(true);
       const confirmed = await confirm({
-        title: intl.formatMessage(logicBlockMessages.removeTitle),
-        description: intl.formatMessage(logicBlockMessages.removeDescription),
-        confirmLabel: intl.formatMessage(logicBlockMessages.remove),
+        title: intl.formatMessage(messages.removeTitle),
+        description: intl.formatMessage(messages.removeDescription),
+        confirmLabel: intl.formatMessage(messages.remove),
         cancelLabel: intl.formatMessage(commonMessages.cancel),
         intent: 'destructive',
         // Answered without leaving the form that the block may be in.

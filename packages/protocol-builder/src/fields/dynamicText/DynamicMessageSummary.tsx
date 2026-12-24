@@ -6,12 +6,14 @@ import {
   useContext,
 } from 'react';
 
+import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
 import {
   InlineLogicPillMark,
   inlineLogicPillLookClasses,
   InlineLogicPillSeparator,
   InlineLogicTogetherRun,
+  shownVersions,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
@@ -29,7 +31,6 @@ import {
   readInlineLogic,
 } from '@codaco/protocol-validation';
 import {
-  distinctReadings,
   isRecord,
   keepWithWords,
   type WordPieces,
@@ -38,8 +39,6 @@ import {
 import {
   asConditionDraft,
   conditionAboutChoices,
-  conditionCodebook,
-  conditionSentence,
 } from '../../localization/conditionText.ts';
 import { resolveTranslation } from '../../localization/localizedText.ts';
 import {
@@ -52,16 +51,26 @@ import {
 } from '../../localization/messageDocument.ts';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
 import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
+import { shortConditionSentence } from '../../rules/shortRuleSentence.ts';
 import { VariablePill, type VariablePillProps } from '../VariablePill.tsx';
-import { VersionLabel } from './ConditionVersions.tsx';
-import {
-  logicMessages,
-  type LogicSubject,
-  logicHeading,
-} from './logicOptions.ts';
+import { VersionLabel } from './CaseRules.tsx';
+import { logicMessages, type LogicSubject } from './logicOptions.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
 import { namingFor } from './valueNaming.ts';
-import { logicVersionLabel } from './versionLabels.ts';
+import {
+  inlineLogicTitle,
+  logicBlockTitle,
+  logicCaseCaption,
+} from './versionLabels.ts';
+
+const messages = defineMessages({
+  nothing: {
+    id: 'protocolBuilder.dynamicText.caseShowsNothing',
+    defaultMessage: 'nothing',
+    description:
+      'Stands for the cases of conditional text that show no words, in a list of what its cases show, such as “nothing / friend / friends”. Lowercase, as it is read among the words of the text.',
+  },
+});
 
 /** The first of the private-use characters that hold a value's place. */
 const VALUE_MARK = 0xf0000;
@@ -276,7 +285,7 @@ const wholeSwitch = (
 
 /**
  * What a version of inline logic reads as, for listing each wording once
- * (`distinctReadings`): its text as written, markdown included, so that two
+ * (`shownVersions`): its text as written, markdown included, so that two
  * versions that differ only in bold or italic are both listed, with spaces
  * read as one. A version that shows nothing reads as `''`.
  */
@@ -286,9 +295,10 @@ const versionReading = (nodes: readonly MessageNode[]): string =>
     : printMessageStructure(nodes).replace(/\s+/g, ' ').trim();
 
 /**
- * The pill of inline logic, as its editor draws it: the logic mark, then
- * each version that shows something, each wording once, separated by
- * slashes, each drawn by `renderVersion`, which keeps the mark (`lead`, for
+ * The pill of inline logic, as its editor draws it: the logic mark, then its
+ * versions (`shownVersions`), separated by slashes: the word “nothing” for
+ * those that show nothing, and each other wording once, drawn by
+ * `renderVersion`, which keeps the mark (`lead`, for
  * the first version), each value, and the slash after the version (`trail`)
  * with their words, as the editor does.
  */
@@ -303,16 +313,37 @@ function InlineLogicSummaryPill({
     trail?: ReactNode,
   ) => ReactNode;
 }>) {
-  const shown = distinctReadings(versions, versionReading);
+  const intl = useAppIntl();
+  const interfaceLanguage = useInterfaceLanguage();
+  const shown = shownVersions(versions, versionReading);
+  const nothing = (
+    <span
+      {...interfaceLanguage}
+      data-shows-nothing=""
+      className="italic opacity-75"
+    >
+      {intl.formatMessage(messages.nothing)}
+    </span>
+  );
   return (
     <span data-inline-logic-summary="" className={inlineLogicPillLookClasses()}>
       {shown.length === 0 && <InlineLogicPillMark />}
       {shown.map((nodes, index) => (
         <span key={index} data-inline-logic-version="">
-          {renderVersion(
-            nodes,
-            index === 0 ? <InlineLogicPillMark /> : undefined,
-            index < shown.length - 1 ? <InlineLogicPillSeparator /> : undefined,
+          {versionReading(nodes) === '' ? (
+            <InlineLogicTogetherRun>
+              {index === 0 && <InlineLogicPillMark />}
+              {nothing}
+              {index < shown.length - 1 && <InlineLogicPillSeparator />}
+            </InlineLogicTogetherRun>
+          ) : (
+            renderVersion(
+              nodes,
+              index === 0 ? <InlineLogicPillMark /> : undefined,
+              index < shown.length - 1 ? (
+                <InlineLogicPillSeparator />
+              ) : undefined,
+            )
           )}
         </span>
       ))}
@@ -670,17 +701,12 @@ export function DynamicMessageSummary({
         ? conditionValues[conditionId]
         : undefined,
     );
-    return conditionSentence(condition, {
-      codebook: conditionCodebook(
-        site.conditions?.codebook,
-        subject,
-        condition.about ?? aboutChoices[0],
-        true,
-      ),
-      intl,
+    return shortConditionSentence(intl, condition, {
+      codebook: site.conditions?.codebook ?? {},
       localization,
       locale,
       functions: functionRuleReading,
+      aboutEdge: (condition.about ?? aboutChoices[0]) === 'edge',
     });
   };
 
@@ -723,13 +749,6 @@ export function DynamicMessageSummary({
           );
         case 'logic': {
           const meta = metaOfLogic(node.logic);
-          const option =
-            meta.kind === 'conditions'
-              ? node.logic.kind === 'conditions' &&
-                node.logic.versions[0]?.when === 'notMet'
-                ? 'ifNot'
-                : 'if'
-              : meta.kind;
           let rowIndex = -1;
           return (
             <div
@@ -739,19 +758,15 @@ export function DynamicMessageSummary({
             >
               <span
                 {...labelLanguage}
-                className="text-xs font-semibold text-current/70"
+                className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-semibold text-current/70"
               >
-                {logicHeading(
-                  intl,
-                  option,
-                  logicChooses,
-                  meta.kind === 'answers' || meta.kind === 'number' ? (
-                    <VariablePill
-                      key="attribute"
-                      {...valuePill(meta.value)}
-                      size="inline"
-                    />
-                  ) : null,
+                {intl.formatMessage(
+                  logicChooses === 'content'
+                    ? logicBlockTitle
+                    : inlineLogicTitle,
+                )}
+                {(meta.kind === 'answers' || meta.kind === 'number') && (
+                  <VariablePill {...valuePill(meta.value)} size="inline" />
                 )}
               </span>
               {branchesOfLogic(node.logic).map((branch) => {
@@ -763,7 +778,7 @@ export function DynamicMessageSummary({
                     className="flex flex-col"
                   >
                     <VersionLabel
-                      label={logicVersionLabel(
+                      label={logicCaseCaption(
                         {
                           intl,
                           naming,

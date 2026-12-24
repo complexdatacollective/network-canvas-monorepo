@@ -196,7 +196,7 @@ describe('a text Network Canvas words, in the translation table', () => {
     const japanese = within(row).getAllByRole('cell')[1];
     const starting = japanese?.querySelector('[data-starting-translation]');
     if (!starting) throw new Error('expected the English wording’s logic');
-    // One If … else, as any text with inline logic: the rule of each
+    // Conditional text, as any text with inline logic: the rule of each
     // version, with none of the English wording, each waiting for its
     // translation.
     expect(
@@ -205,8 +205,8 @@ describe('a text Network Canvas words, in the translation table', () => {
         (version) => version.textContent,
       ),
     ).toEqual([
-      'If: Find attribute (name) has an answerNot translated yet.',
-      'Else if: Find attribute (label) has an answerNot translated yet.',
+      'If Find attribute (name) has an answerNot translated yet.',
+      'Else if Find attribute (label) has an answerNot translated yet.',
       'OtherwiseNot translated yet.',
     ]);
     expect(starting).not.toHaveTextContent(/Node\b/);

@@ -21,17 +21,18 @@ import {
 } from '../../localization/messageDocument.ts';
 import {
   answerChoices,
-  type LogicOption,
+  type LogicKind,
   numberChoices,
 } from './logicOptions.ts';
 
 /**
- * A logic block as its settings edit it: the logic, the condition versions of
- * an “If”, the attribute an answers or number block reads, and the answers that
- * have a branch of their own.
+ * Conditional text or a conditional section as its settings edit it: what its
+ * cases depend on, the condition versions of cases that depend on rules, the
+ * attribute that the others read, and the answers that have a case of their
+ * own.
  */
 export type LogicBlockState = Readonly<{
-  option: LogicOption;
+  kind: LogicKind;
   conditionVersions: readonly ConditionVersionMeta[];
   value: string | undefined;
   answerKeys: readonly string[];
@@ -48,7 +49,7 @@ export const logicBlockStateOf = (
   switch (blockMeta.kind) {
     case 'answers':
       return {
-        option: 'answers',
+        kind: 'answers',
         conditionVersions: [],
         value: blockMeta.value,
         answerKeys: branches
@@ -59,7 +60,7 @@ export const logicBlockStateOf = (
       };
     case 'number':
       return {
-        option: 'number',
+        kind: 'number',
         conditionVersions: [],
         value: blockMeta.value,
         answerKeys: [],
@@ -71,7 +72,7 @@ export const logicBlockStateOf = (
         return conditionVersion === undefined ? [] : [conditionVersion];
       });
       return {
-        option: conditionVersions[0]?.when === 'notMet' ? 'ifNot' : 'if',
+        kind: 'rules',
         conditionVersions,
         value: undefined,
         answerKeys: [],
@@ -87,12 +88,11 @@ const categoriesOf = (locale: LocaleTag): PluralCategory[] => [
 
 /** The logic that `state` is, as a logic block's `meta` records it. */
 const logicMetaOf = (state: LogicBlockState): LogicBlockMeta => {
-  switch (state.option) {
+  switch (state.kind) {
     case 'answers':
     case 'number':
-      return { kind: state.option, value: state.value ?? '' };
-    case 'if':
-    case 'ifNot':
+      return { kind: state.kind, value: state.value ?? '' };
+    case 'rules':
     default:
       return { kind: 'conditions' };
   }
@@ -104,7 +104,7 @@ export const logicBlockOf = (
   locale: LocaleTag,
 ): Readonly<{ meta: LogicBlockMeta; branches: LogicBranch[] }> => {
   const meta = logicMetaOf(state);
-  switch (state.option) {
+  switch (state.kind) {
     case 'answers':
       return {
         meta,
@@ -115,8 +115,7 @@ export const logicBlockOf = (
         meta,
         branches: numberBranches(state.value ?? '', categoriesOf(locale)),
       };
-    case 'if':
-    case 'ifNot':
+    case 'rules':
     default:
       return { meta, branches: conditionBranches(state.conditionVersions) };
   }
@@ -152,10 +151,10 @@ export const numberBranchesIn = (
   const extra: LogicBranch[] = branches
     .filter(({ key }) => !wanted.some((branch) => branch.key === key))
     .map(({ key }) => ({ key, meta: null }));
-  const other = wanted.at(-1);
-  return other === undefined
+  const other = wanted.findIndex(({ key }) => key === 'other');
+  return other === -1
     ? [...wanted, ...extra]
-    : [...wanted.slice(0, -1), ...extra, other];
+    : [...wanted.slice(0, other), ...extra, ...wanted.slice(other)];
 };
 
 /** The case keys of the answers to the attribute `value`. */
@@ -168,58 +167,44 @@ export const caseKeysOf = (
     ?.options.map((option) => option.caseKey) ?? [];
 
 /**
- * A new condition version of an “If”, with a new condition that has no rules
- * yet.
+ * A new case that depends on rules, shown when they are met, with a new
+ * condition that has no rules yet.
  */
-export const newConditionVersion = (
-  when: ConditionVersionMeta['when'] = 'met',
-): Readonly<{
+export const newConditionVersion = (): Readonly<{
   conditionVersion: ConditionVersionMeta;
   condition: ConditionDraft;
 }> => ({
-  conditionVersion: { conditionId: createConditionId(), when },
+  conditionVersion: { conditionId: createConditionId(), when: 'met' },
   condition: { rules: [] },
 });
 
 /**
- * `state` with the logic `option`: the settings of a logic block, whose other
- * parts are kept. `newRow` makes the first
- * condition version of an “If” where there is none (and writes its condition).
- * The condition versions of an “If” are kept between “If” and “If not” (the
- * first condition version's `when` follows the option), and the attribute
- * between two logics that read one of the same kind.
+ * `state` with its cases depending on `kind`. `newRow` makes the first case
+ * that depends on rules where there is none (and writes its condition). The
+ * attribute is kept between two kinds that can both read it.
  */
-export const logicBlockWithOption = <State extends LogicBlockState>(
+export const logicBlockWithKind = <State extends LogicBlockState>(
   state: State,
-  option: LogicOption,
+  kind: LogicKind,
   choices: readonly DynamicValueChoice[],
-  newRow: (when: ConditionVersionMeta['when']) => ConditionVersionMeta,
+  newRow: () => ConditionVersionMeta,
 ): State => {
-  const when = option === 'ifNot' ? 'notMet' : 'met';
-  switch (option) {
-    case 'if':
-    case 'ifNot':
+  switch (kind) {
+    case 'rules':
       return {
         ...state,
-        option,
+        kind,
         conditionVersions:
           state.conditionVersions.length > 0
-            ? state.conditionVersions.map((conditionVersion, index) =>
-                index === 0 ? { ...conditionVersion, when } : conditionVersion,
-              )
-            : [newRow(when)],
+            ? state.conditionVersions
+            : [newRow()],
       };
     case 'answers': {
       const offered = answerChoices(choices);
       const value = offered.some((choice) => choice.name === state.value)
         ? state.value
         : offered[0]?.name;
-      return {
-        ...state,
-        option,
-        value,
-        answerKeys: caseKeysOf(choices, value),
-      };
+      return { ...state, kind, value, answerKeys: caseKeysOf(choices, value) };
     }
     case 'number':
     default: {
@@ -227,14 +212,107 @@ export const logicBlockWithOption = <State extends LogicBlockState>(
       const value = offered.some((choice) => choice.name === state.value)
         ? state.value
         : offered[0]?.name;
-      return { ...state, option, value, answerKeys: [] };
+      return { ...state, kind, value, answerKeys: [] };
     }
   }
 };
 
+/** A case as it was before a change, and whether it has content. */
+type CaseBefore = Readonly<{ key: string; filled: boolean }>;
+
 /**
- * `state` reading the attribute `value`, with a version for each of its
- * answers: the settings of a logic block.
+ * Which case each new case takes its content from (`from`; a case that is not
+ * in it keeps its own), and how many cases with content find no place.
+ */
+type CarriedCases = Readonly<{
+  from: ReadonlyMap<string, string>;
+  dropped: number;
+}>;
+
+/** The case for whatever has none of its own: the last but “Not known”. */
+const lastCaseOf = (keys: readonly string[]): string | undefined =>
+  keys.findLast((key) => key !== MISSING_VERSION);
+
+/**
+ * Where the content of the cases `before` goes when all of the cases are
+ * replaced by `after` (keys, in order), because what they depend on changes:
+ *
+ * 1. A case that is still there keeps its content.
+ * 2. The content of the last case (“Otherwise”, “Any other answer”, “Any
+ *    other number”) goes to the last case, and that of “Not known” to
+ *    “Not known”, which is recorded under one key everywhere.
+ * 3. The content of the other cases goes, in order, to the cases that have
+ *    none, in order.
+ * 4. Content still without a place goes to the last case, if that has none;
+ *    never to “Not known”, which would show it in a case that it was not
+ *    written for.
+ * 5. The rest is dropped.
+ */
+export const carriedCases = (
+  before: readonly CaseBefore[],
+  after: readonly string[],
+): CarriedCases => {
+  const from = new Map<string, string>();
+  const filled = before.flatMap((each) => (each.filled ? [each.key] : []));
+  const isFree = (key: string) => !filled.includes(key) && !from.has(key);
+  let waiting = filled.filter((key) => !after.includes(key));
+  const place = (source: string, target: string) => {
+    from.set(target, source);
+    waiting = waiting.filter((key) => key !== source);
+  };
+
+  const lastBefore = lastCaseOf(before.map(({ key }) => key));
+  const last = lastCaseOf(after);
+  if (
+    lastBefore !== undefined &&
+    last !== undefined &&
+    waiting.includes(lastBefore) &&
+    isFree(last)
+  ) {
+    place(lastBefore, last);
+  }
+
+  const free = after.filter(
+    (key) => key !== last && key !== MISSING_VERSION && isFree(key),
+  );
+  const inOrder = waiting.filter((key) => key !== MISSING_VERSION);
+  for (const [index, target] of free.entries()) {
+    const source = inOrder[index];
+    if (source !== undefined) place(source, target);
+  }
+
+  const [next] = waiting;
+  if (next !== undefined && last !== undefined && isFree(last)) {
+    place(next, last);
+  }
+  return { from, dropped: waiting.length };
+};
+
+/**
+ * What becomes of the content of the cases `before` as settings change from
+ * `from` to `to`, whose cases are `after`. Where what the cases depend on
+ * changes (the kind, or the attribute), all of the cases are replaced and
+ * their content is carried over (`carriedCases`). Any other change adds or
+ * removes a case, and a case that is removed is deleted with its content.
+ */
+export const contentAfterChange = (
+  from: LogicBlockState,
+  to: LogicBlockState,
+  before: readonly CaseBefore[],
+  after: readonly string[],
+): CarriedCases =>
+  from.kind === to.kind && from.value === to.value
+    ? {
+        from: new Map(),
+        dropped: before.filter(
+          ({ key, filled }) => filled && !after.includes(key),
+        ).length,
+      }
+    : carriedCases(before, after);
+
+/**
+ * `state` with its cases depending on the attribute `value`, with a case for
+ * each of its answers.
  */
 export const logicBlockWithValue = <State extends LogicBlockState>(
   state: State,
@@ -243,5 +321,5 @@ export const logicBlockWithValue = <State extends LogicBlockState>(
 ): State => ({
   ...state,
   value,
-  answerKeys: state.option === 'answers' ? caseKeysOf(choices, value) : [],
+  answerKeys: state.kind === 'answers' ? caseKeysOf(choices, value) : [],
 });

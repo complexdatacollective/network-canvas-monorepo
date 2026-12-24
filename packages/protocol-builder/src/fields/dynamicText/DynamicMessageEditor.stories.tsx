@@ -22,7 +22,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The editor of text that a participant reads, as every field with values the interview fills in draws it. Each value is a pill among the words, each logic block is a frame with one part for each case, and the text is saved as the message that the interview reads.',
+          'The editor of text that a participant reads, as every field with values the interview fills in draws it. Each value is a pill among the words, each conditional section is a frame with one part for each case, and the text is saved as the message that the interview reads.',
       },
     },
   },
@@ -39,7 +39,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * The page's values are pills, and its logic block is a frame with the
+ * The page's values are pills, and its conditional section is a frame with the
  * content of each case.
  */
 export const ValuesAndLogic: Story = {

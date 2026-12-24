@@ -251,36 +251,36 @@ export const conditionBranches = (
 const hasMissingVersion = (value: string): boolean =>
   parseDynamicValueName(value)?.kind !== 'contextual';
 
-/** The "If not known" branch of new logic on `value`, where it has one. */
+/** The “Not known” branch of new logic on `value`, where it has one. */
 const missingBranches = (value: string): LogicBranch[] =>
   hasMissingVersion(value) ? [{ key: MISSING_VERSION, meta: null }] : [];
 
 /**
  * The branches of an `answers` block on `value` giving a branch to each of
- * `caseKeys`.
+ * `caseKeys`, then to any other answer, then to an answer that is not known.
  */
 export const answerBranches = (
   value: string,
   caseKeys: readonly string[],
 ): LogicBranch[] => [
-  ...missingBranches(value),
   ...caseKeys.map((key) => ({ key, meta: null })),
   { key: OTHERWISE_VERSION, meta: null },
+  ...missingBranches(value),
 ];
 
 /**
  * The branches of a `number` block on `value`: one per plural category,
- * `other` last.
+ * `other` last of them, then one for a number that is not known.
  */
 export const numberBranches = (
   value: string,
   categories: readonly PluralCategory[],
 ): LogicBranch[] => [
-  ...missingBranches(value),
   ...categories
     .filter((category) => category !== 'other')
     .map((key) => ({ key, meta: null })),
   { key: 'other', meta: null },
+  ...missingBranches(value),
 ];
 
 /**
@@ -301,9 +301,8 @@ export const metaOfLogic = (logic: ContentLogic): LogicBlockMeta => {
   return { kind: logic.kind, value: logic.value };
 };
 
-/** Each branch of `logic`, with the content it shows. */
 /**
- * The "If not known" branch, which logic on a contextual value does not have:
+ * The “Not known” branch, which logic on a contextual value does not have:
  * the place that shows the wording always knows the value.
  */
 const missingBranch = (content: ContentNodes | undefined) =>
@@ -311,6 +310,7 @@ const missingBranch = (content: ContentNodes | undefined) =>
     ? []
     : [{ key: MISSING_VERSION, meta: null, content } as const];
 
+/** Each branch of `logic`, with the content it shows. */
 export const branchesOfLogic = (
   logic: ContentLogic,
 ): readonly (LogicBranch & Readonly<{ content: ContentNodes }>)[] => {
@@ -326,23 +326,23 @@ export const branchesOfLogic = (
   }
   if (logic.kind === 'answers') {
     return [
-      ...missingBranch(logic.missing),
       ...logic.versions.map(({ caseKey, content }) => ({
         key: caseKey,
         meta: null,
         content,
       })),
       { key: OTHERWISE_VERSION, meta: null, content: logic.other },
+      ...missingBranch(logic.missing),
     ];
   }
   return [
-    ...missingBranch(logic.missing),
     ...logic.counted.versions.map(({ category, content }) => ({
       key: category,
       meta: null,
       content,
     })),
     { key: 'other', meta: null, content: logic.counted.other },
+    ...missingBranch(logic.missing),
   ];
 };
 
@@ -449,11 +449,10 @@ export const inlineLogicMetaOf = (
 /**
  * The keys of the versions of inline logic with `meta`, in the order in
  * which the editor shows them: each condition version, then `otherwise`;
- * each answer (`caseKeys`), then the version for no answer, then any other
- * answer; each plural category (`caseKeys`, without `other`), then `other`,
- * then the version for no number. Logic on a contextual value has no version
- * for no answer or no number (`hasMissingVersion`). The version for no answer comes after
- * those for answers, as the participant most often sees an answer.
+ * each answer (`caseKeys`), then any other answer; each plural category
+ * (`caseKeys`, without `other`), then `other`. The version for an answer or a
+ * number that is not known is the last, as the participant most often sees one
+ * that is known. Logic on a contextual value has none (`hasMissingVersion`).
  */
 export const inlineLogicKeys = (
   meta: InlineLogicMeta,
@@ -470,8 +469,8 @@ export const inlineLogicKeys = (
     case 'answers':
       return [
         ...caseKeys,
-        ...(hasMissingVersion(meta.value) ? [MISSING_VERSION] : []),
         OTHERWISE_VERSION,
+        ...(hasMissingVersion(meta.value) ? [MISSING_VERSION] : []),
       ];
     case 'number':
     default:
@@ -519,10 +518,10 @@ export const inlineLogicVersions = <T>(
             key: caseKey,
             content,
           })),
+          { key: OTHERWISE_VERSION, content: logic.other },
           ...(logic.missing === undefined
             ? []
             : [{ key: MISSING_VERSION, content: logic.missing }]),
-          { key: OTHERWISE_VERSION, content: logic.other },
         ],
       };
     case 'number':

@@ -47,19 +47,19 @@ describe('the settings of inline logic', () => {
     };
     const keys = [conditionVersionKey(A), conditionVersionKey(B), 'otherwise'];
     const state = inlineLogicStateOf(meta, keys);
-    expect(state.option).toBe('ifNot');
+    expect(state.kind).toBe('rules');
     expect(inlineLogicOf(state, 'en')).toEqual({ meta, keys });
   });
 
-  it('gives answers a version for each chosen answer, then no answer, then any other answer', () => {
+  it('gives answers a version for each chosen answer, then any other answer, then no answer', () => {
     const state: LogicBlockState = {
-      option: 'answers',
+      kind: 'answers',
       conditionVersions: [],
       value: MOOD,
       answerKeys: ['happy', 'sad'],
     };
     const { meta, keys } = inlineLogicOf(state, 'en');
-    expect(keys).toEqual(['happy', 'sad', 'missing', 'otherwise']);
+    expect(keys).toEqual(['happy', 'sad', 'otherwise', 'missing']);
     expect(inlineLogicStateOf(meta, keys)).toEqual(state);
   });
 
@@ -69,14 +69,14 @@ describe('the settings of inline logic', () => {
    */
   it('gives logic on a contextual attribute no version for when it is not known', () => {
     const answers: LogicBlockState = {
-      option: 'answers',
+      kind: 'answers',
       conditionVersions: [],
       value: 'isYou',
       answerKeys: ['true'],
     };
     expect(inlineLogicOf(answers, 'en').keys).toEqual(['true', 'otherwise']);
     const number: LogicBlockState = {
-      option: 'number',
+      kind: 'number',
       conditionVersions: [],
       value: 'count',
       answerKeys: [],
@@ -86,7 +86,7 @@ describe('the settings of inline logic', () => {
 
   it('gives a number a version for each plural form of the language being edited', () => {
     const state: LogicBlockState = {
-      option: 'number',
+      kind: 'number',
       conditionVersions: [],
       value: AGE,
       answerKeys: [],
@@ -111,7 +111,7 @@ describe('the settings of inline logic', () => {
     expect(
       inlineLogicChange(
         {
-          option: 'if',
+          kind: 'rules',
           conditionVersions: [{ conditionId: A, when: 'met' }],
           value: undefined,
           answerKeys: [],

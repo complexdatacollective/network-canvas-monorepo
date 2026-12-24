@@ -7,6 +7,7 @@ import type {
 } from '@codaco/protocol-validation';
 
 import { valueNamingMessages } from '../fields/dynamicText/valueNaming.ts';
+import type { ConditionDraft } from '../localization/conditionText.ts';
 import { isRuleDraft, type RuleDraft } from './rule.ts';
 import {
   describeRule,
@@ -141,6 +142,20 @@ const describedCodebook = (codebook: Readonly<Codebook>): Codebook => ({
 const asEgoRule = (rule: RuleDraft): RuleDraft =>
   rule.type === 'interview' ? { ...rule, type: 'ego' } : rule;
 
+/** What a rule is read with, in the whole codebook of the protocol. */
+export type ShortRuleReading = Pick<
+  DescribeRuleInput,
+  'codebook' | 'functions' | 'localization' | 'locale'
+> &
+  Readonly<{
+    /**
+     * Whether an edge rule is about the entity that the reader knows: a rule
+     * of an edge's own text or conditions. Any other is about the edges of a
+     * node, and names their type.
+     */
+    aboutEdge?: boolean;
+  }>;
+
 /**
  * One rule in a few words, without the entity that it is about ("Age is
  * greater than 17"), where the reader already knows the entity. The attribute
@@ -151,22 +166,7 @@ const asEgoRule = (rule: RuleDraft): RuleDraft =>
 export const shortRuleSentence = (
   intl: IntlShape,
   rule: unknown,
-  {
-    codebook,
-    aboutEdge = false,
-    ...reading
-  }: Pick<
-    DescribeRuleInput,
-    'codebook' | 'functions' | 'localization' | 'locale'
-  > &
-    Readonly<{
-      /**
-       * Whether an edge rule is about the entity that the reader knows: a rule
-       * of an edge type's own conditions. Any other is about the edges of a
-       * node, and names their type.
-       */
-      aboutEdge?: boolean;
-    }>,
+  { codebook, aboutEdge = false, ...reading }: ShortRuleReading,
 ): string => {
   if (!isRuleDraft(rule)) return '';
   const { target, attribute, operator, operand, text } = describeRule({
@@ -200,3 +200,21 @@ export const shortRuleSentence = (
           }),
   });
 };
+
+/**
+ * The rules of a condition in a few words, each as `shortRuleSentence` writes
+ * it, joined as the condition combines them ("Age is greater than 17 and
+ * employed is Yes"): what a case that depends on them is called. Empty for a
+ * condition with no rules.
+ */
+export const shortConditionSentence = (
+  intl: IntlShape,
+  { rules, join }: Pick<ConditionDraft, 'rules' | 'join'>,
+  reading: ShortRuleReading,
+): string =>
+  intl.formatList(
+    rules
+      .map((rule) => shortRuleSentence(intl, rule, reading))
+      .filter((sentence) => sentence !== ''),
+    { type: join === 'OR' ? 'disjunction' : 'conjunction' },
+  );

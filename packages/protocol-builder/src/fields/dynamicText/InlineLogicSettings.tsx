@@ -30,7 +30,7 @@ import {
   inlineLogicOf,
   inlineLogicStateOf,
 } from './inlineLogicModel.ts';
-import type { LogicBlockState } from './logicBlockModel.ts';
+import { contentAfterChange, type LogicBlockState } from './logicBlockModel.ts';
 import {
   LogicSettingsControls,
   logicWithoutRules,
@@ -41,15 +41,9 @@ import {
   PillPopoverContent,
   PillPopoverHeading,
 } from './PillPopoverContent.tsx';
-import { inlineLogicLabels } from './versionLabels.ts';
+import { inlineLogicLabels, inlineLogicTitle } from './versionLabels.ts';
 
 const messages = defineMessages({
-  title: {
-    id: 'protocolBuilder.inlineLogic.title',
-    defaultMessage: 'Logic',
-    description:
-      'Heading of the popover where the settings of logic inside a sentence are edited: wording that changes with the case, such as “Are you” for the participant and “Is this person” for anyone else. Also the toolbar button that puts such logic into text.',
-  },
   show: {
     id: 'protocolBuilder.inlineLogic.show',
     defaultMessage: 'Show',
@@ -152,6 +146,10 @@ function InlineLogicSettings({
     naming: environment.naming,
     locale: environment.locale,
   });
+  const cases = attributes.versions.map(({ key, content }) => ({
+    key,
+    filled: content.length > 0,
+  }));
   const keys = attributes.versions.map(({ key }) => key);
   const state = inlineLogicStateOf(meta, keys);
   // Named afresh rather than from the element, whose names were given as
@@ -162,12 +160,25 @@ function InlineLogicSettings({
     next: LogicBlockState,
     written: Readonly<Record<string, ConditionDraft>> = {},
   ) => {
-    const kept = new Set(inlineLogicOf(next, environment.locale).keys);
-    const dropped = versionsWithContent(handle).filter((key) => !kept.has(key));
-    if (!(await confirmDrop(dropped.length))) return;
+    const { from, dropped } = contentAfterChange(
+      state,
+      next,
+      cases,
+      inlineLogicOf(next, environment.locale).keys,
+    );
+    if (!(await confirmDrop(dropped))) return;
     // The text is changed first and the owner after it, as the field hands
     // the editor its own document back only while it writes the message.
-    handle.update(inlineLogicChange(next, environment.locale, labels));
+    handle.update(
+      inlineLogicChange(
+        next,
+        environment.locale,
+        labels,
+        (key) =>
+          attributes.versions.find((version) => version.key === from.get(key))
+            ?.content,
+      ),
+    );
     writeConditionsTo(environment, written);
   };
 
@@ -213,6 +224,18 @@ function InlineLogicSettings({
     </div>
   );
 
+  // Conditional text is not a block, and has no tab: it is deleted from its
+  // settings.
+  const removeButton = environment.changesLogic ? (
+    <Button
+      color="destructive"
+      icon={<Trash2 aria-hidden />}
+      onClick={() => void remove()}
+    >
+      {intl.formatMessage(messages.remove)}
+    </Button>
+  ) : undefined;
+
   // The fields are spaced by their own margins, as every list of fields is.
   return (
     <div className="w-[36rem] max-w-full" data-inline-logic-settings="">
@@ -222,11 +245,10 @@ function InlineLogicSettings({
         state={state}
         justPutIn={justPutIn}
         apply={(next, written) => void apply(next, written)}
-        cases={{
-          keys,
-          heading: headingOf,
-          content: showField,
-        }}
+        keys={keys}
+        heading={headingOf}
+        content={showField}
+        footer={removeButton}
       />
       {/* Says why the logic, shown above, cannot be changed. */}
       {!environment.changesLogic && environment.editable && (
@@ -236,25 +258,9 @@ function InlineLogicSettings({
           </AlertDescription>
         </Alert>
       )}
-      {environment.changesLogic && (
-        <div className="flex justify-end">
-          {/* Inline logic is not a block, and has no tab: it is deleted
-              from its settings. */}
-          <Button
-            color="destructive"
-            icon={<Trash2 aria-hidden />}
-            onClick={() => void remove()}
-          >
-            {intl.formatMessage(messages.remove)}
-          </Button>
-        </div>
-      )}
     </div>
   );
 }
-
-/** The name of the inline logic tool and of its settings. */
-export const inlineLogicTitle = messages.title;
 
 /**
  * The popover that the pill of inline logic opens, beside the pill: its
@@ -288,7 +294,7 @@ export function InlineLogicPopover({
   const settingsRef = useRef<HTMLSpanElement>(null);
   const exists =
     useSyncExternalStore(handle.subscribe, handle.attributes) !== undefined;
-  const title = intl.formatMessage(messages.title);
+  const title = intl.formatMessage(inlineLogicTitle);
   return (
     <Popover
       open={open && exists}

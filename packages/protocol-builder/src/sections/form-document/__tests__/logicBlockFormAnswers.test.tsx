@@ -174,7 +174,7 @@ describe('the rules of a logic block in a form', () => {
         nodeValue('flagged'),
       ),
     ).toBe(
-      'A field inside this logic block collects the answer to this attribute, so this attribute cannot be used to choose which version of the block is shown.',
+      'A field inside this conditional section collects the answer to this attribute, so the cases of the section cannot depend on this attribute.',
     );
   });
 
@@ -182,7 +182,9 @@ describe('the rules of a logic block in a form', () => {
     const harness = openForm(CONDITION_FORM, { conditions: CONDITIONS });
     const popover = await openBlockSettings(harness);
     await harness.user.click(
-      within(popover).getByRole('button', { name: /^Edit rule/ }),
+      within(popover).getByRole('button', {
+        name: /relationship_to_ego has an answer/,
+      }),
     );
     const popup = await openAttributePicker(
       harness.user,
