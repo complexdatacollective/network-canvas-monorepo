@@ -5,16 +5,26 @@
 // page, so a module it missed is found when the page is requested, not when
 // the image is built.
 //
-// The routes come from the image's own route manifest, so a new page is
-// checked without being named here. Nobody is signed in: Next loads the
+// The routes come from the image's own route manifest, which must contain every
+// page of the source, so a new page is checked without being named here. Nobody is signed in: Next loads the
 // modules of a page before the page decides to redirect.
 //
 // Usage: node apps/fresco/release-test/scripts/check-image-pages.mjs <container> <origin>
 import { spawnSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROUTE_MANIFEST = '/app/.next/server/app-paths-manifest.json';
+const APP_DIR = fileURLToPath(new URL('../../app', import.meta.url));
+
+// The pages in Fresco's `app` directory, as the route manifest names them.
+export const sourcePages = (appDir) =>
+  readdirSync(appDir, { encoding: 'utf8', recursive: true })
+    .map((file) => `/${file}`)
+    .filter((file) => file.endsWith('/page.tsx'))
+    .map((file) => file.slice(0, -'.tsx'.length))
+    .toSorted((a, b) => a.localeCompare(b));
 
 // `/(setup)/interview/[id]/page` is served at `/interview/<id>`.
 export function pagePaths(manifest) {
@@ -70,13 +80,16 @@ async function waitUntilHealthy({ origin, readLog, startTimeoutMs, pollMs }) {
 export async function checkPages({
   origin,
   manifest,
+  expectedPages,
   readLog,
   startTimeoutMs = 180_000,
   pollMs = 1_000,
 }) {
   const paths = pagePaths(manifest);
   await waitUntilHealthy({ origin, readLog, startTimeoutMs, pollMs });
-  const problems = [];
+  const problems = expectedPages
+    .filter((page) => !Object.hasOwn(manifest, page))
+    .map((page) => `${page}: not in the image`);
   for (const path of paths) {
     try {
       const response = await fetch(`${origin}${path}`, {
@@ -133,7 +146,12 @@ async function main([container, origin]) {
       cause: error,
     });
   }
-  const paths = await checkPages({ origin, manifest, readLog });
+  const paths = await checkPages({
+    origin,
+    manifest,
+    expectedPages: sourcePages(APP_DIR),
+    readLog,
+  });
   console.log(`The image serves ${paths.length} pages:\n${paths.join('\n')}`);
 }
 

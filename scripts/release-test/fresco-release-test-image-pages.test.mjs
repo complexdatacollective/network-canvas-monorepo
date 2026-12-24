@@ -2,7 +2,10 @@
 // of what each page needs, so a module that the build left out is found only
 // when the page is requested.
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 
 import { onTestFinished, test } from 'vitest';
 
@@ -10,6 +13,7 @@ import {
   checkPages,
   missingModules,
   pagePaths,
+  sourcePages,
 } from '../../apps/fresco/release-test/scripts/check-image-pages.mjs';
 
 const MANIFEST = {
@@ -43,11 +47,22 @@ async function serve(statuses) {
   return { origin: `http://127.0.0.1:${server.address().port}`, requested };
 }
 
-const check = async (statuses, log = '✓ Ready in 90ms\n') => {
+const SOURCE_PAGES = [
+  '/(interview)/interview/[interviewId]/page',
+  '/dashboard/protocols/[lineageId]/[source]/[[...path]]/page',
+  '/page',
+];
+
+const check = async (
+  statuses,
+  log = '✓ Ready in 90ms\n',
+  expectedPages = SOURCE_PAGES,
+) => {
   const { origin, requested } = await serve(statuses);
   const run = checkPages({
     origin,
     manifest: MANIFEST,
+    expectedPages,
     readLog: () => log,
     startTimeoutMs: 300,
     pollMs: 20,
@@ -58,6 +73,32 @@ const check = async (statuses, log = '✓ Ready in 90ms\n') => {
 test('every page route is requested, and no route handler', () => {
   assert.deepEqual(pagePaths(MANIFEST), PATHS);
   assert.throws(() => pagePaths({ '/api/health/route': 'x' }), /no page/);
+});
+
+test('the pages of the source are named as the route manifest names them', () => {
+  const appDir = mkdtempSync(join(tmpdir(), 'image-pages-'));
+  onTestFinished(() => rmSync(appDir, { recursive: true, force: true }));
+  for (const file of [
+    ...SOURCE_PAGES.map((route) => `${route}.tsx`),
+    '/api/health/route.ts',
+    '/dashboard/layout.tsx',
+    '/dashboard/_components/homepage.tsx',
+  ]) {
+    mkdirSync(dirname(join(appDir, file)), { recursive: true });
+    writeFileSync(join(appDir, file), '');
+  }
+  assert.deepEqual(sourcePages(appDir), SOURCE_PAGES);
+});
+
+test('a page of the source that the image does not have fails, and is named', async () => {
+  const { run } = await check({}, undefined, [
+    ...SOURCE_PAGES,
+    '/dashboard/protocol-editor/[protocolId]/page',
+  ]);
+  await assert.rejects(
+    run,
+    /\/dashboard\/protocol-editor\/\[protocolId\]\/page: not in the image/,
+  );
 });
 
 test('an image that serves every page passes, without following a redirect', async () => {

@@ -203,9 +203,10 @@ excludes it, so that only the files that Fresco imports are type-checked.
 The `fresco-mirror-build` job in `.github/workflows/ci-and-release.yml` does all
 of this for every pull request that can change the image. It gives the packages
 the versions of the next release, builds the image with
-`release-test/build-image.sh`, starts it with an empty database, and requests
-every page (`release-test/scripts/check-image-pages.mjs`). It has no access to a
-credential and publishes nothing. `quality` requires it.
+`release-test/build-image.sh`, starts it with an empty database, checks that it
+contains every page in `app/`, and requests each of them
+(`release-test/scripts/check-image-pages.mjs`). It has no access to a credential
+and publishes nothing. `quality` requires it.
 
 ## Hotfix releases (when main is ahead)
 
