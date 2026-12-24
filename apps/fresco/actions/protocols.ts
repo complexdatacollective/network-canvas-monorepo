@@ -11,6 +11,7 @@ import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import { displayNameOf, groupByLineage } from '~/lib/protocol/lineage';
 import { lockLineages, lockProtocolHash } from '~/lib/protocol/lineageLock';
+import { parseProtocolInsert } from '~/lib/protocol/parseProtocolInsert';
 import { StoredManifestSchema } from '~/lib/protocol/storedManifest';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import {
@@ -216,13 +217,28 @@ export async function cleanupUploadedFiles(keys: string[]) {
   }
 }
 
+const refuse = (reason: string) => ({
+  error: createMessageError(messages.copyThereWasAnErrorAddingYourProtocol),
+  success: false,
+  errorDetails: new Error(reason),
+});
+
 export async function insertProtocol(input: ProtocolInsert) {
   const session = await requireApiAuth();
 
-  const { protocol, protocolName, newAssets, existingAssetIds, originalFile } =
-    input;
-
   try {
+    const insert = await parseProtocolInsert(input);
+    // The reason leaves out what is wrong, which could quote the protocol: the
+    // browser reports this error to analytics.
+    if (!insert) return refuse('The protocol or its resources are not valid');
+    const {
+      protocol,
+      protocolName,
+      newAssets,
+      existingAssetIds,
+      originalFile,
+    } = insert;
+
     // A schema 8 protocol is hashed as Fresco 4 hashed it, and stores no
     // languages or shared wording: the column defaults are what it reads as.
     const legacy = protocol.schemaVersion === LEGACY_SCHEMA_VERSION;
@@ -277,6 +293,14 @@ export async function insertProtocol(input: ProtocolInsert) {
         });
         if (existing) return 'exists';
 
+        // Locked, so that a deletion cannot remove one before it is connected.
+        const existingAssets = await tx.$queryRaw<{ assetId: string }[]>`
+          SELECT "assetId" FROM "Asset"
+          WHERE "assetId" = ANY(${existingAssetIds}::text[])
+          ORDER BY key
+          FOR KEY SHARE`;
+        if (existingAssets.length !== existingAssetIds.length) return 'missing';
+
         const claim = await claimUploads(tx, uploads);
         if (claim.status === 'expired') return 'expired';
 
@@ -296,15 +320,10 @@ export async function insertProtocol(input: ProtocolInsert) {
       };
     }
     if (outcome === 'expired') {
-      return {
-        error: createMessageError(
-          messages.copyThereWasAnErrorAddingYourProtocol,
-        ),
-        success: false,
-        errorDetails: new Error(
-          'An uploaded file was deleted before the protocol was stored',
-        ),
-      };
+      return refuse('An uploaded file is unknown, or was deleted');
+    }
+    if (outcome === 'missing') {
+      return refuse('A resource that was already stored no longer exists');
     }
 
     sweepAfterResponse();

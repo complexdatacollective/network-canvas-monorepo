@@ -1,3 +1,4 @@
+import { hashProtocol as hashLegacyProtocol } from 'fresco-schema-8/protocol-validation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
@@ -56,12 +57,25 @@ const protocol = CurrentProtocolSchema.parse(
   }),
 );
 
+const manifestEntry = (id: string, type: string, name: string) =>
+  type === 'apikey'
+    ? { id, type: 'apikey' as const, name, value: 'example' }
+    : { id, type: 'image' as const, name, source: name };
+
 const importWith = (
   originalKey: string,
   newAssets: Parameters<typeof insertProtocol>[0]['newAssets'] = [],
 ) =>
   insertProtocol({
-    protocol,
+    protocol: {
+      ...protocol,
+      assetManifest: Object.fromEntries(
+        newAssets.map(({ assetId, type, name }) => [
+          assetId,
+          manifestEntry(assetId, type, name),
+        ]),
+      ),
+    },
     protocolName: 'Fixture.netcanvas',
     newAssets,
     existingAssetIds: [],
@@ -149,6 +163,138 @@ describe('importing a protocol', () => {
   });
 });
 
+describe('what a browser sends to import a protocol', () => {
+  const input = {
+    protocol: {
+      ...protocol,
+      assetManifest: { image: manifestEntry('image', 'image', 'image.png') },
+    },
+    protocolName: 'Fixture.netcanvas',
+    newAssets: [image],
+    existingAssetIds: [],
+    originalFile: { key: 'a.netcanvas', url: '' },
+  };
+  const legacyProtocol = {
+    schemaVersion: 8 as const,
+    name: 'Older study',
+    codebook: { node: {}, edge: {}, ego: {} },
+    stages: [
+      {
+        id: 'welcome',
+        type: 'Information' as const,
+        label: 'Welcome',
+        title: 'Welcome',
+        items: [{ id: 'text', type: 'text' as const, content: 'Hello' }],
+      },
+    ],
+  };
+  // The declared type says nothing about what arrives.
+  const send = (sent: unknown): ReturnType<typeof insertProtocol> =>
+    Reflect.apply(insertProtocol, undefined, [sent]);
+  const expectNothingStored = async () => {
+    expect(await prisma.protocol.count()).toBe(0);
+    expect(await prisma.asset.count()).toBe(0);
+    expect(await prisma.unreferencedFile.count()).toBe(2);
+  };
+
+  beforeEach(() => recordUpload(['a.netcanvas', 'image.png']));
+
+  it('is stored when it is a schema 9 protocol', async () => {
+    expect(await send(input)).toEqual({ error: null, success: true });
+    expect(
+      await prisma.protocol.findFirstOrThrow({ include: { assets: true } }),
+    ).toMatchObject({
+      schemaVersion: 9,
+      hash: hashProtocol(input.protocol),
+      assets: [{ key: 'image.png' }],
+    });
+  });
+
+  it('is stored when it is a schema 8 protocol', async () => {
+    expect(
+      await send({ ...input, protocol: legacyProtocol, newAssets: [] }),
+    ).toEqual({ error: null, success: true });
+    expect(await prisma.protocol.findFirstOrThrow()).toMatchObject({
+      schemaVersion: 8,
+      hash: hashLegacyProtocol(legacyProtocol),
+      stages: legacyProtocol.stages,
+    });
+  });
+
+  it.each<[string, unknown]>([
+    ['nothing', undefined],
+    ['no protocol', { ...input, protocol: null }],
+    [
+      'a damaged schema 9 protocol',
+      { ...input, protocol: { ...input.protocol, stages: [{ type: 'No' }] } },
+    ],
+    [
+      'a damaged schema 8 protocol',
+      {
+        ...input,
+        newAssets: [],
+        protocol: { ...legacyProtocol, stages: [{ type: 'No' }] },
+      },
+    ],
+    [
+      'a protocol older than schema 8',
+      {
+        ...input,
+        newAssets: [],
+        protocol: { ...legacyProtocol, schemaVersion: 7 },
+      },
+    ],
+    [
+      'a key that is not a string',
+      { ...input, originalFile: { key: { not: 'x' }, url: '' } },
+    ],
+    [
+      'an empty key, which no upload has',
+      { ...input, originalFile: { key: '', url: '' } },
+    ],
+    [
+      'a resource that the protocol does not name',
+      { ...input, newAssets: [{ ...image, assetId: 'other' }] },
+    ],
+    [
+      'a file that is passed off as an API key',
+      { ...input, newAssets: [{ ...image, type: 'apikey' }] },
+    ],
+    ['a resource twice', { ...input, newAssets: [image, image] }],
+  ])('is refused when it is %s', async (_, sent) => {
+    expect(await send(sent)).toMatchObject({ success: false });
+    await expectNothingStored();
+  });
+
+  it.each([
+    ['original file', { originalFile: { key: 'not-issued', url: '' } }],
+    ['resource', { newAssets: [{ ...image, key: 'not-issued' }] }],
+  ])(
+    'is refused when this server did not issue the key of its %s',
+    async (_, change) => {
+      expect(await send({ ...input, ...change })).toMatchObject({
+        success: false,
+      });
+      await expectNothingStored();
+    },
+  );
+
+  it('is refused when a resource that should be stored already is not', async () => {
+    const sent = { ...input, newAssets: [], existingAssetIds: ['image'] };
+    expect(await send(sent)).toMatchObject({
+      success: false,
+      errorDetails: { message: expect.stringContaining('no longer exists') },
+    });
+    await expectNothingStored();
+
+    await prisma.asset.create({ data: { ...image, key: 'stored.png' } });
+    expect(await send(sent)).toEqual({ error: null, success: true });
+    expect(
+      await prisma.protocol.findFirstOrThrow({ include: { assets: true } }),
+    ).toMatchObject({ assets: [{ key: 'stored.png' }] });
+  });
+});
+
 describe('the names that an import stores', () => {
   const imageEntry = {
     id: 'image',
@@ -175,7 +321,18 @@ describe('the names that an import stores', () => {
           },
         },
         protocolName: 'renamed-file.netcanvas',
-        newAssets: [image],
+        newAssets: [
+          image,
+          {
+            key: 'token',
+            assetId: 'token',
+            name: 'Map key',
+            type: 'apikey',
+            url: '',
+            size: 0,
+            value: 'example-value',
+          },
+        ],
         existingAssetIds: [],
         originalFile: { key: 'a.netcanvas', url: '/api/assets/a.netcanvas' },
       }),
