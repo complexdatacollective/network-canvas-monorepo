@@ -6,6 +6,14 @@ export const getBadgeColorForActivityType = (type: string): BadgeColor => {
       return 'slate-blue';
     case 'Protocol Uninstalled':
       return 'neon-carrot';
+    case 'Protocol Created':
+      return 'sea-green';
+    case 'Protocol Published':
+      return 'slate-blue';
+    case 'Protocol Version Made Live':
+      return 'cerulean-blue';
+    case 'Protocol Draft Discarded':
+      return 'neon-carrot';
     case 'Participant(s) Added':
       return 'sea-green';
     case 'Participant(s) Removed':
