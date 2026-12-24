@@ -17,6 +17,7 @@ import type {
   nodeExportIDProperty,
   protocolName,
   protocolProperty,
+  protocolVersionProperty,
   sessionExportTimeProperty,
   sessionFinishTimeProperty,
   sessionProperty,
@@ -36,6 +37,7 @@ export type SessionVariables = {
   [sessionProperty]: string;
   [protocolProperty]: string;
   [protocolName]: string;
+  [protocolVersionProperty]?: number;
   [codebookHashProperty]: string;
   [finishOutcomeProperty]: FinishOutcome | null;
   [sessionExportTimeProperty]: string;
@@ -46,6 +48,7 @@ export type SessionVariables = {
 };
 
 export type FormattedSession = NcNetwork & {
+  protocolKey: string;
   sessionVariables: SessionVariables;
 };
 
@@ -127,7 +130,17 @@ export type InterviewExportInput = {
   startTime: Date;
   finishTime: Date | null;
   network: NcNetwork;
-  protocolHash: string;
+  /**
+   * What the host calls the interview's protocol: `ProtocolRepository` is asked
+   * for it, and returns the protocol under it. Two protocols can have the same
+   * hash, so a host that stores versions gives each version a key of its own.
+   */
+  protocolKey: string;
+  /**
+   * The number of the protocol's version. A host that has no versions leaves it
+   * out, and its files then do not mention one.
+   */
+  protocolVersion?: number;
   /**
    * How the interview ended: the outcome of the finish stage it ended at, or
    * `null` for an interview that is not finished, or was finished before

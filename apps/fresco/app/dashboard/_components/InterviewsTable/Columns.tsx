@@ -215,9 +215,9 @@ export const getInterviewColumns = (
         filterConfig: {
           type: 'faceted',
           options: () =>
-            filterOptions.protocolNames.map((name) => ({
-              value: name,
-              label: name.replace(/\.netcanvas$/, ''),
+            filterOptions.protocols.map(({ value, label }) => ({
+              value,
+              label: label.replace(/\.netcanvas$/, ''),
             })),
         },
       },

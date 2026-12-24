@@ -65,7 +65,7 @@ for (const entry of fs
     startTime: new Date(file.session.startTime),
     finishTime: finished ? new Date(finished) : null,
     network: repairEmptyObjects(file.session.network),
-    protocolHash: hash,
+    protocolKey: hash,
     finishOutcome: isFinishOutcome(outcome) ? outcome : null,
   });
 }

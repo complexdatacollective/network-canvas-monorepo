@@ -14,6 +14,7 @@ import { PrismaInterviewRepository } from '~/lib/export/InterviewRepository';
 import { PrismaProtocolRepository } from '~/lib/export/ProtocolRepository';
 import { encodeExportEvent } from '~/lib/export/streamProtocol';
 import { captureException, flushPostHog } from '~/lib/posthog-server';
+import { lineageIdOf, versionNumberOf } from '~/lib/protocol/lineage';
 import { LegacyPrismaInterviewRepository } from '~/lib/schema-8/export/InterviewRepository';
 import { LegacyPrismaProtocolRepository } from '~/lib/schema-8/export/ProtocolRepository';
 import { isLegacySchemaVersion } from '~/lib/schema-8/version';
@@ -56,7 +57,20 @@ export async function POST(request: Request) {
 
   const interviews = await prisma.interview.findMany({
     where: { id: { in: interviewIds } },
-    select: { id: true, protocol: { select: { schemaVersion: true } } },
+    select: {
+      id: true,
+      isSynthetic: true,
+      protocol: {
+        select: {
+          id: true,
+          lineageId: true,
+          versionNumber: true,
+          name: true,
+          schemaVersion: true,
+          hash: true,
+        },
+      },
+    },
   });
   if (interviews.length !== interviewIds.length) {
     return Response.json(
@@ -65,6 +79,12 @@ export async function POST(request: Request) {
     );
   }
 
+  const excludedInterviewIds = exportOptions.excludeTestInterviews
+    ? interviews.filter(({ isSynthetic }) => isSynthetic).map(({ id }) => id)
+    : [];
+  const excluded = new Set(excludedInterviewIds);
+  const included = interviews.filter(({ id }) => !excluded.has(id));
+
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();
 
@@ -72,11 +92,13 @@ export async function POST(request: Request) {
   // as Fresco 4 exported it, into the same stream. Its services share the
   // current exporter's keys, so each run is given its own layers.
   const legacyIds = new Set(
-    interviews
+    included
       .filter(({ protocol }) => isLegacySchemaVersion(protocol.schemaVersion))
       .map(({ id }) => id),
   );
-  const currentIds = interviewIds.filter((id) => !legacyIds.has(id));
+  const currentIds = interviewIds.filter(
+    (id) => !legacyIds.has(id) && !excluded.has(id),
+  );
 
   const exportLayer = Layer.mergeAll(
     PrismaInterviewRepository,
@@ -90,6 +112,23 @@ export async function POST(request: Request) {
   );
 
   const program = Effect.gen(function* () {
+    yield* Effect.promise(() =>
+      writer.write(
+        encodeExportEvent({
+          type: 'interview-protocols',
+          interviews: included.map(({ id, protocol }) => ({
+            interviewId: id,
+            versionId: protocol.id,
+            protocolId: lineageIdOf(protocol),
+            protocolVersion: versionNumberOf(protocol),
+            protocolName: protocol.name,
+            schemaVersion: protocol.schemaVersion,
+            protocolHash: protocol.hash,
+          })),
+        }),
+      ),
+    );
+
     const queue = yield* Queue.unbounded<ExportEvent, Cause.Done>();
 
     // Coalesce progress to one frame per integer percent (a large batch emits
@@ -164,6 +203,7 @@ export async function POST(request: Request) {
           encodeExportEvent({
             type: 'complete',
             failedSessionIds,
+            excludedInterviewIds,
             warnings: result.warnings,
           }),
         );

@@ -1,6 +1,5 @@
 'use server';
 
-import { Effect } from 'effect';
 import { hashProtocol as hashLegacyProtocol } from 'fresco-schema-8/protocol-validation';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
@@ -10,10 +9,19 @@ import { requireApiAuth } from '~/lib/auth/guards';
 import { safeUpdateTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
-import { selectUnreferencedKeys } from '~/lib/protocol/selectUnreferencedKeys';
+import { displayNameOf, groupByLineage } from '~/lib/protocol/lineage';
+import { lockLineages, lockProtocolHash } from '~/lib/protocol/lineageLock';
+import { parseProtocolInsert } from '~/lib/protocol/parseProtocolInsert';
+import { StoredManifestSchema } from '~/lib/protocol/storedManifest';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
-import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
+import { hasFile } from '~/lib/storage/storedFile';
+import {
+  claimUploads,
+  releaseFiles,
+  sweepAfterResponse,
+  sweepUnreferencedFiles,
+} from '~/lib/storage/unreferencedFiles';
 import { type ProtocolInsert } from '~/schemas/protocol';
 
 const messages = defineMessages({
@@ -80,84 +88,94 @@ export async function getNewAssetIds(assetIds: string[]) {
   );
 }
 
-// When deleting protocols we must first delete the assets associated with them
-// from the cloud storage.
-export async function deleteProtocols(hashes: string[]) {
+/**
+ * Deletes every version and the draft of the protocols, and the resources that
+ * no other version and no other draft uses. Their files are released in the same transaction
+ * and deleted by a sweep, so a file that storage cannot delete now is tried
+ * again later.
+ */
+export async function deleteProtocols(lineageIds: string[]) {
   const session = await requireApiAuth();
 
-  const protocolsToBeDeleted = await prisma.protocol.findMany({
-    where: { hash: { in: hashes } },
-    select: { id: true, name: true, originalFileKey: true },
-  });
+  try {
+    const { protocolsToBeDeleted, deletedProtocols } =
+      await prisma.$transaction(
+        async (tx) => {
+          await lockLineages(tx, lineageIds);
+          const selected = await tx.protocol.findMany({
+            // The id of a later version selects nothing: one version is never
+            // deleted without the others.
+            where: {
+              OR: [
+                { lineageId: { in: lineageIds } },
+                { lineageId: null, id: { in: lineageIds } },
+              ],
+            },
+            select: {
+              id: true,
+              lineageId: true,
+              versionNumber: true,
+              liveSince: true,
+              importedAt: true,
+              name: true,
+              ownName: true,
+              originalFileKey: true,
+            },
+          });
+          await tx.protocolDraft.deleteMany({
+            where: { lineageId: { in: lineageIds } },
+          });
+          const deleted = await tx.protocol.deleteMany({
+            where: { id: { in: selected.map(({ id }) => id) } },
+          });
 
-  // Select assets that are ONLY associated with the protocols to be deleted
-  const assetKeysToDelete = await prisma.asset.findMany({
-    where: {
-      protocols: {
-        every: {
-          id: {
-            in: protocolsToBeDeleted.map((p) => p.id),
-          },
+          const unused = { protocols: { none: {} }, drafts: { none: {} } };
+          const candidates = await tx.asset.findMany({
+            where: unused,
+            select: { key: true },
+          });
+          // Waits for an import that is taking one of them into use, which the
+          // second query then sees.
+          await tx.$queryRaw`
+            SELECT key FROM "Asset"
+            WHERE key = ANY(${candidates.map(({ key }) => key)}::text[])
+            ORDER BY key
+            FOR UPDATE`;
+          const assets = await tx.asset.findMany({
+            where: { ...unused, key: { in: candidates.map(({ key }) => key) } },
+            select: { key: true, type: true },
+          });
+          await tx.asset.deleteMany({
+            where: { key: { in: assets.map(({ key }) => key) } },
+          });
+
+          await releaseFiles(tx, [
+            ...assets.filter(hasFile).map(({ key }) => key),
+            ...selected.flatMap(({ originalFileKey }) => originalFileKey ?? []),
+          ]);
+          return { protocolsToBeDeleted: selected, deletedProtocols: deleted };
         },
-      },
-    },
-    select: { key: true },
-  });
+        { maxWait: 10_000, timeout: 20_000 },
+      );
 
-  const originalFileKeysToDelete = protocolsToBeDeleted
-    .map((p) => p.originalFileKey)
-    .filter((k): k is string => !!k);
-
-  // We put file deletion in a separate try/catch because if it fails, we still
-  // want to delete the protocol.
-  try {
-    // eslint-disable-next-line no-console
-    console.log('deleting protocol assets and original files...');
-
-    await deleteFilesFromStorage([
-      ...assetKeysToDelete.map((a) => a.key),
-      ...originalFileKeysToDelete,
-    ]);
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.log('Error deleting protocol assets!', error);
-  }
-
-  // Delete assets in assetKeysToDelete from the database
-
-  try {
-    // eslint-disable-next-line no-console
-    console.log('deleting assets from database...');
-    await prisma.asset.deleteMany({
-      where: {
-        key: {
-          in: assetKeysToDelete.map((a) => a.key),
-        },
-      },
-    });
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.log('Error deleting assets from database!', error);
-  }
-
-  try {
-    const deletedProtocols = await prisma.protocol.deleteMany({
-      where: { hash: { in: hashes } },
-    });
+    sweepAfterResponse();
 
     // One entry per protocol, matching how installation is recorded. This goes
     // through addEvents rather than writing the rows directly so the deletion
     // reaches analytics as well as the feed — an uninstalled protocol is what
     // invalidates any recruitment URL already given to participants.
     await addEvents(
-      protocolsToBeDeleted.map((p) => ({
-        type: 'Protocol Uninstalled',
-        message: `User ${session.user.username} uninstalled protocol "${p.name}"`,
-        localization: {
-          kind: 'protocolUninstalled',
-          values: { username: session.user.username, protocol: p.name },
-        },
-      })),
+      groupByLineage(protocolsToBeDeleted).map(({ live }) => {
+        const protocol = displayNameOf(live);
+        return {
+          type: 'Protocol Uninstalled',
+          message: `User ${session.user.username} uninstalled protocol "${protocol}"`,
+          localization: {
+            kind: 'protocolUninstalled',
+            values: { username: session.user.username, protocol },
+          },
+        };
+      }),
     );
 
     safeUpdateTag('summaryStatistics');
@@ -178,121 +196,158 @@ export async function deleteProtocols(hashes: string[]) {
 
 /**
  * Best-effort cleanup of storage blobs that were uploaded during a protocol
- * import that ultimately failed. Any key still referenced by a stored asset or
- * protocol original file is skipped, so blobs in use by other protocols are
- * never deleted. Never throws — cleanup failures must not mask the import error.
+ * import that ultimately failed. A blob that a stored protocol uses is left
+ * alone. Never throws: cleanup failures must not mask the import error, and the
+ * blobs that remain are deleted by a later sweep.
  */
 export async function cleanupUploadedFiles(keys: string[]) {
   await requireApiAuth();
 
-  const uploadedKeys = keys.filter((key) => key.length > 0);
-  if (uploadedKeys.length === 0) {
-    return { error: null, deletedCount: 0 };
-  }
-
   try {
-    const [referencedAssets, referencingProtocols] = await Promise.all([
-      prisma.asset.findMany({
-        where: { key: { in: uploadedKeys } },
-        select: { key: true },
-      }),
-      prisma.protocol.findMany({
-        where: { originalFileKey: { in: uploadedKeys } },
-        select: { originalFileKey: true },
-      }),
-    ]);
-
-    const referencedKeys = [
-      ...referencedAssets.map((asset) => asset.key),
-      ...referencingProtocols
-        .map((protocol) => protocol.originalFileKey)
-        .filter((key): key is string => key !== null),
-    ];
-
-    const keysToDelete = selectUnreferencedKeys(uploadedKeys, referencedKeys);
-
-    if (keysToDelete.length > 0) {
-      await deleteFilesFromStorage(keysToDelete);
-    }
-
-    return { error: null, deletedCount: keysToDelete.length };
+    await prisma.$transaction((tx) => releaseFiles(tx, keys));
+    await sweepUnreferencedFiles();
+    return { error: null };
   } catch (error) {
     // eslint-disable-next-line no-console
     console.log('Error cleaning up uploaded files after failed import:', error);
     return {
       error: createMessageError(messages.copyFailedToCleanUpUploadedFiles),
-      deletedCount: 0,
     };
   }
 }
 
-async function deleteFilesFromStorage(fileKey: string | string[]) {
-  await requireApiAuth();
-
-  const keys = Array.isArray(fileKey) ? fileKey : [fileKey];
-  if (keys.length === 0) {
-    // eslint-disable-next-line no-console
-    console.log('No assets to delete');
-    return;
-  }
-
-  const storageLayer = await getStorageLayer();
-
-  await Effect.gen(function* () {
-    const assetStorage = yield* AssetStorage;
-    yield* assetStorage.deleteAssets(keys);
-  }).pipe(Effect.provide(storageLayer), Effect.runPromise);
-}
+const refuse = (reason: string) => ({
+  error: createMessageError(messages.copyThereWasAnErrorAddingYourProtocol),
+  success: false,
+  errorDetails: new Error(reason),
+});
 
 export async function insertProtocol(input: ProtocolInsert) {
   const session = await requireApiAuth();
 
-  const { protocol, protocolName, newAssets, existingAssetIds, originalFile } =
-    input;
-
   try {
+    const insert = await parseProtocolInsert(input);
+    // The reason leaves out what is wrong, which could quote the protocol: the
+    // browser reports this error to analytics.
+    if (!insert) return refuse('The protocol or its resources are not valid');
+    const {
+      protocol,
+      protocolName,
+      newAssets,
+      existingAssetIds,
+      originalFile,
+    } = insert;
+
     // A schema 8 protocol is hashed as Fresco 4 hashed it, and stores no
     // languages or shared wording: the column defaults are what it reads as.
     const legacy = protocol.schemaVersion === LEGACY_SCHEMA_VERSION;
     const protocolHash = legacy
       ? hashLegacyProtocol(protocol)
       : hashProtocol(protocol);
+    const name = protocol.name ?? protocolName.replace(/\.netcanvas$/i, '');
 
-    await prisma.protocol.create({
-      data: {
-        hash: protocolHash,
-        lastModified: protocol.lastModified ?? new Date(),
-        name: protocolName,
-        schemaVersion: protocol.schemaVersion,
-        // protocol-validation v11.7 brands variable-reference fields
-        // (EntityAttributeReference); the brand is compile-time-only, so erase
-        // it at the Prisma JSON boundary.
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated stages are plain JSON; only the compile-time brand differs
-        stages: protocol.stages as Prisma.InputJsonValue,
-        codebook: protocol.codebook,
-        ...(legacy
-          ? {}
-          : {
-              localization: protocol.localization,
-              interfaceText: protocol.interfaceText ?? Prisma.JsonNull,
-            }),
-        description: protocol.description,
-        originalFileKey: originalFile.key,
-        originalFileUrl: originalFile.url,
-        assets: {
-          create: newAssets,
-          connect: existingAssetIds.map((assetId: string) => ({ assetId })),
-        },
-        experiments: protocol.experiments ?? Prisma.JsonNull,
+    const fileUrl = await createFileUrlBuilder();
+
+    const data: Prisma.ProtocolCreateInput = {
+      hash: protocolHash,
+      lastModified: protocol.lastModified ?? new Date(),
+      name,
+      ownName: name,
+      assetManifest: StoredManifestSchema.parse(protocol.assetManifest ?? {}),
+      schemaVersion: protocol.schemaVersion,
+      // protocol-validation v11.7 brands variable-reference fields
+      // (EntityAttributeReference); the brand is compile-time-only, so erase
+      // it at the Prisma JSON boundary.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated stages are plain JSON; only the compile-time brand differs
+      stages: protocol.stages as Prisma.InputJsonValue,
+      codebook: protocol.codebook,
+      ...(legacy
+        ? {}
+        : {
+            localization: protocol.localization,
+            interfaceText: protocol.interfaceText ?? Prisma.JsonNull,
+          }),
+      description: protocol.description,
+      originalFileKey: originalFile.key,
+      originalFileUrl: fileUrl(originalFile.key),
+      assets: {
+        create: newAssets.map((asset) => ({
+          ...asset,
+          url: hasFile(asset) ? fileUrl(asset.key) : '',
+        })),
+        connect: existingAssetIds.map((assetId: string) => ({ assetId })),
       },
-    });
+      experiments: protocol.experiments ?? Prisma.JsonNull,
+    };
+
+    const uploads = [
+      originalFile.key,
+      ...newAssets.filter(hasFile).map(({ key }) => key),
+    ];
+
+    const outcome = await prisma.$transaction(
+      async (tx) => {
+        await lockProtocolHash(tx, protocolHash);
+        const existing = await tx.protocol.findFirst({
+          where: { hash: protocolHash },
+          select: { id: true },
+        });
+        if (existing) return 'exists';
+
+        // Locked, so that a deletion cannot remove one before it is connected.
+        const existingAssets = await tx.$queryRaw<
+          { assetId: string; type: string }[]
+        >`
+          SELECT "assetId", type FROM "Asset"
+          WHERE "assetId" = ANY(${existingAssetIds}::text[])
+          ORDER BY key
+          FOR KEY SHARE`;
+        const stored = new Map(
+          existingAssets.map(({ assetId, type }) => [assetId, type]),
+        );
+        if (
+          existingAssetIds.some(
+            (id) => stored.get(id) !== protocol.assetManifest?.[id]?.type,
+          )
+        ) {
+          return 'missing';
+        }
+
+        const claim = await claimUploads(tx, uploads);
+        if (claim.status === 'expired') return 'expired';
+
+        await tx.protocol.create({ data });
+        return 'stored';
+      },
+      { maxWait: 10_000, timeout: 20_000 },
+    );
+
+    if (outcome === 'exists') {
+      return {
+        error: createMessageError(
+          messages.copyTheProtocolYouAttemptedToAddAlready,
+        ),
+        success: false,
+        errorDetails: new Error('A stored protocol has the same hash'),
+      };
+    }
+    if (outcome === 'expired') {
+      return refuse('An uploaded file is unknown, or was deleted');
+    }
+    if (outcome === 'missing') {
+      return refuse(
+        'A resource that was already stored no longer exists, or has another type',
+      );
+    }
+
+    sweepAfterResponse();
 
     void addEvent(
       'Protocol Installed',
-      `User ${session.user.username} installed protocol "${protocolName}"`,
+      `User ${session.user.username} installed protocol "${name}"`,
       {
         kind: 'protocolInstalled',
-        values: { username: session.user.username, protocol: protocolName },
+        values: { username: session.user.username, protocol: name },
       },
       // The analytics copy carries the schema version only. The protocol's
       // name is the researcher's own, so it stays in the feed.
@@ -307,7 +362,7 @@ export async function insertProtocol(input: ProtocolInsert) {
   } catch (e) {
     // Storage cleanup of any uploaded blobs is handled by the import caller
     // (processJob) via cleanupUploadedFiles, which runs for every failure path
-    // and skips keys still referenced by other protocols.
+    // and leaves the files that a stored protocol uses.
 
     // Check for protocol already existing
     if (e instanceof Prisma.PrismaClientKnownRequestError) {

@@ -110,7 +110,7 @@ export const ActionsDropdown = ({
     }
     const blob = await response.blob();
     const blobUrl = URL.createObjectURL(blob);
-    download(blobUrl, name);
+    download(blobUrl, name.endsWith('.netcanvas') ? name : `${name}.netcanvas`);
     URL.revokeObjectURL(blobUrl);
   };
 

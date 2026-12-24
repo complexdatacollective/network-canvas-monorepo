@@ -95,6 +95,14 @@ pnpm --filter fresco typecheck
 pnpm --filter fresco build
 ```
 
+The tests of the database need a PostgreSQL server on which they can create and
+delete databases of their own. Give its address in `TEST_DATABASE_URL`:
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres@localhost:5432/postgres \
+  pnpm --filter fresco test:database
+```
+
 Before contributing, read the project-wide
 [contribution guidance](https://github.com/complexdatacollective/network-canvas-monorepo#contributing).
 Bug reports and feature requests belong in the monorepo's

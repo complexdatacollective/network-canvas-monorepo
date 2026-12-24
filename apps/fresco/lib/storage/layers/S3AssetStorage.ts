@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 
-import { DeleteObjectsCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Effect, Layer } from 'effect';
 
@@ -11,6 +11,7 @@ import {
   getS3PublicClient,
   getS3ServerClient,
 } from '~/lib/storage/layers/S3Client';
+import { deleteFromS3 } from '~/lib/storage/s3';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
 function generateS3Key(fileName: string): string {
@@ -56,12 +57,32 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
           return {
             uploadUrl,
             fileKey,
-            publicUrl: `/api/assets/${fileKey}`,
           };
         }),
       );
 
       return results;
+    }),
+
+  readAsset: (key) =>
+    Effect.tryPromise({
+      try: async (abortSignal) => {
+        const [client, bucket] = await Promise.all([
+          getS3ServerClient(),
+          getS3Bucket(),
+        ]);
+        const { Body } = await client.send(
+          new GetObjectCommand({ Bucket: bucket, Key: key }),
+          { abortSignal },
+        );
+        if (!Body) throw new Error('The answer from storage has no content');
+        return Body.transformToByteArray();
+      },
+      catch: (error) =>
+        new AssetStorageError({
+          cause: error,
+          userMessage: 'Failed to read a file from storage.',
+        }),
     }),
 
   deleteAssets: (keys) =>
@@ -78,15 +99,7 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
       });
 
       yield* Effect.tryPromise({
-        try: () =>
-          client.send(
-            new DeleteObjectsCommand({
-              Bucket: bucket,
-              Delete: {
-                Objects: keys.map((key) => ({ Key: key })),
-              },
-            }),
-          ),
+        try: () => deleteFromS3(client, bucket, keys),
         catch: (error) =>
           new AssetStorageError({
             cause: error,

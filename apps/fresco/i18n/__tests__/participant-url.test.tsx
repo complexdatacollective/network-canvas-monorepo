@@ -11,20 +11,16 @@ import { frescoCatalogSource } from '~/src/locales/catalogs';
 
 const protocol: ProtocolWithInterviews = {
   id: 'protocol-1',
-  hash: 'hash-1',
   name: 'Research protocol',
+  liveVersionId: 'protocol-1',
+  versionNumber: 1,
   schemaVersion: 9,
   description: null,
   importedAt: new Date('2026-09-05T00:00:00Z'),
   lastModified: new Date('2026-09-05T00:00:00Z'),
-  stages: [],
-  codebook: {},
-  localization: { defaultLocale: 'en', locales: ['en'] },
-  interfaceText: null,
-  experiments: null,
-  originalFileKey: null,
   originalFileUrl: null,
   interviews: [],
+  versions: [],
 };
 
 // Loaded up front, so every render and formatter below has Spanish

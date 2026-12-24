@@ -13,7 +13,6 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import { formatExportWarnings } from '@codaco/network-exporters/messages';
-import type { ExportOptions } from '@codaco/network-exporters/options';
 import { ensureError } from '@codaco/shared-consts';
 import { commitInterviewExport } from '~/actions/interviews';
 import ExportToastContent from '~/components/ExportProgress/ExportToastContent';
@@ -21,6 +20,7 @@ import ExportWarningToastContent from '~/components/ExportProgress/ExportWarning
 import { useDownload } from '~/hooks/useDownload';
 import { runBatchedExport } from '~/lib/export/runBatchedExport';
 import { captureClientException } from '~/lib/posthog-client';
+import type { FrescoExportOptions } from '~/schemas/export';
 
 const messages = defineMessages({
   exportError: {
@@ -89,7 +89,10 @@ const messages = defineMessages({
 });
 
 type ExportContextValue = {
-  startExport: (interviewIds: string[], exportOptions: ExportOptions) => void;
+  startExport: (
+    interviewIds: string[],
+    exportOptions: FrescoExportOptions,
+  ) => void;
 };
 
 const ExportContext = createContext<ExportContextValue | null>(null);
@@ -128,7 +131,7 @@ export function ExportProgressProvider({
   }, []);
 
   const startExport = useCallback(
-    (interviewIds: string[], exportOptions: ExportOptions) => {
+    (interviewIds: string[], exportOptions: FrescoExportOptions) => {
       const controller = new AbortController();
       exportingRef.current = true;
 

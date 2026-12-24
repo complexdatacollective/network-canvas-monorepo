@@ -97,7 +97,6 @@ describe('partitionProtocolAssets', () => {
         key: 'token',
         name: 'Map token',
         type: 'apikey',
-        url: '',
         size: 0,
         value: 'pk.secret',
       },

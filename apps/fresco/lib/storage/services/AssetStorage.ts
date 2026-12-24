@@ -5,7 +5,6 @@ import type { AssetStorageError } from '~/lib/storage/errors';
 export type PresignedUploadUrl = {
   uploadUrl: string;
   fileKey: string;
-  publicUrl: string;
 };
 
 export class AssetStorage extends Context.Service<
@@ -14,6 +13,9 @@ export class AssetStorage extends Context.Service<
     readonly generatePresignedUploadUrls: (
       files: { name: string; size: number }[],
     ) => Effect.Effect<PresignedUploadUrl[], AssetStorageError>;
+    readonly readAsset: (
+      key: string,
+    ) => Effect.Effect<Uint8Array, AssetStorageError>;
     readonly deleteAssets: (
       keys: string[],
     ) => Effect.Effect<void, AssetStorageError>;

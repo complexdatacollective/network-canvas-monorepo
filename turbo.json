@@ -981,6 +981,34 @@
       ],
       "outputs": []
     },
+    "fresco#test:database": {
+      "dependsOn": ["^topo", "fresco#codegen"],
+      "inputs": [
+        "i18n/**",
+        "src/**",
+        "app/**",
+        "actions/**",
+        "components/**",
+        "hooks/**",
+        "lib/**",
+        "queries/**",
+        "schemas/**",
+        "scripts/**",
+        "types/**",
+        "utils/**",
+        "Dockerfile",
+        "env.js",
+        "fresco.config.ts",
+        "*.config.ts",
+        "tsconfig*.json",
+        "package.json",
+        "vitest.setup.*"
+      ],
+      // The address of a server says nothing about the result.
+      "passThroughEnv": ["TEST_DATABASE_URL"],
+      "env": ["NODE_ENV", "SKIP_ENV_VALIDATION"],
+      "outputs": []
+    },
     "fresco#test:storybook": {
       "dependsOn": ["^topo", "fresco#codegen"],
       "inputs": [

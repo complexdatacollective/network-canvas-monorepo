@@ -273,9 +273,34 @@ The CSV cell is empty, and the GraphML attribute is left out, when no outcome wa
 
 Because the export writes this column itself, Architect won't let an ego variable be named `networkCanvasFinishOutcome`. If an older protocol already has one, the export writes that variable as `networkCanvasFinishOutcome_2` and shows the "Some columns were given new names" warning. A variable named `finishOutcome` is exported unchanged.
 
+### Which version of a protocol was used
+
+When you change a protocol in Fresco and publish it, Fresco keeps each published version, and every interview keeps the version with which it was started. Each export from Fresco records that version:
+
+- **CSV:** the ego file has a `networkCanvasProtocolVersion` column. It is the last column, after your ego variables.
+- **GraphML:** the `<graph>` element has an `nc:protocolVersion` attribute. It is only written for interviews that use a schema 9 protocol.
+- **`protocols.csv`:** the `.zip` archive contains one file with this name, which has one row for each exported interview.
+
+The columns of `protocols.csv` are:
+
+| Column                         | Meaning                                                                                                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `networkCanvasSessionID`       | The interview's session ID, as in the ego file.                                                                                                                                            |
+| `protocolId`                   | The identifier of the protocol. It is the same for every version of the protocol.                                                                                                          |
+| `networkCanvasProtocolVersion` | The number of the version, starting at 1.                                                                                                                                                  |
+| `networkCanvasProtocolName`    | The name of the protocol, as in the ego file. It can be different in different versions.                                                                                                   |
+| `schemaVersion`                | The schema version of the protocol.                                                                                                                                                        |
+| `protocolUID`                  | A code made from the content of the protocol. Two versions have the same code when they differ only in details such as the name or the description, so use the version to tell them apart. |
+
+The files of an interview that uses a schema 8 protocol have no version column or attribute. Its version is only in `protocols.csv`.
+
+Exports from Interviewer do not contain versions or a `protocols.csv` file.
+
+Because the export writes the `networkCanvasProtocolVersion` column itself, Architect won't let an ego variable have that name.
+
 ### How export files are named
 
-Every file name starts with the interview's case ID and session ID. CSV file names also say what the file contains:
+Every file name except `protocols.csv` starts with the interview's case ID and session ID. CSV file names also say what the file contains:
 
 | File                                      | Name                                            |
 | ----------------------------------------- | ----------------------------------------------- |
@@ -407,6 +432,7 @@ These identifiers allow you to:
 - `sessionExported` - Export timestamp
 - `networkCanvasProtocolName` - Protocol used
 - `networkCanvasFinishOutcome` - How the interview ended (see [How the interview ended](#how-the-interview-ended))
+- `networkCanvasProtocolVersion` - Version of the protocol, in exports from Fresco (see [Which version of a protocol was used](#which-version-of-a-protocol-was-used))
 
 ## Data structure details
 

@@ -15,20 +15,16 @@ vi.mock('@codaco/fresco-ui/Toast', () => ({
 
 const protocol: ProtocolWithInterviews = {
   id: 'protocol-1',
-  hash: 'hash',
+  liveVersionId: 'protocol-1',
+  versionNumber: 1,
   name: 'My Protocol.netcanvas',
   schemaVersion: 9,
   description: null,
   importedAt: new Date(0),
   lastModified: new Date(0),
-  stages: [],
-  codebook: {},
-  localization: { defaultLocale: 'en', locales: ['en'] },
-  interfaceText: null,
-  experiments: null,
-  originalFileKey: null,
   originalFileUrl: null,
   interviews: [],
+  versions: [],
 };
 
 it('stops a spreadsheet from running an identifier as a formula', async () => {

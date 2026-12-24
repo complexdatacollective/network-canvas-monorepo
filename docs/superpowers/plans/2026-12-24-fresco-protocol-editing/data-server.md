@@ -449,7 +449,7 @@ Each task ends with its own tests. Database tests need a real Postgres, because 
 
 ### Task 3. Storage reads and files without references
 
-- Change `lib/storage/services/AssetStorage.ts` and both layers: `readAsset(file: { key: string; url: string }): Effect<Uint8Array, AssetStorageError>` (S3 `GetObjectCommand`; UploadThing a signed URL).
+- Change `lib/storage/services/AssetStorage.ts` and both layers: `readAsset(key: string): Effect<Uint8Array, AssetStorageError>` (S3 `GetObjectCommand`; UploadThing a signed URL).
 - Create `lib/storage/unreferencedFiles.ts`: `recordUpload(keys: string[]): Promise<void>`, `claimUploads(tx, keys): Promise<{ status: 'ok' } | { status: 'expired'; keys: string[] }>`, `releaseFiles(tx, keys): Promise<void>`, `sweepUnreferencedFiles(): Promise<number>`.
 - Change `app/api/storage/presign/route.ts` and `onUploadComplete` in `app/api/uploadthing/core.ts` to record uploads. `app/api/assets/[key]/route.ts` also serves a recorded upload to a signed-in user.
 - `cleanupUploadedFiles` becomes `releaseFiles` plus the sweep; delete `selectUnreferencedKeys.ts`.
@@ -510,6 +510,8 @@ Each task ends with its own tests. Database tests need a real Postgres, because 
 - Tests: four at once give one row; same hash with another description is `resembles`; an invalid document sent directly to the action is refused; an asset id with other contents gets a new id and the references follow.
 
 ### Task 10. Deletion and reset
+
+Done with tasks 1 to 3: `deleteProtocols` takes lineage ids, locks the lineages and deletes their drafts; the collection of files; the changes to `resetDatabase.ts` and `reset.ts`; the lineage ids in `DeleteProtocolsDialog.tsx`. Left for this task: `getDeletionSummary`, and `expected` with its `changed` result. Both must be finished before task 8 can be used from a screen.
 
 - `actions/protocols.ts`: `getDeletionSummary(lineageIds)` (per version: interviews, not exported, in progress; editor; unpublished changes) and `deleteProtocols({ lineageIds, expected })`, where `expected` contains the interview counts and draft sequences that the dialog showed; a difference returns `changed`.
 - Collect the files in the transaction: assets with no version and no draft left, plus original files. Delete rows, then `releaseFiles`, then sweep after the commit.

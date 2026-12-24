@@ -8,12 +8,12 @@ import { prisma } from '~/lib/db';
 import { parseStoredProtocol } from '~/lib/db/storedProtocol';
 
 export const PrismaProtocolRepository = Layer.succeed(ProtocolRepository, {
-  getProtocols: (hashes) =>
+  getProtocols: (versionIds) =>
     Effect.gen(function* () {
       const rows = yield* Effect.tryPromise({
         try: () =>
           prisma.protocol.findMany({
-            where: { hash: { in: [...hashes] } },
+            where: { id: { in: [...versionIds] } },
           }),
         catch: (error) => new DatabaseError({ cause: error }),
       });
@@ -40,7 +40,7 @@ export const PrismaProtocolRepository = Layer.succeed(ProtocolRepository, {
         }
 
         const { codebook, localization } = stored.data;
-        result[row.hash] = {
+        result[row.id] = {
           hash: row.hash,
           name: row.name,
           codebook,

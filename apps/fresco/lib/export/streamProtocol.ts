@@ -4,14 +4,31 @@ import { type ExportEvent } from '@codaco/network-exporters/events';
 import type { ExportWarning } from '@codaco/network-exporters/output';
 import { normalizeForComparison } from '@codaco/shared-consts';
 
+const interviewProtocolSchema = z.object({
+  interviewId: z.string(),
+  /** The row of the version, which is not the id that researchers see. */
+  versionId: z.string(),
+  protocolId: z.string(),
+  protocolVersion: z.number(),
+  protocolName: z.string(),
+  schemaVersion: z.number(),
+  protocolHash: z.string(),
+});
+
+/** The version of a protocol that an exported interview used. */
+export type InterviewProtocol = z.infer<typeof interviewProtocolSchema>;
+
 export type ExportStreamEvent =
   | ExportEvent
+  | { type: 'interview-protocols'; interviews: InterviewProtocol[] }
   | { type: 'file-open'; name: string }
   | { type: 'file-chunk'; b64: string }
   | { type: 'file-close' }
   | {
       type: 'complete';
       failedSessionIds?: string[];
+      /** Test interviews that the export was asked to leave out. */
+      excludedInterviewIds?: string[];
       warnings?: ExportWarning[];
     }
   | { type: 'error'; message: string };
@@ -28,12 +45,17 @@ const exportStreamEventSchema = z.discriminatedUnion('type', [
     current: z.number(),
     total: z.number(),
   }),
+  z.object({
+    type: z.literal('interview-protocols'),
+    interviews: z.array(interviewProtocolSchema),
+  }),
   z.object({ type: z.literal('file-open'), name: z.string() }),
   z.object({ type: z.literal('file-chunk'), b64: z.string() }),
   z.object({ type: z.literal('file-close') }),
   z.object({
     type: z.literal('complete'),
     failedSessionIds: z.optional(z.array(z.string())),
+    excludedInterviewIds: z.optional(z.array(z.string())),
     warnings: z.optional(
       z.array(
         z.discriminatedUnion('kind', [
@@ -132,6 +154,14 @@ function concatChunks(
   return out;
 }
 
+export type ExportBatch = {
+  files: Map<string, Uint8Array<ArrayBuffer>>;
+  interviewProtocols: InterviewProtocol[];
+  failedSessionIds: string[];
+  excludedInterviewIds: string[];
+  warnings: ExportWarning[];
+};
+
 /**
  * Reads one export batch's SSE stream: forwards progress, reassembles file
  * entries (file-open → file-chunk* → file-close), and requires the server's
@@ -142,18 +172,16 @@ function concatChunks(
 export async function consumeBatchStream(
   body: ReadableStream<Uint8Array>,
   onProgress: (event: ExportProgressEvent) => void,
-): Promise<{
-  files: Map<string, Uint8Array<ArrayBuffer>>;
-  failedSessionIds: string[];
-  warnings: ExportWarning[];
-}> {
+): Promise<ExportBatch> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
   let buffer = '';
   let streamError: string | null = null;
   let completed = false;
+  let interviewProtocols: InterviewProtocol[] = [];
   let failedSessionIds: string[] = [];
+  let excludedInterviewIds: string[] = [];
   let warnings: ExportWarning[] = [];
   const claimedNames = new Set<string>();
   let openName: string | null = null;
@@ -170,6 +198,9 @@ export async function consumeBatchStream(
         case 'stage':
         case 'progress':
           onProgress(event);
+          break;
+        case 'interview-protocols':
+          interviewProtocols = event.interviews;
           break;
         case 'file-open': {
           if (openName !== null) {
@@ -206,6 +237,7 @@ export async function consumeBatchStream(
         case 'complete':
           completed = true;
           failedSessionIds = event.failedSessionIds ?? [];
+          excludedInterviewIds = event.excludedInterviewIds ?? [];
           warnings = event.warnings ?? [];
           break;
       }
@@ -219,5 +251,11 @@ export async function consumeBatchStream(
   if (openName !== null) {
     throw new Error('The export stream ended with an unfinished file.');
   }
-  return { files, failedSessionIds, warnings };
+  return {
+    files,
+    interviewProtocols,
+    failedSessionIds,
+    excludedInterviewIds,
+    warnings,
+  };
 }

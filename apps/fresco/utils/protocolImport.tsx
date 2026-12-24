@@ -11,10 +11,9 @@ import {
 } from '@codaco/protocol-validation';
 import { type AssetInsertType } from '~/schemas/protocol';
 
-type FetchedFileAsset = Omit<
-  AssetInsertType,
-  'value' | 'key' | 'size' | 'url'
-> & { file: File };
+type FetchedFileAsset = Omit<AssetInsertType, 'value' | 'key' | 'size'> & {
+  file: File;
+};
 
 type ProtocolAssetsResult = {
   fileAssets: FetchedFileAsset[];
@@ -67,7 +66,6 @@ export const partitionProtocolAssets = (
       key: assetId,
       name: entry.name,
       type: entry.type,
-      url: '',
       size: 0,
       value: entry.value,
     });

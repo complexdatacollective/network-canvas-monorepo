@@ -138,7 +138,7 @@ try {
       while (Date.now() < deadline && !id) {
         await page.waitForTimeout(2000);
         id = psql(
-          `select id from "Protocol" where name = 'fresco-release-test.netcanvas' order by "importedAt" desc limit 1;`,
+          `select id from "Protocol" where name in ('fresco-release-test', 'fresco-release-test.netcanvas') order by "importedAt" desc limit 1;`,
         );
       }
       result.protocolId = id;

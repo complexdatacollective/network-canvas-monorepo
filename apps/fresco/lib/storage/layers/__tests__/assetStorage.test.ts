@@ -1,0 +1,119 @@
+import {
+  DeleteObjectsCommand,
+  type DeleteObjectsCommandOutput,
+  GetObjectCommand,
+} from '@aws-sdk/client-s3';
+import { Effect, type Layer } from 'effect';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { S3AssetStorage } from '~/lib/storage/layers/S3AssetStorage';
+import { UploadThingAssetStorage } from '~/lib/storage/layers/UploadThingAssetStorage';
+import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+
+const { send, generateSignedURL } = vi.hoisted(() => ({
+  send: vi.fn(),
+  generateSignedURL: vi.fn(),
+}));
+
+vi.mock('~/lib/storage/layers/S3Client', () => ({
+  getS3ServerClient: () => Promise.resolve({ send }),
+  getS3PublicClient: vi.fn(),
+  getS3Bucket: () => Promise.resolve('assets'),
+}));
+vi.mock('~/lib/uploadthing/server-helpers', () => ({
+  getUTApi: () => Promise.resolve({ generateSignedURL }),
+}));
+
+const bytes = new Uint8Array([1, 2, 3]);
+
+const read = (layer: Layer.Layer<AssetStorage>) =>
+  Effect.gen(function* () {
+    return yield* (yield* AssetStorage).readAsset('a.png');
+  }).pipe(Effect.provide(layer), Effect.runPromise);
+
+const remove = (keys: string[]) =>
+  Effect.gen(function* () {
+    yield* (yield* AssetStorage).deleteAssets(keys);
+  }).pipe(Effect.provide(S3AssetStorage), Effect.runPromise);
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('reading a file from S3', () => {
+  it('gives its bytes', async () => {
+    send.mockResolvedValue({
+      Body: { transformToByteArray: () => Promise.resolve(bytes) },
+    });
+
+    expect(await read(S3AssetStorage)).toEqual(bytes);
+    const command: unknown = send.mock.calls[0]?.[0];
+    expect(command).toBeInstanceOf(GetObjectCommand);
+    expect(command).toHaveProperty('input', { Bucket: 'assets', Key: 'a.png' });
+  });
+
+  it('fails when the file is missing or empty of content', async () => {
+    send.mockRejectedValueOnce(new Error('NoSuchKey'));
+    await expect(read(S3AssetStorage)).rejects.toMatchObject({
+      _tag: 'AssetStorageError',
+    });
+    send.mockResolvedValueOnce({});
+    await expect(read(S3AssetStorage)).rejects.toMatchObject({
+      _tag: 'AssetStorageError',
+    });
+  });
+});
+
+describe('reading a file from UploadThing', () => {
+  it('gives the bytes behind a signed URL', async () => {
+    generateSignedURL.mockResolvedValue({ ufsUrl: 'https://signed.test/a' });
+    const fetchFile = vi.fn().mockResolvedValue(new Response(bytes));
+    vi.stubGlobal('fetch', fetchFile);
+
+    expect(await read(UploadThingAssetStorage)).toEqual(bytes);
+    expect(generateSignedURL).toHaveBeenCalledWith('a.png');
+    expect(fetchFile.mock.calls[0]?.[0]).toBe('https://signed.test/a');
+  });
+
+  it('fails when the answer is an error, whose body is not the file', async () => {
+    generateSignedURL.mockResolvedValue({ ufsUrl: 'https://signed.test/a' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('no', { status: 404 })),
+    );
+    await expect(read(UploadThingAssetStorage)).rejects.toMatchObject({
+      _tag: 'AssetStorageError',
+    });
+  });
+});
+
+describe('deleting files from S3', () => {
+  const answer = (Errors?: DeleteObjectsCommandOutput['Errors']) => ({
+    Errors,
+  });
+
+  it('sends at most 1000 keys in each request', async () => {
+    send.mockResolvedValue(answer());
+    await remove(Array.from({ length: 1001 }, (_, index) => `${index}`));
+
+    const sizes = send.mock.calls.map(([command]) =>
+      command instanceof DeleteObjectsCommand
+        ? command.input.Delete?.Objects?.length
+        : undefined,
+    );
+    expect(sizes).toEqual([1000, 1]);
+  });
+
+  it('fails when S3 could not delete one of them', async () => {
+    send.mockResolvedValue(answer([{ Key: 'b', Code: 'AccessDenied' }]));
+    await expect(remove(['a', 'b'])).rejects.toMatchObject({
+      _tag: 'AssetStorageError',
+    });
+  });
+
+  it('succeeds when a file was never uploaded', async () => {
+    send.mockResolvedValue(answer([{ Key: 'b', Code: 'NoSuchKey' }]));
+    await expect(remove(['a', 'b'])).resolves.toBeUndefined();
+  });
+});

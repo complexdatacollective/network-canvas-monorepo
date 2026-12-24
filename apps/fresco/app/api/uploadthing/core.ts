@@ -1,6 +1,7 @@
 import { createUploadthing } from 'uploadthing/next';
 
 import { getAdmittedSession } from '~/lib/auth/guards';
+import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
 const f = createUploadthing();
 
@@ -24,7 +25,7 @@ export const ourFileRouter = {
       }
       return {};
     })
-    .onUploadComplete(() => undefined),
+    .onUploadComplete(({ file }) => recordUpload([file.key])),
 };
 
 export type OurFileRouter = typeof ourFileRouter;

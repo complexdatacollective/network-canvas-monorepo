@@ -1,0 +1,118 @@
+import { Effect } from 'effect';
+import { after } from 'next/server';
+
+import { prisma, type TransactionClient } from '~/lib/db';
+import { Prisma } from '~/lib/db/generated/client';
+import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
+import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { isStorageShared } from '~/lib/storage/sharedStorage';
+import { isFileInUse } from '~/lib/storage/storedFile';
+import { DATABASE_NOW, sweepFiles } from '~/lib/storage/sweepFiles';
+
+/**
+ * An `UnreferencedFile` row is a file in storage that no asset and no protocol
+ * uses: an upload that is not used yet, or a file whose protocol was deleted.
+ *
+ * A sweep marks a row (`claimedAt`) before it deletes the file. Whoever wants
+ * to use the file deletes the row, which is possible only while it has no mark.
+ * One of the two therefore always sees the other.
+ */
+
+const uniqueKeys = (keys: string[]) => [
+  ...new Set(keys.filter((key) => key.length > 0)),
+];
+
+/** Records uploads that must be used within 24 hours, or are deleted. */
+export async function recordUpload(keys: string[]): Promise<void> {
+  await prisma.$executeRaw`
+    INSERT INTO "UnreferencedFile" (key, "deleteAfter")
+    SELECT key, ${DATABASE_NOW} + interval '24 hours'
+    FROM unnest(${uniqueKeys(keys)}::text[]) AS key
+    ON CONFLICT (key) DO NOTHING`;
+}
+
+/**
+ * Takes uploads into use. Call it in the transaction that stores what refers to
+ * them. When any of them has been deleted, or is about to be, it claims none.
+ */
+export async function claimUploads(
+  tx: TransactionClient,
+  keys: string[],
+): Promise<{ status: 'ok' } | { status: 'expired'; keys: string[] }> {
+  const wanted = uniqueKeys(keys);
+  if (wanted.length === 0) return { status: 'ok' };
+
+  const available = await tx.$queryRaw<{ key: string }[]>`
+    SELECT key FROM "UnreferencedFile"
+    WHERE key = ANY(${wanted}::text[]) AND "claimedAt" IS NULL
+    ORDER BY key
+    FOR UPDATE`;
+  const found = new Set(available.map(({ key }) => key));
+  const expired = wanted.filter((key) => !found.has(key));
+  if (expired.length > 0) return { status: 'expired', keys: expired };
+
+  await tx.unreferencedFile.deleteMany({ where: { key: { in: wanted } } });
+  return { status: 'ok' };
+}
+
+/**
+ * Lets the next sweep delete these files. A file that an asset or a protocol
+ * still uses is left alone, so call it after deleting the rows that used it.
+ */
+export async function releaseFiles(
+  tx: TransactionClient,
+  keys: string[],
+): Promise<void> {
+  await tx.$executeRaw`
+    INSERT INTO "UnreferencedFile" (key, "deleteAfter")
+    SELECT released.key, ${DATABASE_NOW}
+    FROM unnest(${uniqueKeys(keys)}::text[]) AS released(key)
+    WHERE NOT ${isFileInUse(Prisma.sql`released.key`)}
+    ORDER BY released.key
+    ON CONFLICT (key) DO UPDATE SET "deleteAfter" = EXCLUDED."deleteAfter"`;
+}
+
+async function deleteFromCurrentStorage(keys: string[]) {
+  const storageLayer = await getStorageLayer();
+  await Effect.gen(function* () {
+    const assetStorage = yield* AssetStorage;
+    yield* assetStorage.deleteAssets(keys);
+  }).pipe(Effect.provide(storageLayer), Effect.runPromise);
+}
+
+/** `sweepFiles`, with the storage that Fresco is set up to use. */
+export function sweepUnreferencedFiles(): Promise<number> {
+  return sweepFiles(prisma, deleteFromCurrentStorage);
+}
+
+/**
+ * Deletes every file that nothing uses, including the uploads that still have
+ * time left. Call it before Fresco is set up to use another storage, where a
+ * later sweep would not find them. Returns false when a file remains, and the
+ * storage must then not be changed.
+ */
+export async function emptyCurrentStorage(): Promise<boolean> {
+  if (isStorageShared()) return true;
+  try {
+    await sweepFiles(prisma, deleteFromCurrentStorage, {
+      includeWaiting: true,
+    });
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('Could not delete files that nothing uses:', error);
+    return false;
+  }
+  return (await prisma.unreferencedFile.count({ take: 1 })) === 0;
+}
+
+/** Sweeps once the response has been sent, so that nobody waits for storage. */
+export function sweepAfterResponse(): void {
+  after(async () => {
+    try {
+      await sweepUnreferencedFiles();
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error('Could not delete files that nothing uses:', error);
+    }
+  });
+}

@@ -20,6 +20,8 @@ import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import { parseStoredProtocol } from '~/lib/db/storedProtocol';
 import { captureException, flushPostHog } from '~/lib/posthog-server';
+import { lineageWhere } from '~/lib/protocol/lineage';
+import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
 import { parseLegacyStoredProtocol } from '~/lib/schema-8/storedProtocol';
 import { isLegacySchemaVersion } from '~/lib/schema-8/version';
 import { getAppSetting } from '~/queries/appSettings';
@@ -223,7 +225,8 @@ export type IncompleteInterviewUrlData = {
 
 /**
  * Returns the minimal data needed to build incomplete-interview URL CSVs for a
- * single protocol: the interview id (for the URL) and participant identifier.
+ * single protocol, in all its versions: the interview id (for the URL) and
+ * participant identifier.
  * Scoped to incomplete interviews (no finishTime) so the client no longer needs
  * the full interview list to generate these URLs.
  */
@@ -232,8 +235,14 @@ export async function getIncompleteInterviewUrlData(
 ): Promise<{ error: string | null; data: IncompleteInterviewUrlData[] }> {
   await requireApiAuth();
   try {
+    const live = await resolveLiveVersion(protocolId);
+    if (!live) return { error: null, data: [] };
+
     const interviews = await prisma.interview.findMany({
-      where: { protocolId, finishTime: null },
+      where: {
+        protocol: lineageWhere(live.lineageId),
+        finishTime: null,
+      },
       select: { id: true, participant: { select: { identifier: true } } },
     });
     return {
@@ -282,18 +291,24 @@ export async function createInterview(
     // recruitment, or correcting an identifier on a link that is dead either
     // way. So this precedes every other return, rather than being reached only
     // when nothing else fails first.
-    const protocol = await prisma.protocol.findUnique({
-      where: { id: protocolId },
-      select: {
-        id: true,
-        schemaVersion: true,
-        stages: true,
-        codebook: true,
-        localization: true,
-        interfaceText: true,
-        experiments: true,
-      },
-    });
+    //
+    // The link can have the id of any version: the interview uses the version
+    // that is live now.
+    const live = await resolveLiveVersion(protocolId);
+    const protocol =
+      live &&
+      (await prisma.protocol.findUnique({
+        where: { id: live.id },
+        select: {
+          id: true,
+          schemaVersion: true,
+          stages: true,
+          codebook: true,
+          localization: true,
+          interfaceText: true,
+          experiments: true,
+        },
+      }));
 
     if (!protocol) {
       return {
@@ -401,7 +416,7 @@ export async function createInterview(
         participant: participantStatement,
         protocol: {
           connect: {
-            id: protocolId,
+            id: protocol.id,
           },
         },
       },

@@ -84,7 +84,7 @@ export const DeleteProtocolsDialog = ({
   const handleConfirm = async () => {
     setIsDeleting(true);
     try {
-      await deleteProtocols(protocolsToDelete.map((d) => d.hash));
+      await deleteProtocols(protocolsToDelete.map(({ id }) => id));
     } finally {
       setIsDeleting(false);
     }

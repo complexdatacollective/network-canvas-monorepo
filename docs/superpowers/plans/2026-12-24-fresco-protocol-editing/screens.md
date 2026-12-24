@@ -574,7 +574,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
 - Create: `D/activity/page.tsx`, `D/_components/{AttentionList,LiveProtocolsList}.tsx`, `D/_components/ProtocolVersionFilter.tsx`.
 - Change: `D/page.tsx`, `InterviewsTable/{Columns.tsx,buildInterviewWhere.ts,searchParams.ts}`, `ExportOptionsView.tsx`, `ExportCSVInterviewURLs.tsx`, `GenerateInterviewURLs.tsx`, `ParticipantsTable/*`, `RecruitmentTestSection.tsx`, `SyntheticInterviewDataSection.tsx`, `ActivityFeed/{types,utils,messages}.ts`, `F/i18n/activityDetails.ts`.
 - Interface: `ProtocolVersionFilter({ value: readonly { lineageId: string; versions: readonly number[] | 'all' }[]; onChange })`.
-- Tests: every protocol picker lists a lineage once (one test for each of the four pickers); the filter selects all versions of a protocol, including later ones, with `'all'`; the Version column shows schema 8 rows; export can leave out test interviews and include each version's file; old activity entries still render; progress is a percentage.
+- Tests: every protocol picker lists a lineage once (one test for each of the four pickers); the filter selects all versions of a protocol, including later ones, with `'all'`; the Version column shows schema 8 rows; export can leave out test interviews and include each version's file; when `excludedIds` in the result of `runBatchedExport` is not empty, the interface states how many test interviews were left out, and an export that leaves out every selected interview says so and does not report a successful export; old activity entries still render; progress is a percentage.
 
 ### Group 9. Integration (one agent, last)
 

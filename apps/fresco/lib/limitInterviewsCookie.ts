@@ -2,12 +2,13 @@ import 'server-only';
 import { cookies } from 'next/headers';
 
 import { prisma } from '~/lib/db';
+import { lineageWhere } from '~/lib/protocol/lineage';
 import { secureCookies } from '~/lib/secureCookies';
 
 /**
  * The "limit interviews" setting allows one interview per protocol per
  * browser. Finishing an interview records it in a cookie named after the
- * protocol, holding the finished interview's id, so this browser can be sent
+ * protocol's lineage, whichever version the interview used, holding the finished interview's id, so this browser can be sent
  * back to that interview's completed state rather than starting another.
  *
  * The value is the interview's access capability, so the cookie is never
@@ -15,10 +16,10 @@ import { secureCookies } from '~/lib/secureCookies';
  * production. It lasts as long as the browser session, as it always has.
  */
 export async function setLimitInterviewsCookie(
-  protocolId: string,
+  lineageId: string,
   interviewId: string,
 ) {
-  (await cookies()).set(protocolId, interviewId, {
+  (await cookies()).set(lineageId, interviewId, {
     httpOnly: true,
     secure: secureCookies(),
     sameSite: 'lax',
@@ -32,14 +33,18 @@ export async function setLimitInterviewsCookie(
  * cookie held an id — is ignored rather than trusted.
  */
 export async function getLimitedInterviewId(
-  protocolId: string,
+  lineageId: string,
 ): Promise<string | null> {
-  const value = (await cookies()).get(protocolId)?.value;
+  const value = (await cookies()).get(lineageId)?.value;
 
   if (!value) return null;
 
   const interview = await prisma.interview.findFirst({
-    where: { id: value, protocolId, finishTime: { not: null } },
+    where: {
+      id: value,
+      protocol: lineageWhere(lineageId),
+      finishTime: { not: null },
+    },
     select: { id: true },
   });
 

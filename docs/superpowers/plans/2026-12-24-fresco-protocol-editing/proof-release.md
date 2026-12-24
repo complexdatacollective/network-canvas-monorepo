@@ -167,3 +167,4 @@ Depends on 7, and needs Docker.
 
 - Run `bash apps/fresco/release-test/build-image.sh`, then the `fresco-release-test` workflow.
 - Assert: the container starts and migrates; `/app/vendor` and `/tmp/vendor` have no member sources; record the image size against the released image.
+- Assert the sweep at startup, which only the real image proves: put a file in storage and insert its key in `UnreferencedFile` with a `deleteAfter` in the past, then restart the container. The row and the file are gone, and a file that an `Asset` row names remains.

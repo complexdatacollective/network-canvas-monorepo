@@ -75,6 +75,11 @@ vi.mock('~/lib/db', () => ({
   },
 }));
 
+vi.mock('~/lib/protocol/liveVersion', () => ({
+  resolveLiveVersion: (id: string) =>
+    Promise.resolve({ id, lineageId: id, versionNumber: 1 }),
+}));
+
 vi.mock('~/queries/appSettings', () => ({
   getAppSetting: mockGetAppSetting,
 }));

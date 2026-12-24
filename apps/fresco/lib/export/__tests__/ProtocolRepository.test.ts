@@ -21,6 +21,7 @@ const row = (
     interfaceText: unknown;
   }> = {},
 ) => ({
+  id: 'version-1',
   hash: 'protocol-hash',
   name: 'Study',
   schemaVersion: 9,
@@ -36,7 +37,7 @@ const emptyCodebook = { node: {}, edge: {}, ego: { variables: {} } };
 
 const getProtocols = Effect.gen(function* () {
   const repository = yield* ProtocolRepository;
-  return yield* repository.getProtocols(['protocol-hash']);
+  return yield* repository.getProtocols(['version-1']);
 }).pipe(Effect.provide(PrismaProtocolRepository));
 
 describe('PrismaProtocolRepository', () => {
@@ -45,7 +46,7 @@ describe('PrismaProtocolRepository', () => {
 
     const protocols = await Effect.runPromise(getProtocols);
 
-    expect(protocols['protocol-hash']?.codebook).toEqual(emptyCodebook);
+    expect(protocols['version-1']?.codebook).toEqual(emptyCodebook);
   });
 
   // GraphML labels each node with its Label in the protocol's default
@@ -56,7 +57,7 @@ describe('PrismaProtocolRepository', () => {
 
     const protocols = await Effect.runPromise(getProtocols);
 
-    expect(protocols['protocol-hash']).toMatchObject({ localization });
+    expect(protocols['version-1']).toMatchObject({ localization });
   });
 
   it('gives each layout the node types its stages place in it', async () => {
@@ -94,7 +95,7 @@ describe('PrismaProtocolRepository', () => {
 
     const protocols = await Effect.runPromise(getProtocols);
 
-    expect(protocols['protocol-hash']?.layoutNodeTypes).toEqual({
+    expect(protocols['version-1']?.layoutNodeTypes).toEqual({
       [closeness]: [person],
       [unused]: [],
     });

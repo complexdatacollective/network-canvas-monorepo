@@ -7,12 +7,14 @@ import { CodebookSchema } from '@codaco/protocol-validation';
 import {
   buildInterviewOrderBy,
   buildInterviewWhere,
+  PROTOCOL_NAME_SQL,
   PROGRESS_STAGE_COUNT_SQL,
 } from '~/app/dashboard/_components/InterviewsTable/buildInterviewWhere';
 import type { InterviewsSearchParams } from '~/app/dashboard/_components/InterviewsTable/searchParams';
 import { safeCacheTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
+import { displayNameOf, groupByLineage } from '~/lib/protocol/lineage';
 import { isLegacySchemaVersion } from '~/lib/schema-8/version';
 
 type NetworkSummaryEntry = {
@@ -37,7 +39,12 @@ type InterviewListRow = {
   protocolId: string;
   isSynthetic: boolean;
   participant: { identifier: string };
-  protocol: { name: string; stageCount: number };
+  protocol: {
+    name: string;
+    lineageId: string;
+    versionNumber: number;
+    stageCount: number;
+  };
   network: InterviewNetworkSummary;
 };
 
@@ -52,6 +59,8 @@ type RawInterviewRow = {
   isSynthetic: boolean;
   participantIdentifier: string;
   protocolName: string;
+  lineageId: string;
+  versionNumber: number;
   stageCount: number;
   nodeSummary: NetworkSummaryEntry[];
   edgeSummary: NetworkSummaryEntry[];
@@ -98,7 +107,12 @@ function mapRawInterviewRow(row: RawInterviewRow): InterviewListRow {
     protocolId: row.protocolId,
     isSynthetic: row.isSynthetic,
     participant: { identifier: row.participantIdentifier },
-    protocol: { name: row.protocolName, stageCount: row.stageCount },
+    protocol: {
+      name: row.protocolName,
+      lineageId: row.lineageId,
+      versionNumber: row.versionNumber,
+      stageCount: row.stageCount,
+    },
     network: {
       nodes: row.nodeSummary,
       edges: row.edgeSummary,
@@ -123,7 +137,9 @@ export async function getInterviews(searchParams: InterviewsSearchParams) {
       i."id", i."startTime", i."finishTime", i."exportTime", i."lastUpdated",
       i."currentStep", i."protocolId", i."isSynthetic",
       par."identifier" AS "participantIdentifier",
-      p."name" AS "protocolName",
+      ${Prisma.raw(PROTOCOL_NAME_SQL)} AS "protocolName",
+      COALESCE(p."lineageId", p."id") AS "lineageId",
+      COALESCE(p."versionNumber", 1) AS "versionNumber",
       ${Prisma.raw(PROGRESS_STAGE_COUNT_SQL)}::int AS "stageCount",
       ${Prisma.raw(NODE_SUMMARY_SQL)} AS "nodeSummary",
       ${Prisma.raw(EDGE_SUMMARY_SQL)} AS "edgeSummary"
@@ -164,10 +180,25 @@ export async function getInterviewFilterOptions() {
   safeCacheTag('getProtocols');
 
   const protocols = await prisma.protocol.findMany({
-    select: { name: true, codebook: true, schemaVersion: true },
+    select: {
+      id: true,
+      name: true,
+      ownName: true,
+      codebook: true,
+      schemaVersion: true,
+      lineageId: true,
+      versionNumber: true,
+      importedAt: true,
+      liveSince: true,
+    },
   });
 
-  const protocolNames = [...new Set(protocols.map((p) => p.name))].toSorted();
+  const protocolOptions = groupByLineage(protocols)
+    .map(({ lineageId, live }) => ({
+      value: lineageId,
+      label: displayNameOf(live),
+    }))
+    .toSorted((a, b) => a.label.localeCompare(b.label));
 
   const nodeTypes = new Map<string, string>();
   const edgeTypes = new Map<string, string>();
@@ -191,7 +222,7 @@ export async function getInterviewFilterOptions() {
   }
 
   return {
-    protocolNames,
+    protocols: protocolOptions,
     nodeTypes: [...nodeTypes].map(([value, label]) => ({ value, label })),
     edgeTypes: [...edgeTypes].map(([value, label]) => ({ value, label })),
   };
@@ -240,7 +271,7 @@ async function prisma_getInterviewsForExport(interviewIds: string[]) {
       finishTime: true,
       finishOutcome: true,
       network: true,
-      protocol: { select: { hash: true } },
+      protocol: { select: { id: true, hash: true, versionNumber: true } },
       participant: { select: { label: true, identifier: true } },
     },
   });
@@ -261,10 +292,31 @@ async function prisma_getInterviewById(interviewId: string) {
   return prisma.interview.findUnique({
     where: { id: interviewId },
     include: {
+      // Only what the interview needs. A version also has a note, a publisher
+      // and its original file, which are not for participants.
       protocol: {
-        include: { assets: true },
-        omit: {
-          lastModified: true,
+        select: {
+          id: true,
+          lineageId: true,
+          hash: true,
+          name: true,
+          schemaVersion: true,
+          description: true,
+          importedAt: true,
+          stages: true,
+          codebook: true,
+          localization: true,
+          interfaceText: true,
+          experiments: true,
+          assets: {
+            select: {
+              assetId: true,
+              name: true,
+              type: true,
+              url: true,
+              value: true,
+            },
+          },
         },
       },
     },
