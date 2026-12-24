@@ -90,7 +90,7 @@ function StageList({ copy }: { copy: StageCopy }) {
               <li
                 key={stage}
                 data-stage={stage}
-                className="bg-surface-1 text-surface-1-contrast flex items-center gap-2 rounded-sm p-2"
+                className="bg-surface text-surface-contrast flex items-center gap-2 rounded-sm p-2"
               >
                 <button
                   type="button"

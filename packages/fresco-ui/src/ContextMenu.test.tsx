@@ -29,6 +29,10 @@ afterEach(() => {
   document.documentElement.removeAttribute('dir');
 });
 
+const readRightToLeft = () => {
+  document.documentElement.dir = 'rtl';
+};
+
 const LONG_PRESS = 500;
 
 function Cards({
@@ -230,7 +234,7 @@ describe('ContextMenu', () => {
 
   it('opens a submenu with the arrow that points away from the start', async () => {
     const user = userEvent.setup();
-    document.documentElement.dir = 'rtl';
+    readRightToLeft();
     render(
       <DirectionProvider direction="rtl">
         <Cards />
@@ -275,7 +279,7 @@ describe('openContextMenuAt', () => {
   });
 
   it('measures the start from the right in a right-to-left page', () => {
-    document.documentElement.dir = 'rtl';
+    readRightToLeft();
     render(<Cards />);
     placeAt(card('Welcome'), RECT);
     card('Welcome').style.direction = 'rtl';
