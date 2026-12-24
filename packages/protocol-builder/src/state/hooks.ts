@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
   Presence,
+  ReadOnlyReason,
   ResourceDescriptor,
   ResourceGatewayFailureSchema,
   ResourcePromotionRequestSchema,
@@ -311,6 +312,8 @@ export type SectionMutation = Readonly<{
   revision: Revision | undefined;
   access: SectionAccess;
   holder: Presence | undefined;
+  /** Why the host opened the section read-only, when it said. */
+  reason: ReadOnlyReason | undefined;
   /**
    * Writes the section whole, with the staged files it names and, for a
    * stage, the shared words it brings in (the contract's `interfaceText`) and
@@ -431,12 +434,13 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
           );
           setAccess(result.lock === 'readOnly' ? 'readOnly' : 'editing');
           if (result.lock === 'readOnly') {
-            // The refusal already names the holder. Waiting for the channel to
-            // say it again leaves a read-only editor unable to say whose
-            // section it is — and a host whose locks are always granted never
-            // says it at all.
+            // The answer already says why, and names any holder. Waiting for
+            // the channel to say it again leaves a read-only editor unable to
+            // say whose section it is, and a host whose locks are always
+            // granted never says it at all.
             queryClient.setQueryData<LockState>(lockQueryKey(protocolId, id), {
-              holder: result.holder,
+              ...(result.holder === undefined ? {} : { holder: result.holder }),
+              reason: result.reason,
             });
           }
         } catch (error: unknown) {
@@ -576,6 +580,7 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
     revision: section?.revision,
     access,
     holder: lock?.holder,
+    reason: lock?.reason,
     submit,
     release,
   };

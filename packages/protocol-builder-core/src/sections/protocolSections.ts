@@ -1,8 +1,5 @@
-import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
-import {
-  sectionId,
-  type ProtocolSectionId,
-} from '@codaco/protocol-builder-core/sections/taxonomy';
+import type { SectionDoc } from './apply.ts';
+import { sectionId, type ProtocolSectionId } from './taxonomy.ts';
 
 export const SETTINGS_SECTION = sectionId({ kind: 'settings' });
 export const STAGE_ORDER_SECTION = sectionId({ kind: 'stageOrder' });
@@ -23,7 +20,7 @@ export type SplittableProtocol = Readonly<Record<string, unknown>> &
 
 /**
  * A protocol, split into the sections the host contract addresses — the
- * inverse of `@codaco/protocol-builder-core`'s `assembleProtocolSections`.
+ * inverse of `assembleProtocolSections`.
  *
  * Stage and codebook-type documents are the protocol's own objects rather
  * than copies, so a host holding a store's protocol recognises a section the

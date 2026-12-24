@@ -19,6 +19,11 @@ import type {
 import { contentHash } from '@codaco/protocol-builder-core/sections/apply';
 import { edgeTypeAfterDirectionChange } from '@codaco/protocol-builder-core/sections/edge-type-direction';
 import {
+  ASSETS_SECTION,
+  SETTINGS_SECTION,
+  STAGE_ORDER_SECTION,
+} from '@codaco/protocol-builder-core/sections/protocol-sections';
+import {
   sectionReferenceAt,
   type SectionReference,
 } from '@codaco/protocol-builder-core/sections/references';
@@ -31,11 +36,6 @@ import {
   sectionShapeIssues,
   toSectionIssues,
 } from '@codaco/protocol-builder-core/sections/validation';
-import {
-  ASSETS_SECTION,
-  SETTINGS_SECTION,
-  STAGE_ORDER_SECTION,
-} from '@codaco/protocol-builder/host/protocolSections';
 import { WriteLedger } from '@codaco/protocol-builder/host/writeLedger';
 import { EdgeDefinitionSchema } from '@codaco/protocol-validation';
 import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
@@ -127,6 +127,7 @@ export const ArchitectHandlers = (
                 document,
                 revision: state.revision,
                 holder,
+                reason: { kind: 'ownOtherTab' as const },
               };
             }
             revisions.acquire(input.sectionId);

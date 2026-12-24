@@ -8,6 +8,7 @@ import {
   canonicalize,
   type SectionDoc,
 } from '@codaco/protocol-builder-core/sections/apply';
+import { STAGE_ORDER_SECTION } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import {
   layoutReferences,
   stageReferences,
@@ -27,7 +28,6 @@ import {
   type SectionIssue,
 } from '@codaco/protocol-builder-core/sections/validation';
 import { isLastFinishStage } from '@codaco/protocol-builder-core/stages/stageGuards';
-import { STAGE_ORDER_SECTION } from '@codaco/protocol-builder/host/protocolSections';
 import {
   createEntityTypeId,
   createProtocolObjectId,

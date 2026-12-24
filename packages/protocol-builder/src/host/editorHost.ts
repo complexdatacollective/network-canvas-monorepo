@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
 import type { DownloadRefusal } from '@codaco/protocol-builder-core/download/downloadRefusal';
 import type {
   OperationRefusal,
@@ -25,14 +26,6 @@ export type Readable<T> = Readonly<{
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => T;
 }>;
-
-export type ReadOnlyReason =
-  | Readonly<{ kind: 'person'; displayName: string }>
-  | Readonly<{ kind: 'ownOtherTab' }>
-  | Readonly<{ kind: 'leaseLost'; displayName?: string }>
-  | Readonly<{ kind: 'publishedVersion'; versionNumber: number }>
-  | Readonly<{ kind: 'olderSchema'; schemaVersion: number }>
-  | Readonly<{ kind: 'unavailable' }>;
 
 export type EditorAccess =
   | Readonly<{ state: 'pending' }>

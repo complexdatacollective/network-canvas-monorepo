@@ -1,17 +1,25 @@
-import { Effect } from 'effect';
+import { Effect, Redacted } from 'effect';
 import { isEqual } from 'es-toolkit';
 import type { MouseEvent } from 'react';
 import { v4 as uuid } from 'uuid';
 
 import { SectionsLocked } from '@codaco/protocol-builder-core/contract/errors';
+import type {
+  Presence,
+  ReadOnlyReason,
+} from '@codaco/protocol-builder-core/contract/schemas';
 import { apiKeyOriginsOf } from '@codaco/protocol-builder-core/derived/issues';
 import { applyProtocolOperation } from '@codaco/protocol-builder-core/operations/applyProtocolOperation';
 import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
+import { assembledCurrentProtocol } from '@codaco/protocol-builder-core/planning/assembledCurrentProtocol';
 import {
   emptyReviewRecord,
   type StoredReviewRecord,
 } from '@codaco/protocol-builder-core/review/record';
-import { assembleProtocolSections } from '@codaco/protocol-builder-core/sections/protocol-document';
+import {
+  protocolSections,
+  SETTINGS_SECTION,
+} from '@codaco/protocol-builder-core/sections/protocol-sections';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type {
@@ -24,13 +32,10 @@ import type {
   ProtocolEditorHost,
   ProtocolSnapshot,
   Readable,
-  ReadOnlyReason,
   ResourceImportOutcome,
 } from '../host/editorHost.ts';
-import { ASSETS_SECTION, protocolSections } from '../host/protocolSections.ts';
 import type { ReviewBrowserSettings } from '../review/reviewSession.ts';
 import { createInMemoryHost } from './host/createInMemoryHost.ts';
-import type { HostPrincipal } from './host/protocolStore.ts';
 
 export type MemoryEditorHostOptions = Readonly<{
   protocol: CurrentProtocol;
@@ -53,11 +58,6 @@ type Step = Readonly<{ protocol: CurrentProtocol; place: EditorPlace | null }>;
 
 const NOT_APPLIED: HistoryOutcome = { applied: false, movedTo: null };
 const EDITING: EditorAccess = { state: 'editing' };
-
-const isCurrentProtocol = (
-  value: Record<string, unknown>,
-): value is Record<string, unknown> & CurrentProtocol =>
-  value.schemaVersion === 9;
 
 const href = (to: EditorPlace) => `#${encodeURIComponent(JSON.stringify(to))}`;
 
@@ -161,16 +161,12 @@ export function createMemoryEditorHost({
 
   const currentProtocol = () => snapshot.readable.getSnapshot().protocol;
 
-  const assembled = (): CurrentProtocol => {
-    const sections = Object.fromEntries(
-      store.sectionIds().map((id) => [id, store.read(id).document]),
+  const assembled = (): CurrentProtocol =>
+    assembledCurrentProtocol(
+      Object.fromEntries(
+        store.sectionIds().map((id) => [id, store.read(id).document]),
+      ),
     );
-    const protocol = assembleProtocolSections(sections);
-    if (!isCurrentProtocol(protocol)) {
-      throw new Error('The memory host stores current protocols only');
-    }
-    return protocol;
-  };
 
   store.subscribe(() => {
     const protocol = writing ?? assembled();
@@ -488,30 +484,44 @@ export function createMemoryEditorHost({
  * The section host as another editor's session sees it: that editor has every
  * section open, so nothing can be written.
  */
+/** The protocol to read, with every write refused for `reason`. */
 function readOnlyAdapter(
-  { store, adapterWith }: ReturnType<typeof createInMemoryHost>,
+  { adapterWith, handle }: ReturnType<typeof createInMemoryHost>,
   reason: ReadOnlyReason,
 ) {
-  const holder: HostPrincipal = {
-    sessionId: 'another-session',
-    userId: 'another-user',
-    displayName:
-      (reason.kind === 'person' || reason.kind === 'leaseLost'
-        ? reason.displayName
-        : undefined) ?? 'Another editor',
-  };
-  for (const id of store.sectionIds()) store.acquire(id, holder);
+  const holder = holderFor(reason);
+  const named = holder === undefined ? {} : { holder };
+  const refuse = () =>
+    Effect.fail(
+      new SectionsLocked({
+        blocked: [{ sectionId: SETTINGS_SECTION, ...named }],
+      }),
+    );
   return adapterWith({
-    Create: () =>
-      Effect.fail(
-        new SectionsLocked({
-          blocked: [
-            {
-              sectionId: ASSETS_SECTION,
-              holder: store.holderOf(ASSETS_SECTION),
-            },
-          ],
-        }),
-      ),
+    AcquireLock: (input) =>
+      Effect.map(handle.GetSection(input), (section) => ({
+        lock: 'readOnly',
+        ...section,
+        ...named,
+        reason,
+      })),
+    Create: refuse,
+    Delete: refuse,
+    RefactorDeleteVariable: refuse,
+    RefactorDeleteEntityType: refuse,
+    RefactorSetEdgeTypeDirection: refuse,
   });
+}
+
+/** Whoever is editing instead, for a reason that names a person. */
+function holderFor(reason: ReadOnlyReason): Presence | undefined {
+  if (reason.kind !== 'person' && reason.kind !== 'leaseLost') return undefined;
+  return reason.displayName === undefined
+    ? undefined
+    : {
+        sessionId: 'another-session',
+        userId: 'another-user',
+        displayName: Redacted.make(reason.displayName),
+        mode: 'editing',
+      };
 }

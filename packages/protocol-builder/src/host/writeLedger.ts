@@ -19,7 +19,7 @@ export type WriteKey = Readonly<{
    * clients. A host with a single session leaves it out.
    */
   sessionId?: string;
-  operation: 'submit' | 'create';
+  operation: 'submit' | 'create' | 'apply' | 'undo' | 'redo';
   requestId: string;
 }>;
 
@@ -39,14 +39,14 @@ export type WriteKey = Readonly<{
  * request's kind: an id is promised to be stable across a retry of one intent,
  * not to be unique across the calls an editor makes.
  */
-export class WriteLedger {
-  readonly #completed = new Map<string, CompletedWrite>();
+export class WriteLedger<Write = CompletedWrite> {
+  readonly #completed = new Map<string, Write>();
 
-  completed(key: WriteKey): CompletedWrite | undefined {
+  completed(key: WriteKey): Write | undefined {
     return this.#completed.get(indexOf(key));
   }
 
-  record(key: WriteKey, write: CompletedWrite): void {
+  record(key: WriteKey, write: Write): void {
     this.#completed.set(indexOf(key), write);
   }
 }

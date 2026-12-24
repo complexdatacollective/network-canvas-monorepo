@@ -344,6 +344,7 @@ describe('the in-memory host', () => {
     expect(readOnly.lock).toBe('readOnly');
     expect(
       readOnly.lock === 'readOnly' &&
+        readOnly.holder !== undefined &&
         Redacted.value(readOnly.holder.displayName),
     ).toBe('Grace');
 

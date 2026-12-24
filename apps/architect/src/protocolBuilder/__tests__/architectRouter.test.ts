@@ -40,6 +40,10 @@ import {
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { planEdgeTypeDirection } from '@codaco/protocol-builder-core/sections/edge-type-direction';
 import {
+  ASSETS_SECTION,
+  STAGE_ORDER_SECTION,
+} from '@codaco/protocol-builder-core/sections/protocol-sections';
+import {
   parseSectionId,
   sectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
@@ -47,10 +51,6 @@ import {
   InProcessHostClient,
   makeInProcessClient,
 } from '@codaco/protocol-builder/host/inProcess';
-import {
-  ASSETS_SECTION,
-  STAGE_ORDER_SECTION,
-} from '@codaco/protocol-builder/host/protocolSections';
 import { createInMemoryHost } from '@codaco/protocol-builder/testing/host/createInMemoryHost';
 import { sectionsFromProtocol } from '@codaco/protocol-builder/testing/host/sectionsFromProtocol';
 import {
@@ -2810,7 +2810,11 @@ describe("Architect's in-process protocol-builder host", () => {
 
       expect(opened.lock).toBe('readOnly');
       if (opened.lock !== 'readOnly') return;
-      expect(Redacted.value(opened.holder.displayName)).toBe(OTHER_TAB);
+      expect(
+        opened.holder !== undefined &&
+          Redacted.value(opened.holder.displayName),
+      ).toBe(OTHER_TAB);
+      expect(opened.reason).toEqual({ kind: 'ownOtherTab' });
       // The document still arrives: a demoted tab shows the researcher the
       // stage, it just cannot write it.
       expect(Redacted.value(opened.document).id).toBe(INFORMATION_STAGE_ID);

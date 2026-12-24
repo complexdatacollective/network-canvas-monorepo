@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Redacted } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
@@ -120,6 +121,35 @@ describe('createMemoryEditorHost', () => {
     ).rejects.toThrow();
     expect(host.protocol.getSnapshot()).toBe(before);
     expect(host.operations).toEqual([]);
+  });
+
+  it('opens a stage read-only for its own reason, naming only a real person', async () => {
+    const { stages } = protocol;
+    const acquire = async (reason: ReadOnlyReason) => {
+      const host = createMemoryEditorHost({
+        protocol,
+        access: { state: 'readOnly', reason },
+      });
+      const answer = await host.adapter.rpcCall('AcquireLock', {
+        protocolId: host.protocol.getSnapshot().protocolId,
+        sectionId: sectionId({ kind: 'stage', stageId: stages[0]?.id ?? '' }),
+      });
+      if (answer.lock !== 'readOnly') throw new Error('The stage is editable');
+      return {
+        reason: answer.reason,
+        holder:
+          answer.holder === undefined
+            ? undefined
+            : Redacted.value(answer.holder.displayName),
+      };
+    };
+    const published = { kind: 'publishedVersion', versionNumber: 2 } as const;
+    expect(await acquire(published)).toEqual({
+      reason: published,
+      holder: undefined,
+    });
+    const person = { kind: 'person', displayName: 'Ada' } as const;
+    expect(await acquire(person)).toEqual({ reason: person, holder: 'Ada' });
   });
 
   it('follows a link and records the place', async () => {

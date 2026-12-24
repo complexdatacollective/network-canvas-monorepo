@@ -10,10 +10,7 @@ import {
   type ProtocolBuilderClient,
   type ProtocolBuilderRpcs,
 } from '@codaco/protocol-builder-core/contract';
-import {
-  HostCaller,
-  HostSession,
-} from '@codaco/protocol-builder-core/contract/session';
+import type { HostSession } from '@codaco/protocol-builder-core/contract/session';
 
 import type { ProtocolBuilderAdapter } from '../state/context.ts';
 
@@ -51,17 +48,6 @@ export const makeInProcessClient = Effect.fnUntraced(function* <
   });
   return client.client;
 });
-
-/** A session that answers every call as the one caller it is given. */
-export function fixedHostSession(
-  caller: HostCaller['Service'],
-): Layer.Layer<HostSession> {
-  return Layer.succeed(HostSession)(
-    HostSession.of((effect) =>
-      Effect.provideService(effect, HostCaller, caller),
-    ),
-  );
-}
 
 export type InProcessHandlers = Layer.Layer<Rpc.ToHandler<ProtocolBuilderRpcs>>;
 

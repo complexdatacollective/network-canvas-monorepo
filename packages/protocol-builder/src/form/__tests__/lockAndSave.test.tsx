@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 
@@ -79,6 +80,85 @@ describe('a stage somebody else is editing', () => {
     expect(
       await screen.findByText(
         'Robin is editing this stage, so you can read it but not change it.',
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('a stage that the host opens read-only for a reason', () => {
+  const readOnlyFor =
+    (reason: ReadOnlyReason) =>
+    (host: InMemoryHost): ProtocolBuilderAdapter =>
+      host.adapterWith({
+        AcquireLock: (input) =>
+          Effect.map(host.handle.GetSection(input), (section) => ({
+            lock: 'readOnly',
+            ...section,
+            reason,
+          })),
+      });
+
+  const cases: readonly (readonly [ReadOnlyReason, string])[] = [
+    [
+      { kind: 'person', displayName: 'Ada' },
+      'Ada is editing this stage, so you can read it but not change it.',
+    ],
+    [
+      { kind: 'ownOtherTab' },
+      'Another tab is editing this stage, so you can read it but not change it.',
+    ],
+    [
+      { kind: 'leaseLost' },
+      'You are no longer editing this protocol, so you can read this stage but not change it.',
+    ],
+    [
+      { kind: 'leaseLost', displayName: 'Ada' },
+      'Ada is now editing this protocol, so you can read this stage but not change it.',
+    ],
+    [
+      { kind: 'publishedVersion', versionNumber: 3 },
+      'This is published version 3 of the protocol, so you can read this stage but not change it.',
+    ],
+    [
+      { kind: 'olderSchema', schemaVersion: 8 },
+      'This protocol uses version 8 of the protocol format, which is too old to edit here, so you can read this stage but not change it.',
+    ],
+    [
+      { kind: 'unavailable' },
+      'This protocol cannot be edited at the moment, so you can read this stage but not change it.',
+    ],
+  ];
+
+  it.each(cases)('says so when nobody holds it: %o', async (reason, notice) => {
+    renderStageEditor({
+      stageId: STAGE_ID,
+      sections: nameSection,
+      adapter: readOnlyFor(reason),
+    });
+
+    expect(await screen.findByText(notice)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Stage name' })).toBeDisabled();
+  });
+
+  it('names whoever takes the lock afterwards', async () => {
+    const { host } = renderStageEditor({
+      stageId: STAGE_ID,
+      sections: nameSection,
+      adapter: readOnlyFor({ kind: 'unavailable' }),
+    });
+    await screen.findByText(/cannot be edited at the moment/);
+
+    act(() => {
+      host.store.acquire(STAGE_SECTION, {
+        sessionId: 'session-9',
+        userId: 'user-9',
+        displayName: 'Grace',
+      });
+    });
+
+    expect(
+      await screen.findByText(
+        'Grace is editing this stage, so you can read it but not change it.',
       ),
     ).toBeInTheDocument();
   });

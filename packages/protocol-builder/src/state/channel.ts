@@ -118,9 +118,17 @@ function applyEvent(deps: ChannelDeps, event: ProtocolEvent): void {
       return;
     }
     case 'lock': {
+      const { holder } = event;
       queryClient.setQueryData<LockState>(
         lockQueryKey(protocolId, event.sectionId),
-        event.holder === undefined ? {} : { holder: event.holder },
+        // A reason that the host gave stands until somebody else has the lock.
+        (previous) => ({
+          ...(holder === undefined ? {} : { holder }),
+          ...(previous?.reason === undefined ||
+          previous.holder?.sessionId !== holder?.sessionId
+            ? {}
+            : { reason: previous.reason }),
+        }),
       );
       return;
     }

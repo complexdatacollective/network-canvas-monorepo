@@ -11,7 +11,10 @@ import {
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
-import type { Presence } from '@codaco/protocol-builder-core/contract/schemas';
+import type {
+  Presence,
+  ReadOnlyReason,
+} from '@codaco/protocol-builder-core/contract/schemas';
 import {
   isCodebookSectionId,
   sectionId as toSectionId,
@@ -125,6 +128,8 @@ export type StageEdit = Readonly<{
   access: SectionAccess;
   /** Who is editing this stage, when it is somebody else. */
   holder: Presence | undefined;
+  /** Why the host opened this stage read-only, when it said. */
+  readOnlyReason: ReadOnlyReason | undefined;
   /**
    * Saves the stage, with the shared words it brings into use (see
    * `pendingSharedWording`) and the codebook changes made while it was open
@@ -215,7 +220,7 @@ function EditingStage({
   const staged = useStagedResources();
   const resourceClient = useResourceClient();
   const localization = useProtocolLocalization();
-  const { submit, access, holder } = section;
+  const { submit, access, holder, reason: readOnlyReason } = section;
 
   const opened = useMemo(
     () =>
@@ -306,9 +311,10 @@ function EditingStage({
       committedFields,
       access,
       holder,
+      readOnlyReason,
       save,
     }),
-    [access, committedFields, formId, holder, identity, save],
+    [access, committedFields, formId, holder, identity, readOnlyReason, save],
   );
 
   return <StageEditContext value={edit}>{children}</StageEditContext>;
@@ -465,6 +471,7 @@ function CreatingStage({
       // call, so a stage being added is editable from its first keystroke.
       access: 'editing',
       holder: undefined,
+      readOnlyReason: undefined,
       save,
     }),
     [committedFields, creation, formId, identity, save],

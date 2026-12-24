@@ -77,7 +77,7 @@ export const PresenceSchema = Schema.Struct({
 export type Presence = typeof PresenceSchema.Type;
 
 /** Where inside a section document something sits, as the schemas report it. */
-const DocumentPathSchema = Schema.Array(
+export const DocumentPathSchema = Schema.Array(
   Schema.Union([Schema.String, Schema.Finite]),
 );
 
@@ -124,6 +124,30 @@ export const AcquireLockInputSchema = Schema.Struct({
   sectionId: SectionIdSchema,
 });
 
+/** Why a researcher can read a protocol, or a section of it, but not edit it. */
+export const ReadOnlyReasonSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal('person'),
+    displayName: NonEmptyString,
+  }),
+  Schema.Struct({ kind: Schema.Literal('ownOtherTab') }),
+  Schema.Struct({
+    kind: Schema.Literal('leaseLost'),
+    displayName: Schema.optionalKey(NonEmptyString),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('publishedVersion'),
+    versionNumber: NonNegativeInt,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('olderSchema'),
+    schemaVersion: NonNegativeInt,
+  }),
+  Schema.Struct({ kind: Schema.Literal('unavailable') }),
+]);
+
+export type ReadOnlyReason = typeof ReadOnlyReasonSchema.Type;
+
 export const AcquireLockResultSchema = Schema.Union([
   Schema.Struct({
     lock: Schema.Literal('held'),
@@ -134,7 +158,9 @@ export const AcquireLockResultSchema = Schema.Union([
     lock: Schema.Literal('readOnly'),
     document: SectionDocumentSchema,
     revision: RevisionSchema,
-    holder: PresenceSchema,
+    /** Absent when nobody holds it, as in a published version. */
+    holder: Schema.optionalKey(PresenceSchema),
+    reason: ReadOnlyReasonSchema,
   }),
 ]);
 
@@ -321,7 +347,9 @@ const EditIdSchema = NonEmptyString;
  * bound belongs here, where every host inherits it, rather than in the one host
  * that happens to have a column.
  */
-const RequestIdSchema = Schema.String.check(Schema.isBetweenLength(1, 512));
+export const RequestIdSchema = Schema.String.check(
+  Schema.isBetweenLength(1, 512),
+);
 
 /**
  * The staged resources a submit commits along with the section naming them.

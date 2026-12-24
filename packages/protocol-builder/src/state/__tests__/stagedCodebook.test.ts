@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { protocolSections } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { VariableSchema } from '@codaco/protocol-validation';
 
 import { defaultControlFill } from '../../codebook/useCodebookVariableEdits.ts';
-import { protocolSections } from '../../host/protocolSections.ts';
 import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   codebookWithStaged,

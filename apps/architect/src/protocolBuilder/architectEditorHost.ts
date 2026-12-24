@@ -1,5 +1,6 @@
 import { isEqual } from 'es-toolkit';
 
+import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
 import { apiKeyOriginsOf } from '@codaco/protocol-builder-core/derived/issues';
 import { applyProtocolOperation } from '@codaco/protocol-builder-core/operations/applyProtocolOperation';
 import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
@@ -17,7 +18,6 @@ import type {
   ProtocolEditorHost,
   ProtocolSnapshot,
   Readable,
-  ReadOnlyReason,
   ResourceImportOutcome,
 } from '@codaco/protocol-builder/host/editorHost';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
