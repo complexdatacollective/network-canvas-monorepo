@@ -49,7 +49,7 @@ function StageWithGuide() {
   return (
     <DialogProvider>
       <EditorHostProvider host={host}>
-        <div className="relative h-dvh">
+        <div className="relative isolate h-dvh">
           <div className="bg-surface-1 text-surface-1-contrast absolute inset-x-0 top-0 z-20 flex h-16 items-center px-6">
             <Heading level="h1" margin="none">
               The host’s own bar

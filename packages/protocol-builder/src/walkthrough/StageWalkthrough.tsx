@@ -469,7 +469,7 @@ function StepBody({
       }}
     >
       {scene !== undefined && Scene !== undefined && (
-        <div className="w-full shrink-0">
+        <div dir="ltr" className="w-full shrink-0">
           {/* Holds the scene's place while its code loads. */}
           <SceneBoundary
             onError={(error) => {

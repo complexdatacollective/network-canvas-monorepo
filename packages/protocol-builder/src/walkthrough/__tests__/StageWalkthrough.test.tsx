@@ -1,7 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { lazy } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ProtocolEditorHost } from '../../host/editorHost.ts';
 import { EditorHostProvider } from '../../host/EditorHostProvider.tsx';
@@ -12,10 +11,9 @@ import StageWalkthrough from '../StageWalkthrough.tsx';
 import WalkthroughButton from '../WalkthroughButton.tsx';
 import { closeWalkthrough } from '../walkthroughStore.ts';
 
+const Scene = vi.hoisted(() => vi.fn());
 vi.mock('../scenes/sceneRegistry.ts', () => ({
-  SCENES: {
-    'information-intro': lazy(() => Promise.reject(new Error('chunk gone'))),
-  },
+  SCENES: { 'information-intro': () => Scene() },
 }));
 
 const openGuide = async (host: ProtocolEditorHost) => {
@@ -36,6 +34,10 @@ const openGuide = async (host: ProtocolEditorHost) => {
 };
 
 describe('the guide to a stage', () => {
+  beforeEach(() => {
+    Scene.mockReturnValue(<svg data-testid="scene" />);
+  });
+
   afterEach(() => {
     act(() => closeWalkthrough({ restoreFocus: false }));
     vi.restoreAllMocks();
@@ -55,6 +57,9 @@ describe('the guide to a stage', () => {
 
   it('tells the host about a scene that fails to load, and keeps the step', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    Scene.mockImplementation(() => {
+      throw new Error('chunk gone');
+    });
     const reportError = vi.fn();
     const recordEvent = vi.fn();
     const panel = await openGuide({
@@ -73,5 +78,14 @@ describe('the guide to a stage', () => {
       'walkthroughScene',
     );
     expect(panel).toBeInTheDocument();
+  });
+
+  // SVG text starts at its other end in a right-to-left page.
+  it('draws a scene from left to right in every interface language', async () => {
+    await openGuide(createMemoryEditorHost({ protocol: fixtureProtocol() }));
+    expect(screen.getByTestId('scene').closest('[dir]')).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
   });
 });
