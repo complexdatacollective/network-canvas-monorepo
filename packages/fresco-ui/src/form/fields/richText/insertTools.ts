@@ -70,9 +70,9 @@ export type RichTextCommands = Readonly<{
    * line, and with everything selected (Mod-a) that is the first line of
    * the text. With `wrapSelection`, what is selected, or the whole line when
    * nothing is, becomes the content of the first version instead, as one
-   * line (an empty line keeps the content given for that version). In
-   * `'settings'` mode the element's settings open at once
-   * (`RichTextVersionsOptions.onActivate`). Gives back the element as
+   * line (an empty line keeps the content given for that version). The
+   * element's settings open at once: `RichTextVersionsOptions.onActivate` is
+   * called as soon as the element is drawn. Gives back the element as
    * drawn, or null where none can go: the field holds no versions, cannot
    * be edited, or no versions are given, or a block is selected
    * (`RichTextInsertState.canInsertVersions` is false).

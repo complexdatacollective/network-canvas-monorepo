@@ -108,14 +108,14 @@ describe('copying between editors (one language’s document to another’s)', (
     });
     const english = renderSections({
       value: form,
-      versions: { onActivate: () => undefined },
+      versions: { onActivate: () => undefined, settings: [] },
     });
     const html = copyAll(await english.editor());
     cleanup();
 
     const spanish = renderSections({
       value: doc(paragraph()),
-      versions: { onActivate: () => undefined },
+      versions: { onActivate: () => undefined, settings: [] },
     });
     const editor = await spanish.editor();
     act(() => {

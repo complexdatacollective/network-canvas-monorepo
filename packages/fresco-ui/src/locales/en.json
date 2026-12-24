@@ -757,7 +757,11 @@
   },
   "frescoUi.richTextEditor.versionShowsNothing": {
     "defaultMessage": "nothing",
-    "description": "Stands for a case of conditional text that has no words, among the words of its other cases, in the element that shows the conditional text in a sentence (“friend / nothing”)."
+    "description": "Stands for a case of conditional text that has no words, among the words of its other cases, in the element that shows the conditional text in a sentence (“friend / nothing”) and in its tooltip (“Otherwise: nothing”)."
+  },
+  "frescoUi.richTextEditor.versionWithWords": {
+    "defaultMessage": "{label}: {words}",
+    "description": "One line of the tooltip of conditional text. label is the case, such as “If Age is at least 18” or “Otherwise”. words is what the participant sees in that case."
   },
   "frescoUi.richTextEditor.video": {
     "defaultMessage": "Video",

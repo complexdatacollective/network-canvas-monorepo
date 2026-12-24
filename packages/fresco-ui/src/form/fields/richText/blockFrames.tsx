@@ -503,7 +503,7 @@ const MODAL_MARKS = new Set([
  * it sees; the method is not part of its typed interface, and is left as it
  * was where it is missing.
  */
-const ignoreModalMarks = (view: EditorView): (() => void) => {
+export const ignoreModalMarks = (view: EditorView): (() => void) => {
   const observer: unknown = Reflect.get(view, 'domObserver');
   if (typeof observer !== 'object' || observer === null) {
     return () => undefined;

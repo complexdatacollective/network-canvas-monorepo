@@ -1150,7 +1150,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     ]) {
       const view = renderSections({
         value: form,
-        versions: { onActivate: () => undefined },
+        versions: { onActivate: () => undefined, settings: [] },
         toolbarOptions: {
           headings: true,
           lists: true,
@@ -1182,7 +1182,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     ) => {
       const view = renderSections({
         value: FORM,
-        versions: { onActivate: () => undefined },
+        versions: { onActivate: () => undefined, settings: [] },
         toolbarOptions: { headings: true, lists: true },
       });
       const editor = await view.editor();

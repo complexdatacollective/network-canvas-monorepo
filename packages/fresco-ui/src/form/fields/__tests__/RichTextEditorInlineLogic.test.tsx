@@ -1,25 +1,18 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { Editor, type TiptapEditorHTMLElement } from '@tiptap/core';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
-import { createRef, useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { createRef } from 'react';
+import { describe, expect, it } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
 import { withMod } from '../../../testing/modKey';
-import { withSafeTypingIntoRichText } from '../../../testing/withSafeTypingIntoRichText';
 import type { RichTextCommands } from '../richText/insertTools';
 import {
   INLINE_LOGIC_VERSION_LENGTH,
   inlineLogicVersionPreview,
   shownVersions,
 } from '../richText/versionsPill';
-import RichTextEditorField, {
-  type RichTextVersionsActivate,
-  type RichTextVersionsHandle,
-  RichTextVersionField,
-} from '../RichTextEditor';
+import RichTextEditorField from '../RichTextEditor';
 import {
   branch,
   doc,
@@ -32,202 +25,14 @@ import {
   value,
 } from './sectionEditor';
 import { chooseInsertItem } from './toolbarMenus';
-
-const hasEditor = (element: HTMLElement): element is TiptapEditorHTMLElement =>
-  'editor' in element && element.editor instanceof Editor;
-
-const editorOf = (element: HTMLElement): Editor => {
-  if (!hasEditor(element) || element.editor === undefined) {
-    throw new Error('not a rich text editor');
-  }
-  return element.editor;
-};
-
-const META = { logic: 'condition', condition: 'c1' };
-
-/** Inline logic as the value holds it: "Are you / Is {name} / Is this person". */
-const logic = (
-  versions: readonly Readonly<{
-    key: string;
-    content: JSONContent[];
-  }>[] = [
-    { key: 'participant', content: [text('Are you')] },
-    { key: 'named', content: [text('Is '), value('name')] },
-    { key: 'other', content: [text('Is this person')] },
-  ],
-): JSONContent => ({
-  type: 'versions',
-  attrs: {
-    label: 'Logic',
-    meta: META,
-    versions: versions.map(({ key, content }) => ({
-      key,
-      label: key,
-      content,
-    })),
-  },
-});
-
-const LIVING = doc(paragraph(logic(), text(' living or deceased?')));
-
-/** The `versions` element the field reports, wherever it is in the line. */
-const versionsIn = (reported: JSONContent | undefined) =>
-  reported?.content?.[0]?.content?.find((node) => node.type === 'versions');
-
-type Opened = Readonly<{
-  meta: unknown;
-  element: HTMLElement;
-  position: number;
-  handle: RichTextVersionsHandle;
-}>;
-
-/**
- * A single-line field holding inline logic, whose settings show a Show field
- * for each version (with a one-value Attribute tool), as a consumer's
- * popover does.
- */
-function Host({
-  initial,
-  onChange,
-  onActivate,
-  commandsRef,
-  changeMode = 'input',
-}: {
-  initial: JSONContent;
-  onChange: (value: JSONContent | undefined) => void;
-  onActivate?: (opened: Opened) => void;
-  commandsRef?: React.Ref<RichTextCommands>;
-  changeMode?: 'input' | 'blur';
-}) {
-  const [current, setCurrent] = useState<JSONContent | undefined>(initial);
-  const [opened, setOpened] = useState<Opened | null>(null);
-  const activate: RichTextVersionsActivate = (
-    meta,
-    element,
-    position,
-    handle,
-  ) => {
-    const next = { meta, element, position, handle };
-    onActivate?.(next);
-    setOpened(next);
-  };
-  const attributes = opened?.handle.attributes();
-  return (
-    <>
-      <RichTextEditorField
-        id="question"
-        name="question"
-        aria-label="Question"
-        singleLine
-        changeMode={changeMode}
-        inlineValues={inlineValuesFor({ name: 'Name' })}
-        versions={{ onActivate: activate }}
-        commandsRef={commandsRef}
-        value={current}
-        onChange={(next) => {
-          setCurrent(next);
-          onChange(next);
-        }}
-      />
-      {opened !== null && (
-        <section aria-label="Settings">
-          {attributes?.versions.map((version) => (
-            <RichTextVersionField
-              key={version.key}
-              versions={opened.handle}
-              versionKey={version.key}
-              aria-label={`Show for ${version.key}`}
-              placeholder="Nothing is shown"
-              insertTools={{
-                items: ({ commands }) => [
-                  {
-                    key: 'attribute',
-                    group: 'content',
-                    place: 'sentence',
-                    icon: null,
-                    label: 'Attribute',
-                    description: 'Show the value of an attribute.',
-                    disabled: false,
-                    onSelect: () => commands.insertInlineValue('name'),
-                  },
-                ],
-              }}
-            />
-          ))}
-          <button type="button" onClick={() => opened.handle.remove()}>
-            Delete logic
-          </button>
-          {/* As a consumer takes back logic just put in: what it wrapped
-              goes back in its place. */}
-          <button
-            type="button"
-            onClick={() =>
-              opened.handle.takeBack(
-                opened.handle.attributes()?.versions[0]?.content ?? [],
-              )
-            }
-          >
-            Take back logic
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              opened.handle.update({
-                // Named without their content, which is kept by key.
-                versions: [
-                  ...(opened.handle.attributes()?.versions ?? []).map(
-                    ({ key, label }) => ({ key, label }),
-                  ),
-                  { key: 'extra', label: 'extra' },
-                ],
-              })
-            }
-          >
-            Add else if
-          </button>
-        </section>
-      )}
-    </>
-  );
-}
-
-const renderHost = (
-  initial: JSONContent = LIVING,
-  props: Partial<Parameters<typeof Host>[0]> = {},
-) => {
-  const onChange = vi.fn<(value: JSONContent | undefined) => void>();
-  const onActivate = vi.fn<(opened: Opened) => void>();
-  const commandsRef = createRef<RichTextCommands>();
-  const user = withSafeTypingIntoRichText(userEvent.setup());
-  render(
-    <>
-      <Host
-        initial={initial}
-        onChange={onChange}
-        onActivate={onActivate}
-        commandsRef={commandsRef}
-        {...props}
-      />
-      <button type="button">Elsewhere</button>
-    </>,
-  );
-  const textbox = () => screen.findByRole('textbox', { name: 'Question' });
-  return {
-    user,
-    onChange,
-    onActivate,
-    textbox,
-    editor: async () => editorOf(await textbox()),
-    commands: () => {
-      if (commandsRef.current === null) throw new Error('no commands');
-      return commandsRef.current;
-    },
-    pill: () =>
-      screen.findByRole('button', {
-        name: 'Logic: Are you / Is Name / Is this person',
-      }),
-  };
-};
+import {
+  LIVING,
+  logic,
+  META,
+  renderHost,
+  SETTINGS,
+  versionsIn,
+} from './versionsHost';
 
 describe('shownVersions', () => {
   const shown = (...words: string[]) => shownVersions(words, (word) => word);
@@ -258,14 +63,15 @@ describe('inline logic in a line of text (versions in settings mode)', () => {
     const view = renderHost();
     const pill = await view.pill();
 
-    expect(pill).toHaveAttribute('aria-haspopup', 'dialog');
+    // Its settings open in the page, not over it.
+    expect(pill).not.toHaveAttribute('aria-haspopup');
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
     expect(pill.textContent).toBe('Are you/Is Name/Is this person');
     expect(
       pill.querySelector('[data-inline-logic-value="name"]'),
     ).toHaveTextContent('Name');
     // It never opens in place: no version is written in the line.
     expect(screen.queryByRole('textbox', { name: 'participant' })).toBeNull();
-    expect(pill).not.toHaveAttribute('aria-expanded');
   });
 
   it('tells whoever follows its handle of each change, with the same attributes until they change', async () => {
@@ -415,7 +221,7 @@ describe('the values and versions an inline logic pill shows', () => {
       aria-label="Question"
       singleLine
       inlineValues={inlineValuesFor(labels)}
-      versions={{ onActivate: () => undefined }}
+      versions={{ onActivate: () => undefined, settings: [] }}
       value={initial}
       onChange={() => undefined}
     />
@@ -527,7 +333,7 @@ describe('the values and versions an inline logic pill shows', () => {
 describe('the Show fields of inline logic', () => {
   const open = async (view: ReturnType<typeof renderHost>) => {
     await view.user.click(await view.pill());
-    return within(await screen.findByRole('region', { name: 'Settings' }));
+    return within(await screen.findByRole('group', SETTINGS));
   };
 
   it('are single-line editors with Bold, Italic and Insert', async () => {
@@ -815,7 +621,7 @@ describe('insertVersions', () => {
         wrapSelection: true,
       });
     });
-    const settings = await screen.findByRole('region', { name: 'Settings' });
+    const settings = await screen.findByRole('group', SETTINGS);
 
     await view.user.click(
       within(settings).getByRole('button', { name: 'Take back logic' }),
@@ -850,7 +656,7 @@ describe('insertVersions', () => {
         wrapSelection: true,
       });
     });
-    const settings = await screen.findByRole('region', { name: 'Settings' });
+    const settings = await screen.findByRole('group', SETTINGS);
 
     await view.user.click(
       within(settings).getByRole('button', { name: 'Take back logic' }),
@@ -981,7 +787,7 @@ describe('insertVersions', () => {
   it('replaces a selection only as far as the end of its first line', async () => {
     const view = renderSections({
       value: doc(paragraph(text('Hello')), paragraph(text('World'))),
-      versions: { onActivate: () => undefined },
+      versions: { onActivate: () => undefined, settings: [] },
     });
     const editor = await view.editor();
     act(() => {
@@ -1011,7 +817,7 @@ describe('insertVersions', () => {
         paragraph(text('Hello')),
         paragraph(text('World')),
       ),
-      versions: { onActivate: () => undefined },
+      versions: { onActivate: () => undefined, settings: [] },
     });
     const editor = await view.editor();
     act(() => {
@@ -1039,7 +845,7 @@ describe('insertVersions', () => {
   it('goes into a field’s question and hint, each of which stays one line', async () => {
     const view = renderSections({
       value: doc(fieldBlock('f1', 'v1', 'Are you here?', 'Say yes or no')),
-      versions: { onActivate: () => undefined },
+      versions: { onActivate: () => undefined, settings: [] },
     });
     const editor = await view.editor();
     const startOf = (part: 'fieldLabel' | 'fieldHint') => {
@@ -1098,7 +904,7 @@ describe('insertVersions', () => {
           { type: 'fieldHint' },
         ],
       }),
-      versions: { onActivate: () => undefined },
+      versions: { onActivate: () => undefined, settings: [] },
     });
     const editor = await view.editor();
     expect(() => editor.state.doc.check()).not.toThrow();
@@ -1112,7 +918,7 @@ describe('insertVersions', () => {
   it('goes on a new line below a selected block, as every inline insert goes, and says so to the insert tools', async () => {
     const view = renderSections({
       value: doc(fieldBlock('f1', 'v1', 'Your name'), paragraph(text('Hello'))),
-      versions: { onActivate: () => undefined },
+      versions: { onActivate: () => undefined, settings: [] },
     });
     const editor = await view.editor();
     act(() => {

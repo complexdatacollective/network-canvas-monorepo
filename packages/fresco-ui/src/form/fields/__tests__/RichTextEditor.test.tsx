@@ -896,7 +896,7 @@ const clipboardOf = (data: Readonly<Record<string, string>>) =>
   }) as unknown as DataTransfer;
 
 /** Inline logic whose settings the test does not open. */
-const OPENS_NOTHING = { onActivate: () => undefined };
+const OPENS_NOTHING = { onActivate: () => undefined, settings: [] };
 
 describe('a single-line RichTextEditorField with versions', () => {
   it('keeps the versions a stored line holds', async () => {
@@ -1048,7 +1048,7 @@ describe('typing into an ordinary field that holds text', () => {
     ['a plain field', {}],
     [
       'a field that holds inline logic',
-      { versions: { onActivate: () => undefined } },
+      { versions: { onActivate: () => undefined, settings: [] } },
     ],
   ])('puts the words typed at the start of %s', async (_name, options) => {
     const onChange = vi.fn();

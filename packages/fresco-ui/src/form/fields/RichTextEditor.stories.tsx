@@ -2,7 +2,7 @@ import { Autocomplete } from '@base-ui/react/autocomplete';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { JSONContent } from '@tiptap/react';
 import { Braces, Split, Trash2 } from 'lucide-react';
-import { type ComponentProps, useState } from 'react';
+import { type ComponentProps, useState, useSyncExternalStore } from 'react';
 import { action } from 'storybook/actions';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { z } from 'zod/mini';
@@ -29,7 +29,6 @@ import RichTextEditorField, {
   type RichTextInlineValueSlots,
   type RichTextVersionsHandle,
   RichTextVersionField,
-  useInlineSettingsOpen,
 } from './RichTextEditor';
 
 const meta: Meta<typeof RichTextEditorField> = {
@@ -1762,80 +1761,40 @@ const attributeTool: RichTextInsertTools = {
   ],
 };
 
-type OpenedLogic = Readonly<{
-  element: HTMLElement;
-  handle: RichTextVersionsHandle;
-}>;
-
-/**
- * A consumer's settings for inline logic: a Show field for each version,
- * anchored to the pill. Closing them hands the keyboard back to the line,
- * with the logic selected.
- */
-function LogicSettings({
-  opened,
-  onClose,
-}: {
-  opened: OpenedLogic | null;
-  onClose: () => void;
-}) {
-  const versions = opened?.handle.attributes()?.versions ?? [];
-  useInlineSettingsOpen(opened?.element);
+/** The settings of inline logic: a Show field for each version. */
+function LogicSettings({ handle }: { handle: RichTextVersionsHandle }) {
+  const attributes = useSyncExternalStore(handle.subscribe, handle.attributes);
   return (
-    <Popover
-      open={opened !== null}
-      onOpenChange={(open) => {
-        if (open) return;
-        const handle = opened?.handle;
-        onClose();
-        // Back to the line, with the logic selected, once the settings
-        // have gone.
-        queueMicrotask(() => handle?.select());
-      }}
-    >
-      <PopoverContent
-        anchor={opened?.element ?? null}
-        side="bottom"
-        align="start"
-        aria-label="Logic"
-        className="w-[480px]"
-        finalFocus={false}
+    <>
+      {attributes?.versions.map((version) => (
+        <div key={version.key} className="mb-4">
+          <p className="text-info mb-1 text-sm font-semibold">
+            {version.label}
+          </p>
+          <RichTextVersionField
+            versions={handle}
+            versionKey={version.key}
+            aria-label={`Show: ${version.label}`}
+            placeholder="Nothing is shown"
+            insertTools={attributeTool}
+          />
+        </div>
+      ))}
+      <Button
+        size="sm"
+        color="destructive"
+        icon={<Trash2 />}
+        onClick={() => handle.remove()}
       >
-        {versions.map((version) => (
-          <div key={version.key} className="mb-4">
-            <p className="text-info mb-1 text-sm font-semibold">
-              {version.label}
-            </p>
-            {opened !== null && (
-              <RichTextVersionField
-                versions={opened.handle}
-                versionKey={version.key}
-                aria-label={`Show: ${version.label}`}
-                placeholder="Nothing is shown"
-                insertTools={attributeTool}
-              />
-            )}
-          </div>
-        ))}
-        <Button
-          size="sm"
-          color="destructive"
-          icon={<Trash2 />}
-          onClick={() => {
-            opened?.handle.remove();
-            onClose();
-          }}
-        >
-          Delete logic
-        </Button>
-      </PopoverContent>
-    </Popover>
+        Delete logic
+      </Button>
+    </>
   );
 }
 
 function InlineLogicEditor({ initial }: { initial: JSONContent }) {
   const [value, setValue] = useState<JSONContent | undefined>(initial);
-  const [opened, setOpened] = useState<OpenedLogic | null>(null);
+  const [opened, setOpened] = useState<RichTextVersionsHandle | null>(null);
   return (
     <div className="flex w-[560px] flex-col gap-4">
       <RichTextEditorField
@@ -1845,15 +1804,24 @@ function InlineLogicEditor({ initial }: { initial: JSONContent }) {
         singleLine
         inlineValues={offeredValues}
         versions={{
-          onActivate: (_meta, element, _position, handle) =>
-            setOpened({ element, handle }),
+          onActivate: (_meta, _element, _position, handle) => setOpened(handle),
+          settings:
+            opened === null
+              ? []
+              : [
+                  {
+                    handle: opened,
+                    name: 'Logic settings',
+                    onClose: () => setOpened(null),
+                    children: <LogicSettings handle={opened} />,
+                  },
+                ],
         }}
         insertTools={logicTool}
         changeMode="input"
         value={value}
         onChange={setValue}
       />
-      <LogicSettings opened={opened} onClose={() => setOpened(null)} />
       <pre data-testid="value" className="text-xs whitespace-pre-wrap">
         {JSON.stringify(value)}
       </pre>
@@ -1863,22 +1831,24 @@ function InlineLogicEditor({ initial }: { initial: JSONContent }) {
 
 /**
  * Inline logic: a line of text that reads differently in different cases.
- * `versions={{ onActivate }}` draws each set of versions
- * as a pill that shows them ("Are you / Is this person"); clicking it, or
- * Enter or Space while it is selected, asks the consumer to open its
- * settings, where each version is written in a single-line Show field
- * (`RichTextVersionField`) with Bold, Italic and an Insert menu of the
+ * `versions` draws each set of versions as a pill that shows them
+ * ("Are you / Is this person"), and each case with its words in a tooltip.
+ * Clicking it, or Enter or Space while it is selected, asks the consumer for
+ * its `settings`, which open in the page under the line, for as long as the
+ * logic is selected. Each version is written there in a single-line Show
+ * field (`RichTextVersionField`) with Bold, Italic and an Insert menu of the
  * consumer's own items and emoji. The Show fields' edits are the line's: one
- * history undoes both. The logic has the focus ring in place of the line while
- * it is selected, and keeps it while its settings are open, with
- * `useInlineSettingsOpen`.
+ * history undoes both.
  * The Logic item of the Insert menu here puts it in with
  * `commands.insertVersions`, wrapping the line into the first version.
  *
  * ```tsx
  * <RichTextEditorField
  *   singleLine
- *   versions={{ onActivate: (meta, element, position, handle) => open(...) }}
+ *   versions={{
+ *     onActivate: (meta, element, position, handle) => setOpened(handle),
+ *     settings: opened === null ? [] : [{ handle: opened, name, onClose, children }],
+ *   }}
  *   insertTools={{
  *     items: ({ commands }) => [
  *       { key: 'logic', group: 'content', place: 'sentence', icon, label: 'Logic', disabled: false,
@@ -1905,20 +1875,21 @@ export const InlineLogic: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
     const editor = await canvas.findByRole('textbox', { name: 'Question' });
 
     // The Logic item wraps the line into the first version, and the logic's
     // settings open at once.
     await userEvent.click(editor);
     await chooseInsertItem(canvasElement, /^Logic/);
-    const settings = await body.findByRole('dialog', { name: 'Logic' });
+    const settings = await canvas.findByRole('group', {
+      name: 'Logic settings',
+    });
     const ifShow = within(settings).getByRole('textbox', { name: 'Show: If' });
     await expect(ifShow).toHaveTextContent('Are you living or deceased?');
     const pill = canvas.getByRole('button', {
       name: 'Logic: Are you living or deceased? / nothing',
     });
-    await expect(pill).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(pill).toHaveAttribute('aria-expanded', 'true');
 
     // A Show field has Bold, Italic and the Insert menu.
     const otherShow = within(settings).getByRole('textbox', {
@@ -1960,7 +1931,9 @@ export const InlineLogic: Story = {
     // logic selected.
     await userEvent.keyboard('{Escape}');
     await waitFor(() =>
-      expect(body.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+      expect(
+        canvas.queryByRole('group', { name: 'Logic settings' }),
+      ).toBeNull(),
     );
     await waitFor(() => expect(editor).toHaveFocus());
     const logicPill = canvas.getByRole('button', { name: /^Logic: / });
@@ -1972,7 +1945,9 @@ export const InlineLogic: Story = {
 
     // Enter opens the settings again; the pill never opens in place.
     await userEvent.keyboard('{Enter}');
-    await body.findByRole('dialog', { name: 'Logic' });
+    await canvas.findByRole('group', {
+      name: 'Logic settings',
+    });
     await expect(canvas.queryByRole('textbox', { name: 'If' })).toBeNull();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(editor).toHaveFocus());
@@ -2075,7 +2050,7 @@ function TouchingTextEditor({
         name="touching-text"
         aria-label="Question"
         inlineValues={touchingTextValues}
-        versions={{ onActivate: () => undefined }}
+        versions={{ onActivate: () => undefined, settings: [] }}
         changeMode="input"
         value={value}
         onChange={setValue}
@@ -2880,7 +2855,7 @@ function EditorWithInsertMenu({
       name="insert-menu"
       toolbarOptions={{ links: true, thematicBreak: true }}
       inlineValues={offeredValues}
-      versions={{ onActivate: () => undefined }}
+      versions={{ onActivate: () => undefined, settings: [] }}
       assetBlocks={storyAssetBlocks}
       insertTools={insertTools}
       initial={{ type: 'doc', content: [{ type: 'paragraph' }] }}

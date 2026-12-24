@@ -101,6 +101,7 @@ import type { CreateFormFieldProps } from '../Field/types';
 import { textEntryDirection } from '../textEntryDirection';
 import { getInputState } from '../utils/getInputState';
 import InputField from './InputField';
+import { afterEffects } from './richText/afterEffects';
 import {
   ContentAtCaret,
   insertAtCaret,
@@ -233,15 +234,24 @@ import {
 } from './richText/typedSuggestions';
 import { useCaretHandBack } from './richText/useCaretHandBack';
 import {
-  activateOnceDrawn,
   NestedEditingContext,
   type RichTextVersionsActivate,
   type RichTextVersionsOptions,
+  settingsIn,
   type VersionFieldSupport,
   VersionsNode,
   versionPlaceOf,
 } from './richText/versionsNode';
 import { VERSIONS_NODE } from './richText/versionsNodeName';
+import {
+  VERSIONS_SETTINGS,
+  VersionsSettingsContext,
+  VersionsSettingsShelf,
+} from './richText/versionsSettings';
+import {
+  openVersionsSettings,
+  VersionsSettingsPlace,
+} from './richText/versionsSettingsPlace';
 
 const messages = defineMessages({
   emojiMenu: {
@@ -493,7 +503,8 @@ export type {
   RichTextVersionsInsert,
 } from './richText/insertTools';
 export { RichTextVersionField } from './richText/versionsNode';
-export { VERSIONS_NODE };
+export type { RichTextVersionsSettings } from './richText/versionsSettings';
+export { VERSIONS_NODE, VERSIONS_SETTINGS };
 export { useInlineSettingsOpen } from './richText/inlineFocus';
 export {
   InlineLogicPillMark,
@@ -504,6 +515,8 @@ export {
   LogicIcon,
   shownVersions,
 } from './richText/versionsPill';
+
+const NO_SETTINGS: RichTextVersionsOptions['settings'] = [];
 
 const swallowKeystroke = () => true;
 
@@ -1344,7 +1357,10 @@ function createCustomExtensions({
   }
 
   if (versions) {
-    extensions.push(VersionsNode);
+    extensions.push(
+      VersionsNode,
+      VersionsSettingsPlace.configure({ singleLine }),
+    );
   }
 
   if (inlineValues !== undefined || versions) {
@@ -1552,8 +1568,7 @@ const versionsInsertRange = (
  * its first line, or wraps that (or, with nothing selected, the caret's
  * line) into the first version (`RichTextCommands.insertVersions`; see
  * `versionsInsertRange`), and selects it. At a gap, on the line that typing
- * there makes (see `lineAtGap`). Its settings open as soon as it is drawn.
- * Refused where none can go.
+ * there makes (see `lineAtGap`). Refused where none can go.
  */
 const versionsInsertion =
   (insert: RichTextVersionsInsert): Command =>
@@ -1580,9 +1595,7 @@ const versionsInsertion =
       // content goes (see `placeInline`): there is no line to wrap.
       if (selectedBlockAt(scratch.selection) !== null) {
         const node = make(null);
-        if (!placeInline(scratch, Fragment.from(node))) return false;
-        if (dispatch !== undefined) activateOnceDrawn(node);
-        return true;
+        return placeInline(scratch, Fragment.from(node));
       }
       const wrap = insert.wrapSelection === true;
       lineAtGap(scratch);
@@ -1603,7 +1616,6 @@ const versionsInsertion =
       scratch.replaceWith(from, to, node);
       scratch.setSelection(NodeSelection.create(scratch.doc, from));
       scratch.scrollIntoView();
-      if (dispatch !== undefined) activateOnceDrawn(node);
       return true;
     });
 
@@ -2010,8 +2022,9 @@ type RichTextEditorFieldProps = CreateFormFieldProps<
      * that reads differently in different cases (see
      * `RichTextVersionsAttributes`). Each set of versions is a pill that
      * shows its versions; clicking it, or Enter or Space while it is
-     * selected, calls `onActivate` for the consumer to open its settings,
-     * where each version is written in a `RichTextVersionField`. Put one in
+     * selected, calls `onActivate` for the consumer to give its `settings`,
+     * which open under its line and where each version is written in a
+     * `RichTextVersionField`. Put one in
      * with `RichTextCommands.insertVersions`. Without it, the text contains
      * no versions.
      */
@@ -2119,6 +2132,7 @@ export default function RichTextEditorField({
   const intl = useAppIntl();
   const offersVersions = versionsOption !== undefined;
   const onActivateVersions = versionsOption?.onActivate;
+  const versionsSettings = versionsOption?.settings ?? NO_SETTINGS;
   const onChangeRef = useRef(onChange);
   // Where in the text what is open (`openMenu`) was asked for: the editor,
   // and the position. Null when it was asked for from the toolbar, and once
@@ -2655,6 +2669,14 @@ export default function RichTextEditorField({
       (...activation) =>
         onActivateRef.current?.(...activation),
   );
+  // What a case is called, read when a pill's tooltip is drawn.
+  const caseLabelRef = useRef(versionsOption?.caseLabel);
+  useLayoutEffect(() => {
+    caseLabelRef.current = versionsOption?.caseLabel;
+  });
+  const [caseLabel] = useState(
+    () => (meta: unknown, key: string) => caseLabelRef.current?.(meta, key),
+  );
   // How a value is drawn, for the pill of inline logic.
   const [valueSpec] = useState(
     () => (valueId: string) => sources.inlineValues.current()?.spec(valueId),
@@ -2705,7 +2727,11 @@ export default function RichTextEditorField({
         state: showFieldState,
         singleLine: true,
       }),
-      contentClassName: editorContentVariants({ singleLine: true }),
+      contentClassName: editorContentVariants({
+        singleLine: true,
+        // Beside its case, it has less room than a field of its own.
+        className: 'flex-[1_1_8rem] ps-4',
+      }),
       flush: (next) => {
         if (next instanceof Node && fieldRef.current?.contains(next)) return;
         const pending = unemittedDocumentRef.current;
@@ -2737,6 +2763,7 @@ export default function RichTextEditorField({
       onActivate: activateVersions,
       valueSpec,
       versionField,
+      caseLabel,
     }),
     [
       versionExtensions,
@@ -2747,6 +2774,7 @@ export default function RichTextEditorField({
       activateVersions,
       valueSpec,
       versionField,
+      caseLabel,
     ],
   );
 
@@ -2932,7 +2960,7 @@ export default function RichTextEditorField({
     // the field offers — the single-line restriction included — rebuilds the
     // editor, and this effect runs once more against the outgoing one before
     // the new one arrives.
-    if (!editor || editor.isDestroyed) return;
+    if (!editor || editor.isDestroyed) return undefined;
 
     const rebuilt = syncedEditorRef.current !== editor;
     syncedEditorRef.current = editor;
@@ -2945,17 +2973,20 @@ export default function RichTextEditorField({
     if (rebuilt && unemittedDocumentRef.current !== null) {
       unemittedDocumentRef.current = null;
       onChangeRef.current?.(editor.getJSON());
-      return;
+      return undefined;
     }
 
     if (value === undefined) {
-      if (!editor.isEmpty) showHostDocument(editor, null);
-      return;
+      return afterEffects(() => {
+        if (!editor.isDestroyed && !editor.isEmpty) {
+          showHostDocument(editor, null);
+        }
+      });
     }
 
     // Don't overwrite the editor mid-edit; the effect re-runs on blur
     // (isFocused is a dependency) to apply any value change deferred here.
-    if (isFocused) return;
+    if (isFocused) return undefined;
 
     // The document comparison is the ONLY guard. A one-shot "ignore the next
     // sync" flag used to sit here as well, meant to swallow the echo of this
@@ -2970,9 +3001,6 @@ export default function RichTextEditorField({
     // single-line field flattens what it is given, so a host that keeps
     // sending two paragraphs would otherwise never match and the document
     // would be replaced again on every pass.
-    const incoming = singleLine
-      ? asOneLine(value, editor.schema)
-      : documentInSchema(value, editor.schema);
     // Compared as documents, not as JSON: the host's JSON can leave out an
     // attribute that has its default value (a field with no input control),
     // which the editor's JSON writes out, and the two are then the same
@@ -2981,9 +3009,15 @@ export default function RichTextEditorField({
     // selected field stay where they are), but it starts the history again:
     // each time the host sent back the editor's own document, the
     // researcher's edits would be taken out of Undo.
-    if (!documentFor(editor, incoming).eq(editor.state.doc)) {
-      showHostDocument(editor, incoming);
-    }
+    return afterEffects(() => {
+      if (editor.isDestroyed) return;
+      const incoming = singleLine
+        ? asOneLine(value, editor.schema)
+        : documentInSchema(value, editor.schema);
+      if (!documentFor(editor, incoming).eq(editor.state.doc)) {
+        showHostDocument(editor, incoming);
+      }
+    });
   }, [editor, value, isFocused, singleLine]);
 
   // A LAYOUT effect: the editable flag lives in the DOM as `contenteditable`,
@@ -3195,6 +3229,7 @@ export default function RichTextEditorField({
         // Here and now: the settings that open take focus from it.
         into.view.focus();
         revealInserted(into, position);
+        openVersionsSettings(into, position);
         return elementAt(into, position);
       },
       removeInlineValues: (valueId) => {
@@ -4090,6 +4125,19 @@ export default function RichTextEditorField({
         />
       )}
       {singleLine && toolbar}
+      {editor !== null && !editor.isDestroyed && (
+        <VersionsSettingsContext.Provider value={versionsSettings}>
+          {settingsIn(editor, versionsSettings).map((settings) => (
+            <VersionsSettingsShelf
+              key={settings.handle.id}
+              editor={editor}
+              singleLine={singleLine}
+              hasGutters={showsBlockFrames}
+              settings={settings}
+            />
+          ))}
+        </VersionsSettingsContext.Provider>
+      )}
     </div>
   );
 }
