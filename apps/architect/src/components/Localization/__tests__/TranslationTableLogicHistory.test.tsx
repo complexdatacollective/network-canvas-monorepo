@@ -188,8 +188,15 @@ const openLabelPopover = async (
     return found;
   });
   await clickPill(user, pill);
-  return screen.findByRole('dialog', { name: LABEL_POPOVER });
+  const popover = await screen.findByRole('dialog', { name: LABEL_POPOVER });
+  // The popover takes the keyboard a moment after it is drawn. Until then a
+  // key goes to the cell, where Escape stops the editing.
+  await waitFor(() => expect(popover).toContainElement(focused()));
+  return popover;
 };
+
+const focused = () =>
+  document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
 describe('TranslationTable: a change to a rule made from a cell', () => {
   it('is taken back by Undo in the cell', async () => {
