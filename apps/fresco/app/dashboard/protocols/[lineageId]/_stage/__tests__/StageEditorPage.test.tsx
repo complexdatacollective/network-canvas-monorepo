@@ -7,7 +7,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { Activity, useState } from 'react';
+import {
+  Activity,
+  type ComponentProps,
+  type MouseEvent,
+  useState,
+} from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
@@ -38,9 +43,48 @@ const { pathname, router } = vi.hoisted(() => ({
     bfcacheId: 'entry',
   },
 }));
+const { saveBlob } = vi.hoisted(() => ({
+  saveBlob: vi.fn((_file: Blob, _name: string) =>
+    Promise.resolve({ saved: true }),
+  ),
+}));
+vi.mock('@codaco/fresco-ui/utils/saveBlob', () => ({ saveBlob }));
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname.current,
   useRouter: () => router,
+}));
+vi.mock('next/link', () => ({
+  default: ({
+    children,
+    href,
+    onNavigate,
+    replace,
+    scroll: _scroll,
+    ...props
+  }: ComponentProps<'a'> & {
+    href: string;
+    replace?: boolean;
+    scroll?: boolean;
+    onNavigate?: (event: { preventDefault: () => void }) => void;
+  }) => (
+    <a
+      href={href}
+      {...props}
+      onClick={(event: MouseEvent) => {
+        event.preventDefault();
+        if (event.metaKey) return;
+        let prevented = false;
+        onNavigate?.({
+          preventDefault: () => {
+            prevented = true;
+          },
+        });
+        if (!prevented) router[replace ? 'replace' : 'push'](href);
+      }}
+    >
+      {children}
+    </a>
+  ),
 }));
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
 
@@ -254,6 +298,27 @@ describe('an open stage', () => {
     expect(destinations()).toEqual([]);
   });
 
+  it('asks before another stage from the menu replaces it', async () => {
+    open({ stageId });
+    fireEvent.change(await nameField(), { target: { value: 'Welcome back' } });
+    const other = `/dashboard/protocols/study/draft/stages/${fixtureStageId('sociogram-1')}`;
+    const link = within(
+      screen.getByRole('list', { name: 'Stages in this protocol' }),
+    )
+      .getAllByRole('link')
+      .find((entry) => entry.getAttribute('href') === other);
+    if (link === undefined) throw new Error('The menu has no such stage');
+    fireEvent.click(link);
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Discard unsaved stage changes?',
+    });
+    expect(destinations()).toEqual([]);
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Discard changes and leave' }),
+    );
+    await waitFor(() => expect(destinations()).toEqual([other]));
+  });
+
   it('undoes a change with the keyboard, but not from a text field', async () => {
     open({ stageId });
     const name = await nameField();
@@ -273,6 +338,53 @@ describe('an open stage', () => {
   });
 });
 
+describe('the walkthrough of an open stage', () => {
+  it('opens from the header, and marks the section that it is about', async () => {
+    open({ stageId });
+    await nameField();
+    fireEvent.click(await screen.findByRole('button', { name: 'Walkthrough' }));
+    const guide = await screen.findByRole('region', {
+      name: 'What an information stage is',
+    });
+    const outline = within(
+      screen.getByRole('navigation', { name: 'Stage sections' }),
+    );
+    for (let step = 0; step < 10; step += 1) {
+      if (document.querySelector('[aria-current="step"]') !== null) break;
+      fireEvent.click(within(guide).getByRole('button', { name: 'Next' }));
+    }
+    const current = outline
+      .getAllByRole('button')
+      .filter((entry) => entry.getAttribute('aria-current') === 'step');
+    expect(current).toHaveLength(1);
+  });
+
+  it('opens at a section from the title of the section', async () => {
+    open({ stageId });
+    await nameField();
+    const [atSection] = await screen.findAllByRole('button', {
+      name: /^Walk me through/,
+    });
+    if (atSection === undefined) throw new Error('No section has a guide');
+    fireEvent.click(atSection);
+    await waitFor(() =>
+      expect(document.querySelector('[aria-current="step"]')).not.toBeNull(),
+    );
+  });
+
+  it('ends when the page is left', async () => {
+    const client = open({ stageId });
+    await nameField();
+    fireEvent.click(await screen.findByRole('button', { name: 'Walkthrough' }));
+    const name = 'What an information stage is';
+    await screen.findByRole('region', { name });
+    client.hidePage();
+    client.showPage();
+    await nameField();
+    expect(screen.queryByRole('region', { name })).not.toBeInTheDocument();
+  });
+});
+
 describe('the preview of an open stage', () => {
   const preview = async () =>
     fireEvent.click(
@@ -284,8 +396,9 @@ describe('the preview of an open stage', () => {
     const openPreview = vi.spyOn(client.host('draft').preview, 'open');
     fireEvent.change(await nameField(), { target: { value: 'Welcome back' } });
     await preview();
-    await waitFor(() => expect(openPreview).toHaveBeenCalledOnce());
-    const shown = openPreview.mock.calls[0]?.[0];
+    // A browser opens a window only while it handles the click.
+    expect(openPreview).toHaveBeenCalledOnce();
+    const shown = await openPreview.mock.calls[0]?.[0];
     expect(shown?.protocol.stages[shown.startStage]).toMatchObject({
       id: stageId,
       label: 'Welcome back',
@@ -302,7 +415,7 @@ describe('the preview of an open stage', () => {
         name: 'The preview could not be opened',
       }),
     ).toHaveTextContent('This stage has problems.');
-    expect(openPreview).not.toHaveBeenCalled();
+    await expect(openPreview.mock.calls[0]?.[0]).resolves.toBeNull();
   });
 });
 
@@ -436,6 +549,149 @@ describe('a stage that cannot be edited', () => {
         name: 'Show all stages',
       }),
     ).toHaveAttribute('href', '/dashboard/protocols/study/draft/stages');
+  });
+});
+
+describe('a stage that another person removes', () => {
+  const remove = (client: ReturnType<typeof createFakeClient>) =>
+    act(() => {
+      const { protocol } = client.host('draft').protocol.getSnapshot();
+      client.setDraft({
+        ...protocol,
+        stages: protocol.stages.filter(({ id }) => id !== stageId),
+      });
+    });
+
+  it('is not found when nothing in it was changed', async () => {
+    const client = open({ stageId });
+    await nameField();
+    act(() => client.setLease(following));
+    remove(client);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Stage not found' }),
+    ).toBeVisible();
+  });
+
+  it('keeps the changes on the screen, and offers to copy or download them', async () => {
+    const write = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: write },
+    });
+    const client = open({ stageId });
+    fireEvent.change(await nameField(), { target: { value: 'Welcome back' } });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Finished Editing' }),
+      ).not.toHaveAttribute('aria-disabled'),
+    );
+    act(() => client.setLease(following));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Finished Editing' }),
+      ).not.toBeInTheDocument(),
+    );
+    remove(client);
+
+    const notice = await screen.findByRole('alert', {
+      name: 'Another person removed this stage',
+    });
+    expect(await nameField()).toHaveValue('Welcome back');
+    fireEvent.click(
+      within(notice).getByRole('button', { name: 'Copy the stage' }),
+    );
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('"label": "Welcome back"'),
+    );
+
+    fireEvent.click(
+      within(notice).getByRole('button', { name: 'Download the stage' }),
+    );
+    expect(saveBlob).toHaveBeenCalledOnce();
+    const [file, name] = saveBlob.mock.calls[0] ?? [];
+    expect(name).toBe('Welcome back.json');
+    expect(await file?.text()).toContain('"label": "Welcome back"');
+
+    act(() => client.setLease({ status: 'editing', request: null }));
+    expect(await nameField()).toHaveValue('Welcome back');
+    expect(
+      screen.queryByRole('button', { name: 'Finished Editing' }),
+    ).not.toBeInTheDocument();
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
+});
+
+describe('the interface of a new stage', () => {
+  const chooser = () =>
+    screen.findByRole(
+      'dialog',
+      { name: 'Select an Interface Type' },
+      { timeout: 10_000 },
+    );
+  const chooseSociogram = async () =>
+    fireEvent.click(
+      await within(await chooser()).findByRole('button', {
+        name: /^Sociogram/,
+      }),
+    );
+
+  it('is chosen first, and then takes the place of the choice', async () => {
+    open({ type: '', at: 2 });
+    await chooseSociogram();
+    await waitFor(() =>
+      expect(router.replace.mock.calls.map(([to]) => String(to))).toEqual([
+        '/dashboard/protocols/study/draft/stages/new?type=Sociogram&at=2',
+      ]),
+    );
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('is for the end of the protocol when the address has no position', async () => {
+    open({ type: '', at: null });
+    await chooseSociogram();
+    await waitFor(() =>
+      expect(destinations()).toEqual([
+        '/dashboard/protocols/study/draft/stages/new?type=Sociogram',
+      ]),
+    );
+  });
+
+  it('leads back to the stages when nothing is chosen', async () => {
+    open({ type: '', at: 2 });
+    fireEvent.click(
+      within(await chooser()).getByRole('button', { name: 'Cancel' }),
+    );
+    await waitFor(() =>
+      expect(destinations()).toEqual([
+        '/dashboard/protocols/study/draft/stages',
+      ]),
+    );
+  });
+
+  it('can be chosen again when the page is shown again', async () => {
+    const page = open({ type: '', at: 2 });
+    fireEvent.click(
+      within(await chooser()).getByRole('button', { name: 'Cancel' }),
+    );
+    await waitFor(() => expect(destinations()).toHaveLength(1));
+    page.hidePage();
+    page.showPage();
+    expect(await chooser()).toBeVisible();
+    expect(destinations()).toHaveLength(1);
+  });
+
+  it('is not asked for while another person is editing', async () => {
+    const client = open({ type: '', at: 2 });
+    await chooser();
+    act(() => client.setLease(following));
+    expect(
+      await screen.findByRole('heading', {
+        name: 'You cannot add a stage now',
+      }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
   });
 });
 

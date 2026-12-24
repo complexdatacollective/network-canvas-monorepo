@@ -146,7 +146,9 @@ export default function ProtocolMenu({
         )}
         <SourceSelector section={current ?? 'stages'} />
         <ReadOnlyNotice />
-        <SaveStatus isStageOpen={isStageOpen} />
+        <div className="mt-2 empty:hidden [@media(max-height:800px)]:mt-1.5">
+          <SaveStatus isStageOpen={isStageOpen} />
+        </div>
       </div>
       <nav
         aria-label={intl.formatMessage(messages.sections)}

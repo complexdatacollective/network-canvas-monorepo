@@ -289,6 +289,67 @@ describe('the menu of a protocol', () => {
   });
 });
 
+describe('the bar on a narrow screen', () => {
+  const bar = () => {
+    const opener = screen.getByRole('button', {
+      name: 'Open the menu of Transnational Networks',
+    });
+    // The menu beside it is not displayed on a narrow screen.
+    const around = opener.closest<HTMLElement>('[data-protocol-bar]');
+    if (around === null) throw new Error('The button is not in a bar');
+    return within(around);
+  };
+
+  it('shows and announces whether the draft is saved', async () => {
+    const retry = vi.fn();
+    const { client } = await open();
+    const status = bar().getByText('Saved').closest('[role="status"]');
+    expect(status).toBeVisible();
+    act(() => client.setSaves('saving'));
+    expect(status).toHaveTextContent('Saving…');
+    act(() => client.setSaves({ failed: true, retry }));
+    expect(bar().getByRole('alert')).toHaveTextContent('Not saved');
+    fireEvent.click(bar().getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('shows and announces that another person took over', async () => {
+    const { client } = await open();
+    const empty = screen
+      .getAllByRole('status')
+      .find(
+        (region) =>
+          region.textContent === '' &&
+          region.closest('aside, [aria-hidden="true"]') === null,
+      );
+    expect(empty).toBeDefined();
+    act(() => client.setLease(following));
+    expect(empty).toBeInTheDocument();
+    expect(empty).toHaveTextContent(
+      'Ana Ruiz Ortega is editing, so you can only view the draft.',
+    );
+  });
+});
+
+describe('a request to edit', () => {
+  it('that gets no answer is explained, and can be repeated', async () => {
+    const client = createFakeClient({
+      protocol: fixtureProtocol(),
+      lease: following,
+    });
+    vi.spyOn(client.lease, 'request').mockRejectedValue(new Error('offline'));
+    const { menu } = await open({ client });
+    const ask = menu.getByRole('button', { name: 'Ask to edit' });
+    fireEvent.click(ask);
+    const dialog = await screen.findByRole('dialog', {
+      name: 'You cannot edit the draft now',
+    });
+    expect(dialog).toHaveTextContent('Fresco could not reach the server.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'OK' }));
+    expect(ask).not.toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
 describe('a published version', () => {
   it('can only be read', async () => {
     const { menu } = await open({ source: 'v2', issues: [issue('a')] });
@@ -457,6 +518,27 @@ describe('undo', () => {
 });
 
 describe('an open stage', () => {
+  it('does nothing with Undo until its editor has loaded', async () => {
+    const client = createFakeClient({ protocol: fixtureProtocol() });
+    const { history } = client.host('draft');
+    const undo = vi.spyOn(history, 'undo');
+    vi.spyOn(history.state, 'getSnapshot').mockReturnValue({
+      canUndo: true,
+      canRedo: true,
+    });
+    const { rerender } = await open({ client, page: stagePage });
+    for (const name of ['Undo', 'Redo']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(button);
+    }
+    expect(undo).not.toHaveBeenCalled();
+
+    rerender({ client, children: <OpenStage changed /> });
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(steps.undo).toHaveBeenCalledOnce();
+  });
+
   const stagePage = `stages/${fixtureStageId('sociogram-1')}`;
 
   it('replaces Publish by the ways to leave it', async () => {

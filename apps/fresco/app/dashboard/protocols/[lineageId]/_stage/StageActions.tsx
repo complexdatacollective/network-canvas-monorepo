@@ -88,8 +88,11 @@ export default function StageActions({
   access,
   check,
   history,
+  isRemoved,
   onCancel,
 }: Pick<StageEditorActionContext, 'formId' | 'access' | 'check' | 'history'> & {
+  /** Whether the protocol no longer contains the stage. */
+  isRemoved: boolean;
   onCancel: () => void;
 }) {
   const intl = useAppIntl();
@@ -100,7 +103,7 @@ export default function StageActions({
 
   const isNew = creation !== undefined;
   // The editor cannot lose a stage that is not in the protocol yet.
-  const isReadOnly = access === 'readOnly' || (isNew && readOnly);
+  const isReadOnly = access === 'readOnly' || isRemoved || (isNew && readOnly);
   const canFinish = access === 'editing' && (dirty || isNew);
   useStageToolbar(
     useMemo(

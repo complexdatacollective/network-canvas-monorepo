@@ -37,6 +37,8 @@ type FakeClient = Omit<ProtocolEditingClient, 'host'> &
     /** What the server would report, such as that another person edits. */
     setLease: (lease: LeaseView) => void;
     setSaves: (saves: SaveState) => void;
+    /** Replaces the draft, as when another person saves a change. */
+    setDraft: (protocol: CurrentProtocol) => void;
   }>;
 
 const DONE: Outcome<null> = { data: null, error: null };
@@ -90,7 +92,9 @@ const accessFor = (lease: LeaseView): EditorAccess => {
 /**
  * A `ProtocolEditingClient` that keeps everything in memory, for tests and
  * stories. When the lease changes, `host('draft')` returns a new host with the
- * stored protocol, because the access of a memory host never changes.
+ * stored protocol, because the access of a memory host never changes. A host
+ * that was read before stays as it was, and the new one has only the files in
+ * `resources`, without those that were imported since.
  */
 export function createFakeClient({
   protocol,
@@ -128,6 +132,12 @@ export function createFakeClient({
       );
     }
     lease.set(next);
+  };
+
+  const setDraft = (next: CurrentProtocol) => {
+    const current = lease.readable.getSnapshot();
+    draftHost = createDraftHost(next, accessFor(current));
+    lease.set({ ...current });
   };
 
   const versionHost = (source: SourceId) => {
@@ -224,6 +234,7 @@ export function createFakeClient({
       },
     },
     setLease,
+    setDraft,
     setSaves: saves.set,
   };
 }

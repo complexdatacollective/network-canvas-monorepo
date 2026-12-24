@@ -61,6 +61,13 @@ const messages = defineMessages({
     description:
       'Title of the dialog shown when a request to edit a protocol did not succeed. The body says why.',
   },
+  unreachable: {
+    id: 'fresco.PrimaryAction.unreachable',
+    defaultMessage:
+      'Fresco could not reach the server. Check your internet connection, and then try again.',
+    description:
+      'Body of the dialog shown when a request to edit a protocol got no answer from the server.',
+  },
   ok: {
     id: 'fresco.PrimaryAction.ok',
     defaultMessage: 'OK',
@@ -90,7 +97,11 @@ export default function PrimaryAction({
 
   const attempt = async (action: () => Promise<Outcome<null>>) => {
     setIsBusy(true);
-    const { error } = await action().finally(() => setIsBusy(false));
+    const error = await action().then(
+      (outcome) => outcome.error,
+      () => intl.formatMessage(messages.unreachable),
+    );
+    setIsBusy(false);
     if (error === null) return;
     await openDialog({
       type: 'acknowledge',

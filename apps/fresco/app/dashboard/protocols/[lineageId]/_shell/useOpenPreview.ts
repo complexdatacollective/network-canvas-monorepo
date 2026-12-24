@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import type { PreviewLaunch } from '@codaco/protocol-builder/host/editorHost';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
@@ -63,25 +64,34 @@ export const useOpenPreview = () => {
     startStageId: string | null,
     read: () => Target | Promise<Target>,
   ) => {
-    // A window opens only while the press that asked for it is recent, so a
-    // protocol that is already known is not waited for.
+    const options = preview.options.getSnapshot();
+    let refusal: string | null = null;
+    const launchOf = (target: Target): PreviewLaunch | null => {
+      if (target === null) return null;
+      if ('blocked' in target) {
+        refusal = target.blocked;
+        return null;
+      }
+      const startStage =
+        startStageId === null
+          ? 0
+          : target.stages.findIndex(({ id }) => id === startStageId);
+      return { protocol: target, startStage, ...options };
+    };
+    // A browser opens a window only while it handles the click, so the window
+    // opens at once and waits for the protocol.
     const found = read();
-    const target = found instanceof Promise ? await found : found;
-    if (target === null) return;
-    if ('blocked' in target) {
-      await explain(intl.formatMessage(messages.failedTitle), target.blocked);
+    const launch =
+      found instanceof Promise ? found.then(launchOf) : launchOf(found);
+    const { kind } =
+      launch === null
+        ? { kind: 'withdrawn' as const }
+        : await preview.open(launch);
+    if (refusal !== null) {
+      await explain(intl.formatMessage(messages.failedTitle), refusal);
       return;
     }
-    const options = preview.options.getSnapshot();
-    const startStage =
-      startStageId === null
-        ? 0
-        : target.stages.findIndex(({ id }) => id === startStageId);
-    const { kind } = await preview.open({
-      protocol: target,
-      startStage,
-      ...options,
-    });
+    if (kind === 'withdrawn') return;
     if (kind === 'popup-blocked') {
       await explain(
         intl.formatMessage(messages.blockedTitle),

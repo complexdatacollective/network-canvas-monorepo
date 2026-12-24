@@ -11,6 +11,9 @@ import NavDrawer from '@codaco/fresco-ui/navigation/NavDrawer';
 
 import { useProtocol } from './ProtocolContext';
 import ProtocolMenu, { type ProtocolMenuProps } from './ProtocolMenu';
+import ReadOnlyNotice from './ReadOnlyNotice';
+import SaveStatus from './SaveStatus';
+import { placeOf } from './sections';
 import { useSourceName } from './useSourceName';
 
 const messages = defineMessages({
@@ -42,44 +45,65 @@ export default function ProtocolMenuDrawer(props: ProtocolMenuProps) {
   const { summary, source, readOnly } = useProtocol();
   const nameOf = useSourceName();
   const sourceName = nameOf(source);
+  const { isStageOpen } = placeOf(pathname);
 
   return (
-    <div className="tablet-landscape:hidden tablet-portrait:px-6 sticky top-(--top-bar-height) z-40 px-4 pt-2 print:hidden">
-      <button
-        type="button"
-        id="protocol-menu"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={intl.formatMessage(messages.open, { name: summary.name })}
-        onClick={() => setOpen(true)}
-        className="focusable bg-surface text-text flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-sm py-1.5 ps-1.5 pe-2.5 text-start shadow-md"
+    <>
+      <div
+        data-protocol-bar
+        className="tablet-landscape:hidden tablet-portrait:px-6 sticky top-(--top-bar-height) z-40 px-4 pt-2 print:hidden"
       >
-        <span className="relative size-8 shrink-0 overflow-clip rounded-xs">
-          <Pattern seed={summary.name} className="absolute inset-0 size-full" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="font-heading line-clamp-2 text-sm leading-tight font-extrabold wrap-anywhere">
-            <bdi>{summary.name}</bdi>
-          </span>
-          <span className="block text-xs leading-tight">
-            {readOnly
-              ? intl.formatMessage(messages.readOnly, { source: sourceName })
-              : sourceName}
-          </span>
-        </span>
-        <ChevronDown aria-hidden className="size-5 shrink-0" />
-      </button>
-      <NavDrawer
-        open={open}
-        onOpenChange={setOpen}
-        location={pathname}
-        label={summary.name}
-        closeLabel={intl.formatMessage(messages.close)}
-      >
-        <div className="flex min-h-full flex-col">
-          <ProtocolMenu {...props} drawer />
+        <div className="bg-surface text-text flex min-h-12 items-center gap-2 rounded-sm shadow-md">
+          <button
+            type="button"
+            id="protocol-menu"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-label={intl.formatMessage(messages.open, {
+              name: summary.name,
+            })}
+            onClick={() => setOpen(true)}
+            className="focusable flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-sm py-1.5 ps-1.5 pe-2.5 text-start"
+          >
+            <span className="relative size-8 shrink-0 overflow-clip rounded-xs">
+              <Pattern
+                seed={summary.name}
+                className="absolute inset-0 size-full"
+              />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="font-heading line-clamp-2 text-sm leading-tight font-extrabold wrap-anywhere">
+                <bdi>{summary.name}</bdi>
+              </span>
+              <span className="block text-xs leading-tight">
+                {readOnly
+                  ? intl.formatMessage(messages.readOnly, {
+                      source: sourceName,
+                    })
+                  : sourceName}
+              </span>
+            </span>
+            <ChevronDown aria-hidden className="size-5 shrink-0" />
+          </button>
+          <div className="max-w-1/3 shrink-0 pe-3 empty:hidden">
+            <SaveStatus isStageOpen={isStageOpen} />
+          </div>
         </div>
-      </NavDrawer>
-    </div>
+        <NavDrawer
+          open={open}
+          onOpenChange={setOpen}
+          location={pathname}
+          label={summary.name}
+          closeLabel={intl.formatMessage(messages.close)}
+        >
+          <div className="flex min-h-full flex-col">
+            <ProtocolMenu {...props} drawer />
+          </div>
+        </NavDrawer>
+      </div>
+      <div className="tablet-landscape:hidden tablet-portrait:px-6 px-4 print:hidden">
+        <ReadOnlyNotice />
+      </div>
+    </>
   );
 }

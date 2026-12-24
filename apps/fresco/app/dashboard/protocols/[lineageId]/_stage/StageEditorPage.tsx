@@ -17,6 +17,7 @@ import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { hostBarsStyle } from '@codaco/protocol-builder/fields/hostBars';
+import { SectionHeaderActionContext } from '@codaco/protocol-builder/form/sectionHeaderAction';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
@@ -25,6 +26,9 @@ import { isStageType } from '@codaco/protocol-builder/stage-types';
 import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
 import { useNestedDraftRegistry } from '@codaco/protocol-builder/stagePage/nestedDrafts';
+import { renderSectionWalkthroughButton } from '@codaco/protocol-builder/walkthrough/SectionWalkthroughButton';
+import StageWalkthrough from '@codaco/protocol-builder/walkthrough/StageWalkthrough';
+import { prefetchWalkthroughs } from '@codaco/protocol-builder/walkthrough/useWalkthrough';
 import {
   creationIndex,
   CURRENT_SCHEMA_VERSION,
@@ -41,6 +45,8 @@ import { useProtocol } from '../_shell/ProtocolContext';
 import ProtocolLoading from '../_shell/ProtocolLoading';
 import ProtocolMain from '../_shell/ProtocolMain';
 import KeyedEditor from './KeyedEditor';
+import NewStageDialog from './NewStageDialog';
+import RemovedStage from './RemovedStage';
 import StageActions from './StageActions';
 import StageHeader from './StageHeader';
 import StageNotice from './StageNotice';
@@ -91,15 +97,18 @@ const messages = defineMessages({
 
 export type StageAddress =
   | Readonly<{ stageId: string }>
+  /** The type is empty until a person has chosen one. */
   | Readonly<{ type: string; at: number | null }>;
 
+type ExistingStage = Readonly<{
+  kind: 'existing';
+  stageId: string;
+  type: StageType;
+  name: string;
+}>;
+
 type OpenStage =
-  | Readonly<{
-      kind: 'existing';
-      stageId: string;
-      type: StageType;
-      name: string;
-    }>
+  | ExistingStage
   | Readonly<{ kind: 'new'; type: StageType; at: number | null }>;
 
 /** The editor of one stage, or a sentence that says why it cannot be shown. */
@@ -110,6 +119,12 @@ export default function StageEditorPage({
   const visit = useVisit();
   const { protocol, version, lease, readOnly, readOnlyReason } = useProtocol();
   const [editedIn, setEditedIn] = useState<string | null>(null);
+  const hasUnsavedWork = useHasUnsavedWork();
+  const [opened, setOpened] = useState<Readonly<{
+    visit: string;
+    stage: ExistingStage;
+    isRemoved: boolean;
+  }> | null>(null);
   // Once a new stage is open, losing the right to edit keeps it on screen.
   if (!readOnly && editedIn !== visit) setEditedIn(visit);
 
@@ -137,23 +152,40 @@ export default function StageEditorPage({
   }
 
   if ('stageId' in address) {
-    const stage = protocol.stages.find(({ id }) => id === address.stageId);
-    if (stage === undefined) return notFound;
+    const found = protocol.stages.find(({ id }) => id === address.stageId);
+    const before = opened?.visit === visit ? opened : null;
+    if (found === undefined) {
+      // The changes of this person are nowhere else than on this page.
+      if (before === null || !(before.isRemoved || hasUnsavedWork())) {
+        return notFound;
+      }
+      if (!before.isRemoved) setOpened({ ...before, isRemoved: true });
+      return <StageWorkspace key={visit} stage={before.stage} isRemoved />;
+    }
+    const { id, type, label } = found;
+    if (
+      before === null ||
+      before.isRemoved ||
+      before.stage.name !== label ||
+      before.stage.type !== type
+    ) {
+      setOpened({
+        visit,
+        stage: { kind: 'existing', stageId: id, type, name: label },
+        isRemoved: false,
+      });
+    }
     return (
       <StageWorkspace
         key={visit}
-        stage={{
-          kind: 'existing',
-          stageId: stage.id,
-          type: stage.type,
-          name: stage.label,
-        }}
+        stage={{ kind: 'existing', stageId: id, type, name: label }}
       />
     );
   }
 
-  if (!isStageType(address.type)) return notFound;
-  if (readOnly && editedIn !== visit) {
+  const { type, at } = address;
+  if (type !== '' && !isStageType(type)) return notFound;
+  if (readOnly && (type === '' || editedIn !== visit)) {
     return lease.status === 'connecting' ? (
       <ProtocolLoading />
     ) : (
@@ -165,12 +197,17 @@ export default function StageEditorPage({
       </ProtocolMain>
     );
   }
-  return (
-    <StageWorkspace
-      key={visit}
-      stage={{ kind: 'new', type: address.type, at: address.at }}
-    />
-  );
+  if (type === '') {
+    return (
+      <ProtocolMain>
+        <Heading level="h1" {...routeFocusTargetProps}>
+          {intl.formatMessage(messages.newStage)}
+        </Heading>
+        <NewStageDialog key={visit} at={at} />
+      </ProtocolMain>
+    );
+  }
+  return <StageWorkspace key={visit} stage={{ kind: 'new', type, at }} />;
 }
 
 /**
@@ -202,7 +239,14 @@ const useStageLeaveCheck = () => {
 
 const renderHeader = () => <StageHeader />;
 
-function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
+function StageWorkspace({
+  stage,
+  isRemoved = false,
+}: Readonly<{
+  stage: OpenStage;
+  /** Whether the protocol no longer contains the stage. */
+  isRemoved?: boolean;
+}>) {
   const intl = useAppIntl();
   const formId = useId();
   const { push } = useGuardedRouter();
@@ -234,6 +278,8 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
     return () => client.lease.reportOpenStage(null);
   }, [client, readOnly, stageId]);
 
+  useLayoutEffect(() => prefetchWalkthroughs([stage.type]), [stage.type]);
+
   const close = useCallback(
     () => push(protocolPath(lineageId, source, { page: 'stages', stageId })),
     [push, lineageId, source, stageId],
@@ -254,25 +300,30 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
         access={access}
         check={check}
         history={history}
+        isRemoved={isRemoved}
         onCancel={cancel}
       />
       {outlineHost !== null &&
         createPortal(<StageOutline sections={sections} />, outlineHost)}
+      <StageWalkthrough coveredTop="var(--protocol-covered-top)" />
+      {isRemoved && <RemovedStage />}
       <StageProblems problems={problems} elsewhere={elsewhere} />
     </>
   );
 
   const editor = (
-    <StageEditor
-      target={target}
-      formId={formId}
-      header={renderHeader}
-      actions={renderActions}
-      onSaved={() => {
-        setSaved(true);
-        void close().then(setSaved);
-      }}
-    />
+    <SectionHeaderActionContext value={renderSectionWalkthroughButton}>
+      <StageEditor
+        target={target}
+        formId={formId}
+        header={renderHeader}
+        actions={renderActions}
+        onSaved={() => {
+          setSaved(true);
+          void close().then(setSaved);
+        }}
+      />
+    </SectionHeaderActionContext>
   );
 
   return (
