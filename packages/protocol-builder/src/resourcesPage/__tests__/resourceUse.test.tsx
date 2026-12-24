@@ -44,7 +44,7 @@ it('marks as used every file that an Information stage shows, in every language'
 
   await screen.findByRole('heading', { name: 'e.png' });
   const unused = screen
-    .getAllByRole('option')
+    .getAllByRole('gridcell')
     .filter((card) => card.textContent.includes('Unused'))
     .map((card) => card.querySelector('h4')?.textContent);
   expect(unused).toEqual(['e.png']);

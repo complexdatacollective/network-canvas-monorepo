@@ -227,9 +227,8 @@ export default function ResourceLibrary({
         finalFocus: () =>
           exists()
             ? null
-            : (listRef.current?.querySelector<HTMLElement>(
-                '[role="listbox"]',
-              ) ?? null),
+            : (listRef.current?.querySelector<HTMLElement>('[role="grid"]') ??
+              null),
         // The dialog stays open and shows the message of an `Error`.
         onConfirm: async () => {
           // A stage may have started to use it since the question was asked.

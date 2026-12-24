@@ -34,7 +34,7 @@ page.on('requestfailed', (req) =>
 await W.signInAs(page, r.username, r.password);
 const { frame, ms } = await A.openArchitect(page, pid);
 console.log('opened in', ms, 'ms');
-const library = frame.getByRole('listbox', { name: 'Resource library' });
+const library = frame.getByRole('grid', { name: 'Resource library' });
 
 async function toLibrary() {
   await A.go(frame, '/protocol/assets');

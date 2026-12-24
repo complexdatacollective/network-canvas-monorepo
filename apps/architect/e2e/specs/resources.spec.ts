@@ -73,9 +73,9 @@ test('adds a new resource via the dropzone and lists it', async ({
     .locator('input[type="file"]');
   await fileInput.setInputFiles(TEST_IMAGE_PATH);
 
-  // ResourceList.tsx's Collection is `role="listbox" aria-label="Resource
+  // ResourceList.tsx's Collection is `role="grid" aria-label="Resource
   // library"`; each card's name renders as an `h4` (ResourceCard.tsx).
-  const assetList = architectPage.getByRole('listbox', {
+  const assetList = architectPage.getByRole('grid', {
     name: 'Resource library',
   });
   await expect(
@@ -98,7 +98,7 @@ test('refuses to delete a resource that is used by a stage', async ({
   // The fixture's `geo_data` asset (displayed as "Regions") is wired as the
   // Geospatial stage's `mapOptions.dataSourceAssetId`
   // (packages/protocols/e2e/all-interfaces/protocol.json), so it's in use.
-  const assetList = architectPage.getByRole('listbox', {
+  const assetList = architectPage.getByRole('grid', {
     name: 'Resource library',
   });
   await expect(
@@ -152,7 +152,7 @@ test('deletes an unused resource and removes it from the asset manifest', async 
     .locator('input[type="file"]');
   await fileInput.setInputFiles(TEST_IMAGE_PATH);
 
-  const assetList = architectPage.getByRole('listbox', {
+  const assetList = architectPage.getByRole('grid', {
     name: 'Resource library',
   });
   await expect(
@@ -416,7 +416,7 @@ test('two resources with the same filename are told apart', async ({
   await fileInputOf(architectPage).setInputFiles(
     roster('name,age\nAda,36\nGrace,45\n'),
   );
-  const assetList = architectPage.getByRole('listbox', {
+  const assetList = architectPage.getByRole('grid', {
     name: 'Resource library',
   });
   await expect(

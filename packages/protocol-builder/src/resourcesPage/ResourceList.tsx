@@ -186,6 +186,7 @@ export default function ResourceList({
         textValueExtractor={resourceName}
         layout={layout}
         renderItem={renderItem}
+        itemsContainControls
         selectionMode="single"
         selectedKeys={[]}
         onSelectionChange={handleSelectionChange}

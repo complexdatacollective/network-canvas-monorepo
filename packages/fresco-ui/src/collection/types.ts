@@ -215,6 +215,14 @@ export type CollectionProps<T> = SortProps &
      */
     'nativeItemSemantics'?: boolean;
 
+    /**
+     * Whether the rendered items contain controls of their own, such as the
+     * button of a menu. An option of a listbox cannot contain a control, so the
+     * collection is then a grid, and each item is the one cell of a row. The
+     * keys and the selection are the same.
+     */
+    'itemsContainControls'?: boolean;
+
     // Animation props
     /** Enable stagger enter animation for items */
     'animate'?: boolean;

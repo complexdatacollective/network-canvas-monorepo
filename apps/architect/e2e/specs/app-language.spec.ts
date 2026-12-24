@@ -261,7 +261,7 @@ test('uploads and inspects a resource in Spanish with an unchanged authored file
         '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#6ecae8"/></svg>',
       ),
     });
-  const library = page.getByRole('listbox', { name: 'Resource library' });
+  const library = page.getByRole('grid', { name: 'Resource library' });
   await expect(
     library.getByRole('heading', { name: 'Research_Map_Á1.svg', exact: true }),
   ).toBeVisible();
@@ -276,7 +276,7 @@ test('uploads and inspects a resource in Spanish with an unchanged authored file
   await selectLanguage(page, 'en');
   await expect(
     page
-      .getByRole('listbox', { name: 'Resource library' })
+      .getByRole('grid', { name: 'Resource library' })
       .getByText('Image', { exact: true }),
   ).toBeVisible();
   expect(await readProtocolJson(page)).toEqual(beforeSwitch);
