@@ -14,6 +14,7 @@ import {
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
+import type { PreviewStart } from '@codaco/protocol-builder/preview/previewStart';
 import type {
   StageElsewhereStore,
   StageHistoryStore,
@@ -23,7 +24,6 @@ import type {
 import type { PreviewBlock } from '@codaco/protocol-builder/stagePage/previewBlock';
 import { useStageUndoRedo } from '@codaco/protocol-builder/stagePage/useStageUndoRedo';
 import { useIssuesToolbarControl } from '~/components/Issues';
-import type { PreviewStart } from '~/components/PreviewHost/previewStart';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
 import { useStageDraft } from '~/protocolBuilder/editorDrafts';

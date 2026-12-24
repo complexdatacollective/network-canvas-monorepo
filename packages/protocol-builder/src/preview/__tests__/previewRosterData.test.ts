@@ -1,21 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  testTypeId,
-  testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
-const getAssetById = vi.fn();
-vi.mock('~/utils/assetUtils', () => ({
-  getAssetById: (...args: unknown[]) => getAssetById(...args),
-}));
+import type { EditorResources } from '../../host/editorHost.ts';
+import { testTypeId, testVariableId } from '../../testing/testId.ts';
+import {
+  collectPreviewRosterData,
+  makeRosterAssetResolver,
+} from '../previewRosterData.ts';
 
-const { collectPreviewRosterData, makeRosterAssetResolver } =
-  await import('../previewRosterData');
+const readBlob = vi.fn<EditorResources['readBlob']>();
 
-const PROTOCOL_ID = 'protocol-1';
 const PEOPLE_CSV = 'Name,Age\nAda,36\nGrace,45\nAlan,41\n';
 
 const createObjectURL = vi.fn((_blob: unknown) => 'blob:roster');
@@ -94,19 +90,15 @@ afterEach(() => {
 
 describe('makeRosterAssetResolver', () => {
   it('resolves a network asset to an object URL with the manifest source filename', async () => {
-    getAssetById.mockResolvedValue({
-      id: 'roster',
-      name: 'People',
-      data: csvBlob(),
-    });
+    readBlob.mockResolvedValue(csvBlob());
 
-    const resolve = makeRosterAssetResolver(makeProtocol(), PROTOCOL_ID);
+    const resolve = makeRosterAssetResolver(makeProtocol(), readBlob);
     const resolved = await resolve('roster');
 
     expect(resolved).not.toBeNull();
     expect(resolved!.url).toBe('blob:roster');
     expect(resolved!.sourceFileName).toBe('people.csv');
-    expect(getAssetById).toHaveBeenCalledWith('roster', PROTOCOL_ID);
+    expect(readBlob).toHaveBeenCalledWith('roster');
 
     resolved!.cleanup?.();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:roster');
@@ -124,10 +116,10 @@ describe('makeRosterAssetResolver', () => {
       },
     } as unknown as Partial<CurrentProtocol>);
 
-    const resolve = makeRosterAssetResolver(protocol, PROTOCOL_ID);
+    const resolve = makeRosterAssetResolver(protocol, readBlob);
 
     expect(await resolve('roster')).toBeNull();
-    expect(getAssetById).not.toHaveBeenCalled();
+    expect(readBlob).not.toHaveBeenCalled();
   });
 
   it('returns null when the manifest has no entry for the asset', async () => {
@@ -135,39 +127,26 @@ describe('makeRosterAssetResolver', () => {
       assetManifest: {},
     } as unknown as Partial<CurrentProtocol>);
 
-    const resolve = makeRosterAssetResolver(protocol, PROTOCOL_ID);
+    const resolve = makeRosterAssetResolver(protocol, readBlob);
 
     expect(await resolve('roster')).toBeNull();
-    expect(getAssetById).not.toHaveBeenCalled();
+    expect(readBlob).not.toHaveBeenCalled();
   });
 
   it('returns null when the asset is missing from the store', async () => {
-    getAssetById.mockResolvedValue(undefined);
+    readBlob.mockResolvedValue(null);
 
-    const resolve = makeRosterAssetResolver(makeProtocol(), PROTOCOL_ID);
-
-    expect(await resolve('roster')).toBeNull();
-    expect(createObjectURL).not.toHaveBeenCalled();
-  });
-
-  it('returns null when the stored asset data is a string rather than a blob', async () => {
-    getAssetById.mockResolvedValue({
-      id: 'roster',
-      name: 'People',
-      data: 'inline-data',
-    });
-
-    const resolve = makeRosterAssetResolver(makeProtocol(), PROTOCOL_ID);
+    const resolve = makeRosterAssetResolver(makeProtocol(), readBlob);
 
     expect(await resolve('roster')).toBeNull();
     expect(createObjectURL).not.toHaveBeenCalled();
   });
 
   it('fails soft to null when the store lookup throws', async () => {
-    getAssetById.mockRejectedValue(new Error('storage unavailable'));
+    readBlob.mockRejectedValue(new Error('storage unavailable'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const resolve = makeRosterAssetResolver(makeProtocol(), PROTOCOL_ID);
+    const resolve = makeRosterAssetResolver(makeProtocol(), readBlob);
 
     expect(await resolve('roster')).toBeNull();
     expect(console.error).toHaveBeenCalled();
@@ -176,16 +155,12 @@ describe('makeRosterAssetResolver', () => {
 
 describe('collectPreviewRosterData', () => {
   it("builds external data keyed by stage from the protocol rosters, through each stage's column mapping", async () => {
-    getAssetById.mockResolvedValue({
-      id: 'roster',
-      name: 'People',
-      data: csvBlob(),
-    });
+    readBlob.mockResolvedValue(csvBlob());
 
     const protocol = makeProtocol({
       stages: [rosterStage],
     } as unknown as Partial<CurrentProtocol>);
-    const result = await collectPreviewRosterData(protocol, PROTOCOL_ID);
+    const result = await collectPreviewRosterData(protocol, readBlob);
 
     expect(result['stage-ngr']).toHaveLength(3);
     const [first] = result['stage-ngr']!;
@@ -195,12 +170,12 @@ describe('collectPreviewRosterData', () => {
   });
 
   it('returns {} when a roster asset cannot be resolved', async () => {
-    getAssetById.mockResolvedValue(undefined);
+    readBlob.mockResolvedValue(null);
 
     const protocol = makeProtocol({
       stages: [rosterStage],
     } as unknown as Partial<CurrentProtocol>);
-    const result = await collectPreviewRosterData(protocol, PROTOCOL_ID);
+    const result = await collectPreviewRosterData(protocol, readBlob);
 
     expect(result).toEqual({});
   });
@@ -223,7 +198,7 @@ describe('collectPreviewRosterData', () => {
       stages: [explodingStage],
     } as unknown as Partial<CurrentProtocol>);
 
-    const result = await collectPreviewRosterData(protocol, PROTOCOL_ID);
+    const result = await collectPreviewRosterData(protocol, readBlob);
 
     expect(result).toEqual({});
     expect(consoleError).toHaveBeenCalled();

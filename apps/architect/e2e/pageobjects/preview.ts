@@ -14,7 +14,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * - `StageEditorNav.tsx` renders the launch button (label 'Preview', or
  *   'Opening preview…' while a launch is in flight) and, beside it, a split
  *   control with `aria-label="Preview settings"` whose popover content is
- *   `PreviewToolbarGroup.tsx`'s `PreviewOptions` — two `ToggleField`s, each a
+ *   `PreviewControls.tsx`'s `PreviewSettings` — two `ToggleField`s, each a
  *   `role="switch"` NAMED by the text beside it through `aria-labelledby`.
  *   Located by that name rather than by a wrapping element: `ToggleField`
  *   renders a bare `<button>`, and a `<label>` around a button contributes

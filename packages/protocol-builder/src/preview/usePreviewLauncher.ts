@@ -1,89 +1,96 @@
-import { createElement, useCallback, useState } from 'react';
-import { useSelector } from 'react-redux';
-
-import { defineMessages } from '@codaco/app-i18n/messages';
-import { AppErrorMessage, AppMessage } from '@codaco/app-i18n/react';
-import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import { useSingleFlight } from '@codaco/protocol-builder/stagePage/useSingleFlight';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
-  getPreviewEarlierStageData,
-  getPreviewRespectSkipLogic,
-  getPreviewUseSyntheticData,
-} from '~/ducks/modules/app';
-import { toSubmissionError } from '~/i18n/submissionErrors';
-import { reportError } from '~/utils/reportError';
+  createElement,
+  useCallback,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
-import { launchPreview } from './launchPreview';
+import {
+  createMessageError,
+  defineMessages,
+  formatMessageError,
+} from '@codaco/app-i18n/messages';
+import {
+  AppErrorMessage,
+  AppMessage,
+  useAppIntl,
+} from '@codaco/app-i18n/react';
+import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
+
+import { useEditorHost } from '../host/EditorHostProvider.tsx';
+import { useSingleFlight } from '../stagePage/useSingleFlight.ts';
 
 const messages = defineMessages({
   oK: {
-    id: 'architect.stageEditor.stageEditorChrome.oK',
+    id: 'protocolBuilder.preview.launcher.oK',
     defaultMessage: 'OK',
     description:
       'Button that closes the dialog shown when the interview preview cannot open, because the browser blocked its window or opening it failed.',
   },
   previewPopupBlocked: {
-    id: 'architect.stageEditor.stageEditor.previewPopupBlocked',
+    id: 'protocolBuilder.preview.launcher.previewPopupBlocked',
     defaultMessage: 'Preview popup blocked',
     description:
       'Title of the dialog shown when the browser blocked the new window that the preview opens in.',
   },
   yourBrowserBlockedThePreviewPopup: {
-    id: 'architect.stageEditor.stageEditor.yourBrowserBlockedThePreviewPopup',
+    id: 'protocolBuilder.preview.launcher.yourBrowserBlockedThePreviewPopup',
     defaultMessage:
       'Your browser blocked the preview popup. Allow popups for this site, then click Preview again.',
     description:
-      'Body of the Preview popup blocked dialog. Tells the researcher to allow popups for this site and press the Preview button in the toolbar again.',
+      'Body of the Preview popup blocked dialog. Tells the researcher to allow popups for this site and press the Preview button again.',
   },
   previewFailed: {
-    id: 'architect.stageEditor.stageEditor.previewFailed',
+    id: 'protocolBuilder.preview.launcher.previewFailed',
     defaultMessage: 'Preview Failed',
     description:
       'Title of the error dialog shown when opening the preview window failed unexpectedly.',
   },
   failedToOpenPreview: {
-    id: 'architect.stageEditor.stageEditor.failedToOpenPreview',
+    id: 'protocolBuilder.preview.launcher.failedToOpenPreview',
     defaultMessage: 'Failed to open preview',
     description:
       'Fallback body of the Preview Failed dialog, used when the error gives no more specific reason that could be shown instead.',
   },
 });
 
-type PreviewTarget = {
+export type PreviewTarget = Readonly<{
   protocol: CurrentProtocol;
   startStage: number;
-};
+}>;
 
 /**
  * Opens the interview preview with the researcher's preview options, and
  * explains a window the browser blocked or that failed to open.
  *
- * `resolveTarget` decides what is previewed at the moment of the click, and
+ * `getTarget` decides what is previewed at the moment of the click, and
  * may refuse with `undefined`. Guarded by a latch of its own rather than by the
  * button's `disabled`: two clicks in one tick would open two windows.
  */
 export function usePreviewLauncher(
-  resolveTarget: () => Promise<PreviewTarget | undefined>,
+  getTarget: () => Promise<PreviewTarget | undefined>,
 ) {
+  const intl = useAppIntl();
   const { openDialog } = useDialog();
-  const useSyntheticData = useSelector(getPreviewUseSyntheticData);
-  const earlierStageData = useSelector(getPreviewEarlierStageData);
-  const respectSkipLogic = useSelector(getPreviewRespectSkipLogic);
+  const { preview, recordEvent, reportError } = useEditorHost();
+  const options = useSyncExternalStore(
+    preview.options.subscribe,
+    preview.options.getSnapshot,
+    preview.options.getSnapshot,
+  );
   const [isOpening, setIsOpening] = useState(false);
 
   const run = useCallback(async () => {
-    const target = await resolveTarget();
+    const target = await getTarget();
     if (target === undefined) return;
 
     setIsOpening(true);
     try {
-      const launched = await launchPreview({
+      const launched = await preview.open({
         protocol: target.protocol,
         startStage: target.startStage,
-        useSyntheticData,
-        earlierStageData,
-        respectSkipLogic,
+        ...options,
       });
       if (launched.kind === 'popup-blocked') {
         void openDialog({
@@ -102,16 +109,25 @@ export function usePreviewLauncher(
             },
           },
         });
+        return;
       }
+      recordEvent({
+        name: 'protocol_previewed',
+        useSyntheticData: options.useSyntheticData,
+      });
     } catch (error) {
-      reportError(error);
+      reportError(error, 'openPreview');
+      // Only an error that was written for the researcher is shown to them.
+      const explained =
+        error instanceof Error &&
+        formatMessageError(error.message, intl) !== undefined
+          ? error.message
+          : createMessageError(messages.failedToOpenPreview);
       void openDialog({
         type: 'acknowledge',
         intent: 'destructive',
         title: createElement(AppMessage, { message: messages.previewFailed }),
-        description: createElement(AppErrorMessage, {
-          error: toSubmissionError(error, messages.failedToOpenPreview),
-        }),
+        description: createElement(AppErrorMessage, { error: explained }),
         actions: {
           primary: {
             label: createElement(AppMessage, { message: messages.oK }),
@@ -122,13 +138,7 @@ export function usePreviewLauncher(
     } finally {
       setIsOpening(false);
     }
-  }, [
-    earlierStageData,
-    openDialog,
-    resolveTarget,
-    respectSkipLogic,
-    useSyntheticData,
-  ]);
+  }, [getTarget, intl, openDialog, options, preview, recordEvent, reportError]);
 
   return { preview: useSingleFlight(run), isOpening };
 }

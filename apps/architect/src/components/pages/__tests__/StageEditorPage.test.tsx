@@ -3,7 +3,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route } from 'wouter';
 
 import {
@@ -17,6 +17,7 @@ import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import { openStage } from '~/protocolBuilder/editorDrafts';
 import { getProtocol } from '~/selectors/protocol';
+import { setActiveProtocolScope } from '~/utils/activeProtocolScope';
 
 import StageEditorPage from '../StageEditorPage';
 
@@ -157,5 +158,60 @@ describe('the stage editor’s page', () => {
     expect(getProtocol(store.getState())?.stages[index]?.label).toBe(
       `${stage.label} 2`,
     );
+  });
+
+  it('hands the preview the stage as it is on screen, before it is saved', async () => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const popup = frame.contentWindow;
+    if (popup === null) throw new Error('The frame needs a window');
+    const post = vi.fn();
+    popup.postMessage = post;
+    const open = vi.spyOn(window, 'open').mockReturnValue(popup);
+    setActiveProtocolScope('library-row-1');
+    try {
+      const { store, user, name } = await openPage();
+      await user.type(name, ' 2');
+      const preview = await screen.findByRole('button', { name: 'Preview' });
+      await waitFor(() =>
+        expect(preview).not.toHaveAttribute('aria-disabled', 'true'),
+      );
+
+      await user.click(preview);
+      await waitFor(() => expect(open).toHaveBeenCalledOnce());
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'preview:ready' },
+          source: popup,
+          origin: window.location.origin,
+        }),
+      );
+
+      expect(open.mock.calls[0]?.[0]).toBe('/preview/');
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          type: 'preview:payload',
+          protocolId: 'library-row-1',
+          startStage: index,
+          protocol: expect.objectContaining({
+            stages: protocol.stages.map((each, at) =>
+              at === index
+                ? expect.objectContaining({
+                    id: stage.id,
+                    label: `${stage.label} 2`,
+                  })
+                : expect.objectContaining({ id: each.id, label: each.label }),
+            ),
+          }),
+        }),
+        window.location.origin,
+      );
+      expect(getProtocol(store.getState())?.stages[index]?.label).toBe(
+        stage.label,
+      );
+    } finally {
+      setActiveProtocolScope(null);
+      open.mockRestore();
+      frame.remove();
+    }
   });
 });

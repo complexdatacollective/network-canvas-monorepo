@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
 
+import { usePreviewLauncher } from '@codaco/protocol-builder/preview/usePreviewLauncher';
 import type {
   StageCheck,
   StageElsewhereStore,
@@ -14,7 +15,6 @@ import StageTitle from '@codaco/protocol-builder/stagePage/StageTitle';
 import StageWalkthrough from '@codaco/protocol-builder/walkthrough/StageWalkthrough';
 import WalkthroughButton from '@codaco/protocol-builder/walkthrough/WalkthroughButton';
 import { useWalkthroughState } from '@codaco/protocol-builder/walkthrough/walkthroughStore';
-import { usePreviewLauncher } from '~/components/PreviewHost/usePreviewLauncher';
 import { StageEditorToolbar } from '~/components/ProjectNav/StageEditorNav';
 import type { RootState } from '~/ducks/store';
 import { getProtocol, getStageIndex } from '~/selectors/protocol';

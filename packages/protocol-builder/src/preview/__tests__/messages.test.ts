@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isPreviewMessage } from '../messages';
+import { isPreviewMessage } from '../messages.ts';
 
 describe('isPreviewMessage', () => {
   it('accepts a preview:ready message', () => {

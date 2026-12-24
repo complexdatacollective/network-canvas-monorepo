@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
+import { EditorHostProvider } from '@codaco/protocol-builder/host/EditorHostProvider';
+import { createMemoryEditorHost } from '@codaco/protocol-builder/testing/memoryEditorHost';
+import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
 import appReducer, { setActiveProtocolId } from '~/ducks/modules/app';
 import type { StoredProtocolRow } from '~/utils/assetDB';
 
@@ -64,6 +67,8 @@ const createTestStore = () =>
       getDefaultMiddleware({ serializableCheck: false }),
   });
 
+const editorHost = createMemoryEditorHost({ protocol: fixtureProtocol() });
+
 const renderActions = async () => {
   const store = createTestStore();
   store.dispatch(setActiveProtocolId('protocol-1'));
@@ -73,7 +78,9 @@ const renderActions = async () => {
       <Router hook={memoryLocation({ path: '/protocol' }).hook}>
         <Toast.Provider>
           <ActionToolbarProvider>
-            <ProjectActions />
+            <EditorHostProvider host={editorHost}>
+              <ProjectActions />
+            </EditorHostProvider>
           </ActionToolbarProvider>
         </Toast.Provider>
       </Router>
@@ -168,7 +175,9 @@ describe('ProjectActions return button', () => {
         <Router hook={memoryLocation({ path }).hook}>
           <Toast.Provider>
             <ActionToolbarProvider>
-              <ProjectActions />
+              <EditorHostProvider host={editorHost}>
+                <ProjectActions />
+              </EditorHostProvider>
             </ActionToolbarProvider>
           </Toast.Provider>
         </Router>

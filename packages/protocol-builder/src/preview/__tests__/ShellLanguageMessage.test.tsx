@@ -2,26 +2,23 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { startTransition, useLayoutEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ecosystemLocales } from '@codaco/app-i18n/locales';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
-import { architectProductionLocales } from '~/i18n/locales';
 
-import { ShellLanguageMessage } from '../ShellLanguageMessage';
+import { ShellLanguageMessage } from '../ShellLanguageMessage.tsx';
 
 // A French catalog that is not loaded when the message first renders in
 // French, and whose load settles within microtasks — as an import already in
 // the module cache does.
-vi.mock('~/locales/catalogs', async () => {
-  const { createCatalogSource } = await import('@codaco/app-i18n/locales');
-  return {
-    architectCatalogSource: createCatalogSource({
-      fr: () =>
-        Promise.resolve({
-          default: { 'test.shellLanguage.greeting': 'Bonjour' },
-        }),
-    }),
-  };
-});
+vi.mock('../../locales/catalogs.ts', () => ({
+  protocolBuilderCatalogLoaders: {
+    fr: () =>
+      Promise.resolve({
+        default: { 'test.shellLanguage.greeting': 'Bonjour' },
+      }),
+  },
+}));
 
 const messages = defineMessages({
   greeting: {
@@ -45,7 +42,7 @@ function ShellLanguage() {
   return (
     <AppI18nProvider
       locale={locale}
-      locales={architectProductionLocales}
+      locales={ecosystemLocales}
       manageDocument={false}
     >
       <ShellLanguageMessage message={messages.greeting} />

@@ -5,8 +5,8 @@ import {
   type AssetUrlOwner,
   createAssetUrlOwner,
 } from '@codaco/interview/contract';
-import { assetKey } from '~/utils/assetDB';
-import { getAssetById, MissingAssetDataError } from '~/utils/assetUtils';
+
+import type { EditorResources } from '../host/editorHost.ts';
 
 // The preview shows one generation of one protocol: assets cannot be replaced
 // underneath it, because re-opening the preview mounts a new host with a new
@@ -15,7 +15,7 @@ import { getAssetById, MissingAssetDataError } from '~/utils/assetUtils';
 const PREVIEW_GENERATION = 'preview';
 
 export function useAssetResolver(
-  protocolId: string | null,
+  readBlob: EditorResources['readBlob'],
 ): AssetRequestHandler {
   // One owner per mount, so unmounting revokes exactly what this preview
   // minted and nothing else — see the cleanup below.
@@ -43,10 +43,6 @@ export function useAssetResolver(
 
   return useCallback(
     async (assetId: string) => {
-      if (!protocolId) {
-        throw new Error(`Missing protocol scope for asset ${assetId}`);
-      }
-
       // Non-null from the first effect onwards. A request that beats the
       // effect (a child's own effect runs first) creates the owner the effect
       // then adopts; a request that arrives after teardown finds the closed
@@ -54,28 +50,18 @@ export function useAssetResolver(
       ownerRef.current ??= createAssetUrlOwner();
 
       return ownerRef.current.resolve({
-        key: assetKey(protocolId, assetId),
+        key: assetId,
         scope: PREVIEW_GENERATION,
         read: async () => {
-          // Mirror the editor's resolver: IndexedDB first, then the in-memory
-          // store used when durable storage is unavailable (e.g. Safari
-          // private browsing).
-          const entry = await getAssetById(assetId, protocolId);
-          if (!entry || typeof entry.data === 'string') {
-            // Typed, so the preview treats a resource the protocol arrived
-            // without as a fact about that protocol rather than a failure of
-            // the preview.
-            throw new MissingAssetDataError(assetId);
-          }
-          return entry.data instanceof Blob
-            ? entry.data
-            : new Blob([entry.data]);
+          const blob = await readBlob(assetId);
+          if (blob === null) throw new Error(`No file for asset ${assetId}`);
+          return blob;
         },
         // Callers already treat a rejection as "asset unavailable".
         unavailable: () =>
           new Error(`Preview closed before asset ${assetId} finished loading`),
       });
     },
-    [protocolId],
+    [readBlob],
   );
 }

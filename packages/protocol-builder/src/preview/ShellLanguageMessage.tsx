@@ -1,19 +1,26 @@
 import { Suspense, useMemo } from 'react';
 
-import type { CatalogMessages } from '@codaco/app-i18n/locales';
+import {
+  createCatalogSource,
+  ecosystemLocales,
+  type CatalogMessages,
+} from '@codaco/app-i18n/locales';
 import {
   createAppIntl,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
 import { useLocaleCatalog } from '@codaco/app-i18n/react';
 import { useContentLocaleIn } from '@codaco/interview';
-import { architectDefaultLocale, architectLocales } from '~/i18n/locales';
-import { architectCatalogSource } from '~/locales/catalogs';
+
+import { protocolBuilderCatalogLoaders } from '../locales/catalogs.ts';
+
+const DEFAULT_LOCALE = 'en';
+const catalogSource = createCatalogSource(protocolBuilderCatalogLoaders);
 
 // The Shell shows the language it negotiates from the protocol's languages,
-// independently of Architect's. Resolve a host-specific message against the
-// Architect catalog explicitly, in the language the interview shows (or
-// Architect's nearest one: es for a protocol in es-MX), including in an
+// independently of the app's. Resolve one of this package's messages against
+// its own catalog explicitly, in the language the interview shows (or the
+// nearest one that has a catalog: es for a protocol in es-MX), including in an
 // already-open dialog.
 export function ShellLanguageMessage({
   message,
@@ -21,14 +28,13 @@ export function ShellLanguageMessage({
   message: MessageDescriptor;
 }) {
   const locale = useContentLocaleIn(
-    architectLocales.map((entry) => entry.locale),
-    architectDefaultLocale,
+    ecosystemLocales.map((entry) => entry.locale),
+    DEFAULT_LOCALE,
   );
-  // Usually the Shell renders Architect's own language, which startup already
-  // loaded. When it does not, that language's Architect catalog loads here.
-  // Keyed by locale so a switch suspends rather than keep the previous
-  // language: the sentence is blank for that moment instead of being the one
-  // thing in the dialog that has not changed language.
+  // The catalog of a language loads when it is first shown. Keyed by locale so
+  // a switch suspends rather than keep the previous language: the sentence is
+  // blank for that moment instead of being the one thing in the dialog that has
+  // not changed language.
   return (
     <Suspense fallback={null}>
       <ShellLanguageMessageText
@@ -53,7 +59,7 @@ function ShellLanguageMessageText({
   locale: string;
   message: MessageDescriptor;
 }) {
-  const catalog = useLocaleCatalog(architectCatalogSource, locale);
+  const catalog = useLocaleCatalog(catalogSource, locale);
   return (
     <CatalogMessage
       locale={catalog.locale}
