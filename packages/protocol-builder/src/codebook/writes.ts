@@ -374,7 +374,7 @@ export function useCodebookSectionWrite(): (
               next,
               // The participant's and the interview's sections are the ones
               // a change may bring into being, as the write below does.
-              isSingleton(subject) ? {} : undefined,
+              'type' in subject ? undefined : {},
               fills,
             ),
           )
@@ -390,16 +390,16 @@ export function useCodebookSectionWrite(): (
             // creates the section — there is no empty section to write first.
             // The interview's section is made in the same way, by its first
             // dynamic attribute.
-            isSingleton(subject)
-              ? () =>
+            'type' in subject
+              ? undefined
+              : () =>
                   createSingleton(
                     { adapter, queryClient, protocolId },
                     subject.entity,
                     singletonKey,
                     next,
                     promote,
-                  )
-              : undefined,
+                  ),
             promote,
           ),
     [adapter, singletonKey, protocolId, queryClient, stagedCodebook],
@@ -411,9 +411,6 @@ type SingletonSubject = Extract<
   CodebookSubject,
   { entity: 'ego' | 'interview' }
 >;
-
-const isSingleton = (subject: CodebookSubject): subject is SingletonSubject =>
-  subject.entity === 'ego' || subject.entity === 'interview';
 
 /**
  * Adds the participant's first attribute, or the interview's first dynamic

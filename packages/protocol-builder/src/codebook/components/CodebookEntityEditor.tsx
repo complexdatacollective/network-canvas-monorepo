@@ -512,7 +512,7 @@ const validateFields = (
   draft: CodebookEntityDraft,
   existingEntityNames: readonly string[],
 ): EntityFieldErrors => {
-  if (subject.entity === 'ego' || subject.entity === 'interview') return {};
+  if (!('type' in subject)) return {};
   const errors: Partial<Record<keyof EntityFieldErrors, string>> = {};
   const name = normalizeCodebookName(stringValue(draft.name));
   if (name === '') {
@@ -857,7 +857,7 @@ function CodebookEntityFields({
     <DynamicAttributesSection subject={subject} {...definitionProps} />
   );
 
-  if (subject.entity === 'ego' || subject.entity === 'interview') {
+  if (!('type' in subject)) {
     return dynamicAttributes;
   }
 
