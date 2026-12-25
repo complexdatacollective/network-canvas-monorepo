@@ -241,11 +241,11 @@ const descriptionOf = (
       const type = source.entities.find(
         (each) => each.role === use.about,
       )?.type;
-      const name =
-        type === undefined ? undefined : source.codebook?.node?.[type]?.name;
-      return typeof name === 'string'
-        ? intl.formatMessage(messages.nodeNumberDescription, { nodeType: name })
-        : intl.formatMessage(messages.nodeNumberAnyTypeDescription);
+      return type === undefined || source.codebook?.node?.[type] === undefined
+        ? intl.formatMessage(messages.nodeNumberAnyTypeDescription)
+        : intl.formatMessage(messages.nodeNumberDescription, {
+            nodeType: source.naming.nodeTypeName(type),
+          });
     }
     case 'numberOfNodes':
     case 'firstLetters':
