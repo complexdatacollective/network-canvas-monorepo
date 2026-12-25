@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   expect,
   screen,
@@ -72,7 +72,7 @@ const Example = ({
   isReviewed = false,
   onOpen,
 }: ExampleProps) => {
-  const [client] = useState(() => {
+  const [example] = useState(() => {
     const contents = fixtureAssetContentFor(protocol.assetManifest ?? {});
     const files: Record<string, Blob> = {};
     for (const [id, asset] of Object.entries(protocol.assetManifest ?? {})) {
@@ -84,7 +84,6 @@ const Example = ({
       lease,
       resources: files,
     });
-    onOpen?.(fake.setLease);
     const { storage } = createReviewStorage(
       isReviewed ? [storedReview(studySummary.lineageId)] : [],
       {
@@ -94,7 +93,12 @@ const Example = ({
       },
     );
     if (importUnavailable === null) {
-      return withReviewStorage(withLastingHost(fake), storage);
+      // Its host does not follow edits, so only a story of the lease uses it.
+      const lasting = onOpen === undefined ? fake : withLastingHost(fake);
+      return {
+        client: withReviewStorage(lasting, storage),
+        changeLease: fake.setLease,
+      };
     }
     const host = fake.host(source);
     const limited = {
@@ -107,8 +111,13 @@ const Example = ({
         },
       },
     };
-    return { ...fake, host: () => limited };
+    return {
+      client: { ...fake, host: () => limited },
+      changeLease: fake.setLease,
+    };
   });
+  const { client } = example;
+  useEffect(() => onOpen?.(example.changeLease), [onOpen, example]);
   const Shown = pages[page];
   return (
     <LeaveGuardProvider>
@@ -366,7 +375,7 @@ export const Languages: Story = {
     await typeTranslation(table, SPANISH_WELCOME, 'Gracias por participar.');
     await typeTranslation(
       table,
-      /^Stage 2 .*\bConfigure content Spanish$/,
+      /^Stage · .*About the study.*Configure content Spanish$/,
       'Este estudio trata de su apoyo.',
     );
     await userEvent.click(table.getByRole('button', { name: 'Save' }));
@@ -620,7 +629,7 @@ export const ReviewRunning: Story = {
   },
 };
 
-let setLease: ((lease: LeaseView) => void) | undefined;
+let startEditingAsAna: () => void = () => undefined;
 
 /** Another person starts to edit while the model writes the review. */
 export const ReviewNotSaved: Story = {
@@ -628,13 +637,20 @@ export const ReviewNotSaved: Story = {
     page: 'review',
     protocol: reviewedProtocol,
     onOpen: (change) => {
-      setLease = change;
+      startEditingAsAna = () => change(following);
     },
   },
-  parameters: at('review'),
+  parameters: {
+    ...at('review'),
+    // A toast's title is an `h4` wherever the toast appears.
+    a11y: {
+      test: 'error',
+      config: { rules: [{ id: 'heading-order', enabled: false }] },
+    },
+  },
   beforeEach: () => {
     const request = spyOn(window, 'fetch').mockImplementation(() => {
-      setLease?.(following);
+      startEditingAsAna();
       return Promise.resolve(
         Response.json({
           choices: [{ message: { content: '{"findings":[]}' } }],
