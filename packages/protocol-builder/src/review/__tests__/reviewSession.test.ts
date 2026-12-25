@@ -36,8 +36,8 @@ const withApiKey = (): CurrentProtocol =>
   });
 
 /** The researcher's own model, which answers every review with one finding. */
-const ownModelAnswers = () => {
-  const { id: _id, ...written } = TITLE_FINDING;
+const ownModelAnswers = (finding = TITLE_FINDING) => {
+  const { id: _id, ...written } = finding;
   const answer = JSON.stringify({ findings: [written] });
   const fetchImpl = vi.fn<typeof fetch>(() =>
     Promise.resolve(
@@ -157,6 +157,53 @@ describe('what a review request contains', () => {
       expect(
         body.includes("The researcher's app shows no numbers on stages."),
       ).toBe(!given);
+    },
+  );
+});
+
+describe('stage numbers that a model writes in a problem', () => {
+  const withNumbers = {
+    ...TITLE_FINDING,
+    title: 'Stage 1 · Welcome says little',
+    explanation: 'Participants see Stage 1 · Welcome before the questions.',
+    fix: {
+      ...TITLE_FINDING.fix,
+      summary: 'Gives Stage 1 · Welcome another name.',
+      changes: ['Stage 1 · Welcome: use a longer name'],
+    },
+  };
+
+  it.each([
+    [
+      true,
+      {
+        title: 'Stage 1 · Welcome says little',
+        explanation: 'Participants see Stage 1 · Welcome before the questions.',
+        fixSummary: 'Gives Stage 1 · Welcome another name.',
+        fixChanges: ['Stage 1 · Welcome: use a longer name'],
+      },
+    ],
+    [
+      false,
+      {
+        title: 'Welcome says little',
+        explanation: 'Participants see Welcome before the questions.',
+        fixSummary: 'Gives Welcome another name.',
+        fixChanges: ['Welcome: use a longer name'],
+      },
+    ],
+  ])(
+    'are shown only in an app that numbers its stages: %s',
+    async (numbersStages, shown) => {
+      ownModelAnswers(withNumbers);
+      const { session } = await openWith({
+        numbersStages,
+        review: {
+          settings: { writer: OWN_MODEL, ownModel: OWN_MODEL_SETTINGS },
+        },
+      });
+      await session.start();
+      expect(session.getSnapshot().findings[0]).toMatchObject(shown);
     },
   );
 });

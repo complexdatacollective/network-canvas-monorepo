@@ -199,16 +199,18 @@ const undoApplies = (stored: StoredFinding, protocol: CurrentProtocol) =>
 /**
  * Every finding of a review of `protocol`, as the screen shows it, in the
  * service's order (most serious first). Validation is the one costly part and
- * is not done here: `checks` has its answers so far.
+ * is not done here: `checks` has its answers so far. `numbersStages` is that of
+ * the host.
  */
 export const describeFindings = (
   protocol: CurrentProtocol,
   review: StoredReview,
   checks: FixChecks,
+  numbersStages: boolean,
 ): ReviewFindingView[] => {
   const { stageIds } = review;
   const current = (text: string) =>
-    currentStageReferences(text, stageIds, protocol);
+    currentStageReferences(text, stageIds, protocol, numbersStages);
   const reviewed = protocolAsReviewed(protocol);
   return review.findings.map((stored) => {
     const { finding } = stored;
