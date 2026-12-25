@@ -2,58 +2,20 @@ import { cp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { env } from 'node:process';
 
-import { PutBucketCorsCommand, S3Client } from '@aws-sdk/client-s3';
-
 import {
   connectTo,
   createDatabase,
   deployMigrations,
 } from '~/lib/db/__tests__/database/testDatabase';
+import { allowBrowsers, createGarageClient } from '~/scripts/garage';
 
-import {
-  APP_DIRECTORY,
-  compose,
-  S3_ACCESS_KEY_ID,
-  S3_BUCKET,
-  S3_REGION,
-  S3_SECRET_ACCESS_KEY,
-  SERVER_DIRECTORY,
-} from './fixtures/services';
+import { APP_DIRECTORY, compose, SERVER_DIRECTORY } from './fixtures/services';
 
 const addressOf = async (service: string, port: number) =>
   (await compose('port', service, String(port))).replace(
     '127.0.0.1',
     'localhost',
   );
-
-/** Lets a page of any test server upload to the store and read from it. */
-async function allowBrowsers(endpoint: string) {
-  const client = new S3Client({
-    endpoint,
-    region: S3_REGION,
-    credentials: {
-      accessKeyId: S3_ACCESS_KEY_ID,
-      secretAccessKey: S3_SECRET_ACCESS_KEY,
-    },
-    forcePathStyle: true,
-  });
-  await client.send(
-    new PutBucketCorsCommand({
-      Bucket: S3_BUCKET,
-      CORSConfiguration: {
-        CORSRules: [
-          {
-            AllowedOrigins: ['*'],
-            AllowedMethods: ['GET', 'PUT', 'HEAD'],
-            AllowedHeaders: ['*'],
-            ExposeHeaders: ['ETag'],
-          },
-        ],
-      },
-    }),
-  );
-  client.destroy();
-}
 
 async function createTemplate(serverUrl: string) {
   const { name, url } = await createDatabase(serverUrl);
@@ -99,7 +61,9 @@ export default async function globalSetup() {
     }
     const s3Endpoint = `http://${await addressOf('garage', 3900)}`;
     const databaseServer = `postgresql://postgres@${await addressOf('postgres', 5432)}/postgres`;
-    await allowBrowsers(s3Endpoint);
+    const client = createGarageClient(s3Endpoint);
+    await allowBrowsers(client);
+    client.destroy();
     env.E2E_S3_ENDPOINT = s3Endpoint;
     env.E2E_DATABASE_SERVER = databaseServer;
     env.E2E_DATABASE_TEMPLATE = await createTemplate(databaseServer);

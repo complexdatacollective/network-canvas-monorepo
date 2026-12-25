@@ -113,13 +113,15 @@ or with another gated lane because `changeset version` hard-errors on ignored
 and non-ignored packages in one file. If one feature affects multiple lanes,
 run `pnpm changeset` once per lane.
 
-One such case is easy to miss: the protocol review Worker and Architect both
-bundle the prompt and the answer reader
+One such case is easy to miss: the protocol review Worker, Architect and Fresco
+all bundle the prompt and the answer reader
 (`packages/protocol-builder-core/src/review/prompt/**` and
-`review/findings.ts`), Architect for reviews written by a researcher's own
+`review/findings.ts`), the apps for reviews written by a researcher's own
 model. A change there needs a Worker changeset and a second, separate changeset
-for `@codaco/protocol-builder-core` and `@codaco/architect`, or the deployed
-service keeps the old prompt.
+for `@codaco/architect` and `fresco`, which both bundle them, or the deployed
+service keeps the old prompt. Do not name `@codaco/protocol-builder` or
+`@codaco/protocol-builder-core`: both are private and ignored by Changesets, so
+name the apps that a change to them reaches.
 
 | Lane                                                          | Bump type          | Ships via                                              |
 | ------------------------------------------------------------- | ------------------ | ------------------------------------------------------ |

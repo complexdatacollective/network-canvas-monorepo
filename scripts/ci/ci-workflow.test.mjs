@@ -1040,7 +1040,7 @@ test('the visual suite of Fresco makes the Prisma client before it builds', () =
 // Turbo replays an earlier result when no input changed. A folder that is
 // missing here lets the end-to-end suite test the previous application.
 // `schema-8` is installed as the package `fresco-schema-8` from that folder.
-test('the build and typecheck of Fresco have its source folders as inputs', () => {
+test('the build, typecheck and tests of Fresco have its source folders as inputs', () => {
   const { tasks } = JSON.parse(
     readFromRoot('turbo.json').replace(/^\s*\/\/.*$/gm, ''),
   );
@@ -1062,6 +1062,16 @@ test('the build and typecheck of Fresco have its source folders as inputs', () =
       'utils/**',
     ].filter((input) => !tasks[task].inputs.includes(input));
     assert.deepEqual(missing, [], `${task} does not have these inputs`);
+  }
+  for (const task of [
+    'fresco#test',
+    'fresco#test:database',
+    'fresco#test:storybook',
+  ]) {
+    assert.ok(
+      tasks[task].inputs.includes('schema-8/**'),
+      `${task} does not have the input schema-8/**`,
+    );
   }
 });
 

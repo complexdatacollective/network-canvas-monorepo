@@ -182,7 +182,7 @@ on the build page).
 
 #### Affected E2E checks
 
-CI runs the Architect, Interview, and Interviewer E2E suites on feature PRs
+CI runs the Architect, Interview, Interviewer, and Fresco E2E suites on feature PRs
 (into `main` or an integration branch) when the cumulative PR diff touches the
 suite subject or anything in its workspace dependency closure. A change to `@codaco/interview`,
 for example, runs all downstream suites; an Architect-only change runs
@@ -192,10 +192,11 @@ unrecognised paths, or unreadable history.
 
 Generated release branches (`changeset-release/*`) keep their release-aware
 selection: only suites whose subjects ship in that release lane run. The normal
-Changesets lane (`changeset-release/main`) runs all three because it versions
-libraries, Architect, and Interviewer; the Website lane runs Interview because
-its protocol previews ship `@codaco/interview`; the Documentation and protocol
-review Worker lanes run none. The mapping and feature-PR classifier live in
+Changesets lane (`changeset-release/main`) runs all four because it versions
+libraries, Architect, Interviewer, and Fresco; the Website lane runs Interview
+because its protocol previews ship `@codaco/interview`; the protocol review
+Worker lane runs Interview because the Worker depends on `@codaco/interview`
+through `@codaco/protocol-builder-core`; the Documentation lane runs none. The mapping and feature-PR classifier live in
 `scripts/ci/release-e2e-policy.mjs`, with tests derived from the real package.json
 dependency graph. The required `quality` check requires exactly the suites the
 policy selects.
@@ -215,6 +216,17 @@ regeneration workflow. Both halves are required by `quality`, and
 before a verdict can be reused. The capture helpers throw when
 `E2E_PIXEL_LANE=native` is set, so a mis-tagged visual test fails loudly
 instead of silently comparing container baselines against a runner's fonts.
+
+Fresco divides the work differently, because its suite needs a server, a
+database and object storage. Both jobs run on a plain runner. Each test starts
+its own server from the standalone build that the Docker image also uses, with
+its own database, and `apps/fresco/e2e/docker-compose.yml` adds PostgreSQL and
+Garage to the services of the production Compose file. `fresco-e2e` runs only
+the browsers in the pinned Playwright image (`E2E_BROWSERS=container`, set by
+`apps/fresco/e2e/scripts/run.sh`). `fresco-e2e-native` uses the browsers of the
+runner; Firefox and WebKit run only `leave.spec.ts`, because leaving a page with
+unsaved work depends on how each browser keeps its history.
+
 Interview's pixel lane captures only `chromium-visual` on feature PRs. The
 `firefox-visual` and `webkit-visual` captures (two thirds of the lane) run on
 generated release PRs, where the lane always runs in full, and in benchmark
@@ -228,7 +240,7 @@ selection uses the cumulative merge-base-to-current-head diff, so every
 required verdict describes the exact head under review.
 
 Each PR run upserts one sticky **E2E status** comment (the informational
-`e2e-report` job): a single Status/Name/Report/Reason table over all six
+`e2e-report` job): a single Status/Name/Report/Reason table over all eight
 suite jobs, where Reason is the policy's per-suite selection explanation
 (the witness changed path, lane membership, or reuse). Only FAILED jobs
 publish their Playwright report, to GitHub Pages at
@@ -289,7 +301,7 @@ duplicate the native CI run and its selected E2E suites.
 When an intentional rendering change requires new committed Playwright PNGs,
 invoke the `regenerating-e2e-visual-snapshots` skill. The manual
 `Regenerate E2E Visual Snapshots` GitHub Actions workflow runs only the
-selected Architect, Interview, or Interviewer capture code and uploads its
+selected Architect, Interview, Interviewer, or Fresco capture code and uploads its
 images; it does not run normal tests or quality jobs. Inspect every artifact
 before committing selected baselines.
 

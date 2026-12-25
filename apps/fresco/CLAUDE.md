@@ -388,18 +388,26 @@ then runs two Docker stacks via
   image against the live volumes so `migrate-and-start.sh` runs on real data,
   and holds every stored protocol and interview, the family included, to
   being exactly what it was: a schema 8 protocol stays schema 8 and an
-  interview stays on its step (`--phase upgraded`). It captures the exports,
-  and then lets that participant come back: `/interview/<id>` redirects to
+  interview stays on its step (`--phase upgraded`). It captures the exports.
+  It then edits the carried schema 8 protocol
+  (`editing-lane.mjs --phase upgrade`): the protocol is upgraded to a schema 9
+  draft, given a stage and published as version 2, and a new participant starts
+  an interview on version 2, while version 1 and its unfinished interview stay
+  as they were. Only then does the first participant come back: `/interview/<id>` redirects to
   `/v8/interview/<id>`, which opens on the same stage with the panel shown,
   the schema 8 pedigree still draws the family, and the interview can be
   finished on the schema 8 finish screen and exported with every answer in
   its own record. It then imports a copy of the schema 8 fixture, which must
   be stored as it is, with the fixture's own stages, and a copy of the
-  schema 7 sample protocol, which must be upgraded to schema 8 and no further;
-  nothing may ask how to import either, and both are badged "Schema 8" in the
-  protocols table (`--phase resume`). Finally it verifies data integrity (two more protocols than the seed left), dashboard
-  CRUD, settings, and the interview data API, and diffs pre- vs post-upgrade
-  exports (`release-test/scripts/diff-exports.mjs`), which must be identical.
+  schema 7 sample protocol, which must be upgraded to schema 8 and no further.
+  Fresco must ask nothing about the first copy. It must ask once how to import
+  the second, because that copy resembles the stored sample protocol, and the
+  lane imports it as a separate protocol. Both are badged "Schema 8" in the
+  list of protocols (`--phase resume`). Finally it verifies data integrity (two
+  more protocols, one more participant and one more interview than the seed
+  left), dashboard CRUD, settings, and the interview data API, and diffs pre-
+  vs post-upgrade exports (`release-test/scripts/diff-exports.mjs`), which may
+  differ only in the additions listed below.
   A later schema bump needs its own fixture for the release that still stores
   the old schema, and the seed fails loudly until it has one.
 - **Fresh lane** (ports 3211/5534/9311): verifies the new-deployment setup
@@ -411,17 +419,24 @@ then runs two Docker stacks via
   pedigree's other answers about that relative, bins with tap-to-place and
   the completion gate, a skipped empty stage, both finish stages and the
   outcome each records, and the export, where each answer is read from the
-  one record of the interview, person or relationship it belongs to); what `/api/health`
+  one record of the interview, person or relationship it belongs to); protocol
+  editing (`editing-lane.mjs --phase fresh`: a protocol made from nothing,
+  given a stage and a resource and published twice, with an interview on each
+  version, and another made from a template); what `/api/health`
   tells an anonymous caller; and the researcher interface in another language.
+  Last, because it restarts the Fresco container, `editing-lane.mjs --phase
+  sweep` checks that the clean-up at startup deletes a stored file that nothing
+  uses and keeps every other file.
 - **Analytics lane** (ports 3212/5535/9312): the one deployment in the run with
   analytics **enabled**, against a sink that terminates TLS and records every
   request. It also imports the damaged protocol fixtures, because "opening a
   damaged file is no longer recorded as an application error" is a claim about
   what is sent. Every readable fixture it imports there is schema 8 or 9,
-  which Fresco stores as it is, so none can fail an upgrade: a damaged file
+  which Fresco stores as it is, so none can fail an upgrade: a damaged archive
   is reported as a `ProtocolImportFailed` refusal of its kind and never as an
-  exception, the schema 9 fractional COUNT fixture is refused as an invalid
-  protocol, which sends neither, and a refusal naming a failed upgrade fails
+  exception, the schema 8 file with a missing resource is refused in a dialog
+  that names the resource, which sends neither, the schema 9 fractional COUNT fixture is refused as an invalid
+  protocol, which also sends neither, and a refusal naming a failed upgrade fails
   the run. Nothing is upgraded at deploy either.
 - **Two-factor lane** (ports 3213/5536/9313): a deployment that sets
   `REQUIRE_TWO_FACTOR`.
@@ -431,10 +446,10 @@ run holds four stacks only as long as it has to.
 
 #### The script-driven lanes
 
-Those last three lanes, and the upgrade lane's schema 8 checks, are driven
-by deterministic scripts under `release-test/scripts/` rather than by an agent
+Those last three lanes, and the upgrade lane's schema 8 and editing checks, are
+driven by deterministic scripts under `release-test/scripts/` rather than by an agent
 reading a checklist: `interview-lane.mjs`, `schema9-interview-lane.mjs`,
-`migration-lane.mjs`, `health-lane.mjs`, `localization-lane.mjs`,
+`migration-lane.mjs`, `editing-lane.mjs`, `health-lane.mjs`, `localization-lane.mjs`,
 `analytics-lane.mjs` and `two-factor-lane.mjs`, over a shared Playwright driver
 (`fresco-driver.mjs`), the interview navigation they share
 (`interview-walk.mjs`), and a lane table (`lanes.mjs`) that
@@ -475,7 +490,10 @@ The judgment in those lanes lives in pure modules —
 were given), `schema9-export-contract.mjs` (whether an export records each
 interview's finish outcome, holds each answer in exactly one record per
 format of the interview's ego, person or relationship it belongs to — never
-a search of the whole archive — and keeps an encrypted answer out) and
+a search of the whole archive — and keeps an encrypted answer out),
+`editing-contract.mjs` (that publishing changed no earlier version and no
+interview, that each interview uses the version it started on, and that the
+clean-up deleted only a file that nothing uses) and
 `migration-contract.mjs` (that the upgrade left each stored schema 8
 protocol, interview and Family Pedigree family exactly as it was, judged from
 database readings taken either side of the swap and naming what changed) — so each oracle is exercised on synthetic input in
@@ -489,11 +507,13 @@ events and properties to `lib/posthog-client.ts`, the entity-id properties to
 The export diff expects identity. Schema 8 interviews are exported and
 served by schema 8's code, so after normalising the fields that change on
 every export (export times, dated file names, JSON key order) the archives
-must match the released image's byte for byte. Its one reconciliation is in
-the interview API: the pending build selects `finishStageId` and
-`finishOutcome`, which are null for a schema 8 interview, so those keys
-added as null are accepted; any other value, or any other added field, CSV
-column, GraphML key or moved step, is a difference.
+must match the released image's byte for byte. It reconciles only additions
+which say that nothing happened. In the interview API, these are
+`finishStageId` and `finishOutcome` as null, `protocolVersion` as 1, and the
+`versions` of a protocol as version 1 published when the protocol was imported.
+In an archive, it is a `protocols.csv` in which each interview uses version 1 of
+its protocol. Any other value, or any other added field, CSV column, GraphML key
+or moved step, is a difference.
 
 The protocol fixtures are built rather than committed
 (`release-test/scripts/make-fixtures.mjs`, from
@@ -735,6 +755,7 @@ pnpm --filter fresco build        # next build
 pnpm --filter fresco typecheck
 pnpm --filter fresco test        # vitest, units project
 pnpm --filter fresco test:database  # needs TEST_DATABASE_URL, see README.md
+pnpm --filter fresco test:e2e     # builds the app; needs Docker
 pnpm --filter fresco storybook
 ```
 
