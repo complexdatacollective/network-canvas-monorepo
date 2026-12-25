@@ -16,7 +16,12 @@ import {
   protocolWithSpanishForm,
 } from '../fixtures/piped-text-protocol.js';
 import { readProtocolJson, readStageJson } from '../helpers/read-store.js';
-import { chooseAttribute } from '../pageobjects/editor-sections/variables.js';
+import {
+  finishRule,
+  ruleDialog,
+  selectAttribute,
+  selectOperator,
+} from '../pageobjects/editor-sections/rule-builder.js';
 import { chooseFromInsertMenu } from '../pageobjects/rich-text.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
 
@@ -447,7 +452,7 @@ test.describe('the translation table, for text that differs between languages', 
     await expect(settings).toBeVisible();
     await attributes.chooseLogic(settings, 'Rules');
     await block.getByRole('button', { name: 'Add a rule' }).click();
-    const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
+    const rule = ruleDialog(page);
     await expect(rule).toBeVisible();
     // By its element, as roles behind an open dialog are not exposed.
     await expectDrawnOver(
@@ -455,16 +460,10 @@ test.describe('the translation table, for text that differs between languages', 
       page.locator('[data-conditional-section-view]'),
     );
     await rule.getByRole('radio', { name: /^Ego - / }).click();
-    await chooseAttribute(
-      rule.locator('[data-field-name="options.attribute"]'),
-      'first_name',
-    );
-    await rule
-      .getByRole('combobox', { name: 'Operator' })
-      .selectOption({ label: 'is exactly' });
+    await selectAttribute(rule, 'first_name');
+    await selectOperator(rule, 'is exactly');
     await rule.getByRole('textbox', { name: 'Attribute value' }).fill('Sam');
-    await rule.getByRole('button', { name: 'Finish and Close' }).click();
-    await rule.waitFor({ state: 'detached' });
+    await finishRule(rule);
     await expect(
       block.getByRole('button', { name: 'first_name is Sam', exact: true }),
     ).toBeVisible();

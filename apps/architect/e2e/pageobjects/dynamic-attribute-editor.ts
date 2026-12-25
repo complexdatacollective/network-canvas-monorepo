@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { ruleDialog } from './editor-sections/rule-builder.js';
+
 /**
  * The dialog that creates or changes a dynamic attribute: its name, its type,
  * and the value that is chosen from one list or by rules. It is named after
@@ -55,7 +57,7 @@ export class DynamicAttributeEditor {
   /** Starts the first rule of a case, or of a Boolean. */
   async addRule(): Promise<Locator> {
     await this.dialog.getByRole('button', { name: 'Add a rule' }).click();
-    const rule = this.page.getByRole('dialog', { name: 'Construct a Rule' });
+    const rule = ruleDialog(this.page);
     await expect(rule).toBeVisible();
     return rule;
   }

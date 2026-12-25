@@ -26,7 +26,11 @@ import { switchesIn } from '../helpers/message-switches.js';
 import { readProtocolJson, readStageJson } from '../helpers/read-store.js';
 import { allowErroneousWriteToLand } from '../helpers/refusal.js';
 import { DynamicAttributeEditor } from '../pageobjects/dynamic-attribute-editor.js';
-import { chooseAttribute } from '../pageobjects/editor-sections/variables.js';
+import {
+  finishRule,
+  selectAttribute,
+  selectOperator,
+} from '../pageobjects/editor-sections/rule-builder.js';
 import { placeCaretAtEnd } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
@@ -537,15 +541,9 @@ test.describe('a dynamic attribute', () => {
     // The first name of those who gave one, and no value otherwise.
     const rule = await editor.addRule();
     await rule.getByRole('radio', { name: /^Ego - / }).check({ force: true });
-    await chooseAttribute(
-      rule.locator('[data-field-name="options.attribute"]'),
-      'first_name',
-    );
-    await rule
-      .getByRole('combobox', { name: 'Operator' })
-      .selectOption({ label: 'exists' });
-    await rule.getByRole('button', { name: 'Finish and Close' }).click();
-    await expect(rule).toBeHidden();
+    await selectAttribute(rule, 'first_name');
+    await selectOperator(rule, 'exists');
+    await finishRule(rule);
     const [caseValue, otherwise] = await editor.values(2);
     await editor.choose(caseValue, /^first_name/);
 
