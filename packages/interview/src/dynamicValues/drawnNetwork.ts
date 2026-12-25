@@ -1,3 +1,5 @@
+'use client';
+
 import { createContext, useContext } from 'react';
 
 import type { ConnectivityIndex, NetworkIndex } from '@codaco/network-query';
