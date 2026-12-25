@@ -29,6 +29,7 @@ import type { RuleDraft } from '../rule.ts';
 import { useRuleCodebook } from '../ruleCodebookSource.ts';
 import { ruleSetTargets, ruleSetValidationMessage } from '../ruleSet.ts';
 import { useStageFunctionRuleReading } from '../stageFunctionRules.ts';
+import { chooseFunction, findRuleEditor } from './ruleEditorSteps.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
@@ -304,9 +305,7 @@ describe('the rules of a stage', () => {
       await harness.user.click(
         screen.getByRole('button', { name: /^Add new .* rule$/ }),
       );
-      const dialog = await screen.findByRole('dialog', {
-        name: 'Construct a Rule',
-      });
+      const dialog = await findRuleEditor();
       const offered = within(dialog)
         .getAllByRole('radio')
         .filter((radio) => radio.getAttribute('aria-disabled') !== 'true')
@@ -328,9 +327,7 @@ describe('the rules of a stage', () => {
     await harness.user.click(
       screen.getByRole('button', { name: /^Add new .* rule$/ }),
     );
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Construct a Rule',
-    });
+    const dialog = await findRuleEditor();
     await harness.user.click(
       within(dialog).getByRole('radio', { name: /^Function/ }),
     );
@@ -370,15 +367,8 @@ describe('the rules of a stage', () => {
     await harness.user.click(
       screen.getByRole('button', { name: /^Add new .* rule$/ }),
     );
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Construct a Rule',
-    });
-    await harness.user.click(
-      within(dialog).getByRole('radio', { name: /^Function/ }),
-    );
-    await harness.user.click(
-      await within(dialog).findByRole('option', { name: /^Number of nodes/ }),
-    );
+    const dialog = await findRuleEditor();
+    await chooseFunction(harness.user, dialog, /^Number of nodes/);
     // The one slot of the function. Its menu opens as it is drawn, which draws it
     // again, so it is looked up afresh each time.
     await waitFor(() =>

@@ -21,6 +21,7 @@ import { ruleDraftRefusal } from '../RuleEditorDialog.tsx';
 import RulePreview from '../RulePreview.tsx';
 import { ruleSections, testCodebook } from './fixtures.ts';
 import { RuleEditorHost } from './ruleEditorHost.tsx';
+import { findRuleEditor } from './ruleEditorSteps.ts';
 
 const PERSON = testTypeId('person');
 const AGE = testVariableId('age');
@@ -205,7 +206,7 @@ describe('a rule being written when the language changes', () => {
     await user.click(
       screen.getByRole('button', { name: 'Add new skip logic rule' }),
     );
-    await screen.findByRole('dialog', { name: 'Construct a Rule' });
+    await findRuleEditor();
 
     // One choice, and a control that only exists because of it: a reseeded
     // store loses both, which is the loss a researcher would see.

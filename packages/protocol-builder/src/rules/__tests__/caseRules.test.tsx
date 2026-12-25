@@ -38,12 +38,17 @@ import RuleEditorDialog from '../RuleEditorDialog.tsx';
 import { ruleSetTargets } from '../ruleSet.ts';
 import { ruleSections, testCodebook } from './fixtures.ts';
 import { RuleEditorHost } from './ruleEditorHost.tsx';
+import {
+  chooseFunction,
+  findRuleEditor,
+  pressFinishAndClose,
+  ruleEditorClosed,
+  saveRule,
+} from './ruleEditorSteps.ts';
 
 const PERSON = testTypeId('person');
 const NOTE = testVariableId('note');
 const EGO_NAME = testVariableId('egoName');
-
-const RULE_EDITOR = 'Construct a Rule';
 
 let latest: ConditionDraft = { rules: [] };
 
@@ -109,7 +114,7 @@ const addEgoNameRule = async (
   button = 'Add a rule',
 ) => {
   await user.click(screen.getByRole('button', { name: button }));
-  const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
+  const dialog = await findRuleEditor();
   await user.click(
     within(dialog).getByRole('radio', {
       name: 'Ego - compare one of the attributes of the ego.',
@@ -124,10 +129,7 @@ const addEgoNameRule = async (
     await screen.findByRole('combobox', { name: /Operator/ }),
     'EXISTS',
   );
-  await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
-  await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-  );
+  await saveRule(user);
 };
 
 const hasName = (key: string): RuleDraft => ({
@@ -182,12 +184,12 @@ describe('the rules of a case', () => {
     await user.click(
       screen.getByRole('button', { name: 'EgoName has an answer' }),
     );
-    const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
+    const dialog = await findRuleEditor();
     await user.selectOptions(
       await within(dialog).findByRole('combobox', { name: /Operator/ }),
       'NOT_EXISTS',
     );
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
+    await pressFinishAndClose(user);
 
     expect(
       await screen.findByRole('button', { name: 'EgoName has no answer' }),
@@ -299,7 +301,7 @@ describe('what the rules of a case are checked against', () => {
     expect(latest).toEqual({ rules: [] });
 
     await user.click(screen.getByRole('button', { name: 'Add a rule' }));
-    const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
+    const dialog = await findRuleEditor();
     await user.click(within(dialog).getByRole('radio', { name: /^Node/ }));
     await user.click(
       await within(dialog).findByRole('option', { name: /^Attribute/ }),
@@ -313,7 +315,7 @@ describe('what the rules of a case are checked against', () => {
       await screen.findByRole('combobox', { name: /Operator/ }),
       'EXISTS',
     );
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
+    await pressFinishAndClose(user);
     await waitFor(() => expect(latest.rules).toHaveLength(1));
     expect(latest.about).toBe('dyadTarget');
     expect(
@@ -374,7 +376,7 @@ describe('the rules of a conditional section', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Add a rule' }));
-    const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
+    const dialog = await findRuleEditor();
     await user.click(
       within(dialog).getByRole('radio', {
         name: 'Ego - compare one of the attributes of the ego.',
@@ -394,11 +396,7 @@ describe('the rules of a conditional section', () => {
       await screen.findByRole('combobox', { name: /Operator/ }),
       'EXISTS',
     );
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
-
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await saveRule(user);
     expect(latest.rules).toEqual([
       expect.objectContaining({
         type: 'ego',
@@ -417,7 +415,7 @@ describe('the rules of a conditional section', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Add a rule' }));
-    const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
+    const dialog = await findRuleEditor();
     await user.click(within(dialog).getByRole('radio', { name: /^Node/ }));
     // The node type is the one the text is shown with, so it is chosen.
     await user.click(
@@ -521,11 +519,8 @@ describe('a rule that compares the result of a function', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Add a rule' }));
-    const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
-    await user.click(within(dialog).getByRole('radio', { name: /^Function/ }));
-    await user.click(
-      await within(dialog).findByRole('option', { name: /Node number/ }),
-    );
+    const dialog = await findRuleEditor();
+    await chooseFunction(user, dialog, /Node number/);
 
     // Node number gives a number, so the rule compares a number.
     expect(await offeredOperators()).toEqual(
@@ -537,11 +532,7 @@ describe('a rule that compares the result of a function', () => {
       'GREATER_THAN',
     );
     await user.type(await within(dialog).findByRole('spinbutton'), '2');
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
-
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await saveRule(user);
     const [id] = Object.keys(owned);
     expect(owned).toEqual({ [id!]: { function: 'nodeNumber', about: 'node' } });
     expect(latest.rules).toEqual([
@@ -563,11 +554,8 @@ describe('a rule that compares the result of a function', () => {
       </RuleEditorHost>,
     );
     await user.click(screen.getByRole('button', { name: 'Add a rule' }));
-    const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
-    await user.click(within(dialog).getByRole('radio', { name: /^Function/ }));
-    await user.click(
-      await within(dialog).findByRole('option', { name: /Node number/ }),
-    );
+    const dialog = await findRuleEditor();
+    await chooseFunction(user, dialog, /Node number/);
     await within(dialog).findByRole('button', { name: 'Change function' });
     return dialog;
   };
@@ -585,9 +573,7 @@ describe('a rule that compares the result of a function', () => {
     await user.click(
       within(question).getByRole('button', { name: 'Discard changes' }),
     );
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await ruleEditorClosed();
     expect(owned).toEqual({});
     expect(latest.rules).toEqual([]);
   });
@@ -605,10 +591,7 @@ describe('a rule that compares the result of a function', () => {
       await screen.findByRole('combobox', { name: /Operator/ }),
       'EXISTS',
     );
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await saveRule(user);
 
     const ids = Object.keys(owned);
     expect(ids).toHaveLength(1);
@@ -625,7 +608,7 @@ describe('a rule that compares the result of a function', () => {
     renderControl(NODE_SCOPE);
 
     await user.click(screen.getByRole('button', { name: 'Add a rule' }));
-    const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
+    const dialog = await findRuleEditor();
     expect(within(dialog).getByRole('radio', { name: /^Node/ })).toBeVisible();
     expect(
       within(dialog).queryByRole('radio', { name: /^Function/ }),
@@ -672,7 +655,7 @@ describe('the rules of a condition asked of a census pair', () => {
       allowEgoRules: false,
     });
     await user.click(await screen.findByRole('button', { name: 'Add a rule' }));
-    return screen.findByRole('dialog', { name: RULE_EDITOR });
+    return findRuleEditor();
   };
 
   it('offers no node rule for census roles with two types', async () => {

@@ -16,9 +16,9 @@ import {
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
 import { testId } from '../../testing/testId.ts';
+import { chooseFunction, findRuleEditor, saveRule } from './ruleEditorSteps.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
-const RULE_EDITOR = 'Construct a Rule';
 
 const filter = {
   rules: [
@@ -106,20 +106,12 @@ const chooseNodeNumber = async (
   { user }: Pick<StageEditorHarness, 'user'>,
   editor: HTMLElement,
 ) => {
-  await user.click(within(editor).getByRole('radio', { name: /^Function/ }));
-  await user.click(
-    await within(editor).findByRole('option', { name: /^Node number/ }),
-  );
+  await chooseFunction(user, editor, /^Node number/);
   await user.selectOptions(
     await within(editor).findByRole('combobox', { name: /Operator/ }),
     'EXISTS',
   );
-  await user.click(
-    within(editor).getByRole('button', { name: 'Finish and Close' }),
-  );
-  await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-  );
+  await saveRule(user);
 };
 
 /** Adds a rule to the row's filter that compares the function Node number. */
@@ -130,7 +122,7 @@ const addFunctionRule = async (
   await user.click(
     within(dialog).getByRole('button', { name: 'Add new filter rule' }),
   );
-  const editor = await screen.findByRole('dialog', { name: RULE_EDITOR });
+  const editor = await findRuleEditor();
   await chooseNodeNumber({ user }, editor);
   // Kept on the stage while the dialog is still open.
   expect(functionsOfStage()).toBeDefined();
@@ -186,7 +178,7 @@ describe.each(['panel', 'preset'] as const)(
       await user.click(
         within(dialog).getByRole('button', { name: /^Edit rule:/ }),
       );
-      const editor = await screen.findByRole('dialog', { name: RULE_EDITOR });
+      const editor = await findRuleEditor();
       await chooseNodeNumber(harness, editor);
       expect(functionsOfStage()).toBeDefined();
       expect(

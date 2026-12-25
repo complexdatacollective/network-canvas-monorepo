@@ -12,6 +12,10 @@ import {
   useStageEditorForm,
 } from '../../../form/stageEditorContext.ts';
 import {
+  findRuleEditor,
+  saveRule,
+} from '../../../rules/__tests__/ruleEditorSteps.ts';
+import {
   attributeField,
   chooseAttributeById,
 } from '../../../testing/attributePicker.ts';
@@ -1154,7 +1158,7 @@ describe('the attributes a passphrase protects', () => {
       await harness.user.click(
         await screen.findByRole('button', { name: /^Edit rule:/ }),
       );
-      await screen.findByRole('dialog', { name: 'Construct a Rule' });
+      await findRuleEditor();
       await chooseAttributeById(
         harness.user,
         await waitFor(() => attributeField('Node attribute')),
@@ -1168,14 +1172,7 @@ describe('the attributes a passphrase protects', () => {
         await screen.findByRole('textbox', { name: /Attribute value/ }),
         'Ada',
       );
-      await harness.user.click(
-        screen.getByRole('button', { name: 'Finish and Close' }),
-      );
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: 'Construct a Rule' }),
-        ).toBeNull(),
-      );
+      await saveRule(harness.user);
 
       await switchOnType(harness, 'person');
       await harness.user.click(attributeCheckbox('person', 'name'));

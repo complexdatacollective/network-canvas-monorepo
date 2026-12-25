@@ -55,6 +55,13 @@ import RuleEditorDialog, {
 import { type RuleSetValue, ruleSetTargets } from '../ruleSet.ts';
 import { nodeRule, ruleSections, testCodebook } from './fixtures.ts';
 import { RuleEditorHost } from './ruleEditorHost.tsx';
+import {
+  findRuleEditor,
+  pressFinishAndClose,
+  RULE_EDITOR,
+  ruleEditorClosed,
+  saveRule,
+} from './ruleEditorSteps.ts';
 
 const PERSON = testTypeId('person');
 const FRIEND = testTypeId('friend');
@@ -101,7 +108,6 @@ beforeEach(() => {
 
 const RULE_SET_FIELD = 'skipLogic.filter';
 const ADD_RULE = 'Add new skip logic rule';
-const RULE_EDITOR = 'Construct a Rule';
 
 const RULE_TYPES: readonly RuleTypeOption[] = [
   {
@@ -243,12 +249,12 @@ const savedOptions = (
 
 const openNewRule = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole('button', { name: ADD_RULE }));
-  return await screen.findByRole('dialog', { name: RULE_EDITOR });
+  return await findRuleEditor();
 };
 
 const openExistingRule = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole('button', { name: /^Edit rule:/ }));
-  return await screen.findByRole('dialog', { name: RULE_EDITOR });
+  return await findRuleEditor();
 };
 
 /** An ego rule as far as its operator, leaving the operand to the caller. */
@@ -271,9 +277,6 @@ const buildEgoRuleUpTo = async (
     operator,
   );
 };
-
-const finishAndClose = async (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole('button', { name: 'Finish and Close' }));
 
 describe('the shared-element morph out of a rule row', () => {
   it('pairs an edited row with the dialog that replaces it', async () => {
@@ -303,7 +306,7 @@ describe('the shared-element morph out of a rule row', () => {
     });
     expect(secondEdit).toBeDefined();
     await user.click(secondEdit!);
-    await screen.findByRole('dialog', { name: RULE_EDITOR });
+    await findRuleEditor();
 
     await waitFor(() =>
       expect(dialogRenders).toHaveBeenCalledWith(
@@ -353,9 +356,7 @@ describe('dismissing the rule editor', () => {
 
     await user.click(screen.getByRole('button', { name: 'Discard changes' }));
 
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await ruleEditorClosed();
     expect(probedRuleSet()).toBeNull();
   });
 
@@ -398,9 +399,7 @@ describe('dismissing the rule editor', () => {
     expect(await screen.findByRole('radio', { name: 'Person' })).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await ruleEditorClosed();
     expect(
       screen.queryByRole('button', { name: 'Discard changes' }),
     ).not.toBeInTheDocument();
@@ -417,7 +416,7 @@ describe('a rule the editor refuses to save', () => {
     await openNewRule(user);
     await buildEgoRuleUpTo(user, 'EXACTLY');
     // Everything but the operand, which the chosen operator compares against.
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     const operand = await screen.findByRole('textbox', {
       name: 'Attribute value',
@@ -445,7 +444,7 @@ describe('a rule the editor refuses to save', () => {
       await screen.findByRole('textbox', { name: 'Attribute value' }),
       '[[unclosed',
     );
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     const operand = screen.getByRole('textbox', { name: 'Attribute value' });
     await waitFor(() =>
@@ -462,11 +461,7 @@ describe('a rule the editor refuses to save', () => {
     // The refusal is a correction, not a dead end: fixing the expression and
     // asking again saves the rule.
     await user.type(operand, ']');
-    await finishAndClose(user);
-
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await saveRule(user);
     expect(probedRuleSet()?.rules?.[0]).toMatchObject({
       type: 'ego',
       options: {
@@ -506,7 +501,7 @@ describe('a rule the editor refuses to save', () => {
     renderRuleList([staleOptionRule(['retired'])]);
 
     await openExistingRule(user);
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     expect(
       await screen.findByText(
@@ -526,7 +521,7 @@ describe('a rule the editor refuses to save', () => {
     renderRuleList([staleOptionRule(['happy', 'retired'])]);
 
     await openExistingRule(user);
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     // Only the member that went missing is named: `happy` is still an option.
     expect(
@@ -544,7 +539,7 @@ describe('a rule the editor refuses to save', () => {
     renderRuleList([staleOptionRule(['متقاعد', 'retired'])]);
 
     await openExistingRule(user);
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     // The quotation marks are the interface's, so they stay outside the
     // isolate that keeps the Arabic value in its own direction.
@@ -574,7 +569,7 @@ describe('a rule the editor refuses to save', () => {
     ]);
 
     await openExistingRule(user);
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     expect(
       await screen.findByText(
@@ -602,11 +597,7 @@ describe('a rule the editor refuses to save', () => {
     ]);
 
     await openExistingRule(user);
-    await finishAndClose(user);
-
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await saveRule(user);
     expect(probedRuleSet()?.rules?.[0]).toMatchObject({
       options: { attribute: STRENGTH, operator: 'EXACTLY', value: 1 },
     });
@@ -625,7 +616,7 @@ describe('the operand a rule compares against', () => {
     const { onSave } = renderSpiedEditor();
 
     await buildNodeAttributeRuleUpTo(user, AGE, 'GREATER_THAN');
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     const operand = await screen.findByRole('spinbutton', {
       name: /Attribute value/,
@@ -649,7 +640,7 @@ describe('the operand a rule compares against', () => {
       await screen.findByRole('spinbutton', { name: /Attribute value/ }),
       '30',
     );
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     // The interview compares this against a number, and the schema refuses a
@@ -669,7 +660,7 @@ describe('the operand a rule compares against', () => {
       await screen.findByRole('spinbutton', { name: /Attribute value/ }),
       '0.5',
     );
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(savedOptions(onSave).value).toBe(0.5);
@@ -684,7 +675,7 @@ describe('the operand a rule compares against', () => {
       name: /Selected option count/,
     });
     fireEvent.change(count, { target: { value: '-1' } });
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     // There is no such thing as minus one selected option. Left unchecked,
     // `OPTIONS_GREATER_THAN -1` matches an attribute nobody answered and
@@ -723,7 +714,7 @@ describe('the operand a rule compares against', () => {
       name: /Number of edges/,
     });
     fireEvent.change(edges, { target: { value: '-1' } });
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     await waitFor(() =>
       expect(
@@ -744,7 +735,7 @@ describe('the operand a rule compares against', () => {
     // Set in one go: typing it would be read a keystroke at a time, and the
     // control commits each intermediate reading.
     fireEvent.change(count, { target: { value: '1.5' } });
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     // There is no such thing as one and a half selected options, so nothing is
     // committed and the control says it has no answer.
@@ -771,7 +762,7 @@ describe('the operand a rule compares against', () => {
       'INCLUDES',
     );
     await user.click(await screen.findByRole('checkbox', { name: 'Happy' }));
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(savedOptions(onSave).value).toEqual(['happy']);
@@ -789,7 +780,7 @@ describe('the operand a rule compares against', () => {
     expect(await screen.findByRole('radio', { name: 'Yes' })).not.toBeChecked();
     expect(screen.getByRole('radio', { name: 'No' })).not.toBeChecked();
 
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     await waitFor(() =>
       expect(
@@ -805,7 +796,7 @@ describe('the operand a rule compares against', () => {
 
     await buildNodeAttributeRuleUpTo(user, FLAG, 'EXACTLY');
     await user.click(await screen.findByRole('radio', { name: 'No' }));
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     // `false` is an answer, not an absence: the rule the researcher meant to
     // build has to still be buildable once the empty operand stops being one.
@@ -899,11 +890,7 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
     expect(
       within(operator).getByRole('option', { name: 'exists' }),
     ).toBeEnabled();
-    await finishAndClose(user);
-
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await saveRule(user);
     expect(probedRuleSet()?.rules?.[0]).toMatchObject({
       options: { attribute: AGE, operator: 'EXISTS' },
     });
@@ -1017,10 +1004,7 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
     expect(operator).toHaveValue('EXISTS');
     expect(screen.queryByText(/no longer in the codebook/)).toBeNull();
 
-    await finishAndClose(user);
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await saveRule(user);
     expect(probedRuleSet()?.rules?.[0]).toMatchObject({
       type: 'node',
       options: { type: PERSON, attribute: HOME, operator: 'EXISTS' },
@@ -1121,7 +1105,7 @@ describe('an encrypted attribute', () => {
     site: RuleSite,
   ) => {
     await user.click(screen.getByRole('button', { name: ADD_LABELS[site] }));
-    await screen.findByRole('dialog', { name: RULE_EDITOR });
+    await findRuleEditor();
     await user.click(
       screen.getByRole('radio', {
         name: 'Node - match a node type or one of its attributes.',
@@ -1180,11 +1164,7 @@ describe('an encrypted attribute', () => {
       await screen.findByRole('combobox', { name: /Operator/ }),
       'EXISTS',
     );
-    await finishAndClose(user);
-
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await saveRule(user);
     expect(
       screen.getByRole('button', { name: /^Edit rule:/ }),
     ).toBeInTheDocument();
@@ -1224,7 +1204,7 @@ describe('an encrypted attribute', () => {
     ).toBeDisabled();
     expect(screen.getByText(ENCRYPTED_OPERATOR_HINT)).toBeInTheDocument();
 
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
     expect(
       await screen.findByText(
         'A rule can only check whether an encrypted attribute is answered. Choose another operator or another attribute.',
@@ -1232,10 +1212,7 @@ describe('an encrypted attribute', () => {
     ).toBeInTheDocument();
 
     await user.selectOptions(operator, 'NOT_EXISTS');
-    await finishAndClose(user);
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await saveRule(user);
     expect(screen.queryByText(ENCRYPTED_ROW_PROBLEM)).toBeNull();
   });
 
@@ -1277,7 +1254,7 @@ describe('an attribute that no column of the data file is mapped to', () => {
     await user.click(
       screen.getByRole('button', { name: 'Add new filter rule' }),
     );
-    await screen.findByRole('dialog', { name: RULE_EDITOR });
+    await findRuleEditor();
     await user.click(
       screen.getByRole('radio', {
         name: 'Node - match a node type or one of its attributes.',
@@ -1355,7 +1332,7 @@ describe('a rule the codebook has moved out from under', () => {
     renderRuleList([stored]);
 
     await openExistingRule(user);
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     // Named, not described: "a type" would send the researcher looking through
     // a rule set for which one.
@@ -1382,7 +1359,7 @@ describe('a rule the codebook has moved out from under', () => {
     renderRuleList([stored]);
 
     await openExistingRule(user);
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     expect(
       await screen.findByText(
@@ -1406,7 +1383,7 @@ describe('a rule the codebook has moved out from under', () => {
     ]);
 
     await openExistingRule(user);
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     await waitFor(() =>
       expect(
@@ -1652,17 +1629,15 @@ describe('one editing session per row', () => {
     expect(editControls).toHaveLength(2);
 
     await user.click(editControls[0]!);
-    await screen.findByRole('dialog', { name: RULE_EDITOR });
+    await findRuleEditor();
     expect(await screen.findByRole('radio', { name: 'exists' })).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await ruleEditorClosed();
 
     await user.click(
       screen.getAllByRole('button', { name: /^Edit rule:/ })[1]!,
     );
-    await screen.findByRole('dialog', { name: RULE_EDITOR });
+    await findRuleEditor();
 
     // Fresco has no whole-form reinitialise, so a session reused across rows
     // would leave the second rule showing the first one's answers — and save
@@ -1708,7 +1683,7 @@ describe('a choice that invalidates the choices below it', () => {
     await buildNodeAttributeRuleUpTo(user, AGE, 'GREATER_THAN');
     await user.click(await screen.findByRole('option', { name: /Presence/ }));
     await user.click(await screen.findByRole('radio', { name: 'exists' }));
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     // The presence of the KEY — not its value — is what tells the schema and
@@ -1732,8 +1707,8 @@ describe('a rule whose target the editor does not recognise', () => {
     // thing standing between this and a saved rule.
     const { onSave } = renderSpiedEditor({ type: 'chimera', options: {} });
 
-    await screen.findByRole('dialog', { name: RULE_EDITOR });
-    await finishAndClose(user);
+    await findRuleEditor();
+    await pressFinishAndClose(user);
 
     expect(
       await screen.findByText(
@@ -1757,7 +1732,7 @@ describe('saving a rule', () => {
       await screen.findByRole('textbox', { name: 'Attribute value' }),
       'Alex',
     );
-    await finishAndClose(user);
+    await pressFinishAndClose(user);
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     // One session, one outcome. A dismissal arriving after the save would ask
@@ -1773,11 +1748,7 @@ describe('saving a rule', () => {
     await user.click(
       await screen.findByRole('radio', { name: 'does not exist' }),
     );
-    await finishAndClose(user);
-
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
+    await saveRule(user);
     // One save, one close: the rule keeps its identity and its new operator,
     // and the row it was edited from is still in the list.
     expect(probedRuleSet()?.rules).toEqual([

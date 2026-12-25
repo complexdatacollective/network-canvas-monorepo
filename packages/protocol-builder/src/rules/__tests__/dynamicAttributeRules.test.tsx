@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -35,6 +35,7 @@ import RuleEditorDialog from '../RuleEditorDialog.tsx';
 import { shortRuleSentence } from '../shortRuleSentence.ts';
 import { ruleSections, testCodebook } from './fixtures.ts';
 import { RuleEditorHost } from './ruleEditorHost.tsx';
+import { findRuleEditor, pressFinishAndClose } from './ruleEditorSteps.ts';
 
 const PERSON = testTypeId('person');
 const FRIEND = testTypeId('friend');
@@ -319,7 +320,7 @@ const openEditor = async (
   return {
     user: userEvent.setup(),
     onSave,
-    dialog: await screen.findByRole('dialog', { name: 'Construct a Rule' }),
+    dialog: await findRuleEditor(),
   };
 };
 
@@ -396,9 +397,7 @@ describe('the rule editor', () => {
       'GREATER_THAN',
     );
     await user.type(await within(dialog).findByRole('spinbutton'), '3');
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Finish and Close' }),
-    );
+    await pressFinishAndClose(user);
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
     expect(onSave).toHaveBeenCalledWith({
       id: testId('new rule'),
