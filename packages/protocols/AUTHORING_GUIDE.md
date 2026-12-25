@@ -171,9 +171,9 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
   - `{"id", "type": "function", "options": {"function": "<function id>", "operator": "EXISTS", "value"?}}`:
     compares the result of one of the stage's `functions`. For the function `numberOfEdges`, the
     operator can also be `MOST` or `FEWEST`, with no `value`: the node has the highest, or the
-    lowest, number of edges among all the nodes of its type in the interview. Nodes that tie all
-    match, and no node matches when all of them have the same number. No other function has these
-    operators.
+    lowest, number of edges among all the nodes of its type in the interview. Nodes that tie for
+    the highest, or for the lowest, all match. No node matches when every node of the type has the
+    same number. No other function has these operators.
 
   Skip logic, filters and the filters of side panels use the same rules, with these limits:
 
