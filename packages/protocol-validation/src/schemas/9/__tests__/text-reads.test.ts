@@ -18,6 +18,7 @@ import type { Functions } from '../functions.ts';
 import {
   attributesReadBy,
   codebookDynamicAttributeStarts,
+  networkReadThrough,
   textReads,
 } from '../text-reads.ts';
 
@@ -312,6 +313,58 @@ describe('textReads', () => {
     );
     expect(names).not.toContain(egoAge);
     expect(names).toEqual(expect.arrayContaining([wave, start, nickname]));
+  });
+});
+
+describe('networkReadThrough', () => {
+  const place = (about: 'node' | 'edge') =>
+    ({
+      kind: 'stage',
+      functions: {
+        [ORDER]: { function: 'nodeNumber', about: 'node' },
+        [AGE_OF]: { function: 'numberOfNodes', nodeType: PERSON },
+        [INITIALS]: { function: 'numberOfNodes', nodeType: PERSON },
+      },
+      conditions: {
+        [ADULT]: {
+          about,
+          rules: [
+            {
+              type: 'edge',
+              id: testId('rule'),
+              options: { type: 'friend', operator: 'EXISTS' },
+            },
+          ],
+        },
+      },
+    }) as const;
+  const readBy = (names: readonly string[], about: 'node' | 'edge' = 'node') =>
+    networkReadThrough(
+      textReads(
+        names.map((name) => ({ name, place: place(about) })),
+        undefined,
+      ),
+    );
+
+  it('lists each node type that is counted once', () => {
+    expect(readBy([functionName(AGE_OF), functionName(INITIALS)])).toEqual({
+      edges: false,
+      nodeOrder: false,
+      countedTypes: [PERSON],
+    });
+  });
+
+  it('says that Node number reads the order of the nodes', () => {
+    expect(readBy([functionName(ORDER)])).toEqual({
+      edges: false,
+      nodeOrder: true,
+      countedTypes: [],
+    });
+  });
+
+  it('says that a rule about the edges of a node reads edges, and one about an edge on screen does not', () => {
+    expect(readBy([conditionName(ADULT)]).edges).toBe(true);
+    expect(readBy([conditionName(ADULT)], 'edge').edges).toBe(false);
   });
 });
 

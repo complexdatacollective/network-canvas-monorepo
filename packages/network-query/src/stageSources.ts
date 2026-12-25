@@ -5,6 +5,7 @@ import {
   dynamicValueNameFor,
   getStageNodeTypes,
   type IntrinsicDynamicValue,
+  networkReadThrough,
   type ResolvedSubject,
   resolveSubjectValue,
   type Stage,
@@ -16,7 +17,6 @@ import {
 import type { ConnectivityIndex } from './connectivity.ts';
 import type { NetworkIndex } from './networkIndex.ts';
 import type { LogicSources } from './sources.ts';
-import { networkReadThrough } from './textReads.ts';
 import type { ValueCache } from './valueCache.ts';
 
 /**

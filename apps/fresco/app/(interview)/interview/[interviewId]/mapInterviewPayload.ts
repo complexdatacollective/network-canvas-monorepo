@@ -10,6 +10,7 @@ import {
   dynamicValueNamesIn,
   getLocaleMetadata,
   type LocalizedString,
+  networkReadThrough,
   stageTextPlace,
   type TextReadPlace,
   type TextReadStart,
@@ -165,12 +166,7 @@ function finishedScreenNetwork(payload: InterviewPayload): NcNetwork {
     }
   }
 
-  const countedTypes = new Set<string>();
-  for (const { parsed, functions } of textReads(starts, codebook)) {
-    if (parsed.kind !== 'function') continue;
-    const use = readOwnProperty(functions, parsed.id);
-    if (use?.function === 'numberOfNodes') countedTypes.add(use.nodeType);
-  }
+  const { countedTypes } = networkReadThrough(textReads(starts, codebook));
 
   const completed = createInitialNetwork();
   for (const { role, variableId } of attributesReadBy(starts, codebook)) {
@@ -181,7 +177,7 @@ function finishedScreenNetwork(payload: InterviewPayload): NcNetwork {
     if (value !== undefined) completed.ego.attributes[variableId] = value;
   }
   completed.nodes = network.nodes
-    .filter((node) => countedTypes.has(node.type))
+    .filter((node) => countedTypes.includes(node.type))
     .map((node): NcNode => ({
       [entityPrimaryKeyProperty]: crypto.randomUUID(),
       type: node.type,

@@ -441,6 +441,7 @@ export {
   attributesReadBy,
   codebookDynamicAttributeStarts,
   encryptedAnswerReadBy,
+  networkReadThrough,
   type TextRead,
   type TextReadPlace,
   type TextReadStart,

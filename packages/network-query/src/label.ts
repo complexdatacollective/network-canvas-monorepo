@@ -7,6 +7,7 @@ import type {
 import {
   dynamicValueNameFor,
   attributesFindMayRead,
+  networkReadThrough,
   textReads,
 } from '@codaco/protocol-validation/label-reading';
 import {
@@ -26,7 +27,6 @@ import { conditionMet } from './logicInputs.ts';
 import type { NetworkIndex } from './networkIndex.ts';
 import { ownerInRole, sourcesOfOwner } from './owners.ts';
 import type { AttributeReading, LogicSources } from './sources.ts';
-import { networkReadThrough } from './textReads.ts';
 import type { ValueCache } from './valueCache.ts';
 
 /**
