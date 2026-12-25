@@ -632,7 +632,7 @@ describe('a stage that cannot be edited', () => {
     open({ stageId }, { source: 'v1' });
     expect(
       await screen.findByRole('heading', {
-        name: 'This stage cannot be shown',
+        name: 'This page cannot be shown',
       }),
     ).toBeVisible();
     expect(

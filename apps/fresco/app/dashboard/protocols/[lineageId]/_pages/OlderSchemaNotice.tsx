@@ -1,5 +1,7 @@
 'use client';
 
+import type { ComponentProps } from 'react';
+
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
@@ -25,7 +27,9 @@ const messages = defineMessages({
 });
 
 /** In place of a page about a version that is stored in an older schema. */
-export default function OlderSchemaNotice() {
+export default function OlderSchemaNotice({
+  showsStagesLink,
+}: Pick<ComponentProps<typeof StageNotice>, 'showsStagesLink'>) {
   const intl = useAppIntl();
   const { version } = useProtocol();
   return (
@@ -36,6 +40,7 @@ export default function OlderSchemaNotice() {
           schema: version?.schemaVersion ?? 0,
           current: CURRENT_SCHEMA_VERSION,
         })}
+        showsStagesLink={showsStagesLink}
       />
     </ProtocolMain>
   );

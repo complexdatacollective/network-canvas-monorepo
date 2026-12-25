@@ -8,11 +8,11 @@ import { Button } from '@codaco/fresco-ui/Button';
 import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import { mapItems } from '~/lib/protocol-editing/map/mapItems';
 import { chooseInterfacePath } from '~/lib/protocol-editing/paths';
 
+import OlderSchemaNotice from '../_pages/OlderSchemaNotice';
 import { useProtocol } from '../_shell/ProtocolContext';
 import ProtocolMain from '../_shell/ProtocolMain';
 import StagesMap from './StagesMap';
@@ -22,19 +22,6 @@ const messages = defineMessages({
     id: 'fresco.StagesPage.title',
     defaultMessage: 'Stages',
     description: 'Title of the page with all stages of a protocol.',
-  },
-  olderSchema: {
-    id: 'fresco.StagesPage.olderSchema',
-    defaultMessage: 'The stages cannot be shown',
-    description:
-      'Title of the page shown when a person opens the stages of a version that is stored in an older protocol format.',
-  },
-  olderSchemaDescription: {
-    id: 'fresco.StagesPage.olderSchemaDescription',
-    defaultMessage:
-      'This version uses schema {schema, number}. Stages are only shown for schema {current, number}.',
-    description:
-      'Body of the page shown when a person opens the stages of a version that is stored in an older protocol format. schema and current are the numbers of the two formats.',
   },
   addFirst: {
     id: 'fresco.StagesPage.addFirst',
@@ -68,25 +55,9 @@ export default function StagesPage({
 }: Readonly<{ stageId: string | undefined }>) {
   const intl = useAppIntl();
   const { push } = useGuardedRouter();
-  const { summary, protocol, version, readOnly } = useProtocol();
+  const { summary, protocol, readOnly } = useProtocol();
 
-  if (protocol === null) {
-    return (
-      <ProtocolMain>
-        <div className="max-w-2xl">
-          <Heading level="h1" {...routeFocusTargetProps}>
-            {intl.formatMessage(messages.olderSchema)}
-          </Heading>
-          <Paragraph>
-            {intl.formatMessage(messages.olderSchemaDescription, {
-              schema: version?.schemaVersion ?? 0,
-              current: CURRENT_SCHEMA_VERSION,
-            })}
-          </Paragraph>
-        </div>
-      </ProtocolMain>
-    );
-  }
+  if (protocol === null) return <OlderSchemaNotice showsStagesLink={false} />;
 
   return (
     <ProtocolMain className="tablet-landscape:p-0 h-[calc(100dvh-var(--protocol-covered-top))] p-0">
