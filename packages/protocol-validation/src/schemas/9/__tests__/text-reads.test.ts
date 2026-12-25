@@ -19,6 +19,7 @@ import {
   attributesReadBy,
   codebookDynamicAttributeStarts,
   networkReadThrough,
+  type TextReadPlace,
   textReads,
 } from '../text-reads.ts';
 
@@ -317,27 +318,26 @@ describe('textReads', () => {
 });
 
 describe('networkReadThrough', () => {
-  const place = (about: 'node' | 'edge') =>
-    ({
-      kind: 'stage',
-      functions: {
-        [ORDER]: { function: 'nodeNumber', about: 'node' },
-        [AGE_OF]: { function: 'numberOfNodes', nodeType: PERSON },
-        [INITIALS]: { function: 'numberOfNodes', nodeType: PERSON },
+  const place = (about: 'node' | 'edge'): TextReadPlace => ({
+    kind: 'stage',
+    functions: {
+      [ORDER]: { function: 'nodeNumber', about: 'node' },
+      [AGE_OF]: { function: 'numberOfNodes', nodeType: PERSON },
+      [INITIALS]: { function: 'numberOfNodes', nodeType: PERSON },
+    },
+    conditions: {
+      [ADULT]: {
+        about,
+        rules: [
+          {
+            type: 'edge',
+            id: testId('rule'),
+            options: { type: 'friend', operator: 'EXISTS' },
+          },
+        ],
       },
-      conditions: {
-        [ADULT]: {
-          about,
-          rules: [
-            {
-              type: 'edge',
-              id: testId('rule'),
-              options: { type: 'friend', operator: 'EXISTS' },
-            },
-          ],
-        },
-      },
-    }) as const;
+    },
+  });
   const readBy = (names: readonly string[], about: 'node' | 'edge' = 'node') =>
     networkReadThrough(
       textReads(

@@ -115,16 +115,15 @@ export const symbolOf = (id: string): HTMLElement =>
 export const panel = (): HTMLElement =>
   screen.getByTestId('pedigree-person-panel');
 
-/** The ids of the relatives being added, who are not of the recorded family. */
-export const addedIds = (): string[] =>
-  screen
-    .getAllByTestId('pedigree-person')
-    .map((node) => node.dataset.personId ?? '')
-    .filter((id) => !['ego', 'mum', 'dad', 'sis1', 'sis2'].includes(id));
-
-/** The id of the relative being added. */
+/** The id of the relative being added, who is not of the recorded family. */
 export const addedId = (): string => {
-  const [added] = addedIds();
+  const added = screen
+    .getAllByTestId('pedigree-person')
+    .map((node) => node.dataset.personId)
+    .find(
+      (id) =>
+        id !== undefined && !['ego', 'mum', 'dad', 'sis1', 'sis2'].includes(id),
+    );
   if (added === undefined) throw new Error('No relative being added is drawn');
   return added;
 };
