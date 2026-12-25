@@ -13,10 +13,7 @@ import {
   type ProtocolSectionId,
   sectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
-import type {
-  CurrentProtocol,
-  OptionValueChange,
-} from '@codaco/protocol-validation';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
 import { prisma, type TransactionClient } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
@@ -32,7 +29,9 @@ import {
 } from '~/lib/protocol-draft/draftStore';
 import {
   migrateForEditing,
+  type MigrationPreview,
   type MigrationRefusal,
+  otherRefusal,
 } from '~/lib/protocol-draft/migrateForEditing';
 import {
   type WriteResult,
@@ -44,10 +43,6 @@ import { withLineageLock } from '~/lib/protocol/lineageLock';
 import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
 import { readVersionDocument } from '~/lib/protocol/versionDocument';
 import { DATABASE_NOW } from '~/lib/storage/sweepFiles';
-
-export type MigrationPreview = Readonly<{
-  optionValueChanges: OptionValueChange[];
-}>;
 
 type Refused = { status: 'refused'; refusal: MigrationRefusal };
 
@@ -138,7 +133,7 @@ export async function createProtocol({
 
 const refuse = (reason: string): Refused => ({
   status: 'refused',
-  refusal: { kind: 'other', reason },
+  refusal: otherRefusal(new Error(reason)),
 });
 
 async function findVersion(
@@ -178,8 +173,7 @@ async function openVersion(
     const migrated = await migrateForEditing(source, authoringLocale ?? 'en');
     if (migrated.status !== 'ok') return migrated;
     if (authoringLocale === undefined) {
-      const { optionValueChanges } = migrated;
-      return { status: 'needsMigration', preview: { optionValueChanges } };
+      return { status: 'needsMigration', preview: migrated.preview };
     }
     document = migrated.document;
   }

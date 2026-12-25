@@ -19,10 +19,20 @@ function UpgradeQuestion({
     isAsked.current = true;
     void askToUpgrade({
       fileName: 'redes-de-apoyo.netcanvas',
-      notes: [],
-      optionValueChanges: [
-        { owner: 'person', attribute: 'support', from: 'money ', to: 'money' },
-      ],
+      upgrade: {
+        notes: [],
+        preview: {
+          stageChanges: [],
+          optionValueChanges: [
+            {
+              owner: 'person',
+              attribute: 'support',
+              from: 'money ',
+              to: 'money',
+            },
+          ],
+        },
+      },
     }).then(onAnswer);
   });
   return dialogs;

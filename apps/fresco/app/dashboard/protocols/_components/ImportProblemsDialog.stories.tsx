@@ -74,7 +74,16 @@ export const NotImported: Story = {
     problems: {
       kind: 'refused',
       name: 'Health Study 2024',
-      refusal: { kind: 'other', reason: 'The codebook is not readable.' },
+      refusal: {
+        kind: 'content',
+        problems: [
+          {
+            path: ['stages', 2, 'prompts', 0, 'text'],
+            place: 'Stage “Closeness”, prompt 1',
+            message: 'The prompt is empty.',
+          },
+        ],
+      },
     },
   },
 };

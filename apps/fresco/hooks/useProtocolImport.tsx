@@ -186,7 +186,10 @@ function getValidationErrorMessage(
 const loadImportPipeline = () =>
   import('~/lib/protocol/protocolImportPipeline');
 
-type ImportJob = { file: File; toastId: string };
+/** The stored protocol that a file is loaded for. */
+type ImportTarget = Readonly<{ lineageId: string; name: string }>;
+
+type ImportJob = { file: File; toastId: string; target?: ImportTarget };
 
 function generateJobId(): string {
   return `import-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
@@ -202,7 +205,7 @@ export const useProtocolImport = ({
 }: {
   /** Without storage, only a protocol that has no files can be imported. */
   storageReady: boolean;
-  /** Opens the draft of an incomplete file. */
+  /** Opens the draft of an incomplete file, or of a file with a target. */
   onOpenDraft?: (lineageId: string) => void;
 }) => {
   const { add, update, close } = useToast();
@@ -288,8 +291,9 @@ export const useProtocolImport = ({
   // discard a queue on every render to keep the first one.
   const jobQueue = useRef<QueueObject<ImportJob> | null>(null);
 
+  /** With a target, each file becomes the draft of that protocol. */
   const importProtocols = useCallback(
-    (files: File[]) => {
+    (files: File[], target?: ImportTarget) => {
       files.forEach((file) => {
         const sizeError = getProtocolSizeError(file, createMessageError);
         if (sizeError) {
@@ -320,7 +324,7 @@ export const useProtocolImport = ({
           async (job: ImportJob) => processJobRef.current?.(job),
           2,
         );
-        jobQueue.current.push({ file, toastId }).catch((error) => {
+        jobQueue.current.push({ file, toastId, target }).catch((error) => {
           // eslint-disable-next-line no-console
           console.log('jobQueue error', error);
         });
@@ -329,14 +333,18 @@ export const useProtocolImport = ({
     [addImportToast],
   );
 
-  const processJob = async ({ file, toastId: firstToastId }: ImportJob) => {
+  const processJob = async ({
+    file,
+    toastId: firstToastId,
+    target,
+  }: ImportJob) => {
     const fileName = file.name;
     const protocolName = fileName.replace(/\.netcanvas$/i, '');
     let toastId = firstToastId;
 
     const retryThisFile = () => {
       toastRef.current.close(toastId);
-      importProtocols([file]);
+      importProtocols([file], target);
     };
 
     /** Nothing happens while a dialog waits for an answer. */
@@ -452,8 +460,9 @@ export const useProtocolImport = ({
 
       const candidates =
         inspection.status === 'new' ? [] : inspection.candidates;
-      const choice =
-        candidates.length === 0
+      const choice = target
+        ? ({ kind: 'nextVersion', ...target } as const)
+        : candidates.length === 0
           ? ({ kind: 'separate' } as const)
           : await withoutToast(
               askHowToImport({
@@ -559,8 +568,10 @@ export const useProtocolImport = ({
           const authoringLocale = await withoutToast(
             askToUpgrade({
               fileName,
-              notes: pipeline.upgradeNotes(),
-              optionValueChanges: outcome.preview.optionValueChanges,
+              upgrade: {
+                notes: pipeline.upgradeNotes(),
+                preview: outcome.preview,
+              },
             }),
           );
           if (authoringLocale === null) {
@@ -612,6 +623,8 @@ export const useProtocolImport = ({
         });
         if (missing.files.length > 0 || missing.issues.length > 0) {
           tellProblems({ kind: 'draft', name, lineageId, missing });
+        } else if (target) {
+          onOpenDraft?.(lineageId);
         }
         return;
       }

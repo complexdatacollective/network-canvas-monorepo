@@ -17,6 +17,8 @@ import type {
   MissingFile,
 } from '~/lib/protocol-import/resolveResources';
 
+import MigrationProblems from './upgrade/MigrationProblems';
+
 const messages = defineMessages({
   draftTitle: {
     id: 'fresco.ImportProblemsDialog.draftTitle',
@@ -83,15 +85,6 @@ export type ImportProblems = Readonly<
 const issueLine = ({ path, message }: Missing['issues'][number]) =>
   path.length === 0 ? message : `${path.join('.')}: ${message}`;
 
-const refusalDetail = (refusal: MigrationRefusal) =>
-  refusal.kind === 'other'
-    ? refusal.reason
-    : JSON.stringify(
-        refusal.kind === 'content' ? refusal.problems : refusal.problem,
-        null,
-        2,
-      );
-
 /** What an imported file lacks, or why it was not imported. */
 export default function ImportProblemsDialog({
   open,
@@ -130,7 +123,7 @@ export default function ImportProblemsDialog({
         <Paragraph>
           {intl.formatMessage(messages.refusedIntroduction)}
         </Paragraph>
-        <ProtocolFailureDetails detail={refusalDetail(problems.refusal)} />
+        <MigrationProblems refusal={problems.refusal} />
       </Dialog>
     );
   }

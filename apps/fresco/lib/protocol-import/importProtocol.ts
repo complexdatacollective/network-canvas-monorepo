@@ -13,11 +13,11 @@ import {
 import { readLease } from '~/lib/protocol-draft/lease';
 import {
   migrateForEditing,
+  type MigrationPreview,
   type MigrationRefusal,
 } from '~/lib/protocol-draft/migrateForEditing';
 import {
   createDraft,
-  type MigrationPreview,
   storeCopy,
   writesToReplace,
 } from '~/lib/protocol-draft/openDraft';
@@ -283,8 +283,7 @@ async function importNextVersion(
     );
     if (migrated.status !== 'ok') return migrated;
     if (authoringLocale === undefined) {
-      const { optionValueChanges } = migrated;
-      return { status: 'needsMigration', preview: { optionValueChanges } };
+      return { status: 'needsMigration', preview: migrated.preview };
     }
     current = migrated.document;
   } else {

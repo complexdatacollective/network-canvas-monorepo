@@ -1,4 +1,5 @@
 import { changeLocale } from '@codaco/protocol-builder-core/operations/localeOperations';
+import { describeMigrationFailure } from '@codaco/protocol-builder/protocolFile/describeMigrationFailure';
 import {
   collectMigrationResources,
   type CurrentProtocol,
@@ -15,6 +16,8 @@ import type { Asset } from '~/lib/db/generated/client';
 import { readStoredFile } from '~/lib/protocol/versionFile';
 import { hasFile } from '~/lib/storage/storedFile';
 
+import { type StageChange, stageChanges } from './stageChanges';
+
 export type MigrationRefusal =
   /** The protocol leaves something empty that must be corrected first. */
   | {
@@ -22,25 +25,57 @@ export type MigrationRefusal =
       problems: MigrationContentRefusedError['problems'];
     }
   /** A file of the protocol is missing, or cannot be used. */
-  | { kind: 'file'; problem: MigrationResourceError['problem'] }
-  | { kind: 'other'; reason: string };
+  | {
+      kind: 'file';
+      problem: MigrationResourceError['problem'];
+      /** For `AppErrorMessage`, as is the other `message`. */
+      message: string;
+    }
+  | {
+      kind: 'other';
+      message: string;
+      /** The words of the error, in English. */
+      reason: string;
+    };
+
+/** What a person is told before a schema 8 protocol is upgraded. */
+export type MigrationPreview = Readonly<{
+  stageChanges: StageChange[];
+  optionValueChanges: OptionValueChange[];
+}>;
 
 type Migrated =
   | {
       status: 'ok';
       document: CurrentProtocol;
-      optionValueChanges: OptionValueChange[];
+      preview: MigrationPreview;
     }
   | { status: 'refused'; refusal: MigrationRefusal };
 
-const refusalOf = (error: unknown): MigrationRefusal => {
+export const otherRefusal = (
+  error: Error,
+  document?: VersionedProtocol,
+): MigrationRefusal => ({
+  kind: 'other',
+  message: describeMigrationFailure(error, document).message,
+  reason: error.message,
+});
+
+const refusalOf = (
+  error: unknown,
+  document: VersionedProtocol,
+): MigrationRefusal => {
   if (error instanceof MigrationContentRefusedError) {
     return { kind: 'content', problems: error.problems };
   }
   if (error instanceof MigrationResourceError) {
-    return { kind: 'file', problem: error.problem };
+    return {
+      kind: 'file',
+      problem: error.problem,
+      message: describeMigrationFailure(error, document).message,
+    };
   }
-  return { kind: 'other', reason: ensureError(error).message };
+  return otherRefusal(ensureError(error), document);
 };
 
 /** A file that cannot be read is left out, so the migration names it. */
@@ -82,7 +117,7 @@ export async function migrateForEditing(
     );
     migrated = migrateProtocol(document, 9, resources);
   } catch (error) {
-    return { status: 'refused', refusal: refusalOf(error) };
+    return { status: 'refused', refusal: refusalOf(error, document) };
   }
 
   const changed = changeLocale(
@@ -94,12 +129,15 @@ export async function migrateForEditing(
   if (!changed.ok && changed.reason !== 'already-declared') {
     return {
       status: 'refused',
-      refusal: { kind: 'other', reason: changed.reason },
+      refusal: otherRefusal(new Error(changed.reason)),
     };
   }
   return {
     status: 'ok',
     document: changed.ok ? changed.protocol : migrated,
-    optionValueChanges: optionValueChanges(document),
+    preview: {
+      stageChanges: stageChanges(document),
+      optionValueChanges: optionValueChanges(document),
+    },
   };
 }

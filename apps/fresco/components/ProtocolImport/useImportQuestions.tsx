@@ -5,7 +5,6 @@ import {
   type ReactNode,
   Suspense,
   useCallback,
-  useId,
   useRef,
   useState,
 } from 'react';
@@ -13,12 +12,6 @@ import {
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { getLanguageChoices } from '@codaco/protocol-builder/languages/languageChoices';
-import {
-  chosenLanguages,
-  LanguagePicker,
-} from '@codaco/protocol-builder/languages/LanguagePicker';
-import MigrationDialog from '@codaco/protocol-builder/protocolFile/MigrationDialog';
 import ProtocolEditorProviders from '~/app/dashboard/protocols/[lineageId]/_shell/ProtocolEditorProviders';
 import ImportMatchDialog, {
   type ImportChoice,
@@ -26,7 +19,9 @@ import ImportMatchDialog, {
 import ImportProblemsDialog, {
   type ImportProblems,
 } from '~/app/dashboard/protocols/_components/ImportProblemsDialog';
-import type { MigrationPreview } from '~/lib/protocol-draft/openDraft';
+import ConfirmUpgradeDialog, {
+  type Upgrade,
+} from '~/app/dashboard/protocols/_components/upgrade/ConfirmUpgradeDialog';
 
 const messages = defineMessages({
   title: {
@@ -42,37 +37,6 @@ const messages = defineMessages({
     description:
       'Explains why Fresco upgrades a protocol file while it is imported. Schema 8 is an older version of the protocol format. A draft is the version of a protocol that researchers edit.',
   },
-  optionValues: {
-    id: 'fresco.useImportQuestions.optionValues',
-    defaultMessage:
-      '{count, plural, one {The upgrade changes the stored value of # option:} other {The upgrade changes the stored values of # options:}}',
-    description:
-      'Introduces the list of options, of categorical and ordinal attributes, whose stored values are different after a protocol is upgraded.',
-  },
-  optionValue: {
-    id: 'fresco.useImportQuestions.optionValue',
-    defaultMessage: '{attribute}: “{from}” becomes “{to}”',
-    description:
-      'One option whose stored value changes when a protocol is upgraded. attribute is the name of the attribute that has the option; from and to are the values before and after the upgrade.',
-  },
-  language: {
-    id: 'fresco.useImportQuestions.language',
-    defaultMessage: 'Language of the protocol',
-    description:
-      'Label of a list from which a researcher chooses the language in which the questions and other content of a protocol are written.',
-  },
-  languageHint: {
-    id: 'fresco.useImportQuestions.languageHint',
-    defaultMessage:
-      'Choose the language in which the questions are written. You can add translations later.',
-    description:
-      'Hint for the list from which a researcher chooses the language of a protocol that is upgraded.',
-  },
-  languagePlaceholder: {
-    id: 'fresco.useImportQuestions.languagePlaceholder',
-    defaultMessage: 'Choose a language',
-    description: 'Placeholder of a list from which one language is chosen.',
-  },
   upgrade: {
     id: 'fresco.useImportQuestions.upgrade',
     defaultMessage: 'Upgrade and import',
@@ -87,8 +51,7 @@ type MatchQuestion = Pick<
 >;
 type UpgradeQuestion = Readonly<{
   fileName: string;
-  notes: ComponentProps<typeof MigrationDialog>['changes'];
-  optionValueChanges: MigrationPreview['optionValueChanges'];
+  upgrade: Upgrade;
 }>;
 
 type Shown = Readonly<{
@@ -189,61 +152,21 @@ export function useImportQuestions({
 
 function ImportUpgradeDialog({
   fileName,
-  notes,
-  optionValueChanges,
+  upgrade,
   onAnswer,
 }: UpgradeQuestion & Readonly<{ onAnswer: (locale: string | null) => void }>) {
   const intl = useAppIntl();
-  const changesId = useId();
   return (
-    <MigrationDialog
+    <ConfirmUpgradeDialog
       open
-      onOpenChange={() => onAnswer(null)}
+      onCancel={() => onAnswer(null)}
       title={intl.formatMessage(messages.title, { file: fileName })}
       introduction={
         <Paragraph>{intl.formatMessage(messages.introduction)}</Paragraph>
       }
-      changes={notes}
+      upgrade={upgrade}
       confirmLabel={intl.formatMessage(messages.upgrade)}
-      onConfirm={async (answers) => {
-        const [locale] = chosenLanguages(answers);
-        if (locale !== undefined) onAnswer(locale);
-      }}
-    >
-      {optionValueChanges.length > 0 && (
-        <>
-          <Paragraph id={changesId}>
-            {intl.formatMessage(messages.optionValues, {
-              count: optionValueChanges.length,
-            })}
-          </Paragraph>
-          <ul aria-labelledby={changesId} className="mb-6 list-disc ps-5">
-            {optionValueChanges.map(({ owner, attribute, from, to }) => (
-              <li
-                key={JSON.stringify([owner, attribute, from])}
-                className="wrap-anywhere"
-              >
-                <bdi>
-                  {intl.formatMessage(messages.optionValue, {
-                    attribute,
-                    from: String(from),
-                    to: String(to),
-                  })}
-                </bdi>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <LanguagePicker
-        single
-        label={intl.formatMessage(messages.language)}
-        hint={intl.formatMessage(messages.languageHint)}
-        placeholder={intl.formatMessage(messages.languagePlaceholder)}
-        requiredMessage={intl.formatMessage(messages.languagePlaceholder)}
-        choices={getLanguageChoices(intl.locale)}
-        initialValue={[]}
-      />
-    </MigrationDialog>
+      onConfirm={async (locale) => onAnswer(locale)}
+    />
   );
 }

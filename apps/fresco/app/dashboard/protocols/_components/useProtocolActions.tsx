@@ -8,9 +8,10 @@ import { AppMessage } from '@codaco/app-i18n/react';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 import { duplicateProtocol, startDraft } from '~/actions/createProtocol';
-import { useDownload } from '~/hooks/useDownload';
 import { protocolPath, upgradePath } from '~/lib/protocol-editing/paths';
 import type { ListedProtocol } from '~/queries/protocolSummary';
+
+import { useDownloadVersion } from './useDownloadVersion';
 
 const messages = defineMessages({
   copying: {
@@ -30,24 +31,6 @@ const messages = defineMessages({
     defaultMessage: 'Failed to copy URL to clipboard.',
     description:
       'Error toast shown on the Protocols page when copying the participant link of a protocol failed, for example because the browser refused access.',
-  },
-  downloading: {
-    id: 'fresco.useProtocolActions.downloading',
-    defaultMessage: 'Downloading protocol...',
-    description:
-      'Toast shown on the Protocols page while the file of a protocol is being downloaded.',
-  },
-  downloaded: {
-    id: 'fresco.useProtocolActions.downloaded',
-    defaultMessage: 'Protocol downloaded!',
-    description:
-      'Toast shown on the Protocols page after the file of a protocol has been downloaded.',
-  },
-  notDownloaded: {
-    id: 'fresco.useProtocolActions.notDownloaded',
-    defaultMessage: 'Failed to download protocol.',
-    description:
-      'Error toast shown on the Protocols page when downloading the file of a protocol failed.',
   },
   duplicating: {
     id: 'fresco.useProtocolActions.duplicating',
@@ -81,9 +64,6 @@ const messages = defineMessages({
   },
 });
 
-const fileNameOf = (name: string) =>
-  name.endsWith('.netcanvas') ? name : `${name}.netcanvas`;
-
 /** What can be done with a protocol, from its row or from the menu there. */
 export function useProtocolActions(
   { lineageId, name, live, draft }: ListedProtocol,
@@ -91,7 +71,7 @@ export function useProtocolActions(
 ) {
   const router = useRouter();
   const { add, promise } = useToast();
-  const download = useDownload();
+  const downloadVersion = useDownloadVersion(name);
 
   const isOlderSchema =
     live !== null && live.schemaVersion < CURRENT_SCHEMA_VERSION;
@@ -138,21 +118,6 @@ export function useProtocolActions(
       loading: { description: <AppMessage message={messages.copying} /> },
       success: { description: <AppMessage message={messages.copied} /> },
       error: { description: <AppMessage message={messages.notCopied} /> },
-    });
-  };
-
-  const readFile = async (versionId: string) => {
-    const response = await fetch(`/api/protocol-versions/${versionId}/file`);
-    if (!response.ok) throw new Error('The file could not be read');
-    const url = URL.createObjectURL(await response.blob());
-    download(url, fileNameOf(name));
-    URL.revokeObjectURL(url);
-  };
-  const downloadVersion = (versionId: string) => {
-    void promise(readFile(versionId), {
-      loading: { description: <AppMessage message={messages.downloading} /> },
-      success: { description: <AppMessage message={messages.downloaded} /> },
-      error: { description: <AppMessage message={messages.notDownloaded} /> },
     });
   };
 

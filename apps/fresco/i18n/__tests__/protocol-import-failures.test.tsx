@@ -61,14 +61,22 @@ const onOpenDraft = vi.fn<(lineageId: string) => void>();
 
 const storage = { ready: true };
 
-function ImportButton({ files }: { files: File[] }) {
+function ImportButton({
+  files,
+  target,
+}: {
+  files: File[];
+  target?: { lineageId: string; name: string };
+}) {
   const { importProtocols, dialogs } = useProtocolImport({
     storageReady: storage.ready,
     onOpenDraft,
   });
   return (
     <>
-      <button onClick={() => importProtocols(files)}>Start import</button>
+      <button onClick={() => importProtocols(files, target)}>
+        Start import
+      </button>
       {dialogs}
     </>
   );
@@ -77,14 +85,21 @@ function ImportButton({ files }: { files: File[] }) {
 // synchronously.
 await frescoCatalogSource.load('es');
 
-const view = (locale: string, file: File | File[]) => (
+const view = (
+  locale: string,
+  file: File | File[],
+  target?: { lineageId: string; name: string },
+) => (
   <AppI18nProvider
     locale={locale}
     locales={frescoLocales}
     messages={frescoCatalogSource.peek(locale)}
   >
     <Toast.Provider>
-      <ImportButton files={Array.isArray(file) ? file : [file]} />
+      <ImportButton
+        files={Array.isArray(file) ? file : [file]}
+        target={target}
+      />
       <Toaster />
     </Toast.Provider>
   </AppI18nProvider>
@@ -627,7 +642,7 @@ describe('importing a protocol with files', () => {
     importNextVersion
       .mockResolvedValueOnce({
         status: 'needsMigration',
-        preview: { optionValueChanges: [] },
+        preview: { stageChanges: [], optionValueChanges: [] },
       })
       .mockResolvedValueOnce({
         status: 'draftReplaced',
@@ -666,6 +681,39 @@ describe('importing a protocol with files', () => {
     );
     // The files of the first attempt are used again.
     expect(uploadedNames).toEqual([['fresh.png']]);
+  });
+
+  it('makes a corrected file the draft of its protocol without a question, and opens it', async () => {
+    // Nothing that is stored resembles the file, and still it has a target.
+    inspectImport.mockResolvedValue({ status: 'new', filesToUpload: [] });
+    importNextVersion
+      .mockRejectedValueOnce(new Error('Network request failed'))
+      .mockResolvedValueOnce({
+        status: 'draftReplaced',
+        lineageId: 'stored-lineage',
+        missing: nothingMissing,
+        savedCopy: null,
+      });
+    render(
+      view('en', await fileWithImages({ 'fresh.png': 'fresh' }), {
+        lineageId: 'stored-lineage',
+        name: 'Stored protocol',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start import' }));
+    const retry = await screen.findByRole('button', {
+      name: /try again|retry/i,
+    });
+    expect(onOpenDraft).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect(onOpenDraft).toHaveBeenCalledExactlyOnceWith('stored-lineage'),
+    );
+    expect(importNextVersion).toHaveBeenCalledTimes(2);
+    expect(importNextVersion).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lineageId: 'stored-lineage' }),
+    );
+    expect(importProtocol).not.toHaveBeenCalled();
   });
 
   it('imports a file without some of its resources as a draft, and lists them', async () => {

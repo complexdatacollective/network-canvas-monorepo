@@ -356,6 +356,7 @@ describe('opening a schema 8 protocol', () => {
     expect(await openDraft(id)).toEqual({
       status: 'needsMigration',
       preview: {
+        stageChanges: [],
         optionValueChanges: [
           {
             owner: 'Person',
@@ -463,7 +464,11 @@ describe('opening a schema 8 protocol', () => {
       await confirmMigration({ lineageId: id, authoringLocale: '?' }),
     ).toEqual({
       status: 'refused',
-      refusal: { kind: 'other', reason: expect.any(String) },
+      refusal: {
+        kind: 'other',
+        message: expect.any(String),
+        reason: expect.any(String),
+      },
     });
     expect(await prisma.protocolDraft.count()).toBe(0);
   });
@@ -522,7 +527,11 @@ describe.each([
     );
     expect(opened).toEqual({
       status: 'refused',
-      refusal: { kind: 'other', reason: expect.any(String) },
+      refusal: {
+        kind: 'other',
+        message: expect.any(String),
+        reason: expect.any(String),
+      },
     });
     expect(await prisma.protocolDraft.count()).toBe(0);
   });

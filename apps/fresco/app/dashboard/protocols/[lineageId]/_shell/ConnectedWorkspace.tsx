@@ -1,7 +1,12 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
+import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { type ReactNode, useState } from 'react';
 
+import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
+import UpgradeDialog from '~/app/dashboard/protocols/_components/upgrade/UpgradeDialog';
+import { protocolPath } from '~/lib/protocol-editing/paths';
 import type {
   ProtocolSummary,
   SourceId,
@@ -31,9 +36,44 @@ export default function ConnectedWorkspace({
       initialCursor,
     }),
   );
+  const router = useRouter();
+  const [dialog, setDialog] = useQueryState(
+    'dialog',
+    parseAsStringLiteral(['upgrade']),
+  );
+  const { lineageId, name, versions, draft } = summary;
+  const upgradable =
+    draft === null
+      ? versions.find(
+          ({ versionNumber, schemaVersion }) =>
+            source === `v${versionNumber}` &&
+            schemaVersion < CURRENT_SCHEMA_VERSION,
+        )
+      : undefined;
+
   return (
-    <ProtocolWorkspace summary={summary} source={source} client={client}>
-      {children}
-    </ProtocolWorkspace>
+    <>
+      <ProtocolWorkspace
+        summary={summary}
+        source={source}
+        client={client}
+        onEditFromVersion={upgradable && (() => void setDialog('upgrade'))}
+      >
+        {children}
+      </ProtocolWorkspace>
+      {upgradable && (
+        <UpgradeDialog
+          lineageId={lineageId}
+          name={name}
+          fromVersion={upgradable}
+          open={dialog === 'upgrade'}
+          onOpenChange={(open) => void setDialog(open ? 'upgrade' : null)}
+          // The address of the dialog would lead to this draft again.
+          onCreated={() =>
+            router.replace(protocolPath(lineageId, 'draft', { page: 'stages' }))
+          }
+        />
+      )}
+    </>
   );
 }
