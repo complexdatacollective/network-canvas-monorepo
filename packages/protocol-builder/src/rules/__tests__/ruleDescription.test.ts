@@ -1318,6 +1318,10 @@ describe('a rule that compares the result of a function', () => {
     const nested = {
       value: dynamicValueNameFor({ kind: 'function', id: NESTED }),
     };
+    const ANY_EDGES = testId('function/any edges');
+    const anyEdges = {
+      value: dynamicValueNameFor({ kind: 'function', id: ANY_EDGES }),
+    };
     const deletedAttribute = {
       value: dynamicValueNameFor({
         kind: 'attribute',
@@ -1365,7 +1369,9 @@ describe('a rule that compares the result of a function', () => {
       [
         'an edge type that a parameter counts',
         {
-          [USED]: { function: 'add', values: [{ number: 1 }, nested] },
+          // Beside a count of the edges of every type, which names no type.
+          [USED]: { function: 'add', values: [anyEdges, nested] },
+          [ANY_EDGES]: { function: 'numberOfEdges', about: 'node' },
           [NESTED]: {
             function: 'numberOfEdges',
             about: 'node',
