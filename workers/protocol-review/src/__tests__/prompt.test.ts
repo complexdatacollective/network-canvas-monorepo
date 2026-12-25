@@ -284,9 +284,9 @@ describe('the protocol reference', () => {
     );
   });
 
-  it('is version 11', () => {
+  it('is version 12', () => {
     expect(PROTOCOL_REFERENCE).toMatch(
-      /^# Protocol reference \(schema 9\), v11\n/u,
+      /^# Protocol reference \(schema 9\), v12\n/u,
     );
   });
 });
