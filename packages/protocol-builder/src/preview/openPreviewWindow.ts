@@ -21,8 +21,9 @@ const POPUP_CLOSED_POLL_MS = 1_000;
  * this origin and render `PreviewSession`.
  *
  * The window opens before this returns. Call it from the click itself, or the
- * browser blocks the window. A payload that is not known yet can be a promise;
- * the window closes again when that gives null or fails.
+ * browser blocks the window. A payload that is not known yet can be a promise:
+ * the window is told that the preview is being prepared, and closes again when
+ * the promise gives null or fails.
  */
 export function openPreviewWindow({
   url,
@@ -64,8 +65,12 @@ export function openPreviewWindow({
       clearInterval(closedPollId);
     };
 
-    const deliver = () => {
-      if (known === null || !isAsked) return;
+    const answer = () => {
+      if (!isAsked) return;
+      if (known === null) {
+        popup.postMessage({ type: 'preview:preparing' }, expectedOrigin);
+        return;
+      }
       popup.postMessage(known, expectedOrigin);
       resolve({ kind: 'delivered' });
     };
@@ -78,7 +83,7 @@ export function openPreviewWindow({
 
       isAsked = true;
       clearTimeout(initialTimeoutId);
-      deliver();
+      answer();
     };
 
     const initialTimeoutId = setTimeout(() => {
@@ -87,7 +92,10 @@ export function openPreviewWindow({
     }, timeoutMs);
 
     const closedPollId = setInterval(() => {
-      if (!popup.closed) return;
+      if (!popup.closed) {
+        if (known === null) answer();
+        return;
+      }
       cleanup();
       // Closing the window before the handshake would otherwise leave the promise
       // pending forever, stranding the Preview button in its disabled state.
@@ -103,7 +111,7 @@ export function openPreviewWindow({
         const found = await pending;
         if (found !== null) {
           known = found;
-          deliver();
+          answer();
           return;
         }
         resolve({ kind: 'withdrawn' });

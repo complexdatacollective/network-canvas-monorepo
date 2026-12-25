@@ -50,7 +50,10 @@ describe('opening a preview', () => {
       'popup,width=1280,height=800',
     );
     ask();
-    expect(popup.postMessage).not.toHaveBeenCalled();
+    expect(popup.postMessage).toHaveBeenCalledExactlyOnceWith(
+      { type: 'preview:preparing' },
+      window.location.origin,
+    );
     found.resolve(launch);
     await expect(opened).resolves.toEqual({ kind: 'delivered' });
   });

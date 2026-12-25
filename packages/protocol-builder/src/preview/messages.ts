@@ -3,6 +3,12 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 type PreviewReady = { type: 'preview:ready' };
 
 /**
+ * The payload is not known yet. The page that opened the preview repeats this
+ * until it is.
+ */
+type PreviewPreparing = { type: 'preview:preparing' };
+
+/**
  * What the preview window is given to run. An app may send more than this, such
  * as what it needs to read the resources: `PreviewSession` hands the message as
  * it arrived to `onReady`.
@@ -21,13 +27,15 @@ export type PreviewPayload = {
   respectSkipLogic: boolean;
 };
 
-type PreviewMessage = PreviewReady | PreviewPayload;
+type PreviewMessage = PreviewReady | PreviewPreparing | PreviewPayload;
 
 export function isPreviewMessage(value: unknown): value is PreviewMessage {
   return (
     typeof value === 'object' &&
     value !== null &&
     'type' in value &&
-    (value.type === 'preview:ready' || value.type === 'preview:payload')
+    (value.type === 'preview:ready' ||
+      value.type === 'preview:preparing' ||
+      value.type === 'preview:payload')
   );
 }
