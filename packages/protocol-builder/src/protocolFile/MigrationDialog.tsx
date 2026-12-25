@@ -52,13 +52,12 @@ function MigrationForm({
   const intl = useAppIntl();
   const formId = useId();
   const isUpgrading = useFormStore((state) => state.isSubmitting);
-  const close = () => {
-    if (!isUpgrading) onOpenChange(false);
-  };
+  const close = () => onOpenChange(false);
   return (
     <Dialog
       open={open}
       closeDialog={close}
+      dismissible={!isUpgrading}
       title={title}
       size="editor"
       footer={

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, screen, waitFor } from 'storybook/test';
+import { expect, screen, userEvent, waitFor } from 'storybook/test';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
@@ -57,5 +57,24 @@ export const WithField: Story = {
         initialValue="Support networks (copy)"
       />
     ),
+  },
+};
+
+/** While the copy is upgraded, nothing in the dialog closes it. */
+export const Upgrading: Story = {
+  args: { onConfirm: () => new Promise(() => undefined) },
+  play: async () => {
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog).toBeVisible());
+    await expect(screen.getByRole('button', { name: 'Close' })).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Upgrade a copy' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Close' }),
+      ).not.toBeInTheDocument(),
+    );
+    await expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   },
 };
