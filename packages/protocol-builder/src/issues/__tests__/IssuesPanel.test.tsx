@@ -7,12 +7,13 @@ import {
   PROTOCOL_WITH_ISSUES,
   PROTOCOL_WITHOUT_ISSUES,
 } from '../../testing/issueProtocols.ts';
+import { createMemoryEditorHost } from '../../testing/memoryEditorHost.tsx';
 import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
 import IssuesPanel from '../IssuesPanel.tsx';
 import ProtocolIssueList from '../ProtocolIssueList.tsx';
 import { useIssuesLabel, useProtocolIssues } from '../useProtocolIssues.ts';
 import type { StageIssues } from '../useStageIssues.tsx';
-import { createReplaceableHost } from './replaceableHost.ts';
+import { replaceProtocol } from './replaceProtocol.ts';
 
 const NOTES_HEADING = 'Notes about the whole protocol';
 
@@ -50,15 +51,14 @@ describe('useProtocolIssues', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('counts each note that is shown, and follows the protocol', () => {
-    const { host, replaceProtocol } =
-      createReplaceableHost(PROTOCOL_WITH_ISSUES);
+  it('counts each note that is shown, and follows the protocol', async () => {
+    const host = createMemoryEditorHost({ protocol: PROTOCOL_WITH_ISSUES });
     renderWithEditorHost(<IssuesButton />, { host });
     expect(
       screen.getByRole('button', { name: `${NOTE_TITLES.length} issues` }),
     ).toBeInTheDocument();
 
-    act(() => replaceProtocol(PROTOCOL_WITHOUT_ISSUES));
+    await act(() => replaceProtocol(host, PROTOCOL_WITHOUT_ISSUES));
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });

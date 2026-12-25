@@ -12,7 +12,7 @@ import {
 } from '../../testing/memoryEditorHost.tsx';
 import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
 import LocalizationAlert from '../LocalizationAlert.tsx';
-import { createReplaceableHost } from './replaceableHost.ts';
+import { replaceProtocol } from './replaceProtocol.ts';
 
 // Each stage is missing its content in French, so n stages are n missing
 // translations.
@@ -115,57 +115,49 @@ describe('LocalizationAlert', () => {
     },
   );
 
-  it('returns when more translations are missing than when it was dismissed', () => {
-    const { host, replaceProtocol } = createReplaceableHost(
-      protocolWithStages(1),
-    );
+  it('returns when more translations are missing than when it was dismissed', async () => {
+    const host = createMemoryEditorHost({ protocol: protocolWithStages(1) });
     host.preferences.dismissMissingTranslations(1);
     renderAlert(host);
     expect(screen.queryByText(MISSING_NOTE)).not.toBeInTheDocument();
 
-    act(() => replaceProtocol(protocolWithStages(2)));
+    await act(() => replaceProtocol(host, protocolWithStages(2)));
 
     expect(screen.getByText(MISSING_NOTE)).toBeInTheDocument();
     expect(screen.getByRole('button', DISMISS_BUTTON)).toBeInTheDocument();
   });
 
   describe('when fewer translations are missing than when it was dismissed', () => {
-    it('brings the note back for gaps that appear after a partial fix', () => {
-      const { host, replaceProtocol } = createReplaceableHost(
-        protocolWithStages(5),
-      );
+    it('brings the note back for gaps that appear after a partial fix', async () => {
+      const host = createMemoryEditorHost({ protocol: protocolWithStages(5) });
       host.preferences.dismissMissingTranslations(5);
       renderAlert(host);
 
-      act(() => replaceProtocol(protocolWithStages(1)));
+      await act(() => replaceProtocol(host, protocolWithStages(1)));
       expect(dismissedAt(host)).toBe(1);
       expect(screen.queryByText(MISSING_NOTE)).not.toBeInTheDocument();
 
-      act(() => replaceProtocol(protocolWithStages(2)));
+      await act(() => replaceProtocol(host, protocolWithStages(2)));
       expect(screen.getByText(MISSING_NOTE)).toBeInTheDocument();
     });
 
-    it('lowers the stored count to zero while the note is not shown', () => {
-      const { host, replaceProtocol } = createReplaceableHost(
-        protocolWithStages(0),
-      );
+    it('lowers the stored count to zero while the note is not shown', async () => {
+      const host = createMemoryEditorHost({ protocol: protocolWithStages(0) });
       host.preferences.dismissMissingTranslations(3);
       renderAlert(host);
       expect(dismissedAt(host)).toBe(0);
 
-      act(() => replaceProtocol(protocolWithStages(1)));
+      await act(() => replaceProtocol(host, protocolWithStages(1)));
       expect(screen.getByText(MISSING_NOTE)).toBeInTheDocument();
     });
 
-    it('leaves the stored count alone when the count is equal or higher', () => {
-      const { host, replaceProtocol } = createReplaceableHost(
-        protocolWithStages(2),
-      );
+    it('leaves the stored count alone when the count is equal or higher', async () => {
+      const host = createMemoryEditorHost({ protocol: protocolWithStages(2) });
       host.preferences.dismissMissingTranslations(2);
       renderAlert(host);
       expect(dismissedAt(host)).toBe(2);
 
-      act(() => replaceProtocol(protocolWithStages(4)));
+      await act(() => replaceProtocol(host, protocolWithStages(4)));
       expect(dismissedAt(host)).toBe(2);
     });
 

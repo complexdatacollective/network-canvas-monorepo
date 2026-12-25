@@ -8,9 +8,10 @@ import {
   ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
 
+import { createMemoryEditorHost } from '../../testing/memoryEditorHost.tsx';
 import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
 import DefaultLanguageTextAlert from '../DefaultLanguageTextAlert.tsx';
-import { createReplaceableHost } from './replaceableHost.ts';
+import { replaceProtocol } from './replaceProtocol.ts';
 
 const END_STAGE_ID = ProtocolObjectIdSchema.parse(
   '7e5d4c3b-2a19-4f08-9e7d-6c5b4a392817',
@@ -71,11 +72,9 @@ const written = {
 };
 
 const renderAlert = (protocol: CurrentProtocol) => {
-  const replaceable = createReplaceableHost(protocol);
-  renderWithEditorHost(<DefaultLanguageTextAlert />, {
-    host: replaceable.host,
-  });
-  return replaceable;
+  const host = createMemoryEditorHost({ protocol });
+  renderWithEditorHost(<DefaultLanguageTextAlert />, { host });
+  return host;
 };
 
 const TITLE = 'This protocol can’t be downloaded yet';
@@ -94,7 +93,7 @@ describe('<DefaultLanguageTextAlert />', () => {
   });
 
   it('opens the finish stage editor from its link', () => {
-    const { host } = renderAlert(newJapaneseProtocol);
+    const host = renderAlert(newJapaneseProtocol);
 
     const link = screen.getByRole('link', EDIT_LINK);
     fireEvent.click(link);
@@ -108,16 +107,16 @@ describe('<DefaultLanguageTextAlert />', () => {
     expect(screen.queryByRole('link', EDIT_LINK)).not.toBeInTheDocument();
   });
 
-  it('appears when a researcher clears the text later, naming only what is missing', () => {
-    const { replaceProtocol } = renderAlert(written);
+  it('appears when a researcher clears the text later, naming only what is missing', async () => {
+    const host = renderAlert(written);
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
 
-    act(() => {
-      replaceProtocol({
+    await act(() =>
+      replaceProtocol(host, {
         ...written,
         stages: [{ ...writtenFinishStage, content: {} }],
-      });
-    });
+      }),
+    );
 
     expect(screen.getByText(TITLE)).toBeInTheDocument();
     expect(
@@ -158,7 +157,7 @@ describe('<DefaultLanguageTextAlert />', () => {
   });
 
   it('then explains that the built-in wording has none in the default language, and links to it', () => {
-    const { host } = renderAlert({
+    const host = renderAlert({
       ...written,
       stages: [{ ...writtenFinishStage, finishLabel: {} }],
     });
@@ -179,7 +178,7 @@ describe('<DefaultLanguageTextAlert />', () => {
   });
 
   it('then asks for a fallback language once the text is written, and links to the Languages page', () => {
-    const { host } = renderAlert({ ...written, localization: japanese });
+    const host = renderAlert({ ...written, localization: japanese });
 
     expect(screen.getByText(TITLE)).toBeInTheDocument();
     expect(

@@ -12,7 +12,7 @@ import {
 } from '../../testing/memoryEditorHost.tsx';
 import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
 import LanguageChooserAlert from '../LanguageChooserAlert.tsx';
-import { createReplaceableHost } from './replaceableHost.ts';
+import { replaceProtocol } from './replaceProtocol.ts';
 
 const information = {
   id: createProtocolObjectId(),
@@ -72,14 +72,14 @@ describe('LanguageChooserAlert', () => {
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
   });
 
-  it('goes away once a Language Chooser stage is added', () => {
-    const { host, replaceProtocol } = createReplaceableHost(
-      protocol(['en', 'fr']),
-    );
+  it('goes away once a Language Chooser stage is added', async () => {
+    const host = createMemoryEditorHost({ protocol: protocol(['en', 'fr']) });
     renderAlert(host);
     expect(screen.getByText(TITLE)).toBeInTheDocument();
 
-    act(() => replaceProtocol(protocol(['en', 'fr'], [chooser, information])));
+    await act(() =>
+      replaceProtocol(host, protocol(['en', 'fr'], [chooser, information])),
+    );
 
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
   });
