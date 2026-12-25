@@ -1,0 +1,344 @@
+import { createId } from '@paralleldrive/cuid2';
+import { Effect, Redacted, Schema, Semaphore } from 'effect';
+
+import {
+  type ApplyInputSchema,
+  ProtocolOperationSchema,
+} from '@codaco/protocol-builder-core/contract/editingSchemas';
+import {
+  NotEditing,
+  type OperationRefused,
+} from '@codaco/protocol-builder-core/contract/errors';
+import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
+import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
+import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+
+import { createValue } from './createValue';
+import type { DraftFeed } from './draftFeed';
+import { accessFor } from './leaseAccess';
+import type { LeaseClient } from './leaseClient';
+import type { Answer, RemoteCall, RemoteConnection } from './remoteConnection';
+import type { SaveState } from './viewModels';
+
+type WireOperation = (typeof ApplyInputSchema.Type)['operation'];
+
+type ApplyOutcome =
+  | Readonly<{ status: 'saved' }>
+  | Readonly<{ status: 'unchanged' }>
+  | Readonly<{ status: 'refused'; refusal: OperationRefused['refusal'] }>
+  | Readonly<{ status: 'readOnly'; reason: ReadOnlyReason }>
+  | Readonly<{ status: 'failed'; retryable: boolean }>;
+
+const isWireOperation = Schema.is(ProtocolOperationSchema);
+
+const NO_HISTORY = { canUndo: false, canRedo: false };
+
+const LEASE_REFUSALS = ['NotEditing', 'NotLockHolder', 'SectionsLocked'];
+
+const isLeaseRefusal = (error: unknown) =>
+  typeof error === 'object' &&
+  error !== null &&
+  '_tag' in error &&
+  LEASE_REFUSALS.some((tag) => tag === error._tag);
+
+type DraftWriterOptions = Readonly<{
+  protocolId: string;
+  connection: Pick<RemoteConnection, 'ask' | 'run'>;
+  feed: Pick<DraftFeed, 'refresh'>;
+  lease: Pick<LeaseClient, 'view' | 'fence' | 'check'>;
+  reportError: (error: unknown, context: string) => void;
+}>;
+
+/** Every change that this tab makes to the draft, one at a time. */
+export function createDraftWriter({
+  protocolId,
+  connection,
+  feed,
+  lease,
+  reportError,
+}: DraftWriterOptions) {
+  const turn = Semaphore.makeUnsafe(1);
+  const saves = createValue<SaveState>('saved');
+  const history =
+    createValue<Readonly<{ canUndo: boolean; canRedo: boolean }>>(NO_HISTORY);
+  /** Changes that got no answer, in order, with the lease of each one. */
+  const unsaved = new Map<
+    string,
+    Readonly<{ operation: WireOperation; under: bigint }>
+  >();
+  const lost = createValue(false);
+  let losses = 0;
+  let saving = 0;
+  let historyAnswers = 0;
+
+  const showSaves = () => {
+    if (saving > 0) saves.set('saving');
+    else if (unsaved.size > 0) saves.set({ failed: true, retry });
+    else saves.set('saved');
+  };
+
+  const lose = () => {
+    losses += 1;
+    lost.set(true);
+  };
+
+  const loadHistory = async () => {
+    historyAnswers += 1;
+    const asked = historyAnswers;
+    try {
+      const { canUndo, canRedo } = await connection.run((client) =>
+        client('GetHistory', { protocolId }),
+      );
+      if (asked === historyAnswers) history.set({ canUndo, canRedo });
+    } catch {
+      // The next change asks again.
+    }
+  };
+
+  /**
+   * Sends again what got no answer, before anything newer. It dies when there
+   * is still no answer, so that the newer change is not sent either.
+   */
+  const sendUnsaved = Effect.suspend(() => {
+    if (unsaved.size === 0) return Effect.void;
+    return Effect.forEach(
+      Array.from(unsaved),
+      ([requestId, { operation, under }]) =>
+        Effect.suspend(() => {
+          if (lease.fence() !== under) {
+            if (unsaved.delete(requestId)) lose();
+            return Effect.void;
+          }
+          return connection
+            .ask((client) =>
+              client('Apply', { protocolId, requestId, operation }),
+            )
+            .pipe(
+              Effect.catch((error) =>
+                Effect.sync(() => {
+                  if (isLeaseRefusal(error)) void lease.check();
+                  else reportError(error, operation.type);
+                  if (unsaved.delete(requestId)) lose();
+                }),
+              ),
+              Effect.tap(() => Effect.sync(() => unsaved.delete(requestId))),
+            );
+        }),
+      { discard: true },
+    ).pipe(
+      Effect.tap(() => Effect.promise(() => feed.refresh())),
+      Effect.tap(() =>
+        Effect.sync(() => {
+          if (lease.fence() !== null) void loadHistory();
+        }),
+      ),
+    );
+  });
+
+  const showSaving = <A, E>(change: Effect.Effect<A, E>) =>
+    Effect.suspend(() => {
+      saving += 1;
+      showSaves();
+      return Effect.ensuring(
+        change,
+        Effect.sync(() => {
+          saving -= 1;
+          showSaves();
+        }),
+      );
+    });
+
+  /**
+   * Makes a change under the lease that the tab has now, and ends when the page
+   * has the result. When the lease changes before the turn of the change comes,
+   * it is refused with `refusal`: it was made from an older draft.
+   */
+  const write = <A, E, Refusal>(
+    call: RemoteCall<A, E>,
+    refusal: () => Refusal,
+    /** Called without an answer, before the turn of the next change. */
+    onNoAnswer: (under: bigint) => void = () => undefined,
+  ): Effect.Effect<A, Effect.Error<Answer<A, E>> | Refusal> => {
+    type Written = Effect.Effect<A, Effect.Error<Answer<A, E>> | Refusal>;
+    return Effect.suspend((): Written => {
+      const under = lease.fence();
+      if (under === null) return Effect.fail(refusal());
+      return turn
+        .withPermits(1)(
+          sendUnsaved.pipe(
+            Effect.andThen(
+              Effect.suspend((): Written =>
+                lease.fence() === under
+                  ? connection.ask(call)
+                  : Effect.fail(refusal()),
+              ),
+            ),
+            Effect.tap(() => Effect.promise(() => feed.refresh())),
+            Effect.tapDefect(() => Effect.sync(() => onNoAnswer(under))),
+          ),
+        )
+        .pipe(
+          Effect.tap(() => Effect.sync(() => void loadHistory())),
+          Effect.tapError((error) =>
+            Effect.sync(() => {
+              if (isLeaseRefusal(error)) void lease.check();
+            }),
+          ),
+          showSaving,
+        );
+    });
+  };
+
+  const reasonNow = (): ReadOnlyReason => {
+    const access = accessFor(lease.view.getSnapshot());
+    return access.state === 'readOnly'
+      ? access.reason
+      : { kind: 'unavailable' };
+  };
+  const notEditing = () => new NotEditing({ reason: reasonNow() });
+
+  const send = (
+    operation: WireOperation,
+    keep = true,
+  ): Promise<ApplyOutcome> => {
+    const requestId = createId();
+    return Effect.runPromise(
+      write(
+        (client) => client('Apply', { protocolId, requestId, operation }),
+        notEditing,
+        (under) => {
+          if (!keep) return;
+          if (lease.fence() === under) {
+            unsaved.set(requestId, { operation, under });
+          } else lose();
+        },
+      ).pipe(
+        Effect.map(({ changedSections }): ApplyOutcome => ({
+          status: changedSections.length === 0 ? 'unchanged' : 'saved',
+        })),
+        Effect.catch((error): Effect.Effect<ApplyOutcome> => {
+          switch (error._tag) {
+            case 'OperationRefused':
+              return Effect.succeed({
+                status: 'refused',
+                refusal: error.refusal,
+              });
+            case 'NotEditing':
+              return Effect.succeed({
+                status: 'readOnly',
+                reason: error.reason,
+              });
+            case 'SectionsLocked':
+              return Effect.succeed({
+                status: 'readOnly',
+                reason: reasonNow(),
+              });
+            case 'InvalidShape':
+            case 'PromotionFailed':
+            case 'ProtocolNotFound':
+            default:
+              reportError(error, operation.type);
+              return Effect.succeed({ status: 'failed', retryable: false });
+          }
+        }),
+        Effect.catchDefect(() =>
+          Effect.succeed<ApplyOutcome>({ status: 'failed', retryable: true }),
+        ),
+      ),
+    );
+  };
+
+  const retry = () => {
+    void Effect.runPromise(
+      turn
+        .withPermits(1)(sendUnsaved)
+        .pipe(
+          // Without an answer, the changes wait for the next attempt.
+          Effect.catchDefect(() => Effect.void),
+          showSaving,
+        ),
+    );
+  };
+
+  lease.view.subscribe(() => {
+    if (lease.view.getSnapshot().status === 'editing') return;
+    if (unsaved.size > 0) lose();
+    unsaved.clear();
+    historyAnswers += 1;
+    history.set(NO_HISTORY);
+    showSaves();
+  });
+
+  const move =
+    (procedure: 'Undo' | 'Redo') =>
+    async (): Promise<readonly ProtocolSectionId[] | null> => {
+      const requestId = createId();
+      try {
+        const answer = await Effect.runPromise(
+          write(
+            (client) => client(procedure, { protocolId, requestId }),
+            notEditing,
+          ),
+        );
+        return answer.applied ? answer.changedSections : null;
+      } catch (error) {
+        // Nothing of the person's is lost, so they can press the button again.
+        reportError(error, procedure);
+        return null;
+      }
+    };
+
+  return {
+    saves: {
+      ...saves.readable,
+      settled: () =>
+        new Promise<boolean>((resolve) => {
+          const before = losses;
+          const settle = () => {
+            if (saving > 0) return;
+            stop();
+            resolve(unsaved.size === 0 && losses === before);
+          };
+          const stop = saves.readable.subscribe(settle);
+          settle();
+        }),
+    },
+    /** Whether a change can no longer be saved, until the person dismisses it. */
+    lost: { ...lost.readable, dismiss: () => lost.set(false) },
+    history: history.readable,
+    loadHistory,
+    write,
+    apply: (operation: ProtocolOperation): Promise<ApplyOutcome> => {
+      const wire =
+        operation.type === 'replaceProtocol'
+          ? { ...operation, protocol: Redacted.make(operation.protocol) }
+          : operation;
+      if (isWireOperation(wire)) {
+        // The same copy, tried again: the stage is copied only once.
+        for (const [requestId, { operation: earlier }] of unsaved) {
+          if (
+            earlier.type === 'duplicateStage' &&
+            wire.type === 'duplicateStage' &&
+            earlier.stageId === wire.stageId
+          ) {
+            unsaved.delete(requestId);
+          }
+        }
+        return send(wire);
+      }
+      reportError(new Error('The operation is malformed'), operation.type);
+      return Promise.resolve({ status: 'failed', retryable: false });
+    },
+    /** Without an answer, the person adds the resource again. */
+    commit: (editId: string, resourceId: string) =>
+      send(
+        { type: 'commitResources', editId, resourceIds: [resourceId] },
+        false,
+      ),
+    /** The sections that changed, or `null` when nothing was undone. */
+    undo: move('Undo'),
+    redo: move('Redo'),
+  };
+}
+
+export type DraftWriter = ReturnType<typeof createDraftWriter>;

@@ -1,7 +1,11 @@
 import type { Route } from 'next';
 
-import { codebookLinkParams } from '@codaco/protocol-builder/display/codebookLinks';
+import {
+  codebookLinkParams,
+  readCodebookLink,
+} from '@codaco/protocol-builder/display/codebookLinks';
 import type { MissingFilter } from '@codaco/protocol-builder/host/editorHost';
+import { isStageType } from '@codaco/protocol-builder/stage-types';
 import type { StageType } from '@codaco/protocol-validation';
 
 import type { FrescoPlace, SourceId } from './viewModels';
@@ -90,6 +94,24 @@ export const skipLogicPath = (
   return path;
 };
 
+/** The address of the draft with the dialog that publishes it. */
+export const publishPath = (lineageId: string): Route => {
+  const path = `${protocolPath(lineageId, 'draft', { page: 'overview' })}?dialog=publish`;
+  if (!isRoute(path)) throw new Error(`${path} is not an address`);
+  return path;
+};
+
+/** The address that shows what is different between a source and another one. */
+export const comparePath = (
+  lineageId: string,
+  source: SourceId,
+  other: SourceId,
+): Route => {
+  const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/${source}/compare?with=${other}`;
+  if (!isRoute(path)) throw new Error(`${path} is not an address`);
+  return path;
+};
+
 /** The address where a person chooses the interface of a stage to add. */
 export const chooseInterfacePath = (lineageId: string, at: number): Route => {
   const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/draft/stages/new?at=${at}`;
@@ -103,3 +125,86 @@ export const newStagePath = (
   { type, at }: Readonly<{ type: StageType; at: number }>,
 ): Route =>
   protocolPath(lineageId, 'draft', { page: 'newStage', type, position: at });
+
+const readStages = (params: URLSearchParams): FrescoPlace => {
+  const stageId = params.get('stage');
+  return stageId === null ? { page: 'stages' } : { page: 'stages', stageId };
+};
+
+const readNewStage = (params: URLSearchParams): FrescoPlace | null => {
+  const type = params.get('type');
+  if (!isStageType(type)) return null;
+  const position = params.get('at');
+  return position !== null && /^\d+$/u.test(position)
+    ? { page: 'newStage', type, position: Number(position) }
+    : { page: 'newStage', type };
+};
+
+const readStage = (segment: string): FrescoPlace | null => {
+  try {
+    return { page: 'stage', stageId: decodeURIComponent(segment) };
+  } catch {
+    // An address that a person typed may not be encoded correctly.
+    return null;
+  }
+};
+
+const readMissing = (value: string | null): MissingFilter => {
+  if (value === null) return { kind: 'all' };
+  return value === 'any'
+    ? { kind: 'any' }
+    : { kind: 'language', locale: value };
+};
+
+const readLanguages = (params: URLSearchParams): FrescoPlace => {
+  if (params.get('table') !== 'open') return { page: 'languages' };
+  const focusedLocale = params.get('language');
+  return {
+    page: 'translations',
+    missing: readMissing(params.get('missing')),
+    ...(focusedLocale !== null && { focusedLocale }),
+  };
+};
+
+const readDetails = (part: string): FrescoPlace =>
+  part === 'name' || part === 'experiments'
+    ? { page: 'details', part }
+    : { page: 'details' };
+
+const PROTOCOL_PATH =
+  /^\/dashboard\/protocols\/[^/]+\/(?:draft|v[1-9]\d*)\/([^/]+)(?:\/([^/]+))?$/u;
+
+/** The place in a protocol at an address, or null for any other address. */
+export const placeAt = (
+  pathname: string,
+  search: string,
+  hash: string,
+): FrescoPlace | null => {
+  const params = new URLSearchParams(search);
+  const [, page, part] = PROTOCOL_PATH.exec(pathname) ?? [];
+  if (page === 'stages' && part === 'new') return readNewStage(params);
+  if (page === 'stages' && part !== undefined) return readStage(part);
+  if (part !== undefined) return null;
+  switch (page) {
+    case 'overview':
+    case 'summary':
+      return { page };
+    case 'stages':
+      return readStages(params);
+    case 'codebook': {
+      const link = readCodebookLink(params);
+      return link === undefined ? { page } : { page, link };
+    }
+    case 'resources': {
+      const resourceId = params.get('resource');
+      return resourceId === null ? { page } : { page, resourceId };
+    }
+    case 'languages':
+      return readLanguages(params);
+    case 'details':
+      return readDetails(hash.slice(1));
+    case undefined:
+    default:
+      return null;
+  }
+};

@@ -46,6 +46,8 @@ export type ImportFile = z.infer<typeof importFileSchema>;
 const importTargetSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('separate'),
+    /** Identifies the import, so that a repeat of it makes no second draft. */
+    requestId: z.string().min(1),
     /** Not needed for a protocol that can only be a draft. */
     originalFileKey: z.string().min(1).optional(),
   }),

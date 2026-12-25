@@ -1,6 +1,3 @@
-'use client';
-
-import { useCallback } from 'react';
 import { z } from 'zod/mini';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
@@ -175,31 +172,23 @@ async function uploadViaUploadThing(
   return uploaded;
 }
 
-export function useUploadAssets() {
-  const uploadAssets = useCallback(
-    async (
-      files: File[],
-      onProgress?: (progress: number) => void,
-    ): Promise<UploadedFile[]> => {
-      const fileMeta = files.map((f) => ({ name: f.name, size: f.size }));
-      const presign = await fetchPresignResponse(fileMeta);
+/** Sends files from the browser to the storage of this deployment. */
+export async function uploadAssets(
+  files: File[],
+  onProgress?: (progress: number) => void,
+): Promise<UploadedFile[]> {
+  const fileMeta = files.map((f) => ({ name: f.name, size: f.size }));
+  const presign = await fetchPresignResponse(fileMeta);
 
-      if (presign.provider === 'uploadthing') {
-        try {
-          return await uploadViaUploadThing(files, onProgress);
-        } catch (error) {
-          throw new Error(createMessageError(messages.failed), {
-            cause: error,
-          });
-        }
-      }
+  if (presign.provider === 'uploadthing') {
+    try {
+      return await uploadViaUploadThing(files, onProgress);
+    } catch (error) {
+      throw new Error(createMessageError(messages.failed), { cause: error });
+    }
+  }
 
-      return uploadViaS3(files, presign.urls, onProgress);
-    },
-    [],
-  );
-
-  return { uploadAssets };
+  return uploadViaS3(files, presign.urls, onProgress);
 }
 
 const messages = defineMessages({

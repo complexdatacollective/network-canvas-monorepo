@@ -81,6 +81,24 @@ describe('createFakeClient', () => {
     ).toMatchObject({ status: 'saved' });
   });
 
+  it('hands the lease over only for the request that is there now', async () => {
+    const request = {
+      person: { userId: 'ben', username: 'Ben Okafor' },
+      requestedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const client = createFakeClient({
+      protocol,
+      lease: { status: 'editing', request },
+    });
+    await client.lease.answer({ ...request, requestedAt: 'earlier' }, true);
+    expect(client.lease.getSnapshot()).toEqual({ status: 'editing', request });
+    await client.lease.answer(request, true);
+    expect(client.lease.getSnapshot()).toMatchObject({
+      status: 'following',
+      editor: request.person,
+    });
+  });
+
   it('refuses to publish a draft that changed after its review', async () => {
     const client = createFakeClient({ protocol });
     const review = await client.publish.review();

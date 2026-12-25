@@ -39,6 +39,7 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
         deleteAssets: () => Effect.die('not used'),
+        copyAsset: () => Effect.die('not used'),
         confirmAsset: (key) =>
           Effect.tryPromise({
             try: () => readFromStorage(key),
@@ -592,6 +593,20 @@ describe('the review of a draft', () => {
       basedOnOlderThanLive: true,
       unchanged: false,
       dataChanges: [{ kind: 'typeRemoved', typeId: venueId }],
+    });
+  });
+
+  it('does not say that no data changes when the live version cannot be read', async () => {
+    const lineageId = await storeOldRow({ node: person });
+    await openDraft(lineageId);
+    await prisma.protocol.update({
+      where: { id: lineageId },
+      data: { codebook: 'damaged' },
+    });
+
+    expect(await reviewDraft(lineageId)).toMatchObject({
+      live: { versionId: lineageId, versionNumber: 1 },
+      dataChanges: null,
     });
   });
 

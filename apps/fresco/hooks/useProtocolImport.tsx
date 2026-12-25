@@ -21,12 +21,12 @@ import {
 } from '~/components/ProtocolImport/calculateImportProgress';
 import ImportToastContent from '~/components/ProtocolImport/ImportToastContent';
 import { APP_SUPPORTED_SCHEMA_VERSIONS } from '~/fresco.config';
-import { useUploadAssets } from '~/hooks/useUploadAssets';
 import {
   captureClientEvent,
   captureClientException,
 } from '~/lib/posthog-client';
 import { type ProtocolValidationError } from '~/lib/protocol/validateImportedProtocol';
+import { uploadAssets } from '~/lib/uploadAssets';
 import type { ImportFile } from '~/schemas/protocol';
 import {
   fileAsArrayBuffer,
@@ -152,7 +152,6 @@ function generateJobId(): string {
 
 export const useProtocolImport = () => {
   const { add, update, close } = useToast();
-  const { uploadAssets } = useUploadAssets();
   const activeJobs = useRef<Set<string>>(new Set());
   // Store refs to toast manager functions so the queue callback can access them
   // without being recreated when toast manager changes
@@ -404,9 +403,8 @@ export const useProtocolImport = () => {
         if (sha256 !== null && !filesToUpload.includes(assetId)) {
           return { source: 'stored', assetId, sha256 };
         }
-        const uploadedAsset = uploadedAssetFiles.find(
-          (uploadedFile) => uploadedFile.name === each.file.name,
-        );
+        // By position, because two resources can have files with the same name.
+        const uploadedAsset = uploadedAssetFiles[newFiles.indexOf(each)];
         if (!uploadedAsset) {
           throw new Error(createMessageError(messages.copyAssetUploadFailed));
         }
@@ -421,6 +419,7 @@ export const useProtocolImport = () => {
         files,
         target: {
           kind: 'separate',
+          requestId: toastId,
           originalFileKey: uploadedOriginalFile.key,
         },
       });

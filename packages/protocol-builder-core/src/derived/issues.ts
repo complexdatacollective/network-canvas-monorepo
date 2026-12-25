@@ -84,7 +84,9 @@ export const unusedVariablesOf = (
 
 const retiredMapboxTokenIds = new Set<string>(RETIRED_MAPBOX_TOKEN_IDS);
 
-const originOfApiKey = (value: string): 'own' | 'testing' | 'retired' => {
+export const originOfApiKey = (
+  value: string,
+): 'own' | 'testing' | 'retired' => {
   if (value === TESTING_MAPBOX_TOKEN) return 'testing';
   const id = getMapboxTokenId(value);
   return id !== null && retiredMapboxTokenIds.has(id) ? 'retired' : 'own';

@@ -1,4 +1,3 @@
-import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import type { UploadedFile } from '~/lib/uploadthing/uploadWithRetry';
@@ -17,7 +16,7 @@ vi.mock('~/lib/uploadthing/uploadWithRetry', () => ({
   uploadToUploadThingWithRetry,
 }));
 
-import { useUploadAssets } from '~/hooks/useUploadAssets';
+import { uploadAssets } from '~/lib/uploadAssets';
 
 const makeFiles = (count: number, bytes = 10) =>
   Array.from(
@@ -36,7 +35,7 @@ function mockPresign() {
   return fetchMock;
 }
 
-describe('useUploadAssets (UploadThing batching)', () => {
+describe('uploadAssets (UploadThing batching)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
@@ -46,8 +45,7 @@ describe('useUploadAssets (UploadThing batching)', () => {
     mockPresign();
     uploadToUploadThingWithRetry.mockResolvedValue([]);
 
-    const { result } = renderHook(() => useUploadAssets());
-    await result.current.uploadAssets(makeFiles(50));
+    await uploadAssets(makeFiles(50));
 
     expect(uploadToUploadThingWithRetry).toHaveBeenCalledTimes(1);
     expect(uploadToUploadThingWithRetry.mock.calls[0]?.[0]).toHaveLength(50);
@@ -65,8 +63,7 @@ describe('useUploadAssets (UploadThing batching)', () => {
       ),
     );
 
-    const { result } = renderHook(() => useUploadAssets());
-    const uploaded = await result.current.uploadAssets(makeFiles(120));
+    const uploaded = await uploadAssets(makeFiles(120));
 
     expect(uploadToUploadThingWithRetry).toHaveBeenCalledTimes(3);
     expect(
@@ -87,8 +84,7 @@ describe('useUploadAssets (UploadThing batching)', () => {
       return Promise.resolve([]);
     });
 
-    const { result } = renderHook(() => useUploadAssets());
-    await result.current.uploadAssets(makeFiles(100), (progress) => {
+    await uploadAssets(makeFiles(100), (progress) => {
       progressValues.push(progress);
     });
 

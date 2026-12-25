@@ -7,6 +7,7 @@ import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
 import {
   claimUploads,
+  expireUploads,
   recordUpload,
   releaseFiles,
   sweepUnreferencedFiles,
@@ -16,11 +17,13 @@ const { deleteFromStorage } = vi.hoisted(() => ({
   deleteFromStorage: vi.fn<(keys: string[]) => Promise<void>>(),
 }));
 
+vi.mock('server-only', () => ({}));
 vi.mock('~/lib/storage/layers/StorageLayer', () => ({
   getStorageLayer: () =>
     Promise.resolve(
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
+        copyAsset: () => Effect.die('not used'),
         confirmAsset: () => Effect.die('not used'),
         readAsset: () => Effect.die('not used'),
         deleteAssets: (keys) =>
@@ -76,6 +79,7 @@ beforeEach(async () => {
   await prisma.protocol.deleteMany();
   await prisma.asset.deleteMany();
   await prisma.unreferencedFile.deleteMany();
+  await prisma.user.deleteMany();
   deleteFromStorage.mockReset();
   deleteFromStorage.mockResolvedValue();
 });
@@ -124,6 +128,31 @@ describe('an upload', () => {
     expect(await claim(['a', 'a'])).toEqual({ status: 'ok' });
     expect(await sweepUnreferencedFiles()).toBe(1);
     expect(deleteFromStorage.mock.calls).toEqual([[['b']]]);
+  });
+});
+
+describe('expireUploads', () => {
+  it('leaves alone a file that somebody chose in a dialog that is open', async () => {
+    await recordUpload(['a', 'b']);
+    const user = await prisma.user.create({ data: { username: 'Ana Ruiz' } });
+    await prisma.protocolDraft.create({ data: { lineageId: 'study' } });
+    await prisma.stagedResource.create({
+      data: {
+        id: 'staged',
+        lineageId: 'study',
+        userId: user.id,
+        tabId: 'tab',
+        editId: 'edit',
+        requestId: 'request',
+        type: 'image',
+        name: 'Photo',
+        key: 'a',
+      },
+    });
+
+    await expireUploads(['a', 'b']);
+    expect(await sweepUnreferencedFiles()).toBe(1);
+    expect(await storedKeys()).toEqual(['a']);
   });
 });
 

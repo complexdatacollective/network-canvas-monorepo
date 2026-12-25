@@ -157,7 +157,11 @@ const paths: Record<string, { run: () => Promise<void>; deletes: string[] }> = {
         await importProtocol({
           protocol,
           files: [],
-          target: { kind: 'separate', originalFileKey: 'original' },
+          target: {
+            kind: 'separate',
+            requestId: 'request',
+            originalFileKey: 'original',
+          },
         }),
       ).toMatchObject({ status: 'imported' });
       for (const task of afterResponse) await task();
@@ -180,16 +184,20 @@ describe.each(Object.entries(paths))('%s', (_, { run, deletes }) => {
     preview.branch = undefined;
     await run();
     expect(deletedKeys).toEqual(deletes);
-    expect(await prisma.unreferencedFile.count()).toBe(0);
+    expect(
+      await prisma.unreferencedFile.count({ where: { key: { in: deletes } } }),
+    ).toBe(0);
   });
 
   it('deletes and marks none in a preview', async () => {
     preview.branch = 'preview/a-branch';
     await run();
     expect(deletedKeys).toEqual([]);
-    expect(await prisma.unreferencedFile.findMany()).toMatchObject(
-      deletes.map((key) => ({ key, claimedAt: null })),
+    const files = await prisma.unreferencedFile.findMany();
+    expect(files.map(({ key }) => key)).toEqual(
+      expect.arrayContaining(deletes),
     );
+    expect(files.filter(({ claimedAt }) => claimedAt !== null)).toEqual([]);
   });
 });
 

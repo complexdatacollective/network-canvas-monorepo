@@ -93,6 +93,7 @@ import {
   inspectResource,
   listResources,
   previewResource,
+  readResourceOwner,
   stageApiKey,
   stageUploadedFile,
 } from '~/lib/protocol-editing/resourceHandlers';
@@ -104,6 +105,11 @@ import { runOnServer } from '~/lib/protocol-editing/runOnServer';
 const draftOf = Effect.fnUntraced(function* (protocolId: string) {
   const draft = yield* runOnServer(() => readDraft(protocolId));
   return draft ?? (yield* new ProtocolNotFound({ protocolId }));
+});
+
+const resourceOwner = Effect.fnUntraced(function* (protocolId: string) {
+  const owner = yield* runOnServer(() => readResourceOwner(protocolId));
+  return owner ?? (yield* new ProtocolNotFound({ protocolId }));
 });
 
 const requireDraft = Effect.fnUntraced(function* (protocolId: string) {
@@ -377,7 +383,7 @@ const builderHandlers = ProtocolBuilderGroup.toLayer({
   }),
 
   ResourcesList: Effect.fnUntraced(function* (input) {
-    return yield* listResources(yield* draftOf(input.protocolId), input);
+    return yield* listResources(yield* resourceOwner(input.protocolId), input);
   }),
 
   ResourcesStage: Effect.fnUntraced(function* (input) {
@@ -393,11 +399,17 @@ const builderHandlers = ProtocolBuilderGroup.toLayer({
   }),
 
   ResourcesInspect: Effect.fnUntraced(function* (input) {
-    return yield* inspectResource(yield* draftOf(input.protocolId), input);
+    return yield* inspectResource(
+      yield* resourceOwner(input.protocolId),
+      input,
+    );
   }),
 
   ResourcesPreview: Effect.fnUntraced(function* (input) {
-    return yield* previewResource(yield* draftOf(input.protocolId), input);
+    return yield* previewResource(
+      yield* resourceOwner(input.protocolId),
+      input,
+    );
   }),
 });
 
@@ -517,9 +529,14 @@ const frescoHandlers = FrescoEditingGroup.toLayer({
   RequestLease: ({ protocolId }) =>
     leaseCall(protocolId, (person) => requestLease(protocolId, person)),
 
-  AnswerLeaseRequest: ({ protocolId, answer }) =>
+  AnswerLeaseRequest: ({ protocolId, request, answer }) =>
     leaseCall(protocolId, async (editor) => {
-      const { lease } = await answerLeaseRequest(protocolId, editor, answer);
+      const { lease } = await answerLeaseRequest(
+        protocolId,
+        editor,
+        request,
+        answer,
+      );
       return lease;
     }),
 

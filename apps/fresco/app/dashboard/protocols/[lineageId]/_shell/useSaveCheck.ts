@@ -49,6 +49,8 @@ export function useSaveCheck({ saves }: ProtocolEditingClient): void {
     hasUnsaved: () => saves.getSnapshot() !== 'saved',
     ask: async () => {
       while (!(await saves.settled())) {
+        // The change is lost. A message on the page says so.
+        if (typeof saves.getSnapshot() === 'string') return false;
         const answer = await openDialog({
           type: 'choice',
           intent: 'warning',
@@ -68,7 +70,8 @@ export function useSaveCheck({ saves }: ProtocolEditingClient): void {
         });
         if (answer !== 'retry') return answer === 'leave';
         const failed = saves.getSnapshot();
-        if (typeof failed === 'object') failed.retry();
+        if (typeof failed === 'string') return false;
+        failed.retry();
       }
       return true;
     },

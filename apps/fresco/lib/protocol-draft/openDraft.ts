@@ -73,12 +73,17 @@ const resourcesOf = (tx: TransactionClient, document: CurrentProtocol) =>
  * The row can be left from a discarded draft. The sequence then goes on from
  * there without an event, so a tab that still shows that draft reads this one
  * as a whole.
+ *
+ * `assets` has the keys of the stored resources of the draft. Give it when a
+ * resource of the document can be missing, because another protocol can have
+ * stored a resource with the same id.
  */
 export async function createDraft(
   tx: TransactionClient,
   lineageId: string,
   document: CurrentProtocol,
   baseVersionId: string | null,
+  { assets }: { assets?: readonly string[] } = {},
 ): Promise<void> {
   const earlier = await tx.protocolDraft.findUnique({
     where: { lineageId },
@@ -111,7 +116,12 @@ export async function createDraft(
       "updatedAt" = excluded."updatedAt"`;
   await tx.protocolDraft.update({
     where: { lineageId },
-    data: { assets: { set: await resourcesOf(tx, document) } },
+    data: {
+      assets: {
+        set:
+          assets?.map((key) => ({ key })) ?? (await resourcesOf(tx, document)),
+      },
+    },
   });
   await tx.protocolEditLease.updateMany({
     where: { lineageId },
@@ -319,12 +329,18 @@ export async function storeCopy(
   name: string,
 ): Promise<string> {
   const document = assembledCurrentProtocol(planContextOf(draft).documents);
+  const inUse = document.assetManifest ?? {};
   const copyId = createId();
   await createDraft(
     tx,
     copyId,
     { ...document, name: stripXmlIllegalCharacters(name) },
     null,
+    {
+      assets: draft.assets
+        .filter(({ assetId }) => Object.hasOwn(inUse, assetId))
+        .map(({ key }) => key),
+    },
   );
   return copyId;
 }

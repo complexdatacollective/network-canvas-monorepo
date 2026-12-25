@@ -49,6 +49,7 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
         deleteAssets: () => Effect.die('not used'),
+        copyAsset: () => Effect.die('not used'),
         confirmAsset: () => Effect.die('not used'),
         readAsset: (key) =>
           Effect.tryPromise({
@@ -740,6 +741,22 @@ describe('copying a draft', () => {
     const editor = await edit(copied.lineageId);
     await rename(copied.lineageId, editor, 'Changed');
     expect(await draftOf(id)).toEqual(source);
+  });
+
+  it('does not take the file that another protocol has under the id of a missing one', async () => {
+    const { lineageId } = await createProtocol({
+      document: {
+        ...createEmptyProtocol({ name: 'Study' }),
+        assetManifest: {
+          map: { id: 'map', type: 'image', name: 'Map', source: 'map.png' },
+        },
+      },
+    });
+    await storeAsset('map');
+
+    const copied = await copyDraft({ lineageId, name: 'A copy' });
+    if (copied.status !== 'copied') throw new Error(copied.status);
+    expect((await draftOf(copied.lineageId)).assets).toEqual([]);
   });
 
   it('copies nothing when there is no draft', async () => {

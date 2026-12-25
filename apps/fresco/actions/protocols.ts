@@ -112,8 +112,9 @@ export async function deleteProtocols({
 /**
  * Best-effort cleanup of storage blobs that were uploaded during a protocol
  * import that ultimately failed. A blob that a stored protocol uses, or that
- * Fresco has no record of uploading, is left alone. Never throws: cleanup failures must not mask the import error, and the
- * blobs that remain are deleted by a later sweep.
+ * Fresco has no record of uploading, is left alone. Never throws: cleanup
+ * failures must not mask the import error, and the blobs that remain are deleted
+ * by a later sweep.
  */
 export async function cleanupUploadedFiles(keys: string[]) {
   await requireApiAuth();

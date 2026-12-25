@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 
+import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { CodebookDefinitionEditors } from './codebook/CodebookDefinitionEditors.tsx';
@@ -24,6 +25,11 @@ export type ProtocolBuilderProps = Readonly<{
   adapter: ProtocolBuilderAdapter;
   protocolId: string;
   /**
+   * Set while the host does not let this person change the protocol. A stage
+   * that is already open can then only be read, and keeps its unsaved changes.
+   */
+  readOnlyReason?: ReadOnlyReason;
+  /**
    * Told about each of this package's dialogs while it holds unsaved work, so
    * the host's own ways out can ask before throwing it away (see
    * `DialogDraftRegistrar`). Without it, a dialog guards only its own
@@ -41,11 +47,15 @@ export type ProtocolBuilderProps = Readonly<{
 export function ProtocolBuilder({
   adapter,
   protocolId,
+  readOnlyReason,
   dialogDraftRegistrar,
   children,
 }: ProtocolBuilderProps) {
   const queryClient = useMemo(() => createProtocolQueryClient(), []);
-  const value = useMemo(() => ({ adapter, protocolId }), [adapter, protocolId]);
+  const value = useMemo(
+    () => ({ adapter, protocolId, readOnlyReason }),
+    [adapter, protocolId, readOnlyReason],
+  );
 
   return (
     <QueryClientProvider client={queryClient}>

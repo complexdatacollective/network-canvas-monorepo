@@ -1,0 +1,632 @@
+// @vitest-environment jsdom
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+import { Effect, Layer, Redacted } from 'effect';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createAppIntl } from '@codaco/app-i18n/messages';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import type { Readable } from '@codaco/protocol-builder/host/editorHost';
+import { POST } from '~/app/api/protocol-editing/rpc/route';
+import { SESSION_COOKIE_NAME } from '~/lib/auth/session';
+import { prisma } from '~/lib/db';
+import {
+  clearDrafts,
+  createDraft,
+  expireLease,
+} from '~/lib/protocol-draft/__tests__/draftFixture';
+import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { recordUpload } from '~/lib/storage/unreferencedFiles';
+
+const { loginOf, files } = vi.hoisted(() => ({
+  loginOf: { current: (): string | undefined => undefined },
+  files: new Map<string, Uint8Array>(),
+}));
+
+vi.mock('server-only', () => ({}));
+vi.mock('next/headers', () => ({
+  cookies: () => {
+    const login = loginOf.current();
+    return Promise.resolve({
+      get: (name: string) =>
+        name === SESSION_COOKIE_NAME && login !== undefined
+          ? { value: login }
+          : undefined,
+    });
+  },
+}));
+vi.mock('next/server', () => ({ after: () => undefined }));
+vi.mock('~/lib/auth/twoFactorPolicy', () => ({
+  requiresTwoFactorSetup: () => Promise.resolve(false),
+}));
+vi.mock('~/actions/protocolVersions', () => ({}));
+vi.mock('~/actions/protocolEditing', () => ({
+  readApiKeyOrigins: () => Promise.resolve([['key', 'testing']]),
+}));
+vi.mock('~/lib/posthog-client', () => ({
+  captureClientEvent: () => undefined,
+  captureClientException: () => undefined,
+}));
+vi.mock('~/lib/uploadAssets', () => ({
+  uploadAssets: ([file]: File[]) =>
+    Promise.resolve([{ key: `stored-${file?.name}`, name: file?.name }]),
+}));
+vi.mock('~/lib/storage/fileUrl', () => ({
+  createFileUrlBuilder: () =>
+    Promise.resolve((key: string) => `/api/assets/${key}`),
+}));
+vi.mock('~/lib/storage/config', () => ({
+  getStorageConfig: () => Promise.resolve({ provider: 'uploadthing' }),
+}));
+vi.mock('~/lib/storage/layers/StorageLayer', () => ({
+  getStorageLayer: () =>
+    Promise.resolve(
+      Layer.succeed(AssetStorage, {
+        generatePresignedUploadUrls: () => Effect.die('not used'),
+        copyAsset: () => Effect.die('not used'),
+        confirmAsset: (key) =>
+          Effect.succeed({
+            key,
+            url: `/api/assets/${key}`,
+            size: files.get(key)?.byteLength ?? 0,
+          }),
+        deleteAssets: () => Effect.void,
+        readAsset: (key) => Effect.succeed(files.get(key) ?? new Uint8Array()),
+      }),
+    ),
+}));
+
+const LINEAGE = 'study';
+const logins = new AsyncLocalStorage<string>();
+/** The person who is signed in where each tab is open. */
+const people = new Map<string, string>();
+const signedIn = new Set<string>();
+const asleep = new Set<string>();
+const addresses = new Set<string>();
+let answering = 0;
+let bodies: string[] = [];
+let cleanups: (() => void)[] = [];
+
+loginOf.current = () => logins.getStore();
+
+const signIn = async (person: string) => {
+  const expires = BigInt(Date.now() + 3_600_000);
+  await prisma.session.create({
+    data: {
+      id: `login-${person}`,
+      user_id: person,
+      active_expires: expires,
+      idle_expires: expires,
+    },
+  });
+  signedIn.add(person);
+};
+const signOut = (person: string) =>
+  prisma.session.delete({ where: { id: `login-${person}` } });
+
+/** Opens the draft in a tab of its own, as a browser does. */
+const open = async (person: string) => {
+  if (!signedIn.has(person)) await signIn(person);
+  vi.resetModules();
+  sessionStorage.clear();
+  const { tabId } = await import('~/lib/protocol-editing/tabId');
+  people.set(await tabId(), person);
+  const { connectProtocolClient } = await import('../connectProtocolClient');
+  const connection = connectProtocolClient({
+    summary: { lineageId: LINEAGE, name: 'Study', versions: [] },
+    source: 'draft',
+    router: { push: vi.fn(), replace: vi.fn() },
+    intl: createAppIntl({ locale: 'en', messages: {} }),
+  });
+  const disconnect = connection.connect();
+  await connection.loaded;
+  const { client } = connection;
+  client.lease.acquire();
+  cleanups.push(disconnect);
+  const host = client.host('draft');
+  return {
+    ...connection,
+    disconnect,
+    client,
+    host,
+    nameNow: () => host.protocol.getSnapshot().protocol.name,
+    leaves: () => {
+      disconnect();
+      client.lease.release();
+    },
+  };
+};
+
+/** Runs `change` while the server cannot be reached. */
+const offline = async <T>(change: () => Promise<T>) => {
+  const connected = fetch;
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+  try {
+    return await change();
+  } finally {
+    vi.stubGlobal('fetch', connected);
+  }
+};
+
+const until = <T>(readable: Readable<T>, holds: (value: T) => boolean) =>
+  vi.waitFor(() => expect(holds(readable.getSnapshot())).toBe(true), {
+    timeout: 15_000,
+    interval: 20,
+  });
+const isStatus = (wanted: string) => (lease: Readonly<{ status: string }>) =>
+  lease.status === wanted;
+/** What a browser does when a computer wakes or a window comes to the front. */
+const wake = () => window.dispatchEvent(new Event('focus'));
+
+beforeEach(async () => {
+  files.clear();
+  people.clear();
+  signedIn.clear();
+  asleep.clear();
+  addresses.clear();
+  bodies = [];
+  cleanups = [];
+  await prisma.unreferencedFile.deleteMany();
+  await clearDrafts();
+  await createDraft(LINEAGE);
+  vi.stubGlobal('fetch', async (input: string | URL, init?: RequestInit) => {
+    const request = new Request(new URL(input, 'http://localhost'), init);
+    addresses.add(new URL(request.url).pathname);
+    const person =
+      people.get(request.headers.get('x-fresco-editor-tab') ?? '') ?? '';
+    if (asleep.has(person)) throw new TypeError('The computer is asleep');
+    answering += 1;
+    try {
+      bodies.push(await request.clone().text());
+      return await logins.run(`login-${person}`, () => POST(request));
+    } finally {
+      answering -= 1;
+    }
+  });
+});
+afterEach(() => {
+  for (const cleanup of cleanups) cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('one person who edits', () => {
+  it('has a change, an undo and a redo on the page before each one resolves', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    expect(host.protocol.getSnapshot().access.state).toBe('editing');
+
+    const saving = host.edit({ type: 'setDetails', name: 'Friends' });
+    expect(client.saves.getSnapshot()).toBe('saving');
+    expect(await saving).toMatchObject({
+      status: 'saved',
+      protocol: { name: 'Friends' },
+    });
+    expect(nameNow()).toBe('Friends');
+    expect(await client.saves.settled()).toBe(true);
+    await until(host.history.state, ({ canUndo }) => canUndo);
+
+    expect(await host.history.undo()).toEqual({
+      applied: true,
+      movedTo: { page: 'details' },
+    });
+    expect(nameNow()).toBe('Study');
+    await until(host.history.state, ({ canRedo }) => canRedo);
+
+    expect(await host.history.redo()).toMatchObject({ applied: true });
+    expect(nameNow()).toBe('Friends');
+  });
+
+  it('says why an operation is refused and changes nothing', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    expect(await host.edit({ type: 'setDetails', name: '' })).toMatchObject({
+      status: 'refused',
+      refusal: { kind: 'invalidDetails' },
+    });
+    expect(nameNow()).toBe('Study');
+    expect(client.saves.getSnapshot()).toBe('saved');
+  });
+
+  it('keeps a change that got no answer, and saves it when asked again', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const connected = fetch;
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+    const states: unknown[] = [];
+    client.saves.subscribe(() => states.push(client.saves.getSnapshot()));
+    const editing = host.edit({ type: 'setDetails', name: 'Friends' });
+    expect(await client.saves.settled()).toBe(false);
+    expect(await editing).toEqual({ status: 'failed', retryable: true });
+    expect(states).not.toContain('saved');
+
+    vi.stubGlobal('fetch', connected);
+    const failed = client.saves.getSnapshot();
+    if (typeof failed === 'string') throw new Error('The change was saved');
+    failed.retry();
+    expect(await client.saves.settled()).toBe(true);
+    expect(nameNow()).toBe('Friends');
+  });
+
+  it('saves a change that got no answer before a newer one', async () => {
+    const { client, host, nameNow, lost } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const details = () => {
+      const { name, description } = host.protocol.getSnapshot().protocol;
+      return { name, description };
+    };
+    await offline(() =>
+      host.edit({
+        type: 'setDetails',
+        name: 'Older',
+        description: 'Only in the older change',
+      }),
+    );
+    const failed = client.saves.getSnapshot();
+    if (typeof failed === 'string') throw new Error('The change was saved');
+
+    expect(
+      await host.edit({ type: 'setDetails', name: 'Newer' }),
+    ).toMatchObject({ status: 'saved' });
+    expect(client.saves.getSnapshot()).toBe('saved');
+    expect(details()).toEqual({
+      name: 'Newer',
+      description: 'Only in the older change',
+    });
+
+    // The button may still be on the screen when it is pressed.
+    failed.retry();
+    expect(await client.saves.settled()).toBe(true);
+    expect(nameNow()).toBe('Newer');
+    expect(lost.getSnapshot()).toBe(false);
+  });
+
+  it('keeps the order of changes that were made together while offline', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    await offline(() =>
+      Promise.all(
+        ['First', 'Second', 'Third'].map((name) =>
+          host.edit({ type: 'setDetails', name }),
+        ),
+      ),
+    );
+    const failed = client.saves.getSnapshot();
+    if (typeof failed === 'string') throw new Error('The changes were saved');
+    failed.retry();
+    expect(await client.saves.settled()).toBe(true);
+    expect(nameNow()).toBe('Third');
+    for (const name of ['Second', 'First', 'Study']) {
+      await host.history.undo();
+      expect(nameNow()).toBe(name);
+    }
+  });
+
+  it('adds one copy of a stage when copying it is tried again', async () => {
+    const { client, host } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const stages = () => host.protocol.getSnapshot().protocol.stages;
+    const before = stages().length;
+    const [stage] = stages();
+    if (stage === undefined) throw new Error('There is no stage');
+    const copy = (newStageId: string) =>
+      host.edit({
+        type: 'duplicateStage',
+        stageId: stage.id,
+        newStageId,
+        label: 'Copy',
+      });
+    await offline(() => copy('00000000-0000-4000-8000-000000000001'));
+    expect(await copy('00000000-0000-4000-8000-000000000002')).toMatchObject({
+      status: 'saved',
+    });
+    expect(client.saves.getSnapshot()).toBe('saved');
+    expect(stages()).toHaveLength(before + 1);
+  });
+
+  it('says that a change is lost when it is refused at the next attempt', async () => {
+    const { client, host, lost } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    await offline(() => host.edit({ type: 'setDetails', name: '' }));
+    const failed = client.saves.getSnapshot();
+    if (typeof failed === 'string') throw new Error('The change was saved');
+    expect(lost.getSnapshot()).toBe(false);
+    failed.retry();
+    expect(await client.saves.settled()).toBe(false);
+    expect(lost.getSnapshot()).toBe(true);
+  });
+});
+
+describe('two people', () => {
+  it('shows the second person what the first one saves, and nothing to write with', async () => {
+    const ada = await open('ada');
+    await until(ada.client.lease, isStatus('editing'));
+    const ben = await open('ben');
+    await until(ben.client.lease, isStatus('following'));
+    expect(ben.client.lease.getSnapshot()).toMatchObject({
+      editor: { username: 'ada' },
+      tab: 'other-user',
+    });
+    expect(ben.host.protocol.getSnapshot().access).toMatchObject({
+      state: 'readOnly',
+      reason: { kind: 'person' },
+    });
+    expect(
+      await ben.host.edit({ type: 'setDetails', name: 'Mine' }),
+    ).toMatchObject({ status: 'readOnly' });
+
+    await ada.host.edit({ type: 'setDetails', name: 'Friends' });
+    wake();
+    await vi.waitFor(() => expect(ben.nameNow()).toBe('Friends'));
+  });
+
+  it('gives a second tab of the same person nothing to write with', async () => {
+    const first = await open('ada');
+    await until(first.client.lease, isStatus('editing'));
+    const second = await open('ada');
+    await until(second.client.lease, isStatus('following'));
+    expect(second.client.lease.getSnapshot()).toMatchObject({
+      tab: 'own-other-tab',
+    });
+    await first.host.edit({ type: 'setDetails', name: 'Friends' });
+    const named: string[] = [];
+    second.client.lease.subscribe(() => {
+      if (second.client.lease.getSnapshot().status === 'editing') {
+        named.push(second.nameNow());
+      }
+    });
+    expect(await second.client.lease.startNow()).toEqual({
+      data: null,
+      error: null,
+    });
+    // It can write only when it has what the first tab saved.
+    expect(named).toEqual(['Friends']);
+    wake();
+    await until(first.client.lease, isStatus('following'));
+  });
+
+  it('hands the draft over with every saved change', async () => {
+    const ada = await open('ada');
+    await until(ada.client.lease, isStatus('editing'));
+    const ben = await open('ben');
+    await until(ben.client.lease, isStatus('following'));
+    await ada.host.edit({ type: 'setDetails', name: 'Friends' });
+
+    expect(await ben.client.lease.startNow()).toMatchObject({
+      error: 'You cannot start editing now, because ada is active again.',
+    });
+    expect(await ben.client.lease.request()).toEqual({
+      data: null,
+      error: null,
+    });
+    wake();
+    await vi.waitFor(() =>
+      expect(ada.client.lease.getSnapshot()).toMatchObject({
+        request: { person: { username: 'ben' } },
+      }),
+    );
+    const asked = ada.client.lease.getSnapshot();
+    if (asked.status !== 'editing' || asked.request === null) {
+      throw new Error('Nobody asks');
+    }
+    const { request } = asked;
+    await ada.client.lease.answer(
+      { ...request, requestedAt: new Date(0).toISOString() },
+      true,
+    );
+    expect(ada.client.lease.getSnapshot().status).toBe('editing');
+    await ada.client.lease.answer(request, true);
+    expect(ada.client.lease.getSnapshot().status).toBe('following');
+
+    wake();
+    await until(ben.client.lease, isStatus('editing'));
+    expect(ben.nameNow()).toBe('Friends');
+    expect(
+      await ben.host.edit({ type: 'setDetails', name: 'Family' }),
+    ).toMatchObject({ status: 'saved' });
+  });
+
+  it('never overwrites what somebody saved while a computer was asleep', async () => {
+    const ada = await open('ada');
+    await until(ada.client.lease, isStatus('editing'));
+    const [stage] = ada.host.protocol.getSnapshot().protocol.stages;
+    if (stage === undefined) throw new Error('There is no stage');
+    const section = {
+      protocolId: LINEAGE,
+      sectionId: sectionId({ kind: 'stage', stageId: stage.id }),
+    };
+    const opened = await ada.host.adapter.rpcCall('AcquireLock', section);
+    expect(opened.lock).toBe('held');
+    const submit = (label: string) =>
+      ada.host.adapter.rpcCall('Submit', {
+        ...section,
+        requestId: `submit-${label}`,
+        revision: opened.revision,
+        document: Redacted.make({
+          ...Redacted.value(opened.document),
+          label,
+        }),
+      });
+
+    asleep.add('ada');
+    await vi.waitFor(() => expect(answering).toBe(0));
+    await expireLease(LINEAGE);
+    const ben = await open('ben');
+    await until(ben.client.lease, isStatus('editing'));
+    await ben.host.adapter.rpcCall('AcquireLock', section);
+    await ben.host.adapter.rpcCall('Submit', {
+      ...section,
+      requestId: 'submit-ben',
+      revision: opened.revision,
+      document: Redacted.make({
+        ...Redacted.value(opened.document),
+        label: 'Written by Ben',
+      }),
+    });
+
+    // The first computer wakes, and still believes that it has the lease.
+    asleep.delete('ada');
+    expect(ada.client.lease.getSnapshot().status).toBe('editing');
+    // The editor keeps the text of a stage that is refused like this.
+    await expect(submit('stale')).rejects.toMatchObject({
+      _tag: 'SectionsLocked',
+      blocked: [{ holder: { userId: 'ben' } }],
+    });
+    await until(ada.client.lease, isStatus('following'));
+
+    // It gets the right again, but its open stage is older than the draft.
+    ben.leaves();
+    await vi.waitFor(
+      () => {
+        wake();
+        expect(ada.client.lease.getSnapshot().status).toBe('free');
+      },
+      { timeout: 15_000, interval: 100 },
+    );
+    ada.client.lease.acquire();
+    await until(ada.client.lease, isStatus('editing'));
+    await expect(submit('older')).rejects.toMatchObject({
+      _tag: 'SectionsLocked',
+    });
+    expect(ada.host.protocol.getSnapshot().protocol.stages[0]?.label).toBe(
+      'Written by Ben',
+    );
+
+    // A stage that is opened again can be saved.
+    await ada.host.adapter.rpcCall('ReleaseLock', section);
+    await ada.host.adapter.rpcCall('AcquireLock', section);
+    await submit('Written by Ada');
+    expect(ada.host.protocol.getSnapshot().protocol.stages[0]?.label).toBe(
+      'Written by Ada',
+    );
+  });
+});
+
+describe('a change without an answer when the lease ends', () => {
+  it('says that the change is lost until the person dismisses it', async () => {
+    const { client, host, nameNow, lost } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    await offline(() => host.edit({ type: 'setDetails', name: 'Friends' }));
+    expect(lost.getSnapshot()).toBe(false);
+    await vi.waitFor(() => expect(answering).toBe(0));
+    await expireLease(LINEAGE);
+    wake();
+    await until(client.lease, isStatus('free'));
+
+    expect(lost.getSnapshot()).toBe(true);
+    expect(nameNow()).toBe('Study');
+
+    // It stays after the person edits again, and the change is not sent.
+    client.lease.acquire();
+    await until(client.lease, isStatus('editing'));
+    await host.edit({ type: 'setDetails', description: 'Later' });
+    expect(nameNow()).toBe('Study');
+    expect(lost.getSnapshot()).toBe(true);
+    lost.dismiss();
+    expect(lost.getSnapshot()).toBe(false);
+  });
+
+  it('says so when the lease ends before the change fails', async () => {
+    const { client, host, lost } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const connected = fetch;
+    let fail = () => undefined as void;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const body = await new Request('http://localhost', init).clone().text();
+      if (!body.includes('"Apply"')) return connected(input, init);
+      return new Promise((_, reject) => {
+        fail = () => reject(new TypeError('offline'));
+      });
+    });
+    const editing = host.edit({ type: 'setDetails', name: 'Friends' });
+    const settled = client.saves.settled();
+    await expireLease(LINEAGE);
+    wake();
+    await until(client.lease, isStatus('free'));
+    fail();
+    expect(await editing).toEqual({ status: 'failed', retryable: true });
+    expect(await settled).toBe(false);
+    expect(client.saves.getSnapshot()).toBe('saved');
+    expect(lost.getSnapshot()).toBe(true);
+  });
+});
+
+describe('the connection', () => {
+  it('calls the address that Next.js does not redirect', async () => {
+    await open('ada');
+    expect(Array.from(addresses)).toEqual(['/api/protocol-editing/rpc']);
+  });
+
+  it('says once that the person is signed out, and goes on after they sign in', async () => {
+    const { signedOut, client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const states: boolean[] = [];
+    signedOut.subscribe(() => states.push(signedOut.getSnapshot()));
+
+    await signOut('ada');
+    for (let polls = 0; polls < 3; polls += 1) {
+      const before = bodies.length;
+      wake();
+      await vi.waitFor(() => expect(bodies.length).toBeGreaterThan(before));
+      await until(signedOut, Boolean);
+    }
+    expect(await host.edit({ type: 'setDetails', name: 'Kept' })).toEqual({
+      status: 'failed',
+      retryable: true,
+    });
+    expect(states).toEqual([true]);
+    expect(nameNow()).toBe('Study');
+
+    await signIn('ada');
+    const failed = client.saves.getSnapshot();
+    if (typeof failed === 'string') throw new Error('The change was saved');
+    failed.retry();
+    expect(await client.saves.settled()).toBe(true);
+    expect(states).toEqual([true, false]);
+    expect(nameNow()).toBe('Kept');
+  });
+
+  it('sends no contents of a file through the server', async () => {
+    const { client, host } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const contents = 'name\nthe-contents-of-the-file';
+    const bytes = Uint8Array.from(Buffer.from(contents));
+    for (const name of ['people.csv', 'more.csv']) {
+      files.set(`stored-${name}`, bytes);
+      await recordUpload([`stored-${name}`]);
+    }
+
+    const unsubscribe = host.resources.missing.subscribe(() => undefined);
+    const outcome = await host.resources.importFile({
+      file: new File([contents], 'people.csv', { type: 'text/csv' }),
+    });
+    expect(outcome).toMatchObject({ status: 'imported' });
+    const { assetManifest = {} } = host.protocol.getSnapshot().protocol;
+    expect(Object.values(assetManifest)).toMatchObject([
+      { name: 'people.csv', type: 'network' },
+    ]);
+    await until(host.resources.apiKeyOrigins, (origins) => origins.has('key'));
+    expect(host.resources.missing.getSnapshot().size).toBe(0);
+    unsubscribe();
+
+    expect(
+      await host.adapter.rpcCall('ResourcesStage', {
+        protocolId: LINEAGE,
+        editId: 'edit-1',
+        requestId: 'stage-1',
+        request: {
+          kind: 'content',
+          contentKind: 'network',
+          name: Redacted.make('more'),
+          source: Redacted.make('more.csv'),
+          contentType: 'text/csv',
+          bytes: Redacted.make(bytes),
+        },
+      }),
+    ).toMatchObject({ status: 'ok' });
+
+    const sent = bodies.join('\n');
+    expect(sent).toContain('StageUpload');
+    expect(sent).not.toContain('the-contents-of-the-file');
+    expect(sent).not.toContain(btoa(contents).slice(8, 24));
+  });
+});

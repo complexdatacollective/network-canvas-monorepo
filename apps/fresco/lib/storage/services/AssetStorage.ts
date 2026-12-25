@@ -20,6 +20,14 @@ export class AssetStorage extends Context.Service<
     readonly confirmAsset: (
       key: string,
     ) => Effect.Effect<void, AssetStorageError>;
+    /**
+     * Copies a file of S3 to another key. UploadThing cannot copy a file, so
+     * check the storage provider first.
+     */
+    readonly copyAsset: (
+      from: string,
+      to: string,
+    ) => Effect.Effect<void, AssetStorageError>;
     readonly deleteAssets: (
       keys: string[],
     ) => Effect.Effect<void, AssetStorageError>;

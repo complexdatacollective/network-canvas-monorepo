@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   chooseInterfacePath,
+  comparePath,
   newStagePath,
   parseSource,
+  placeAt,
   protocolPath,
+  publishPath,
   skipLogicPath,
 } from '../paths';
+import type { FrescoPlace } from '../viewModels';
 
 describe('parseSource', () => {
   it.each(['draft', 'v1', 'v12'])('accepts %s', (value) => {
@@ -91,6 +95,74 @@ describe('skipLogicPath', () => {
   it('leads to the skip logic in the editor of the stage', () => {
     expect(skipLogicPath('lineage', 'v2', 'stage')).toBe(
       '/dashboard/protocols/lineage/v2/stages/stage#skip-logic',
+    );
+  });
+});
+
+describe('placeAt', () => {
+  const read = (path: string) => {
+    const { pathname, search, hash } = new URL(path, 'http://fresco.test');
+    return placeAt(pathname, search, hash);
+  };
+
+  it.each<FrescoPlace>([
+    { page: 'overview' },
+    { page: 'stages' },
+    { page: 'stages', stageId: 'a b' },
+    { page: 'stage', stageId: 'a/b' },
+    { page: 'newStage', type: 'Sociogram' },
+    { page: 'newStage', type: 'Sociogram', position: 3 },
+    { page: 'codebook' },
+    { page: 'codebook', link: { entity: 'node', type: 'p', attribute: 'x' } },
+    { page: 'resources' },
+    { page: 'resources', resourceId: 'r' },
+    { page: 'languages' },
+    { page: 'translations', missing: { kind: 'all' } },
+    { page: 'translations', missing: { kind: 'any' }, focusedLocale: 'fr' },
+    { page: 'translations', missing: { kind: 'language', locale: 'es' } },
+    { page: 'summary' },
+    { page: 'details' },
+    { page: 'details', part: 'name' },
+    { page: 'details', part: 'experiments' },
+  ])('reads back the address of $page', (place) => {
+    expect(read(protocolPath('one', 'v2', place))).toEqual(place);
+  });
+
+  it('reads a stage whose skip logic is open', () => {
+    expect(read(skipLogicPath('one', 'draft', 's'))).toEqual({
+      page: 'stage',
+      stageId: 's',
+    });
+  });
+
+  it.each([
+    '/dashboard/protocols',
+    '/dashboard/protocols/one',
+    '/dashboard/protocols/one/draft/unknown',
+    '/dashboard/protocols/one/draft/stages/a/b',
+    '/dashboard/protocols/one/draft/stages/%E0%A4%A',
+    '/dashboard/protocols/one/draft/stages/new?at=2',
+    '/dashboard/participants/one/draft/stages',
+  ])('names no place at %s', (path) => {
+    expect(read(path)).toBeNull();
+  });
+});
+
+describe('publishPath', () => {
+  it('opens the publish dialog over the overview of the draft', () => {
+    expect(publishPath('study')).toBe(
+      '/dashboard/protocols/study/draft/overview?dialog=publish',
+    );
+  });
+});
+
+describe('comparePath', () => {
+  it('compares a source with another one', () => {
+    expect(comparePath('study', 'draft', 'v3')).toBe(
+      '/dashboard/protocols/study/draft/compare?with=v3',
+    );
+    expect(comparePath('study', 'v2', 'v1')).toBe(
+      '/dashboard/protocols/study/v2/compare?with=v1',
     );
   });
 });

@@ -1,9 +1,6 @@
-import { Redacted } from 'effect';
+import { isEqual } from 'es-toolkit';
 
-import type {
-  EditorAccess,
-  Readable,
-} from '@codaco/protocol-builder/host/editorHost';
+import type { EditorAccess } from '@codaco/protocol-builder/host/editorHost';
 import {
   createMemoryEditorHost,
   type MemoryEditorHost,
@@ -11,6 +8,8 @@ import {
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type { ProtocolEditingClient } from '../client';
+import { createValue } from '../createValue';
+import { accessFor } from '../leaseAccess';
 import type {
   LeaseView,
   Outcome,
@@ -29,6 +28,11 @@ type FakeClientOptions = Readonly<{
   lease?: LeaseView;
   saves?: SaveState;
   review?: Partial<Omit<PublishReview, 'sequence'>>;
+  /**
+   * What the published versions contain, by the id of the row. Null is a
+   * version of an older schema. Any other version is the same as `protocol`.
+   */
+  published?: Readonly<Record<string, CurrentProtocol | null>>;
 }>;
 
 type FakeClient = Omit<ProtocolEditingClient, 'host'> &
@@ -42,51 +46,6 @@ type FakeClient = Omit<ProtocolEditingClient, 'host'> &
 const DONE: Outcome<null> = { data: null, error: null };
 const EDITING: LeaseView = { status: 'editing', request: null };
 
-const createValue = <T>(initial: T) => {
-  const listeners = new Set<() => void>();
-  let value = initial;
-  const readable: Readable<T> = {
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    getSnapshot: () => value,
-  };
-  return {
-    readable,
-    set: (next: T) => {
-      value = next;
-      for (const listener of Array.from(listeners)) listener();
-    },
-  };
-};
-
-const accessFor = (lease: LeaseView): EditorAccess => {
-  switch (lease.status) {
-    case 'connecting':
-      return { state: 'pending' };
-    case 'editing':
-      return { state: 'editing' };
-    case 'following':
-      return {
-        state: 'readOnly',
-        reason:
-          lease.tab === 'own-other-tab'
-            ? { kind: 'ownOtherTab' }
-            : {
-                kind: 'person',
-                displayName: Redacted.make(lease.editor.username),
-              },
-      };
-    case 'free':
-    case 'version':
-    default:
-      return { state: 'readOnly', reason: { kind: 'unavailable' } };
-  }
-};
-
 /**
  * A `ProtocolEditingClient` that keeps everything in memory, for tests and
  * stories. When the lease changes, `host('draft')` returns a new host with the
@@ -99,6 +58,7 @@ export function createFakeClient({
   lease: initialLease = EDITING,
   saves: initialSaves = 'saved',
   review = {},
+  published = {},
 }: FakeClientOptions): FakeClient {
   const lease = createValue(initialLease);
   const saves = createValue(initialSaves);
@@ -150,6 +110,8 @@ export function createFakeClient({
 
   const currentReview = (): PublishReview => ({
     nextVersion: 1,
+    liveVersion: null,
+    unchanged: false,
     issues: [],
     changes: [],
     dataChanges: [],
@@ -178,14 +140,14 @@ export function createFakeClient({
         }
         return Promise.resolve(DONE);
       },
-      answer: (give) => {
+      answer: (request, give) => {
         const current = lease.readable.getSnapshot();
-        if (current.status === 'editing' && current.request !== null) {
+        if (current.status === 'editing' && isEqual(current.request, request)) {
           setLease(
             give
               ? {
                   status: 'following',
-                  editor: current.request.person,
+                  editor: request.person,
                   tab: 'other-user',
                   openStageId: null,
                   savedAt: null,
@@ -222,6 +184,20 @@ export function createFakeClient({
             : { data: null, error: 'draft-changed' },
         );
       },
+    },
+    versions: {
+      read: (rowId) => {
+        const version = published[rowId];
+        return Promise.resolve({
+          data: version === undefined ? protocol : version,
+          error: null,
+        });
+      },
+      makeLive: () => Promise.resolve(DONE),
+      editFrom: () => Promise.resolve({ data: 'open', error: null }),
+      duplicate: () =>
+        Promise.resolve({ data: { lineageId: 'copy' }, error: null }),
+      discard: () => Promise.resolve({ data: 'discarded', error: null }),
     },
     setLease,
     setSaves: saves.set,

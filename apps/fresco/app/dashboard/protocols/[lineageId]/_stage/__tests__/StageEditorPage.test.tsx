@@ -356,6 +356,7 @@ describe('a stage that cannot be edited', () => {
       ).not.toBeInTheDocument(),
     );
     expect(await nameField()).toHaveValue('Welcome back');
+    expect(await nameField()).toBeDisabled();
   });
 
   it('keeps a dialog with changes when another person takes over', async () => {

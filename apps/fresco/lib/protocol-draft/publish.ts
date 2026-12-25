@@ -48,8 +48,11 @@ export type PublishReview = Readonly<{
   issues: readonly ProtocolValidationIssue[];
   /** Each of them blocks the publication. */
   missingFiles: readonly MissingFile[];
-  /** What the live version collects and the draft does not. */
-  dataChanges: readonly ShapeChange[];
+  /**
+   * What the live version collects and the draft does not. `null` when that is
+   * not known, because the live version cannot be read.
+   */
+  dataChanges: readonly ShapeChange[] | null;
   /** The interviews of the published versions, which keep their version. */
   staying: readonly Readonly<{
     versionNumber: number;
@@ -130,6 +133,15 @@ type VersionRow = {
   completed: number;
 };
 
+const dataChangesFrom = (
+  live: Awaited<ReturnType<typeof readVersionDocument>> | null,
+  { codebook }: CurrentProtocol,
+) => {
+  if (live === null) return [];
+  if (live.status !== 'ok') return null;
+  return shapeChanges(live.document.codebook, codebook);
+};
+
 /** What a publication would do. `null` when the protocol has no draft. */
 export async function reviewDraft(
   lineageId: string,
@@ -172,10 +184,7 @@ export async function reviewDraft(
     unchanged,
     issues,
     missingFiles,
-    dataChanges:
-      before?.status === 'ok'
-        ? shapeChanges(before.document.codebook, document.codebook)
-        : [],
+    dataChanges: dataChangesFrom(before, document),
     staying: versions
       .filter(({ inProgress, completed }) => inProgress + completed > 0)
       .map(({ versionNumber, inProgress, completed }) => ({

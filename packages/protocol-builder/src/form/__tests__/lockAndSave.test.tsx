@@ -6,10 +6,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Effect, Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
+import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
@@ -217,6 +219,68 @@ describe('a stage that the host opens read-only for a reason', () => {
       ),
     ).toBeInTheDocument();
   });
+});
+
+describe('a stage that is open when the host takes the right to edit away', () => {
+  const lost: ReadOnlyReason = {
+    kind: 'leaseLost',
+    displayName: Redacted.make('Ada'),
+  };
+  const targets = [
+    ['a stage of the protocol', { stageId: STAGE_ID }],
+    ['a new stage', { stageType: 'Information', position: 0 }],
+  ] as const;
+
+  it.each(targets)(
+    'can be read, and keeps its changes: %s',
+    async (_, target) => {
+      const host = createInMemoryHost({ sections: fixtureProtocolSections() });
+      const editor = (readOnlyReason?: ReadOnlyReason) => (
+        <ProtocolBuilder
+          adapter={host.adapter}
+          protocolId={host.protocolId}
+          readOnlyReason={readOnlyReason}
+        >
+          <ResourceClientProvider>
+            <StageEditSession target={target}>
+              <StageEditorShell
+                actions={({ access }) => <p data-testid="access">{access}</p>}
+              >
+                <Field
+                  name="label"
+                  label="Name of the stage"
+                  component={InputField}
+                />
+              </StageEditorShell>
+            </StageEditSession>
+          </ResourceClientProvider>
+        </ProtocolBuilder>
+      );
+      const user = userEvent.setup();
+      const { rerender } = render(editor());
+      const field = () =>
+        screen.findByRole('textbox', { name: 'Name of the stage' });
+      await waitFor(async () => expect(await field()).toBeEnabled());
+      await user.clear(await field());
+      await user.type(await field(), 'Unsaved words');
+
+      rerender(editor(lost));
+
+      expect(
+        await screen.findByText(
+          'Ada is now editing this protocol, so you can read this stage but not change it.',
+        ),
+      ).toBeInTheDocument();
+      expect(await field()).toBeDisabled();
+      expect(await field()).toHaveValue('Unsaved words');
+      expect(screen.getByTestId('access')).toHaveTextContent('readOnly');
+
+      rerender(editor());
+
+      await waitFor(async () => expect(await field()).toBeEnabled());
+      expect(await field()).toHaveValue('Unsaved words');
+    },
+  );
 });
 
 describe('a stage the protocol has not answered for yet', () => {

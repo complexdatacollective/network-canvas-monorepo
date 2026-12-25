@@ -8,9 +8,10 @@ export const DATABASE_NOW = Prisma.sql`timezone('utc', clock_timestamp())`;
 
 /**
  * Deletes the files that are due, the changes of drafts that are older than 30
- * days, and the resources that were chosen a day ago but never used. Returns the number of files. When storage fails it throws, and the
- * files are tried again by the first sweep after 10 minutes. A preview deletes
- * no files, and marks none.
+ * days, and the resources that were chosen a day ago but never used. Returns
+ * the number of files. When storage fails it throws, and the files are tried
+ * again by the first sweep after 10 minutes. A preview deletes no files, and
+ * marks none.
  *
  * `includeWaiting` also takes the uploads that still have time left, and the
  * files that another sweep has marked.

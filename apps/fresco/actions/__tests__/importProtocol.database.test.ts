@@ -25,6 +25,7 @@ import {
 import { acquireLease } from '~/lib/protocol-draft/lease';
 import { createProtocol, openDraft } from '~/lib/protocol-draft/openDraft';
 import { reviewDraft } from '~/lib/protocol-draft/publish';
+import { findVersionsWithHash } from '~/lib/protocol-import/findSimilar';
 import { lockProtocolHash } from '~/lib/protocol/lineageLock';
 import { AssetStorageError } from '~/lib/storage/errors';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
@@ -57,6 +58,17 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
         deleteAssets: () => Effect.die('not used'),
+        copyAsset: (from, to) => {
+          readKeys(from);
+          const contents = files.get(from);
+          if (contents === undefined) {
+            return Effect.fail(
+              new AssetStorageError({ cause: from, userMessage: 'Failed' }),
+            );
+          }
+          files.set(to, contents);
+          return Effect.void;
+        },
         confirmAsset: (key) =>
           files.has(key)
             ? Effect.void
@@ -75,6 +87,14 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
       }),
     ),
 }));
+vi.mock('~/lib/protocol-import/findSimilar', async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import('~/lib/protocol-import/findSimilar')>();
+  return {
+    ...original,
+    findVersionsWithHash: vi.fn(original.findVersionsWithHash),
+  };
+});
 vi.mock('~/lib/storage/unreferencedFiles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/lib/storage/unreferencedFiles')>()),
   sweepAfterResponse: vi.fn(),
@@ -82,6 +102,16 @@ vi.mock('~/lib/storage/unreferencedFiles', async (importOriginal) => ({
 
 type Request = Parameters<typeof importProtocol>[0];
 type ImportFile = Request['files'][number];
+type UploadedFile = Extract<ImportFile, { source: 'uploaded' }>;
+
+const UPLOADTHING_TOKEN = Buffer.from(
+  JSON.stringify({ apiKey: 'example', appId: 'my-app', regions: [] }),
+).toString('base64');
+
+/** What the database client gives for a query. */
+class PrismaAnswer<T> extends Promise<T> {
+  override readonly [Symbol.toStringTag] = 'PrismaPromise';
+}
 
 const sha256 = (contents: string) =>
   createHash('sha256').update(contents).digest('hex');
@@ -166,11 +196,16 @@ const upload = async (contents = 'archive') => {
   await recordUpload([key]);
   return key;
 };
-const uploadPhoto = async (contents: string): Promise<ImportFile> => ({
+const uploadPhoto = async (contents: string): Promise<UploadedFile> => ({
   source: 'uploaded',
   assetId: 'photo',
   key: await upload(contents),
   size: contents.length,
+});
+let imports = 0;
+const newTarget = () => ({
+  kind: 'separate' as const,
+  requestId: `import-${(imports += 1)}`,
 });
 const separate = async (
   imported: Request['protocol'],
@@ -179,7 +214,7 @@ const separate = async (
   importProtocol({
     protocol: imported,
     files: importFiles,
-    target: { kind: 'separate', originalFileKey: await upload() },
+    target: { ...newTarget(), originalFileKey: await upload() },
   });
 const lineageOf = (outcome: Awaited<ReturnType<typeof importProtocol>>) => {
   if (!('lineageId' in outcome)) throw new Error(outcome.status);
@@ -241,9 +276,12 @@ describe('importing a separate protocol', () => {
         { assetId: 'photo', name: 'photo.png', sha256: sha256('smile') },
       ],
     });
-    expect(await prisma.unreferencedFile.findMany()).toMatchObject([
-      { key: 'other' },
-    ]);
+    const unused = (await prisma.unreferencedFile.findMany()).map(
+      ({ key }) => key,
+    );
+    expect(unused).toContain('other');
+    expect(unused).not.toContain(row?.originalFileKey);
+    expect(unused).not.toContain(row?.assets[0]?.key);
     expect(sweepAfterResponse).toHaveBeenCalledOnce();
     expect(addEvent).toHaveBeenCalledExactlyOnceWith(
       'Protocol Installed',
@@ -312,7 +350,11 @@ describe('importing a separate protocol', () => {
     expect(await prisma.protocol.count()).toBe(1);
     expect(await prisma.asset.count()).toBe(1);
     // The files of the other three stay unused: a protocol and a picture each.
-    expect(await prisma.unreferencedFile.count()).toBe(6);
+    expect(
+      await prisma.unreferencedFile.count({
+        where: { NOT: { key: { startsWith: 'upload-' } } },
+      }),
+    ).toBe(6);
   });
 
   it('stores one row for a protocol without files too', async () => {
@@ -359,6 +401,20 @@ describe('importing a separate protocol', () => {
     expect(await second).toMatchObject({ status: 'imported' });
   });
 
+  it('gives up when other imports of the same content always finish first', async () => {
+    let calls = 0;
+    vi.mocked(findVersionsWithHash).mockImplementation(async () => [
+      `other-${(calls += 1)}`,
+    ]);
+    try {
+      await expect(separate(protocol)).rejects.toThrow('finishing first');
+      expect(calls).toBe(6);
+      expect(await prisma.protocol.count()).toBe(0);
+    } finally {
+      vi.mocked(findVersionsWithHash).mockReset();
+    }
+  });
+
   it('stores a protocol whose hash is stored with another description', async () => {
     const first = await separate(protocol);
     expect(
@@ -387,9 +443,7 @@ describe('importing a separate protocol', () => {
   ])('gives the files of %s their address', async (provider, address) => {
     storageConfig.mockResolvedValue({
       provider,
-      token: Buffer.from(
-        JSON.stringify({ apiKey: 'example', appId: 'my-app', regions: [] }),
-      ).toString('base64'),
+      token: UPLOADTHING_TOKEN,
     });
     await separate(withPhoto, [await uploadPhoto('smile')]);
     const row = await prisma.protocol.findFirstOrThrow({
@@ -410,13 +464,21 @@ describe('what a browser sends to import a protocol', () => {
   const input = {
     protocol: withPhoto,
     files: [photo],
-    target: { kind: 'separate', originalFileKey: 'original' },
+    target: {
+      kind: 'separate',
+      requestId: 'request',
+      originalFileKey: 'original',
+    },
   };
   const expectNothingStored = async () => {
     expect(await prisma.protocol.count()).toBe(0);
     expect(await prisma.protocolDraft.count()).toBe(0);
     expect(await prisma.asset.count()).toBe(0);
-    expect(await prisma.unreferencedFile.count()).toBe(2);
+    expect(
+      await prisma.unreferencedFile.count({
+        where: { key: { in: ['photo', 'original'] } },
+      }),
+    ).toBe(2);
     expect(addEvent).not.toHaveBeenCalled();
   };
 
@@ -486,7 +548,7 @@ describe('what a browser sends to import a protocol', () => {
   it.each([
     [
       'the original file',
-      { target: { kind: 'separate', originalFileKey: 'not-issued' } },
+      { target: { ...input.target, originalFileKey: 'not-issued' } },
     ],
     ['a resource', { files: [{ ...photo, key: 'not-issued' }] }],
   ])(
@@ -515,11 +577,14 @@ describe('what a browser sends to import a protocol', () => {
     await expectNothingStored();
   });
 
-  it('is refused when an uploaded file cannot be read', async () => {
-    files.delete('photo');
-    expect(await send(input)).toEqual({ status: 'filesGone' });
-    await expectNothingStored();
-  });
+  it.each(['photo', 'original'])(
+    'is refused without the upload %s',
+    async (key) => {
+      files.delete(key);
+      expect(await send(input)).toEqual({ status: 'filesGone' });
+      await expectNothingStored();
+    },
+  );
 
   it('is refused when a file that should be stored already is not', async () => {
     const stored = {
@@ -542,6 +607,144 @@ describe('what a browser sends to import a protocol', () => {
       await prisma.protocol.findFirstOrThrow({ include: { assets: true } }),
     ).toMatchObject({ assets: [{ key: 'before' }] });
   });
+});
+
+describe('a file that is not the sender’s to use', () => {
+  it('is not read because an API key has its name as its id', async () => {
+    files.set('private', 'secret report');
+    await separate(
+      protocolWith({
+        assetManifest: { private: { ...TOKEN, id: 'private', value: 'any' } },
+      }),
+    );
+    readKeys.mockClear();
+    const planted = await prisma.asset.findMany();
+    expect(planted).toMatchObject([{ key: 'private', type: 'apikey' }]);
+
+    expect(
+      await separate(withPhoto, [
+        { source: 'uploaded', assetId: 'photo', key: 'private', size: 1 },
+      ]),
+    ).toEqual({ status: 'filesGone' });
+    expect(readKeys).not.toHaveBeenCalled();
+    expect(await prisma.asset.findMany()).toEqual(planted);
+  });
+
+  it.each(['s3', 'uploadthing'])(
+    'is not read because a resource uses it already: %s',
+    async (provider) => {
+      storageConfig.mockResolvedValue({ provider, token: UPLOADTHING_TOKEN });
+      await separate(withPhoto, [await uploadPhoto('smile')]);
+      const [stored] = await prisma.asset.findMany();
+      if (!stored) throw new Error('Nothing is stored');
+      const other = protocolWith({
+        stages: [
+          { ...photoStage, content: { en: '![A](asset:mine)' } },
+          finish,
+        ],
+        assetManifest: { mine: { ...PHOTO, id: 'mine' } },
+      });
+
+      expect(
+        await separate(other, [
+          { source: 'uploaded', assetId: 'mine', key: stored.key, size: 1 },
+        ]),
+      ).toEqual({ status: 'filesGone' });
+      const reads = readKeys.mock.calls.filter(([key]) => key === stored.key);
+      // Only the import that stored it.
+      expect(reads).toHaveLength(1);
+      expect(await prisma.asset.findMany()).toEqual([stored]);
+    },
+  );
+
+  it.each(['s3', 'uploadthing'])(
+    'is not taken as the original file when it is in use already: %s',
+    async (provider) => {
+      storageConfig.mockResolvedValue({ provider, token: UPLOADTHING_TOKEN });
+      await separate(withPhoto, [await uploadPhoto('smile')]);
+      const stored = await prisma.protocol.findFirstOrThrow({
+        include: { assets: true },
+      });
+      const usedKeys = [stored.assets[0]?.key, stored.originalFileKey];
+      readKeys.mockClear();
+
+      for (const key of usedKeys) {
+        if (!key) throw new Error('A file is not stored');
+        expect(
+          await importProtocol({
+            protocol,
+            files: [],
+            target: { ...newTarget(), originalFileKey: key },
+          }),
+        ).toEqual({ status: 'filesGone' });
+      }
+      expect(readKeys).not.toHaveBeenCalled();
+      expect(
+        await prisma.protocol.findMany({ include: { assets: true } }),
+      ).toEqual([stored]);
+    },
+  );
+
+  it('is not changed by a browser that sends another file to S3 later', async () => {
+    const photo = await uploadPhoto('smile');
+    let isCopied = false;
+    readKeys.mockImplementation((key) => {
+      if (isCopied) files.set(photo.key, 'frown');
+      isCopied ||= key === photo.key;
+    });
+
+    await separate(withPhoto, [photo]);
+    readKeys.mockReset();
+
+    expect(files.get(photo.key)).toBe('frown');
+    const row = await prisma.protocol.findFirstOrThrow({
+      include: { assets: true },
+    });
+    const [asset] = row.assets;
+    expect(files.get(asset?.key ?? '')).toBe('smile');
+    expect(asset).toMatchObject({
+      sha256: sha256('smile'),
+      url: `/api/assets/${asset?.key}`,
+    });
+    expect(row.originalFileKey).not.toMatch(/^upload-/);
+    expect(files.get(row.originalFileKey ?? '')).toBe('archive');
+  });
+
+  it.each(['a resource', 'the original file'])(
+    'is not taken as %s from the dialog of somebody else',
+    async (use) => {
+      const photo = await uploadPhoto('smile');
+      const { lineageId } = await createProtocol({ document: protocol });
+      await prisma.user.create({ data: { id: 'ben', username: 'ben' } });
+      await prisma.stagedResource.create({
+        data: {
+          id: 'staged',
+          lineageId,
+          userId: 'ben',
+          tabId: 'tab',
+          editId: 'edit',
+          requestId: 'request',
+          type: 'image',
+          name: 'Photo',
+          key: photo.key,
+        },
+      });
+
+      const outcome =
+        use === 'a resource'
+          ? await separate(withPhoto, [photo])
+          : await importProtocol({
+              protocol,
+              files: [],
+              target: { ...newTarget(), originalFileKey: photo.key },
+            });
+      expect(outcome).toEqual({ status: 'filesGone' });
+      expect(readKeys).not.toHaveBeenCalled();
+      expect(
+        await prisma.unreferencedFile.count({ where: { key: photo.key } }),
+      ).toBe(1);
+    },
+  );
 });
 
 describe('a stored resource', () => {
@@ -643,7 +846,7 @@ describe('a resource id that is stored with other contents', () => {
       },
     });
     const unreadable = await uploadPhoto('frown');
-    if (unreadable.source === 'uploaded') files.delete(unreadable.key);
+    files.delete(unreadable.key);
 
     expect(await separate(withPhoto, [unreadable])).toEqual({
       status: 'filesGone',
@@ -860,7 +1063,7 @@ describe('a protocol that is valid only as a draft', () => {
         assetManifest: { photo: PHOTO, token: { ...TOKEN, value: 'secret' } },
       }),
       files: [missingPhoto],
-      target: { kind: 'separate' },
+      target: newTarget(),
     });
 
     expect(outcome).toEqual({
@@ -871,6 +1074,7 @@ describe('a protocol that is valid only as a draft', () => {
         files: [{ assetId: 'photo', name: 'Family photo', type: 'image' }],
         issues: [],
       },
+      repeated: false,
     });
     expect(await prisma.protocol.count()).toBe(0);
     const draft = await readDraft(lineageOf(outcome));
@@ -893,12 +1097,161 @@ describe('a protocol that is valid only as a draft', () => {
     ]);
   });
 
+  describe.each(['s3', 'uploadthing'])(
+    'when the same request arrives again, with %s',
+    (provider) => {
+      beforeEach(() => {
+        storageConfig.mockResolvedValue({ provider, token: UPLOADTHING_TOKEN });
+      });
+
+      const unfinished = protocolWith({
+        stages: [photoStage, finish],
+        assetManifest: {
+          photo: PHOTO,
+          second: { ...PHOTO, id: 'second', name: 'Another photo' },
+        },
+      });
+      const requestWithUpload = async () => {
+        const photo = await uploadPhoto('smile');
+        return {
+          protocol: unfinished,
+          files: [photo, { source: 'missing' as const, assetId: 'second' }],
+          target: newTarget(),
+        };
+      };
+      const expectOneDraft = async () => {
+        expect(await prisma.protocolDraft.count()).toBe(1);
+        expect(addEvent).toHaveBeenCalledOnce();
+      };
+
+      it('gives the draft that it created', async () => {
+        const request = await requestWithUpload();
+        const first = await importProtocol(request);
+        expect(first).toMatchObject({
+          status: 'draftCreated',
+          repeated: false,
+        });
+        expect(await importProtocol(request)).toEqual({
+          ...first,
+          repeated: true,
+        });
+        await expectOneDraft();
+        expect(await prisma.asset.count()).toBe(1);
+      });
+
+      it('recognises a protocol that it stored', async () => {
+        const request = {
+          protocol: withPhoto,
+          files: [await uploadPhoto('smile')],
+          target: { ...newTarget(), originalFileKey: await upload() },
+        };
+        const lineageId = lineageOf(await importProtocol(request));
+        expect(await importProtocol(request)).toMatchObject({
+          status: 'alreadyHere',
+          lineageId,
+        });
+        expect(await prisma.protocol.count()).toBe(1);
+      });
+
+      it.each(['before', 'after'])(
+        'gives the draft when the first one ends just %s the uploads are looked up',
+        async (moment) => {
+          const request = await requestWithUpload();
+          const uploadedKeys = request.files.flatMap((file) =>
+            'key' in file ? [file.key] : [],
+          );
+          const findMany = prisma.unreferencedFile.findMany.bind(
+            prisma.unreferencedFile,
+          );
+          let first: Awaited<ReturnType<typeof importProtocol>> | undefined;
+          const lookUp = vi
+            .spyOn(prisma.unreferencedFile, 'findMany')
+            .mockImplementationOnce(
+              (args) =>
+                new PrismaAnswer((resolve, reject) => {
+                  const answer = async () => {
+                    const seen = await findMany(args);
+                    first = await importProtocol(request);
+                    return moment === 'after' ? seen : findMany(args);
+                  };
+                  answer().then(resolve, reject);
+                }),
+            );
+
+          try {
+            expect(await importProtocol(request)).toEqual({
+              ...first,
+              repeated: true,
+            });
+          } finally {
+            lookUp.mockRestore();
+          }
+          await expectOneDraft();
+          // UploadThing keeps the key, so a second read would be of a used file.
+          expect(
+            readKeys.mock.calls.filter(([key]) => uploadedKeys.includes(key)),
+          ).toHaveLength(provider === 's3' ? 2 : 1);
+        },
+      );
+
+      it('creates one draft when it arrives three times at once', async () => {
+        const request = await requestWithUpload();
+        const outcomes = await Promise.all(
+          Array.from({ length: 3 }, () => importProtocol(request)),
+        );
+        expect(new Set(outcomes.map(lineageOf)).size).toBe(1);
+        await expectOneDraft();
+      });
+
+      it('gives the protocol when the draft was published and discarded since', async () => {
+        const request = await requestWithUpload();
+        const lineageId = lineageOf(await importProtocol(request));
+        await prisma.protocol.create({
+          data: {
+            id: lineageId,
+            lineageId,
+            versionNumber: 1,
+            hash: 'published',
+            name: 'Friends',
+            schemaVersion: 9,
+            lastModified: new Date(),
+            stages: [],
+            codebook: {},
+          },
+        });
+        await prisma.$executeRaw`UPDATE "ProtocolDraft" SET sections = NULL`;
+
+        expect(await importProtocol(request)).toMatchObject({
+          lineageId,
+          repeated: true,
+        });
+        expect(await readDraft(lineageId)).toBeNull();
+      });
+
+      it('is another import when somebody else sends it', async () => {
+        const request = {
+          protocol: withPhoto,
+          files: [missingPhoto],
+          target: newTarget(),
+        };
+        const first = await importProtocol(request);
+        await prisma.user.create({ data: { id: 'ben', username: 'ben' } });
+        requireApiAuth.mockResolvedValue({
+          user: { userId: 'ben', username: 'ben' },
+        });
+        const second = await importProtocol(request);
+        expect(second).toMatchObject({ repeated: false });
+        expect(lineageOf(second)).not.toBe(lineageOf(first));
+      });
+    },
+  );
+
   it('does not take a stored file with the id of the missing one', async () => {
     await separate(withPhoto, [await uploadPhoto('smile')]);
     const outcome = await importProtocol({
       protocol: withPhoto,
       files: [missingPhoto],
-      target: { kind: 'separate' },
+      target: newTarget(),
     });
     if (outcome.status !== 'draftCreated') throw new Error(outcome.status);
     expect(outcome.missing.files).toHaveLength(1);
@@ -911,7 +1264,7 @@ describe('a protocol that is valid only as a draft', () => {
       await importProtocol({
         protocol,
         files: [],
-        target: { kind: 'separate' },
+        target: newTarget(),
       }),
     ).toEqual({ status: 'invalid' });
   });
@@ -1063,8 +1416,10 @@ describe('importing the next version', () => {
     ).toMatchObject({ status: 'leaseLost' });
     expect(await readDraft(lineageId)).toEqual(before);
     expect(await prisma.asset.count()).toBe(1);
-    // The new picture is still an upload, as is the file of nothing else.
-    expect(await prisma.unreferencedFile.count()).toBe(1);
+    // The new picture is still an upload.
+    expect(
+      await prisma.unreferencedFile.count({ where: { key: photo.key } }),
+    ).toBe(1);
   });
 
   it('changes nothing when a file has expired', async () => {

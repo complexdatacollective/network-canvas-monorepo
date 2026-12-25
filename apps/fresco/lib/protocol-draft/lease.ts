@@ -17,6 +17,7 @@ export const IDLE_MS = 600_000;
  */
 export type LeaseState = Readonly<{
   holder: Readonly<{
+    userId: string;
     username: string;
     isYou: boolean;
     sameTab: boolean;
@@ -24,12 +25,16 @@ export type LeaseState = Readonly<{
   expiresInMs: number;
   idleMs: number;
   openSectionId: string | null;
+  /** When the draft last changed. `null` while nobody has the lease. */
+  savedAt: Date | null;
   /** Whether `acquireLease` with `takeOver` gives this viewer the lease. */
   canStartNow: boolean;
   request: Readonly<{
+    userId: string;
     username: string;
     isYou: boolean;
     state: 'waiting' | 'kept';
+    requestedAt: Date;
   }> | null;
 }>;
 
@@ -38,6 +43,7 @@ const FREE: LeaseState = {
   expiresInMs: 0,
   idleMs: 0,
   openSectionId: null,
+  savedAt: null,
   canStartNow: true,
   request: null,
 };
@@ -61,6 +67,8 @@ type LeaseRow = {
   openSectionId: string | null;
   requestedById: string | null;
   requestedByName: string | null;
+  requestedAt: Date | null;
+  savedAt: Date;
   requestDeclinedAt: Date | null;
   expiresInMs: number;
   idleMs: number;
@@ -74,12 +82,14 @@ export async function readLease(
 ): Promise<LeaseState> {
   const [lease] = await client.$queryRaw<LeaseRow[]>`
     SELECT "userId", username, "tabId", "openSectionId", "requestedById",
-           "requestedByName", "requestDeclinedAt",
+           "requestedByName", "requestedAt", "requestDeclinedAt",
+           d."updatedAt" AS "savedAt",
            (extract(epoch FROM "expiresAt" - ${DATABASE_NOW}) * 1000)::float8
              AS "expiresInMs",
            (extract(epoch FROM ${DATABASE_NOW} - "lastActivityAt") * 1000)::float8
              AS "idleMs"
     FROM "ProtocolEditLease"
+    JOIN "ProtocolDraft" d USING ("lineageId")
     WHERE "lineageId" = ${lineageId}
       AND "userId" IS NOT NULL
       AND "expiresAt" > ${DATABASE_NOW}`;
@@ -88,6 +98,7 @@ export async function readLease(
   const isYou = lease.userId === viewer.userId;
   return {
     holder: {
+      userId: lease.userId,
       username: lease.username,
       isYou,
       sameTab: isYou && lease.tabId === viewer.tabId,
@@ -95,11 +106,16 @@ export async function readLease(
     expiresInMs: Math.round(lease.expiresInMs),
     idleMs: Math.round(lease.idleMs),
     openSectionId: lease.openSectionId,
+    savedAt: lease.savedAt,
     canStartNow: isYou || lease.idleMs >= IDLE_MS,
     request:
-      lease.requestedById === null || lease.requestedByName === null
+      lease.requestedById === null ||
+      lease.requestedByName === null ||
+      lease.requestedAt === null
         ? null
         : {
+            userId: lease.requestedById,
+            requestedAt: lease.requestedAt,
             username: lease.requestedByName,
             isYou: lease.requestedById === viewer.userId,
             state: lease.requestDeclinedAt === null ? 'waiting' : 'kept',
@@ -164,7 +180,8 @@ export function acquireLease(
          "lastActivityAt", "undoFrom")
       SELECT d."lineageId", ${userId}, ${username}, ${tabId}, ${NEW_EXPIRY},
              ${DATABASE_NOW}, d.sequence
-      FROM "ProtocolDraft" d WHERE d."lineageId" = ${lineageId}
+      FROM "ProtocolDraft" d
+      WHERE d."lineageId" = ${lineageId} AND d.sections IS NOT NULL
       ON CONFLICT ("lineageId") DO UPDATE SET
         fence = CASE
           WHEN l."userId" = excluded."userId" AND l."tabId" = excluded."tabId"
@@ -280,13 +297,18 @@ export function requestLease(
   });
 }
 
+/** Which request is answered: the one that the editor saw. */
+type AnsweredRequest = Readonly<{ userId: string; requestedAt: Date }>;
+
 /**
  * Gives the lease to the tab that asked for it, or tells that person that the
- * editor keeps it. `noRequest` means that nobody is asking any more.
+ * editor keeps it. `noRequest` means that this request is not waiting any more,
+ * for example because another person has asked since.
  */
 export function answerLeaseRequest(
   lineageId: string,
   editor: Editor,
+  request: AnsweredRequest,
   answer: 'handOver' | 'keep',
 ): Promise<{
   status: 'answered' | 'noRequest' | 'leaseLost';
@@ -315,7 +337,9 @@ export function answerLeaseRequest(
         FROM "ProtocolDraft" d
         WHERE l."lineageId" = ${lineageId}
           AND d."lineageId" = l."lineageId"
-          AND l."requestedById" IS NOT NULL`) === 1;
+          AND l."requestedById" = ${request.userId}
+          AND l."requestedAt" = timezone(
+            'utc', ${request.requestedAt.toISOString()}::timestamptz)`) === 1;
     return {
       status: answered ? 'answered' : held ? 'noRequest' : 'leaseLost',
       lease: await readLease(lineageId, editor, tx),

@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { extname } from 'node:path';
+
 import { DeleteObjectsCommand, S3Client } from '@aws-sdk/client-s3';
 
 import { type S3StorageConfig } from '~/lib/storage/resolveStorageConfig';
@@ -25,6 +28,16 @@ export function createS3Client(
     // store that verifies it (Garage among them) rejects the real upload.
     requestChecksumCalculation: 'WHEN_REQUIRED',
   });
+}
+
+/** A new key, with the extension of the file name or of another key. */
+export function generateS3Key(fileName: string): string {
+  // The key is embedded in /api/assets/{key} URLs, so strip any
+  // URL-significant characters (#, ?, etc.) the user's filename may carry.
+  const ext = extname(fileName)
+    .toLowerCase()
+    .replace(/[^.a-z0-9]/g, '');
+  return `${randomUUID()}${ext}`;
 }
 
 // The most that one DeleteObjects request accepts.

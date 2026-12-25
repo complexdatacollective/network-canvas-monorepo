@@ -22,12 +22,7 @@ async function Source({ params, children }: Props) {
   const summary = await readProtocol(lineageId);
   const source = requireSource(summary, value);
   return (
-    <WorkspaceLoader
-      summary={summary}
-      source={source}
-      // Read before any section, so that no later change is missed.
-      initialCursor={String(summary.draft?.sequence ?? 0)}
-    >
+    <WorkspaceLoader summary={summary} source={source}>
       {children}
     </WorkspaceLoader>
   );

@@ -49,11 +49,14 @@ export type ProtocolSummary = ProtocolListItem &
   Readonly<{ versions: readonly VersionSummary[] }>;
 
 /** Who may edit the draft, as this tab shows it. */
+/** Another person, or another tab, that asks to edit the draft. */
+export type LeaseRequest = Readonly<{ person: Person; requestedAt: string }>;
+
 export type LeaseView =
   | Readonly<{ status: 'connecting' }>
   | Readonly<{
       status: 'editing';
-      request: Readonly<{ person: Person; requestedAt: string }> | null;
+      request: LeaseRequest | null;
     }>
   | Readonly<{
       status: 'following';
@@ -91,15 +94,29 @@ export type ProtocolChange = Readonly<{
   area: 'path' | 'stage' | 'codebook' | 'resources' | 'languages' | 'details';
   kind: 'added' | 'edited' | 'moved' | 'removed';
   label: string;
+  /** What the label names, such as “Node type”. */
+  what: string;
+  /** The value in each version, where the change has one that can be shown. */
+  before: string | null;
+  after: string | null;
   detail: readonly string[];
+  /** Whether interviews of the later version lack data of the earlier one. */
+  affectsData: boolean;
+  /** Where it is in the later version, or null when it is not there. */
+  place: FrescoPlace | null;
 }>;
 
 export type PublishReview = Readonly<{
   /** The state of the draft that was reviewed. */
   sequence: number;
   nextVersion: number;
+  /** The live version that the changes are counted from, or null without one. */
+  liveVersion: number | null;
+  /** Whether nothing would change, also in the files of the resources. */
+  unchanged: boolean;
   issues: readonly Issue[];
-  changes: readonly ProtocolChange[];
+  /** Null when the live version has an older schema, and cannot be compared. */
+  changes: readonly ProtocolChange[] | null;
   dataChanges: readonly string[];
   basedOnOlderThanLive: Readonly<{ based: number; live: number }> | null;
   staying: readonly Readonly<{

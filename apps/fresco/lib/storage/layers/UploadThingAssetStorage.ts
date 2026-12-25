@@ -55,6 +55,14 @@ export const UploadThingAssetStorage = Layer.succeed(AssetStorage, {
         }),
     }),
 
+  copyAsset: () =>
+    Effect.fail(
+      new AssetStorageError({
+        cause: new Error('UploadThing cannot copy a file'),
+        userMessage: 'Failed to copy a file in storage.',
+      }),
+    ),
+
   deleteAssets: (keys) =>
     Effect.gen(function* () {
       if (keys.length === 0) return undefined;

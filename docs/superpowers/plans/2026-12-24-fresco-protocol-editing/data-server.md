@@ -452,6 +452,7 @@ Each task ends with its own tests. Database tests need a real Postgres, because 
 - Change `lib/storage/services/AssetStorage.ts` and both layers: `readAsset(key: string): Effect<Uint8Array, AssetStorageError>` (S3 `GetObjectCommand`; UploadThing a signed URL). `confirmAsset(key)` fails when the file cannot be read, without reading its contents. A review and a publication call it for every file.
 - Create `lib/storage/unreferencedFiles.ts`: `recordUpload(keys: string[]): Promise<void>`, `claimUploads(tx, keys): Promise<{ status: 'ok' } | { status: 'expired'; keys: string[] }>`, `releaseFiles(tx, keys): Promise<void>`, `sweepUnreferencedFiles(): Promise<number>`.
 - Change `app/api/storage/presign/route.ts` and `onUploadComplete` in `app/api/uploadthing/core.ts` to record uploads. `app/api/assets/[key]/route.ts` also serves a recorded upload to a signed-in user.
+- Before an import or a resource dialog reads an upload, `secureUploads(keys)` in the same file gives the key under which it is used. On S3 this is a copy (`AssetStorage.copyAsset`), because the upload address of the first key stays valid for an hour. The first file stays until a sweep deletes it, so that the request can be repeated.
 - `cleanupUploadedFiles` becomes `releaseFiles` plus the sweep; delete `selectUnreferencedKeys.ts`.
 - Tests: a claimed file is not swept; a sweep that fails in storage keeps the row; a file in use by another version or a draft is never released; a claim after the sweep has started gives `expired`.
 
