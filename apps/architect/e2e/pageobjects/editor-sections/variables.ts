@@ -130,11 +130,13 @@ export type AttributeEscalation = Readonly<{
 }>;
 
 /**
- * The names the popup's search box goes by: the attribute picker's two, and
- * the layout picker's two (`fields/LayoutPickerField.tsx`), which renders the
- * same popup over the codebook's layouts.
+ * The names the popup's search box goes by: the attribute picker's two, the
+ * layout picker's two (`fields/LayoutPickerField.tsx`), which renders the same
+ * popup over the codebook's layouts, and the one of a sort rule's "Sort by",
+ * which also lists functions.
  */
-const SEARCH_BOX_NAME = /^Find (?:or create )?(?:an attribute|a layout)$/;
+const SEARCH_BOX_NAME =
+  /^Find (?:or create )?(?:an attribute(?: or function)?|a layout)$/;
 
 /** The open popup's search box. */
 const searchBox = (window: Locator): Locator =>

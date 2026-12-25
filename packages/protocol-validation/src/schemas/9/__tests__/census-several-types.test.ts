@@ -357,11 +357,10 @@ describe('a census prompt about several node types', () => {
     ).toEqual([]);
   });
 
-  // A sort rule's attribute is not checked for existence (a node may not
-  // have it yet, and `*` sorts by nomination order), so what a two-type stage
-  // must not lose is the row's own type: each rule's attribute is judged
-  // against the type its row names, and a row about a type that the prompt
-  // does not ask about is refused.
+  // A sort rule's attribute is not checked for existence (it may have been
+  // deleted), so what a two-type stage must not lose is the row's own type:
+  // each rule's attribute is judged against the type its row names, and a row
+  // about a type that the prompt does not ask about is refused.
   it('rejects an unknown variable on every per-type row of a two-type One-to-Many', () => {
     const protocol = censusProtocol({
       stageType: 'OneToManyDyadCensus',
