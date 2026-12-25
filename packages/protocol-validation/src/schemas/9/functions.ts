@@ -4,6 +4,7 @@ import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
 import {
   type DynamicValueRole,
+  dynamicValueNameFor,
   dynamicValueNameReference,
   parseDynamicValueName,
 } from './dynamic-value-names.ts';
@@ -922,34 +923,23 @@ export const functionRolesRead = (
 };
 
 /**
- * Whether the value `name` reads the result of the use of a function `id`
- * of `functions`: it is that use, or a use that reads it through its
- * parameters at any depth, or a dynamic attribute whose definition reads it
- * (`definitionReads` gives the names that the definition writes, or nothing).
- * One walk of what a value reads, for the editor and validation alike.
+ * Whether the value `name` reads the result of the use of a function `id` of
+ * `functions`: it is that use, declared or not, or a use that reads it through
+ * its parameters, at any depth. What a dynamic attribute or a Label reads is not
+ * followed (`definitionReads`).
  */
 export const valueReadsFunction = (
   name: string,
   id: string,
   functions: Readonly<Record<string, FunctionUse>>,
-  definitionReads: (name: string) => readonly string[] = () => [],
 ): boolean => {
-  const visited = new Set<string>();
-  const pending = [name];
-  while (pending.length > 0) {
-    const next = pending.pop();
-    if (next === undefined || visited.has(next)) continue;
-    visited.add(next);
-    const parsed = parseDynamicValueName(next);
-    if (parsed?.kind === 'function') {
-      if (parsed.id === id) return true;
-      const use = readOwnProperty(functions, parsed.id);
-      if (use !== undefined) {
-        pending.push(...functionInputs(use).map((input) => input.name));
-      }
-      continue;
-    }
-    pending.push(...definitionReads(next));
-  }
-  return false;
+  const target = dynamicValueNameFor({ kind: 'function', id });
+  if (name === target) return true;
+  const parsed = parseDynamicValueName(name);
+  return (
+    parsed?.kind === 'function' &&
+    usesReachedFrom(parsed.id, functions).some(({ use }) =>
+      functionInputs(use).some((input) => input.name === target),
+    )
+  );
 };

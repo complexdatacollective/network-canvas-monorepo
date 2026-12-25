@@ -822,11 +822,22 @@ describe('functionRolesRead', () => {
 describe('what a use of a function reads', () => {
   const LETTERS = testId('read-letters');
 
-  it('finds a function among the values that a value reads, through every parameter and the text of definitions', () => {
+  it('finds a function among the values that a value reads, through the parameters of functions at any depth', () => {
+    const INNER = testId('read-inner');
+    const OUTER = testId('read-outer');
+    const readOf = (id: string) => ({
+      value: dynamicValueNameFor({ kind: 'function', id }),
+    });
     const functions: Functions = {
       [LETTERS]: {
         function: 'firstLetters',
         from: { value: dynamicValueNameFor({ kind: 'label', role: 'node' }) },
+        count: { number: 1 },
+      },
+      [INNER]: { function: 'initials', from: readOf(LETTERS) },
+      [OUTER]: {
+        function: 'firstLetters',
+        from: readOf(INNER),
         count: { number: 1 },
       },
     };
@@ -834,10 +845,20 @@ describe('what a use of a function reads', () => {
     const letters = dynamicValueNameFor({ kind: 'function', id: LETTERS });
     expect(valueReadsFunction(letters, LETTERS, functions)).toBe(true);
     expect(valueReadsFunction(label, LETTERS, functions)).toBe(false);
-    expect(
-      valueReadsFunction(label, LETTERS, functions, (name) =>
-        name === label ? [letters] : [],
-      ),
-    ).toBe(true);
+    expect(valueReadsFunction(readOf(OUTER).value, LETTERS, functions)).toBe(
+      true,
+    );
+    expect(valueReadsFunction(letters, OUTER, functions)).toBe(false);
+  });
+
+  it('finds a function that is not declared yet', () => {
+    const GONE = testId('read-gone');
+    const gone = dynamicValueNameFor({ kind: 'function', id: GONE });
+    const functions: Functions = {
+      [LETTERS]: { function: 'initials', from: { value: gone } },
+    };
+    const letters = dynamicValueNameFor({ kind: 'function', id: LETTERS });
+    expect(valueReadsFunction(gone, GONE, functions)).toBe(true);
+    expect(valueReadsFunction(letters, GONE, functions)).toBe(true);
   });
 });
