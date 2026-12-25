@@ -408,24 +408,30 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
 
   const { deleteAttribute, deleteDynamicAttribute, deleteType, deleteLayout } =
     useCodebookDeletion();
-  const { editEntity, editDynamicAttribute, addVariable, addLayout, dialogs } =
-    useCodebookEditors({
-      onCreated: (created) =>
-        goTo(typeSectionKey(created), {
-          ...(created.attribute === undefined
-            ? {}
-            : { attributeId: created.attribute }),
-          highlight: true,
-        }),
-      onLayoutCreated: (layoutId) =>
-        goTo(LAYOUTS_KEY, { attributeId: layoutId, highlight: true }),
-      onLinkClosed: () => onLinkClosed?.(),
-      focusAfterClose: () => {
-        const id = movedTo.current;
-        movedTo.current = null;
-        return id === null ? null : document.getElementById(id);
-      },
-    });
+  const {
+    createEntity,
+    editEntity,
+    editDynamicAttribute,
+    addVariable,
+    addLayout,
+    dialogs,
+  } = useCodebookEditors({
+    onCreated: (created) =>
+      goTo(typeSectionKey(created), {
+        ...(created.attribute === undefined
+          ? {}
+          : { attributeId: created.attribute }),
+        highlight: true,
+      }),
+    onLayoutCreated: (layoutId) =>
+      goTo(LAYOUTS_KEY, { attributeId: layoutId, highlight: true }),
+    onLinkClosed: () => onLinkClosed?.(),
+    focusAfterClose: () => {
+      const id = movedTo.current;
+      movedTo.current = null;
+      return id === null ? null : document.getElementById(id);
+    },
+  });
 
   // Follows a link once: `onLinkClosed` drops it from the URL, so the same
   // link can be followed again.
@@ -470,7 +476,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     // The participant and the interview have no editor of that kind; an
     // attribute that is gone leads to the type that it belonged to.
     if (link.type === undefined || attribute !== undefined) onLinkClosed?.();
-    else editEntity(link.entity, link.type, { fromLink: true });
+    else editEntity(link, { fromLink: true });
   }, [
     editDynamicAttribute,
     editEntity,
@@ -513,7 +519,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
           unusedCount={unusedCount}
           current={current}
           onSelect={goTo}
-          onCreateType={(entity) => editEntity(entity)}
+          onCreateType={createEntity}
           readOnly={readOnly}
         />
         <div ref={tableRef} className="min-w-0">
@@ -631,11 +637,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                   onAttributeSaved={() => setSaved(openAttribute)}
                   editorRef={editorRef}
                   onEditType={(focus) =>
-                    editEntity(
-                      subject.entity,
-                      subject.type,
-                      focus === undefined ? {} : { focus },
-                    )
+                    editEntity(subject, focus === undefined ? {} : { focus })
                   }
                   onAddAttribute={addVariable}
                   onEditDynamicAttribute={(id) =>

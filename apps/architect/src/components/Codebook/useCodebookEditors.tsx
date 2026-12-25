@@ -46,14 +46,15 @@ type CodebookEditorsOptions = Readonly<{
 }>;
 
 type CodebookEditors = Readonly<{
+  /** Opens the editor for a new node type or edge type. */
+  createEntity(entity: 'node' | 'edge'): void;
   /**
-   * Opens the editor for a node or edge type, or for a new one, or for the
-   * participant or the interview; `focus` names the definition to open it to
-   * (`'label'` for a node type's Label).
+   * Opens the editor for a node type or an edge type, or for the dynamic
+   * attributes of the participant or the interview; `focus` names the
+   * definition to open it to (`'label'` for a node type's Label).
    */
   editEntity(
-    entity: OwnerRef['entity'],
-    type?: string,
+    owner: OwnerRef,
     options?: Readonly<{ focus?: string; fromLink?: boolean }>,
   ): void;
   /** Opens the editor for a new attribute of a type, or of the ego. */
@@ -92,22 +93,31 @@ export function useCodebookEditors({
   const openDynamicAttribute = dynamicAttributeEditor.openSession;
   const openVariable = variableEditor.openSession;
 
-  const editEntity = useCallback<CodebookEditors['editEntity']>(
-    (entity, type, { focus, fromLink = false } = {}) => {
-      const focused = focus === undefined ? {} : { focus };
-      if (entity === 'ego' || entity === 'interview') {
-        // These are only ever edited: their dynamic attributes.
-        openEntity({ key: uuid(), entity, mode: 'edit', fromLink, ...focused });
-        return;
-      }
+  const createEntity = useCallback<CodebookEditors['createEntity']>(
+    (entity) =>
       openEntity({
         key: uuid(),
         entity,
-        typeId: type ?? createEntityTypeId(),
-        mode: type === undefined ? 'create' : 'edit',
+        typeId: createEntityTypeId(),
+        mode: 'create',
+        fromLink: false,
+      }),
+    [openEntity],
+  );
+
+  const editEntity = useCallback<CodebookEditors['editEntity']>(
+    (owner, { focus, fromLink = false } = {}) => {
+      const shared = {
+        key: uuid(),
+        mode: 'edit',
         fromLink,
-        ...(type === undefined ? {} : focused),
-      });
+        ...(focus === undefined ? {} : { focus }),
+      } as const;
+      openEntity(
+        owner.type === undefined
+          ? { ...shared, entity: owner.entity }
+          : { ...shared, entity: owner.entity, typeId: owner.type },
+      );
     },
     [openEntity],
   );
@@ -211,6 +221,7 @@ export function useCodebookEditors({
   );
 
   return {
+    createEntity,
     editEntity,
     editDynamicAttribute,
     addVariable,
