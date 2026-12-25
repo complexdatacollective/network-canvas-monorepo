@@ -1,11 +1,15 @@
 import {
   type ReactNode,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 
+import { useRemovalConfirmation } from '@codaco/fresco-ui/form/fields/ArrayField/useRemovalConfirmation';
+
+import { focusAfterCaseRemoval } from '../../fields/dynamicText/caseFocus.ts';
 import type { ConditionalSectionState } from '../../fields/dynamicText/conditionalSectionModel.ts';
 import {
   type TextDefinitions,
@@ -20,8 +24,11 @@ import {
   asConditionDraft,
   type ConditionDraft,
 } from '../../localization/conditionText.ts';
-import { OTHERWISE_VERSION } from '../../localization/messageDocument.ts';
-import { type CasesDraft, caseKeysIn } from './attributeForm.ts';
+import {
+  conditionVersionKey,
+  OTHERWISE_VERSION,
+} from '../../localization/messageDocument.ts';
+import { type CasesDraft, caseKeysIn, hasRules } from './attributeForm.ts';
 import { OwnerEnvironment } from './OwnerEnvironment.tsx';
 import type { EditedAttribute } from './ownerValues.ts';
 
@@ -114,6 +121,13 @@ function CaseRows<Outcome>({
     ) => void;
   }>) {
   const environment = useDynamicTextEnvironment();
+  const confirmRemoval = useRemovalConfirmation();
+  // Read as a removal is confirmed, which can be after the cases can no longer
+  // be changed.
+  const latestReadOnly = useRef(!environment.changesLogic);
+  useEffect(() => {
+    latestReadOnly.current = !environment.changesLogic;
+  });
   // A new attribute's first case says what it needs, and is drawn as a problem
   // only once its rules have been changed, or Save has been refused.
   const [isNew] = useState(() =>
@@ -132,11 +146,32 @@ function CaseRows<Outcome>({
     next: ConditionalSectionState,
     written: Readonly<Record<string, ConditionDraft>> = {},
   ) => {
-    writeConditionsTo(environment, written);
-    write((current) => ({
-      ...current,
-      conditionVersions: next.conditionVersions,
-    }));
+    const change = () => {
+      writeConditionsTo(environment, written);
+      write((current) => ({
+        ...current,
+        conditionVersions: next.conditionVersions,
+      }));
+    };
+    const kept = new Set(
+      next.conditionVersions.map(({ conditionId }) => conditionId),
+    );
+    const losesContent = cases.conditionVersions.some(
+      ({ conditionId }) =>
+        !kept.has(conditionId) &&
+        (hasRules(cases, conditionId) ||
+          cases.outcomes[conditionVersionKey(conditionId)] !== undefined),
+    );
+    if (!losesContent) {
+      change();
+      return;
+    }
+    // Nothing in the dialog can undo it, so it asks, as removing a rule does.
+    void confirmRemoval({
+      remove: change,
+      isUnavailable: () => latestReadOnly.current,
+      finalFocus: focusAfterCaseRemoval(document.activeElement),
+    });
   };
   return (
     <div className="@container min-w-0">

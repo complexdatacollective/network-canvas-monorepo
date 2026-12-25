@@ -27,25 +27,46 @@ const siblingsFrom = (
   return found;
 };
 
-/** As `focusAfterCaseRemoval`, for the case of a section in `row`. */
-const focusInSection = (section: Element, row: Element) => {
-  const place = Array.from(section.querySelectorAll(SECTION_CASE_ROW)).indexOf(
-    row,
+/**
+ * The first control in `places` as they are now that is still there when the
+ * answer is asked for, or else the first in `later()`. A question that is asked
+ * before the removal hides everything behind it, with `aria-hidden`, until
+ * after it has asked where the keyboard goes, so nothing can be found then.
+ */
+const firstControlOf = (
+  places: readonly Element[],
+  later: () => readonly Element[],
+): (() => HTMLElement | null) => {
+  const controls = places.flatMap(
+    (place) => firstSettingsControlIn(place) ?? [],
   );
-  return (): HTMLElement | null => {
-    const cases = Array.from(section.querySelectorAll(SECTION_CASE_ROW));
-    const rows = Array.from(section.querySelectorAll(SECTION_ROW));
-    const places = [
-      ...cases.slice(0, place).toReversed(),
-      ...cases.slice(place),
-      ...rows.toReversed(),
-    ];
-    for (const each of places) {
-      const found = firstSettingsControlIn(each);
+  return () => {
+    const known = controls.find((control) => control.isConnected);
+    if (known !== undefined) return known;
+    for (const place of later()) {
+      const found = firstSettingsControlIn(place);
       if (found !== null) return found;
     }
     return null;
   };
+};
+
+/** As `focusAfterCaseRemoval`, for the case of a section in `row`. */
+const focusInSection = (section: Element, row: Element) => {
+  const rowsBut = (selector: string, removed?: Element) =>
+    Array.from(section.querySelectorAll(selector)).filter(
+      (each) => each !== removed,
+    );
+  const place = rowsBut(SECTION_CASE_ROW).indexOf(row);
+  const placesWithout = (removed?: Element) => {
+    const cases = rowsBut(SECTION_CASE_ROW, removed);
+    return [
+      ...cases.slice(0, place).toReversed(),
+      ...cases.slice(place),
+      ...rowsBut(SECTION_ROW, removed).toReversed(),
+    ];
+  };
+  return firstControlOf(placesWithout(row), placesWithout);
 };
 
 /**
@@ -68,19 +89,10 @@ export const focusAfterCaseRemoval = (
     ...siblingsFrom(row, (each) => each.previousElementSibling),
     ...siblingsFrom(row, (each) => each.nextElementSibling),
   ];
-  return () => {
-    // Looked for once the row has gone: the button that adds a case can be
-    // drawn only then.
-    const places = [
-      ...others,
-      ...siblingsFrom(rows, (each) => each.nextElementSibling),
-    ];
-    for (const place of places) {
-      const found = firstSettingsControlIn(place);
-      if (found !== null) return found;
-    }
-    return null;
-  };
+  // The button that adds a case can be drawn only once the row has gone.
+  return firstControlOf(others, () =>
+    siblingsFrom(rows, (each) => each.nextElementSibling),
+  );
 };
 
 /**

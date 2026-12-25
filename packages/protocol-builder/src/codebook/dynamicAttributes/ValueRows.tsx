@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import type { ConfirmOptions } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 
 import {
@@ -57,7 +58,12 @@ const messages = defineMessages({
 const useConfirmChange = () => {
   const intl = useAppIntl();
   const { confirm } = useDialog();
-  return (before: ValueDraft, after: ValueDraft, change: () => void) => {
+  return (
+    before: ValueDraft,
+    after: ValueDraft,
+    change: () => void,
+    finalFocus?: ConfirmOptions['finalFocus'],
+  ) => {
     if (!losesValues(before, after)) {
       change();
       return;
@@ -68,6 +74,7 @@ const useConfirmChange = () => {
       confirmLabel: intl.formatMessage(messages.dropConfirm),
       cancelLabel: intl.formatMessage(commonMessages.cancel),
       intent: 'destructive',
+      ...(finalFocus !== undefined && { finalFocus }),
       onConfirm: change,
     });
   };

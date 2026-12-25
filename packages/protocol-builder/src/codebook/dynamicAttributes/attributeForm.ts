@@ -136,7 +136,7 @@ export const UNCHOSEN: ValueDraft = Object.freeze({
 });
 
 /** Whether anything has been chosen for a value. */
-const isChosen = ({ value }: ValueDraft): boolean =>
+export const isChosen = ({ value }: ValueDraft): boolean =>
   !isEqual(value, UNCHOSEN.value);
 
 export const isNoValue = (outcome: unknown): outcome is NoValue =>
@@ -190,7 +190,8 @@ export const caseKeysIn = ({
   OTHERWISE_VERSION,
 ];
 
-const hasRules = (
+/** Whether the condition `conditionId` has at least one rule. */
+export const hasRules = (
   { conditions }: TextDefinitions,
   conditionId: string,
 ): boolean => asConditionDraft(conditions[conditionId]).rules.length > 0;

@@ -59,7 +59,7 @@ import {
   type FormField,
   formFromAttribute,
   hasValue,
-  isCompleteValue,
+  isChosen,
   isDynamicAttributeType,
   isNoValue,
   startingCases,
@@ -604,15 +604,14 @@ function ValueTypeFields({
 
   const beforeChange = (byRules: boolean, change: () => void) => {
     if (byRules) {
-      // The value that there was becomes the one beside Otherwise.
+      // The value that there was becomes the one beside Otherwise, complete or
+      // not.
       const single = asValueDraft(form[names.value]);
       setFieldValue(
         names.cases,
         startingCases<ValueOutcome>(
           definitions,
-          single !== undefined && isCompleteValue(type, single)
-            ? single
-            : undefined,
+          single !== undefined && isChosen(single) ? single : undefined,
         ),
       );
       change();

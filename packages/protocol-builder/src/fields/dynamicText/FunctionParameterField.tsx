@@ -4,6 +4,7 @@ import { type ReactNode, useId, useRef } from 'react';
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button, IconButton } from '@codaco/fresco-ui/Button';
+import type { ConfirmOptions } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cx } from '@codaco/fresco-ui/utils/cva';
@@ -301,12 +302,14 @@ type UseParametersProps = Readonly<{
   showsProblems?: boolean;
   /**
    * Makes a change that puts `after` in the place of `before`, at once or after
-   * asking: for a form, whose changes cannot be undone.
+   * asking: for a form, whose changes cannot be undone. `finalFocus` is where the
+   * keyboard goes once a change that asked has removed the control that made it.
    */
   confirmChange?: (
     before: ValueDraft,
     after: ValueDraft,
     change: () => void,
+    finalFocus?: ConfirmOptions['finalFocus'],
   ) => void;
   disabled?: boolean;
   readOnly?: boolean;
@@ -366,7 +369,16 @@ type ParameterProps = UseParametersProps &
  */
 function RepeatedParameterFields(props: ParameterProps) {
   const intl = useAppIntl();
-  const { rootId, ofUse, use, parameter, data, onChange, onFieldBlur } = props;
+  const {
+    rootId,
+    ofUse,
+    use,
+    parameter,
+    data,
+    onChange,
+    onFieldBlur,
+    confirmChange,
+  } = props;
   const addButton = useRef<HTMLButtonElement>(null);
   const places = parameterValuesOf(use, parameter).map((_, index) => index);
   const removable = places.length > (parameter.repeated?.min ?? 0);
@@ -379,16 +391,22 @@ function RepeatedParameterFields(props: ParameterProps) {
           index={index}
           {...(removable && {
             onDelete: () => {
-              onChange(
-                withoutValueAt(
-                  rootId,
-                  data,
-                  slotKeyOf(ofUse, parameter.key, index),
-                ),
-              );
-              onFieldBlur?.();
-              // The button that was pressed may be gone.
-              addButton.current?.focus();
+              const slotKey = slotKeyOf(ofUse, parameter.key, index);
+              const remove = () => {
+                onChange(withoutValueAt(rootId, data, slotKey));
+                onFieldBlur?.();
+                // The button that was pressed may be gone.
+                addButton.current?.focus();
+              };
+              if (confirmChange === undefined) remove();
+              else {
+                confirmChange(
+                  valueInSlot(data, slotKey),
+                  { uses: {}, value: undefined },
+                  remove,
+                  () => addButton.current,
+                );
+              }
             },
           })}
         />

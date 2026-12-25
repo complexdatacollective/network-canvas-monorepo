@@ -12,6 +12,8 @@ import {
   EGO_OWNER,
   FRIEND,
   FRIEND_OWNER,
+  functionValue,
+  HOUSEHOLD,
   INTERVIEW_OWNER,
   interviewValue,
   informationStage,
@@ -219,5 +221,187 @@ describe('the editor of a dynamic attribute', () => {
       conditions: {},
       functions: {},
     });
+  });
+});
+
+const ADULT = testId('adult');
+const CROWD = testId('crowd');
+const FUNCTION = testId('function');
+const NESTED = testId('nested');
+
+const interviewRule = (attribute: string, id = 'interview rule') =>
+  ({
+    id: testId(id),
+    type: 'interview',
+    options: { attribute, operator: 'GREATER_THAN', value: 1 },
+  }) as Condition['rules'][number];
+
+describe('deleting what a dynamic attribute depends on', () => {
+  const remove = (dialog: ReturnType<typeof within>) =>
+    dialog.queryAllByRole('button', { name: 'Remove this case' });
+
+  it('asks before it deletes a case that has rules or a value', async () => {
+    const { user, dialog, onSave } = await renderEditor(
+      {
+        interview: {
+          dynamicAttributes: {
+            [EDITED]: {
+              name: 'size',
+              type: 'number',
+              value: {
+                cases: [
+                  { conditionId: ADULT, when: 'met', value: { number: 1 } },
+                  { conditionId: CROWD, when: 'met', value: { number: 2 } },
+                ],
+                otherwise: { number: 3 },
+              },
+            },
+          },
+          conditions: {
+            [ADULT]: { rules: [interviewRule(HOUSEHOLD)] },
+            [CROWD]: { rules: [interviewRule(HOUSEHOLD, 'second rule')] },
+          },
+        },
+      },
+      INTERVIEW_OWNER,
+    );
+    const press = async (answer: string) => {
+      await user.click(remove(dialog)[0] as HTMLElement);
+      const question = await screen.findByRole('dialog', {
+        name: 'Are you sure?',
+      });
+      await user.click(within(question).getByRole('button', { name: answer }));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Are you sure?' }),
+        ).toBeNull(),
+      );
+    };
+    await press('Cancel');
+    expect(remove(dialog)).toHaveLength(1);
+
+    // Changing when a case applies, and adding one, delete nothing.
+    await user.click(
+      dialog.getAllByRole('combobox', {
+        name: 'When this case is shown',
+      })[1] as HTMLElement,
+    );
+    await user.click(
+      await screen.findByRole('option', { name: 'Else if not' }),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Are you sure?' })).toBeNull();
+    await user.click(dialog.getByRole('button', { name: 'Add case' }));
+    expect(remove(dialog)).toHaveLength(2);
+    // The case that was added is empty, so nothing is lost with it.
+    await user.click(remove(dialog)[1] as HTMLElement);
+    await waitFor(() => expect(remove(dialog)).toHaveLength(1));
+    expect(screen.queryByRole('dialog', { name: 'Are you sure?' })).toBeNull();
+
+    await press('Delete');
+    expect(remove(dialog)).toHaveLength(0);
+    // The keyboard is on another case, as the button has gone.
+    await waitFor(() =>
+      expect(document.activeElement?.closest('[data-logic-case]')).toBeTruthy(),
+    );
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0]?.[1]).toMatchObject({
+      attribute: {
+        value: { cases: [{ conditionId: ADULT }], otherwise: { number: 3 } },
+      },
+    });
+  });
+
+  it('asks before it deletes a value of a list whose function has values', async () => {
+    const { user, dialog } = await renderEditor(
+      {
+        interview: {
+          dynamicAttributes: {
+            [EDITED]: {
+              name: 'total',
+              type: 'number',
+              value: functionValue(FUNCTION),
+            },
+          },
+          functions: {
+            [FUNCTION]: {
+              function: 'add',
+              values: [
+                { number: 1 },
+                { number: 2 },
+                functionValue(NESTED),
+                { number: 4 },
+              ],
+            },
+            [NESTED]: {
+              function: 'subtract',
+              from: { number: 9 },
+              subtract: { number: 5 },
+            },
+          },
+        },
+      },
+      INTERVIEW_OWNER,
+    );
+    // A number alone is deleted at once.
+    await user.click(dialog.getByRole('button', { name: 'Delete value 4' }));
+    expect(screen.queryByRole('dialog', { name: 'Delete values?' })).toBeNull();
+    expect(dialog.queryByRole('button', { name: 'Delete value 4' })).toBeNull();
+
+    for (const answer of ['Cancel', 'Delete values']) {
+      await user.click(dialog.getByRole('button', { name: 'Delete value 3' }));
+      const question = await screen.findByRole('dialog', {
+        name: 'Delete values?',
+      });
+      expect(
+        dialog.getByRole('group', { name: 'Value 3' }),
+      ).toBeInTheDocument();
+      await user.click(within(question).getByRole('button', { name: answer }));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Delete values?' }),
+        ).toBeNull(),
+      );
+    }
+    expect(dialog.queryByRole('group', { name: 'Value 3' })).toBeNull();
+    await waitFor(() =>
+      expect(dialog.getByRole('button', { name: 'Add a value' })).toHaveFocus(),
+    );
+  });
+
+  it('keeps a value that is not complete when the attribute begins to depend on rules', async () => {
+    const { user, dialog } = await renderEditor(
+      {
+        interview: {
+          dynamicAttributes: {
+            [EDITED]: { name: 'first', type: 'number', value: { number: 1 } },
+          },
+        },
+      },
+      INTERVIEW_OWNER,
+    );
+    const [value] = dialog.getAllByRole('combobox', { name: /^Value/ });
+    await user.click(value as HTMLElement);
+    await user.click(await screen.findByRole('option', { name: /^Subtract/ }));
+    await user.type(
+      within(
+        await dialog.findByRole('group', { name: 'Subtract from' }),
+      ).getByRole('textbox'),
+      '42',
+    );
+
+    const byRules = dialog.getByRole('switch', {
+      name: /This value depends on rules/,
+    });
+    await user.click(byRules);
+    await dialog.findByRole('button', { name: 'Add case' });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(dialog.getByDisplayValue('42')).toBeInTheDocument();
+
+    await user.click(byRules);
+    await waitFor(() =>
+      expect(dialog.queryByRole('button', { name: 'Add case' })).toBeNull(),
+    );
+    expect(dialog.getByDisplayValue('42')).toBeInTheDocument();
   });
 });
