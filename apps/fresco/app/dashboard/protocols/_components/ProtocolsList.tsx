@@ -10,6 +10,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import GuardedLink from '~/components/navigation/GuardedLink';
 import ProtocolDropZone from '~/components/ProtocolImport/ProtocolDropZone';
 import { useProtocolImport } from '~/hooks/useProtocolImport';
@@ -23,6 +24,7 @@ import NewProtocolDialog from './NewProtocolDialog';
 import { columnClasses } from './protocolColumns';
 import ProtocolRow from './ProtocolRow';
 import { protocolsPageMessages } from './protocolsPageMessages';
+import ProtocolsSelectionBar from './ProtocolsSelectionBar';
 
 const messages = defineMessages({
   leadEmpty: {
@@ -117,12 +119,21 @@ export default function ProtocolsList({
   const router = useRouter();
   const searchRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
+  const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const [isCreating, setIsCreating] = useState(false);
   const [deletion, setDeletion] = useState<{
-    protocol: ListedProtocol;
-    opener: HTMLElement | null;
+    protocols: readonly ListedProtocol[];
     open: boolean;
   } | null>(null);
+  // A ref, because the dialog reads it before the page has rendered again.
+  const focusAfterDeletion = useRef<HTMLElement>(null);
+  const askToDelete = (
+    toDelete: readonly ListedProtocol[],
+    opener: HTMLElement | null,
+  ) => {
+    focusAfterDeletion.current = opener;
+    setDeletion({ protocols: toDelete, open: true });
+  };
 
   const openDraft = (lineageId: string) =>
     router.push(protocolPath(lineageId, 'draft', { page: 'stages' }));
@@ -135,6 +146,14 @@ export default function ProtocolsList({
   const found = protocols.filter(({ name }) =>
     name.toLocaleLowerCase(intl.locale).includes(searched),
   );
+  // A protocol that is not shown must not be deleted unseen.
+  const selected = found.filter(({ lineageId }) => selection.has(lineageId));
+  const select = (lineageId: string, isSelected: boolean) => {
+    const next = new Set(selection);
+    if (isSelected) next.add(lineageId);
+    else next.delete(lineageId);
+    setSelection(next);
+  };
   const isEmpty = protocols.length === 0;
 
   return (
@@ -233,8 +252,12 @@ export default function ProtocolsList({
                             protocol={protocol}
                             viewerId={viewerId}
                             hasParticipantLink={allowAnonymousRecruitment}
+                            isSelected={selection.has(protocol.lineageId)}
+                            onSelect={(isSelected) =>
+                              select(protocol.lineageId, isSelected)
+                            }
                             onDelete={(opener) =>
-                              setDeletion({ protocol, opener, open: true })
+                              askToDelete([protocol], opener)
                             }
                           />
                         ))}
@@ -242,7 +265,13 @@ export default function ProtocolsList({
                     </>
                   )}
                 </Surface>
-                <p className="text-text/75 mt-5 text-sm">
+                <p
+                  className={cx(
+                    'text-text/75 mt-5 text-sm',
+                    // Space for the bar, which would cover the last protocol.
+                    selected.length > 0 && 'mb-40',
+                  )}
+                >
                   {intl.formatMessage(messages.dropHint)}
                 </p>
               </>
@@ -255,20 +284,36 @@ export default function ProtocolsList({
         onOpenChange={setIsCreating}
         onCreated={openDraft}
       />
+      <ProtocolsSelectionBar
+        selectedCount={selected.length}
+        totalCount={found.length}
+        onSelectAll={() =>
+          setSelection(new Set(found.map(({ lineageId }) => lineageId)))
+        }
+        onDeselectAll={() => {
+          setSelection(new Set());
+          searchRef.current?.focus();
+        }}
+        onDelete={(opener) => askToDelete(selected, opener)}
+      />
       {deletion && (
         <DeleteProtocolsDialog
           open={deletion.open}
-          protocol={deletion.protocol}
+          protocols={deletion.protocols}
           onClose={(wasDeleted) => {
-            setDeletion({
-              ...deletion,
-              // The button that opened the dialog goes with the protocol.
-              opener: wasDeleted ? searchRef.current : deletion.opener,
-              open: false,
-            });
-            if (wasDeleted) router.refresh();
+            setDeletion({ ...deletion, open: false });
+            if (!wasDeleted) return;
+            // The button that opened the dialog goes with the protocols.
+            focusAfterDeletion.current = searchRef.current;
+            const deleted = new Set(
+              deletion.protocols.map(({ lineageId }) => lineageId),
+            );
+            setSelection(
+              new Set([...selection].filter((id) => !deleted.has(id))),
+            );
+            router.refresh();
           }}
-          finalFocus={() => deletion.opener}
+          finalFocus={focusAfterDeletion}
         />
       )}
       {dialogs}

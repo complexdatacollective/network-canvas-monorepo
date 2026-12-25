@@ -114,7 +114,7 @@ export const InterviewsSelectionBar = ({
           <CloseButton
             className="grow"
             onClick={onDeselectAll}
-            aria-label={intl.formatMessage(messages.deselectAll)}
+            title={intl.formatMessage(messages.deselectAll)}
           />
         </MotionSurface>
       )}

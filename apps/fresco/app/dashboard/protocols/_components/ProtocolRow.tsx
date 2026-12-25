@@ -5,6 +5,7 @@ import { Eye, Link2, PencilLine } from 'lucide-react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton, iconButtonVariants } from '@codaco/fresco-ui/Button';
+import Checkbox from '@codaco/fresco-ui/form/fields/Checkbox';
 import TimeAgo from '@codaco/fresco-ui/TimeAgo';
 import GuardedLink from '~/components/navigation/GuardedLink';
 import { protocolHomePath } from '~/lib/protocol-editing/paths';
@@ -19,6 +20,12 @@ import VersionChip from './status/VersionChip';
 import { useProtocolActions } from './useProtocolActions';
 
 const messages = defineMessages({
+  select: {
+    id: 'fresco.ProtocolRow.select',
+    defaultMessage: 'Select {name}',
+    description:
+      'Accessible name of the checkbox that selects a protocol in the list of protocols, to delete several protocols together. name is the name of the protocol.',
+  },
   interviews: {
     id: 'fresco.ProtocolRow.interviews',
     defaultMessage: 'Interviews',
@@ -93,11 +100,15 @@ export default function ProtocolRow({
   protocol,
   viewerId,
   hasParticipantLink,
+  isSelected,
+  onSelect,
   onDelete,
 }: Readonly<{
   protocol: ListedProtocol;
   viewerId: string;
   hasParticipantLink: boolean;
+  isSelected: boolean;
+  onSelect: (isSelected: boolean) => void;
   onDelete: (opener: HTMLElement | null) => void;
 }>) {
   const intl = useAppIntl();
@@ -118,7 +129,14 @@ export default function ProtocolRow({
 
   return (
     <li className={`${columnClasses} py-5`}>
-      <div className="col-span-full flex min-w-0 items-start gap-5 @min-[48rem]:col-span-1">
+      <div className="col-span-full flex min-w-0 items-start gap-x-3 @min-[48rem]:col-span-1 @min-[48rem]:gap-x-5">
+        <Checkbox
+          size="sm"
+          checked={isSelected}
+          onCheckedChange={onSelect}
+          aria-label={intl.formatMessage(messages.select, { name })}
+          className="mt-4"
+        />
         <ProtocolArt name={name} className="h-14 w-14 @min-[48rem]:w-20" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">

@@ -11,6 +11,8 @@ import {
   type ComponentProps,
   type ReactNode,
   useEffect,
+  useId,
+  useRef,
   useState,
 } from 'react';
 
@@ -20,9 +22,12 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
+import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { resolveInterviewIds } from '~/actions/interviews';
 import { deleteProtocols, getDeletionSummary } from '~/actions/protocols';
-import GuardedLink from '~/components/navigation/GuardedLink';
+import type { InterviewsSearchParams } from '~/app/dashboard/_components/InterviewsTable/searchParams';
+import { ExportInterviewsDialog } from '~/app/dashboard/interviews/_components/ExportInterviewsDialog';
 import type { DeletionSummary } from '~/lib/protocol/deletionSummary';
 
 import StatusBadge from './status/StatusBadge';
@@ -31,15 +36,17 @@ import VersionChip from './status/VersionChip';
 const messages = defineMessages({
   title: {
     id: 'fresco.deleteProtocol.title',
-    defaultMessage: 'Delete {name}?',
+    defaultMessage:
+      '{count, plural, one {Delete {name}?} other {Delete # protocols?}}',
     description:
-      'Title of the dialog that asks for confirmation before a protocol is deleted. name is the name of the protocol.',
+      'Title of the dialog that asks for confirmation before one or more protocols are deleted. count is the number of protocols. name is the name of the protocol when there is only one.',
   },
   description: {
     id: 'fresco.deleteProtocol.description',
     defaultMessage:
-      'This permanently deletes every version of the protocol, its draft and all of its interviews. You cannot undo it.',
-    description: 'Warning in the dialog that deletes a protocol.',
+      '{count, plural, one {This permanently deletes every version of the protocol, its draft and all of its interviews.} other {This permanently deletes every version of these protocols, their drafts and all of their interviews.}} You cannot undo it.',
+    description:
+      'Warning in the dialog that deletes one or more protocols. count is the number of protocols.',
   },
   unpublishedChanges: {
     id: 'fresco.deleteProtocol.unpublishedChanges',
@@ -93,9 +100,16 @@ const messages = defineMessages({
   },
   export: {
     id: 'fresco.deleteProtocol.export',
-    defaultMessage: 'Go to interviews',
+    defaultMessage: 'Export',
     description:
-      'Link in the dialog that deletes a protocol. It leads to the Interviews page, where interviews can be exported.',
+      'Button in the dialog that deletes a protocol. It opens the dialog that exports the interviews of the protocol. A verb.',
+  },
+  exporting: {
+    id: 'fresco.deleteProtocol.exporting',
+    defaultMessage:
+      'The export is in progress. You can delete {count, plural, one {the protocol} other {the protocols}} after it has finished.',
+    description:
+      'Shown in the dialog that deletes one or more protocols while their interviews are being exported, when the button that deletes them is not available. count is the number of protocols.',
   },
   deleting: {
     id: 'fresco.deleteProtocol.deleting',
@@ -106,9 +120,9 @@ const messages = defineMessages({
   confirm: {
     id: 'fresco.deleteProtocol.confirm',
     defaultMessage:
-      '{count, plural, =0 {Delete protocol} one {Delete protocol and # interview} other {Delete protocol and # interviews}}',
+      '{protocols, plural, one {Delete protocol} other {Delete # protocols}}{count, plural, =0 {} one { and # interview} other { and # interviews}}',
     description:
-      'Button that deletes a protocol with its interviews. count is the number of interviews.',
+      'Button that deletes one or more protocols with their interviews. protocols is the number of protocols, and count is the number of interviews.',
   },
   notDeleted: {
     id: 'fresco.deleteProtocol.notDeleted',
@@ -119,7 +133,7 @@ const messages = defineMessages({
   changed: {
     id: 'fresco.deleteProtocol.changed',
     defaultMessage:
-      'An interview was started or the protocol was changed after you opened this dialog. The information in this dialog is now up to date. Check it before you try again.',
+      'An interview was started or a protocol was changed after you opened this dialog. The information in this dialog is now up to date. Check it before you try again.',
     description:
       'Explains why the confirmed deletion of a protocol did not take place. Shown below the heading "Nothing was deleted".',
   },
@@ -132,15 +146,16 @@ const messages = defineMessages({
   failedDescription: {
     id: 'fresco.deleteProtocol.failedDescription',
     defaultMessage:
-      'The protocol may not have been deleted. Close this dialog and check the list of protocols.',
+      '{count, plural, one {The protocol} other {The protocols}} may not have been deleted. Close this dialog and check the list of protocols.',
     description:
-      'Explains what to do after an error during the deletion of a protocol, when it is not known whether it was deleted. Shown below the heading "An error occurred".',
+      'Explains what to do after an error during the deletion of one or more protocols, when it is not known whether they were deleted. Shown below the heading "An error occurred". count is the number of protocols.',
   },
   notLoaded: {
     id: 'fresco.deleteProtocol.notLoaded',
-    defaultMessage: 'The protocol cannot be deleted now',
+    defaultMessage:
+      '{count, plural, one {The protocol} other {The protocols}} cannot be deleted now',
     description:
-      'Heading of an alert in the dialog that deletes a protocol, shown when Fresco could not find out what the deletion would delete.',
+      'Heading of an alert in the dialog that deletes one or more protocols, shown when Fresco could not find out what the deletion would delete. count is the number of protocols.',
   },
   notLoadedDescription: {
     id: 'fresco.deleteProtocol.notLoadedDescription',
@@ -148,6 +163,33 @@ const messages = defineMessages({
       'An error occurred while Fresco was checking which interviews would be deleted. Close this dialog and try again.',
     description:
       'Explains why the button that deletes the protocol is not available. Shown below the heading "The protocol cannot be deleted now".',
+  },
+  notExportable: {
+    id: 'fresco.deleteProtocol.notExportable',
+    defaultMessage: 'The interviews cannot be exported now',
+    description:
+      'Heading of an alert in the dialog that deletes a protocol, shown when Fresco could not find the interviews that the researcher wants to export first.',
+  },
+  notExportableDescription: {
+    id: 'fresco.deleteProtocol.notExportableDescription',
+    defaultMessage:
+      'An error occurred while Fresco was looking for the interviews. Try again.',
+    description:
+      'Explains why an export did not start. Shown below the heading "The interviews cannot be exported now".',
+  },
+  gone: {
+    id: 'fresco.deleteProtocol.gone',
+    defaultMessage:
+      '{count, plural, one {The protocol was already deleted} other {The protocols were already deleted}}',
+    description:
+      'Heading of an alert in the dialog that deletes one or more protocols, shown when none of them exists any longer. count is the number of protocols.',
+  },
+  goneDescription: {
+    id: 'fresco.deleteProtocol.goneDescription',
+    defaultMessage:
+      '{count, plural, one {It was} other {They were}} deleted after you opened the list of protocols.',
+    description:
+      'Shown below the heading "The protocol was already deleted". It means that another researcher, or the same researcher in another tab, deleted the protocol. count is the number of protocols.',
   },
 });
 
@@ -158,6 +200,10 @@ const problems = {
     title: messages.notLoaded,
     description: messages.notLoadedDescription,
   },
+  notExportable: {
+    title: messages.notExportable,
+    description: messages.notExportableDescription,
+  },
 };
 
 const renderStrongChunks = (chunks: ReactNode[]) => <strong>{chunks}</strong>;
@@ -165,50 +211,84 @@ const renderStrongChunks = (chunks: ReactNode[]) => <strong>{chunks}</strong>;
 type DeleteProtocolsDialogProps = Readonly<{
   open: boolean;
   onClose: (wasDeleted: boolean) => void;
-  protocol: Readonly<{ lineageId: string; name: string }>;
+  protocols: readonly Readonly<{ lineageId: string; name: string }>[];
   finalFocus?: ComponentProps<typeof Dialog>['finalFocus'];
 }>;
 
-/** Says what is deleted with a protocol, and deletes it after confirmation. */
+/** All the interviews of these protocols, whatever else the page filters. */
+const interviewsOf = (
+  lineageIds: readonly string[],
+): InterviewsSearchParams => ({
+  page: 1,
+  perPage: 10,
+  sort: 'none',
+  sortField: 'lastUpdated',
+  q: null,
+  protocol: lineageIds.map((lineageId) => ({ lineageId, versions: 'all' })),
+  started: null,
+  updated: null,
+  progress: null,
+  exported: null,
+  network: null,
+});
+
+const total = (
+  summary: readonly DeletionSummary[],
+  count: 'interviews' | 'notExported',
+) =>
+  summary
+    .flatMap(({ versions }) => versions)
+    .reduce((sum, version) => sum + version[count], 0);
+
+/** Says what is deleted with the protocols, and deletes after confirmation. */
 export const DeleteProtocolsDialog = ({
   open,
   onClose,
-  protocol: { lineageId, name },
+  protocols,
   finalFocus,
 }: DeleteProtocolsDialogProps) => {
   const intl = useAppIntl();
 
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportIds, setExportIds] = useState<string[]>([]);
+  const [isChoosingExport, setIsChoosingExport] = useState(false);
   const [summary, setSummary] = useState<DeletionSummary[] | null>(null);
   const [problem, setProblem] = useState<keyof typeof problems | null>(null);
 
+  // The page passes new objects after each refresh, so compare the ids.
+  const requested = protocols.map(({ lineageId }) => lineageId).join(',');
+  const reload = useRef<() => Promise<void>>(null);
   useEffect(() => {
     if (!open) return undefined;
     let closed = false;
     const load = async () => {
       try {
-        const loaded = await getDeletionSummary([lineageId]);
+        const loaded = await getDeletionSummary(requested.split(','));
         if (!closed) setSummary(loaded);
       } catch {
         if (!closed) setProblem('notLoaded');
       }
     };
+    reload.current = load;
     void load();
     return () => {
       closed = true;
+      reload.current = null;
       setSummary(null);
       setProblem(null);
     };
-  }, [open, lineageId]);
+  }, [open, requested]);
 
-  const deleteAsShown = async (shown: DeletionSummary[]) => {
-    const lineageIds = [lineageId];
-    const { status } = await deleteProtocols({ lineageIds, expected: shown });
+  const lineageIds = summary?.map(({ lineageId }) => lineageId) ?? [];
+
+  const deleteAsShown = async (expected: DeletionSummary[]) => {
+    const { status } = await deleteProtocols({ lineageIds, expected });
     if (status === 'deleted') {
       onClose(true);
       return;
     }
-    if (status === 'changed') setSummary(await getDeletionSummary(lineageIds));
+    if (status === 'changed') await reload.current?.();
     setProblem(status);
   };
 
@@ -225,97 +305,179 @@ export const DeleteProtocolsDialog = ({
     }
   };
 
-  const [deletion] = summary ?? [];
-  const versions = deletion?.versions ?? [];
-  const total = (count: 'interviews' | 'notExported') =>
-    versions.reduce((sum, version) => sum + version[count], 0);
-  const notExported = total('notExported');
+  const chooseExport = async () => {
+    setProblem(null);
+    const { error, ids } = await resolveInterviewIds(
+      interviewsOf(lineageIds),
+    ).catch(() => ({ error: true, ids: [] }));
+    if (error) {
+      setProblem('notExportable');
+      return;
+    }
+    setExportIds(ids);
+    setIsChoosingExport(true);
+  };
+
+  const waitForExport = async (finished: Promise<void>) => {
+    setIsExporting(true);
+    await finished;
+    setIsExporting(false);
+    await reload.current?.();
+  };
+
+  const isGone = summary?.length === 0;
+  const count = protocols.length;
+  const notExported = total(summary ?? [], 'notExported');
+  const close = () => onClose(isGone);
 
   return (
     <Dialog
       open={open}
-      closeDialog={() => onClose(false)}
+      closeDialog={close}
       // The deletion runs to completion once started, so leaving mid-way would
       // look like a cancel while the protocol is still deleted.
       dismissible={!isDeleting}
       accent="destructive"
       finalFocus={finalFocus}
-      title={intl.formatMessage(messages.title, { name })}
-      description={intl.formatMessage(messages.description)}
+      title={intl.formatMessage(messages.title, {
+        count,
+        name: protocols[0]?.name,
+      })}
+      description={intl.formatMessage(messages.description, { count })}
       footer={
-        <>
-          <Button disabled={isDeleting} onClick={() => onClose(false)}>
-            {intl.formatMessage(commonMessages.cancel)}
+        isGone ? (
+          <Button onClick={close}>
+            {intl.formatMessage(commonMessages.close)}
           </Button>
-          <Button
-            disabled={isDeleting || !deletion}
-            onClick={() => void handleConfirm()}
-            icon={<Trash2 />}
-            color="destructive"
-          >
-            {isDeleting
-              ? intl.formatMessage(messages.deleting)
-              : intl.formatMessage(messages.confirm, {
-                  count: total('interviews'),
-                })}
-          </Button>
-        </>
+        ) : (
+          <>
+            <Button disabled={isDeleting} onClick={close}>
+              {intl.formatMessage(commonMessages.cancel)}
+            </Button>
+            <Button
+              disabled={isDeleting || isExporting || !summary}
+              onClick={() => void handleConfirm()}
+              icon={<Trash2 />}
+              color="destructive"
+              className="h-auto min-h-12 max-w-full py-2 text-wrap"
+            >
+              {isDeleting
+                ? intl.formatMessage(messages.deleting)
+                : intl.formatMessage(messages.confirm, {
+                    protocols: summary?.length ?? count,
+                    count: total(summary ?? [], 'interviews'),
+                  })}
+            </Button>
+          </>
+        )
       }
     >
-      {problem && (
-        <Alert variant="destructive">
-          <AlertTitle>{intl.formatMessage(problems[problem].title)}</AlertTitle>
+      {isGone && (
+        <Alert variant="info">
+          <AlertTitle>
+            {intl.formatMessage(messages.gone, { count })}
+          </AlertTitle>
           <AlertDescription>
-            {intl.formatMessage(problems[problem].description)}
+            {intl.formatMessage(messages.goneDescription, { count })}
           </AlertDescription>
         </Alert>
       )}
-      {deletion && (
-        <ul className="border-outline divide-outline mb-6 divide-y rounded-sm border">
-          {deletion.draftSequence !== null && (
-            <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
-              <StatusBadge status="draft" />
-              <span className="flex flex-1 basis-40 items-center gap-2 font-bold">
-                {intl.formatMessage(
-                  deletion.hasUnpublishedChanges
-                    ? messages.unpublishedChanges
-                    : messages.noUnpublishedChanges,
-                )}
-              </span>
-              {deletion.editor &&
-                (deletion.editor.isYou ? (
-                  <span className="flex items-center gap-2 text-sm">
-                    <PencilLine aria-hidden className="size-4 shrink-0" />
-                    {intl.formatMessage(messages.youAreEditing)}
-                  </span>
-                ) : (
-                  <StatusBadge status="editing" person={deletion.editor} />
-                ))}
-            </li>
-          )}
-          {deletion.versions.map((version) => (
-            <VersionItem key={version.id} version={version} />
-          ))}
-        </ul>
+      {problem && !isGone && (
+        <Alert variant="destructive">
+          <AlertTitle>
+            {intl.formatMessage(problems[problem].title, { count })}
+          </AlertTitle>
+          <AlertDescription>
+            {intl.formatMessage(problems[problem].description, { count })}
+          </AlertDescription>
+        </Alert>
       )}
-      {notExported > 0 && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <Paragraph margin="none" className="flex-1 basis-60">
-            {intl.formatMessage(messages.unexported, {
-              count: notExported,
-              strong: renderStrongChunks,
-            })}
-          </Paragraph>
-          <Button size="sm" asChild icon={<Download aria-hidden />}>
-            <GuardedLink href="/dashboard/interviews">
+      {summary?.map((deletion) => (
+        <DeletedProtocol
+          key={deletion.lineageId}
+          deletion={deletion}
+          showName={count > 1}
+        />
+      ))}
+      {isExporting ? (
+        <Paragraph margin="none" role="status">
+          {intl.formatMessage(messages.exporting, { count })}
+        </Paragraph>
+      ) : (
+        notExported > 0 && (
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Paragraph margin="none" className="flex-1 basis-60">
+              {intl.formatMessage(messages.unexported, {
+                count: notExported,
+                strong: renderStrongChunks,
+              })}
+            </Paragraph>
+            <Button
+              size="sm"
+              icon={<Download aria-hidden />}
+              disabled={isDeleting}
+              onClick={() => void chooseExport()}
+            >
               {intl.formatMessage(messages.export)}
-            </GuardedLink>
-          </Button>
-        </div>
+            </Button>
+          </div>
+        )
       )}
+      <ExportInterviewsDialog
+        open={isChoosingExport}
+        handleCancel={() => setIsChoosingExport(false)}
+        interviewIds={exportIds}
+        onStart={(finished) => void waitForExport(finished)}
+      />
     </Dialog>
   );
 };
+
+function DeletedProtocol({
+  deletion: { name, versions, draftSequence, hasUnpublishedChanges, editor },
+  showName,
+}: Readonly<{ deletion: DeletionSummary; showName: boolean }>) {
+  const intl = useAppIntl();
+  const headingId = useId();
+  return (
+    <>
+      {showName && (
+        <Heading id={headingId} level="h3" className="text-lg wrap-anywhere">
+          <bdi>{name}</bdi>
+        </Heading>
+      )}
+      <ul
+        aria-labelledby={showName ? headingId : undefined}
+        className="border-outline divide-outline mb-6 divide-y rounded-sm border"
+      >
+        {draftSequence !== null && (
+          <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+            <StatusBadge status="draft" />
+            <span className="flex flex-1 basis-40 items-center gap-2 font-bold">
+              {intl.formatMessage(
+                hasUnpublishedChanges
+                  ? messages.unpublishedChanges
+                  : messages.noUnpublishedChanges,
+              )}
+            </span>
+            {editor &&
+              (editor.isYou ? (
+                <span className="flex items-center gap-2 text-sm">
+                  <PencilLine aria-hidden className="size-4 shrink-0" />
+                  {intl.formatMessage(messages.youAreEditing)}
+                </span>
+              ) : (
+                <StatusBadge status="editing" person={editor} />
+              ))}
+          </li>
+        )}
+        {versions.map((version) => (
+          <VersionItem key={version.id} version={version} />
+        ))}
+      </ul>
+    </>
+  );
+}
 
 function VersionItem({
   version: { versionNumber, interviews, notExported, inProgress },

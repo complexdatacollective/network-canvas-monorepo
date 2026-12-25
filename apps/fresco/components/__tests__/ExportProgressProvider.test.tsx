@@ -1,5 +1,5 @@
 import { Toast } from '@base-ui/react/toast';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
@@ -22,13 +22,15 @@ vi.mock('~/actions/interviews', () => ({ commitInterviewExport }));
 vi.mock('~/hooks/useDownload', () => ({ useDownload: () => download }));
 vi.mock('~/lib/posthog-client', () => ({ captureClientException: vi.fn() }));
 
+const finished = vi.fn();
+
 function StartExport() {
   const { startExport } = useExportProgress();
   return (
     <button
       type="button"
       onClick={() =>
-        startExport(['interview-1'], {
+        void startExport(['interview-1'], {
           exportCSV: true,
           exportGraphML: true,
           globalOptions: {
@@ -36,7 +38,7 @@ function StartExport() {
             screenLayoutHeight: 800,
             screenLayoutWidth: 1200,
           },
-        })
+        }).then(finished)
       }
     >
       Start test export
@@ -68,11 +70,34 @@ const finishedExport = (warnings: ExportWarning[]) => ({
 });
 
 beforeEach(() => {
+  finished.mockReset();
   runBatchedExport.mockReset();
   download.mockReset();
   commitInterviewExport.mockReset().mockResolvedValue({ error: null });
   URL.createObjectURL = vi.fn(() => 'blob:export');
   URL.revokeObjectURL = vi.fn();
+});
+
+describe('the end of an export', () => {
+  it('is reported after the interviews were marked as exported', async () => {
+    const commit = Promise.withResolvers<{ error: null }>();
+    commitInterviewExport.mockReturnValue(commit.promise);
+    runBatchedExport.mockResolvedValue(finishedExport([]));
+    render(view);
+    fireEvent.click(screen.getByRole('button', { name: 'Start test export' }));
+    await waitFor(() => expect(commitInterviewExport).toHaveBeenCalledOnce());
+    expect(finished).not.toHaveBeenCalled();
+    commit.resolve({ error: null });
+    await waitFor(() => expect(finished).toHaveBeenCalledOnce());
+  });
+
+  it('is reported when the export failed', async () => {
+    runBatchedExport.mockRejectedValue(new Error('down'));
+    render(view);
+    fireEvent.click(screen.getByRole('button', { name: 'Start test export' }));
+    await waitFor(() => expect(finished).toHaveBeenCalledOnce());
+    expect(await screen.findByText('Export failed')).toBeVisible();
+  });
 });
 
 describe('the warning after an export that removed characters from GraphML', () => {

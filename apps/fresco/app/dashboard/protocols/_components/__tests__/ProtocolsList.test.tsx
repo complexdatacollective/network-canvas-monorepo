@@ -29,6 +29,8 @@ const {
   importProtocols,
   writeText,
   getDeletionSummary,
+  deleteProtocols,
+  refresh,
 } = vi.hoisted(() => ({
   push: vi.fn(),
   startDraft: vi.fn(),
@@ -37,10 +39,12 @@ const {
   importProtocols: vi.fn(),
   writeText: vi.fn<(text: string) => Promise<void>>(),
   getDeletionSummary: vi.fn(),
+  deleteProtocols: vi.fn(),
+  refresh: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, refresh: vi.fn() }),
+  useRouter: () => ({ push, refresh }),
   usePathname: () => '/dashboard/protocols',
 }));
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
@@ -52,7 +56,11 @@ vi.mock('~/actions/createProtocol', () => ({
 }));
 vi.mock('~/actions/protocols', () => ({
   getDeletionSummary,
-  deleteProtocols: vi.fn(),
+  deleteProtocols,
+}));
+vi.mock('~/actions/interviews', () => ({ resolveInterviewIds: vi.fn() }));
+vi.mock('~/components/ExportProgressProvider', () => ({
+  useExportProgress: () => ({ startExport: vi.fn() }),
 }));
 vi.mock('~/hooks/useProtocolImport', () => ({
   useProtocolImport: () => ({ importProtocols, dialogs: null }),
@@ -282,6 +290,113 @@ describe('the actions of a protocol', () => {
     expect(getDeletionSummary).toHaveBeenCalledExactlyOnceWith([
       'transnational',
     ]);
+  });
+
+  it('moves the focus to the search after a protocol was deleted', async () => {
+    getDeletionSummary.mockResolvedValue([
+      {
+        lineageId: 'care',
+        name: care.name,
+        versions: [],
+        editor: null,
+        hasUnpublishedChanges: false,
+        draftSequence: null,
+      },
+    ]);
+    deleteProtocols.mockResolvedValue({ status: 'deleted' });
+    show([care, transnational]);
+    const menu = await openMenuOf(care);
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Delete protocol' }));
+    const confirm = await screen.findByRole('button', {
+      name: 'Delete protocol',
+    });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getByRole('searchbox')).toHaveFocus());
+  });
+});
+
+describe('the selection', () => {
+  const select = ({ name }: ListedProtocol) =>
+    fireEvent.click(screen.getByRole('checkbox', { name: `Select ${name}` }));
+  const deletionOf = ({ lineageId, name }: ListedProtocol) => ({
+    lineageId,
+    name,
+    versions: [],
+    editor: null,
+    hasUnpublishedChanges: true,
+    draftSequence: '1',
+  });
+
+  it('deletes the selected protocols together', async () => {
+    getDeletionSummary.mockResolvedValue([
+      deletionOf(transnational),
+      deletionOf(isolation),
+    ]);
+    deleteProtocols.mockResolvedValue({ status: 'deleted' });
+    show([transnational, care, isolation]);
+    expect(screen.queryByText(/selected$/)).not.toBeInTheDocument();
+
+    select(transnational);
+    select(isolation);
+    expect(await screen.findByText('2 selected')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete selected' }));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Delete 2 protocols?' }),
+    );
+    fireEvent.click(
+      await dialog.findByRole('button', { name: 'Delete 2 protocols' }),
+    );
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(deleteProtocols).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ lineageIds: ['transnational', 'isolation'] }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText('2 selected')).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(screen.getByRole('searchbox')).toHaveFocus());
+  });
+
+  it('keeps the selection when the deletion is cancelled', async () => {
+    getDeletionSummary.mockResolvedValue([deletionOf(care)]);
+    show([transnational, care]);
+    select(care);
+    const button = await screen.findByRole('button', {
+      name: 'Delete selected',
+    });
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(button).toHaveFocus());
+    expect(screen.getByText('1 selected')).toBeVisible();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('selects all the protocols that are shown, and none', async () => {
+    show([transnational, care, isolation]);
+    select(isolation);
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'networks' } });
+    // A protocol that is not shown must not be deleted unseen.
+    await waitFor(() =>
+      expect(screen.queryByText(/selected$/)).not.toBeInTheDocument(),
+    );
+    select(care);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Select all 2' }),
+    );
+    await waitFor(() => expect(screen.getByText('2 selected')).toBeVisible());
+    expect(
+      screen.queryByRole('button', { name: /^Select all/ }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect all' }));
+    await waitFor(() => expect(search).toHaveFocus());
+    fireEvent.change(search, { target: { value: '' } });
+    for (const checkbox of screen.getAllByRole('checkbox')) {
+      expect(checkbox).not.toBeChecked();
+    }
   });
 });
 
