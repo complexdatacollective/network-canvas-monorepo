@@ -57,7 +57,7 @@ const getVariableRoleConflicts = ofProtocol(
 export const getHasVariableRoleConflicts = (state: RootState) =>
   getVariableRoleConflicts(state).length > 0;
 
-export const getLocalizationCoverage = ofProtocol(
+const getLocalizationCoverage = ofProtocol(
   localizationCoverageOf,
   EMPTY_COVERAGE,
 );
