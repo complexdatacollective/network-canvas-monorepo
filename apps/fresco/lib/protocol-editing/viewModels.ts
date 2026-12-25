@@ -73,6 +73,8 @@ export type LeaseView =
    * draft that this tab received, so that the person can download it.
    */
   | Readonly<{ status: 'deleted' }>
+  /** The same, but the protocol still has its published versions. */
+  | Readonly<{ status: 'discarded' }>
   /** A published version, which nobody can edit. */
   | Readonly<{ status: 'version' }>;
 

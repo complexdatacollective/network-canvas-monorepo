@@ -4,6 +4,10 @@ import type { EditorAccess } from '@codaco/protocol-builder/host/editorHost';
 
 import type { LeaseView } from './viewModels';
 
+/** Whether the draft is no longer stored, so that nothing can be saved in it. */
+export const isDraftGone = ({ status }: LeaseView) =>
+  status === 'deleted' || status === 'discarded';
+
 /** What the shared editor may do in the draft while this tab has `lease`. */
 export const accessFor = (lease: LeaseView): EditorAccess => {
   switch (lease.status) {
@@ -24,6 +28,7 @@ export const accessFor = (lease: LeaseView): EditorAccess => {
       };
     case 'free':
     case 'deleted':
+    case 'discarded':
     case 'version':
     default:
       return { state: 'readOnly', reason: { kind: 'unavailable' } };

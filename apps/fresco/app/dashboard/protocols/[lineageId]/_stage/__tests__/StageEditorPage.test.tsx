@@ -796,6 +796,28 @@ describe('a stage that another person removes', () => {
     Reflect.deleteProperty(navigator, 'clipboard');
   });
 
+  it('reports a failed copy of a stage that was taken over and not removed', async () => {
+    const refusal = new Error('The browser refuses');
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => Promise.reject(refusal) },
+    });
+    const client = open({ stageId });
+    await typeName('Welcome back');
+    act(() => client.setLease(following));
+    const reportError = vi.spyOn(client.host('draft'), 'reportError');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Copy the stage' }),
+    );
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        refusal,
+        'copyKeptStage',
+      ),
+    );
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
+
   it('leaves Preview to the protocol, which starts at its first stage', async () => {
     const client = open({ stageId });
     fireEvent.change(await nameField(), { target: { value: 'Welcome back' } });
@@ -1484,7 +1506,11 @@ describe('the right to edit is lost with an unsaved stage', () => {
     expect(
       await screen.findByRole('heading', { name: 'This protocol was deleted' }),
     ).toBeVisible();
-    expect(screen.getByText(/The copy includes the changes/)).toBeVisible();
+    expect(
+      screen.getByText(
+        'The copy includes the changes to the open stage that you had not saved. What you entered in an open dialog, and files that you added and did not save, are not included.',
+      ),
+    ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Download a copy' }));
     await waitFor(() => expect(zipProtocol).toHaveBeenCalledOnce());
     expect(zipProtocol.mock.calls[0]?.[0]).toMatchObject({

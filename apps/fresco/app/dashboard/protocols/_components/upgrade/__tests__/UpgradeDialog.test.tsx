@@ -124,6 +124,23 @@ beforeEach(() => {
   createUpgradedDraft.mockResolvedValue({ status: 'open' });
 });
 
+describe('an upgrade that ends after the person has left the page', () => {
+  it('does not open the draft', async () => {
+    const draft = Promise.withResolvers<{ status: 'open' }>();
+    createUpgradedDraft.mockReturnValue(draft.promise);
+    const { unmount } = show();
+    const dialog = await findConfirmation();
+    await chooseSpanish(dialog);
+    fireEvent.click(createButton(dialog));
+    await waitFor(() => expect(createUpgradedDraft).toHaveBeenCalledOnce());
+    unmount();
+    draft.resolve({ status: 'open' });
+    await draft.promise;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+});
+
 describe('the confirmation of an upgrade', () => {
   it('says what stays, what changes, and the old and new option values', async () => {
     show();

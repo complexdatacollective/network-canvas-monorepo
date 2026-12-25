@@ -277,6 +277,7 @@ export const DeleteProtocolsDialog = ({
       reload.current = null;
       setSummary(null);
       setProblem(null);
+      setIsChoosingExport(false);
     };
   }, [open, requested]);
 
@@ -307,9 +308,12 @@ export const DeleteProtocolsDialog = ({
 
   const chooseExport = async () => {
     setProblem(null);
+    // Each opening of the dialog has a function of its own.
+    const opening = reload.current;
     const { error, ids } = await resolveInterviewIds(
       interviewsOf(lineageIds),
     ).catch(() => ({ error: true, ids: [] }));
+    if (reload.current !== opening) return;
     if (error) {
       setProblem('notExportable');
       return;

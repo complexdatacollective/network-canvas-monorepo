@@ -987,6 +987,54 @@ describe('two people', () => {
   });
 });
 
+describe('a draft that somebody discards while no other draft remains', () => {
+  const seeDiscarded = async () => {
+    const { client } = await open({ children: <p>The page</p> });
+    act(() => client.setSaves({ failed: true, retry: vi.fn() }));
+    act(() => client.setLease({ status: 'discarded' }));
+    expect(
+      await screen.findByRole('heading', { name: 'The draft was discarded' }),
+    ).toBeVisible();
+  };
+
+  it('offers a copy, and says that the protocol still exists', async () => {
+    await seeDiscarded();
+    expect(
+      screen.getByText(/The published versions of the protocol stay/),
+    ).toBeVisible();
+    expect(screen.queryByText(/was deleted/)).not.toBeInTheDocument();
+    expect(screen.queryByText('The page')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Download a copy' }),
+    ).toBeVisible();
+  });
+
+  it('leads to the protocol without a question about the lost change', async () => {
+    await seeDiscarded();
+    const link = screen.getByRole('link', { name: 'Open the protocol' });
+    expect(link).toHaveAttribute(
+      'href',
+      `/dashboard/protocols/${studySummary.lineageId}`,
+    );
+    // The browser loads the page: the router can show this one again.
+    let isLeftToBrowser = false;
+    window.addEventListener(
+      'click',
+      (event) => {
+        isLeftToBrowser = !event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    fireEvent.click(link);
+    expect(isLeftToBrowser).toBe(true);
+    const leaving = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
 describe('saving', () => {
   it('shows a change that was not saved, and saves it again', async () => {
     const retry = vi.fn();

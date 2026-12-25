@@ -5,6 +5,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useLeaveCheck } from '~/components/navigation/LeaveGuard';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
+import { isDraftGone } from '~/lib/protocol-editing/leaseAccess';
 
 const messages = defineMessages({
   title: {
@@ -47,8 +48,7 @@ export function useSaveCheck({ saves, lease }: ProtocolEditingClient): void {
 
   useLeaveCheck({
     hasUnsaved: () =>
-      lease.getSnapshot().status !== 'deleted' &&
-      saves.getSnapshot() !== 'saved',
+      !isDraftGone(lease.getSnapshot()) && saves.getSnapshot() !== 'saved',
     ask: async () => {
       while (!(await saves.settled())) {
         // The change is lost. A message on the page says so.

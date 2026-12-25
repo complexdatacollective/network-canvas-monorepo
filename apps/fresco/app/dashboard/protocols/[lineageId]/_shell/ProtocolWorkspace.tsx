@@ -13,6 +13,7 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 import { EditorHostProvider } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { useWideLayout } from '@codaco/protocol-builder/stagePage/useWideLayout';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
+import { isDraftGone } from '~/lib/protocol-editing/leaseAccess';
 import type {
   ProtocolSummary,
   SourceId,
@@ -104,7 +105,7 @@ function Workspace({
           lease={lease}
         >
           <PageSlotsProvider>
-            {lease.status === 'deleted' ? (
+            {isDraftGone(lease) ? (
               <ProtocolDeleted />
             ) : (
               <ReviewSessionProvider>

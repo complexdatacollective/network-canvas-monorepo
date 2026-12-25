@@ -17,6 +17,7 @@ import {
   createDraft,
   expireLease,
 } from '~/lib/protocol-draft/__tests__/draftFixture';
+import { confirmMigration } from '~/lib/protocol-draft/openDraft';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
@@ -152,12 +153,16 @@ const open = async (person: string) => {
 };
 
 /** Makes an undo that the server does, but whose answer is lost. */
-const withoutAnswer = async (undo: () => Promise<unknown>) => {
+const withoutAnswer = async (
+  undo: () => Promise<unknown>,
+  beforeLoss: () => Promise<void> = () => Promise.resolve(),
+) => {
   const connected = fetch;
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const answer = await connected(input, init);
-    if (bodies.at(-1)?.includes('"Undo"')) throw new TypeError('offline');
-    return answer;
+    if (!bodies.at(-1)?.includes('"Undo"')) return answer;
+    await beforeLoss();
+    throw new TypeError('offline');
   });
   await undo();
   vi.stubGlobal('fetch', connected);
@@ -319,6 +324,36 @@ describe('one person who edits', () => {
     expect(nameNow()).toBe('One');
   });
 
+  it('undoes a second step when the page already shows the first one, whose answer was lost', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    for (const name of ['One', 'Two', 'Three']) {
+      await host.edit({ type: 'setDetails', name });
+    }
+    await withoutAnswer(() => host.history.undo());
+    wake();
+    await vi.waitFor(() => expect(nameNow()).toBe('Two'));
+    await host.history.undo();
+    expect(nameNow()).toBe('One');
+  });
+
+  it('does so too when the page shows the step before the answer is lost', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    for (const name of ['One', 'Two', 'Three']) {
+      await host.edit({ type: 'setDetails', name });
+    }
+    await withoutAnswer(
+      () => host.history.undo(),
+      async () => {
+        wake();
+        await vi.waitFor(() => expect(nameNow()).toBe('Two'));
+      },
+    );
+    await host.history.undo();
+    expect(nameNow()).toBe('One');
+  });
+
   it('makes a new undo after another change, though an earlier one got no answer', async () => {
     const { client, host, nameNow } = await open('ada');
     await until(client.lease, isStatus('editing'));
@@ -401,11 +436,12 @@ describe('discarding the draft', () => {
       },
     });
   const discard = async () => {
-    const { client, host, nameNow } = await open('ada');
+    const tab = await open('ada');
+    const { client, host } = tab;
     await until(client.lease, isStatus('editing'));
     await host.edit({ type: 'setDetails', name: 'Friends' });
     const outcome = await logins.run('login-ada', client.versions.discard);
-    return { client, nameNow, outcome };
+    return { ...tab, outcome };
   };
 
   it('shows the live version when Fresco can edit it', async () => {
@@ -440,6 +476,68 @@ describe('discarding the draft', () => {
     wake();
     await vi.waitFor(() => expect(bodies.join()).toContain('RenewLease'));
     expect(bodies.join()).not.toContain('WatchProtocol');
+  });
+
+  it('tells the other tabs when no draft remains, and keeps the draft for a copy', async () => {
+    await publish(8, []);
+    const { client, nameNow } = await open('ben');
+    await until(client.lease, isStatus('editing'));
+    client.lease.release();
+    await until(client.lease, isStatus('free'));
+    const ada = await discard();
+    expect(ada.outcome).toEqual({ data: 'discarded', error: null });
+    wake();
+    await until(client.lease, isStatus('discarded'));
+    expect(nameNow()).toBe('Study');
+    client.lease.acquire();
+    expect(await client.lease.request()).toMatchObject({ error: null });
+    expect(client.lease.getSnapshot().status).toBe('discarded');
+    expect(ada.client.lease.getSnapshot().status).toBe('editing');
+  });
+
+  it('ends in every tab, and a new connection has the draft that is made later', async () => {
+    await publish(8, []);
+    const ben = await open('ben');
+    await until(ben.client.lease, isStatus('editing'));
+    ben.leaves();
+    await until(ben.client.lease, isStatus('free'));
+    cleanups.push(ben.connect());
+    const ada = await discard();
+    wake();
+    await vi.waitFor(() => expect(ben.hasEnded()).toBe(true));
+    expect(ada.hasEnded()).toBe(true);
+    ada.disconnect();
+    bodies = [];
+    ada.client.lease.acquire();
+    ada.client.lease.release();
+    await Promise.resolve();
+    // Calls about the lease are sent in turn, so an earlier one is sent by now.
+    await ada.client.lease.request();
+    expect(bodies.join()).toContain('RequestLease');
+    expect(bodies.join()).not.toMatch(/AcquireLease|ReleaseLease/);
+    await expireLease(LINEAGE);
+
+    expect(
+      await confirmMigration({ lineageId: LINEAGE, authoringLocale: 'en' }),
+    ).toEqual({ status: 'open' });
+    for (const person of ['ada', 'ben']) {
+      const again = await open(person);
+      await until(again.client.lease, isStatus('editing'));
+      expect(again.nameNow()).toBe('Published');
+      expect(again.hasEnded()).toBe(false);
+      again.leaves();
+      await until(again.client.lease, isStatus('free'));
+    }
+  });
+
+  it('leads to the protocol when no draft is stored', async () => {
+    await publish(8, []);
+    await discard();
+    await expect(open('ben')).rejects.toMatchObject({
+      digest: expect.stringMatching(
+        /^NEXT_REDIRECT;.*;\/dashboard\/protocols\/study;/,
+      ),
+    });
   });
 
   it('does not say that somebody deleted a protocol that this tab deleted', async () => {
@@ -570,6 +668,8 @@ describe('two people', () => {
     const connected = fetch;
     const holding = Promise.withResolvers<void>();
     const caughtUp = Promise.withResolvers<void>();
+    // A renewal that is still being answered would bring the new lease too soon.
+    await vi.waitFor(() => expect(answering).toBe(0));
     // The lease of this tab ends, and the same tab gets another one.
     await prisma.protocolEditLease.updateMany({
       where: { lineageId: LINEAGE },

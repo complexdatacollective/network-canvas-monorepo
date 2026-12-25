@@ -7,6 +7,7 @@ import {
   use,
   useEffect,
   useLayoutEffect,
+  useReducer,
   useState,
 } from 'react';
 
@@ -49,13 +50,28 @@ const olderVersion = ({ versions }: ProtocolSummary, source: SourceId) =>
       source === `v${versionNumber}` && schemaVersion < CURRENT_SCHEMA_VERSION,
   );
 
-/** The workspace with one client, which lasts as long as the page. */
-export default function ConnectedWorkspace({
+/**
+ * The workspace with one client, which lasts as long as the page and its draft.
+ *
+ * Next keeps a page that was left, and shows it again with its state. A draft
+ * can be discarded and made anew in between, so the page then begins again.
+ */
+export default function ConnectedWorkspace(props: ConnectedWorkspaceProps) {
+  const [opening, openAgain] = useReducer((count: number) => count + 1, 0);
+  return <Connection key={opening} {...props} onEnded={openAgain} />;
+}
+
+function Connection({
   userId,
   summary,
   source,
   children,
-}: ConnectedWorkspaceProps) {
+  onEnded,
+}: ConnectedWorkspaceProps &
+  Readonly<{
+    /** Called when the page is shown again and its draft is gone. */
+    onEnded: () => void;
+  }>) {
   const router = useGuardedRouter();
   const intl = useAppIntl();
   const address = `${usePathname()}?${useSearchParams().toString()}`;
@@ -63,6 +79,10 @@ export default function ConnectedWorkspace({
     connectProtocolClient({ userId, summary, source, router, intl }),
   );
 
+  // Before the browser paints, so that the earlier draft is not seen again.
+  useLayoutEffect(() => {
+    if (connection.hasEnded()) onEnded();
+  }, [connection, onEnded]);
   useEffect(() => connection.connect(), [connection]);
   useLayoutEffect(() => connection.setIntl(intl), [connection, intl]);
   useLayoutEffect(() => connection.moved(address), [connection, address]);

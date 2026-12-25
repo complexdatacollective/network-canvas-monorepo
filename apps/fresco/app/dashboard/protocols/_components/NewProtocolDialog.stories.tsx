@@ -51,3 +51,21 @@ export const FromATemplate: Story = {
     await expect(await findName()).toHaveValue('Risk Networks');
   },
 };
+
+const closeWithInput: Story['play'] = async ({ args }) => {
+  await userEvent.type(await findName(), 'Friendship study');
+  await userEvent.keyboard('{Escape}');
+  const question = await screen.findByRole('dialog', {
+    name: 'Leave without creating the protocol?',
+  });
+  await waitFor(() => expect(question).toBeVisible());
+  await expect(args.onOpenChange).not.toHaveBeenCalled();
+};
+
+/** Closing the dialog would lose the name that was typed. */
+export const BeforeInputIsLost: Story = { play: closeWithInput };
+
+export const BeforeInputIsLostOnAPhone: Story = {
+  globals: { viewport: { value: 'phone' } },
+  play: closeWithInput,
+};

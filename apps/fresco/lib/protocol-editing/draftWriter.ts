@@ -44,7 +44,7 @@ const isLeaseRefusal = (error: unknown) =>
 type DraftWriterOptions = Readonly<{
   protocolId: string;
   connection: Pick<RemoteConnection, 'ask' | 'run'>;
-  feed: Pick<DraftFeed, 'refresh'>;
+  feed: Pick<DraftFeed, 'refresh' | 'subscribe'>;
   lease: Pick<LeaseClient, 'view' | 'fence' | 'check'>;
   reportError: (error: unknown, context: string) => void;
 }>;
@@ -72,6 +72,8 @@ export function createDraftWriter({
     requestId: string;
     under: bigint;
   }> | null = null;
+  /** How often the page has received changes to the draft. */
+  let deliveries = 0;
   const lost = createValue(false);
   let losses = 0;
   let saving = 0;
@@ -266,6 +268,16 @@ export function createDraftWriter({
     );
   };
 
+  // Only this tab changes the draft, so what arrives after an undo without an
+  // answer is that undo. The next press is then for another step.
+  feed.subscribe((events) => {
+    if (!events.some(({ type }) => type === 'revision')) return;
+    deliveries += 1;
+    if (unanswered === null) return;
+    unanswered = null;
+    void loadHistory();
+  });
+
   lease.view.subscribe(() => {
     if (lease.view.getSnapshot().status === 'editing') return;
     if (unsaved.size > 0) lose();
@@ -284,13 +296,19 @@ export function createDraftWriter({
         unanswered.under === lease.fence()
           ? unanswered.requestId
           : createId();
+      let sentAt = deliveries;
       try {
         const answer = await Effect.runPromise(
           write(
-            (client) => client(procedure, { protocolId, requestId }),
+            (client) => {
+              sentAt = deliveries;
+              return client(procedure, { protocolId, requestId });
+            },
             notEditing,
             (under) => {
-              unanswered = { procedure, requestId, under };
+              if (sentAt === deliveries) {
+                unanswered = { procedure, requestId, under };
+              } else void loadHistory();
             },
           ),
         );
