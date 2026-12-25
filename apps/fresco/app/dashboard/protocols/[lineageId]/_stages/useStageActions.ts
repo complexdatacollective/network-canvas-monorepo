@@ -222,9 +222,11 @@ export const useStageActions = ({
   const protocol = useMemo(() => withMoves(stored, moves), [stored, moves]);
   const items = useMemo(() => mapItems(protocol), [protocol]);
   const stages = stagesOf(items);
+  const indexOf = (stageId: string) =>
+    stages.findIndex(({ id }) => id === stageId);
   const { preview } = usePreviewLauncher((stageId: string) => ({
     protocol,
-    startStage: protocol.stages.findIndex(({ id }) => id === stageId),
+    startStage: indexOf(stageId),
   }));
 
   const nameOf = (stageId: string) =>
@@ -338,7 +340,7 @@ export const useStageActions = ({
         },
       });
     }
-    const index = stages.findIndex(({ id }) => id === stageId);
+    const index = indexOf(stageId);
     const neighbour = stages[index + 1] ?? stages[index - 1];
     return confirm({
       title: intl.formatMessage(messages.deleteTitle, { stage }),
@@ -356,8 +358,6 @@ export const useStageActions = ({
     });
   };
 
-  const indexOf = (stageId: string) =>
-    stages.findIndex(({ id }) => id === stageId);
   const add = (position: number) =>
     void push(chooseInterfacePath(lineageId, position));
 
