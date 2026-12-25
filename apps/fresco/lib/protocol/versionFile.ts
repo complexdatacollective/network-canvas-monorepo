@@ -11,6 +11,7 @@ import { readVersionDocument } from './versionDocument';
 type VersionFile =
   | { status: 'ok'; bytes: Uint8Array<ArrayBuffer> }
   | { status: 'missing' }
+  | { status: 'missingFiles'; names: string[] }
   | { status: 'unreadable'; reason: string };
 
 export const readStoredFile = async (key: string) => {
@@ -27,7 +28,7 @@ export const readStoredFile = async (key: string) => {
  * version that was published in Fresco, one made from the stored protocol. It
  * contains the values of the protocol's API keys, as every protocol file does.
  *
- * A protocol that lacks the file of a resource is `unreadable`, unless
+ * A protocol that lacks the files of resources gives their names, unless
  * `withoutMissingFiles` is set. Architect opens such a file and names what is
  * missing, so a person can add it there.
  */
@@ -53,24 +54,27 @@ export async function readVersionFile(
 
   const zip = new JSZip();
   const assets = new Map(stored.assets.map((asset) => [asset.assetId, asset]));
+  const fileOf = (assetId: string) => {
+    const asset = assets.get(assetId);
+    return asset && hasFile(asset) ? asset : undefined;
+  };
+  const entries = Object.entries(stored.document.assetManifest ?? {});
+  const names = entries
+    .filter(([assetId, { type }]) => type !== 'apikey' && !fileOf(assetId))
+    .map(([, { name }]) => name);
+  if (names.length > 0 && !withoutMissingFiles) {
+    return { status: 'missingFiles', names };
+  }
+
   const manifest: [string, unknown][] = [];
   let fileCount = 0;
 
-  for (const [assetId, entry] of Object.entries(
-    stored.document.assetManifest ?? {},
-  )) {
+  for (const [assetId, entry] of entries) {
     if (entry.type === 'apikey') {
       manifest.push([assetId, entry]);
       continue;
     }
-    const asset = assets.get(assetId);
-    const file = asset && hasFile(asset) ? asset : undefined;
-    if (!file && !withoutMissingFiles) {
-      return {
-        status: 'unreadable',
-        reason: `The file of the resource "${entry.name}" is missing`,
-      };
-    }
+    const file = fileOf(assetId);
     // Numbered, because two resources can have files with the same name.
     fileCount += 1;
     const extension = /\.[A-Za-z0-9]+$/.exec(entry.source)?.[0] ?? '';

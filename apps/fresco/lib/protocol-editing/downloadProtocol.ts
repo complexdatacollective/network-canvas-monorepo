@@ -6,11 +6,23 @@ type NotDownloaded = Exclude<
   { status: 'downloaded' | 'failed' }
 >;
 
-/** What `/api/protocol-drafts/<id>/file` answers in place of a file. */
+/** What the server answers in place of the file of a draft or a version. */
 const isNotDownloaded = (value: unknown): value is NotDownloaded =>
   isRecord(value) &&
   ((value.status === 'refused' && Array.isArray(value.refusals)) ||
     (value.status === 'missingFiles' && Array.isArray(value.names)));
+
+/** Where the file of a published version is. */
+export const versionFileUrl = (
+  versionId: string,
+  {
+    withoutMissingFiles = false,
+  }: {
+    /** Also answers a protocol that lacks files, so that it can be corrected. */
+    withoutMissingFiles?: boolean;
+  } = {},
+) =>
+  `/api/protocol-versions/${versionId}/file${withoutMissingFiles ? '?withoutMissingFiles=true' : ''}`;
 
 const twoDigits = (value: number) => String(value).padStart(2, '0');
 
@@ -22,7 +34,7 @@ const fileNameOf = (protocolName: string) => {
     twoDigits(now.getDate()),
   ].join('-');
   const time = `${twoDigits(now.getHours())}-${twoDigits(now.getMinutes())}`;
-  return `${protocolName.replace(/\s+/gu, '_')}-${date}_${time}.netcanvas`;
+  return `${protocolName.replace(/\.netcanvas$/u, '').replace(/\s+/gu, '_')}-${date}_${time}.netcanvas`;
 };
 
 const saveFile = (blob: Blob, name: string) => {

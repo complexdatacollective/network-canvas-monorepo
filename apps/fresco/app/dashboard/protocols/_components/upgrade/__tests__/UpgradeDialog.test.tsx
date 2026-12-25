@@ -37,7 +37,13 @@ vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
 vi.mock('~/hooks/useProtocolImport', () => ({
   useProtocolImport: () => ({ importProtocols, dialogs: null }),
 }));
-vi.mock('~/hooks/useDownload', () => ({ useDownload: () => download }));
+vi.mock(
+  import('~/lib/protocol-editing/downloadProtocol'),
+  async (original) => ({
+    ...(await original()),
+    downloadProtocol: download,
+  }),
+);
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
@@ -275,12 +281,7 @@ describe('a refused upgrade', () => {
   it.each(refusals)(
     'offers a download and a corrected file ($kind)',
     async (refusal) => {
-      Object.assign(URL, {
-        createObjectURL: () => 'blob:file',
-        revokeObjectURL: vi.fn(),
-      });
-      const fetchFile = vi.fn().mockResolvedValue(new Response('file'));
-      vi.stubGlobal('fetch', fetchFile);
+      download.mockResolvedValue({ status: 'downloaded' });
       previewUpgrade.mockResolvedValue({ status: 'refused', refusal });
       show();
       const dialog = await screen.findByRole('dialog', {
@@ -302,12 +303,9 @@ describe('a refused upgrade', () => {
       );
       await waitFor(() =>
         expect(download).toHaveBeenCalledWith(
-          'blob:file',
-          'Health Study 2024.netcanvas',
+          '/api/protocol-versions/row-1/file?withoutMissingFiles=true',
+          'Health Study 2024',
         ),
-      );
-      expect(fetchFile).toHaveBeenCalledWith(
-        '/api/protocol-versions/row-1/file?withoutMissingFiles=true',
       );
 
       const chooser = document.querySelector('input[type="file"]');
@@ -324,7 +322,6 @@ describe('a refused upgrade', () => {
         name: 'Health Study 2024',
       });
       expect(createUpgradedDraft).not.toHaveBeenCalled();
-      vi.unstubAllGlobals();
     },
   );
 });

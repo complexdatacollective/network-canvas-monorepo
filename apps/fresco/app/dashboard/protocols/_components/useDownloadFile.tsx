@@ -3,8 +3,9 @@
 import { useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
+import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { useToast } from '@codaco/fresco-ui/Toast';
 import { isBuiltInWordingSummary } from '@codaco/protocol-builder-core/download/defaultLanguageText';
 import type { DownloadRefusal } from '@codaco/protocol-builder-core/download/downloadRefusal';
 import {
@@ -15,6 +16,18 @@ import type { DownloadOutcome } from '@codaco/protocol-builder/host/editorHost';
 import { downloadProtocol } from '~/lib/protocol-editing/downloadProtocol';
 
 const messages = defineMessages({
+  downloading: {
+    id: 'fresco.useDownloadFile.downloading',
+    defaultMessage: 'Downloading protocol...',
+    description:
+      'Toast shown while the file of a protocol is being downloaded.',
+  },
+  downloaded: {
+    id: 'fresco.useDownloadFile.downloaded',
+    defaultMessage: 'Protocol downloaded!',
+    description:
+      'Toast shown after the file of a protocol has been downloaded.',
+  },
   title: {
     id: 'fresco.useDownloadFile.title',
     defaultMessage: 'The protocol was not downloaded',
@@ -91,6 +104,7 @@ export function useDownloadFile(): Readonly<{
 }> {
   const intl = useAppIntl();
   const { openDialog } = useDialog();
+  const { add, update, close } = useToast();
   const [isDownloading, setIsDownloading] = useState(false);
 
   const explain = (
@@ -122,10 +136,23 @@ export function useDownloadFile(): Readonly<{
     download: async (url, protocolName) => {
       if (isDownloading) return;
       setIsDownloading(true);
+      const toast = add({
+        variant: 'info',
+        title: <AppMessage message={messages.downloading} />,
+        timeout: 0,
+      });
       const outcome = await downloadProtocol(url, protocolName)
         .catch(() => ({ status: 'failed' }) as const)
         .finally(() => setIsDownloading(false));
-      if (outcome.status === 'downloaded') return;
+      if (outcome.status === 'downloaded') {
+        update(toast, {
+          variant: 'success',
+          title: <AppMessage message={messages.downloaded} />,
+          timeout: 5000,
+        });
+        return;
+      }
+      close(toast);
       const { text, items } = explain(outcome);
       await openDialog({
         type: 'acknowledge',

@@ -15,8 +15,9 @@ import {
 import ProtocolEditorProviders from '~/app/dashboard/protocols/[lineageId]/_shell/ProtocolEditorProviders';
 import { useProtocolImport } from '~/hooks/useProtocolImport';
 import type { MigrationRefusal } from '~/lib/protocol-draft/migrateForEditing';
+import { versionFileUrl } from '~/lib/protocol-editing/downloadProtocol';
 
-import { useDownloadVersion } from '../useDownloadVersion';
+import { useDownloadFile } from '../useDownloadFile';
 import ConfirmUpgradeDialog, { type Upgrade } from './ConfirmUpgradeDialog';
 import UnchangedVersion, { type UpgradedVersion } from './UnchangedVersion';
 import UpgradeProgress, {
@@ -187,7 +188,7 @@ function UpgradeSteps({
   }, [open, lineageId, versionId]);
 
   const close = () => onOpenChange(false);
-  const downloadVersion = useDownloadVersion(name);
+  const { download } = useDownloadFile();
   const { importProtocols, dialogs } = useProtocolImport({
     storageReady,
     onOpenDraft: onCreated,
@@ -247,7 +248,10 @@ function UpgradeSteps({
           version={fromVersion}
           refusal={step.refusal}
           onDownload={() =>
-            downloadVersion(versionId, { withoutMissingFiles: true })
+            void download(
+              versionFileUrl(versionId, { withoutMissingFiles: true }),
+              name,
+            )
           }
           onLoad={(files) => importProtocols(files, { lineageId, name })}
           onClose={close}

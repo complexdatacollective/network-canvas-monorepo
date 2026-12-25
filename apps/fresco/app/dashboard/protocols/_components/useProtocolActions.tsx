@@ -8,10 +8,11 @@ import { AppMessage } from '@codaco/app-i18n/react';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 import { duplicateProtocol, startDraft } from '~/actions/createProtocol';
+import { versionFileUrl } from '~/lib/protocol-editing/downloadProtocol';
 import { protocolPath, upgradePath } from '~/lib/protocol-editing/paths';
 import type { ListedProtocol } from '~/queries/protocolSummary';
 
-import { useDownloadVersion } from './useDownloadVersion';
+import { useDownloadFile } from './useDownloadFile';
 
 const messages = defineMessages({
   copying: {
@@ -71,7 +72,7 @@ export function useProtocolActions(
 ) {
   const router = useRouter();
   const { add, promise } = useToast();
-  const downloadVersion = useDownloadVersion(name);
+  const { download } = useDownloadFile();
 
   const isOlderSchema =
     live !== null && live.schemaVersion < CURRENT_SCHEMA_VERSION;
@@ -149,7 +150,8 @@ export function useProtocolActions(
     isOlderSchema,
     edit,
     copyLink,
-    downloadVersion,
+    downloadVersion: (rowId: string) =>
+      void download(versionFileUrl(rowId), name),
     duplicate,
   };
 }

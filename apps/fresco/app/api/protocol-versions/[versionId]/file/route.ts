@@ -23,6 +23,9 @@ export async function GET(
     if (file.status === 'missing') {
       return Response.json({ error: 'Protocol not found' }, { status: 404 });
     }
+    if (file.status === 'missingFiles') {
+      return Response.json(file, { status: 409 });
+    }
     if (file.status === 'unreadable') {
       // Without the reason, which can name the protocol's resources: the report
       // leaves the deployment.

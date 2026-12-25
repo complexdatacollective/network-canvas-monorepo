@@ -18,8 +18,14 @@ import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 import PersonMark from '~/app/dashboard/protocols/_components/status/PersonMark';
 import StatusBadge from '~/app/dashboard/protocols/_components/status/StatusBadge';
 import VersionChip from '~/app/dashboard/protocols/_components/status/VersionChip';
+import { useDownloadFile } from '~/app/dashboard/protocols/_components/useDownloadFile';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
-import { comparePath, protocolPath } from '~/lib/protocol-editing/paths';
+import { versionFileUrl } from '~/lib/protocol-editing/downloadProtocol';
+import {
+  comparePath,
+  protocolPath,
+  upgradePath,
+} from '~/lib/protocol-editing/paths';
 import type {
   DraftSummary,
   VersionSummary,
@@ -28,7 +34,6 @@ import type {
 import { useProtocol } from '../_shell/ProtocolContext';
 import ReasonButton from '../_shell/ReasonButton';
 import { useSourceName } from '../_shell/useSourceName';
-import { useDownloadFile } from './useDownloadFile';
 import { useEditFromVersion } from './useEditFromVersion';
 import { useMakeLive } from './useMakeLive';
 
@@ -418,10 +423,7 @@ export default function VersionRow({
       }
     >
       <Interviews interviews={interviews} />
-      <DownloadButton
-        source={name}
-        url={`/api/protocol-versions/${rowId}/file`}
-      />
+      <DownloadButton source={name} url={versionFileUrl(rowId)} />
       <Actions source={name} triggerRef={menu}>
         <DropdownMenuItem
           onClick={() =>
@@ -444,8 +446,14 @@ export default function VersionRow({
             {intl.formatMessage(messages.makeLive)}
           </DropdownMenuItem>
         )}
-        {!isOlder && (
-          <DropdownMenuItem onClick={() => void editFromVersion(version)}>
+        {(!isOlder || draft === null) && (
+          <DropdownMenuItem
+            onClick={() =>
+              void (isOlder
+                ? push(upgradePath(lineageId, versionNumber))
+                : editFromVersion(version))
+            }
+          >
             {intl.formatMessage(messages.editFrom)}
           </DropdownMenuItem>
         )}

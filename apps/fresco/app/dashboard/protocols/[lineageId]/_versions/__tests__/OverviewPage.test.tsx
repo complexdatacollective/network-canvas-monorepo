@@ -27,9 +27,13 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
 vi.mock('~/actions/draftSummary', () => ({ readDraftSummary: vi.fn() }));
-vi.mock('~/lib/protocol-editing/downloadProtocol', () => ({
-  downloadProtocol: download,
-}));
+vi.mock(
+  import('~/lib/protocol-editing/downloadProtocol'),
+  async (original) => ({
+    ...(await original()),
+    downloadProtocol: download,
+  }),
+);
 
 const participants = [
   { id: 'p1', identifier: 'P-001', label: null },
@@ -225,6 +229,12 @@ describe('the overview of a protocol', () => {
       'Compare with the draft',
       'Use for new interviews',
     ]);
+  });
+
+  it('opens the upgrade of an older version when there is no draft', async () => {
+    open({ summary: { ...studySummary, draft: null }, source: 'v3' });
+    await choose('Version 1', 'Edit from this version');
+    await pushed('/dashboard/protocols/study/v1/stages?dialog=upgrade');
   });
 
   it('asks before it replaces a draft with changes', async () => {

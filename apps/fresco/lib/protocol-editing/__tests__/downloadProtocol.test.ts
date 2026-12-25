@@ -34,7 +34,11 @@ describe('downloadProtocol', () => {
     expect(await downloadProtocol('/file', 'My study')).toEqual({
       status: 'downloaded',
     });
-    expect(saved).toEqual(['My_study-2026-03-04_05-06.netcanvas']);
+    await downloadProtocol('/file', 'My study.netcanvas');
+    expect(saved).toEqual([
+      'My_study-2026-03-04_05-06.netcanvas',
+      'My_study-2026-03-04_05-06.netcanvas',
+    ]);
   });
 
   it('says which files are missing, and saves nothing', async () => {

@@ -81,7 +81,10 @@ it.each([8, 9])(
     expect(await readAs('image')).toMatchObject({ status: 'ok' });
     expect(readKeys).toEqual(['backup.sql']);
 
-    expect(await readAs('apikey')).toMatchObject({ status: 'unreadable' });
+    expect(await readAs('apikey')).toEqual({
+      status: 'missingFiles',
+      names: ['Picture'],
+    });
     expect(readKeys).toEqual([]);
   },
 );
