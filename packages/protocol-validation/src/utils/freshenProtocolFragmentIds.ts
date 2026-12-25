@@ -187,18 +187,12 @@ export const freshenProtocolFragmentIds = <T>(
   const texts = collectLocalizedStringsFromSchema(schema, copy).filter(
     (hit) => hit.dynamicValues !== undefined,
   );
-  // A condition's key is unique only among the conditions of its stage, not
-  // across the protocol: two stages may each declare a
-  // condition with one key, and text names only the conditions declared
-  // beside it. So each owner's renames are kept apart, and each text is
-  // rewritten by the renames of the owner that declares its conditions. A
-  // key is still replaced when it is not a UUID, or is an id taken by the
-  // destination or by an earlier object or condition in the fragment, so
-  // that `idMap` names each replaced key once.
-  const conditionRenames = new Map<string, Map<string, string>>();
-  // Functions are keyed like conditions, and kept apart by owner for the
-  // same reason.
-  const functionRenames = new Map<string, Map<string, string>>();
+  // The key of a condition or a function is unique only within its stage, not
+  // across the protocol: two stages may each declare a condition with one key,
+  // and text and rules name only what their own stage declares. So each stage's
+  // renames are kept apart. A key is still replaced when it is not a UUID, or
+  // is an id taken by the destination or by an earlier object, condition or
+  // function in the fragment, so that `idMap` names each replaced key once.
   const renameOwnKeys = (record: Record<string, unknown>) => {
     const renames = new Map<string, string>();
     for (const key of Object.keys(record)) {
@@ -214,23 +208,25 @@ export const freshenProtocolFragmentIds = <T>(
     renameKeys(record, renames);
     return renames;
   };
-  for (const owner of stagePaths) {
-    const conditions = valueAt(copy, [...owner, 'conditions']);
-    if (isRecord(conditions)) {
-      conditionRenames.set(JSON.stringify(owner), renameOwnKeys(conditions));
-    }
-    const functions = valueAt(copy, [...owner, 'functions']);
-    if (isRecord(functions)) {
-      functionRenames.set(JSON.stringify(owner), renameOwnKeys(functions));
-    }
-  }
+  const renamesByStage = stagePaths.map((path) => {
+    const renamesOf = (key: 'conditions' | 'functions') => {
+      const declared = valueAt(copy, [...path, key]);
+      return isRecord(declared)
+        ? renameOwnKeys(declared)
+        : new Map<string, string>();
+    };
+    return {
+      path,
+      conditions: renamesOf('conditions'),
+      functions: renamesOf('functions'),
+    };
+  });
 
   // A rule names a function of its owner, wherever the stage has the rule, and
   // a function the result of another.
-  for (const owner of stagePaths) {
-    const renames = functionRenames.get(JSON.stringify(owner));
-    if (renames === undefined || renames.size === 0) continue;
-    const stage = valueAt(copy, owner);
+  for (const { path, functions: renames } of renamesByStage) {
+    if (renames.size === 0) continue;
+    const stage = valueAt(copy, path);
     const conditions = valueAt(stage, ['conditions']);
     const rules = [
       ...stageRulesOf(stage).flatMap((at) => at.rules),
@@ -267,24 +263,11 @@ export const freshenProtocolFragmentIds = <T>(
   }
 
   for (const hit of texts) {
-    // The innermost owner holding the text declares the conditions it names.
-    const owner = stagePaths
-      .filter((path) => startsWith(hit.path, path))
-      .reduce<(string | number)[] | undefined>(
-        (innermost, path) =>
-          innermost === undefined || path.length > innermost.length
-            ? path
-            : innermost,
-        undefined,
-      );
-    const renames =
-      owner === undefined
-        ? undefined
-        : conditionRenames.get(JSON.stringify(owner));
-    const ownFunctionRenames =
-      owner === undefined
-        ? undefined
-        : functionRenames.get(JSON.stringify(owner));
+    // The stage that contains the text declares the conditions and functions
+    // that it names. A stage never contains another.
+    const renames = renamesByStage.find(({ path }) =>
+      startsWith(hit.path, path),
+    );
     const translations = valueAt(copy, hit.path);
     if (!isRecord(translations)) continue;
     for (const [locale, message] of Object.entries(translations)) {
@@ -293,10 +276,10 @@ export const freshenProtocolFragmentIds = <T>(
         name: (name) => {
           const parsed = parseDynamicValueName(name);
           if (parsed?.kind === 'function') {
-            return renamedFunctionName(name, ownFunctionRenames);
+            return renamedFunctionName(name, renames?.functions);
           }
           if (parsed?.kind !== 'condition') return undefined;
-          const renamed = renames?.get(parsed.conditionId);
+          const renamed = renames?.conditions.get(parsed.conditionId);
           return renamed === undefined
             ? undefined
             : dynamicValueNameFor({ ...parsed, conditionId: renamed });
