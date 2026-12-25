@@ -8,7 +8,6 @@ import type { DynamicMessageSite } from '@codaco/protocol-builder/fields/dynamic
 import { VariablePill } from '@codaco/protocol-builder/fields/VariablePill';
 import {
   getLayoutsOfNodeType,
-  heldTranslations,
   labelValueContext,
   type Variable,
 } from '@codaco/protocol-validation';
@@ -44,44 +43,36 @@ const messages = defineMessages({
   },
 });
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 type EntityProps = {
   type?: string;
   entity: 'node' | 'edge' | 'ego' | 'interview';
   variables?: Record<string, Variable>;
-  /** A node type's codebook entry, whose Label is printed. */
-  definition?: unknown;
 };
 
 /**
  * The Label of a node type, read as its editor shows it: each language's text,
  * with the cases of its conditional text labelled and its values as pills.
  */
-const NodeLabel = ({
-  type,
-  definition,
-}: Readonly<{ type: string; definition: unknown }>) => {
+const NodeLabel = ({ type }: Readonly<{ type: string }>) => {
   const intl = useAppIntl();
   const { protocol } = useContext(SummaryContext);
   const codebook = protocol.codebook;
+  const definition = codebook.node?.[type];
   // The Label shows values of its own node, and reads the conditions and
   // functions of its node type; no stage's.
-  const site = useMemo((): DynamicMessageSite => {
-    const conditions = isRecord(definition) ? definition.conditions : undefined;
-    return {
+  const site = useMemo(
+    (): DynamicMessageSite => ({
       context: labelValueContext({ codebook, type }),
       conditions: {
-        values: isRecord(conditions) ? conditions : {},
+        values: definition?.conditions ?? {},
         codebook,
         subject: { entity: 'node', type },
         allowEgoRules: false,
       },
-    };
-  }, [codebook, definition, type]);
-  const label = isRecord(definition) ? definition.label : undefined;
-  if (label === undefined) return null;
+    }),
+    [codebook, definition, type],
+  );
+  if (definition === undefined) return null;
   return (
     <SummaryDynamicValuesContext value={site}>
       <div
@@ -97,7 +88,7 @@ const NodeLabel = ({
           )}
         />
         <div className="min-w-0 flex-1">
-          <SummaryMarkdown value={heldTranslations(label)} />
+          <SummaryMarkdown value={definition.label} />
         </div>
       </div>
     </SummaryDynamicValuesContext>
@@ -110,7 +101,7 @@ const NodeLabel = ({
  * connections (edge types), its dynamic attributes, and its attributes. The
  * interview has only dynamic attributes.
  */
-const Entity = ({ type, entity, variables, definition }: EntityProps) => {
+const Entity = ({ type, entity, variables }: EntityProps) => {
   const intl = useAppIntl();
   const { protocol } = useContext(SummaryContext);
   const codebook = protocol.codebook;
@@ -157,9 +148,7 @@ const Entity = ({ type, entity, variables, definition }: EntityProps) => {
         <Heading level="h1">{intl.formatMessage(messages[entity])}</Heading>
       )}
 
-      {entity === 'node' && type && (
-        <NodeLabel type={type} definition={definition} />
-      )}
+      {entity === 'node' && type && <NodeLabel type={type} />}
 
       {rows.length > 0 && (
         <MiniTable rotated narrowLabels wide className="m-0" rows={rows} />

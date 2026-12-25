@@ -25,13 +25,7 @@ const Codebook = () => {
         <Entity entity="ego" variables={codebook.ego.variables} />
       )}
       {nodes.map(([id, node]) => (
-        <Entity
-          key={id}
-          entity="node"
-          type={id}
-          variables={node.variables}
-          definition={node}
-        />
+        <Entity key={id} entity="node" type={id} variables={node.variables} />
       ))}
       {edges.map(([id, edge]) => (
         <Entity key={id} entity="edge" type={id} variables={edge.variables} />
