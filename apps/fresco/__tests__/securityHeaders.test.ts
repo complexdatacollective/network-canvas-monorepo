@@ -132,7 +132,7 @@ describe('security headers on participant routes', () => {
 describe('the review by a model of the person', () => {
   // The browser asks a server whose address only the person knows, so no
   // policy of Fresco can list the addresses that a page may connect to.
-  it('is not stopped by a content security policy', async () => {
+  it('is not stopped by a content security policy of next.config.ts', async () => {
     const page = '/dashboard/protocols/clzq3n5p40000356m1a2b3c4d/draft/review';
     await expect(
       effectiveHeader(page, 'Content-Security-Policy'),
