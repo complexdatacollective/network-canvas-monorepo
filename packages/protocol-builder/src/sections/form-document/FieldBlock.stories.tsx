@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { pointTo } from '@codaco/fresco-ui/storybook-support/blockChrome';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
@@ -127,16 +128,11 @@ const fieldBlock = (editor: HTMLElement, fieldId: string): HTMLElement => {
 /** Moves the pointer over `element`, as the editor hears a mouse. */
 const pointAt = (element: Element) => {
   const box = element.getBoundingClientRect();
-  const x = box.left + box.width / 2;
-  const y = box.top + box.height / 2;
-  const target = element.ownerDocument.elementFromPoint(x, y) ?? element;
-  target.dispatchEvent(
-    new PointerEvent('pointermove', {
-      bubbles: true,
-      clientX: x,
-      clientY: y,
-      pointerType: 'mouse',
-    }),
+  pointTo(
+    element.ownerDocument,
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+    element,
   );
 };
 

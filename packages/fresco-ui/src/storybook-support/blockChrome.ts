@@ -78,7 +78,29 @@ export const settledAt = async (element: Element): Promise<DOMRect> => {
 };
 
 /**
- * Moves the pointer over `element`, as the editor hears a mouse: the middle
+ * Moves the pointer to (`x`, `y`) of the window, as a mouse with no button
+ * pressed does, over whatever is drawn there, or over `fallback` where nothing
+ * is (a point outside the window).
+ */
+export const pointTo = (
+  document: Document,
+  x: number,
+  y: number,
+  fallback: Element = document.body,
+) => {
+  const target = document.elementFromPoint(x, y) ?? fallback;
+  target.dispatchEvent(
+    new PointerEvent('pointermove', {
+      bubbles: true,
+      clientX: x,
+      clientY: y,
+      pointerType: 'mouse',
+    }),
+  );
+};
+
+/**
+ * Moves the pointer over `block`, as the editor hears a mouse: the middle
  * of its own content where it has any (a conditional section's heading, rather than
  * a block in one of its cases), or of the element.
  */
@@ -88,16 +110,11 @@ export const pointAtBlock = (block: Element) => {
     block.querySelector(BLOCK_OWN_CONTENT) ??
     block;
   const box = own.getBoundingClientRect();
-  const x = box.left + box.width / 2;
-  const y = box.top + box.height / 2;
-  const target = block.ownerDocument.elementFromPoint(x, y) ?? block;
-  target.dispatchEvent(
-    new PointerEvent('pointermove', {
-      bubbles: true,
-      clientX: x,
-      clientY: y,
-      pointerType: 'mouse',
-    }),
+  pointTo(
+    block.ownerDocument,
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+    block,
   );
 };
 
@@ -160,7 +177,7 @@ export const handleOfPointedSection = async (
   });
 };
 
-/** Sends a pointer event at (`x`, `y`) of the window, as a mouse does. */
+/** Sends a pointer event of a drag at (`x`, `y`) of the window, as a mouse does. */
 export const pointer = (
   type: 'pointerdown' | 'pointermove' | 'pointerup',
   on: EventTarget,

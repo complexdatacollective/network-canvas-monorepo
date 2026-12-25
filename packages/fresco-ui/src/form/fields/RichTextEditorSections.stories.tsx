@@ -17,6 +17,7 @@ import {
   handleOfPointedSection,
   pickUpHandle,
   pointer,
+  pointTo,
   settledAt,
   tabOfPointedBlock,
 } from '../../storybook-support/blockChrome';
@@ -925,22 +926,6 @@ const sectionIn = (editor: HTMLElement, selector: string): HTMLElement => {
   const found = editor.querySelector(selector);
   if (!(found instanceof HTMLElement)) throw new Error(`No ${selector}`);
   return found;
-};
-
-/**
- * Moves the pointer to (`x`, `y`) of the window, as a mouse does, over
- * whatever is drawn there.
- */
-const pointTo = (document: Document, x: number, y: number) => {
-  const target = document.elementFromPoint(x, y) ?? document.body;
-  target.dispatchEvent(
-    new PointerEvent('pointermove', {
-      bubbles: true,
-      clientX: x,
-      clientY: y,
-      pointerType: 'mouse',
-    }),
-  );
 };
 
 /**
