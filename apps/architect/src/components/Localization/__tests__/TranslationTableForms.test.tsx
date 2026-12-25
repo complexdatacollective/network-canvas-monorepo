@@ -406,7 +406,7 @@ describe('editing the text of a form in the translation table', () => {
     const { store, user } = renderTable();
     const editor = await openFormText(user, 'Spanish');
 
-    await chooseFromInsertMenu(user, editor, /^Form Field/);
+    await chooseFromInsertMenu(user, editor, /^Form field/);
 
     // The settings of the new field open under it, with the list open.
     const settings = await screen.findByRole('group', {

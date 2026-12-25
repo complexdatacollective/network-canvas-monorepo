@@ -192,7 +192,7 @@ test.describe('the translation table, for text that differs between languages', 
     ).toHaveCount(0);
     // A click on the mood field selects it, and the new field goes after it.
     await editor.locator('[data-field-question]').last().click();
-    await chooseFromInsertMenu(text, /^Form Field/);
+    await chooseFromInsertMenu(text, /^Form field/);
     // Only the form's own fields, by their attributes, in the list that opens
     // with the settings of the new field.
     const settings = text.getByRole('group', { name: 'Field settings' });
@@ -411,7 +411,7 @@ test.describe('the translation table, for text that differs between languages', 
     );
   });
 
-  test("creates the rules of a logic block in a form's text, which the stage has once the table is saved", async ({
+  test("creates the rules of a conditional section in a form's text, which the stage has once the table is saved", async ({
     architectPage: page,
     seed,
   }) => {
@@ -439,16 +439,17 @@ test.describe('the translation table, for text that differs between languages', 
 
     // A conditional section whose rules are written here.
     await chooseFromInsertMenu(text, /^Conditional section/);
-    const block = page.getByRole('group', {
-      name: 'Logic block settings',
+    const block = editor.locator('[data-logic-block-view]');
+    const settings = block.getByRole('group', {
+      name: 'Conditional section settings',
       exact: true,
     });
-    await expect(block).toBeVisible();
-    await attributes.chooseLogic(block, 'Rules');
+    await expect(settings).toBeVisible();
+    await attributes.chooseLogic(settings, 'Rules');
     await block.getByRole('button', { name: 'Add a rule' }).click();
     const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
     await expect(rule).toBeVisible();
-    await expectDrawnOver(rule, block);
+    await expectDrawnOver(rule, settings);
     await rule.getByRole('radio', { name: /^Ego - / }).click();
     await chooseAttribute(
       rule.locator('[data-field-name="options.attribute"]'),
@@ -482,7 +483,7 @@ test.describe('the translation table, for text that differs between languages', 
     );
     const [conditionId] = Object.keys(stage.conditions ?? {});
     expect(conditionId).toBeDefined();
-    // The text's logic block tests the new rules.
+    // The cases of the section depend on the new rules.
     expect(names).toContainEqual({ kind: 'condition', conditionId });
     expect(stage.conditions?.[conditionId ?? '']).toMatchObject({
       rules: [

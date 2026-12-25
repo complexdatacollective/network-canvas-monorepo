@@ -5,7 +5,7 @@ import { chooseFromInsertMenu } from '../rich-text.js';
 // A stage's form is a rich text document (`@codaco/protocol-builder`'s
 // `FormDocumentSection`, "Form Configuration"): text, with each field
 // as a block in it.
-// "Form Field", in the toolbar's Insert menu, puts a field in at the caret and
+// "Form field", in the toolbar's Insert menu, puts a field in at the caret and
 // opens its settings, with the list of attributes open; the new field's question is
 // typed into the block once the settings are closed. The field's tab, on the
 // field's top edge, shows its attribute's pill, a "Field settings" button
@@ -131,7 +131,7 @@ const DEFAULT_CONTROL_FOR_TYPE: Readonly<Record<string, string>> = {
 
 /**
  * Adds a field at the end of the form, on an attribute that does not exist
- * yet: the Insert menu's "Form Field", the picker's create row and type step, then the
+ * yet: the Insert menu's "Form field", the picker's create row and type step, then the
  * question typed into the new block. When `inputControl` is not the one a
  * new attribute of its type starts with, it is chosen on the field's control
  * (`chooseInputControl`).
@@ -165,7 +165,7 @@ export async function addFormField(
   const before = await fieldBlocks(section).count();
 
   await focusFormEndForField(section);
-  await chooseFromInsertMenu(formEditor(section), /^Form Field/);
+  await chooseFromInsertMenu(formEditor(section), /^Form field/);
   // The list of attributes opens over the page, outside the settings.
   const settings = fieldSettings(section);
   await page

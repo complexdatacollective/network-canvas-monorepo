@@ -194,7 +194,7 @@ test('a form field put in and left with no attribute is no change to undo', asyn
   const before = await fields.count();
 
   await focusFormEndForField(form);
-  await chooseFromInsertMenu(formEditor(form), /^Form Field/);
+  await chooseFromInsertMenu(formEditor(form), /^Form field/);
   const list = page.getByRole('combobox', {
     name: 'Find or create an attribute',
   });
@@ -213,7 +213,7 @@ test('a form field put in and left with no attribute is no change to undo', asyn
 
   // Undo pressed while its settings are open takes the field out as well.
   await focusFormEndForField(form);
-  await chooseFromInsertMenu(formEditor(form), /^Form Field/);
+  await chooseFromInsertMenu(formEditor(form), /^Form field/);
   await expect(fields).toHaveCount(before + 1);
   // The list of attributes can cover the toolbar.
   await expect(list).toBeVisible();

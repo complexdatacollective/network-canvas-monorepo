@@ -99,18 +99,17 @@ export class TextAttributes {
   }
 
   /**
-   * Chooses what the cases of conditional text or of a conditional section
-   * depend on, in its settings: "Rules", "An answer" or "A number".
+   * Chooses what the cases of conditional text or of a conditional section that
+   * was just put in depend on, in its `settings`: "Rules", "An answer" or
+   * "A number".
    */
   async chooseLogic(settings: Locator, kind: string): Promise<void> {
-    const control = settings.getByRole('combobox', {
-      name: 'Cases depend on',
-    });
-    await control.click();
-    await this.page
+    await settings
       .getByRole('option', { name: new RegExp(`^${kind}`) })
       .click();
-    await expect(control).toHaveText(kind);
+    await expect(
+      settings.getByRole('combobox', { name: 'Cases depend on' }),
+    ).toHaveText(kind);
   }
 
   /**
@@ -119,12 +118,7 @@ export class TextAttributes {
    */
   async insertLogic(label: string, kind: string): Promise<void> {
     await chooseFromInsertMenu(this.field(label), /^Conditional text/);
-    await this.logicSettings()
-      .getByRole('option', { name: new RegExp(`^${kind}`) })
-      .click();
-    await expect(
-      this.logicSettings().getByRole('combobox', { name: 'Cases depend on' }),
-    ).toHaveText(kind);
+    await this.chooseLogic(this.logicSettings(), kind);
   }
 
   /** The settings of conditional text, which open under its line. */
