@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto';
 
-import { Effect } from 'effect';
-
 import type { ResourceContentKindSchema } from '@codaco/protocol-builder-core/contract/schemas';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
 import { prisma, type TransactionClient } from '~/lib/db';
@@ -9,8 +7,7 @@ import type { StagedResource as StagedRow } from '~/lib/db/generated/client';
 import type { Person } from '~/lib/protocol-draft/types';
 import { withLineageLock } from '~/lib/protocol/lineageLock';
 import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
-import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { findStoredFile } from '~/lib/storage/readStoredFile';
 import {
   claimUploads,
   expireUploads,
@@ -64,19 +61,6 @@ async function stageOnce(
   });
 }
 
-/** The contents of a file in the current storage, or `null` without them. */
-export async function readStoredFile(key: string): Promise<Uint8Array | null> {
-  const storageLayer = await getStorageLayer();
-  return Effect.gen(function* () {
-    const assetStorage = yield* AssetStorage;
-    return yield* assetStorage.readAsset(key);
-  }).pipe(
-    Effect.catchTag('AssetStorageError', () => Effect.succeed(null)),
-    Effect.provide(storageLayer),
-    Effect.runPromise,
-  );
-}
-
 const extensionOf = (fileName: string) => {
   const dot = fileName.lastIndexOf('.');
   return dot > 0 ? fileName.slice(dot).toLowerCase() : '';
@@ -108,7 +92,7 @@ export async function stageUpload({
   });
   if (!upload) return { status: 'notUploaded' };
   const key = (await secureUploads([uploadedKey])).get(uploadedKey);
-  const contents = key === undefined ? null : await readStoredFile(key);
+  const contents = key === undefined ? null : await findStoredFile(key);
   if (key === undefined || !contents) return { status: 'unavailable' };
   if (contents.byteLength === 0) return { status: 'empty' };
 

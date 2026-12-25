@@ -16,7 +16,6 @@ import {
   discardStaged,
   type Edit,
   listStaged,
-  readStoredFile,
   type StagedResource,
   stageKey,
   stageUpload,
@@ -27,6 +26,7 @@ import { runOnServer } from '~/lib/protocol-editing/runOnServer';
 import { versionIdIn } from '~/lib/protocol-editing/versionProtocolId';
 import { StoredManifestSchema } from '~/lib/protocol/storedManifest';
 import { readVersionDocument } from '~/lib/protocol/versionDocument';
+import { findStoredFile } from '~/lib/storage/readStoredFile';
 
 /** The draft or the published version that some resources belong to. */
 type ResourceOwner = Pick<Draft, 'lineageId' | 'sections' | 'assets'>;
@@ -307,7 +307,7 @@ export const inspectResource = Effect.fnUntraced(function* (
     return { status: 'ok' as const, data: { descriptor } };
   }
   if (!file) return failed('notFound', resourceId);
-  const contents = yield* runOnServer(() => readStoredFile(file.key));
+  const contents = yield* runOnServer(() => findStoredFile(file.key));
   if (!contents) return failed('unreachable', resourceId);
   const content = new TextDecoder().decode(contents);
 

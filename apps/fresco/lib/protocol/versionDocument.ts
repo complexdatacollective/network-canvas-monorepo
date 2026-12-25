@@ -1,4 +1,3 @@
-import { Effect } from 'effect';
 import { z } from 'zod/mini';
 
 import {
@@ -15,8 +14,7 @@ import {
   StoredManifestSchema,
 } from '~/lib/protocol/storedManifest';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
-import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { readStoredFile } from '~/lib/storage/readStoredFile';
 
 type VersionDocument =
   | {
@@ -36,11 +34,7 @@ const OriginalProtocolSchema = z.object({
 
 async function readOriginalProtocol(key: string) {
   try {
-    const storageLayer = await getStorageLayer();
-    const archive = await Effect.gen(function* () {
-      const assetStorage = yield* AssetStorage;
-      return yield* assetStorage.readAsset(key);
-    }).pipe(Effect.provide(storageLayer), Effect.runPromise);
+    const archive = await readStoredFile(key);
     const reader = createNetcanvasReader(await loadNetcanvasArchive(archive));
     return OriginalProtocolSchema.parse(await reader.readProtocol());
   } catch (error) {
