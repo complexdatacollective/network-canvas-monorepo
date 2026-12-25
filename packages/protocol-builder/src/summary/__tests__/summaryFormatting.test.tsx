@@ -122,7 +122,7 @@ it('names the stages without numbers in an app that shows none', () => {
         configuration={{}}
       />
     </SummaryContext.Provider>,
-    { protocol, hidesStageNumbers: true },
+    { protocol, numbersStages: false },
   );
 
   expect(

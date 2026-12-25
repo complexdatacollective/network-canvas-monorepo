@@ -483,7 +483,7 @@ describe('two people', () => {
     await until(ada.client.lease, isStatus('editing'));
     const ben = await open('ben');
     await until(ben.client.lease, isStatus('following'));
-    expect(ada.host.hidesStageNumbers).toBe(true);
+    expect(ada.host.numbersStages).toBe(false);
     expect(ben.host.protocol.getSnapshot().access).not.toHaveProperty(
       'startEditing',
     );

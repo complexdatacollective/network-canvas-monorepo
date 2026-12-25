@@ -26,7 +26,7 @@ import type { RemoteConnection } from './remoteConnection';
 export type HostBasics = Pick<
   ProtocolEditorHost,
   | 'appName'
-  | 'hidesStageNumbers'
+  | 'numbersStages'
   | 'preview'
   | 'preferences'
   | 'review'

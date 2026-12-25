@@ -1317,15 +1317,14 @@ describe('one problem at a time, in the panel', () => {
     act(() => {
       store.dispatch(setProtocolLockState('open-elsewhere'));
     });
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Fix for me' }),
-    );
+    const fix = within(dialog).getByRole('button', { name: 'Fix for me' });
+    await userEvent.click(fix);
 
-    expect(
-      await within(dialog).findByText(
-        'This protocol is open for editing in another tab, so it cannot be changed here. Make the change in that tab.',
-      ),
-    ).toBeVisible();
+    const reason =
+      'You are editing this protocol in another tab, so you can read it here but not change it.';
+    expect(await within(dialog).findByText(reason)).toBeVisible();
+    expect(fix).toHaveAttribute('aria-disabled', 'true');
+    expect(fix).toHaveAccessibleDescription(reason);
     expect(
       within(dialog).getByRole('heading', { name: 'The prompt is vague' }),
     ).toBeVisible();

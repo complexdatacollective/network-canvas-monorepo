@@ -229,10 +229,10 @@ export type ProtocolEditorHost = Readonly<{
   /** Inserted where a sentence must name the app: 'Architect', 'Fresco'. */
   appName: string;
   /**
-   * Set by a host that shows no numbers on its stages. Each place that names a
-   * stage then uses only its name.
+   * Whether the app shows the number of a stage. Without numbers, a sentence
+   * names a stage by its label alone.
    */
-  hidesStageNumbers?: true;
+  numbersStages: boolean;
   adapter: ProtocolBuilderAdapter;
   protocol: Readable<ProtocolSnapshot>;
   /** Resolves after `protocol` has the change. */

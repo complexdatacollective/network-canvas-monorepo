@@ -153,7 +153,7 @@ export const describeUnusableText = (intl: IntlShape, details: string) =>
 export type Words = Readonly<{
   intl: IntlShape;
   languageName: (locale: LocaleTag) => string;
-  stageNumbers: boolean;
+  numbersStages: boolean;
 }>;
 
 export type FormStoreApi = NonNullable<ContextType<typeof FormStoreContext>>;
@@ -514,10 +514,10 @@ const useGetProtocol = () => {
 const useWords = () => {
   const intl = useAppIntl();
   const languageName = useLanguageName();
-  const stageNumbers = useStageNumbers();
-  const words = useRef<Words>({ intl, languageName, stageNumbers });
+  const numbersStages = useStageNumbers();
+  const words = useRef<Words>({ intl, languageName, numbersStages });
   useLayoutEffect(() => {
-    words.current = { intl, languageName, stageNumbers };
+    words.current = { intl, languageName, numbersStages };
   });
   return words;
 };

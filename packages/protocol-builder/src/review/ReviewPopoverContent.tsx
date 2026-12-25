@@ -30,7 +30,6 @@ import type { EditorPlace } from '../host/editorHost.ts';
 import {
   useEditorHost,
   useEditorReadOnly,
-  useStageNumbers,
   useEditorProtocol,
 } from '../host/EditorHostProvider.tsx';
 import type { FixPlace } from './describeFix.ts';
@@ -489,8 +488,7 @@ const ReviewPopoverContent = ({
   place = null,
 }: ReviewPopoverContentProps) => {
   const intl = useAppIntl();
-  const { appName, review } = useEditorHost();
-  const stageNumbers = useStageNumbers();
+  const { appName, numbersStages, review } = useEditorHost();
   const canChoose = !useEditorReadOnly();
   const { run, summary, findings, counts } = useReviewSessionState(session);
   // Opened where the researcher is fixing problems themselves, the list
@@ -631,7 +629,7 @@ const ReviewPopoverContent = ({
     const status = finding.status === 'undecided' ? null : finding.status;
     const link =
       finding.status === 'mine' || finding.status === 'done'
-        ? formatLocationLink(intl, finding.fixPlace, stageNumbers)
+        ? formatLocationLink(intl, finding.fixPlace, { numbersStages })
         : null;
     return (
       <li
@@ -656,7 +654,9 @@ const ReviewPopoverContent = ({
             <span className="text-sm text-current/70">
               {intl.formatMessage(messages.meta, {
                 severity: intl.formatMessage(severityMessage(finding.severity)),
-                location: formatLocation(intl, finding.location, stageNumbers),
+                location: formatLocation(intl, finding.location, {
+                  numbersStages,
+                }),
               })}
             </span>
           </span>

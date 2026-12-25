@@ -882,6 +882,7 @@ describe('VariableEditor', () => {
   });
 
   it('exposes a fully read-only surface without live-looking actions', () => {
+    const onSubmitDocument = submitting();
     render(
       <VariableEditor
         {...createProps({
@@ -902,6 +903,7 @@ describe('VariableEditor', () => {
             ],
           },
           readOnly: true,
+          onSubmitDocument,
         })}
       />,
     );
@@ -915,9 +917,10 @@ describe('VariableEditor', () => {
     expect(
       screen.getByRole('button', { name: 'Create new option' }),
     ).toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: 'Create attribute' }),
-    ).toBeDisabled();
+    const create = screen.getByRole('button', { name: 'Create attribute' });
+    expect(create).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(create);
+    expect(onSubmitDocument).not.toHaveBeenCalled();
   });
 
   it('keeps a null options draft open when local validation rejects it', async () => {

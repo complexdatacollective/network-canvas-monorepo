@@ -299,7 +299,7 @@ describe('tab ownership', () => {
     store.dispatch(setProtocolLockState('open-elsewhere'));
 
     expect(await sessionOf(store).start()).toEqual({
-      status: 'cancelled',
+      status: 'notEditing',
     });
     expect(client.requestReview).not.toHaveBeenCalled();
     await sessionOf(store).setShareReviews(true);
@@ -329,7 +329,7 @@ describe('tab ownership', () => {
     answerWith({ kind: 'result', result: RESULT });
 
     // Nothing could be saved from here, so nothing completed.
-    expect(await run).toEqual({ status: 'notSaved' });
+    expect(await run).toEqual({ status: 'notEditing' });
     expect(stateOf(store).run.status).toBe('idle');
     expect(stateOf(store).summary).toBeNull();
     expect((await readReviewRecord(a)).review).toBeNull();

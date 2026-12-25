@@ -15,11 +15,11 @@ import { createMemoryEditorHost } from '../testing/memoryEditorHost.tsx';
 import IssuesPanel from './IssuesPanel.tsx';
 import type { StageIssues } from './useStageIssues.tsx';
 
-type PopupProps = Readonly<{ protocol: CurrentProtocol }> &
+type PopupProps = Readonly<{ protocol: CurrentProtocol; isLow?: boolean }> &
   ComponentProps<typeof IssuesPanel>;
 
 /** The column with no padding that an app's popup gives the panel. */
-function Popup({ protocol, ...props }: PopupProps) {
+function Popup({ protocol, isLow = false, ...props }: PopupProps) {
   const [host] = useState(() => createMemoryEditorHost({ protocol }));
   return (
     <DialogProvider>
@@ -28,7 +28,7 @@ function Popup({ protocol, ...props }: PopupProps) {
           <Surface
             noContainer
             spacing="none"
-            className="flex max-w-2xl flex-col"
+            className={`flex max-w-2xl flex-col ${isLow ? 'max-h-60' : ''}`}
           >
             <IssuesPanel {...props} />
           </Surface>
@@ -127,5 +127,24 @@ export const StageProblemsAndProtocolNotes: Story = {
     await expect(
       canvas.getByText('Notes about the whole protocol'),
     ).toBeInTheDocument();
+  },
+};
+
+/** In a low window all of the lists scroll together, under one count. */
+export const LowWindow: Story = {
+  args: { protocol: PROTOCOL_WITH_ISSUES, stage: STAGE, isLow: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const list = canvas.getByRole('list', {
+      name: 'Problems that your changes cause in other parts of the protocol',
+    });
+    const scroller = list.parentElement;
+    if (scroller === null) throw new Error('The list is not in the panel');
+    await expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    for (const child of Array.from(scroller.children)) {
+      if (child instanceof HTMLHRElement) continue;
+      await expect(child.scrollHeight).toBe(child.clientHeight);
+    }
+    await expect(canvas.getByText('9 issues')).toBeVisible();
   },
 };

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Redacted } from 'effect';
 import { useRef, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
@@ -311,6 +312,28 @@ export const ProblemWithRating: Story = {
   },
 };
 
+/** The choices about a problem are unavailable to a reader, who sees why. */
+export const ProblemReadOnly: Story = {
+  args: {
+    access: {
+      state: 'readOnly',
+      reason: { kind: 'person', displayName: Redacted.make('Ana Ruiz Ortega') },
+    },
+    review: { ...ownModelOnly, record: recordOf(protocol, FINDINGS) },
+  },
+  play: async ({ canvasElement }) => {
+    const page = await openFirstProblem(canvasElement);
+    const reason =
+      'Ana Ruiz Ortega is editing this protocol, so you can read it but not change it.';
+    await expect(page.getByText(reason)).toBeVisible();
+    for (const name of ['Dismiss', 'Fix it myself', 'Fix for me']) {
+      const choice = page.getByRole('button', { name });
+      await expect(choice).toHaveAttribute('aria-disabled', 'true');
+      await expect(choice).toHaveAccessibleDescription(reason);
+    }
+  },
+};
+
 /** A researcher who may only read the protocol is told why nothing changes. */
 export const ReadOnly: Story = {
   args: {
@@ -327,20 +350,10 @@ export const ReadOnly: Story = {
 };
 
 /** The choices about a problem say why they do nothing. */
-export const ProblemReadOnly: Story = {
-  args: ReadOnly.args,
-  play: async ({ canvasElement }) => {
-    const page = await openFirstProblem(canvasElement);
-    await expect(
-      page.getByRole('button', { name: 'Fix for me' }),
-    ).toHaveAccessibleDescription(/open for editing in another tab/);
-  },
-};
-
 /** An app that shows no numbers on its stages uses only their names. */
 export const WithoutStageNumbers: Story = {
   args: {
-    hidesStageNumbers: true,
+    numbersStages: false,
     review: { ...ownModelOnly, record: recordOf(protocol, FINDINGS) },
   },
   play: async ({ canvasElement }) => {

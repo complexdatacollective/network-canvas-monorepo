@@ -5,7 +5,7 @@ import type {
 } from '@codaco/protocol-builder-core/derived/translationRows';
 import type { CurrentProtocol, LocaleTag } from '@codaco/protocol-validation';
 
-import type { EditorPlace } from '../../host/editorHost.ts';
+import type { EditorPlace, ProtocolEditorHost } from '../../host/editorHost.ts';
 import { interfaceDisplayName } from '../../interfaces/interfaceNames.ts';
 import { nameLocalizedText } from '../../localization/localizedTextNames.ts';
 
@@ -20,7 +20,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.languages.textPlaces.stage',
     defaultMessage: 'Stage',
     description:
-      'As stagePosition, in an app that shows no numbers on its stages: the heading then reads “Stage · Welcome · Information”.',
+      'As stagePosition, in an app that does not number the stages: begins the heading of a group of rows in the translation table, before the stage’s name, as in “Stage · Welcome · Information”, and names the stage in the message shown when saving the translations is refused.',
   },
   codebook: {
     id: 'protocolBuilder.languages.textPlaces.codebook',
@@ -118,7 +118,7 @@ export const describePlace = (
   intl: IntlShape,
   protocol: CurrentProtocol,
   place: TranslationPlace,
-  stageNumbers: boolean,
+  { numbersStages }: Pick<ProtocolEditorHost, 'numbersStages'>,
 ): PlaceDetails => {
   const { codebook } = protocol;
   const unnamed = intl.formatMessage(messages.unnamed);
@@ -131,7 +131,7 @@ export const describePlace = (
         stage === undefined || stage.label === ''
           ? { text: unnamed, lang: null }
           : { text: stage.label, lang: null };
-      const kind = stageNumbers
+      const kind = numbersStages
         ? intl.formatMessage(messages.stagePosition, { position: index + 1 })
         : intl.formatMessage(messages.stage);
       return {

@@ -1179,6 +1179,69 @@ describe('the right to edit is lost with an unsaved stage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finished Editing' }));
   };
 
+  it('asks before it replaces shared wording that another person has changed', async () => {
+    const composerId = fixtureStageId('network-composer-1');
+    const client = open({ stageId: composerId });
+    await nameField();
+    fireEvent.click(
+      await screen.findByRole('switch', { name: 'Customize built-in wording' }),
+    );
+    const hint = await screen.findByRole('textbox', {
+      name: 'Name box placeholder',
+    });
+    fireEvent.paste(hint, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? 'Mine.' : ''),
+      },
+    });
+    await waitFor(() =>
+      expect(finishButton()).not.toHaveAttribute('aria-disabled'),
+    );
+    const typed = hint.textContent;
+    expect(typed).toContain('Mine.');
+
+    const word = () =>
+      client.host('draft').protocol.getSnapshot().protocol.interfaceText
+        ?.networkComposer?.addNamePlaceholder;
+    const changeWord = (key: string) => {
+      const { protocol } = client.host('draft').protocol.getSnapshot();
+      client.setProtocol({
+        ...protocol,
+        interfaceText: {
+          ...protocol.interfaceText,
+          networkComposer: {
+            ...protocol.interfaceText?.networkComposer,
+            [key]: { 'en-US': 'Theirs' },
+          },
+        },
+      });
+    };
+
+    act(() => client.setLease(following));
+    act(() => changeWord('connection'));
+    act(() => client.setLease(editing));
+    await waitFor(() => expect(finishButton()).toBeVisible());
+    expect(keptChanges()).not.toBeInTheDocument();
+
+    act(() => client.setLease(following));
+    act(() => changeWord('addNamePlaceholder'));
+    act(() => client.setLease(editing));
+    expect(
+      await screen.findByText(
+        'You can edit again, and your unsaved changes are kept',
+      ),
+    ).toBeVisible();
+    expect(changedRows()).toEqual([
+      ['Other settings', 'As savedAlso changed by another person', 'Changed'],
+    ]);
+    expect(word()).toEqual({ 'en-US': 'Theirs' });
+
+    await restore();
+    await waitFor(() => expect(word()).toEqual({ 'en-US': typed }), {
+      timeout: 5000,
+    });
+  });
+
   it('restores a setting that the other person emptied', async () => {
     const client = open({ stageId }, { client: withScript() });
     await nameField();

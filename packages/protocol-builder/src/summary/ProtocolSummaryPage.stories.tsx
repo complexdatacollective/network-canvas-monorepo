@@ -55,5 +55,11 @@ export const Summary: Story = {
     await expect(
       canvas.getByRole('heading', { name: 'Contents' }),
     ).toBeVisible();
+    // An unnamed page would give its margin to everything that a host prints.
+    const pages = Array.from(document.styleSheets)
+      .flatMap((sheet) => Array.from(sheet.cssRules))
+      .filter((rule) => rule instanceof CSSPageRule)
+      .map(({ selectorText }) => selectorText);
+    await expect(new Set(pages)).toEqual(new Set(['protocol-summary']));
   },
 };

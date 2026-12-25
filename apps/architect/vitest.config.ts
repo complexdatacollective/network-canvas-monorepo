@@ -188,6 +188,7 @@ export default defineConfig({
             'cva',
             'cva/config',
             'jszip',
+            'motion/react',
             // The app's own analytics entrypoints; @codaco/interview's
             // resolveClient lazily imports the no-external build too.
             'posthog-js/dist/exception-autocapture',

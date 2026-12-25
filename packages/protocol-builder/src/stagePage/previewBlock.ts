@@ -8,7 +8,7 @@ import type { StageCheckSnapshot } from '../stage-editor-contract.ts';
  *
  * - `checking`: the first check since the stage opened has not finished.
  * - `refused`: the check refuses the draft. Whether its problems are listed
- *   under Issues is the Issues list's own answer (`useIssuesToolbarControl`'s
+ *   under Issues is the Issues list's own answer (`useStageIssues`'s
  *   `listed`), not the check's: a field left empty refuses the draft and is
  *   not listed until a save or a preview is refused, and the tooltip must not
  *   point to a list that is not there.

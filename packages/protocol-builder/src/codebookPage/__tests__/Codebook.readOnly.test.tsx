@@ -75,7 +75,9 @@ describe('Codebook while another person edits the protocol', () => {
     expect(
       screen.queryByRole('button', { name: 'Delete attribute' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).toHaveAccessibleDescription(REASON);
   });
 
   it('gives focus to the row that was opened last', async () => {

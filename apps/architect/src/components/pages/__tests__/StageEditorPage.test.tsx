@@ -117,6 +117,28 @@ describe('the stage editor’s page', () => {
     ).toHaveTextContent('Configure content');
   });
 
+  it('keeps clear of the bars that Architect draws over the page', async () => {
+    await openPage();
+    const outline = screen
+      .getByRole('navigation', { name: 'Stage sections' })
+      .closest<HTMLElement>('[style*="--protocol-builder-covered-top"]');
+    const page = outline?.parentElement?.closest<HTMLElement>(
+      '[style*="--protocol-builder-covered-top"]',
+    );
+    const covered = (element: HTMLElement | null | undefined) =>
+      ['top', 'bottom'].map((edge) =>
+        element?.style.getPropertyValue(`--protocol-builder-covered-${edge}`),
+      );
+    const toolbar = 'var(--architect-action-toolbar-reach)';
+    expect(covered(outline)).toEqual(['var(--architect-nav-height)', toolbar]);
+    expect(covered(page)).toEqual(['var(--architect-nav-bar-reach)', toolbar]);
+    // What the browser itself keeps clear, for a field that takes focus.
+    expect(page?.style.scrollPaddingBlockStart).toBe(
+      'var(--architect-nav-bar-reach)',
+    );
+    expect(page?.style.scrollPaddingBlockEnd).toBe(toolbar);
+  });
+
   it('leaves at once when Cancel has nothing to lose', async () => {
     const { user, cancel } = await openPage();
 

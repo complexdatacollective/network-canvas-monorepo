@@ -27,7 +27,8 @@ const meta = {
   title: 'Dashboard/InterviewsTable/Table',
   component: InterviewsTable,
   render: () => (
-    <NuqsTestingAdapter hasMemory>
+    // The adapter for Next also keeps an update until the address contains it.
+    <NuqsTestingAdapter hasMemory autoResetQueueOnUpdate={false}>
       <ExportProgressProvider>
         <DashboardMain>
           <InterviewsTable

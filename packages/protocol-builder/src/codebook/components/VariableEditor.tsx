@@ -48,6 +48,7 @@ import type {
 } from '../../form/arrayFields/Option.tsx';
 import { isOptionList } from '../../form/arrayFields/Options.tsx';
 import { focusFirstInvalidControl } from '../../form/focusFirstInvalidControl.ts';
+import { useReadOnlyReasonId } from '../../host/ReadOnlyReason.tsx';
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 import type { ProtocolBuilderProtocolContext } from '../../protocol-context.ts';
 import LockedOptions from '../../sections/LockedOptions.tsx';
@@ -527,6 +528,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
   const optionsLocked =
     lockedOptions !== null || draft.readOnly === true || optionsLeftAlone;
   const interactionDisabled = readOnly || busy;
+  const readOnlyReasonId = useReadOnlyReasonId();
   const rowChoice: OptionsRowChoice | undefined =
     optionRowChoice !== undefined && hasOptions && !optionsLocked
       ? {
@@ -860,9 +862,9 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
         type="submit"
         form={formId}
         color="primary"
-        disabled={
-          interactionDisabled || (unchangedUpdate && !rowChoicesChanged)
-        }
+        disabled={busy || (!readOnly && unchangedUpdate && !rowChoicesChanged)}
+        aria-disabled={readOnly || undefined}
+        aria-describedby={readOnly ? readOnlyReasonId : undefined}
         aria-busy={busy}
       >
         {intl.formatMessage(

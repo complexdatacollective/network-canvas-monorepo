@@ -40,7 +40,7 @@ function AskForReview({ of }: Readonly<{ of: ReviewSession }>) {
 const open = async (
   review: MemoryEditorHostOptions['review'],
   ui: (session: ReviewSession) => ReactNode,
-  options: Pick<MemoryEditorHostOptions, 'access' | 'hidesStageNumbers'> = {},
+  options: Pick<MemoryEditorHostOptions, 'access' | 'numbersStages'> = {},
 ) => {
   const host = createMemoryEditorHost({ protocol, review, ...options });
   const opened = createReviewSession(host, { locale: () => 'en' });
@@ -101,14 +101,29 @@ const ownModel = {
 } as const;
 
 describe('what a host without its own service offers', () => {
+  // A browser can remember a provider from an app that has the service.
+  const hostedWriter = {
+    writer: 'anthropic',
+    ownModel: OWN_MODEL_SETTINGS,
+  } as const;
+
   it('is only the researcher’s own model, and no limit of a service', async () => {
-    const dialog = await openDialog({ settings: ownModel });
+    const dialog = await openDialog({ settings: hostedWriter });
     await toLastStep(dialog);
     expect(
       dialog.getByRole('textbox', { name: 'Endpoint address' }),
     ).toHaveValue(OWN_MODEL_SETTINGS.address);
     expect(dialog.queryAllByRole('option')).toEqual([]);
     expect(dialog.queryByText(/reviews? left/i)).toBeNull();
+  });
+
+  it('is not the limit that is shown when the host has a service', async () => {
+    const dialog = await openDialog({
+      hosted: hostedService().service,
+      settings: hostedWriter,
+    });
+    await toLastStep(dialog);
+    expect(dialog.getByText(/reviews? left/i)).toBeInTheDocument();
   });
 
   it('is every provider beside it when the host has a service', async () => {
@@ -166,10 +181,7 @@ describe('the name of the stage that a problem is in', () => {
   });
 
   it('is used alone where the host shows no numbers', async () => {
-    await openPanel(
-      { settings: ownModel, record },
-      { hidesStageNumbers: true },
-    );
+    await openPanel({ settings: ownModel, record }, { numbersStages: false });
     const [first] = protocol.stages;
     expect(
       screen.getByText(new RegExp(`${first?.label}$`)),
@@ -180,7 +192,7 @@ describe('the name of the stage that a problem is in', () => {
 
 describe('a problem that a person who only reads opens', () => {
   const reason =
-    'This protocol is open for editing in another tab, so it cannot be changed here. Make the change in that tab.';
+    'You are editing this protocol in another tab, so you can read it here but not change it.';
 
   it('has choices that say why they do nothing', async () => {
     await openPanel(

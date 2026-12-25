@@ -4,12 +4,17 @@ import { Redacted } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
+import { protocolSections } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type { EditorPlace } from '../../host/editorHost.ts';
-import type { InMemoryHost } from '../host/createInMemoryHost.ts';
 import {
+  createInMemoryHost,
+  type InMemoryHost,
+} from '../host/createInMemoryHost.ts';
+import {
+  createEditorHostOver,
   createMemoryEditorHost,
   type MemoryEditorHost,
 } from '../memoryEditorHost.tsx';
@@ -284,3 +289,26 @@ async function rename(
     revision: acquired.revision,
   });
 }
+
+describe('createEditorHostOver', () => {
+  const [stage] = protocol.stages;
+  const overStageOutsideOrder = (options?: { tolerateStageOrder: boolean }) => {
+    const host = createInMemoryHost({
+      sections: {
+        ...Object.fromEntries(protocolSections({ ...protocol, stages: [] })),
+        [sectionId({ kind: 'stage', stageId: stage?.id ?? '' })]: { ...stage },
+      },
+    });
+    return createEditorHostOver(host, options);
+  };
+
+  it('does not make a protocol from a stage that the order does not name', () => {
+    expect(() => overStageOutsideOrder()).toThrow(/order/i);
+  });
+
+  it('leaves such a stage out for a test that writes it before its place', () => {
+    expect(
+      stored(overStageOutsideOrder({ tolerateStageOrder: true })).stages,
+    ).toEqual([]);
+  });
+});

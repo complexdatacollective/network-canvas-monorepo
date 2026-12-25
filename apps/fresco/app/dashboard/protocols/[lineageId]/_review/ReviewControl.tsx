@@ -61,18 +61,18 @@ const messages = defineMessages({
     description:
       'Said to people who use a screen reader when the automated review of a protocol could not be completed. “Review protocol” is the label of a button.',
   },
-  notSaved: {
-    id: 'fresco.ReviewControl.notSaved',
+  notEditing: {
+    id: 'fresco.ReviewControl.notEditing',
     defaultMessage: 'The review was not saved',
     description:
-      'Title of the message shown when the automated review of a protocol is finished, but the researcher can no longer edit the protocol.',
+      'Title of the message shown when an automated review of a protocol was requested or finished while the person could not edit the protocol, for example because another person had started to edit it.',
   },
-  notSavedReason: {
-    id: 'fresco.ReviewControl.notSavedReason',
+  notEditingDescription: {
+    id: 'fresco.ReviewControl.notEditingDescription',
     defaultMessage:
-      'You could no longer edit the protocol when the review was finished. Start the review again when you can edit.',
+      'A review can be saved only while you are editing the protocol. When you can edit again, start another review.',
     description:
-      'Text of the message shown when the automated review of a protocol is finished, but the researcher can no longer edit the protocol.',
+      'Body of the message shown when an automated review of a protocol was requested or finished while the person could not edit the protocol.',
   },
 });
 
@@ -128,11 +128,11 @@ export default function ReviewControl({
       );
     }
     // A review can take minutes, so the message stays until it is closed.
-    if (status === 'notSaved') {
+    if (status === 'notEditing') {
       add({
-        title: intl.formatMessage(messages.notSaved),
-        description: intl.formatMessage(messages.notSavedReason),
-        variant: 'info',
+        title: intl.formatMessage(messages.notEditing),
+        description: intl.formatMessage(messages.notEditingDescription),
+        variant: 'destructive',
         timeout: 0,
       });
     }

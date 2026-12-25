@@ -73,8 +73,8 @@ export function createFakeClient({
     const host = createMemoryEditorHost({
       protocol: stored,
       access,
+      numbersStages: false,
       resources,
-      hidesStageNumbers: true,
     });
     host.protocol.subscribe(() => {
       sequence += 1;
@@ -113,8 +113,8 @@ export function createFakeClient({
           versionNumber: Number(source.slice(1)),
         },
       },
+      numbersStages: false,
       resources,
-      hidesStageNumbers: true,
     });
     versionHosts.set(source, host);
     return host;

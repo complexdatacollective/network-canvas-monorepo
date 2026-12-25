@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   expect,
   screen,
@@ -18,6 +18,7 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 import { withFrescoLocale } from '~/i18n/withFrescoLocale';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
+import { withLastingHost } from '~/lib/protocol-editing/testing/withLastingHost';
 import {
   createReviewStorage,
   withReviewStorage,
@@ -58,6 +59,8 @@ type ExampleProps = Readonly<{
   importUnavailable: string | null;
   /** Whether the browser has a review of the protocol. */
   isReviewed?: boolean;
+  /** Receives the change of the right to edit, for a story to make. */
+  onOpen?: (setLease: (lease: LeaseView) => void) => void;
 }>;
 
 const Example = ({
@@ -67,8 +70,9 @@ const Example = ({
   lease,
   importUnavailable,
   isReviewed = false,
+  onOpen,
 }: ExampleProps) => {
-  const [client] = useState(() => {
+  const [example] = useState(() => {
     const contents = fixtureAssetContentFor(protocol.assetManifest ?? {});
     const files: Record<string, Blob> = {};
     for (const [id, asset] of Object.entries(protocol.assetManifest ?? {})) {
@@ -88,7 +92,14 @@ const Example = ({
         apiKey: '',
       },
     );
-    if (importUnavailable === null) return withReviewStorage(fake, storage);
+    if (importUnavailable === null) {
+      // Its host does not follow edits, so only a story of the lease uses it.
+      const lasting = onOpen === undefined ? fake : withLastingHost(fake);
+      return {
+        client: withReviewStorage(lasting, storage),
+        changeLease: fake.setLease,
+      };
+    }
     const host = fake.host(source);
     const limited = {
       ...host,
@@ -100,8 +111,13 @@ const Example = ({
         },
       },
     };
-    return { ...fake, host: () => limited };
+    return {
+      client: { ...fake, host: () => limited },
+      changeLease: fake.setLease,
+    };
   });
+  const { client } = example;
+  useEffect(() => onOpen?.(example.changeLease), [onOpen, example]);
   const Shown = pages[page];
   return (
     <LeaveGuardProvider>
@@ -340,7 +356,7 @@ const typeTranslation = async (
   await userEvent.type(editor, translation);
 };
 
-const SPANISH_WELCOME = /^Stage · Welcome.*\bConfigure content Spanish$/;
+const SPANISH_WELCOME = /^Stage · .*Welcome.*Configure content Spanish$/;
 
 const missingTranslations = (canvasElement: HTMLElement) =>
   within(canvasElement).queryAllByText('Missing translations');
@@ -359,7 +375,7 @@ export const Languages: Story = {
     await typeTranslation(table, SPANISH_WELCOME, 'Gracias por participar.');
     await typeTranslation(
       table,
-      /^Stage · About the study.*\bConfigure content Spanish$/,
+      /^Stage · .*About the study.*Configure content Spanish$/,
       'Este estudio trata de su apoyo.',
     );
     await userEvent.click(table.getByRole('button', { name: 'Save' }));
@@ -569,6 +585,26 @@ export const Review: Story = {
   },
 };
 
+const startReview = async (canvasElement: HTMLElement) => {
+  await title(canvasElement, 'Protocol review');
+  await userEvent.click(
+    await within(canvasElement).findByRole('button', { name: REVIEW_BUTTON }),
+  );
+  const start = () => screen.queryByRole('button', { name: 'Start review' });
+  while (start() === null) {
+    const heading = screen.queryByRole('dialog')?.textContent;
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Continue' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).not.toBe(heading),
+    );
+  }
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Start review' }),
+  );
+};
+
 /** The dialog starts the review, and the panel shows its progress. */
 export const ReviewRunning: Story = {
   args: { page: 'review', protocol: reviewedProtocol },
@@ -581,23 +617,7 @@ export const ReviewRunning: Story = {
     return () => request.mockRestore();
   },
   play: async ({ canvasElement }) => {
-    await title(canvasElement, 'Protocol review');
-    await userEvent.click(
-      await within(canvasElement).findByRole('button', { name: REVIEW_BUTTON }),
-    );
-    const start = () => screen.queryByRole('button', { name: 'Start review' });
-    while (start() === null) {
-      const heading = screen.queryByRole('dialog')?.textContent;
-      await userEvent.click(
-        await screen.findByRole('button', { name: 'Continue' }),
-      );
-      await waitFor(() =>
-        expect(screen.getByRole('dialog').textContent).not.toBe(heading),
-      );
-    }
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Start review' }),
-    );
+    await startReview(canvasElement);
     await expect(
       await within(canvasElement).findByRole('button', {
         name: /Reviewing…/,
@@ -606,6 +626,44 @@ export const ReviewRunning: Story = {
     ).toBeVisible();
     await expect(
       await screen.findByRole('dialog', { name: 'Protocol review' }),
+    ).toBeVisible();
+  },
+};
+
+let startEditingAsAna: () => void = () => undefined;
+
+/** Another person starts to edit while the model writes the review. */
+export const ReviewNotSaved: Story = {
+  args: {
+    page: 'review',
+    protocol: reviewedProtocol,
+    onOpen: (change) => {
+      startEditingAsAna = () => change(following);
+    },
+  },
+  parameters: {
+    ...at('review'),
+    // A toast's title is an `h4` wherever the toast appears.
+    a11y: {
+      test: 'error',
+      config: { rules: [{ id: 'heading-order', enabled: false }] },
+    },
+  },
+  beforeEach: () => {
+    const request = spyOn(window, 'fetch').mockImplementation(() => {
+      startEditingAsAna();
+      return Promise.resolve(
+        Response.json({
+          choices: [{ message: { content: '{"findings":[]}' } }],
+        }),
+      );
+    });
+    return () => request.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    await startReview(canvasElement);
+    await expect(
+      await screen.findByText('The review was not saved'),
     ).toBeVisible();
   },
 };
@@ -625,7 +683,7 @@ export const ReviewWithAProblem: Story = {
   },
 };
 
-/** The review can be read, and the panel says why a fix is not applied. */
+/** The review can be read, and the panel says why a fix cannot be applied. */
 export const ReviewForAFollower: Story = {
   args: {
     page: 'review',
@@ -636,10 +694,10 @@ export const ReviewForAFollower: Story = {
   parameters: at('review'),
   play: async ({ canvasElement }) => {
     const { fix } = await openReview(canvasElement);
+    const reason = /^Ana Ruiz Ortega is editing this protocol/;
+    await expect(await screen.findByText(reason)).toBeVisible();
     await expect(fix).toHaveAttribute('aria-disabled', 'true');
-    await expect(
-      await screen.findByText(/because Ana Ruiz Ortega is editing/),
-    ).toBeVisible();
+    await expect(fix).toHaveAccessibleDescription(reason);
   },
 };
 
@@ -653,8 +711,8 @@ export const ReviewOfAVersion: Story = {
   parameters: at('review', 'v3'),
   play: async ({ canvasElement }) => {
     const { fix } = await openReview(canvasElement);
-    await expect(fix).toHaveAttribute('aria-disabled', 'true');
     await expect(await screen.findByText(/published version 3/)).toBeVisible();
+    await expect(fix).toHaveAttribute('aria-disabled', 'true');
   },
 };
 

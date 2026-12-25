@@ -31,6 +31,7 @@ import Providers from '~/components/Providers';
 import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
+import { withLastingHost } from '~/lib/protocol-editing/testing/withLastingHost';
 import {
   createReviewStorage,
   withReviewStorage,
@@ -108,6 +109,7 @@ const FOLLOWING: LeaseView = {
   requested: false,
 };
 const REASON = 'Ana Ruiz Ortega is editing, so you can only view the draft.';
+const SPANISH_WELCOME = /^Stage · .*Welcome.*Configure content Spanish$/;
 const FAMILY = '🧑‍🤝‍🧑';
 
 type Page =
@@ -188,33 +190,6 @@ const withStorageProblem = (
     resources: { ...host.resources, importUnavailable },
   };
   return { ...client, host: () => limited };
-};
-
-/** The host of the draft stays the same when the lease changes, as in the app. */
-const withLastingHost = (
-  client: ProtocolEditingClient,
-): ProtocolEditingClient => {
-  const host = client.host('draft');
-  const listeners = new Set<() => void>();
-  let snapshot = host.protocol.getSnapshot();
-  client.lease.subscribe(() => {
-    const { access } = client.host('draft').protocol.getSnapshot();
-    snapshot = { ...snapshot, access };
-    for (const listener of listeners) listener();
-  });
-  const lasting = {
-    ...host,
-    protocol: {
-      getSnapshot: () => snapshot,
-      subscribe: (listener: () => void) => {
-        listeners.add(listener);
-        return () => {
-          listeners.delete(listener);
-        };
-      },
-    },
-  };
-  return { ...client, host: () => lasting };
 };
 
 const withKey = (value: string): CurrentProtocol => ({
@@ -489,7 +464,7 @@ describe('the Languages page', () => {
       ).toBeInTheDocument();
       for (const control of [
         table.getByRole('button', {
-          name: /^Stage · Welcome.*\bConfigure content Spanish$/,
+          name: SPANISH_WELCOME,
         }),
         table.getByRole('button', { name: 'Save' }),
       ]) {
@@ -519,7 +494,7 @@ describe('the Languages page', () => {
     const table = within(
       await screen.findByRole('dialog', { name: 'Translation table' }),
     );
-    const name = /^Stage · Welcome.*\bConfigure content Spanish$/;
+    const name = SPANISH_WELCOME;
     act(() => table.getByRole('button', { name }).focus());
     const editor = await table.findByRole('textbox', { name });
     await waitFor(() => expect(editor).toHaveFocus());
@@ -601,26 +576,33 @@ describe('the Review page', () => {
     apiKey: '',
   };
   const reviewed = (
-    options: Omit<
-      NonNullable<Parameters<typeof open>[2]>,
-      'protocol' | 'adapt'
-    > = {},
+    {
+      adapt = (client) => client,
+      ...options
+    }: Omit<NonNullable<Parameters<typeof open>[2]>, 'protocol'> = {},
     stored = [storedReview('study')],
     ownModel = OWN_MODEL,
   ) => {
     const { records, storage } = createReviewStorage(stored, ownModel);
     return open('review', <ReviewPage />, {
       protocol: reviewedProtocol,
-      adapt: (client) => withReviewStorage(client, storage),
+      adapt: (client) => withReviewStorage(adapt(client), storage),
       ...options,
     }).then((opened) => ({ ...opened, records }));
   };
-  const openProblem = async () => {
+  const openPanelOfProblem = async () => {
     fireEvent.click(
       await screen.findByRole('button', { name: /^Review protocol/ }),
     );
     fireEvent.click(await screen.findByRole('button', { name: /says little/ }));
-    return screen.findByRole('button', { name: 'Fix for me' });
+    await screen.findByRole('button', { name: 'Fix for me' });
+  };
+  const openProblem = async () => {
+    await openPanelOfProblem();
+    const fix = await screen.findByRole('button', { name: 'Fix for me' });
+    // Until it is known whether the fix still fits the protocol.
+    await waitFor(() => expect(fix).not.toHaveAttribute('aria-disabled'));
+    return fix;
   };
   const nameOfFirstStage = (host: Awaited<ReturnType<typeof open>>['host']) =>
     host.protocol.getSnapshot().protocol.stages[0]?.label;
@@ -680,13 +662,15 @@ describe('the Review page', () => {
     async (_person, options, reason) => {
       const { host, records } = await reviewed(options);
       const before = records.get('study');
-      const fix = await openProblem();
-      expect(
-        within(screen.getByRole('dialog')).getByText(reason),
-      ).toBeInTheDocument();
-      expect(fix).toHaveAttribute('aria-disabled', 'true');
-      expect(fix).toHaveAccessibleDescription(reason);
-      fireEvent.click(fix);
+      await openPanelOfProblem();
+      const panel = within(screen.getByRole('dialog'));
+      for (const name of ['Fix for me', 'Fix it myself', 'Dismiss']) {
+        const choice = panel.getByRole('button', { name });
+        expect(choice).toHaveAttribute('aria-disabled', 'true');
+        expect(choice).toHaveAccessibleDescription(reason);
+        fireEvent.click(choice);
+      }
+      expect(panel.getByText(reason)).toBeVisible();
       expect(host.operations).toEqual([]);
       expect(nameOfFirstStage(host)).toBe(reviewedProtocol.stages[0]?.label);
       expect(records).toEqual(new Map([['study', before]]));
@@ -733,35 +717,24 @@ describe('the Review page', () => {
     expect(fetched).toHaveBeenCalledTimes(1);
   });
 
-  it('says that a review is not saved when the right to edit was lost meanwhile', async () => {
-    const [stored] = storedReview('study').review?.findings ?? [];
-    if (stored === undefined) throw new Error('The review has no problem');
-    const { id: _id, ...finding } = stored.finding;
-    const { promise, resolve } = Promise.withResolvers<Response>();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => promise),
-    );
-    const { records, storage } = createReviewStorage([], OWN_MODEL);
-    const { client } = await open('review', <ReviewPage />, {
-      protocol: reviewedProtocol,
-      adapt: (created) => withReviewStorage(withLastingHost(created), storage),
-    });
+  it('says that a review was not saved when another person started to edit while it ran', async () => {
+    const answer = Promise.withResolvers<Response>();
+    const fetched = vi.fn(() => answer.promise);
+    vi.stubGlobal('fetch', fetched);
+    const { client, records } = await reviewed({ adapt: withLastingHost }, []);
     await startReview();
-    await screen.findByRole('button', { name: /Reviewing…/ });
+    await waitFor(() => expect(fetched).toHaveBeenCalled());
+
     act(() => client.setLease(FOLLOWING));
-    resolve(
+    answer.resolve(
       Response.json({
-        choices: [
-          { message: { content: JSON.stringify({ findings: [finding] }) } },
-        ],
+        choices: [{ message: { content: JSON.stringify({ findings: [] }) } }],
       }),
     );
-
     expect(
       await screen.findByText('The review was not saved'),
     ).toBeInTheDocument();
-    expect(records.get('study')?.review ?? null).toBeNull();
+    expect(records.get('study')).toBeUndefined();
     // The person cannot start a review now, so the panel does not offer it.
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Start review' })).toBeNull(),

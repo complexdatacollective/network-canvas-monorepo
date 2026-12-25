@@ -58,7 +58,7 @@ const messages = defineMessages({
     id: 'fresco.TakenOverPage.returned',
     defaultMessage: 'You can edit again, and your unsaved changes are kept',
     description:
-      'Title of the message shown above an open stage with unsaved changes when the person may edit the protocol again, and another person has changed the same stage in the meantime.',
+      'Title of the message shown above an open stage with unsaved changes when the person may edit the protocol again, and another person has changed the same things in the meantime.',
   },
   removed: {
     id: 'fresco.TakenOverPage.removed',
@@ -83,21 +83,21 @@ const messages = defineMessages({
   decide: {
     id: 'fresco.TakenOverPage.decide',
     defaultMessage:
-      'Another person has changed this stage. Restore your changes or discard them before you continue.',
+      'Another person has changed this stage, or shared wording or an attribute that you also changed. Restore your changes or discard them before you continue.',
     description:
-      'Body of the message shown above an open stage with unsaved changes when the person may edit the protocol again, and another person has changed the same stage in the meantime.',
+      'Body of the message shown above an open stage with unsaved changes when the person may edit the protocol again, and another person has changed the same things in the meantime.',
   },
   removedDescription: {
     id: 'fresco.TakenOverPage.removedDescription',
     defaultMessage:
-      'The stage is not in the draft now, so your changes cannot be restored here. To keep them, copy or download the stage, or download the protocol.',
+      'The stage is not in the draft now, so your changes cannot be restored here. To keep them, copy or download the stage, or download the protocol. What you entered in an open dialog, and files that you added and did not save, are not included.',
     description:
       'Body of the message shown above an open stage with unsaved changes when another person has removed the stage from the protocol.',
   },
   addedAgainDescription: {
     id: 'fresco.TakenOverPage.addedAgainDescription',
     defaultMessage:
-      'Your changes cannot be restored automatically. Copy the text that you need from the table, or download the stage or the protocol. Then discard your changes to open the stage.',
+      'Your changes cannot be restored automatically. Copy the text that you need from the table, or download the stage or the protocol. What you entered in an open dialog, and files that you added and did not save, are not included. Then discard your changes to open the stage.',
     description:
       'Body of the message shown above an open stage with unsaved changes when another person has removed the stage from the protocol and then put it back. “Discard your changes” refers to the “Discard my changes” button on the same page.',
   },
@@ -110,16 +110,16 @@ const messages = defineMessages({
   unchangedStage: {
     id: 'fresco.TakenOverPage.unchangedStage',
     defaultMessage:
-      'Nobody else has changed this stage since you opened it. When you can edit again, your changes return to the form.',
+      'Nobody else has changed the same things since you opened this stage. When you can edit again, your changes return to the form.',
     description:
-      'Shown above the table of unsaved changes while the person cannot edit the protocol and nobody has changed the same stage.',
+      'Shown above the table of unsaved changes while the person cannot edit the protocol and nobody has changed the same things.',
   },
   changedStage: {
     id: 'fresco.TakenOverPage.changedStage',
     defaultMessage:
-      'This stage has changed since you opened it. If you restore your changes, they are added to the saved stage. Where the same setting was changed twice, your version is used.',
+      'The draft has changed since you opened this stage. If you restore your changes, they are added to the draft. Where the same setting was changed twice, your version is used.',
     description:
-      'Shown above the table of unsaved changes when another person has changed the same stage in the meantime. It says what the “Restore my changes” button does.',
+      'Shown above the table of unsaved changes when another person has changed the same things in the meantime. “The draft” is the draft of the protocol. It says what the “Restore my changes” button does.',
   },
   setting: {
     id: 'fresco.TakenOverPage.setting',
@@ -250,7 +250,7 @@ const scrollIntoView = (message: HTMLDivElement | null) =>
 export default function TakenOverPage({
   changes,
   localization,
-  isStageChanged,
+  isDraftChanged,
   rescuedFrom,
   copyActions,
   onRestore,
@@ -259,8 +259,8 @@ export default function TakenOverPage({
 }: Readonly<{
   changes: readonly SettingBesideDraft[];
   localization: ProtocolLocalization;
-  /** Whether another person has saved something in the same stage. */
-  isStageChanged: boolean;
+  /** Whether another person has changed the stage, or what it shares. */
+  isDraftChanged: boolean;
   /** Set when the stage was removed, with whether it is in the draft again. */
   rescuedFrom: 'removed' | 'addedAgain' | null;
   /** The buttons that copy or download only the stage. */
@@ -384,7 +384,7 @@ export default function TakenOverPage({
           {rescuedFrom === null && (
             <p className="mt-1 text-sm leading-5">
               {intl.formatMessage(
-                isStageChanged
+                isDraftChanged
                   ? messages.changedStage
                   : messages.unchangedStage,
               )}

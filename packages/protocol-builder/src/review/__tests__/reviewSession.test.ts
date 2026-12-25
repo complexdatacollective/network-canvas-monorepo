@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OWN_MODEL } from '@codaco/protocol-builder-core/review/ownModel';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
-import type { ProtocolEditorHost } from '../../host/editorHost.ts';
+import type {
+  EditorReviewStorage,
+  ProtocolEditorHost,
+} from '../../host/editorHost.ts';
 import {
   createMemoryEditorHost,
   type MemoryEditorHost,
@@ -133,14 +136,14 @@ describe('what a review request contains', () => {
   });
 
   it.each([
-    ['gives', undefined, true],
-    ['does not give', true, false],
+    ['gives', true, true],
+    ['does not give', false, false],
   ] as const)(
-    '%s the model stage numbers when the app’s setting to hide them is %s',
-    async (_, hidesStageNumbers, given) => {
+    '%s the model stage numbers when the app’s setting to number its stages is %s',
+    async (_, numbersStages, given) => {
       const fetchImpl = ownModelAnswers();
       const { session } = await openWith({
-        hidesStageNumbers,
+        numbersStages,
         review: {
           settings: { writer: OWN_MODEL, ownModel: OWN_MODEL_SETTINGS },
         },
@@ -202,7 +205,7 @@ describe('a review record', () => {
       },
     });
     const write = vi.spyOn(host.review.storage, 'write');
-    expect(await session.start()).toEqual({ status: 'cancelled' });
+    expect(await session.start()).toEqual({ status: 'notEditing' });
     await session.setShareReviews(true);
     expect(requests).toEqual([]);
     expect(write).not.toHaveBeenCalled();
@@ -253,14 +256,23 @@ describe('a host with no service and no feedback', () => {
 });
 
 describe('a fix', () => {
-  const reviewed = async () => {
+  const reviewed = async (
+    adaptStorage = (storage: EditorReviewStorage) => storage,
+  ) => {
     ownModelAnswers();
-    const opened = await openWith({
+    const memory = createMemoryEditorHost({
+      protocol: makeProtocol(),
       review: { settings: { writer: OWN_MODEL, ownModel: OWN_MODEL_SETTINGS } },
     });
-    await opened.session.start();
-    await fixIsChecked(opened.session);
-    return opened;
+    const { review } = memory;
+    const host = {
+      ...memory,
+      review: { ...review, storage: adaptStorage(review.storage) },
+    };
+    const session = await open(host);
+    await session.start();
+    await fixIsChecked(session);
+    return { host, session };
   };
 
   it('is one operation, which the host’s Undo takes back', async () => {
@@ -392,6 +404,55 @@ describe('a fix', () => {
     );
   });
 
+  /** Decides on the fix, and does `meanwhile` while the host saves it. */
+  const fixedWhile = async (
+    { host, session }: Awaited<ReturnType<typeof reviewed>>,
+    meanwhile: () => Promise<void> | void,
+  ) => {
+    const { edit } = host;
+    vi.spyOn(host, 'edit').mockImplementation(async (operation) => {
+      await meanwhile();
+      return await edit(operation);
+    });
+    return await session.decide(problemIn(session), 'fix');
+  };
+
+  it('does not replace the record of a newer review once the session is disposed of', async () => {
+    const opened = await reviewed();
+    const { host, session } = opened;
+    const { storage } = host.review;
+    const { protocolId } = host.protocol.getSnapshot();
+    const record = await storage.read(protocolId);
+    if (record.review === null) throw new Error('There is no review');
+    const newer = {
+      ...record,
+      review: { ...record.review, reviewId: 'a-newer-review' },
+    };
+    expect(
+      await fixedWhile(opened, async () => {
+        session.dispose();
+        await storage.write(newer);
+      }),
+    ).toEqual({ ok: true });
+    expect(await storage.read(protocolId)).toEqual(newer);
+  });
+
+  it('does not bring back a record that was cleared while the host saved it', async () => {
+    let clears = 0;
+    const opened = await reviewed((storage) => ({
+      ...storage,
+      clearCount: () => clears,
+    }));
+    const write = vi.spyOn(opened.host.review.storage, 'write');
+    expect(
+      await fixedWhile(opened, () => {
+        clears += 1;
+      }),
+    ).toEqual({ ok: true });
+    expect(labelIn(opened.host)).toBe('Welcome to our study');
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it.each([
     [{ status: 'failed', retryable: true }, 'failed'],
     [{ status: 'readOnly', reason: { kind: 'unavailable' } }, 'not_owned'],
@@ -408,6 +469,39 @@ describe('a fix', () => {
       expect(session.getSnapshot().findings[0]?.status).toBe('undecided');
     },
   );
+});
+
+describe('losing the right to edit while a review runs', () => {
+  it('saves nothing, and says that the review was not kept', async () => {
+    const answer = await ownModelAnswers()('');
+    const answers = Promise.withResolvers<Response>();
+    vi.stubGlobal('fetch', () => answers.promise);
+    const memory = createMemoryEditorHost({
+      protocol: makeProtocol(),
+      review: { settings: { writer: OWN_MODEL, ownModel: OWN_MODEL_SETTINGS } },
+    });
+    let snapshot = memory.protocol.getSnapshot();
+    const session = await open({
+      ...memory,
+      protocol: { ...memory.protocol, getSnapshot: () => snapshot },
+    });
+    const write = vi.spyOn(memory.review.storage, 'write');
+    const run = session.start();
+    await vi.waitFor(() =>
+      expect(session.getSnapshot().run.status).toBe('running'),
+    );
+    snapshot = {
+      ...snapshot,
+      access: { state: 'readOnly', reason: { kind: 'leaseLost' } },
+    };
+    answers.resolve(answer);
+    expect(await run).toEqual({ status: 'notEditing' });
+    expect(write).not.toHaveBeenCalled();
+    expect(session.getSnapshot()).toMatchObject({
+      run: { status: 'idle' },
+      summary: null,
+    });
+  });
 });
 
 describe('disposing of a session', () => {
