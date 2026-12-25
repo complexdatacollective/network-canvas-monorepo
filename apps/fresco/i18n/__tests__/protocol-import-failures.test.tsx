@@ -782,7 +782,7 @@ describe('importing a protocol with files', () => {
       'The content of the protocol has 1 problem.',
     );
     expect(
-      within(dialog).getByRole('list', { name: 'Stage 1: Finish Interview' }),
+      within(dialog).getByRole('list', { name: 'Stage “Finish Interview”' }),
     ).toBeVisible();
     expect(inspectImport).toHaveBeenCalledWith(
       expect.objectContaining({
