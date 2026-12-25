@@ -492,8 +492,9 @@ function suites(...keys) {
 // Maximum suite set for each release lane. The normal Changesets lane versions
 // libraries, Architect, Interviewer, and Fresco, so it always keeps all suites.
 // Website renders protocol previews with @codaco/interview, so it keeps the
-// Interview suite. Documentation and the protocol review Worker ship none of
-// the suite subjects and need no E2E.
+// Interview suite. The protocol review Worker depends on @codaco/interview
+// through @codaco/protocol-builder-core, so it keeps that suite too.
+// Documentation ships none of the suite subjects and needs no E2E.
 export const SUITES_BY_RELEASE_REF = {
   'changeset-release/documentation': suites(),
   'changeset-release/main': suites(...SUITE_KEYS),

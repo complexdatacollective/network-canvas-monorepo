@@ -34,7 +34,9 @@
 //                     finishes it; the researcher exports it, then imports a
 //                     copy of the schema 8 fixture, which is stored as it is,
 //                     and a schema 7 protocol, which is upgraded to schema 8
-//                     and no further, neither of them asking anything.
+//                     and no further. Fresco asks nothing about the first,
+//                     and asks once how to import the second, because it
+//                     resembles the stored sample protocol.
 //
 // The seed phase's interview is one of the seeded interviews the upgrade lane
 // compares before and after the upgrade, so it is created before the seed
