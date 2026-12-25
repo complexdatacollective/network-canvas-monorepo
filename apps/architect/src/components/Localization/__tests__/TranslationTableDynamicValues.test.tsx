@@ -30,6 +30,8 @@ import { dynamicValuesProtocol, FIRST_NAME } from './dynamicValuesProtocol';
 import {
   insertAttribute,
   chooseFromInsertMenu,
+  clickPill,
+  editorWithFocus,
   pressUndo,
   isMarkedUnsaved,
   openCell,
@@ -76,11 +78,7 @@ describe('TranslationTable: text that shows values', () => {
   it('keeps the values a translation shows when the table is saved', async () => {
     const { store, user } = renderTable();
 
-    await user.click(titleCell('English'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('English'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    await openCell(user, cellName('English'));
     await leaveCell(user);
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -90,11 +88,7 @@ describe('TranslationTable: text that shows values', () => {
   it('saves a translation that leaves out a value the original text shows', async () => {
     const { store, user } = renderTable();
 
-    await user.click(titleCell('French'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('French'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await openCell(user, cellName('French'));
     await user.type(editor, 'Bon retour');
     await leaveCell(user);
 
@@ -116,11 +110,7 @@ describe('TranslationTable: text that shows values', () => {
       stages: [{ ...stage, content: { en: 'Welcome back', fr: 'Bon retour' } }],
     } as CurrentProtocol);
 
-    await user.click(titleCell('English'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('English'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await openCell(user, cellName('English'));
     await insertAttribute(user);
     const [option] = await screen.findAllByRole('option', {
       name: /^Protocol name/,
@@ -183,11 +173,7 @@ describe('TranslationTable: text that shows values', () => {
       ],
     } as unknown as CurrentProtocol);
 
-    await user.click(titleCell('French'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('French'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    await openCell(user, cellName('French'));
     await insertAttribute(user);
     const offered = (await screen.findAllByRole('option')).map(
       (option) => option.textContent ?? '',
@@ -199,11 +185,7 @@ describe('TranslationTable: text that shows values', () => {
   it('puts in a function with its parameters, kept with the cell for the stage', async () => {
     const { user, form } = renderTable();
 
-    await user.click(titleCell('French'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('French'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    await openCell(user, cellName('French'));
     await insertAttribute(user);
     await user.click(await screen.findByRole('option', { name: /^Initials/ }));
     // In the text at once, with the menu of its attribute open.
@@ -262,11 +244,7 @@ describe('TranslationTable: a function’s parameters', () => {
       'First letters (first_name, 1)',
     );
 
-    await user.click(titleCell('French'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('French'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await openCell(user, cellName('French'));
     const count = within(editor).getByRole('textbox', {
       name: /^How many letters, First letters/,
     });
@@ -339,11 +317,7 @@ describe.each([
   it('refuses the text at its cell once the cell is left', async () => {
     const { user } = renderTable(dynamicValuesProtocol(ghostTitle));
 
-    await user.click(titleCell('English'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('English'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await openCell(user, cellName('English'));
     await user.type(editor, ' there');
     await leaveCell(user);
 
@@ -453,10 +427,7 @@ describe('TranslationTable: the text of a node type’s label', () => {
   it('offers the attributes of its own node type to put in a translation', async () => {
     const { user } = renderTable(protocolWithCustomLabel);
 
-    const name = /node type Label French$/;
-    await user.click(screen.getByRole('button', { name }));
-    const editor = await screen.findByRole('textbox', { name });
-    await waitFor(() => expect(editor).toHaveFocus());
+    await openCell(user, /node type Label French$/);
     await insertAttribute(user);
     const menu = await screen.findByRole('dialog', {
       name: 'Insert an attribute',
@@ -469,21 +440,6 @@ describe('TranslationTable: the text of a node type’s label', () => {
     expect(menu.querySelector('[data-attribute-id^="dynamic_"]')).toBeNull();
   });
 });
-
-/**
- * Presses `pill`, as a pointer does: the editor reads what is under the
- * pointer, which jsdom cannot place.
- */
-const clickPill = async (user: RenderedTable['user'], pill: HTMLElement) => {
-  const original = document.elementFromPoint.bind(document);
-  const target = pill.querySelector('data') ?? pill;
-  document.elementFromPoint = () => target;
-  try {
-    await user.click(target);
-  } finally {
-    document.elementFromPoint = original;
-  }
-};
 
 describe('TranslationTable: the pill of a dynamic attribute', () => {
   it('opens nothing, because its value has no wording to translate', async () => {
@@ -515,10 +471,7 @@ describe('TranslationTable: a label changed in the popover of its pill', () => {
    * the question's cell, which is still being edited.
    */
   const changeLabel = async (user: RenderedTable['user']) => {
-    const name = QUESTION_CELL;
-    await user.click(screen.getByRole('button', { name }));
-    const editor = await screen.findByRole('textbox', { name });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await openCell(user, QUESTION_CELL);
     const pill = await waitFor(() => {
       const found = editor.querySelector<HTMLElement>(
         `[data-inline-value="${PLACE_LABEL}"]`,
@@ -1022,10 +975,7 @@ describe('TranslationTable: conditional text', () => {
     const { store, user } = renderTable(conditionalTextProtocol);
 
     await user.click(questionCell(0, 'French'));
-    const editor = await screen.findByRole('textbox', {
-      name: /› Question French$/,
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await editorWithFocus(/› Question French$/);
     const logic = editor.querySelector<HTMLElement>(
       '[data-versions-element] [data-versions-pill]',
     );
@@ -1077,10 +1027,7 @@ describe('TranslationTable: conditional text', () => {
     const { user } = renderTable(conditionalTextProtocol);
 
     await user.click(questionCell(0, 'French'));
-    const editor = await screen.findByRole('textbox', {
-      name: /› Question French$/,
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await editorWithFocus(/› Question French$/);
     const logic = editor.querySelector<HTMLElement>('[data-versions-pill]');
     if (logic === null)
       throw new Error('The editor shows no conditional text.');
@@ -1113,10 +1060,7 @@ describe('TranslationTable: conditional text', () => {
     const { store, user, form, onSaved } = renderTable(conditionalTextProtocol);
 
     await user.click(questionCell(0, 'French'));
-    const editor = await screen.findByRole('textbox', {
-      name: /› Question French$/,
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await editorWithFocus(/› Question French$/);
     const logic = editor.querySelector<HTMLElement>(
       '[data-versions-element] [data-versions-pill]',
     );
@@ -1187,10 +1131,7 @@ describe('TranslationTable: conditional text', () => {
       words: string,
     ) => {
       await user.click(questionCell(field, 'French'));
-      const editor = await screen.findByRole('textbox', {
-        name: /› Question French$/,
-      });
-      await waitFor(() => expect(editor).toHaveFocus());
+      const editor = await editorWithFocus(/› Question French$/);
       const logic = editor.querySelector<HTMLElement>(
         '[data-versions-element] [data-versions-pill]',
       );
@@ -1216,10 +1157,7 @@ describe('TranslationTable: conditional text', () => {
       field: number,
     ) => {
       await user.click(questionCell(field, 'French'));
-      const editor = await screen.findByRole('textbox', {
-        name: /› Question French$/,
-      });
-      await waitFor(() => expect(editor).toHaveFocus());
+      const editor = await editorWithFocus(/› Question French$/);
       await pressUndo(user, editor);
       return editor;
     };
@@ -1299,10 +1237,7 @@ describe('TranslationTable: conditional text', () => {
     const { user, form } = renderTable(conditionalTextProtocol);
 
     await user.click(questionCell(2, 'English'));
-    const editor = await screen.findByRole('textbox', {
-      name: /› Question English$/,
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await editorWithFocus(/› Question English$/);
     await chooseFromInsertMenu(user, editor, /^Conditional text/);
 
     const field = translationFieldName(

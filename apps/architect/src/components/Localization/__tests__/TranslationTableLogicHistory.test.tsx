@@ -16,6 +16,7 @@ import { getProtocol } from '~/selectors/protocol';
 import { readCellValue, translationFieldName } from '../cellNames';
 import { dynamicValuesProtocol } from './dynamicValuesProtocol';
 import {
+  clickPill,
   isMarkedUnsaved,
   openCell,
   pressRedo,
@@ -156,21 +157,6 @@ const deleteSamuelRuleIn = async (
     ).toBeNull(),
   );
   return editor;
-};
-
-/**
- * Presses `pill`, as a pointer does: the editor reads what is under the
- * pointer, which jsdom cannot place.
- */
-const clickPill = async (user: RenderedTable['user'], pill: HTMLElement) => {
-  const original = document.elementFromPoint.bind(document);
-  const target = pill.querySelector('data') ?? pill;
-  document.elementFromPoint = () => target;
-  try {
-    await user.click(target);
-  } finally {
-    document.elementFromPoint = original;
-  }
 };
 
 /**

@@ -166,6 +166,24 @@ export const chooseFromInsertMenu = async (
   await user.click(await screen.findByRole('menuitem', { name }));
 };
 
+/**
+ * Presses `pill`, as a pointer does: the editor reads what is under the
+ * pointer, which jsdom cannot place.
+ */
+export const clickPill = async (
+  user: RenderedTable['user'],
+  pill: HTMLElement,
+) => {
+  const original = document.elementFromPoint.bind(document);
+  const target = pill.querySelector('data') ?? pill;
+  document.elementFromPoint = () => target;
+  try {
+    await user.click(target);
+  } finally {
+    document.elementFromPoint = original;
+  }
+};
+
 /** Whether the cell that `inCell` is in is marked as not saved yet. */
 export const isMarkedUnsaved = (inCell: HTMLElement) =>
   tableCellOf(inCell).querySelector('[data-unsaved-mark]') !== null;
