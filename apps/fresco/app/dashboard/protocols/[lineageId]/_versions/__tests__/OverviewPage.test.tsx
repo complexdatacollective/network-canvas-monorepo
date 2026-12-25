@@ -176,6 +176,30 @@ describe('the overview of a protocol', () => {
     expect(dialog.getByText('roster.csv')).toBeVisible();
   });
 
+  it('says what stops a download, in the words of the Issues panel', async () => {
+    download.mockResolvedValue({
+      status: 'refused',
+      refusals: [
+        { kind: 'fallbackLanguage', locale: 'sw' },
+        { kind: 'labelCollisions' },
+      ],
+    });
+    open();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Download: Version 3' }),
+    );
+    const dialog = within(
+      await screen.findByRole('dialog', {
+        name: 'The protocol was not downloaded',
+      }),
+    );
+    expect(
+      dialog.getByText(/no built-in wording in Swahili.*fallback language/),
+    ).toBeVisible();
+    expect(dialog.getByText(/have the same label/)).toBeVisible();
+    expect(dialog.getByRole('button', { name: 'OK' })).toHaveFocus();
+  });
+
   it('asks before a version is used, names it and speaks of existing interviews', async () => {
     const { client } = open();
     const makeLive = vi.spyOn(client.versions, 'makeLive');
