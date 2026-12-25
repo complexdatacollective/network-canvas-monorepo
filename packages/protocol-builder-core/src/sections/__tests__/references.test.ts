@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { entityTypeWithAttributes } from '@codaco/protocol-validation';
-import {
-  attributeName,
-  dynamicAttributeName,
-  formOf,
-} from '@codaco/protocol-validation/testing';
+import { attributeName, formOf } from '@codaco/protocol-validation/testing';
 
 import type { SectionDoc } from '../apply.ts';
 import {
@@ -788,25 +784,14 @@ describe('deleting what a function in a filter reads', () => {
     path: ['functions', SUM, 'values', 0, 'value'],
   };
 
+  // The test of `collectEntityTypeUses` has the dynamic attributes too.
   it.each([
     ['an attribute of a node type', 'node', PLACE, attributeName('node', SIZE)],
-    [
-      'a dynamic attribute of a node type',
-      'node',
-      PLACE,
-      dynamicAttributeName('node', DOUBLE),
-    ],
     [
       'an attribute of an edge type',
       'edge',
       KNOWS,
       attributeName('edge', DURATION),
-    ],
-    [
-      'a dynamic attribute of an edge type',
-      'edge',
-      KNOWS,
-      dynamicAttributeName('edge', YEARS),
     ],
   ] as const)(
     'reports %s when the type is deleted',

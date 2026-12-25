@@ -13,10 +13,7 @@ import {
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
-import {
-  attributeName,
-  dynamicAttributeName,
-} from '@codaco/protocol-validation/testing';
+import { attributeName } from '@codaco/protocol-validation/testing';
 import { makeGetEntityWithUsage } from '~/components/Codebook/helpers';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -92,114 +89,33 @@ describe('a type that only a function in a filter reads', () => {
   const UNIT = testId('unit');
   const FUNCTION = testId('function');
 
-  const sumOf = (value: string) => ({
-    function: 'add' as const,
-    values: [{ value }, { number: 1 }],
-  });
-
   type Stage = CurrentProtocol['stages'][number];
-  type Functions = NonNullable<Stage['functions']>;
-  type Read = Readonly<{
-    entity: 'node' | 'edge';
-    type: string;
-    use: Functions[string];
-    compared: { operator: 'GREATER_THAN' | 'EXACTLY'; value: number | string };
+  type Compared = Readonly<{
+    use: NonNullable<Stage['functions']>[string];
+    operator: 'GREATER_THAN' | 'EXACTLY';
+    value: number | string;
   }>;
 
-  const READS: Readonly<Record<string, Read>> = {
-    'an attribute of an edge type': {
-      entity: 'edge',
-      type: KNOWS,
-      use: sumOf(attributeName('edge', DURATION)),
-      compared: { operator: 'GREATER_THAN', value: 3 },
-    },
-    'a dynamic attribute of an edge type': {
-      entity: 'edge',
-      type: KNOWS,
-      use: sumOf(dynamicAttributeName('edge', YEARS)),
-      compared: { operator: 'GREATER_THAN', value: 3 },
-    },
-    'an attribute of another node type': {
-      entity: 'node',
-      type: COLLEAGUE,
-      use: {
-        function: 'firstLetters',
-        from: { value: attributeName('node', DEPARTMENT) },
-        count: { number: 1 },
-      },
-      compared: { operator: 'EXACTLY', value: 'A' },
-    },
-    'a dynamic attribute of another node type': {
-      entity: 'node',
-      type: COLLEAGUE,
-      use: {
-        function: 'firstLetters',
-        from: {
-          value: dynamicAttributeName('node', UNIT),
+  /** A stage of people, whose filter compares what a function gives. */
+  const stageComparing = ({ use, ...compared }: Compared): Stage => ({
+    id: testId('reader'),
+    type: 'Sociogram',
+    label: 'Reader',
+    subject: { entity: 'node', types: [PERSON] },
+    layout: LAYOUT,
+    background: { concentricCircles: 4 },
+    functions: { [FUNCTION]: use },
+    prompts: [{ id: testId('prompt'), text: { 'en-US': 'Place them' } }],
+    filter: {
+      rules: [
+        {
+          type: 'function',
+          id: testId('rule'),
+          options: { function: FUNCTION, ...compared },
         },
-        count: { number: 1 },
-      },
-      compared: { operator: 'EXACTLY', value: 'A' },
+      ],
     },
-  };
-
-  const filterOf = ({ compared }: Read) => ({
-    rules: [
-      {
-        type: 'function' as const,
-        id: testId('rule'),
-        options: { function: FUNCTION, ...compared },
-      },
-    ],
   });
-  const about = { entity: 'node' as const, types: [PERSON] };
-
-  const SITES: Readonly<Record<string, (read: Read) => Stage>> = {
-    'a stage filter': (read) => ({
-      id: testId('reader'),
-      type: 'Sociogram',
-      label: 'Reader',
-      subject: about,
-      layout: LAYOUT,
-      background: { concentricCircles: 4 },
-      functions: { [FUNCTION]: read.use },
-      prompts: [{ id: testId('prompt'), text: { 'en-US': 'Place them' } }],
-      filter: filterOf(read),
-    }),
-    'a side panel filter': (read) => ({
-      id: testId('reader'),
-      type: 'NameGeneratorQuickAdd',
-      label: 'Reader',
-      subject: about,
-      quickAdd: asEntityAttributeReference(NAME),
-      functions: { [FUNCTION]: read.use },
-      prompts: [{ id: testId('prompt'), text: { 'en-US': 'Who?' } }],
-      panels: [
-        {
-          id: testId('panel'),
-          title: { 'en-US': 'People you named' },
-          dataSource: 'existing',
-          filter: filterOf(read),
-        },
-      ],
-    }),
-    'a preset filter': (read) => ({
-      id: testId('reader'),
-      type: 'Narrative',
-      label: 'Reader',
-      subject: about,
-      background: { concentricCircles: 4 },
-      functions: { [FUNCTION]: read.use },
-      presets: [
-        {
-          id: testId('preset'),
-          label: { 'en-US': 'Everyone' },
-          layout: LAYOUT,
-          filter: filterOf(read),
-        },
-      ],
-    }),
-  };
 
   const nodeType = (name: string, variables: Record<string, string>) => ({
     name,
@@ -263,24 +179,38 @@ describe('a type that only a function in a filter reads', () => {
   const usageOf = (store: ReturnType<typeof storeWith>, type: string) =>
     makeGetEntityWithUsage()(store.getState())(type);
 
-  it.each(
-    Object.keys(SITES).flatMap((site) =>
-      Object.entries(READS)
-        // A side panel lists nodes, so its filter reads no edge.
-        .filter(
-          ([, { entity }]) =>
-            site !== 'a side panel filter' || entity === 'node',
-        )
-        .map(([what]) => [what, site] as const),
-    ),
-  )(
-    'cannot be deleted while %s is read in %s, and names the stage',
-    async (what, site) => {
-      const read = READS[what];
-      const stage = read && SITES[site]?.(read);
-      if (!read || !stage) throw new Error('no such case');
-      const { entity, type } = read;
-      const store = storeWith([stage]);
+  // `collectEntityTypeUses` finds the uses, and its own test has every kind of
+  // filter and of attribute.
+  it.each<['node' | 'edge', string, Compared]>([
+    [
+      'node',
+      COLLEAGUE,
+      {
+        use: {
+          function: 'firstLetters',
+          from: { value: attributeName('node', DEPARTMENT) },
+          count: { number: 1 },
+        },
+        operator: 'EXACTLY',
+        value: 'A',
+      },
+    ],
+    [
+      'edge',
+      KNOWS,
+      {
+        use: {
+          function: 'add',
+          values: [{ value: attributeName('edge', DURATION) }, { number: 1 }],
+        },
+        operator: 'GREATER_THAN',
+        value: 3,
+      },
+    ],
+  ])(
+    'cannot be deleted while the function reads an attribute of the %s type, and names the stage',
+    async (entity, type, compared) => {
+      const store = storeWith([stageComparing(compared)]);
 
       expect(usageOf(store, type)).toMatchObject({
         inUse: true,
