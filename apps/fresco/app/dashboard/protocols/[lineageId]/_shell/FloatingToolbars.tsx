@@ -142,7 +142,9 @@ const isTakenElsewhere = ({ defaultPrevented, target }: KeyboardEvent) =>
     )) ||
   textEntryOf(target) !== undefined ||
   Array.from(
-    document.querySelectorAll('[role="dialog"], [role="alertdialog"]'),
+    document.querySelectorAll(
+      '[role="dialog"], [role="alertdialog"]:not([data-edit-request])',
+    ),
   ).some((dialog) => dialog.closest('[hidden]') === null);
 
 /** Steps through the open stage, or through the draft when no stage is open. */
@@ -297,7 +299,7 @@ export default function FloatingToolbars() {
   return (
     <div className="tablet-portrait:inset-e-8 tablet-landscape:inset-s-[calc(1.5rem+var(--menu-start)+var(--menu))] pointer-events-none fixed inset-s-4 inset-e-4 bottom-4 z-30 print:hidden">
       <ToolbarRow className="gap-2">
-        {!readOnly && <HistoryToolbar slot={slot} />}
+        {!readOnly && slot?.finish !== null && <HistoryToolbar slot={slot} />}
         <AnimatePresence>
           {slot !== null && (
             <motion.div

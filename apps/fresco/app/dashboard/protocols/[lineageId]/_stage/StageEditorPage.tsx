@@ -6,6 +6,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -40,12 +41,14 @@ import { protocolPath } from '~/lib/protocol-editing/paths';
 import { useProtocol } from '../_shell/ProtocolContext';
 import ProtocolLoading from '../_shell/ProtocolLoading';
 import ProtocolMain from '../_shell/ProtocolMain';
+import { guardedAdapter } from './guardedAdapter';
+import KeptChanges from './KeptChanges';
 import KeyedEditor from './KeyedEditor';
+import MissingStage from './MissingStage';
 import StageActions from './StageActions';
 import StageHeader from './StageHeader';
 import StageNotice from './StageNotice';
 import StageOutline from './StageOutline';
-import StageProblems from './StageProblems';
 import { useHasUnsavedWork } from './useHasUnsavedWork';
 
 const messages = defineMessages({
@@ -114,12 +117,10 @@ export default function StageEditorPage({
   if (!readOnly && editedIn !== visit) setEditedIn(visit);
 
   const notFound = (
-    <ProtocolMain>
-      <StageNotice
-        title={intl.formatMessage(messages.notFound)}
-        description={intl.formatMessage(messages.notFoundDescription)}
-      />
-    </ProtocolMain>
+    <StageNotice
+      title={intl.formatMessage(messages.notFound)}
+      description={intl.formatMessage(messages.notFoundDescription)}
+    />
   );
 
   if (protocol === null) {
@@ -138,7 +139,19 @@ export default function StageEditorPage({
 
   if ('stageId' in address) {
     const stage = protocol.stages.find(({ id }) => id === address.stageId);
-    if (stage === undefined) return notFound;
+    if (stage === undefined) {
+      return (
+        <ProtocolMain>
+          <MissingStage
+            key={visit}
+            stageId={address.stageId}
+            protocol={protocol}
+          >
+            {notFound}
+          </MissingStage>
+        </ProtocolMain>
+      );
+    }
     return (
       <StageWorkspace
         key={visit}
@@ -152,7 +165,8 @@ export default function StageEditorPage({
     );
   }
 
-  if (!isStageType(address.type)) return notFound;
+  if (!isStageType(address.type))
+    return <ProtocolMain>{notFound}</ProtocolMain>;
   if (readOnly && editedIn !== visit) {
     return lease.status === 'connecting' ? (
       <ProtocolLoading />
@@ -185,8 +199,7 @@ const useVisit = () => {
 };
 
 /** Asks before unsaved changes of the stage are lost. */
-const useStageLeaveCheck = () => {
-  const hasUnsavedWork = useHasUnsavedWork();
+const useStageLeaveCheck = (hasUnsavedWork: () => boolean) => {
   const { discardAll } = useNestedDraftRegistry();
   const ask = useDiscardStageDialog();
   const isSaved = useRef(false);
@@ -200,6 +213,28 @@ const useStageLeaveCheck = () => {
   };
 };
 
+/**
+ * What becomes of an open stage when the right to edit moves. Unsaved changes
+ * stay, and the stage stays read only, until that is resolved. Without them
+ * the editor starts again, because the draft may have changed meanwhile.
+ */
+const useStageSession = (hasUnsavedWork: () => boolean) => {
+  const { status } = useProtocol().lease;
+  const [wasStatus, setWasStatus] = useState(status);
+  const [isConnected, setIsConnected] = useState(status !== 'connecting');
+  const [isKept, setIsKept] = useState(false);
+  const [session, setSession] = useState(0);
+  const restart = useCallback(() => setSession((count) => count + 1), []);
+  if (status !== wasStatus) {
+    setWasStatus(status);
+    if (status !== 'connecting') setIsConnected(true);
+    if (wasStatus === 'editing' && hasUnsavedWork()) setIsKept(true);
+    else if (isConnected && !isKept) restart();
+  }
+  const release = useCallback(() => setIsKept(false), []);
+  return { session, restart, isKept, release };
+};
+
 const renderHeader = () => <StageHeader />;
 
 function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
@@ -208,10 +243,19 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
   const { push } = useGuardedRouter();
   const { adapter, protocol: stored } = useEditorHost();
   const [protocolId] = useState(() => stored.getSnapshot().protocolId);
-  const { register } = useNestedDraftRegistry();
+  const { register, discardAll } = useNestedDraftRegistry();
   const { summary, source, client, protocol, readOnly } = useProtocol();
   const [outlineHost, setOutlineHost] = useState<HTMLElement | null>(null);
-  const setSaved = useStageLeaveCheck();
+  const [noticeHost, setNoticeHost] = useState<HTMLElement | null>(null);
+  const hasUnsavedWork = useHasUnsavedWork();
+  const setSaved = useStageLeaveCheck(hasUnsavedWork);
+  const { session, restart, isKept, release } = useStageSession(hasUnsavedWork);
+  const guarded = useMemo(
+    () => guardedAdapter(adapter, isKept),
+    [adapter, isKept],
+  );
+  // Set while a stage is saved without being closed.
+  const onStaySaved = useRef<(() => void) | null>(null);
   const { lineageId } = summary;
   const stageId = stage.kind === 'existing' ? stage.stageId : undefined;
   // Fixed when the editor opens, because another target is another editor.
@@ -239,6 +283,16 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
     [push, lineageId, source, stageId],
   );
   const cancel = useCallback(() => void close(), [close]);
+  const discard = () => {
+    discardAll();
+    release();
+    if (stageId !== undefined) {
+      restart();
+      return;
+    }
+    setSaved(true);
+    cancel();
+  };
 
   const renderActions = ({
     sections,
@@ -255,10 +309,26 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
         check={check}
         history={history}
         onCancel={cancel}
+        sections={sections}
+        problems={problems}
+        elsewhere={elsewhere}
+        isKept={isKept}
+        onStaySaved={onStaySaved}
       />
       {outlineHost !== null &&
         createPortal(<StageOutline sections={sections} />, outlineHost)}
-      <StageProblems problems={problems} elsewhere={elsewhere} />
+      {isKept &&
+        noticeHost !== null &&
+        protocol !== null &&
+        createPortal(
+          <KeptChanges
+            protocol={protocol}
+            sections={sections}
+            onResolved={release}
+            onDiscard={discard}
+          />,
+          noticeHost,
+        )}
     </>
   );
 
@@ -269,6 +339,10 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
       header={renderHeader}
       actions={renderActions}
       onSaved={() => {
+        const report = onStaySaved.current;
+        onStaySaved.current = null;
+        report?.();
+        if (report !== null && stageId !== undefined) return;
         setSaved(true);
         void close().then(setSaved);
       }}
@@ -289,6 +363,7 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
           bottom: 'var(--protocol-covered-bottom)',
         })}
       >
+        <div ref={setNoticeHost} />
         <div className="grid grid-cols-1 gap-6 @min-[52rem]:grid-cols-[minmax(0,1fr)_12rem] @min-[52rem]:gap-8">
           <div className="min-w-0 @min-[52rem]:order-last @min-[52rem]:pt-27">
             <div className="flex flex-col gap-5 @min-[52rem]:sticky @min-[52rem]:top-[calc(var(--protocol-covered-top)+1.5rem)] @min-[52rem]:max-h-[calc(100dvh-var(--protocol-covered-top)-var(--protocol-covered-bottom)-1.5rem)] @min-[52rem]:overflow-y-auto">
@@ -307,15 +382,19 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
           <EnclosingHeadingLevel level="h2">
             {/* The editor has a gutter of its own, which the page gives back. */}
             <div className="phone-landscape:-mx-6 -mx-4 min-w-0">
+              {/* With its key, because its cache belongs to one session. */}
               <ProtocolBuilder
-                adapter={adapter}
+                key={session}
+                adapter={guarded}
                 protocolId={protocolId}
                 dialogDraftRegistrar={register}
               >
                 {stageId === undefined ? (
                   editor
                 ) : (
-                  <KeyedEditor stageId={stageId}>{editor}</KeyedEditor>
+                  <KeyedEditor stageId={stageId} keepsChanges={isKept}>
+                    {editor}
+                  </KeyedEditor>
                 )}
               </ProtocolBuilder>
             </div>

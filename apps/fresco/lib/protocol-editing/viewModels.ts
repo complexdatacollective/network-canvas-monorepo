@@ -65,6 +65,11 @@ export type LeaseView =
       requested: boolean;
     }>
   | Readonly<{ status: 'free' }>
+  /**
+   * The protocol was deleted while it was open. `host('draft')` keeps the last
+   * draft that this tab received, so that the person can download it.
+   */
+  | Readonly<{ status: 'deleted' }>
   /** A published version, which nobody can edit. */
   | Readonly<{ status: 'version' }>;
 

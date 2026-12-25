@@ -20,8 +20,8 @@ import GuardedLink from '~/components/navigation/GuardedLink';
 import { mapItems, stagesOf } from '~/lib/protocol-editing/map/mapItems';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
+import FollowerNote from '../_together/FollowerNote';
 import { useProtocol } from './ProtocolContext';
-import ReadOnlyNotice from './ReadOnlyNotice';
 import SaveStatus from './SaveStatus';
 import { placeOf, type Section, sections } from './sections';
 import SourceSelector from './SourceSelector';
@@ -145,7 +145,7 @@ export default function ProtocolMenu({
           </p>
         )}
         <SourceSelector section={current ?? 'stages'} />
-        <ReadOnlyNotice />
+        <FollowerNote />
         <SaveStatus isStageOpen={isStageOpen} />
       </div>
       <nav

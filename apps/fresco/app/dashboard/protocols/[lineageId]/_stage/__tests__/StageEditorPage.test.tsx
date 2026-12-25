@@ -5,12 +5,16 @@ import {
   render,
   screen,
   waitFor,
+  waitForElementToBeRemoved,
   within,
 } from '@testing-library/react';
 import { Activity, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
+import { NotLockHolder } from '@codaco/protocol-builder-core/contract/errors';
+import { UnresolvedAssetsError } from '@codaco/protocol-builder-core/download/bundleProtocol';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   createMemoryEditorHost,
   type MemoryEditorHost,
@@ -19,6 +23,7 @@ import {
   fixtureProtocol,
   fixtureStageId,
 } from '@codaco/protocol-builder/testing/protocolFixture';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
@@ -42,6 +47,18 @@ vi.mock('next/navigation', () => ({
   usePathname: () => pathname.current,
   useRouter: () => router,
 }));
+const { zipProtocol, saveBlob } = vi.hoisted(() => ({
+  zipProtocol: vi.fn(),
+  saveBlob: vi.fn(),
+}));
+vi.mock(
+  '@codaco/protocol-builder-core/download/bundleProtocol',
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    zipProtocol,
+  }),
+);
+vi.mock('@codaco/fresco-ui/utils/saveBlob', () => ({ saveBlob }));
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
 
 const following: LeaseView = {
@@ -52,6 +69,11 @@ const following: LeaseView = {
   savedAt: null,
   canStartNow: false,
   requested: false,
+};
+const editing: LeaseView = { status: 'editing', request: null };
+const asked: LeaseView = {
+  status: 'editing',
+  request: { person: ana, requestedAt: '2026-12-25T10:00:00.000Z' },
 };
 const stageId = fixtureStageId('information-1');
 const savedName =
@@ -130,6 +152,7 @@ const destinations = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  zipProtocol.mockResolvedValue(new Blob(['zip']));
   Element.prototype.scrollIntoView = vi.fn();
 });
 
@@ -341,6 +364,37 @@ describe('a stage that cannot be edited', () => {
     await waitFor(async () => expect(await nameField()).toHaveValue('Changed'));
   });
 
+  it('can be edited, as it is saved now, when the right to edit arrives', async () => {
+    const client = open(
+      { stageId },
+      {
+        client: createFakeClient({
+          protocol: fixtureProtocol(),
+          lease: following,
+        }),
+      },
+    );
+    expect(await nameField()).toHaveValue(savedName);
+    act(() => {
+      changeStages(client, (stages) =>
+        stages.map((stage) =>
+          stage.id === stageId ? { ...stage, label: 'Theirs' } : stage,
+        ),
+      );
+      client.setLease(editing);
+    });
+    await waitFor(async () => {
+      const field = await nameField();
+      expect(field).toBeEnabled();
+      expect(field).toHaveValue('Theirs');
+    });
+    await typeName('Mine');
+    fireEvent.click(screen.getByRole('button', { name: 'Finished Editing' }));
+    await waitFor(() => expect(storedName(client)).toBe('Mine'), {
+      timeout: 5000,
+    });
+  });
+
   it('keeps what was typed when another person takes over', async () => {
     const client = open({ stageId });
     fireEvent.change(await nameField(), { target: { value: 'Welcome back' } });
@@ -488,5 +542,345 @@ describe('a new stage', () => {
     expect(
       within(screen.getByRole('main')).getByText(/Ana Ruiz Ortega is editing/),
     ).toBeVisible();
+  });
+});
+
+const storedName = (client: ReturnType<typeof createFakeClient>) =>
+  client
+    .host('draft')
+    .protocol.getSnapshot()
+    .protocol.stages.find(({ id }) => id === stageId)?.label;
+/** What another person saves while this tab follows. */
+const changeStages = (
+  client: ReturnType<typeof createFakeClient>,
+  change: (stages: CurrentProtocol['stages']) => CurrentProtocol['stages'],
+) => {
+  const { protocol } = client.host('draft').protocol.getSnapshot();
+  client.setProtocol({ ...protocol, stages: change(protocol.stages) });
+};
+const finishButton = () =>
+  screen.queryByRole('button', { name: 'Finished Editing' });
+const keptChanges = () =>
+  screen.queryByRole('region', { name: 'Your unsaved changes' });
+const typeName = async (name: string) => {
+  fireEvent.change(await nameField(), { target: { value: name } });
+  await waitFor(() =>
+    expect(finishButton()).not.toHaveAttribute('aria-disabled'),
+  );
+};
+/** The cells of the table of unsaved changes, without its heading. */
+const changedRows = () =>
+  within(screen.getByRole('region', { name: 'Your unsaved changes' }))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    );
+
+describe('the right to edit is lost with an unsaved stage', () => {
+  it('shows the changes, and says why they cannot be restored yet', async () => {
+    const client = open({ stageId });
+    await typeName('Welcome back');
+    act(() => client.setLease(following));
+    expect(
+      await screen.findByText(
+        'Ana Ruiz Ortega is editing now, and your unsaved changes are kept',
+      ),
+    ).toBeVisible();
+    expect(changedRows()).toEqual([['Stage name', savedName, 'Welcome back']]);
+    const restore = screen.getByRole('button', { name: 'Restore my changes' });
+    expect(restore).toHaveAttribute('aria-disabled', 'true');
+    expect(restore).toHaveAccessibleDescription(
+      'You can restore your changes when you can edit again.',
+    );
+    await waitFor(() => expect(finishButton()).not.toBeInTheDocument());
+    expect(storedName(client)).toBe(savedName);
+  });
+
+  it('goes on with the form when nobody has changed the stage', async () => {
+    const client = open({ stageId });
+    await typeName('Welcome back');
+    act(() => client.setLease({ status: 'free' }));
+    expect(
+      await screen.findByText(
+        'You are no longer editing, and your unsaved changes are kept',
+      ),
+    ).toBeVisible();
+    act(() => client.setLease(editing));
+    await waitFor(() => expect(finishButton()).toBeVisible());
+    expect(keptChanges()).not.toBeInTheDocument();
+    expect(await nameField()).toHaveValue('Welcome back');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Finished Editing' }),
+    );
+    await waitFor(() => expect(storedName(client)).toBe('Welcome back'), {
+      timeout: 5000,
+    });
+  });
+
+  const wakeAfterTheirChange = async () => {
+    const client = open({ stageId });
+    await typeName('Welcome back');
+    act(() => client.setLease(following));
+    act(() =>
+      changeStages(client, (stages) =>
+        stages.map((stage) =>
+          stage.id === stageId ? { ...stage, label: 'Theirs' } : stage,
+        ),
+      ),
+    );
+    act(() => client.setLease(editing));
+    expect(
+      await screen.findByText(
+        'You can edit again, and your unsaved changes are kept',
+      ),
+    ).toBeVisible();
+    return client;
+  };
+
+  it('asks before it goes on when another person has changed the stage', async () => {
+    const client = await wakeAfterTheirChange();
+    expect(changedRows()).toEqual([
+      ['Stage name', 'TheirsAlso changed by another person', 'Welcome back'],
+    ]);
+    expect(finishButton()).not.toBeInTheDocument();
+    expect(await nameField()).toBeDisabled();
+    expect(
+      screen.queryByText(/so you can read (it|this stage) but not change it/),
+    ).not.toBeInTheDocument();
+    expect(storedName(client)).toBe('Theirs');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore my changes' }));
+    await waitFor(() => expect(keptChanges()).not.toBeInTheDocument());
+    expect(await nameField()).toHaveValue('Welcome back');
+    expect(storedName(client)).toBe('Theirs');
+    await waitFor(() =>
+      expect(finishButton()).not.toHaveAttribute('aria-disabled'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Finished Editing' }));
+    await waitFor(() => expect(storedName(client)).toBe('Welcome back'), {
+      timeout: 5000,
+    });
+  });
+
+  it('shows the saved stage after the changes are discarded', async () => {
+    const client = await wakeAfterTheirChange();
+    const typed = await nameField();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard my changes' }));
+    const question = await screen.findByRole('dialog', {
+      name: 'Discard your changes?',
+    });
+    expect(typed).toHaveValue('Welcome back');
+    fireEvent.click(
+      within(question).getByRole('button', { name: 'Discard my changes' }),
+    );
+    await waitForElementToBeRemoved(question);
+    await waitFor(async () => expect(await nameField()).toHaveValue('Theirs'), {
+      timeout: 5000,
+    });
+    expect(keptChanges()).not.toBeInTheDocument();
+    expect(storedName(client)).toBe('Theirs');
+  });
+
+  it('downloads the protocol with the changes in it', async () => {
+    const client = open({ stageId });
+    await typeName('Welcome back');
+    act(() => client.setLease(following));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Download a copy' }),
+    );
+    await waitFor(() => expect(saveBlob).toHaveBeenCalledOnce());
+    const { assetManifest, stages } = fixtureProtocol();
+    expect(zipProtocol.mock.calls[0]?.slice(0, 2)).toEqual([
+      expect.objectContaining({
+        assetManifest,
+        stages: stages.map((stage) =>
+          stage.id === stageId
+            ? expect.objectContaining({ label: 'Welcome back' })
+            : expect.objectContaining({ id: stage.id }),
+        ),
+      }),
+      assetManifest,
+    ]);
+    expect(saveBlob.mock.calls[0]?.[1]).toBe(
+      'Transnational Networks.netcanvas',
+    );
+  });
+
+  it('keeps the text when a save comes too late', async () => {
+    const client = createFakeClient({ protocol: fixtureProtocol() });
+    const { rpcCall } = client.host('draft').adapter;
+    vi.spyOn(client.host('draft').adapter, 'rpcCall').mockImplementation(
+      (tag, payload, signal) =>
+        tag === 'Submit'
+          ? Promise.reject(
+              new NotLockHolder({
+                sectionId: sectionId({ kind: 'stage', stageId }),
+              }),
+            )
+          : rpcCall(tag, payload, signal),
+    );
+    open({ stageId }, { client });
+    await typeName('Welcome back');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Finished Editing' }),
+    );
+    await waitFor(() =>
+      expect(client.host('draft').adapter.rpcCall).toHaveBeenCalledWith(
+        'Submit',
+        expect.anything(),
+        undefined,
+      ),
+    );
+    expect(await nameField()).toHaveValue('Welcome back');
+    act(() => client.setLease(following));
+    await waitFor(() => expect(keptChanges()).toBeVisible());
+    expect(await nameField()).toHaveValue('Welcome back');
+  });
+
+  it('keeps the changes to a stage that another person removes', async () => {
+    const client = open({ stageId });
+    await typeName('Welcome back');
+    act(() => client.setLease(following));
+    act(() =>
+      changeStages(client, (stages) =>
+        stages.filter(({ id }) => id !== stageId),
+      ),
+    );
+    expect(
+      await screen.findByText(
+        'This stage was removed, and your unsaved changes are kept',
+      ),
+    ).toBeVisible();
+    expect(changedRows()).toEqual([['Stage name', savedName, 'Welcome back']]);
+    expect(
+      screen.queryByRole('button', { name: 'Restore my changes' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Download a copy' }));
+    await waitFor(() => expect(zipProtocol).toHaveBeenCalledOnce());
+    expect(zipProtocol.mock.calls[0]?.[0]).toMatchObject({
+      stages: expect.arrayContaining([
+        expect.objectContaining({ id: stageId, label: 'Welcome back' }),
+      ]),
+    });
+  });
+
+  it('puts the changes in the copy of a deleted protocol', async () => {
+    const client = open({ stageId });
+    await typeName('Welcome back');
+    act(() => client.setLease({ status: 'deleted' }));
+    expect(
+      await screen.findByRole('heading', { name: 'This protocol was deleted' }),
+    ).toBeVisible();
+    expect(screen.getByText(/The copy includes the changes/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Download a copy' }));
+    await waitFor(() => expect(zipProtocol).toHaveBeenCalledOnce());
+    expect(zipProtocol.mock.calls[0]?.[0]).toMatchObject({
+      stages: expect.arrayContaining([
+        expect.objectContaining({ id: stageId, label: 'Welcome back' }),
+      ]),
+    });
+  });
+
+  it('asks what to do when files cannot be read', async () => {
+    zipProtocol.mockRejectedValueOnce(new UnresolvedAssetsError(['Logo']));
+    const client = open({ stageId });
+    await nameField();
+    act(() => client.setLease({ status: 'deleted' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Download a copy' }),
+    );
+    const question = await screen.findByRole('dialog', {
+      name: 'Some files are not available',
+    });
+    expect(saveBlob).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(question).getByRole('button', { name: 'Download without files' }),
+    );
+    await waitFor(() => expect(saveBlob).toHaveBeenCalledOnce());
+    expect(zipProtocol.mock.calls[1]?.[1]).toBeUndefined();
+  });
+
+  it.each(
+    [
+      ...new Map(fixtureProtocol().stages.map((stage) => [stage.type, stage])),
+    ].map(([type, { id }]) => ({ type, id })),
+  )('lists only what was changed in $type', async ({ id }) => {
+    const client = open({ stageId: id });
+    await typeName('Another name');
+    act(() => client.setLease(following));
+    await waitFor(() => expect(keptChanges()).toBeVisible());
+    expect(changedRows().map(([setting]) => setting)).toEqual(['Stage name']);
+    act(() => client.setLease(editing));
+    await waitFor(() => expect(keptChanges()).not.toBeInTheDocument());
+    expect(await nameField()).toHaveValue('Another name');
+  });
+});
+
+describe('another person asks to edit', () => {
+  const handOver = async () =>
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save and hand over' }),
+    );
+
+  it('saves the stage before it hands over', async () => {
+    const client = open({ stageId });
+    await typeName('Welcome back');
+    act(() => client.setLease(asked));
+    expect(
+      await screen.findByText(/changes that you have not saved/),
+    ).toBeVisible();
+    await handOver();
+    await waitFor(
+      () => expect(client.lease.getSnapshot().status).toBe('following'),
+      { timeout: 5000 },
+    );
+    expect(storedName(client)).toBe('Welcome back');
+    expect(await nameField()).toHaveValue('Welcome back');
+    expect(keptChanges()).not.toBeInTheDocument();
+    expect(destinations()).toEqual([]);
+  });
+
+  it('adds a new stage before it hands over', async () => {
+    const client = open({ type: 'LanguageChooser', at: 0 });
+    await typeName('Welcome');
+    act(() => client.setLease(asked));
+    await handOver();
+    await waitFor(
+      () => expect(client.lease.getSnapshot().status).toBe('following'),
+      { timeout: 5000 },
+    );
+    const { stages } = client.host('draft').protocol.getSnapshot().protocol;
+    expect(stages[0]?.label).toBe('Welcome');
+  });
+
+  it('keeps editing a stage that has a problem', async () => {
+    const client = open({ stageId });
+    await typeName('');
+    act(() => client.setLease(asked));
+    await handOver();
+    expect(
+      await screen.findByText(/This stage could not be saved/),
+    ).toBeVisible();
+    expect(client.lease.getSnapshot().status).toBe('editing');
+    expect(storedName(client)).toBe(savedName);
+  });
+});
+
+describe('the issues of an open stage', () => {
+  it('open with a refused save, and lead to the control', async () => {
+    open({ stageId });
+    await typeName('');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Finished Editing' }),
+    );
+    const list = await screen.findByRole('dialog', { name: /issue/ });
+    const [row] = within(list).getAllByRole('link', { name: /Stage name/ });
+    if (row === undefined) throw new Error('The name is not in the list');
+    fireEvent.click(row);
+    const field = await nameField();
+    await waitFor(() => expect(field).toHaveFocus());
   });
 });

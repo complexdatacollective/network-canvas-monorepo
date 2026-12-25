@@ -37,6 +37,18 @@ const messages = defineMessages({
     description:
       'Button that lets a person edit the draft of a protocol that nobody else is editing at the moment.',
   },
+  startHere: {
+    id: 'fresco.PrimaryAction.startHere',
+    defaultMessage: 'Edit here instead',
+    description:
+      'Button that lets a person edit the draft of a protocol in this tab of the browser. The same person was editing it in another tab, which can then only show it.',
+  },
+  failedDescription: {
+    id: 'fresco.PrimaryAction.failedDescription',
+    defaultMessage: 'Your request could not be sent. Please try again.',
+    description:
+      'Body of the dialog shown when a request to edit a protocol did not reach the server.',
+  },
   editVersion: {
     id: 'fresco.PrimaryAction.editVersion',
     defaultMessage: 'Edit from this version',
@@ -90,7 +102,11 @@ export default function PrimaryAction({
 
   const attempt = async (action: () => Promise<Outcome<null>>) => {
     setIsBusy(true);
-    const { error } = await action().finally(() => setIsBusy(false));
+    const { error } = await action()
+      .catch(() => ({
+        error: intl.formatMessage(messages.failedDescription),
+      }))
+      .finally(() => setIsBusy(false));
     if (error === null) return;
     await openDialog({
       type: 'acknowledge',
@@ -128,14 +144,15 @@ export default function PrimaryAction({
     );
   }
   if (lease.status === 'following') {
-    if (lease.canStartNow) {
+    const isOwn = lease.tab === 'own-other-tab';
+    if (isOwn || lease.canStartNow) {
       return (
         <Action
           icon={<PencilLine />}
           unavailable={busy}
           onClick={() => void attempt(client.lease.startNow)}
         >
-          {intl.formatMessage(messages.start)}
+          {intl.formatMessage(isOwn ? messages.startHere : messages.start)}
         </Action>
       );
     }

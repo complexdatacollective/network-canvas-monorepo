@@ -37,6 +37,8 @@ type FakeClient = Omit<ProtocolEditingClient, 'host'> &
     /** What the server would report, such as that another person edits. */
     setLease: (lease: LeaseView) => void;
     setSaves: (saves: SaveState) => void;
+    /** What another person has saved in the draft. */
+    setProtocol: (protocol: CurrentProtocol) => void;
   }>;
 
 const DONE: Outcome<null> = { data: null, error: null };
@@ -81,6 +83,7 @@ const accessFor = (lease: LeaseView): EditorAccess => {
               },
       };
     case 'free':
+    case 'deleted':
     case 'version':
     default:
       return { state: 'readOnly', reason: { kind: 'unavailable' } };
@@ -225,5 +228,10 @@ export function createFakeClient({
     },
     setLease,
     setSaves: saves.set,
+    setProtocol: (next) => {
+      const current = lease.readable.getSnapshot();
+      draftHost = createDraftHost(next, accessFor(current));
+      lease.set({ ...current });
+    },
   };
 }

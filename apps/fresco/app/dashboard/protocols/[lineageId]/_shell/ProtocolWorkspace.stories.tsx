@@ -1,19 +1,30 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { useState } from 'react';
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { useEffect, useState } from 'react';
+import {
+  expect,
+  fireEvent,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from 'storybook/test';
 
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import {
   fixtureProtocol,
   fixtureStageId,
 } from '@codaco/protocol-builder/testing/protocolFixture';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  createDefaultFinishSessionStage,
+  createProtocolObjectId,
+  type CurrentProtocol,
+} from '@codaco/protocol-validation';
 import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 import { withFrescoLocale } from '~/i18n/withFrescoLocale';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import type {
-  Issue,
   LeaseView,
+  Person,
   SourceId,
 } from '~/lib/protocol-editing/viewModels';
 
@@ -28,20 +39,24 @@ type ExampleProps = Readonly<{
   name: string;
   protocol: CurrentProtocol;
   lease?: LeaseView;
-  issues: readonly Issue[];
   /** The stage that is open, or null for the page with all stages. */
   stageId: string | null;
 }>;
 
-const Example = ({
-  source,
-  name,
-  protocol,
-  lease,
-  issues,
-  stageId,
-}: ExampleProps) => {
+/** The client of the story on screen, for what another person does in it. */
+const onScreen: { client: ReturnType<typeof createFakeClient> | null } = {
+  client: null,
+};
+const server = () => {
+  if (onScreen.client === null) throw new Error('The story has no client yet');
+  return onScreen.client;
+};
+
+const Example = ({ source, name, protocol, lease, stageId }: ExampleProps) => {
   const [client] = useState(() => createFakeClient({ protocol, lease }));
+  useEffect(() => {
+    onScreen.client = client;
+  }, [client]);
   return (
     <LeaveGuardProvider>
       <div
@@ -53,7 +68,6 @@ const Example = ({
           summary={{ ...studySummary, name }}
           source={source}
           client={client}
-          issues={issues}
           onPublish={() => undefined}
           onEditFromVersion={() => undefined}
         >
@@ -81,22 +95,23 @@ const protocol = fixtureProtocol();
 const sociogram = fixtureStageId('sociogram-1');
 const lastStage = protocol.stages.at(-1)?.id ?? '';
 
-const issues: readonly Issue[] = [
-  {
-    id: 'one',
-    place: { page: 'stage', stageId: sociogram },
-    severity: 'blocks-publishing',
-    dismissible: false,
-    message: 'This stage has no prompt.',
-  },
-  {
-    id: 'two',
-    place: { page: 'codebook' },
-    severity: 'advice',
-    dismissible: true,
-    message: 'The variable “age” is not used.',
-  },
-];
+/** A protocol with one stage, in which nothing is missing. */
+const localization: CurrentProtocol['localization'] = {
+  defaultLocale: 'en',
+  locales: ['en'],
+};
+const withoutIssues: CurrentProtocol = {
+  ...protocol,
+  localization,
+  assetManifest: {},
+  codebook: {},
+  stages: [
+    createDefaultFinishSessionStage({
+      id: createProtocolObjectId(),
+      localization,
+    }),
+  ],
+};
 
 const following: LeaseView = {
   status: 'following',
@@ -134,7 +149,6 @@ const meta = {
     source: 'draft',
     name: studySummary.name,
     protocol,
-    issues,
     stageId: null,
   },
   parameters: {
@@ -186,7 +200,7 @@ export const Draft: Story = {
       .focus();
     await userEvent.keyboard('{Enter}');
     await expect(await menuOf(canvasElement)).toHaveFocus();
-    const button = menu.getByRole('button', { name: /issues/ });
+    const button = menu.getByRole('button', { name: /issue/ });
     await userEvent.click(button);
     await screen.findByRole('dialog');
     await userEvent.keyboard('{Escape}');
@@ -195,7 +209,7 @@ export const Draft: Story = {
 };
 
 export const NoIssues: Story = {
-  args: { issues: [] },
+  args: { protocol: withoutIssues },
   play: async ({ canvasElement }) => {
     const menu = await expectFootInView(canvasElement);
     await expect(
@@ -358,5 +372,249 @@ export const StageOpenOnAPhone: Story = {
         window.innerWidth,
       ),
     );
+  },
+};
+
+const lin: Person = {
+  userId: 'lin',
+  username:
+    'Hanna-Lieselotte Brandenburger-Schwarzenbach (Universität Duisburg-Essen)',
+};
+const asked = (person: Person): LeaseView => ({
+  status: 'editing',
+  request: { person, requestedAt: '2026-04-01T09:00:00.000Z' },
+});
+const editing: LeaseView = { status: 'editing', request: null };
+const information = fixtureStageId('information-1');
+const atInformation = at(`draft/stages/${encodeURIComponent(information)}`);
+
+const requestCard = () =>
+  screen.findByRole('alertdialog', {}, { timeout: 10_000 });
+const changesTable = () =>
+  screen.findByRole(
+    'region',
+    { name: 'Your unsaved changes' },
+    { timeout: 10_000 },
+  );
+const typeName = async (canvasElement: HTMLElement, value: string) => {
+  const field = await nameField(canvasElement);
+  field.focus();
+  fireEvent.change(field, { target: { value } });
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Finished Editing' }),
+    ).not.toHaveAttribute('aria-disabled'),
+  );
+  return field;
+};
+const saveStageAsAnotherPerson = (label: string) => {
+  const stored = server().host('draft').protocol.getSnapshot().protocol;
+  server().setProtocol({
+    ...stored,
+    stages: stored.stages.map((stage) =>
+      stage.id === information ? { ...stage, label } : stage,
+    ),
+  });
+};
+const expectNoOverflow = async (canvasElement: HTMLElement) => {
+  const scroller = within(canvasElement).getByTestId('dashboard-layout');
+  await expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
+};
+
+/** The request waits at the edge, while the person goes on typing. */
+export const RequestToEdit: Story = {
+  args: { stageId: information },
+  parameters: atInformation,
+  play: async ({ canvasElement }) => {
+    const field = await typeName(canvasElement, 'Welcome to our study');
+    server().setLease(asked(ana));
+    const card = within(await requestCard());
+    await expect(field).toHaveFocus();
+    await expect(
+      card.getByText(/changes that you have not saved/),
+    ).toBeVisible();
+    await expect(
+      card.getByRole('button', { name: 'Save and hand over' }),
+    ).toBeVisible();
+    await expect(
+      card.getByRole('button', { name: 'Keep editing' }),
+    ).toBeVisible();
+  },
+};
+
+export const RequestToEditOnAPhone: Story = {
+  args: { lease: asked(lin) },
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const card = await requestCard();
+    const box = card.getBoundingClientRect();
+    await expect(box.left).toBeGreaterThanOrEqual(0);
+    await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+    await expectNoOverflow(canvasElement);
+  },
+};
+
+const takeOver: Story['play'] = async ({ canvasElement }) => {
+  await typeName(canvasElement, 'Welcome to our study');
+  server().setLease(following);
+  const table = within(await changesTable());
+  await expect(table.getByText('Welcome to our study')).toBeVisible();
+  await expect(
+    table.getByRole('button', { name: 'Restore my changes' }),
+  ).toHaveAttribute('aria-disabled', 'true');
+  await expectNoOverflow(canvasElement);
+};
+
+/** Another person has started to edit while the stage had changes. */
+export const TakenOver: Story = {
+  args: { stageId: information },
+  parameters: atInformation,
+  play: takeOver,
+};
+
+export const TakenOverOnAPhone: Story = {
+  args: { stageId: information },
+  parameters: atInformation,
+  globals: { viewport: { value: 'phone' } },
+  play: takeOver,
+};
+
+/** The right to edit is back, and another person has changed the stage. */
+export const ChangedByBoth: Story = {
+  args: { stageId: information },
+  parameters: atInformation,
+  play: async ({ canvasElement }) => {
+    await typeName(canvasElement, 'Welcome to our study');
+    server().setLease(following);
+    await changesTable();
+    saveStageAsAnotherPerson('Introduction');
+    server().setLease(editing);
+    const table = within(await changesTable());
+    await expect(
+      await table.findByText('Also changed by another person'),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        table.getByRole('button', { name: 'Restore my changes' }),
+      ).not.toHaveAttribute('aria-disabled'),
+    );
+  },
+};
+
+export const RemovedStage: Story = {
+  args: { stageId: information },
+  parameters: atInformation,
+  play: async ({ canvasElement }) => {
+    await typeName(canvasElement, 'Welcome to our study');
+    server().setLease(following);
+    await changesTable();
+    server().setProtocol({
+      ...protocol,
+      stages: protocol.stages.filter(({ id }) => id !== information),
+    });
+    await expect(
+      await screen.findByText(/^This stage was removed/),
+    ).toBeVisible();
+    await expect(
+      screen.queryByRole('button', { name: 'Restore my changes' }),
+    ).not.toBeInTheDocument();
+  },
+};
+
+/** With the open stage, the last save, and the request that was sent. */
+export const FollowerWhoAsked: Story = {
+  args: {
+    lease: {
+      ...following,
+      editor: lin,
+      openStageId: sociogram,
+      savedAt: '2026-04-01T09:00:00.000Z',
+      requested: true,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const menu = await expectFootInView(canvasElement);
+    await expect(menu.getByText(/is open\.$/)).toBeVisible();
+    const aside = await menuOf(canvasElement);
+    await expect(aside.scrollWidth).toBeLessThanOrEqual(aside.clientWidth);
+  },
+};
+
+export const FollowerWhoCanStart: Story = {
+  args: { lease: { ...following, canStartNow: true } },
+  play: async ({ canvasElement }) => {
+    const menu = await expectFootInView(canvasElement);
+    await userEvent.click(menu.getByRole('button', { name: 'Start editing' }));
+    await expect(
+      await menu.findByRole('button', { name: 'Publish' }),
+    ).toBeVisible();
+  },
+};
+
+export const NobodyEdits: Story = {
+  play: async ({ canvasElement }) => {
+    const menu = await expectFootInView(canvasElement);
+    server().setLease({ status: 'free' });
+    await expect(
+      await menu.findByRole('button', { name: 'Start editing' }),
+    ).toBeVisible();
+  },
+};
+
+export const OwnOtherTab: Story = {
+  args: { lease: { ...following, tab: 'own-other-tab' } },
+  play: async ({ canvasElement }) => {
+    const menu = await expectFootInView(canvasElement);
+    await expect(
+      menu.getByRole('button', { name: 'Edit here instead' }),
+    ).toBeVisible();
+  },
+};
+
+const seeDeleted: Story['play'] = async ({ canvasElement }) => {
+  await typeName(canvasElement, 'Welcome to our study');
+  server().setLease({ status: 'deleted' });
+  await expect(
+    await screen.findByRole('heading', { name: 'This protocol was deleted' }),
+  ).toBeVisible();
+  await expect(
+    screen.getByRole('button', { name: 'Download a copy' }),
+  ).toBeVisible();
+  await expectNoOverflow(canvasElement);
+};
+
+/** Another person has deleted the protocol while a stage had changes. */
+export const Deleted: Story = {
+  args: { stageId: information },
+  parameters: atInformation,
+  play: seeDeleted,
+};
+
+export const DeletedOnAPhone: Story = {
+  args: { stageId: information, name: longName },
+  parameters: atInformation,
+  globals: { viewport: { value: 'phone' } },
+  play: seeDeleted,
+};
+
+/** The menu is a closed drawer, and the issues open beside it. */
+export const IssuesOnAPhone: Story = {
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const button = await within(canvasElement).findByRole(
+      'button',
+      { name: /issue/ },
+      { timeout: 10_000 },
+    );
+    await userEvent.click(button);
+    const list = await screen.findByRole('dialog', { name: /issue/ });
+    await waitFor(() => expect(list).toBeVisible());
+    const box = list.getBoundingClientRect();
+    await expect(box.left).toBeGreaterThanOrEqual(0);
+    await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(button).toHaveFocus());
+    await userEvent.click(button);
   },
 };

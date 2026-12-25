@@ -21,15 +21,17 @@ import {
   fixtureProtocol,
   fixtureStageId,
 } from '@codaco/protocol-builder/testing/protocolFixture';
+import {
+  createDefaultFinishSessionStage,
+  createProtocolObjectId,
+  type CurrentProtocol,
+} from '@codaco/protocol-validation';
 import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
-import type {
-  Issue,
-  LeaseView,
-  SourceId,
-} from '~/lib/protocol-editing/viewModels';
+import type { LeaseView, SourceId } from '~/lib/protocol-editing/viewModels';
 
+import { useIssues } from '../../_issues/useIssues';
 import { useStageToolbar } from '../PageSlots';
 import { useProtocol } from '../ProtocolContext';
 import ProtocolWorkspace from '../ProtocolWorkspace';
@@ -93,26 +95,46 @@ const following: LeaseView = {
   requested: false,
 };
 
-const issue = (id: string): Issue => ({
-  id,
-  severity: 'advice',
-  message: `Problem ${id}`,
-  place: { page: 'languages' },
-  dismissible: true,
-});
+/** Nothing in it is an issue, unless a change makes one. */
+const cleanProtocol = (
+  change: Partial<CurrentProtocol> = {},
+): CurrentProtocol => {
+  const localization: CurrentProtocol['localization'] = {
+    defaultLocale: 'en',
+    locales: ['en'],
+  };
+  return {
+    ...fixtureProtocol(),
+    localization,
+    assetManifest: {},
+    codebook: {},
+    stages: [
+      createDefaultFinishSessionStage({
+        id: createProtocolObjectId(),
+        localization,
+      }),
+    ],
+    ...change,
+  };
+};
+const unusedImage: CurrentProtocol['assetManifest'] = {
+  logo: { id: 'logo', name: 'Logo', type: 'image', source: 'logo.png' },
+};
+const twoLanguages: CurrentProtocol['localization'] = {
+  defaultLocale: 'en',
+  locales: ['en', 'fr'],
+};
 
 type Options = {
   source?: SourceId;
   page?: string;
   client?: ReturnType<typeof createFakeClient>;
-  issues?: readonly Issue[];
   children?: ReactNode;
 };
 
 const element = ({
   source = 'draft',
   client = createFakeClient({ protocol: fixtureProtocol() }),
-  issues = [],
   children,
 }: Options) => (
   <FrescoI18nProvider
@@ -131,7 +153,6 @@ const element = ({
             summary={studySummary}
             source={source}
             client={client}
-            issues={issues}
           >
             <main>{children}</main>
           </ProtocolWorkspace>
@@ -175,12 +196,13 @@ const stageHistory: StageHistoryStore = {
   ...steps,
 };
 const onCancel = vi.fn();
+const save = vi.fn(() => Promise.resolve(true));
 
 const OpenStage = ({ changed }: { changed: boolean }) => {
   const slot = useMemo(
     () => ({
       history: stageHistory,
-      finish: { disabled: !changed, pending: false, formId: 'stage' },
+      finish: { disabled: !changed, pending: false, formId: 'stage', save },
       onCancel,
     }),
     [changed],
@@ -291,7 +313,12 @@ describe('the menu of a protocol', () => {
 
 describe('a published version', () => {
   it('can only be read', async () => {
-    const { menu } = await open({ source: 'v2', issues: [issue('a')] });
+    const { menu } = await open({
+      source: 'v2',
+      client: createFakeClient({
+        protocol: cleanProtocol({ assetManifest: unusedImage }),
+      }),
+    });
     expect(menu.getByRole('button', { name: /^Version 2/ })).toHaveTextContent(
       'Read only',
     );
@@ -505,19 +532,38 @@ describe('an open stage', () => {
 });
 
 describe('issues', () => {
+  const change = async (
+    client: ReturnType<typeof createFakeClient>,
+    protocol: CurrentProtocol,
+  ) => {
+    const host = client.host('draft');
+    const { revision } = host.protocol.getSnapshot();
+    const { status } = await host.edit({
+      type: 'replaceProtocol',
+      base: revision,
+      protocol,
+    });
+    expect(status).toBe('saved');
+  };
+
   it('says that the number changed, but not the number at the start', async () => {
-    const { menu, rerender } = await open({ issues: [issue('a')] });
+    const one = cleanProtocol({ assetManifest: unusedImage });
+    const { menu, client } = await open({
+      client: createFakeClient({ protocol: one }),
+    });
     expect(menu.getByRole('button', { name: '1 issue' })).toBeVisible();
     expect(screen.queryByText(/The draft now has/)).not.toBeInTheDocument();
 
-    rerender({ issues: [issue('a'), issue('b')] });
+    await act(() => change(client, { ...one, localization: twoLanguages }));
     expect(
-      await screen.findByText('The draft now has 2 issues.'),
-    ).toBeVisible();
-    rerender({ issues: [issue('a')] });
-    expect(await screen.findByText('1 issue left.')).toBeVisible();
-    rerender({ issues: [] });
-    expect(await screen.findByText('The last issue is gone.')).toBeVisible();
+      await screen.findByText(/^The draft now has \d+ issues\.$/),
+    ).toBeInTheDocument();
+    await act(() => change(client, one));
+    expect(await screen.findByText('1 issue left.')).toBeInTheDocument();
+    await act(() => change(client, cleanProtocol()));
+    expect(
+      await screen.findByText('The last issue is gone.'),
+    ).toBeInTheDocument();
     await waitFor(() =>
       expect(
         menu.queryByRole('button', { name: /issue/ }),
@@ -525,14 +571,285 @@ describe('issues', () => {
     );
   });
 
-  it('marks the section that has one', async () => {
-    const { menu } = await open({ issues: [issue('a')] });
+  it('has no button in a protocol without issues', async () => {
+    const { menu } = await open({
+      client: createFakeClient({ protocol: cleanProtocol() }),
+    });
+    expect(menu.getByRole('button', { name: 'Preview' })).toBeVisible();
     expect(
-      menu.getByRole('link', { name: /Languages.*Has an issue/ }),
+      screen.queryByRole('button', { name: /issue/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('marks the section that has one', async () => {
+    const { menu } = await open({
+      client: createFakeClient({
+        protocol: cleanProtocol({ assetManifest: unusedImage }),
+      }),
+    });
+    expect(
+      menu.getByRole('link', { name: /Resources.*Has an issue/ }),
     ).toBeVisible();
-    expect(menu.getByRole('link', { name: /^Codebook/ })).not.toHaveTextContent(
-      'Has an issue',
+    expect(
+      menu.getByRole('link', { name: /^Codebook/ }),
+    ).not.toHaveAccessibleName(/Has an issue/);
+  });
+
+  it('leaves out an issue that was dismissed', async () => {
+    const Dismiss = () => {
+      const { issues, dismiss } = useIssues();
+      return issues
+        .filter(({ dismissible }) => dismissible)
+        .map(({ id, message }) => (
+          <button key={id} type="button" onClick={() => dismiss(id)}>
+            {message}
+          </button>
+        ));
+    };
+    const { menu } = await open({
+      client: createFakeClient({
+        protocol: cleanProtocol({
+          assetManifest: unusedImage,
+          localization: twoLanguages,
+        }),
+      }),
+      children: <Dismiss />,
+    });
+    const page = within(screen.getByRole('main'));
+    const chooser = 'Participants cannot choose a language.';
+    fireEvent.click(page.getByRole('button', { name: chooser }));
+    await waitFor(() =>
+      expect(
+        page.queryByRole('button', { name: chooser }),
+      ).not.toBeInTheDocument(),
     );
+    fireEvent.click(
+      page.getByRole('button', { name: /translations? (is|are) missing/ }),
+    );
+    expect(await menu.findByRole('button', { name: '1 issue' })).toBeVisible();
+    expect(page.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('opens the page of an issue after the question about unsaved work', async () => {
+    const { client, menu } = await open({
+      client: createFakeClient({
+        protocol: cleanProtocol({ assetManifest: unusedImage }),
+      }),
+    });
+    act(() => client.setSaves({ failed: true, retry: vi.fn() }));
+    fireEvent.click(menu.getByRole('button', { name: '1 issue' }));
+    const list = await screen.findByRole('dialog', { name: '1 issue' });
+    fireEvent.click(
+      within(list).getByRole('link', { name: 'Go to the Resource Library' }),
+    );
+    const question = await screen.findByRole('dialog', {
+      name: 'Your last change is not saved',
+    });
+    expect(router.push).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(question).getByRole('button', { name: 'Leave without saving' }),
+    );
+    await waitFor(() =>
+      expect(router.replace.mock.calls[0]?.[0]).toBe(
+        '/dashboard/protocols/study/draft/resources',
+      ),
+    );
+  });
+});
+
+describe('two people', () => {
+  const asked: LeaseView = {
+    status: 'editing',
+    request: { person: ana, requestedAt: '2026-12-25T10:00:00.000Z' },
+  };
+  const card = () =>
+    screen.findByRole('alertdialog', {
+      name: 'Ana Ruiz Ortega would like to edit',
+    });
+
+  it('shows a request without taking the focus from a text field', async () => {
+    const { client } = await open({ children: <input aria-label="Notes" /> });
+    const notes = screen.getByRole('textbox', { name: 'Notes' });
+    notes.focus();
+    act(() => client.setLease(asked));
+    const request = within(await card());
+    expect(
+      request.getByRole('button', { name: 'Save and hand over' }),
+    ).toBeVisible();
+    expect(request.getByRole('button', { name: 'Keep editing' })).toBeVisible();
+    expect(notes).toHaveFocus();
+    expect((await card()).closest('[aria-live="assertive"]')).not.toBeNull();
+  });
+
+  it('gives the focus back when the request is answered', async () => {
+    const { client } = await open({ children: <input aria-label="Notes" /> });
+    const notes = screen.getByRole('textbox', { name: 'Notes' });
+    notes.focus();
+    act(() => client.setLease(asked));
+    const keep = within(await card()).getByRole('button', {
+      name: 'Keep editing',
+    });
+    act(() => keep.focus());
+    fireEvent.click(keep);
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    expect(client.lease.getSnapshot()).toEqual({
+      status: 'editing',
+      request: null,
+    });
+    expect(notes).toHaveFocus();
+  });
+
+  it('hands over only after the last change is saved', async () => {
+    const { client } = await open();
+    let settle: (saved: boolean) => void = () => undefined;
+    vi.spyOn(client.saves, 'settled').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve;
+        }),
+    );
+    act(() => client.setLease(asked));
+    const handOver = within(await card()).getByRole('button', {
+      name: 'Save and hand over',
+    });
+    fireEvent.click(handOver);
+    await waitFor(() =>
+      expect(handOver).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(client.lease.getSnapshot().status).toBe('editing');
+
+    await act(async () => settle(false));
+    expect(
+      await screen.findByText(/Your last change could not be saved/),
+    ).toBeVisible();
+    expect(client.lease.getSnapshot().status).toBe('editing');
+
+    fireEvent.click(handOver);
+    await act(async () => settle(true));
+    await waitFor(() =>
+      expect(client.lease.getSnapshot()).toMatchObject({
+        status: 'following',
+        editor: ana,
+      }),
+    );
+  });
+
+  it('does not hand over a stage that cannot be saved', async () => {
+    save.mockResolvedValueOnce(false);
+    const { client } = await open({
+      page: `stages/${fixtureStageId('sociogram-1')}`,
+      children: <OpenStage changed />,
+    });
+    act(() => client.setLease(asked));
+    fireEvent.click(
+      within(await card()).getByRole('button', { name: 'Save and hand over' }),
+    );
+    expect(
+      await screen.findByText(/This stage could not be saved/),
+    ).toBeVisible();
+    expect(client.lease.getSnapshot().status).toBe('editing');
+  });
+
+  it('still undoes with the keyboard while a request waits', async () => {
+    const { client } = await open({
+      page: `stages/${fixtureStageId('sociogram-1')}`,
+      children: <OpenStage changed />,
+    });
+    act(() => client.setLease(asked));
+    await card();
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    expect(steps.undo).toHaveBeenCalledOnce();
+  });
+
+  it('shows a follower which stage is open and when it was saved', async () => {
+    const { menu } = await open({
+      client: createFakeClient({
+        protocol: fixtureProtocol(),
+        lease: {
+          ...following,
+          openStageId: fixtureStageId('sociogram-1'),
+          savedAt: new Date().toISOString(),
+        },
+      }),
+    });
+    expect(
+      menu.getByText(`The stage “${sociogramName}” is open.`),
+    ).toBeVisible();
+    expect(menu.getByText(/^Last saved:/)).toBeVisible();
+    expect(menu.getByRole('button', { name: 'Preview' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
+  });
+
+  it('lets a follower start when the editor is idle', async () => {
+    const { client, menu } = await open({
+      client: createFakeClient({
+        protocol: fixtureProtocol(),
+        lease: following,
+      }),
+    });
+    expect(
+      menu.queryByRole('button', { name: 'Start editing' }),
+    ).not.toBeInTheDocument();
+    act(() => client.setLease({ ...following, canStartNow: true }));
+    fireEvent.click(menu.getByRole('button', { name: 'Start editing' }));
+    await waitFor(() =>
+      expect(client.lease.getSnapshot().status).toBe('editing'),
+    );
+  });
+
+  it('continues here when the same person is editing in another tab', async () => {
+    const { client, menu } = await open({
+      client: createFakeClient({
+        protocol: fixtureProtocol(),
+        lease: { ...following, tab: 'own-other-tab' },
+      }),
+    });
+    expect(menu.getByText(/You are editing in another tab/)).toBeVisible();
+    fireEvent.click(menu.getByRole('button', { name: 'Edit here instead' }));
+    await waitFor(() =>
+      expect(client.lease.getSnapshot().status).toBe('editing'),
+    );
+  });
+
+  it('says so when a request to edit does not reach the server', async () => {
+    const { client, menu } = await open({
+      client: createFakeClient({
+        protocol: fixtureProtocol(),
+        lease: following,
+      }),
+    });
+    const request = vi
+      .spyOn(client.lease, 'request')
+      .mockRejectedValue(new Error('offline'));
+    fireEvent.click(menu.getByRole('button', { name: 'Ask to edit' }));
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'You cannot edit the draft now',
+      }),
+    ).toHaveTextContent('Your request could not be sent.');
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  it('offers a copy when somebody deletes the protocol', async () => {
+    const { client } = await open({ children: <p>The page</p> });
+    act(() => client.setSaves({ failed: true, retry: vi.fn() }));
+    act(() => client.setLease({ status: 'deleted' }));
+    expect(
+      await screen.findByRole('heading', { name: 'This protocol was deleted' }),
+    ).toBeVisible();
+    expect(screen.queryByText('The page')).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Download a copy' }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('link', { name: 'Show all protocols' }));
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith('/dashboard/protocols'),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 

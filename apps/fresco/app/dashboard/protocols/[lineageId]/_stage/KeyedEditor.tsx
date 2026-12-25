@@ -9,32 +9,24 @@ import {
 } from '@codaco/protocol-builder/state/hooks';
 
 import { useProtocol } from '../_shell/ProtocolContext';
-import { useHasUnsavedWork } from './useHasUnsavedWork';
 
 const contentOf = ({ revision }: SectionAtRevision) => revision.contentHash;
 
 /**
- * The editor reads a stage once, when it opens. A person who only reads the
- * stage has to see what another person changes in it, so the editor starts
- * again each time the content of the stage changes. It does not while it, or a
- * dialog in it, has changes, because losing the right to edit must not lose
- * them.
+ * The editor reads a stage once, when it opens. For a person who only reads
+ * the stage, it starts again each time another person changes the content. It
+ * does not while it keeps changes, because that must not lose them.
  */
 export default function KeyedEditor({
   stageId,
+  keepsChanges,
   children,
-}: Readonly<{ stageId: string; children: ReactNode }>) {
-  const hasUnsavedWork = useHasUnsavedWork();
-  const { lease, readOnly } = useProtocol();
+}: Readonly<{ stageId: string; keepsChanges: boolean; children: ReactNode }>) {
+  const { status } = useProtocol().lease;
   const content = useSection(sectionId({ kind: 'stage', stageId }), contentOf);
-  const isReader = readOnly && lease.status !== 'connecting';
-  const [wasReader, setWasReader] = useState(isReader);
-  const [keepsChanges, setKeepsChanges] = useState(false);
-  if (isReader !== wasReader) {
-    setWasReader(isReader);
-    setKeepsChanges(isReader && hasUnsavedWork());
+  const [key, setKey] = useState(content);
+  if (key !== content && !keepsChanges && status !== 'editing') {
+    setKey(content);
   }
-  const key =
-    isReader && !keepsChanges ? `${content}:${lease.status}` : 'editing';
   return <Fragment key={key}>{children}</Fragment>;
 }
