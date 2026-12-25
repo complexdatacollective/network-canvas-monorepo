@@ -520,6 +520,20 @@ describe('a fix that writes a placeholder', () => {
 });
 
 describe('editProtocol', () => {
+  it('edits a protocol whose API key the host withholds, and adds no value to it', async () => {
+    const protocol = makeProtocol();
+    const withheld = { type: 'apikey', name: 'Map key' };
+    Object.assign(protocol, { assetManifest: { 'map-key': withheld } });
+    const edit = await editProtocol(protocol, [
+      op('set', '/description', 'A study of support'),
+    ]);
+
+    expect(edit).toMatchObject({ ok: true });
+    expect(edit.ok && edit.protocol.assetManifest).toEqual({
+      'map-key': withheld,
+    });
+  });
+
   it('returns the edited protocol when the result is valid', async () => {
     const protocol = makeProtocol();
     const edit = await editProtocol(protocol, [
