@@ -41,7 +41,7 @@ const messages = defineMessages({
   placeholder: {
     id: 'protocolBuilder.labelSection.placeholder',
     defaultMessage:
-      'Write the label, or insert attributes and conditional text from the toolbar…',
+      'Write the label, or insert attributes and conditional text…',
     description:
       'Placeholder in the empty editor of a node type’s label. The toolbar above the editor has an Insert button, whose menu contains Attribute and Conditional text.',
   },

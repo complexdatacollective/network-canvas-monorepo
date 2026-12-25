@@ -18,14 +18,20 @@ import LockedOptions from './LockedOptions.tsx';
 
 /**
  * The options of a categorical or an ordinal attribute: the one section in
- * which they are listed and edited, whichever editor it is mounted in.
+ * which they are listed and edited, whichever editor it is mounted in. Without a
+ * `description`, it says that they are what a participant can choose.
  */
-function OptionsSectionFrame({ children }: Readonly<{ children: ReactNode }>) {
+function OptionsSectionFrame({
+  description,
+  children,
+}: Readonly<{ description?: string; children: ReactNode }>) {
   const intl = useAppIntl();
   return (
     <Section
       title={intl.formatMessage(variableValuesMessages.optionsLabel)}
-      description={intl.formatMessage(variableValuesMessages.optionsHint)}
+      description={
+        description ?? intl.formatMessage(variableValuesMessages.optionsHint)
+      }
     >
       {children}
     </Section>
@@ -51,12 +57,15 @@ export function OptionsFieldSection({
   initialValue,
   readOnly,
   exportColumns,
+  description,
 }: Readonly<{
   name: string;
   initialValue?: OptionValue[];
   readOnly: boolean;
   /** Where each option would be exported (see `OptionExportColumns`). */
   exportColumns?: OptionExportColumns;
+  /** What the options are for, where no participant chooses one of them. */
+  description?: string;
 }>) {
   const localization = useProtocolLocalization();
   const rules = useMemo(
@@ -64,7 +73,7 @@ export function OptionsFieldSection({
     [exportColumns, localization],
   );
   return (
-    <OptionsSectionFrame>
+    <OptionsSectionFrame description={description}>
       <Field<typeof Options>
         {...useOptionsFieldProps()}
         name={name}

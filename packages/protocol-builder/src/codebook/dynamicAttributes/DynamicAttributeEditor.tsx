@@ -185,6 +185,12 @@ const messages = defineMessages({
     description:
       'Guidance above the control that chooses the value of a dynamic attribute. type is text, number or datetime (a date).',
   },
+  optionsHint: {
+    id: 'protocolBuilder.dynamicAttribute.optionsHint',
+    defaultMessage: 'Define the values that this dynamic attribute can have.',
+    description:
+      'Guidance under the “Options” heading in the editor of a categorical dynamic attribute. The participant does not choose one of these options: rules choose one during the interview.',
+  },
   casesHint: {
     id: 'protocolBuilder.dynamicAttribute.casesHint',
     defaultMessage:
@@ -549,6 +555,7 @@ function OptionsField({
   opened: AttributeForm;
   name: unknown;
 }>) {
+  const intl = useAppIntl();
   const name = typeof typed === 'string' ? normalizeCodebookName(typed) : '';
   const exportColumns = useMemo((): OptionExportColumns | undefined => {
     if (name === '') return undefined;
@@ -569,6 +576,7 @@ function OptionsField({
       name="options"
       initialValue={isOptionList(opened.options) ? opened.options : undefined}
       readOnly={false}
+      description={intl.formatMessage(messages.optionsHint)}
       {...(exportColumns !== undefined && { exportColumns })}
     />
   );

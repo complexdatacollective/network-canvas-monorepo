@@ -98,7 +98,7 @@ export const entityGroupMessages = defineMessages({
     id: 'protocolBuilder.entityGroups.functions',
     defaultMessage: 'Functions',
     description:
-      'Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. A function is a calculation that Network Canvas provides.',
+      'Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes. A function is a calculation that Network Canvas provides.',
   },
   interview: {
     id: 'protocolBuilder.entityGroups.interview',

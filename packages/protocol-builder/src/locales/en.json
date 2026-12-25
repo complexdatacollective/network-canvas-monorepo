@@ -2423,6 +2423,10 @@
     "defaultMessage": "Select an option",
     "description": "Shown in the control that chooses the option that a case of a categorical dynamic attribute gives, while nothing has been chosen."
   },
+  "protocolBuilder.dynamicAttribute.optionsHint": {
+    "defaultMessage": "Define the values that this dynamic attribute can have.",
+    "description": "Guidance under the “Options” heading in the editor of a categorical dynamic attribute. The participant does not choose one of these options: rules choose one during the interview."
+  },
   "protocolBuilder.dynamicAttribute.otherwiseCase": {
     "defaultMessage": "{value} otherwise",
     "description": "The value that a dynamic attribute has when no rules match, last in the sentence “The value is Child if age is less than 18, and Adult otherwise.”"
@@ -2893,7 +2897,7 @@
   },
   "protocolBuilder.entityGroups.functions": {
     "defaultMessage": "Functions",
-    "description": "Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. A function is a calculation that Network Canvas provides."
+    "description": "Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes. A function is a calculation that Network Canvas provides."
   },
   "protocolBuilder.entityGroups.interview": {
     "defaultMessage": "Interview",
@@ -4264,7 +4268,7 @@
     "description": "Heading and name of the field of the node type editor in which the researcher writes the label of the node type: the text shown on each of its nodes during the interview."
   },
   "protocolBuilder.labelSection.placeholder": {
-    "defaultMessage": "Write the label, or insert attributes and conditional text from the toolbar…",
+    "defaultMessage": "Write the label, or insert attributes and conditional text…",
     "description": "Placeholder in the empty editor of a node type’s label. The toolbar above the editor has an Insert button, whose menu contains Attribute and Conditional text."
   },
   "protocolBuilder.languageChooser.headingHint": {

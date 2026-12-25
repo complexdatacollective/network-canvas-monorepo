@@ -122,6 +122,15 @@ export const LabelRequired: Story = {
     await userEvent.keyboard(
       `${'{Backspace}'.repeat('Somebody'.length)}${'{Delete}'.repeat('Somebody'.length)}`,
     );
+    // What the empty field says fits in it.
+    const field = within(dialog).getByRole('textbox', { name: 'Label' });
+    await waitFor(() =>
+      expect(field.querySelector('[data-placeholder]')).toHaveAttribute(
+        'data-placeholder',
+        'Write the label, or insert attributes and conditional text…',
+      ),
+    );
+    await expect(field.scrollHeight).toBeLessThanOrEqual(field.clientHeight);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'Enter the label.',
