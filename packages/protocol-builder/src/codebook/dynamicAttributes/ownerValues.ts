@@ -64,7 +64,7 @@ export const ownerValueContext = ({
   const dynamicAttributes = without(definition?.dynamicAttributes, id);
   return {
     roles: new Set(role === undefined ? [] : [role]),
-    intrinsics: new Set(),
+    intrinsics: new Set<never>(),
     entityTypeOf: (of) =>
       of === role && 'type' in owner ? owner.type : undefined,
     variablesFor: (of) => (of === role ? variables : undefined),

@@ -203,7 +203,7 @@ export type DescribeDefinitionContext = Readonly<{
 const ownerOf = ({ codebook, owner }: DescribeDefinitionContext) =>
   codebookOwnerOf(codebook, owner);
 
-const CALCULATIONS: ReadonlySet<FunctionUse['function']> = new Set([
+const CALCULATIONS = new Set<FunctionUse['function']>([
   'add',
   'subtract',
   'multiply',
