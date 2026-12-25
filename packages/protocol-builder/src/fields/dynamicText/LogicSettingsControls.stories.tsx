@@ -148,7 +148,7 @@ export const CasesByRules: Story = {
     );
 
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Remove this case' }),
+      canvas.getByRole('button', { name: 'Remove case 2' }),
     );
     await waitFor(() => expect(rowsOf(canvasElement)).toHaveLength(2));
     // The keyboard goes to the case before it.

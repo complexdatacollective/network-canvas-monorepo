@@ -481,7 +481,7 @@ export function LogicCaseControl({
         <SelectField
           name={`${name}-${conditionId}-when`}
           // Read only by a screen reader, so English.
-          aria-label="When this case is shown"
+          aria-label={`When case ${index + 1} is shown`}
           size="sm"
           className="w-auto max-w-full shrink-0 font-bold"
           readOnly={readOnly}
@@ -512,7 +512,7 @@ export function LogicCaseControl({
       </div>
       {index > 0 &&
         !readOnly &&
-        removeButton('Remove this case', {
+        removeButton(`Remove case ${index + 1}`, {
           ...state,
           conditionVersions: state.conditionVersions.filter(
             (each) => each.conditionId !== conditionId,

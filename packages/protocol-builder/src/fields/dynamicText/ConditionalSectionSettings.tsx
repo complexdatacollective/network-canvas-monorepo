@@ -157,7 +157,7 @@ export function ConditionalSectionCaseSettings({
   blockMeta,
   branches,
   branch,
-  index: _index,
+  index,
   ...actions
 }: RichTextLogicBranchSettingsProps) {
   const { casesAtOpening } = useDynamicTextEnvironment();
@@ -167,7 +167,11 @@ export function ConditionalSectionCaseSettings({
     actions,
   );
   return (
-    <ConditionalSectionSettingsRow place="branch" name="Case settings">
+    <ConditionalSectionSettingsRow
+      place="branch"
+      // Read only by a screen reader, so English.
+      name={`Case ${index + 1} settings`}
+    >
       <FormAnswerScopeProvider value={formScope}>
         <LogicCaseControl
           name="conditional-section"

@@ -254,7 +254,7 @@ const UNAVAILABLE =
 
 describe('deleting what a dynamic attribute depends on', () => {
   const remove = (dialog: ReturnType<typeof within>) =>
-    dialog.queryAllByRole('button', { name: 'Remove this case' });
+    dialog.queryAllByRole('button', { name: /^Remove case/ });
 
   it('asks before it deletes a case that has rules or a value', async () => {
     const { user, dialog, onSave } = await renderEditor(
@@ -298,9 +298,7 @@ describe('deleting what a dynamic attribute depends on', () => {
 
     // Changing when a case applies, and adding one, delete nothing.
     await user.click(
-      dialog.getAllByRole('combobox', {
-        name: 'When this case is shown',
-      })[1] as HTMLElement,
+      dialog.getByRole('combobox', { name: 'When case 2 is shown' }),
     );
     await user.click(
       await screen.findByRole('option', { name: 'Else if not' }),
