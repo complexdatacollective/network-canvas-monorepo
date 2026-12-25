@@ -557,8 +557,8 @@ recaptured.
 
 The toolbar of Architect's rich text editor is now one row. **Attribute**,
 **Form field**, **Conditional text**, **Conditional section**, images, audio,
-video, the horizontal line and emoji are in an **Insert** menu. Undo and redo are at the end of the row. A field of
-one line has its buttons at the end of the line, and has no toolbar above it.
+video, the horizontal line and emoji are in an **Insert** menu. Undo and redo
+are at the end of the row. A field of one line has its buttons at the end of the line, and has no toolbar above it.
 
 Outstanding: every Architect capture that shows a rich text editor. These
 include:

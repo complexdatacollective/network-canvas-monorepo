@@ -48,7 +48,7 @@ The prompt appears above the canvas while the participant draws their family. Us
 <!-- field: nodeConfiguration.nameAttribute -->
 <!-- scene: family-pedigree-labels -->
 
-The **Name** attribute stores the name that the participant gives to each person. Names are optional. While the participant draws the family, the name of a relative left unnamed is a description of how they are related to the participant, such as "Maternal aunt", and a participant who has no name is called "You". These words are saved as names when the participant goes on to the next stage.
+The **Name** attribute stores the name that the participant gives to each person. Names are optional. While the participant draws the family, the name of a relative left unnamed is a description of how they are related to the participant, such as "Maternal aunt", and a participant who has no name is called "You". These words are saved as names when the participant leaves the stage.
 
 Each person is shown with the Label of the node type, which by default shows their name. Read more about [node labeling](https://documentation.networkcanvas.com/design-protocols/key-concepts/node-labelling).
 

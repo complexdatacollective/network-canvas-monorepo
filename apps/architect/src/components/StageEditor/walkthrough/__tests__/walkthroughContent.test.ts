@@ -149,7 +149,7 @@ describe('walkthrough content', () => {
       source
         .split(/\n\s*\n/)
         .filter((paragraph) =>
-          /\blogic block\b|inline logic|\*\*Logic\*\*/i.test(paragraph),
+          /\blogic blocks?\b|inline logic|\*\*Logic\*\*/i.test(paragraph),
         )
         .map((paragraph) => `${path}: ${paragraph.trim()}`),
     );
