@@ -3,9 +3,11 @@ import {
   deterministicProtocolObjectId,
   deterministicVariableId,
   type LocalizedString,
+  type ValuesOwner,
 } from '@codaco/protocol-validation';
 
 import type { DynamicValueFormatters, ValueFormat } from '../entityText.ts';
+import type { LogicSources } from '../sources.ts';
 
 /** A protocol object id a test can name: the same UUID for the same label. */
 export const testId = deterministicProtocolObjectId(
@@ -21,6 +23,26 @@ export const testTypeId = deterministicEntityTypeId(
 export const testVariableId = deterministicVariableId(
   'a2c4e6f8-1b3d-4f5a-9c7e-8d6b4a2c0e1f',
 );
+
+const DESCRIBED_TYPE = testTypeId('described');
+
+/**
+ * The type of the node on screen and a codebook, in which the variables `node`
+ * describe that node's attributes, and `ego` the participant's.
+ */
+export const describedBy = ({
+  node = {},
+  ego = {},
+}: Readonly<{
+  node?: ValuesOwner['variables'];
+  ego?: ValuesOwner['variables'];
+}>): Pick<LogicSources, 'types' | 'codebook'> => ({
+  types: { node: DESCRIBED_TYPE },
+  codebook: {
+    node: { [DESCRIBED_TYPE]: { variables: node } },
+    ego: { variables: ego },
+  },
+});
 
 /** Numbers and lists written in `locale`, as the interview writes them. */
 const formatIn = (locale: string): ValueFormat => {

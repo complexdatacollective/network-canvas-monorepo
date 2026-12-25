@@ -11,9 +11,7 @@ import {
   type TextReadStart,
   textReads,
   type ValuesCodebook,
-  type ValuesVariable,
 } from '@codaco/protocol-validation';
-import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { ConnectivityIndex } from './connectivity.ts';
 import type { NetworkIndex } from './networkIndex.ts';
@@ -21,19 +19,17 @@ import type { LogicSources } from './sources.ts';
 import { networkReadThrough } from './textReads.ts';
 import type { ValueCache } from './valueCache.ts';
 
-type Variables = Readonly<Record<string, ValuesVariable>>;
-
 /**
  * The sources of logic on a stage, before any entity is on screen. The
- * interview attributes and the codebook variables are always given.
+ * interview attributes are always given.
  */
 export type StageLogicSources = LogicSources &
   Readonly<{
     intrinsics: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
-    variablesFor: (role: DynamicValueRole) => Variables | undefined;
   }>;
 
-type CensusStage = Extract<
+/** A stage that asks about pairs of nodes. */
+export type CensusStage = Extract<
   Stage,
   { type: 'DyadCensus' | 'TieStrengthCensus' | 'OneToManyDyadCensus' }
 >;
@@ -89,18 +85,17 @@ const stageNodeTypeCount = (stage: Stage): number =>
  * it answers the stage's forms. Each host supplies what it knows (the
  * network's nodes in order and how they are connected, the interview
  * attributes, today's date, the participant's attributes), and everything else
- * follows from the stage: its conditions and functions, and the codebook
- * variables of its subject. A host that leaves the network out reads Node
+ * follows from the stage: its conditions and functions, and the type of its
+ * subject. A host that leaves the network out reads Node
  * number and Number of nodes as missing, so it may do that only for a stage
  * that reads neither, and one that leaves out how the network is connected may
  * do that only for a stage that asks about no edges (`stageNetworkReads`).
  * `values` keeps the values of dynamic attributes between readings, for as long
  * as the network, the codebook and the date stay the same (see `ValueCache`).
  *
- * The node roles (a form's node, the nodes a census asks about) are nodes of
- * the stage's subject type (`stageSubjectOf`); an edge's ends are nodes of
- * any type, whose variables `withLogicEntities` gives once their types are
- * known. Where the nodes a census asks about can be of several types, text
+ * The node or edge that a form describes is of the stage's subject type
+ * (`stageSubjectOf`). The type of any other entity (the nodes a census asks
+ * about, an edge's ends) comes with it (`withLogicEntities`). Where the nodes a census asks about can be of several types, text
  * names them only by their labels (`labelOnlyRoles`).
  */
 export const stageLogicSources = (
@@ -125,12 +120,6 @@ export const stageLogicSources = (
 ): StageLogicSources => {
   const resolved = stageSubjectOf(stage);
   const subject = resolved?.entity === 'ego' ? undefined : resolved;
-  const subjectVariables =
-    subject === undefined
-      ? undefined
-      : ((subject.entity === 'node'
-          ? codebook?.node?.[subject.type]?.variables
-          : codebook?.edge?.[subject.type]?.variables) ?? {});
   return {
     intrinsics,
     codebook,
@@ -141,55 +130,54 @@ export const stageLogicSources = (
     functions: stage.functions,
     network,
     types: subject === undefined ? {} : { [subject.entity]: subject.type },
-    nodeType: subject?.entity === 'node' ? subject.type : undefined,
     connectivity,
     labelOnlyRoles: dynamicValueLabelOnlyRolesAt(
       stage,
       'prompt',
       stageNodeTypeCount(stage),
     ),
-    variablesFor: (role) => {
-      if (role === 'ego') return codebook?.ego?.variables ?? {};
-      if (role === 'edge') {
-        return subject?.entity === 'edge' ? subjectVariables : undefined;
-      }
-      // An edge's ends are nodes of any type: what shows them gives their
-      // types (`withLogicEntities`).
-      if (role === 'edgeFrom' || role === 'edgeTo') return undefined;
-      return subject?.entity === 'node' ? subjectVariables : undefined;
-    },
   };
 };
 
 type RoleValues<T> = Readonly<Partial<Record<DynamicValueRole, T | undefined>>>;
 
 /**
- * The entities on screen, by role: each one's attributes, label, id (for
- * one saved in the network), entity type, and Node number (for a node not in
- * the network yet). A role given `undefined` is taken off screen.
+ * The entities on screen, by role. A role given `undefined` is taken off
+ * screen.
  */
 export type LogicEntities = Readonly<{
   attributes?: RoleValues<Readonly<Record<string, unknown>>>;
-  labels?: RoleValues<string>;
-  ids?: RoleValues<string>;
-  types?: RoleValues<string>;
-  nodeNumbers?: RoleValues<number>;
   /**
-   * The type of the nodes on screen and their codebook variables, where they
-   * are not of the stage's subject (a Network Composer node entry's, or the
-   * one node type of a census prompt).
+   * The label that each node on screen shows, which the stage's own text shows
+   * as its Label, so that the text names a node as the node shows itself,
+   * decrypted where the node is. No text of the codebook reads it.
    */
-  node?: Readonly<{ type: string; variables: Variables }>;
+  labels?: RoleValues<string>;
+  /**
+   * The id of each entity that is in the network, by which a condition that
+   * asks about a node's edges finds them. One that is not saved yet (a node
+   * that a form is adding) has none, and so no edges, unless the stage draws it
+   * already.
+   */
+  ids?: RoleValues<string>;
+  /**
+   * The entity type of each node and edge on screen, whose variables describe
+   * its attributes and whose dynamic attributes text shows for it. The node or
+   * edge that a form describes is of the stage's subject type where none is
+   * given (`stageLogicSources`).
+   */
+  types?: RoleValues<string>;
+  /**
+   * The Node number of each node on screen that is not in the network yet (a
+   * node that a form is adding).
+   */
+  nodeNumbers?: RoleValues<number>;
   /**
    * The roles whose node text shows only by its label, where they differ
    * from the stage's (a census prompt's own).
    */
   labelOnlyRoles?: ReadonlySet<DynamicValueRole>;
 }>;
-
-// The roles that are not a node of the stage's subject.
-const NOT_SUBJECT_NODE_ROLES: ReadonlySet<DynamicValueRole> =
-  new Set<DynamicValueRole>(['ego', 'edge', 'edgeFrom', 'edgeTo']);
 
 /** `values` with each role in `given` replaced, and each given undefined removed. */
 const withRoles = <T>(
@@ -213,9 +201,7 @@ const withRoles = <T>(
  * `sources` with `entities` on screen: what every reader of the logic of a
  * place where entities are shown (a form, a census) gives it, so that the
  * interview's text, its judgement of which fields a form shows, and
- * synthetic data all read the same values. The ends of an edge (`edgeFrom`,
- * `edgeTo`) are nodes of any type, so their attributes are described by the
- * node type of `codebook` that `types` gives each.
+ * synthetic data all read the same values.
  */
 export const withLogicEntities = <S extends LogicSources>(
   sources: S,
@@ -225,37 +211,17 @@ export const withLogicEntities = <S extends LogicSources>(
     ids,
     types,
     nodeNumbers,
-    node,
     labelOnlyRoles,
   }: LogicEntities,
-  codebook: ValuesCodebook | undefined,
-): S => {
-  const typesOnScreen = withRoles(sources.types ?? {}, types);
-  const variablesFor =
-    node === undefined
-      ? sources.variablesFor
-      : (role: DynamicValueRole) =>
-          NOT_SUBJECT_NODE_ROLES.has(role)
-            ? sources.variablesFor?.(role)
-            : node.variables;
-  return {
-    ...sources,
-    ...(node !== undefined && { nodeType: node.type }),
-    ...(labelOnlyRoles !== undefined && { labelOnlyRoles }),
-    attributes: withRoles(sources.attributes, attributes),
-    labelOverrides: withRoles(sources.labelOverrides ?? {}, labels),
-    entityIds: withRoles(sources.entityIds ?? {}, ids),
-    types: typesOnScreen,
-    nodeNumbers: withRoles(sources.nodeNumbers ?? {}, nodeNumbers),
-    variablesFor: (role: DynamicValueRole) => {
-      const known = variablesFor?.(role);
-      if (known !== undefined || (role !== 'edgeFrom' && role !== 'edgeTo')) {
-        return known;
-      }
-      return readOwnProperty(codebook?.node, typesOnScreen[role])?.variables;
-    },
-  };
-};
+): S => ({
+  ...sources,
+  ...(labelOnlyRoles !== undefined && { labelOnlyRoles }),
+  attributes: withRoles(sources.attributes, attributes),
+  labelOverrides: withRoles(sources.labelOverrides ?? {}, labels),
+  entityIds: withRoles(sources.entityIds ?? {}, ids),
+  types: withRoles(sources.types ?? {}, types),
+  nodeNumbers: withRoles(sources.nodeNumbers ?? {}, nodeNumbers),
+});
 
 /**
  * What the text and logic on `stage` can read of the network besides its

@@ -15,7 +15,6 @@ import {
 import type {
   DynamicValueRole,
   ResolvedSubject,
-  Variable,
 } from '@codaco/protocol-validation';
 import {
   edgeSourceProperty,
@@ -32,7 +31,6 @@ import {
 
 import { useNodeLabel } from '../interfaces/Anonymisation/useNodeLabel';
 import { getNetworkIndex } from '../selectors/networkIndex';
-import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
 import { useDrawnNetwork } from './drawnNetwork';
 import {
@@ -42,7 +40,6 @@ import {
 } from './DynamicValueScope';
 
 const NO_ATTRIBUTES: Readonly<Record<string, unknown>> = {};
-const NO_VARIABLES: Readonly<Record<string, Variable>> = {};
 
 /**
  * The answers as a node stores them: every value a node attribute can hold.
@@ -170,32 +167,14 @@ export function FormDynamicValues({
   describesOwnNode?: boolean;
   children: ReactNode;
 }) {
-  const ownNodeType =
-    describesOwnNode && formSubject?.entity === 'node'
-      ? formSubject.type
-      : undefined;
   const describesStageSubject =
-    ownNodeType !== undefined ||
+    (describesOwnNode && formSubject?.entity === 'node') ||
     (formSubject != null &&
       stageSubject != null &&
       formSubject.entity === stageSubject.entity &&
       (formSubject.entity === 'ego' ||
         (stageSubject.entity !== 'ego' &&
           formSubject.type === stageSubject.type)));
-  const ownNodeVariables = useSelector((state: RootState) =>
-    ownNodeType === undefined
-      ? undefined
-      : getCodebook(state)?.node?.[ownNodeType]?.variables,
-  );
-  // The node's own type and its variables, which its text and logic read in
-  // place of the stage subject's.
-  const ownNode = useMemo(
-    () =>
-      ownNodeType === undefined
-        ? undefined
-        : { type: ownNodeType, variables: ownNodeVariables ?? NO_VARIABLES },
-    [ownNodeType, ownNodeVariables],
-  );
 
   const storedNode = useSelector((state: RootState) =>
     formSubject?.entity === 'node' ? nodeWithId(state, entityId) : undefined,
@@ -316,8 +295,9 @@ export function FormDynamicValues({
         getNetworkIndex(state).countOf(formSubject.type) + 1)
       : undefined,
   );
-  // Each entity's type, so that its text shows its type's dynamic
-  // attributes.
+  // Each entity's type, whose variables describe its attributes and whose
+  // dynamic attributes its text shows. That of a Network Composer node entry's
+  // form is not the stage subject's.
   const types = useMemo(
     () => ({
       ...(liveAttributes !== undefined &&
@@ -366,7 +346,6 @@ export function FormDynamicValues({
         ids,
         types,
         nodeNumbers,
-        node: ownNode,
       }),
       role,
     );
@@ -379,7 +358,6 @@ export function FormDynamicValues({
     ids,
     types,
     nodeNumbers,
-    ownNode,
   ]);
   const shownAttributes = shown?.attributes ?? liveAttributes;
   // A question that logic hides has no answer, whatever is stored or was
@@ -434,7 +412,6 @@ export function FormDynamicValues({
         ...(fromLabel !== undefined && { edgeFrom: fromLabel }),
         ...(toLabel !== undefined && { edgeTo: toLabel }),
       },
-      node: ownNode,
     }),
     [
       shownAttributes,
@@ -446,7 +423,6 @@ export function FormDynamicValues({
       nodeLabel,
       fromLabel,
       toLabel,
-      ownNode,
     ],
   );
 

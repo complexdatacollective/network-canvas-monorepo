@@ -12,20 +12,20 @@ import { isUnanswered, readOwnProperty } from '@codaco/shared-consts';
 import type { ConnectivityIndex } from './connectivity.ts';
 import { isStoredEncrypted } from './encrypted.ts';
 import type { NetworkIndex } from './networkIndex.ts';
+import { variablesIn } from './owners.ts';
 import type { ValueCache } from './valueCache.ts';
 
 /**
  * What a condition is asked of, where its text is shown: the attributes of
  * each entity on screen by role (the participant's under `ego`), the id of
- * each one that is saved in the network, the node type the node roles are
- * of, and how the network's nodes are connected.
+ * each one that is saved in the network, and how the network's nodes are
+ * connected.
  */
 export type ConditionSubjects = Readonly<{
   attributes: Readonly<
     Partial<Record<DynamicValueRole, Readonly<Record<string, unknown>>>>
   >;
   entityIds?: Readonly<Partial<Record<DynamicValueRole, string>>> | undefined;
-  nodeType?: string | undefined;
   connectivity?: ConnectivityIndex | undefined;
 }>;
 
@@ -48,11 +48,11 @@ export type AttributeReading =
 /**
  * What values are read from at one place in an interview, or about one
  * synthetic participant: the attributes of each entity on screen by role, with
- * the codebook variables that describe them, the values that the interview
- * itself knows, the codebook whose dynamic attributes are worked out, the
- * label that the host shows for a node on screen in place of its Label, and
- * the conditions and uses of functions that text and logic can choose by, with
- * what they are asked of (see `ConditionSubjects`).
+ * its entity type, the values that the interview itself knows, the codebook,
+ * whose variables describe the attributes and whose dynamic attributes are
+ * worked out, the label that the host shows for a node on screen in place of
+ * its Label, and the conditions and uses of functions that text and logic can
+ * choose by, with what they are asked of (see `ConditionSubjects`).
  *
  * A role with no attributes is not on screen, so a value about it reads as
  * missing; so does anything that a caller does not supply.
@@ -78,9 +78,6 @@ export type LogicSources = ConditionSubjects &
     labelOverrides?: Readonly<Partial<Record<DynamicValueRole, string>>>;
     /** The conditions that logic can choose by, by id. */
     conditions?: Conditions | undefined;
-    variablesFor?: (
-      role: DynamicValueRole,
-    ) => Readonly<Record<string, ValuesVariable>> | undefined;
     /** The uses of functions that text and rules here read, by id. */
     functions?: Functions | undefined;
     /**
@@ -106,11 +103,12 @@ export type LogicSources = ConditionSubjects &
      */
     nodeNumbers?: Readonly<Partial<Record<DynamicValueRole, number>>>;
     /**
-     * The entity type of each node and edge on screen, by role: which
-     * codebook entity type's dynamic attributes and Label are read on it.
+     * The entity type of each node and edge on screen, by role: the codebook
+     * entity type whose variables describe its attributes (`variablesIn`), and
+     * whose dynamic attributes and Label are read on it.
      */
     types?: Readonly<Partial<Record<DynamicValueRole, string>>>;
-    /** The codebook, whose dynamic attributes and Labels are read. */
+    /** The codebook, whose variables, dynamic attributes and Labels are read. */
     codebook?: ValuesCodebook | undefined;
     /**
      * The roles whose node text shows only by its label, so their attributes
@@ -202,7 +200,7 @@ export const readAttributeOf = (
   if (attributes === undefined) return MISSING;
   const value = readOwnProperty(attributes, variableId);
   if (isUnanswered(value)) return MISSING;
-  const variable = readOwnProperty(sources.variablesFor?.(role), variableId);
+  const variable = readOwnProperty(variablesIn(role, sources), variableId);
   const stored: AttributeReading =
     sources.readAttribute?.(role, variableId) ??
     (isStoredEncrypted(value, variable)

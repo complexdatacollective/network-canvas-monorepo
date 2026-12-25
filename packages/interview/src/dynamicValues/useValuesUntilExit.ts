@@ -2,9 +2,8 @@
 
 import { useCallback, useState } from 'react';
 
+import type { LogicEntities } from '@codaco/network-query';
 import type { DynamicValueRole } from '@codaco/protocol-validation';
-
-import type { DynamicValueEntities } from './DynamicValueScope';
 
 const sameRoles = <T>(
   a: Readonly<Partial<Record<DynamicValueRole, T>>> | undefined,
@@ -17,12 +16,11 @@ const sameRoles = <T>(
   );
 };
 
-const sameEntities = (a: DynamicValueEntities, b: DynamicValueEntities) =>
+const sameEntities = (a: LogicEntities, b: LogicEntities) =>
   sameRoles(a.attributes, b.attributes) &&
   sameRoles(a.labels, b.labels) &&
   sameRoles(a.ids, b.ids) &&
   sameRoles(a.types, b.types) &&
-  a.node === b.node &&
   a.labelOnlyRoles === b.labelOnlyRoles;
 
 /**
@@ -33,7 +31,7 @@ const sameEntities = (a: DynamicValueEntities, b: DynamicValueEntities) =>
  * An undefined key means nothing is on screen, so the first content to appear
  * is named at once: no exit precedes it.
  */
-export function useValuesUntilExit<T extends DynamicValueEntities>(
+export function useValuesUntilExit<T extends LogicEntities>(
   key: string | undefined,
   values: T,
 ): Readonly<{ values: T; onExitComplete: () => void }> {

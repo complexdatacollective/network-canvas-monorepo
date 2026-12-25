@@ -25,6 +25,7 @@ import {
 import { createNetworkIndex } from '../networkIndex.ts';
 import type { LogicSources } from '../sources.ts';
 import {
+  describedBy,
   formattersIn,
   testId,
   testTypeId,
@@ -95,7 +96,7 @@ const sources = (
   extra: Partial<LogicSources> = {},
 ): LogicSources => ({
   attributes: { ego },
-  variablesFor: (role) => (role === 'ego' ? VARIABLES : undefined),
+  ...describedBy({ ego: VARIABLES }),
   ...extra,
 });
 
@@ -269,7 +270,7 @@ describe('resolveTextParts', () => {
         `{${N.languages}, select, missing {?} other {{${N.languages}}}}`,
         { [LANGUAGES]: languages },
         locale,
-        { variablesFor: () => localized },
+        describedBy({ ego: localized }),
       ).text;
     expect(resolveIn('es', ['en', 'fr', 'es'])).toBe(
       'Inglés, Francés y Español',

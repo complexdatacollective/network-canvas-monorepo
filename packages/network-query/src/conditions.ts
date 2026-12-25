@@ -178,7 +178,7 @@ const ruleHolds = (
       // nodes of its own type.
       const nodeType =
         (id === undefined ? undefined : connectivity.typeOf(id)) ??
-        sources.nodeType;
+        sources.types?.[about];
       return nodeType === undefined
         ? { min: 0, max: 0 }
         : connectivity.extremes(nodeType, edgeType);

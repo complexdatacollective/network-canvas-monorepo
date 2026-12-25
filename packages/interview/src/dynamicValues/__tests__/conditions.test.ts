@@ -181,7 +181,7 @@ describe('conditionHolds', () => {
     const about = (id: string | undefined) => ({
       attributes: { node: {} },
       entityIds: id === undefined ? {} : { node: id },
-      nodeType: PERSON,
+      types: { node: PERSON },
     });
     expect(holds('popular', about('a'))).toBe(true);
     expect(holds('popular', about('b'))).toBe(false);
@@ -210,7 +210,6 @@ describe('conditionHolds', () => {
         {
           attributes: { dyadSource: {} },
           entityIds: { dyadSource: id },
-          nodeType: undefined,
           connectivity: mixed,
         },
       );
@@ -264,7 +263,6 @@ describe('stage text that chooses its wording by a condition', () => {
         attributes: {},
         conditions: CONDITIONS,
         connectivity,
-        variablesFor: () => undefined,
         ...extra,
       },
       formatters,
@@ -285,7 +283,7 @@ describe('stage text that chooses its wording by a condition', () => {
     const about = (age: number, id: string) => ({
       attributes: { ego: { [AGE]: age }, node: {} },
       entityIds: { node: id },
-      nodeType: PERSON,
+      types: { node: PERSON },
     });
     expect(read(message, about(30, 'a'))).toBe('busy adult');
     expect(read(message, about(30, 'b'))).toBe('adult');

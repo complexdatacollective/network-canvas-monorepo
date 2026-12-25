@@ -48,7 +48,6 @@ export const pedigreeWordsIn = (locale = 'en'): PedigreeWords => {
       {
         attributes: {},
         intrinsics: {},
-        variablesFor: () => undefined,
         contextual: values ?? {},
       },
       formatters,

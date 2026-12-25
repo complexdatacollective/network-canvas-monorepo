@@ -2,7 +2,6 @@ import type {
   DynamicValueRole,
   FilterRule,
   ParsedDynamicValuePath,
-  ValuesOwner,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -18,6 +17,7 @@ import { namesDynamicAttribute, resultMatches } from './conditions.ts';
 import { isStoredEncrypted } from './encrypted.ts';
 import type { InterviewReads, RuleReads } from './interviewReads.ts';
 import { readDynamicValue } from './logicInputs.ts';
+import { variablesIn } from './owners.ts';
 import predicate from './predicate.ts';
 import type {
   AttributeReading,
@@ -63,24 +63,21 @@ const sourcesOfSubject = (
     if (role === 'ego') return network.ego;
     return role === subject.entity ? entity : undefined;
   };
-  const ownerOf = (role: DynamicValueRole): ValuesOwner | undefined => {
-    if (role === 'ego') return codebook?.ego;
-    if (entity === undefined || role !== subject.entity) return undefined;
-    return readOwnProperty(
-      role === 'edge' ? codebook?.edge : codebook?.node,
-      entity.type,
-    );
-  };
-  const variablesFor = (role: DynamicValueRole) =>
-    ownerOf(role)?.variables ?? {};
-  return {
+  const sources: LogicSources = {
     attributes: {
       ego: network.ego[entityAttributesProperty],
       ...ofEntity((known) => known[entityAttributesProperty]),
     },
     entityIds: ofEntity((known) => known[entityPrimaryKeyProperty]),
     types: ofEntity((known) => known.type),
-    variablesFor,
+    network: index,
+    connectivity,
+    codebook,
+    today,
+    values,
+  };
+  return {
+    ...sources,
     readAttribute: (role, variableId): AttributeReading => {
       const stored = inRole(role);
       const value = readOwnProperty(
@@ -89,17 +86,12 @@ const sourcesOfSubject = (
       );
       return isStoredEncrypted(
         value,
-        readOwnProperty(variablesFor(role), variableId),
+        readOwnProperty(variablesIn(role, sources), variableId),
         readOwnProperty(stored?.[entitySecureAttributesMeta], variableId),
       )
         ? { kind: 'encrypted' }
         : { kind: 'value', value };
     },
-    network: index,
-    connectivity,
-    codebook,
-    today,
-    values,
   };
 };
 

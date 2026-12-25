@@ -15,7 +15,6 @@ const stageScope: DynamicValueScope = {
   sources: {
     intrinsics: {},
     attributes: { ego: { name: 'Ada' } },
-    variablesFor: () => undefined,
   },
   showsValues: true,
 };

@@ -104,7 +104,6 @@ export const evaluateNodeLabel = ({
   const sources: LogicSources = {
     attributes: { node: node[entityAttributesProperty] },
     entityIds: id === undefined ? {} : { node: id },
-    nodeType: node.type,
     types: { node: node.type },
     codebook,
     network,

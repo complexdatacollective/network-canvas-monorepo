@@ -15,7 +15,12 @@ import { functionSubject } from '../functions.ts';
 import { evaluateFunction } from '../logicInputs.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
 import type { LogicSources } from '../sources.ts';
-import { formattersIn, testId, testVariableId } from './textFixtures.ts';
+import {
+  describedBy,
+  formattersIn,
+  testId,
+  testVariableId,
+} from './textFixtures.ts';
 
 const FIRST_NAME = testVariableId('first name');
 const NAME = testVariableId('name');
@@ -37,7 +42,7 @@ const node = (
   extra: Partial<LogicSources> = {},
 ): LogicSources => ({
   attributes: { node: attributes },
-  variablesFor: (role) => (role === 'node' ? VARIABLES : undefined),
+  ...describedBy({ node: VARIABLES }),
   ...extra,
 });
 
@@ -236,8 +241,7 @@ describe('parameters that read a value', () => {
     egoAttributes: Record<string, unknown>,
   ): LogicSources => ({
     attributes: { node: nodeAttributes, ego: egoAttributes },
-    variablesFor: (role) =>
-      role === 'node' ? VARIABLES : role === 'ego' ? egoVariables : undefined,
+    ...describedBy({ node: VARIABLES, ego: egoVariables }),
   });
   const searchingFor: FunctionUse = {
     function: 'findAttribute',
@@ -271,13 +275,10 @@ describe('parameters that read a value', () => {
     const PAREN = testVariableId('paren');
     const parenthesised: LogicSources = {
       attributes: { node: { [PAREN]: 'found' }, ego: { [EGO_TEXT]: '(' } },
-      variablesFor: (role) =>
-        role === 'node'
-          ? ({ [PAREN]: { name: 'a(b', type: 'text' } } as Record<
-              string,
-              Variable
-            >)
-          : egoVariables,
+      ...describedBy({
+        node: { [PAREN]: { name: 'a(b', type: 'text' } },
+        ego: egoVariables,
+      }),
     };
     expect(valueOf(searchingFor, parenthesised)).toBe('found');
     // "." would match every name as an expression; as text it matches none.
@@ -298,10 +299,10 @@ describe('parameters that read a value', () => {
           ego: { [EGO_TEXT]: [1, 2] },
         },
         // The name is the word that a value which is not there is written as.
-        variablesFor: (role) =>
-          role === 'node'
-            ? { [UNDEFINED]: { name: 'undefined', type: 'text' } }
-            : { [EGO_TEXT]: { name: 'which', type: 'text', encrypted: true } },
+        ...describedBy({
+          node: { [UNDEFINED]: { name: 'undefined', type: 'text' } },
+          ego: { [EGO_TEXT]: { name: 'which', type: 'text', encrypted: true } },
+        }),
       }),
     ).toBeUndefined();
   });
@@ -336,13 +337,12 @@ describe('parameters that read a value', () => {
     const sources: LogicSources = {
       attributes: { node: { [GENDER]: 'woman', [ENGLISH_NAME]: 'Ada' } },
       intrinsics: { interviewLanguage: 'en' },
-      variablesFor: (role) =>
-        role === 'node'
-          ? ({
-              [GENDER]: { name: 'gender', type: 'text' },
-              [ENGLISH_NAME]: { name: 'english name', type: 'text' },
-            } as Record<string, Variable>)
-          : undefined,
+      ...describedBy({
+        node: {
+          [GENDER]: { name: 'gender', type: 'text' },
+          [ENGLISH_NAME]: { name: 'english name', type: 'text' },
+        },
+      }),
       functions: { [id]: use },
     };
     // "gender" contains "en"; "english name" contains "English", the name
@@ -393,7 +393,7 @@ describe('calculations with numbers', () => {
   ) =>
     node(
       { [A]: answers.a, [B]: answers.b },
-      { variablesFor: () => numbers, ...extra },
+      { ...describedBy({ node: numbers }), ...extra },
     );
 
   /** Each function of the two numbers `a` and `b`. */
@@ -482,11 +482,9 @@ describe('Today’s date and Years since', () => {
     node(
       { [BORN]: born },
       {
-        variablesFor: () =>
-          ({ [BORN]: { name: 'born', type: 'datetime' } }) as Record<
-            string,
-            Variable
-          >,
+        ...describedBy({
+          node: { [BORN]: { name: 'born', type: 'datetime' } },
+        }),
         functions: { [TODAY]: today },
         today: date,
       },

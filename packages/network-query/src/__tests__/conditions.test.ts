@@ -9,7 +9,7 @@ import type {
 import { conditionHolds } from '../logicInputs.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
 import type { LogicSources } from '../sources.ts';
-import { testId, testVariableId } from './textFixtures.ts';
+import { describedBy, testId, testVariableId } from './textFixtures.ts';
 
 const NAME = testVariableId('name');
 const FIND = testId('find name');
@@ -47,7 +47,7 @@ const sources = (
   extra: Partial<LogicSources> = {},
 ): LogicSources => ({
   attributes: { node: attributes },
-  variablesFor: () => ({ [NAME]: { name: 'name', type: 'text' } }),
+  ...describedBy({ node: { [NAME]: { name: 'name', type: 'text' } } }),
   functions,
   entityIds: { node: 'b' },
   network: createNetworkIndex([

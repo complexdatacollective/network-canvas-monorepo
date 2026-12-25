@@ -21,7 +21,6 @@ export const NO_SOURCES: DynamicValueSources = {
     interviewId: undefined,
   },
   attributes: {},
-  variablesFor: () => undefined,
 };
 
 /** One block the document shows: a run of markdown, or a field. */

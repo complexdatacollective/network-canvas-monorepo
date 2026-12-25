@@ -13,6 +13,7 @@ import {
 import { isUnanswered } from '@codaco/shared-consts';
 
 import { type CalendarDay, calendarDayOf, completedYears } from './dates.ts';
+import { variablesIn } from './owners.ts';
 import {
   type DynamicValueReading,
   isLocked,
@@ -177,7 +178,7 @@ const resultOf = (
     case 'findAttribute': {
       const search = searchOf(use.search, read);
       if (search === undefined) return MISSING;
-      const variables = sources.variablesFor?.(use.about) ?? {};
+      const variables = variablesIn(use.about, sources) ?? {};
       for (const variableId of findAttributeCandidates(search, variables)) {
         const reading = readAttributeOf(sources, use.about, variableId);
         if (!reading.missing) return reading;

@@ -333,7 +333,6 @@ const contextualSources = (
 ): DynamicValueSources => ({
   attributes: {},
   intrinsics: {},
-  variablesFor: () => undefined,
   contextual,
 });
 

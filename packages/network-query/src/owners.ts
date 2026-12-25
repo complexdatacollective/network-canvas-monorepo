@@ -1,6 +1,7 @@
 import type {
   DynamicValueRole,
   ValuesOwner,
+  ValuesVariable,
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
@@ -54,6 +55,16 @@ export const ownerInRole = (
   };
 };
 
+/**
+ * The codebook variables that describe the attributes of the entity in `role`,
+ * or undefined where `ownerInRole` finds no owner.
+ */
+export const variablesIn = (
+  role: DynamicValueRole,
+  sources: LogicSources,
+): Readonly<Record<string, ValuesVariable>> | undefined =>
+  ownerInRole(role, sources)?.definition.variables;
+
 /** The interview as an owner, or undefined where the sources give no codebook. */
 export const interviewOwner = ({
   codebook,
@@ -93,13 +104,11 @@ export const sourcesOfOwner = (
   const ofEntity = <T>(
     values: Readonly<Partial<Record<DynamicValueRole, T>>> | undefined,
   ) => entryFor(self, role === undefined ? undefined : values?.[role]);
-  const types = ofEntity(sources.types);
   return {
     owner: owner.key,
     attributes: ofEntity(sources.attributes),
     entityIds: ofEntity(sources.entityIds),
-    types,
-    nodeType: types.node,
+    types: ofEntity(sources.types),
     nodeNumbers: ofEntity(sources.nodeNumbers),
     conditions: definition.conditions,
     functions: definition.functions,
@@ -108,8 +117,6 @@ export const sourcesOfOwner = (
     connectivity: sources.connectivity,
     today: sources.today,
     values: sources.values,
-    variablesFor: (asked) =>
-      asked === self ? (definition.variables ?? {}) : undefined,
     ...(readAttribute !== undefined &&
       role !== undefined && {
         readAttribute: (asked: DynamicValueRole, variableId: string) =>

@@ -36,8 +36,8 @@ import { ruleTargetOf } from './rule-attributes.ts';
  *   attribute names that of whichever entity type is on screen in the role:
  *   one of the types that `typesOf` gives, or any type of that kind where
  *   `typesOf` is absent or gives none. The label of each node on screen is
- *   given by what shows the node (`DynamicValueEntities.labels` in the
- *   interview), so `<role>_label` here reads nothing of the codebook. Each
+ *   given by what shows the node (`LogicEntities.labels` in network-query),
+ *   so `<role>_label` here reads nothing of the codebook. Each
  *   `stage` object that starts name is a place of its own, so give one object
  *   for each stage: the ids of conditions and functions are unique only within
  *   their owner.

@@ -111,7 +111,6 @@ export function handleNameGenerators(
                         node: interview.index.countOf(nodeType) + 1,
                       },
                     },
-                    ctx.codebook,
                   ),
                   answers: 'node',
                 },
@@ -754,14 +753,10 @@ export function handleAlterForm(
       reading,
       attributes,
       subjects: {
-        ...withLogicEntities(
-          base,
-          {
-            attributes: { node: attributes },
-            ids: { node: node[entityPrimaryKeyProperty] },
-          },
-          ctx.codebook,
-        ),
+        ...withLogicEntities(base, {
+          attributes: { node: attributes },
+          ids: { node: node[entityPrimaryKeyProperty] },
+        }),
         answers: 'node',
       },
       draw: (variables, answers, shown) =>
@@ -809,30 +804,24 @@ export function handleAlterEdgeForm(
     const from = nodeById.get(edge.from);
     const to = nodeById.get(edge.to);
     const subjects = {
-      ...withLogicEntities(
-        base,
-        {
-          attributes: {
-            edge: attrs,
-            ...(from === undefined
-              ? {}
-              : { edgeFrom: from[entityAttributesProperty] }),
-            ...(to === undefined
-              ? {}
-              : { edgeTo: to[entityAttributesProperty] }),
-          },
-          ids: {
-            edge: edge[entityPrimaryKeyProperty],
-            edgeFrom: edge.from,
-            edgeTo: edge.to,
-          },
-          types: {
-            ...(from === undefined ? {} : { edgeFrom: from.type }),
-            ...(to === undefined ? {} : { edgeTo: to.type }),
-          },
+      ...withLogicEntities(base, {
+        attributes: {
+          edge: attrs,
+          ...(from === undefined
+            ? {}
+            : { edgeFrom: from[entityAttributesProperty] }),
+          ...(to === undefined ? {} : { edgeTo: to[entityAttributesProperty] }),
         },
-        ctx.codebook,
-      ),
+        ids: {
+          edge: edge[entityPrimaryKeyProperty],
+          edgeFrom: edge.from,
+          edgeTo: edge.to,
+        },
+        types: {
+          ...(from === undefined ? {} : { edgeFrom: from.type }),
+          ...(to === undefined ? {} : { edgeTo: to.type }),
+        },
+      }),
       answers: 'edge' as const,
     };
     answerForm({

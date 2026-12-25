@@ -185,8 +185,6 @@ const sourcesWith = ({
   },
   types: person === undefined ? {} : { [role]: PERSON },
   codebook: codebookWith(label),
-  variablesFor: (asked) =>
-    asked === 'ego' || asked === role ? VARIABLES : undefined,
 });
 
 const LOCALIZATION: LocalizationDeclaration = {

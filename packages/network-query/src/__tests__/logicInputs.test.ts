@@ -10,6 +10,7 @@ import {
 
 import { conditionMet, logicInputsFor } from '../logicInputs.ts';
 import type { LogicSources } from '../sources.ts';
+import { describedBy } from './textFixtures.ts';
 
 const AGE = '3377af3f-3c79-4a4e-9a6b-1d2c3e4f5a6b';
 const KIND = '5b2f9c1e-7d4a-4e3b-8c2d-9f0a1b2c3d4e';
@@ -56,8 +57,10 @@ const conditions = {
 const sources = (ego: Record<string, unknown>): LogicSources => ({
   attributes: { ego, node: { [KIND]: 'friend' } },
   conditions,
-  variablesFor: (role): Readonly<Record<string, Variable>> =>
-    role === 'node' ? { [KIND]: KIND_VARIABLE } : { [AGE]: AGE_VARIABLE },
+  ...describedBy({
+    node: { [KIND]: KIND_VARIABLE },
+    ego: { [AGE]: AGE_VARIABLE },
+  }),
 });
 
 const egoAge = dynamicValueNameFor({
@@ -92,7 +95,7 @@ describe('logicInputsFor', () => {
     expect(inputs.locale).toBe('en');
   });
 
-  it('reads an unanswered value, a role not on screen and a dynamic attribute of no codebook as missing', () => {
+  it('reads an unanswered value, a role not on screen and a dynamic attribute that is not declared as missing', () => {
     for (const unanswered of [undefined, null, '  ', Number.NaN, []]) {
       expect(
         logicInputsFor(sources({ [AGE]: unanswered }), 'en').valueOf(egoAge),

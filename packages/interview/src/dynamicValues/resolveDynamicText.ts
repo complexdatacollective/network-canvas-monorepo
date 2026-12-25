@@ -18,7 +18,6 @@ import {
   type IntrinsicDynamicValue,
   type LocaleTag,
   markdownTree,
-  type ValuesVariable,
 } from '@codaco/protocol-validation';
 import {
   boundedCache,
@@ -31,9 +30,9 @@ export type { DynamicTextPart } from '@codaco/network-query';
 /**
  * Everything a stage's text can show at one place in the interview: what
  * logic reads there (`LogicSources`: the values the interview itself knows,
- * the attributes of each entity on screen, with the codebook variables that
- * describe them, its entity type, the label each node on screen shows, and
- * the conditions and functions the text can read, the codebook, whose dynamic
+ * the attributes of each entity on screen, its entity type, the label each
+ * node on screen shows, the conditions and functions the text can read, the
+ * codebook, whose variables describe the attributes and whose dynamic
  * attributes and Labels are read, and the network and today's date, which
  * functions read). Text names each of these directly (see
  * `parseDynamicValueName`). Built by `DynamicValueScope`; a role with no
@@ -50,9 +49,6 @@ export type { DynamicTextPart } from '@codaco/network-query';
 export type DynamicValueSources = LogicSources &
   Readonly<{
     intrinsics: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
-    variablesFor: (
-      role: DynamicValueRole,
-    ) => Readonly<Record<string, ValuesVariable>> | undefined;
     readStoredAttribute?: (
       sources: DynamicValueSources,
       role: DynamicValueRole,

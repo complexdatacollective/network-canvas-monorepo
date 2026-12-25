@@ -41,6 +41,7 @@ export {
   readDynamicValue,
 } from './logicInputs.ts';
 export { createNetworkIndex, type NetworkIndex } from './networkIndex.ts';
+export { variablesIn } from './owners.ts';
 export { networkPanelNodes } from './panelNodes.ts';
 export {
   countOperators,
@@ -55,6 +56,7 @@ export {
 } from './skipLogic.ts';
 export {
   type CensusPrompt,
+  type CensusStage,
   censusShownNodeTypes,
   type LogicEntities,
   type StageLogicSources,

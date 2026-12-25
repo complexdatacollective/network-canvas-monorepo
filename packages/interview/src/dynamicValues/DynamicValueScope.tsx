@@ -8,21 +8,22 @@ import {
   type AttributeReading,
   buildConnectivityIndex,
   type CensusPrompt,
+  type CensusStage,
   censusShownNodeTypes,
   createNetworkIndex,
   createValueCache,
   EMPTY_CONNECTIVITY,
   isStoredEncrypted,
+  type LogicEntities,
   stageLogicSources,
   stageNetworkReads,
+  variablesIn,
   withLogicEntities,
 } from '@codaco/network-query';
 import {
-  type DynamicValueRole,
   dynamicValueLabelOnlyRolesAt,
   type IntrinsicDynamicValue,
   type Stage,
-  type Variable,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -105,7 +106,7 @@ const storedAttributeReader =
       variableId,
     );
     if (!isNumberArray(value)) return { kind: 'value', value };
-    const variables = sources.variablesFor(role) ?? {};
+    const variables = variablesIn(role, sources) ?? {};
     const id = sources.entityIds?.[role];
     const node =
       id === undefined
@@ -288,7 +289,6 @@ export function useStageDynamicValueSources(
         network,
         today,
         values,
-        variablesFor: () => undefined,
       };
     }
     // What every reader of the stage's logic reads (`stageLogicSources`).
@@ -417,59 +417,6 @@ export function DrawnNetworkValues({
   );
 }
 
-type RoleValues<T> = Readonly<Partial<Record<DynamicValueRole, T | undefined>>>;
-
-type CensusStage = Extract<
-  Stage,
-  { type: 'DyadCensus' | 'TieStrengthCensus' | 'OneToManyDyadCensus' }
->;
-
-/**
- * The entities on screen for text, as `DynamicValueEntity` puts them there:
- * each role's attributes, entity type and id, and each node role's label.
- */
-export type DynamicValueEntities = Readonly<{
-  attributes?: RoleValues<Readonly<Record<string, unknown>>>;
-  /**
-   * The label each node on screen shows (`useNodeLabel`), which the
-   * stage's own text shows as its Label, so that the text names a node as
-   * the node shows itself, decrypted where the node is. No text of the codebook
-   * reads it.
-   */
-  labels?: RoleValues<string>;
-  /**
-   * The id of each entity that is in the network, which a condition that asks
-   * about a node's edges finds them by. One not saved yet (a node a form is
-   * adding) has none, and so no edges, unless the stage draws it already
-   * (`DrawnNetworkValues`).
-   */
-  ids?: RoleValues<string>;
-  /**
-   * The entity type of each node and edge on screen, whose dynamic
-   * attributes text shows for it.
-   */
-  types?: RoleValues<string>;
-  /**
-   * The Node number of each node on screen that is not in the network yet
-   * (a node a form is adding).
-   */
-  nodeNumbers?: RoleValues<number>;
-  /**
-   * The type of the nodes on screen and their codebook variables, where they
-   * are not of the stage's subject (a Network Composer node entry's, or the
-   * one node type of a census prompt).
-   */
-  node?: Readonly<{
-    type: string;
-    variables: Readonly<Record<string, Variable>>;
-  }>;
-  /**
-   * The roles whose node text shows only by its label, where they differ
-   * from the stage's (a census prompt's own, see `useCensusPromptValues`).
-   */
-  labelOnlyRoles?: ReadonlySet<DynamicValueRole>;
-}>;
-
 /**
  * `sources` with `entities` on screen, for text resolved outside the React
  * tree below a `DynamicValueEntity` (a dialog opened from an event), and for
@@ -478,9 +425,9 @@ export type DynamicValueEntities = Readonly<{
  */
 export const withDynamicValueEntities = (
   sources: DynamicValueSources,
-  entities: DynamicValueEntities,
+  entities: LogicEntities,
 ): DynamicValueSources =>
-  withStoredAttributes(withLogicEntities(sources, entities, sources.codebook));
+  withStoredAttributes(withLogicEntities(sources, entities));
 
 /**
  * Puts entities on screen for the text inside: the node a form describes,
@@ -496,10 +443,9 @@ export function DynamicValueEntity({
   ids,
   types,
   nodeNumbers,
-  node,
   labelOnlyRoles,
   children,
-}: DynamicValueEntities & { children: ReactNode }) {
+}: LogicEntities & { children: ReactNode }) {
   const parent = useContext(DynamicValueScopeContext);
   const sources = useMemo(
     () =>
@@ -511,10 +457,9 @@ export function DynamicValueEntity({
             ids,
             types,
             nodeNumbers,
-            node,
             labelOnlyRoles,
           }),
-    [parent, attributes, labels, ids, types, nodeNumbers, node, labelOnlyRoles],
+    [parent, attributes, labels, ids, types, nodeNumbers, labelOnlyRoles],
   );
 
   return (
@@ -526,32 +471,23 @@ export function DynamicValueEntity({
 
 /**
  * What the text of a census prompt can show about the nodes the prompt is
- * about: the attributes of its node type when it is about one (for a
- * One-to-Many Dyad Census prompt, one focal type), or only their labels when
- * it is about several. Pass the result to the `DynamicValueEntity` that puts
- * the prompt's nodes on screen.
+ * about: their attributes when they are of one node type (for a One-to-Many
+ * Dyad Census prompt, one focal type), or only their labels when they can be of
+ * several (`labelOnlyRoles`). Pass the result to the `DynamicValueEntity` that
+ * puts the prompt's nodes on screen.
  */
 export function useCensusPromptValues(
   stage: CensusStage,
   prompt: CensusPrompt,
-): Pick<DynamicValueEntities, 'node' | 'labelOnlyRoles'> {
-  const codebook = useSelector(getCodebook);
-  return useMemo(() => {
-    const nodeTypes = censusShownNodeTypes([prompt]);
-    const [only, ...others] = nodeTypes;
-    return {
+): Pick<LogicEntities, 'labelOnlyRoles'> {
+  return useMemo(
+    () => ({
       labelOnlyRoles: dynamicValueLabelOnlyRolesAt(
         stage,
         'prompt',
-        nodeTypes.length,
+        censusShownNodeTypes([prompt]).length,
       ),
-      ...(only !== undefined &&
-        others.length === 0 && {
-          node: {
-            type: only,
-            variables: codebook?.node?.[only]?.variables ?? {},
-          },
-        }),
-    };
-  }, [codebook, stage, prompt]);
+    }),
+    [stage, prompt],
+  );
 }

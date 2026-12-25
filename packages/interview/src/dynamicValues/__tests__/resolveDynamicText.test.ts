@@ -54,7 +54,7 @@ const sources = (ego: Record<string, unknown>): DynamicValueSources => ({
     interviewId: undefined,
   },
   attributes: { ego },
-  variablesFor: (role) => (role === 'ego' ? VARIABLES : undefined),
+  codebook: { ego: { variables: VARIABLES } },
 });
 
 const formatters = (locale = 'en'): DynamicValueFormatters => ({
