@@ -64,7 +64,6 @@ describe('Protocol Summary prompt sort order', () => {
     ['an object', { property: 'name', direction: 'asc' }],
     ['rules without a direction', [{ property: 'name' }]],
     ['rules without a property', [{ direction: 'asc' }]],
-    ['a rule by a function without a direction', [{ function: 'f' }]],
     ['rules that are not objects', ['name']],
   ])('prints no sort rules for %s', (_label, sortOrder) => {
     renderPrompt(sortOrder);
@@ -359,6 +358,16 @@ describe('Protocol Summary sort rules on a stage with several node types', () =>
     // A value that is not one of the attribute's options prints as it is
     // stored.
     expect(orderedItems(rule)).toEqual(['Friend', 'neighbour', 'Family']);
+  });
+});
+
+describe('Protocol Summary sort rules by a function', () => {
+  it('prints no list for a rule without a direction', () => {
+    renderInSummary({
+      stageType: 'Sociogram',
+      sortOrder: [{ id: 's1', function: EXISTING_ORDER }],
+    });
+    expect(screen.queryByText(/Existing order/)).not.toBeInTheDocument();
   });
 });
 

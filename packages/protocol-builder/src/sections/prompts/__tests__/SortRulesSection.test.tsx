@@ -33,6 +33,7 @@ import { testId, testVariableId } from '../../../testing/testId.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
 const SECRET = testVariableId('sort rules/secret');
 const NICKNAME = testId('sort rules/nickname');
 const GROUP = testId('sort rules/group');
@@ -212,8 +213,20 @@ describe('sorting by a function', () => {
   });
 
   it('leaves the stage as it was when the prompt is cancelled', async () => {
-    const harness = openStage([NAME_RULE]);
+    const functions: Functions = {
+      [USED]: {
+        function: 'findAttribute',
+        about: 'node',
+        search: { text: 'first' },
+      },
+    };
+    const harness = openStage([FUNCTION_RULE], functions);
     const prompt = await openPrompt(harness);
+    // The function of a rule that stays is changed, and another rule is added.
+    await harness.user.type(
+      prompt.getByRole('textbox', { name: /^Text to look for/ }),
+      ' name',
+    );
     await addRule(harness, prompt);
     await chooseAttribute(harness.user, sortByField(1), 'Existing order');
     await chooseDirection(harness, 1, 'desc');
@@ -226,8 +239,8 @@ describe('sorting by a function', () => {
     );
 
     const saved = (await harness.submit())?.stageDocument;
-    expect(sortOrderOf(saved ?? {})).toEqual([NAME_RULE]);
-    expect(saved).not.toHaveProperty('functions');
+    expect(sortOrderOf(saved ?? {})).toEqual([FUNCTION_RULE]);
+    expect(saved?.functions).toEqual(functions);
   });
 
   it('refuses the save until every parameter has a value, and keeps it out of the stage until then', async () => {
@@ -308,23 +321,21 @@ describe('sorting by a function', () => {
   it('keeps what is typed in a parameter as it is typed', async () => {
     const harness = openStage([FUNCTION_RULE], {
       [USED]: {
-        function: 'findAttribute',
-        about: 'node',
-        search: { text: 'first' },
+        function: 'add',
+        values: [{ value: attributeName('node', AGE) }, { number: 1 }],
       },
     });
     const prompt = await openPrompt(harness);
-    // After the space, the text to look for is still the stored one.
+    // “1.” already means the stored number, and is shown as it was typed.
     await harness.user.type(
-      prompt.getByRole('textbox', { name: /^Text to look for/ }),
-      ' name',
+      prompt.getByRole('textbox', { name: /^Value/ }),
+      '.5',
     );
     const saved = await saveStage(harness);
     expect(saved.functions).toEqual({
       [USED]: {
-        function: 'findAttribute',
-        about: 'node',
-        search: { text: 'first name' },
+        function: 'add',
+        values: [{ value: attributeName('node', AGE) }, { number: 1.5 }],
       },
     });
   });
@@ -339,6 +350,15 @@ describe('sorting by a function', () => {
     });
     await openPrompt(harness);
     const field = sortByField(0);
+    // Another function deletes them too. Refused, the rule stays as it was.
+    await chooseAttribute(harness.user, field, 'Existing order');
+    const alert = await screen.findByRole('dialog', { name: 'Delete values?' });
+    await harness.user.click(
+      within(alert).getByRole('button', { name: 'Cancel' }),
+    );
+    await waitFor(() => expect(alert).not.toBeInTheDocument());
+    expect(field).toHaveTextContent('First letters');
+
     await chooseAttribute(harness.user, field, 'name');
     const confirm = await screen.findByRole('button', {
       name: 'Delete values',
