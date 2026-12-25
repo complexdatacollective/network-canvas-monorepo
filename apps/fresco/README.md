@@ -1,8 +1,8 @@
 # Fresco
 
 Fresco helps researchers conduct Network Canvas interviews online. Researchers
-create an interview in Architect, add it to Fresco, and invite participants by
-sharing a link. From one dashboard, a research team can organize participants,
+create a protocol in Fresco, or import one from Architect, and invite
+participants by sharing a link. From one dashboard, a research team can organize participants,
 follow interview progress, and download collected data.
 
 Fresco is run separately for each research team. The team decides where its
@@ -14,8 +14,10 @@ not host or have access to that data.
 - [About Fresco](https://documentation.networkcanvas.com/en/collect-data/fresco/about)
   explains its purpose, features, and known limitations.
 - [Using Fresco](https://documentation.networkcanvas.com/en/collect-data/fresco/using-fresco)
-  covers the complete study workflow, from uploading a protocol to exporting
+  covers the complete study workflow, from adding a protocol to exporting
   interview data.
+- [Creating and editing protocols](https://documentation.networkcanvas.com/en/collect-data/fresco/editing-protocols)
+  explains drafts, versions, and how a team works on one protocol.
 - [Fresco Sandbox](https://documentation.networkcanvas.com/en/collect-data/fresco/sandbox)
   provides a shared demonstration environment. Do not upload real study or
   participant data.
