@@ -170,6 +170,29 @@ describe('the form of a dynamic attribute', () => {
     },
   );
 
+  it('stores the name normalized, and the description without the space around it', () => {
+    const attributeNamed = (name: string, description: string) =>
+      attributeFromForm(
+        {
+          name,
+          description,
+          type: 'number',
+          numberValue: { uses: {}, value: { number: 1 } },
+        },
+        DEFINITIONS,
+      )?.attribute;
+    const stored = { type: 'number', value: { number: 1 } };
+    expect(attributeNamed(' Cafe\u0301 ', ' A note. ')).toStrictEqual({
+      ...stored,
+      name: 'Caf\u00e9',
+      description: 'A note.',
+    });
+    expect(attributeNamed('Size', ' ')).toStrictEqual({
+      ...stored,
+      name: 'Size',
+    });
+  });
+
   it('tells “Otherwise” that is not chosen from “No value”', () => {
     const withoutOtherwise = (type: string, ruled: AttributeForm) =>
       attributeFromForm({ name: 'x', type, ...ruled }, DEFINITIONS);

@@ -40,10 +40,7 @@ import {
 import DialogForm, { type DialogFormErrors } from '../../form/DialogForm.tsx';
 import { OTHERWISE_VERSION } from '../../localization/messageDocument.ts';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
-import {
-  dynamicAttributeAsSaved,
-  type DynamicAttributeResult,
-} from '../../localization/useCodebookDynamicAttributes.ts';
+import type { DynamicAttributeResult } from '../../localization/useCodebookDynamicAttributes.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { OptionsFieldSection } from '../../sections/OptionsSection.tsx';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -299,7 +296,7 @@ export function DynamicAttributeEditor({
     return result === undefined
       ? undefined
       : {
-          attribute: dynamicAttributeAsSaved(result.attribute),
+          attribute: result.attribute,
           ...changedDefinitions(result, opened.definitions, stored),
         };
   };

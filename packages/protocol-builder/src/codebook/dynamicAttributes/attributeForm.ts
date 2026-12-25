@@ -14,7 +14,7 @@ import {
   type OptionValue as StoredOption,
   type ValueCases,
 } from '@codaco/protocol-validation';
-import { isRecord } from '@codaco/shared-consts';
+import { isRecord, normalizeCodebookName } from '@codaco/shared-consts';
 
 import { newConditionVersion } from '../../fields/dynamicText/conditionalSectionModel.ts';
 import type { TextDefinitions } from '../../fields/dynamicText/editorEnvironment.ts';
@@ -397,8 +397,9 @@ const resultOf = (
 /**
  * The attribute that the form's fields make, with the conditions and functions
  * that its owner then has: those of `definitions`, with what the form changed
- * and added. Undefined while a part of its value is missing. Its name is as it
- * was typed.
+ * and added. Undefined while a part of its value is missing. The attribute is
+ * as it is stored: its name normalized, and its description without surrounding
+ * space, left out when it is empty.
  */
 export const attributeFromForm = (
   form: AttributeForm,
@@ -409,7 +410,7 @@ export const attributeFromForm = (
   const description =
     typeof form.description === 'string' ? form.description.trim() : '';
   const shared = {
-    name: typeof form.name === 'string' ? form.name : '',
+    name: typeof form.name === 'string' ? normalizeCodebookName(form.name) : '',
     ...(description !== '' && { description }),
   };
   switch (type) {

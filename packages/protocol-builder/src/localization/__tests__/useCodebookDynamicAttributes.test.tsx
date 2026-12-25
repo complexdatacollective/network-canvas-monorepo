@@ -56,8 +56,7 @@ function Writes() {
         onClick={() =>
           void saveDynamicAttribute({ entity: 'node', type: PERSON }, DYNAMIC, {
             attribute: {
-              name: ' Initials ',
-              description: ' ',
+              name: 'Initials',
               type: 'text',
               value: { value: initials },
             },

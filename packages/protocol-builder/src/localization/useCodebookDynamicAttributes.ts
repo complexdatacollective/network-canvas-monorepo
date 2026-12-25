@@ -5,7 +5,6 @@ import type {
   CodebookDynamicAttribute,
   Label,
 } from '@codaco/protocol-validation';
-import { normalizeCodebookName } from '@codaco/shared-consts';
 
 import {
   ownerWithDefinitions,
@@ -24,29 +23,13 @@ import type { CodebookSubject } from '../protocol-context.ts';
 import { useProtocolLocalization } from './ProtocolLocalization.tsx';
 
 /**
- * A dynamic attribute to be saved, with the conditions and functions that its
+ * A dynamic attribute as it is to be stored, with the conditions and functions that its
  * value reads, which its owner declares beside it.
  */
 export type DynamicAttributeResult = Readonly<{
   attribute: CodebookDynamicAttribute;
 }> &
   TextDefinitions;
-
-/**
- * A dynamic attribute as it is stored: its name normalized, and its
- * description without surrounding space, left out when it is empty.
- */
-export const dynamicAttributeAsSaved = ({
-  description,
-  ...attribute
-}: CodebookDynamicAttribute): CodebookDynamicAttribute => {
-  const described = description?.trim() ?? '';
-  return {
-    ...attribute,
-    name: normalizeCodebookName(attribute.name),
-    ...(described !== '' && { description: described }),
-  };
-};
 
 export type CodebookDynamicAttributeWrites = Readonly<{
   /**
@@ -109,10 +92,7 @@ export function useCodebookDynamicAttributes(): CodebookDynamicAttributeWrites {
   const saveDynamicAttribute = useCallback(
     (owner: CodebookSubject, id: string, result: DynamicAttributeResult) =>
       writeOwner(owner, (document) =>
-        ownerWithDynamicAttribute(document, id, {
-          ...result,
-          attribute: dynamicAttributeAsSaved(result.attribute),
-        }),
+        ownerWithDynamicAttribute(document, id, result),
       ),
     [writeOwner],
   );
