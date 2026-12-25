@@ -369,8 +369,6 @@ type FallbackProps = {
     singleLine: boolean;
     /** Whether its words are markdown; as `format` says when not given. */
     markdown?: boolean;
-    /** How the cell reads the text (see `CellWording`). */
-    read?: (message: string) => string;
     fieldSummary?: (fieldId: string) => ReactNode;
   }>;
   /**
@@ -505,7 +503,7 @@ const Fallback = ({
 
   const { unlessBrowserLists } = shown;
   const language = languageName(shown.lang);
-  const drawn = starting ?? dynamic?.read?.(shown.text) ?? shown.text;
+  const drawn = starting ?? shown.text;
 
   // The tag lines up with the text it names the language of, not with the
   // column's language when the two are written in different directions.
@@ -1048,7 +1046,7 @@ const useCellLogic = (
 /**
  * The translation that a cell's editor writes as the message `shown`: the
  * translation as the protocol has it (`saved`) where `shown` is the message
- * that it shows as (`savedShown`), else `shown` written as the cell keeps it.
+ * that it shows as (`savedShown`), else `shown`.
  * The message that a cell shows can add to its translation (`cellMessage`),
  * so writing that message back would leave a cell that was put back as it
  * was, by Undo or by hand, different from the protocol.
@@ -1057,8 +1055,7 @@ const writtenTranslation = (
   shown: string,
   savedShown: string,
   saved: string,
-  write: (message: string) => string = (message) => message,
-) => (shown === savedShown ? saved : write(shown));
+) => (shown === savedShown ? saved : shown);
 
 /**
  * Rich text, shown as participants see it until the cell has focus, then
@@ -1550,20 +1547,6 @@ const FormContentCell = ({
 };
 
 /**
- * How a cell reads the text that it shows and edits as text with values, and
- * writes it back.
- */
-type CellWording = Readonly<{
-  read: (message: string) => string;
-  write: (message: string) => string;
-}>;
-
-const AS_WRITTEN: CellWording = {
-  read: (message) => message,
-  write: (message) => message,
-};
-
-/**
  * Text that can show values the interview fills in: shown with its values
  * as pills until the cell has focus, then edited in the cell with the stage
  * editor's own editor, offering the values text there can show.
@@ -1571,14 +1554,12 @@ const AS_WRITTEN: CellWording = {
 const DynamicTextCell = ({
   site,
   owner,
-  wording = AS_WRITTEN,
   shape,
   ...props
 }: TranslationCellProps &
   Readonly<{
     site: DynamicMessageSite;
     owner: EditorOwner | null;
-    wording?: CellWording;
     /** How the text's field declares it (see `RichTextCell`). */
     shape: Readonly<{
       markdown: boolean;
@@ -1589,22 +1570,8 @@ const DynamicTextCell = ({
   const { row, locale, localization, labelledBy } = props;
   const { markdown, singleLine, assetBlocks } = shape;
   const draft = useTranslationDraft({ row, locale });
-  const cellLogic = useCellLogic(
-    row,
-    locale,
-    localization,
-    draft.text,
-    draft.saved,
-  );
-  const savedMessage = wording.read(cellLogic.savedMessage);
-  const { untranslated } = cellLogic;
-  const message = wording.read(cellLogic.message);
-  const starting =
-    cellLogic.starting === undefined
-      ? undefined
-      : wording.read(cellLogic.starting);
-  const source =
-    cellLogic.source === undefined ? undefined : wording.read(cellLogic.source);
+  const { message, savedMessage, starting, source, untranslated } =
+    useCellLogic(row, locale, localization, draft.text, draft.saved);
   const value = rowValueWithCell(row, locale, draft.text);
   return (
     <EditedCellFrame
@@ -1621,7 +1588,7 @@ const DynamicTextCell = ({
         assetBlocks,
         locale,
         localization,
-        dynamic: { site, singleLine, markdown, read: wording.read },
+        dynamic: { site, singleLine, markdown },
         starting,
         source,
       }}
@@ -1653,12 +1620,7 @@ const DynamicTextCell = ({
             message={message}
             onMessageChange={(next) =>
               draft.change(
-                writtenTranslation(
-                  next ?? '',
-                  savedMessage,
-                  draft.saved,
-                  wording.write,
-                ),
+                writtenTranslation(next ?? '', savedMessage, draft.saved),
               )
             }
             {...(draft.changed && { historyStart: savedMessage })}
@@ -1701,32 +1663,27 @@ const DynamicCell = ({
 type CellAt = Readonly<{ path: TranslationRow['path']; locale: LocaleTag }>;
 
 /**
- * The editor of the wording of the row `target` in its cell's language, in
- * the popover that a pill opens in another cell (`CellWordingSlot`): the
+ * The editor of a Label's wording, the row `target`, in its cell's language,
+ * in the popover that a pill opens in another cell (`CellWordingSlot`): the
  * same editor as the row's own cell, whose changes are the row's own
- * (`useWordingWrite`), unsaved there until the table is saved. Its logic is
- * read from the target's own definitions (`owner`, which only reads them),
- * not from the opening cell's, and only the wording of its cases can be
- * changed here.
+ * (`useWordingWrite`), unsaved there until the table is saved. What it can
+ * show and its logic are read from the definitions of its own node type, not
+ * from the opening cell's; they are only read, so only the wording of the
+ * cases can be changed here.
  */
 const WordingEditor = ({
   target,
   localization,
-  wording,
-  site,
-  owner,
   labelledBy,
 }: Readonly<{
   target: CellAt;
   localization: ProtocolLocalization;
-  wording: CellWording;
-  site: DynamicMessageSite;
-  owner: EditorOwner | null;
   labelledBy: string;
 }>) => {
   const id = useId();
   const row = useAppSelector((state) => findRow(state, target.path));
   const write = useWordingWrite();
+  const { site, owner } = useDynamicSite(target.path, 'codebookDefinition');
   if (row === undefined) return null;
   return (
     <WordingEditorFor
@@ -1734,7 +1691,6 @@ const WordingEditor = ({
       row={row}
       locale={target.locale}
       localization={localization}
-      wording={wording}
       site={site}
       owner={owner}
       labelledBy={labelledBy}
@@ -1748,7 +1704,6 @@ const WordingEditorFor = ({
   row,
   locale,
   localization,
-  wording,
   site,
   owner,
   labelledBy,
@@ -1758,7 +1713,6 @@ const WordingEditorFor = ({
   row: TranslationRow;
   locale: LocaleTag;
   localization: ProtocolLocalization;
-  wording: CellWording;
   site: DynamicMessageSite;
   owner: EditorOwner | null;
   labelledBy: string;
@@ -1784,16 +1738,9 @@ const WordingEditorFor = ({
           readOnly={false}
           markdown
           singleLine
-          message={wording.read(message)}
+          message={message}
           onMessageChange={(next) =>
-            onChange(
-              writtenTranslation(
-                next ?? '',
-                wording.read(savedMessage),
-                draft.saved,
-                wording.write,
-              ),
-            )
+            onChange(writtenTranslation(next ?? '', savedMessage, draft.saved))
           }
           locale={locale}
           site={site}
@@ -1801,25 +1748,6 @@ const WordingEditorFor = ({
         />
       </div>
     </EditorOwnerContext>
-  );
-};
-
-/**
- * The editor of a Label's wording, with what it can show and the definitions
- * of its node type, only read.
- */
-const LabelWordingEditor = (
-  props: Omit<
-    Parameters<typeof WordingEditor>[0],
-    'site' | 'owner' | 'wording'
-  >,
-) => {
-  const { site, owner } = useDynamicSite(
-    props.target.path,
-    'codebookDefinition',
-  );
-  return (
-    <WordingEditor {...props} site={site} owner={owner} wording={AS_WRITTEN} />
   );
 };
 
@@ -1856,7 +1784,7 @@ const cellWordingSource =
     return {
       typeName: typeof definition.name === 'string' ? definition.name : '',
       editor: (labelledBy) => (
-        <LabelWordingEditor
+        <WordingEditor
           target={{ path: ['codebook', 'node', type, 'label'], locale }}
           localization={localization}
           labelledBy={labelledBy}
