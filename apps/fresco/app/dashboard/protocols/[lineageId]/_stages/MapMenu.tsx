@@ -152,7 +152,7 @@ export default function MapMenu({
 
   const { item, label } = target;
   if (item.kind === 'decision') {
-    const stageId = item.guards ?? '';
+    const stageId = item.guards;
     return (
       <ContextMenuContent aria-label={label}>
         <DropdownMenuItem

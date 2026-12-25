@@ -39,6 +39,7 @@ const branching: readonly MapItem[] = [
   {
     kind: 'decision',
     id: 'eligibility',
+    guards: 'module',
     links: [{ to: 'ineligible', name: 'Under 18' }, { to: 'next' }],
   },
   {
@@ -51,6 +52,7 @@ const branching: readonly MapItem[] = [
       {
         kind: 'decision',
         id: 'inside',
+        guards: 'two',
         links: [{ to: 'end' }, { to: 'next' }],
       },
       stage('two', 'next'),
@@ -59,6 +61,7 @@ const branching: readonly MapItem[] = [
   {
     kind: 'decision',
     id: 'use',
+    guards: 'both',
     links: [
       { to: 'drugs', name: 'Uses drugs' },
       { to: 'alcohol', name: 'Drinks alcohol' },
@@ -76,6 +79,7 @@ const branching: readonly MapItem[] = [
 const decision = (id: string, ...to: string[]): MapItem => ({
   kind: 'decision',
   id,
+  guards: id,
   links: [...to, 'next'].map((next) => ({ to: next })),
 });
 

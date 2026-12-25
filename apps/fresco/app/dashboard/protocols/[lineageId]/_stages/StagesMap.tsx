@@ -213,7 +213,7 @@ export default function StagesMap({
     () =>
       new Set(
         items.flatMap((item) =>
-          item.kind === 'decision' ? [item.guards ?? ''] : [],
+          item.kind === 'decision' ? [item.guards] : [],
         ),
       ),
     [items],
@@ -324,7 +324,7 @@ export default function StagesMap({
 
   const stageOf = (key: string) => {
     const item = nodes.get(key)?.item;
-    return item?.kind === 'decision' ? (item.guards ?? null) : null;
+    return item?.kind === 'decision' ? item.guards : null;
   };
   const isStage = (key: string) => nodes.get(key)?.item.kind === 'stage';
 

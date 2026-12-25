@@ -15,6 +15,7 @@ import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import {
   type MapItem,
   mapItems,
+  skipDecisionId,
   stagesOf,
 } from '~/lib/protocol-editing/map/mapItems';
 import {
@@ -30,6 +31,7 @@ import {
   protocolPath,
   skipLogicPath,
 } from '~/lib/protocol-editing/paths';
+import { stageName } from '~/lib/protocol-editing/stageName';
 
 import { useProtocol } from '../_shell/ProtocolContext';
 import { useOpenPreview } from '../_shell/useOpenPreview';
@@ -218,8 +220,9 @@ export const useStageActions = ({
   const items = useMemo(() => mapItems(protocol), [protocol]);
   const stages = stagesOf(items);
 
-  const nameOf = (stageId: string) =>
+  const labelOf = (stageId: string) =>
     stages.find(({ id }) => id === stageId)?.label ?? '';
+  const nameOf = (stageId: string) => stageName(labelOf(stageId), intl);
 
   /** Whether the change was made. Otherwise a message says that it was not. */
   const isDone = (outcome: EditOutcome, title: string) => {
@@ -255,30 +258,32 @@ export const useStageActions = ({
         ? intl.formatMessage(messages.movedToStart, { stage: nameOf(stageId) })
         : intl.formatMessage(messages.moved, {
             stage: nameOf(stageId),
-            previous: previous.label,
+            previous: nameOf(previous.id),
           }),
     );
   };
 
   const duplicate = async (stageId: string) => {
     const newStageId = createProtocolObjectId();
-    const stage = nameOf(stageId);
+    const label = labelOf(stageId);
     const outcome = await edit({
       type: 'duplicateStage',
       stageId,
       newStageId,
-      label: intl.formatMessage(messages.copyName, { stage }),
+      label:
+        label === ''
+          ? ''
+          : intl.formatMessage(messages.copyName, { stage: label }),
     });
     if (!isDone(outcome, intl.formatMessage(messages.notDuplicated))) return;
     focusItem(newStageId);
-    announce(intl.formatMessage(messages.duplicated, { stage }));
+    announce(
+      intl.formatMessage(messages.duplicated, { stage: nameOf(stageId) }),
+    );
   };
 
   const removeSkipLogic = (stageId: string) => {
     const stage = nameOf(stageId);
-    const decision = items.find(
-      (item) => item.kind === 'decision' && item.guards === stageId,
-    );
     return confirm({
       title: intl.formatMessage(messages.removeSkipLogicTitle, { stage }),
       description: intl.formatMessage(messages.removeSkipLogicDescription),
@@ -295,7 +300,8 @@ export const useStageActions = ({
           announce(intl.formatMessage(messages.skipLogicRemoved, { stage }));
         }
       },
-      finalFocus: () => itemButton(decision?.id ?? '') ?? itemButton(stageId),
+      finalFocus: () =>
+        itemButton(skipDecisionId(stageId)) ?? itemButton(stageId),
     });
   };
 

@@ -352,6 +352,48 @@ describe('deleting a stage', () => {
   });
 });
 
+describe('a stage without a name', () => {
+  const UNNAMED = 'Stage without a name';
+  const unnamed: CurrentProtocol = {
+    ...protocol,
+    stages: protocol.stages.map((stage) =>
+      stage.label === FINISH ? { ...stage, label: '' } : stage,
+    ),
+  };
+  const isSaid = (sentence: string) =>
+    waitFor(() => expect(document.body).toHaveTextContent(sentence));
+
+  it('is called that in the question before it is deleted', async () => {
+    await open({ stored: unnamed });
+    await choose(card(UNNAMED), 'Delete stage');
+    expect(
+      await screen.findByRole('dialog', { name: `Delete “${UNNAMED}”?` }),
+    ).toBeVisible();
+  });
+
+  it('is called that after a stage was moved', async () => {
+    const { host } = await open({ stored: unnamed });
+    for (const [index, arrow] of ['ArrowUp', 'ArrowDown'].entries()) {
+      act(() => card(NOT_TAKING_PART).focus());
+      key('d', { ctrlKey: true });
+      await screen.findByRole('button', { name: 'Cancel' });
+      key(arrow);
+      key('Enter');
+      await waitFor(() => expect(host.operations).toHaveLength(index + 1));
+    }
+    await isSaid(`“${NOT_TAKING_PART}” is now after “${UNNAMED}”.`);
+  });
+
+  it('gets a copy that has no name either', async () => {
+    const { host } = await open({ stored: unnamed });
+    await choose(card(UNNAMED), 'Duplicate');
+    await isSaid(`A copy was added after “${UNNAMED}”.`);
+    expect(host.operations).toMatchObject([
+      { type: 'duplicateStage', stageId: idOf(FINISH), label: '' },
+    ]);
+  });
+});
+
 describe('moving a stage with the keyboard', () => {
   it('chooses a place with the arrows and moves the stage with Enter', async () => {
     const { host } = await open();
