@@ -301,8 +301,13 @@ describe('a conditional section', () => {
     const editor = await view.editor();
     const { nodes } = editor.schema;
     const blockType = nodes.conditionalSection;
+    const caseType = nodes.conditionalSectionCase;
     const fieldType = nodes.fieldBlock;
-    if (blockType === undefined || fieldType === undefined) {
+    if (
+      blockType === undefined ||
+      caseType === undefined ||
+      fieldType === undefined
+    ) {
       throw new Error('no sections');
     }
 
@@ -311,7 +316,7 @@ describe('a conditional section', () => {
       expect(match?.matchType(blockType) ?? null, container).toBe(null);
       expect(match?.matchType(fieldType) ?? null, container).toBe(null);
     }
-    expect(nodes.logicCase?.contentMatch.matchType(fieldType)).not.toBe(null);
+    expect(caseType.contentMatch.matchType(fieldType)).not.toBe(null);
     expect(
       editor.schema.topNodeType.contentMatch.matchType(blockType),
     ).not.toBe(null);
