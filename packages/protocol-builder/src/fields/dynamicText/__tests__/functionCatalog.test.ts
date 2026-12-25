@@ -35,6 +35,19 @@ describe('the examples of First letters and Initials', () => {
   });
 });
 
+// Rules, parameters and dynamic attributes list the functions too, where
+// nothing is shown and a value is the same in every language.
+describe('what a function gives', () => {
+  it.each(FUNCTION_KINDS)(
+    'is described as data, not as words that are shown: %s',
+    (kind) => {
+      expect(functionDescription(enIntl, kind)).not.toMatch(
+        /\b(shows?|shown|written in|language)\b/i,
+      );
+    },
+  );
+});
+
 describe('a use of a function', () => {
   const NUMBER = testId('function/number');
   const nodeNumber: FunctionUse = { function: 'nodeNumber', about: 'node' };

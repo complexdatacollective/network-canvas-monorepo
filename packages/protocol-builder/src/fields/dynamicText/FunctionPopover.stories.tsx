@@ -314,7 +314,7 @@ export const TodaysDate: Story = {
     // Once the popover has finished opening.
     await waitFor(() =>
       expect(
-        popover.getByText(/^The date on the day of the interview/),
+        popover.getByText(/^The date on which the interview takes place/),
       ).toBeVisible(),
     );
     await expect(

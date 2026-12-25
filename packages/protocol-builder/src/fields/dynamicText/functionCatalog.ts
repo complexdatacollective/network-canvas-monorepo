@@ -92,18 +92,18 @@ export const isFunctionKind = (value: unknown): value is FunctionKind =>
 
 const functionDescriptionMessages = defineMessages({
   nodeNumber: {
-    id: 'protocolBuilder.functions.nodeNumberSummary',
+    id: 'protocolBuilder.functions.nodeNumberPosition',
     defaultMessage:
-      'Shows the node’s position in the order in which the nodes of its type were added.',
+      'The node’s position in the order in which the nodes of its type were added.',
     description:
-      'Says what the function Node number does, under its name in lists of attributes and functions. The first node that was added is 1, the second is 2, and so on.',
+      'Says what the function Node number gives, under its name in lists of attributes and functions, which are used for text, rules, the parameters of functions and the values of dynamic attributes. The first node that was added is 1, the second is 2, and so on.',
   },
   findAttribute: {
-    id: 'protocolBuilder.functions.findAttributeSummary',
+    id: 'protocolBuilder.functions.findAttributeAnswer',
     defaultMessage:
-      'Finds a Text attribute of the node by its name, and shows its answer.',
+      'The answer to a Text attribute of the node, which is found by its name.',
     description:
-      'Says what the function Find attribute does, under its name in lists of attributes and functions. The function looks for an attribute whose name contains certain text, such as “name”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation.',
+      'Says what the function Find attribute gives, under its name in lists of attributes and functions, which are used for text, rules, the parameters of functions and the values of dynamic attributes. It is the attribute that is found by its name. The function looks for an attribute whose name contains certain text, such as “name”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation.',
   },
   numberOfNodes: {
     id: 'protocolBuilder.functions.numberOfNodesDescription',
@@ -163,11 +163,10 @@ const functionDescriptionMessages = defineMessages({
       'Explains the function Years since above its parameters, and under its name in lists of attributes and functions.',
   },
   today: {
-    id: 'protocolBuilder.functions.todayDescription',
-    defaultMessage:
-      'The date on the day of the interview, written in the way that is usual in the participant’s language.',
+    id: 'protocolBuilder.functions.todayDate',
+    defaultMessage: 'The date on which the interview takes place.',
     description:
-      'Explains the function Today’s date in the popover that its pill opens, and under its name in lists of attributes and functions.',
+      'Explains the function Today’s date in the popover that its pill opens, and under its name in lists of attributes and functions, which are used for text, rules, the parameters of functions and the values of dynamic attributes.',
   },
 }) satisfies Record<FunctionKind, unknown>;
 
