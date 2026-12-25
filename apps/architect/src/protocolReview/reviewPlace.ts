@@ -1,7 +1,5 @@
 import type { EditorPlace } from '@codaco/protocol-builder/host/editorHost';
-import { placeToPath } from '~/protocolBuilder/editorPlaces';
-
-const STAGE_PATH = /^\/protocol\/stage\/([^/?#]+)$/u;
+import { pathToPlace } from '~/protocolBuilder/editorPlaces';
 
 /**
  * A screen that the review is opened from, other than the Stages screen: one
@@ -10,10 +8,6 @@ const STAGE_PATH = /^\/protocol\/stage\/([^/?#]+)$/u;
  * for any other route.
  */
 export const reviewPlaceAt = (location: string): EditorPlace | null => {
-  if (location === placeToPath({ page: 'codebook' })) {
-    return { page: 'codebook' };
-  }
-  const stage = STAGE_PATH.exec(location)?.[1];
-  if (stage === undefined || stage === 'new') return null;
-  return { page: 'stage', stageId: decodeURIComponent(stage) };
+  const place = pathToPlace(location, '');
+  return place?.page === 'stage' || place?.page === 'codebook' ? place : null;
 };

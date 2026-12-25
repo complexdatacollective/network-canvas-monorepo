@@ -8,7 +8,6 @@ import StageEditorPage from '~/components/pages/StageEditorPage';
 import SummaryPage from '~/components/pages/SummaryPage';
 import ProjectLayout from '~/components/ProjectNav/ProjectLayout';
 import Protocol from '~/components/Protocol';
-import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 
 // The protocol editor: every `/protocol` page. Routes loads this module lazily
 // (see protocolRoutesLoader), so none of the editor is in the code the start
@@ -45,11 +44,7 @@ const ProtocolRoutes = () => (
         <SummaryPage />
       </ProjectLayout>
     </Route>
-    <Route path="/protocol/stage/:stageId">
-      <ArchitectEditorHostProvider>
-        <StageEditorPage />
-      </ArchitectEditorHostProvider>
-    </Route>
+    <Route path="/protocol/stage/:stageId" component={StageEditorPage} />
     {/* An editor address with no page here (a removed page or an old
         bookmark) would leave the editor
         blank, so open the protocol's main page instead. */}
