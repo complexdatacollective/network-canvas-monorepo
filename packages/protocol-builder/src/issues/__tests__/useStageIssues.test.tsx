@@ -754,6 +754,7 @@ describe('<Issues /> focus', () => {
                 title: 'Form',
                 status: 'error',
                 problems: [SPANISH_PROBLEM],
+                fields: [],
               },
             ]}
           />
