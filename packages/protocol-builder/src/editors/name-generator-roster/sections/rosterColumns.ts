@@ -37,7 +37,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.rosterColumns.unmappedAttributeReason',
     defaultMessage: 'No column of the data file is mapped to this attribute.',
     description:
-      'Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it. Also shown after the name of such an attribute beside its checkbox in the roster search settings.',
+      'Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it. Also shown in the “Sort by” control of the rule that sets the starting order of the roster, under such an attribute. Also shown after the name of such an attribute beside its checkbox in the roster search settings.',
   },
   unsearchableAttributeReason: {
     id: 'protocolBuilder.rosterColumns.unsearchableAttributeReason',

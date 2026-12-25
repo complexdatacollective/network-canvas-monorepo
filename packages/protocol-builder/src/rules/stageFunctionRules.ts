@@ -38,7 +38,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.stageFunctionRules.ofNodeType',
     defaultMessage: 'Node type: {type}',
     description:
-      'Shown under an attribute in the list of values that a function in a rule can read, where the rule filters nodes of several types: the node type that the attribute belongs to. type is the name that the researcher gave the node type.',
+      'Shown under an attribute in the list of values that a function in a rule can read, where the rule filters nodes of several types, or is a sort rule that sorts nodes of several types: the node type that the attribute belongs to. type is the name that the researcher gave the node type.',
   },
   ofEdgeType: {
     id: 'protocolBuilder.stageFunctionRules.ofEdgeType',

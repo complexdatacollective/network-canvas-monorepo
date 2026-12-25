@@ -211,6 +211,37 @@ describe('what a rule sorts by', () => {
   });
 });
 
+describe('a function that a rule sorts by and that is no longer offered', () => {
+  // As First letters is on a list of node types that have no Text attribute.
+  it('has its own name, and is not said to be deleted', () => {
+    const [option, ...others] = unofferedSortOptions({
+      rules: [
+        {
+          function: LETTERS,
+          uses: {
+            [LETTERS]: {
+              function: 'firstLetters',
+              role: 'node',
+              parameters: {},
+            },
+          },
+        },
+      ],
+      offered: groupsOf({}).flatMap(({ options }) => options),
+      typed: true,
+      functions: {},
+      intl: enIntl,
+    });
+    expect(others).toEqual([]);
+    expect(option).toMatchObject({
+      key: functionRowValue('firstLetters', 'node'),
+      label: 'First letters (text, how many)',
+      isFunction: true,
+    });
+    expect(option).not.toHaveProperty('unusable');
+  });
+});
+
 describe('the refusal of a list of sort rules', () => {
   const refuses = (
     rules: readonly unknown[],

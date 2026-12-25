@@ -21,7 +21,11 @@ import {
   functionRowValue,
   sortFunctionOptions,
 } from './dynamicText/entityGroups.ts';
-import { functionReading } from './dynamicText/functionCatalog.ts';
+import {
+  functionDescription,
+  functionMenuLabel,
+  functionReading,
+} from './dynamicText/functionCatalog.ts';
 import {
   type FunctionPillData,
   functionPillDataOf,
@@ -89,7 +93,7 @@ export const sortRuleMessages = defineMessages({
   nodeTypeRuleHint: {
     id: 'protocolBuilder.sortOrder.nodeTypeRuleHint',
     defaultMessage:
-      'Rules apply in the order that they are listed. A rule about an attribute puts nodes of its node type before nodes of every other type, so put a Node type rule first if you want it to decide the order of the types.',
+      'Rules apply in the order that they are listed. A rule about an attribute or a dynamic attribute puts nodes of its node type before nodes of every other type, so put a Node type rule first if you want it to decide the order of the types.',
     description:
       'Hint under a list of sort rules that covers several node types, in a stage editor in Architect. Node type is the name of the choice in the “Sort by” list that sorts nodes by their node type, and must match its translation. Read by the researcher who designs the protocol.',
   },
@@ -472,7 +476,10 @@ export type UnofferedAttribute = UnusableSortChoice &
  * The choices that rules name and that are not offered: an attribute that has
  * been deleted, one of a node type that the stage no longer shows, or a
  * function that the stage no longer has. Each is shown as the rule's current
- * choice, and can never be chosen again. `attributeOf` says what such an
+ * choice, and can never be chosen again. So is a function that is in the rule or
+ * the stage but that no longer has a value to read, as First letters has none
+ * once no node type has a Text attribute: it keeps its name, and what is wrong
+ * with it is said by its parameters. `attributeOf` says what such an
  * attribute is called, and why it cannot be used, where that is not because it
  * was deleted.
  */
@@ -499,7 +506,22 @@ export const unofferedSortOptions = ({
   for (const rule of rules) {
     const key = sortRuleKey(rule, typed, functions);
     if (key === undefined || offeredKeys.has(key) || !isRecord(rule)) continue;
-    if (sortFunctionIdOf(rule) !== undefined) {
+    const functionId = sortFunctionIdOf(rule);
+    if (functionId !== undefined) {
+      const use = readOwnProperty(
+        sortFunctionDraft(rule, functions)?.uses,
+        functionId,
+      );
+      if (use !== undefined) {
+        unoffered.set(key, {
+          key,
+          label: functionMenuLabel(intl, use.function),
+          description: functionDescription(intl, use.function),
+          isFunction: true,
+          rule: {},
+        });
+        continue;
+      }
       unoffered.set(key, {
         key,
         label: intl.formatMessage(valueNamingMessages.deletedFunction),

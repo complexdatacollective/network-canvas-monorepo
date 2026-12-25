@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
@@ -17,7 +17,10 @@ import {
   parameterProblemOf,
   parameterProblemText,
 } from '../../fields/dynamicText/functionProblems.ts';
-import { useConfirmChange } from '../../fields/dynamicText/useConfirmChange.ts';
+import {
+  listControlIn,
+  useConfirmChange,
+} from '../../fields/dynamicText/useConfirmChange.ts';
 import {
   isNoValue,
   UNCHOSEN,
@@ -71,6 +74,7 @@ export function ValueRows({
   const environment = useDynamicTextEnvironment();
   const source = parameterSourceOf(environment);
   const confirmChange = useConfirmChange();
+  const rows = useRef<HTMLDivElement>(null);
   const { codebook, owner, id } = edited;
   const refuses = useMemo(
     () => readsDynamicAttribute(codebook, owner, id),
@@ -85,7 +89,7 @@ export function ValueRows({
       ? parameterProblemOf(parameter, draft.value)
       : undefined;
   return (
-    <div className="min-w-0">
+    <div ref={rows} className="min-w-0">
       <ValuePicker
         parameter={parameter}
         draft={draft}
@@ -97,7 +101,12 @@ export function ValueRows({
           noValue: {
             chosen: none,
             choose: () =>
-              confirmChange(draft, UNCHOSEN, () => onChange({ none: true })),
+              confirmChange(
+                draft,
+                UNCHOSEN,
+                () => onChange({ none: true }),
+                listControlIn(rows),
+              ),
           },
         })}
         invalid={problem !== undefined}
@@ -110,7 +119,14 @@ export function ValueRows({
         }
         onChange={(next, how) => {
           if (how === 'typed') onChange(next);
-          else confirmChange(draft, next, () => onChange(next));
+          else {
+            confirmChange(
+              draft,
+              next,
+              () => onChange(next),
+              listControlIn(rows),
+            );
+          }
         }}
       />
       {problemId !== undefined && (

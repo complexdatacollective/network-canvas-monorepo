@@ -407,6 +407,56 @@ describe('deleting what a dynamic attribute depends on', () => {
     );
   });
 
+  it('gives the keyboard back to the control of a value after it asks about another choice', async () => {
+    const { user, dialog } = await renderEditor(
+      {
+        interview: {
+          dynamicAttributes: {
+            [EDITED]: {
+              name: 'total',
+              type: 'number',
+              value: functionValue(FUNCTION),
+            },
+          },
+          functions: {
+            [FUNCTION]: {
+              function: 'add',
+              values: [{ number: 1 }, functionValue(NESTED)],
+            },
+            [NESTED]: {
+              function: 'subtract',
+              from: { number: 9 },
+              subtract: { number: 5 },
+            },
+          },
+        },
+      },
+      INTERVIEW_OWNER,
+    );
+    const parameter = within(
+      dialog.getByRole('group', { name: 'Value 2' }),
+    ).getByRole('combobox', { name: /^Value 2/ });
+    const [value] = dialog.getAllByRole('combobox', { name: /^Value/ });
+    if (value === undefined) throw new Error('There is no value.');
+    // First a parameter, then the value of the attribute itself.
+    for (const control of [parameter, value]) {
+      for (const answer of ['Cancel', 'Delete values']) {
+        await user.click(control);
+        await user.click(
+          await screen.findByRole('option', { name: /^household size/ }),
+        );
+        const question = await screen.findByRole('dialog', {
+          name: 'Delete values?',
+        });
+        await user.click(
+          within(question).getByRole('button', { name: answer }),
+        );
+        await waitFor(() => expect(question).not.toBeInTheDocument());
+        await waitFor(() => expect(control).toHaveFocus());
+      }
+    }
+  });
+
   it('keeps a value that is not complete when the attribute begins to depend on rules', async () => {
     const { user, dialog } = await renderEditor(
       {

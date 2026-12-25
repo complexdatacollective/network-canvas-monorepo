@@ -1,3 +1,5 @@
+import type { RefObject } from 'react';
+
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -27,6 +29,17 @@ const messages = defineMessages({
       'Button that confirms a change to the value of a dynamic attribute, or to the function that a sort rule sorts by, that deletes values chosen for the parameters of a function.',
   },
 });
+
+/**
+ * Where the keyboard goes after a question about a choice from a list: the
+ * control that opens the list, which is the first one in `container`. The row
+ * that was pressed is gone by then, because the list closes with the choice.
+ */
+export const listControlIn =
+  (container: RefObject<HTMLElement | null>) => (): HTMLElement | null =>
+    container.current?.querySelector<HTMLElement>(
+      '[data-field-focus-target]',
+    ) ?? null;
 
 /**
  * Asks before a change in a form deletes what has been set in the parameters

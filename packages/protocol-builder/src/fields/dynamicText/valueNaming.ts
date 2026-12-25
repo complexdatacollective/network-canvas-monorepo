@@ -62,7 +62,7 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.deletedFunction',
     defaultMessage: 'Deleted function',
     description:
-      'Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number.',
+      'Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number. Also shown in the “Sort by” control of a sort rule, in place of a function that the stage no longer has.',
   },
   firstNodeValue: {
     id: 'protocolBuilder.dynamicText.dyadSourceValue',

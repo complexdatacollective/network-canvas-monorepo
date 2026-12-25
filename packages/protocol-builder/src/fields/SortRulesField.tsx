@@ -1,6 +1,6 @@
 import { isEqual } from 'es-toolkit';
 import { Trash2 } from 'lucide-react';
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useMemo, useRef, useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
@@ -36,7 +36,10 @@ import {
 } from './dynamicText/functionDraft.ts';
 import { NestedParameters } from './dynamicText/FunctionParameterField.tsx';
 import { newPill } from './dynamicText/functionPill.ts';
-import { useConfirmChange } from './dynamicText/useConfirmChange.ts';
+import {
+  listControlIn,
+  useConfirmChange,
+} from './dynamicText/useConfirmChange.ts';
 import {
   directionOptions,
   orderedEntries,
@@ -325,6 +328,7 @@ function SortRuleRow({
   } = useSortRulesContext();
   const { hasEdited, markEdited } = useEditedCells();
   const confirmChange = useConfirmChange();
+  const choiceCell = useRef<HTMLDivElement>(null);
   const interactionDisabled = disabled || readOnly;
   const rule = useMemo(() => stripManagedProperties(item), [item]);
   // Bound to the committed position, so a reorder preview cannot relabel it.
@@ -362,8 +366,11 @@ function SortRuleRow({
   }, [functions, groups, intl, key, rules, typed]);
   const pickerOptions = useMemo(
     () =>
-      unoffered.map((option) => pickerOption(option, option.unusable?.reason)),
-    [unoffered],
+      unoffered
+        // A function that is not offered is listed only as this rule's choice.
+        .filter((option) => option.unusable !== undefined || option.key === key)
+        .map((option) => pickerOption(option, option.unusable?.reason)),
+    [key, unoffered],
   );
 
   const choose = (next: unknown) => {
@@ -379,8 +386,11 @@ function SortRuleRow({
     const before = asValue(sortFunction.id, sortFunction.data);
     const row = parseFunctionRow(option.key);
     if (row === undefined) {
-      confirmChange(before, asValue(undefined, undefined), () =>
-        onUpdate?.({ ...NO_CHOICE, ...option.rule }),
+      confirmChange(
+        before,
+        asValue(undefined, undefined),
+        () => onUpdate?.({ ...NO_CHOICE, ...option.rule }),
+        listControlIn(choiceCell),
       );
       return;
     }
@@ -389,8 +399,11 @@ function SortRuleRow({
       row.role,
       Object.keys(source?.codebook?.node ?? {}),
     );
-    confirmChange(before, asValue(pill.id, pill.data), () =>
-      sortFunction.write(pill.id, pill.data, NO_CHOICE),
+    confirmChange(
+      before,
+      asValue(pill.id, pill.data),
+      () => sortFunction.write(pill.id, pill.data, NO_CHOICE),
+      listControlIn(choiceCell),
     );
   };
 
@@ -496,7 +509,7 @@ function SortRuleRow({
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-wrap gap-x-5 px-5">
-        <div className={CELL_CLASSES}>
+        <div ref={choiceCell} className={CELL_CLASSES}>
           <UnconnectedField
             name={`${rowFieldName}.property`}
             label={intl.formatMessage(sortRuleMessages.sortByLabel)}

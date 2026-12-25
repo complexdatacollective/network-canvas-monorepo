@@ -369,7 +369,7 @@
   },
   "protocolBuilder.attributeGroups.dynamic": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown."
+    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown."
   },
   "protocolBuilder.attributeGroups.earlierAnswers": {
     "defaultMessage": "Answers from earlier stages",
@@ -2565,7 +2565,7 @@
   },
   "protocolBuilder.dynamicText.deletedFunction": {
     "defaultMessage": "Deleted function",
-    "description": "Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number."
+    "description": "Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number. Also shown in the “Sort by” control of a sort rule, in place of a function that the stage no longer has."
   },
   "protocolBuilder.dynamicText.deletedOption": {
     "defaultMessage": "Deleted option",
@@ -2753,7 +2753,7 @@
   },
   "protocolBuilder.entityGroups.attributes": {
     "defaultMessage": "Attributes",
-    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview."
+    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview."
   },
   "protocolBuilder.entityGroups.choosesVersion": {
     "defaultMessage": "Use conditional text to show different words for each case",
@@ -2781,7 +2781,7 @@
   },
   "protocolBuilder.entityGroups.functions": {
     "defaultMessage": "Functions",
-    "description": "Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes. A function is a calculation that Network Canvas provides."
+    "description": "Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes, and in the “Sort by” list of a sort rule, above functions such as Existing order. A function is a calculation that Network Canvas provides."
   },
   "protocolBuilder.entityGroups.interview": {
     "defaultMessage": "Interview",
@@ -8393,7 +8393,7 @@
   },
   "protocolBuilder.rosterColumns.unmappedAttributeReason": {
     "defaultMessage": "No column of the data file is mapped to this attribute.",
-    "description": "Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it. Also shown after the name of such an attribute beside its checkbox in the roster search settings."
+    "description": "Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it. Also shown in the “Sort by” control of the rule that sets the starting order of the roster, under such an attribute. Also shown after the name of such an attribute beside its checkbox in the roster search settings."
   },
   "protocolBuilder.rosterColumns.unmappedAttributeRefusal": {
     "defaultMessage": "No column of the data file is mapped to the attribute in this row. Choose another attribute or delete the row.",
@@ -9812,7 +9812,7 @@
     "description": "Visible text and accessible name of the reorderable list in a sort rule that puts the node types of a stage in order. Nodes of the first type in the list come first."
   },
   "protocolBuilder.sortOrder.nodeTypeRuleHint": {
-    "defaultMessage": "Rules apply in the order that they are listed. A rule about an attribute puts nodes of its node type before nodes of every other type, so put a Node type rule first if you want it to decide the order of the types.",
+    "defaultMessage": "Rules apply in the order that they are listed. A rule about an attribute or a dynamic attribute puts nodes of its node type before nodes of every other type, so put a Node type rule first if you want it to decide the order of the types.",
     "description": "Hint under a list of sort rules that covers several node types, in a stage editor in Architect. Node type is the name of the choice in the “Sort by” list that sorts nodes by their node type, and must match its translation. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.sortOrder.placeholder": {
@@ -9929,7 +9929,7 @@
   },
   "protocolBuilder.stageFunctionRules.ofNodeType": {
     "defaultMessage": "Node type: {type}",
-    "description": "Shown under an attribute in the list of values that a function in a rule can read, where the rule filters nodes of several types: the node type that the attribute belongs to. type is the name that the researcher gave the node type."
+    "description": "Shown under an attribute in the list of values that a function in a rule can read, where the rule filters nodes of several types, or is a sort rule that sorts nodes of several types: the node type that the attribute belongs to. type is the name that the researcher gave the node type."
   },
   "protocolBuilder.stageName.name": {
     "defaultMessage": "Stage name",

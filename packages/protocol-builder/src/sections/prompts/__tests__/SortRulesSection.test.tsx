@@ -16,8 +16,10 @@ import {
 } from '../../../editors/sociogram/sections/prompts/__tests__/canvasFixtures.tsx';
 import {
   attributeField,
+  attributeTrigger,
   chooseAttribute,
   offeredAttributes,
+  openAttributePicker,
   unavailableReason,
 } from '../../../testing/attributePicker.ts';
 import {
@@ -318,6 +320,44 @@ describe('sorting by a function', () => {
     );
   });
 
+  it('names a function that has nothing left to read, and lists it only for its own rule', async () => {
+    const harness = openStage([NAME_RULE]);
+    const prompt = await openPrompt(harness);
+    await addRule(harness, prompt);
+    await chooseAttribute(harness.user, sortByField(1), /^First letters/);
+    // Without a Text attribute, First letters is not offered.
+    act(() =>
+      harness.receiveCodebookUpdate({
+        node: {
+          [PERSON]: {
+            ...personSection(),
+            variables: { [AGE]: { name: 'age', type: 'number' } },
+            dynamicAttributes: {},
+            conditions: {},
+          },
+        },
+      }),
+    );
+    // The other rule says that its attribute is gone.
+    await waitFor(() =>
+      expect(attributeTrigger(sortByField(0))).toHaveAccessibleDescription(
+        /no longer in the codebook/,
+      ),
+    );
+    expect(sortByField(1)).toHaveTextContent('First letters');
+    expect(attributeTrigger(sortByField(1))).not.toHaveAccessibleDescription(
+      /no longer/,
+    );
+
+    const popup = await openAttributePicker(harness.user, sortByField(0));
+    expect(
+      within(popup).getByRole('option', { name: 'Existing order' }),
+    ).toBeInTheDocument();
+    expect(
+      within(popup).queryByRole('option', { name: /^First letters/ }),
+    ).toBeNull();
+  });
+
   it('keeps what is typed in a parameter as it is typed', async () => {
     const harness = openStage([FUNCTION_RULE], {
       [USED]: {
@@ -358,6 +398,8 @@ describe('sorting by a function', () => {
     );
     await waitFor(() => expect(alert).not.toBeInTheDocument());
     expect(field).toHaveTextContent('First letters');
+    // The row that was pressed went with its list.
+    await waitFor(() => expect(attributeTrigger(field)).toHaveFocus());
 
     await chooseAttribute(harness.user, field, 'name');
     const confirm = await screen.findByRole('button', {
@@ -367,6 +409,7 @@ describe('sorting by a function', () => {
     expect(field).toHaveTextContent('First letters');
     await harness.user.click(confirm);
     await waitFor(() => expect(field).not.toHaveTextContent('First letters'));
+    await waitFor(() => expect(attributeTrigger(field)).toHaveFocus());
     await chooseDirection(harness, 0, 'desc');
 
     const saved = await saveStage(harness);

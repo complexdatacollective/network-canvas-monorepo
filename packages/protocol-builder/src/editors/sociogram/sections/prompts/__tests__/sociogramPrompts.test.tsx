@@ -1081,7 +1081,7 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
     await prompt.findByRole('button', { name: 'Add new sort rule' });
     expect(
       prompt.queryByText(
-        /A rule about an attribute puts nodes of its node type before nodes of every other type/,
+        /A rule about an attribute or a dynamic attribute puts nodes of its node type before nodes of every other type/,
       ),
     ).not.toBeInTheDocument();
   });
@@ -1533,7 +1533,7 @@ describe('a sociogram that shows several node types', () => {
     );
     expect(
       await prompt.findByText(
-        /A rule about an attribute puts nodes of its node type before nodes of every other type/,
+        /A rule about an attribute or a dynamic attribute puts nodes of its node type before nodes of every other type/,
       ),
     ).toBeInTheDocument();
   });
