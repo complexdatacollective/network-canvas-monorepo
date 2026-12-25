@@ -519,8 +519,9 @@ export const findColumnMappingProblems = (
           variable,
           path: settingPath,
         } of rosterSettingVariables(stage)) {
-          // A value that is not an attribute (one that does not exist, or the
-          // nomination order) is left to reference validation.
+          // A value that is not an attribute of the type is left to the checks
+          // of references and of sort rules. A sort rule by a function names
+          // no attribute, so it is not among these.
           const definition = ownRecord(variables, variable);
           if (definition === undefined) continue;
           if (mapped.has(variable)) {

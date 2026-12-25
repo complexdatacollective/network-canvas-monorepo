@@ -642,6 +642,15 @@ export const functionMessages = {
     }),
     parameters: {},
   },
+  existingOrder: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.existingOrder.name',
+      defaultMessage: 'Existing order',
+      description:
+        'Name of a function that researchers choose in Architect as the value by which a list is sorted. It is the order in which the items of the list already are: the order in which the nodes were added to the interview, or the order of the rows in a data file.',
+    }),
+    parameters: {},
+  },
 } satisfies { [K in FunctionKind]: FunctionMessages<K> };
 
 /**

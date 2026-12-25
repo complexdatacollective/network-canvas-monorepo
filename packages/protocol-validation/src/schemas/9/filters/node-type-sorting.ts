@@ -5,7 +5,8 @@ type SortingIssue = { path: (string | number)[]; message: string };
 /**
  * The problems with a sort order over several node types: a rule about an
  * attribute must be about one of `nodeTypes`, and a rule that sorts by node
- * type may list only `nodeTypes`, each once. `nodeTypes` are the stage's node
+ * type may list only `nodeTypes`, each once. A rule by a function names no node
+ * type. `nodeTypes` are the stage's node
  * types unless `notAmong` says what they are instead: the clause that follows
  * "which" in a message about a type outside them.
  */
@@ -37,7 +38,7 @@ export const findNodeTypeSortingProblems = ({
             },
           ];
     }
-    if (rule.property !== NODE_TYPE_SORT_KEY) return [];
+    if ('function' in rule || rule.property !== NODE_TYPE_SORT_KEY) return [];
     const seen = new Set<string>();
     return rule.order.flatMap((type, typeIndex): SortingIssue[] => {
       const path = [...rulesPath, index, 'order', typeIndex];

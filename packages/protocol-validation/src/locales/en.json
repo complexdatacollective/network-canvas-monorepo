@@ -155,6 +155,10 @@
     "defaultMessage": "Divide",
     "description": "Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It divides one number by another."
   },
+  "protocolValidation.functions.existingOrder.name": {
+    "defaultMessage": "Existing order",
+    "description": "Name of a function that researchers choose in Architect as the value by which a list is sorted. It is the order in which the items of the list already are: the order in which the nodes were added to the interview, or the order of the rows in a data file."
+  },
   "protocolValidation.functions.findAttribute.name": {
     "defaultMessage": "Find attribute",
     "description": "Name of a function that researchers insert into wording in Architect. It shows the answer to the first of a node’s text attributes whose name contains the text that it looks for."

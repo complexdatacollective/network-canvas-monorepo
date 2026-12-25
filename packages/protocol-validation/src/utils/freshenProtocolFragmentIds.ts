@@ -21,6 +21,10 @@ import {
   type ProtocolObjectId,
 } from '../schemas/9/protocol-object-id.ts';
 import { stageRulesOf } from '../schemas/9/rule-sites.ts';
+import {
+  isStoredFunctionSortRule,
+  stageSortRulesOf,
+} from '../schemas/9/sort-sites.ts';
 import { stageSchema } from '../schemas/9/stages/index.ts';
 import { collectLocalizedStringsFromSchema } from './collectLocalizedStrings.ts';
 import {
@@ -86,7 +90,8 @@ const renamedFunctionName = (
  * replaced condition (`condition_<id>`) or function (`function_<id>`), or
  * gives a version for a replaced option of an attribute, names its
  * replacement; so does a rule that compares a replaced function (in a
- * condition, skip logic, a filter, a preset or a side panel), a function
+ * condition, skip logic, a filter, a preset or a side panel), a sort rule that
+ * sorts by one, a function
  * that reads a replaced function's result, a dynamic attribute whose value is a
  * replaced option, and a form's text that places a replaced field. `fragment`
  * is not changed.
@@ -241,6 +246,10 @@ export const freshenProtocolFragmentIds = <T>(
       if (!isStoredFunctionRule(rule)) continue;
       rule.options.function =
         renames.get(rule.options.function) ?? rule.options.function;
+    }
+    for (const rule of stageSortRulesOf(stage).flatMap((at) => at.rules)) {
+      if (!isStoredFunctionSortRule(rule)) continue;
+      rule.function = renames.get(rule.function) ?? rule.function;
     }
     const functions = valueAt(stage, ['functions']);
     for (const use of isRecord(functions) ? Object.values(functions) : []) {

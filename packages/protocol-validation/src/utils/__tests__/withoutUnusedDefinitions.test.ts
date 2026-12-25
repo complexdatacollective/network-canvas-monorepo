@@ -491,6 +491,52 @@ describe('withoutUnusedTextDefinitions: every place that uses a function', () =>
     ).not.toHaveProperty('functions');
   });
 
+  // `egoForm` has no prompts of its own, so the sort rule is the only use.
+  it.each([
+    ...['sortOrder', 'bucketSortOrder', 'binSortOrder'].map((key) => ({
+      where: `the ${key} of a prompt`,
+      settings: (sort: unknown) => ({
+        prompts: [{ id: 'prompt', text: { en: 'Sort' }, [key]: sort }],
+      }),
+    })),
+    {
+      where: 'the order in which a roster starts',
+      settings: (sort: unknown) => ({ sortOptions: { sortOrder: sort } }),
+    },
+  ])(
+    'keeps a function that only $where sorts by, with the function that it reads',
+    ({ settings }) => {
+      const ORDER = testId('function-order');
+      const SUM = testId('function-sorting-sum');
+      const uses = {
+        [ORDER]: { function: 'existingOrder', about: 'node' },
+        [SUM]: {
+          function: 'add',
+          values: [{ number: 1 }, { value: functionName(USED) }],
+        },
+        ...functions,
+      };
+      const sort = [ORDER, SUM].map((id) => ({
+        id: testId(`sort by ${id}`),
+        function: id,
+        direction: 'asc',
+      }));
+      const stage = egoForm(
+        { en: 'Hello' },
+        { ...settings(sort), functions: uses },
+      );
+      expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toBe(stage);
+
+      const unsorted = egoForm(
+        { en: 'Hello' },
+        { ...settings([]), functions: uses },
+      );
+      expect(
+        withoutUnusedTextDefinitions(unsorted, ENGLISH),
+      ).not.toHaveProperty('functions');
+    },
+  );
+
   it('keeps a function that only the second value of another reads', () => {
     const SUM = testId('function-sum');
     const stage = egoForm(

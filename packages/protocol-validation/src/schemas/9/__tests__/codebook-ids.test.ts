@@ -320,7 +320,7 @@ const withEveryReference = () => {
 
   const roster = stageNamed(protocol, 'roster');
   recordAt(roster, ['sortOptions']).sortOrder = [
-    { property: '*', direction: 'desc' },
+    { function: testId('roster order'), direction: 'desc' },
     { property: 'name', direction: 'asc' },
   ];
   return protocol;
@@ -619,12 +619,12 @@ describe('renaming codebook ids', () => {
     },
   );
 
-  it('leaves the nomination-order sort key as it is, and renames the attributes that the roster’s settings name', () => {
+  it('leaves a function that a sort rule names as it is, and renames the attributes that the roster’s settings name', () => {
     const renamed = withTestCodebookIds(withEveryReference());
     const roster = stageNamed(renamed, 'roster');
     const name = testVariableId('name');
     expect(valueAt(roster, ['sortOptions', 'sortOrder'])).toEqual([
-      { property: '*', direction: 'desc' },
+      { function: testId('roster order'), direction: 'desc' },
       { property: name, direction: 'asc' },
     ]);
     expect(valueAt(roster, ['searchOptions', 'matchProperties'])).toEqual([

@@ -100,10 +100,16 @@ export type EntityAttributeReferenceDescriptor = {
   existence?: AttributeExistence;
   /**
    * Literal values at this site that are magic keys rather than attribute ids
-   * (the nomination-order sort key `'*'`). No hit is emitted for them, so a
+   * (the sort key `'@type'`, the type of a node). No hit is emitted for them, so a
    * magic key never enters a usage index as a phantom variable.
    */
   ignoreValues?: readonly string[];
+  /**
+   * The value may be the id of a dynamic attribute instead, as in a rule or a
+   * sort rule. The ids are unique across the codebook, so the walk of a whole
+   * protocol tells them apart, and emits a use of the dynamic attribute.
+   */
+  dynamicAttributes?: true;
   /**
    * How the interview writes through this reference: via the form system
    * (codebook validation applies) or via a direct dispatch (it does not).

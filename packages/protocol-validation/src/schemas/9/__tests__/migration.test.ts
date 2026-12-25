@@ -3361,9 +3361,12 @@ describe('Migrating layouts from schema 8 to 9', () => {
       },
       {
         id: expect.stringMatching(UUID),
-        property: '*',
+        function: Object.keys(map?.functions ?? {})[0],
         direction: 'asc',
       },
+    ]);
+    expect(Object.values(map?.functions ?? {})).toEqual([
+      { function: 'existingOrder', about: 'node' },
     ]);
     expect(map?.prompts[0]?.sortOrder?.[0]?.id).not.toBe(
       map?.prompts[0]?.sortOrder?.[1]?.id,
@@ -3424,7 +3427,11 @@ describe('Migrating layouts from schema 8 to 9', () => {
     });
     expect(first?.bucketSortOrder).toEqual([rule('close', 'desc')]);
     expect(first?.binSortOrder).toEqual([
-      { id: expect.stringMatching(UUID), property: '*', direction: 'asc' },
+      {
+        id: expect.stringMatching(UUID),
+        function: Object.keys(census?.functions ?? {})[0],
+        direction: 'asc',
+      },
       rule('close', 'asc'),
     ]);
     expect(first?.binSortOrder?.[0]?.id).not.toBe(first?.binSortOrder?.[1]?.id);

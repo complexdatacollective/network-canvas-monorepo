@@ -23,9 +23,11 @@ import type {
 import { localesThatMayBeShown } from '../localization/resolveLocalizedString.ts';
 import { valueNamesIn } from '../schemas/9/definition-names.ts';
 import { stageRulesOf } from '../schemas/9/rule-sites.ts';
+import { stageSortRulesOf } from '../schemas/9/sort-sites.ts';
 import { stageSchema } from '../schemas/9/stages/index.ts';
 import {
   functionNamesInRules,
+  functionNamesInSortRules,
   usedDefinitionsOf,
 } from '../schemas/9/used-definitions.ts';
 import { collectLocalizedStringsFromSchema } from './collectLocalizedStrings.ts';
@@ -147,7 +149,7 @@ const withoutUnusedFormFields = <T extends Owner>(
 /**
  * Every value name that `owner` uses, directly: for a stage, what its text
  * names, and the functions that the rules of its skip logic and filters
- * compare; for an owner in the codebook, what its Label and its dynamic
+ * compare and by which its sort rules sort; for an owner in the codebook, what its Label and its dynamic
  * attributes name, conditions included. Undefined for a stage in which no text
  * is found.
  */
@@ -163,6 +165,9 @@ const namesUsedBy = (owner: Owner): readonly string[] | undefined => {
     ?.flatMap((hit) => Object.values(hit.value).flatMap(dynamicValueNamesIn))
     .concat(
       stageRulesOf(owner).flatMap(({ rules }) => functionNamesInRules(rules)),
+      stageSortRulesOf(owner).flatMap(({ rules }) =>
+        functionNamesInSortRules(rules),
+      ),
     );
 };
 

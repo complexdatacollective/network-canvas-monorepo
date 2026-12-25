@@ -18,8 +18,8 @@ import type { VariableType } from './variables/types.ts';
 
 /**
  * Functions: calculations that Network Canvas provides, which text shows,
- * rules compare, dynamic attributes take as their value, and other functions
- * take as a parameter. A function returns data, never words. The list of
+ * rules compare, sort rules sort by, dynamic attributes take as their value, and
+ * other functions take as a parameter. A function returns data, never words. The list of
  * functions belongs to the schema version, as interface text does: a protocol
  * that uses one needs an interview that knows it.
  *
@@ -44,6 +44,7 @@ export const FUNCTION_KINDS = [
   'average',
   'yearsSince',
   'today',
+  'existingOrder',
 ] as const;
 
 export type FunctionKind = (typeof FUNCTION_KINDS)[number];
@@ -159,6 +160,11 @@ export type FunctionDefinition = Readonly<{
    */
   result: FunctionValueType;
   parameters: readonly FunctionParameterDefinition[];
+  /**
+   * Whether only a sort rule can use it: not text, a condition, a filter or
+   * skip logic, a definition of the codebook, or a parameter of a function.
+   */
+  sortOnly?: true;
 }>;
 
 /** The numbers that Add, Multiply and Average calculate with. */
@@ -189,7 +195,10 @@ const NUMBERS = {
  * - `subtract`: `from` minus `subtract`;
  * - `divide`: `dividend` divided by `divisor`;
  * - `yearsSince`: how many complete years have passed since `date`;
- * - `today`: today's date.
+ * - `today`: today's date;
+ * - `existingOrder`: where the node `about` already is among all nodes of the
+ *   network, of every type, in the order in which they were added (1, 2, 3…),
+ *   or where a row is in its data file. Only a sort rule can use it.
  *
  * A function that calculates with a missing value has no result, and nor has
  * a division by 0. The text that First letters and Initials read cannot be
@@ -349,6 +358,13 @@ export const FUNCTION_DEFINITIONS = {
     about: false,
     result: 'datetime',
     parameters: [],
+  },
+  existingOrder: {
+    name: 'Existing order',
+    about: true,
+    result: 'number',
+    parameters: [],
+    sortOnly: true,
   },
 } as const satisfies Readonly<Record<FunctionKind, FunctionDefinition>>;
 
@@ -672,6 +688,7 @@ const FUNCTION_USE_SCHEMA = z.discriminatedUnion('function', [
   functionUseSchemaOf('average'),
   functionUseSchemaOf('yearsSince'),
   functionUseSchemaOf('today'),
+  functionUseSchemaOf('existingOrder'),
 ]);
 
 /**
@@ -707,6 +724,12 @@ export const createFunctionId = (): ProtocolObjectId =>
 /** The function, as a problem names it: `the "Initials" function`. */
 export const describeFunction = (use: FunctionUse): string =>
   describeKind(use.function);
+
+/** Whether only a sort rule can use the function that `use` is a use of. */
+export const isSortOnly = (use: FunctionUse): boolean => {
+  const definition: FunctionDefinition = FUNCTION_DEFINITIONS[use.function];
+  return definition.sortOnly === true;
+};
 
 /** The function, at the start of a sentence: `The "Initials" function`. */
 export const functionNamed = (use: FunctionUse): string =>

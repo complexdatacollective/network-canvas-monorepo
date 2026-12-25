@@ -71,7 +71,8 @@ export const baseStageSchema = z.strictObject({
   // `conditions.ts`); text names one by `condition_<id>` (see
   // `dynamic-values.ts`).
   conditions: ConditionsSchema.optional(),
-  // The uses of functions the stage's text shows and its conditions compare
-  // (see `functions.ts`); text names one by `function_<id>`.
+  // The uses of functions that the stage's text shows, its rules compare and
+  // its sort rules sort by (see `functions.ts`); text names one by
+  // `function_<id>`, and a rule or a sort rule by its id.
   functions: FunctionsSchema.optional(),
 });

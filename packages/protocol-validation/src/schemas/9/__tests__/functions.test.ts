@@ -31,6 +31,7 @@ import {
   type Functions,
   functionUseSchemaOf,
   FunctionsSchema,
+  isSortOnly,
   valueReadsFunction,
   valueTypeFits,
 } from '../functions.ts';
@@ -78,6 +79,7 @@ const USES: Readonly<Record<FunctionUse['function'], FunctionUse>> = {
   average: { function: 'average', values: [{ number: 1 }, { number: 2 }] },
   yearsSince: { function: 'yearsSince', date: { date: '2024-02-29' } },
   today: { function: 'today' },
+  existingOrder: { function: 'existingOrder', about: 'node' },
 };
 
 describe('a use of a function', () => {
@@ -498,7 +500,7 @@ describe('a use of a function', () => {
     expect(functionInputs(USES.numberOfNodes)).toEqual([]);
   });
 
-  it('gives text from a search or an answer, a number from counting or arithmetic, and a date for today', () => {
+  it('gives text from a search or an answer, a number from counting or arithmetic, a date for today, and a position from the existing order', () => {
     const results = Object.fromEntries(
       Object.entries(FUNCTION_DEFINITIONS).map(([kind, { result }]) => [
         kind,
@@ -518,7 +520,14 @@ describe('a use of a function', () => {
       average: 'number',
       yearsSince: 'number',
       today: 'datetime',
+      existingOrder: 'number',
     });
+  });
+
+  it('keeps Existing order, and no other function, for sort rules', () => {
+    expect(FUNCTION_KINDS.filter((kind) => isSortOnly(USES[kind]))).toEqual([
+      'existingOrder',
+    ]);
   });
 });
 

@@ -261,6 +261,8 @@ const functionReads = (
     case 'multiply':
     case 'divide':
     case 'average':
+    // No definition of the codebook can use it (`sortOnly`).
+    case 'existingOrder':
       break;
   }
   return reads;

@@ -176,7 +176,10 @@ const typeLevelOptionsSchema = z.strictObject({
 // Options schema for attribute-level rules (attribute specified - checking variable value)
 const attributeLevelOptionsSchema = z.strictObject({
   type: entityTypeReference({ entity: 'filterRule' }).optional(),
-  attribute: entityAttributeReference({ subject: 'filterRule' }),
+  attribute: entityAttributeReference({
+    subject: 'filterRule',
+    dynamicAttributes: true,
+  }),
   operator: AllOperators,
   value: filterValueSchema,
 });

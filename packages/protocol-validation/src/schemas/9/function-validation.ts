@@ -1,3 +1,5 @@
+import { readOwnProperty } from '@codaco/shared-consts';
+
 import { dynamicValueNamesIn } from '../../localization/dynamicValueMessages.ts';
 import {
   type DefinitionOwner,
@@ -26,15 +28,21 @@ import {
   functionParameterDefinition,
   type Functions,
   type FunctionUse,
+  isSortOnly,
   valueReadsFunction,
   valueTypeFits,
 } from './functions.ts';
 import { ownerValueOf } from './owner-values.ts';
 import { stageRulesOf } from './rule-sites.ts';
+import { stageSortRulesOf } from './sort-sites.ts';
 import { stageTextPlace } from './stage-capabilities.ts';
 import type { Stage } from './stages/index.ts';
 import { encryptedAnswerReadBy, type TextReadPlace } from './text-reads.ts';
-import { functionNamesInRules, usedDefinitionsOf } from './used-definitions.ts';
+import {
+  functionNamesInRules,
+  functionNamesInSortRules,
+  usedDefinitionsOf,
+} from './used-definitions.ts';
 import type { VariableType } from './variables/types.ts';
 
 type Path = readonly (string | number)[];
@@ -73,6 +81,12 @@ const wrongTypeProblem = (
   }or the result of a function that gives ${value}`;
 };
 
+/** Why a function that only a sort rule can use (`isSortOnly`) is refused. */
+const sortOnlyProblem = (use: FunctionUse) => ({
+  key: 'function',
+  message: `${functionNamed(use)} can only be used in a sort rule.`,
+});
+
 /**
  * How the uses of functions of one owner are checked: `useProblem` is why the
  * owner cannot use a function at all, and `inputProblem` why it cannot give a
@@ -101,7 +115,8 @@ type OwnerChecks = Readonly<{
  * - the owner can use the function (`useProblem`);
  * - Number of nodes counts a node type of the codebook;
  * - each parameter that reads a value reads one that the owner can read, of
- *   the type that the parameter takes (`inputProblem`);
+ *   the type that the parameter takes (`inputProblem`), and not the result of a
+ *   function that only a sort rule can use;
  * - a parameter that decides what a function reads or how much it keeps
  *   (`control`) reads no encrypted answer, in any way: that answer is not known
  *   before the participant enters their passphrase, and an export never knows
@@ -169,6 +184,15 @@ const functionProblemsOf = ({
       }
       const parsed = parseDynamicValueName(input.name);
       if (parsed?.kind !== 'function') continue;
+      const read = readOwnProperty(functions, parsed.id);
+      if (read !== undefined && isSortOnly(read)) {
+        refuse(
+          input,
+          'functionInvalid',
+          `${functionNamed(use)} cannot use the result of ${describeFunction(read)}, which can only be used in a sort rule.`,
+        );
+        continue;
+      }
       if (parameterOf.has(parsed.id)) {
         refuse(
           input,
@@ -208,6 +232,7 @@ const codebookUseProblem = (
   use: FunctionUse,
   { entity }: DefinitionOwner,
 ): Readonly<{ key: string; message: string }> | undefined => {
+  if (isSortOnly(use)) return sortOnlyProblem(use);
   if (!('about' in use)) return undefined;
   if (entity === 'node') {
     return use.about === 'node'
@@ -258,9 +283,16 @@ export const findOwnerFunctionProblems = (
  * to, each of the stage's own types; or in a rule of its skip logic or a filter,
  * by the roles `node` and `edge` of whatever is filtered, which can be of any
  * type, and without the interview attributes and contextual values, which only
- * text is given.
+ * text is given; or in a sort rule (`sort`), as in a rule, of the node that is
+ * sorted.
  */
-type StageUse = 'text' | 'rules';
+type StageUse = 'text' | 'rules' | 'sort';
+
+/** What uses a function that is not in text, in a problem. */
+const USED_BY: Readonly<Record<Exclude<StageUse, 'text'>, string>> = {
+  rules: 'a rule of skip logic or of a filter',
+  sort: 'a sort rule',
+};
 
 /** The variables or dynamic attributes of every type of the kind of `role`. */
 const everyTypeOf = (codebook: ValuesCodebook, role: DynamicValueRole) =>
@@ -301,7 +333,8 @@ const notOnStage = (role: DynamicValueRole): string =>
  * to a parameter, or undefined when it can. `context` is what the stage's text
  * can show. Whether each site that shows the function can read it is checked
  * where it is shown (`dynamicValueStatus`), and whether each rule that compares
- * it is allowed to, where the rule is (`validateRules`).
+ * or sorts by it is allowed to, where the rule is (`validateRules`,
+ * `validateSortRules`).
  */
 const stageInputProblem = (
   input: FunctionInput,
@@ -321,14 +354,14 @@ const stageInputProblem = (
   if (parsed.kind === 'label') return 'cannot read a label';
   // Only text is given these values. Nothing supplies them to a rule.
   if (
-    usedIn === 'rules' &&
+    usedIn !== 'text' &&
     (parsed.kind === 'contextual' || parsed.kind === 'intrinsic')
   ) {
     return `cannot read ${
       parsed.kind === 'contextual'
         ? 'a contextual attribute'
         : 'an interview attribute'
-    }, because a rule of skip logic or of a filter uses the function`;
+    }, because ${USED_BY[usedIn]} uses the function`;
   }
   // The wording that shows the function binds the name.
   if (parsed.kind === 'contextual') return undefined;
@@ -351,7 +384,7 @@ const stageInputProblem = (
       if (anywhere === undefined) {
         return { problem: `reads ${what} that no longer exists` };
       }
-      return usedIn === 'rules' ||
+      return usedIn !== 'text' ||
         dynamicValueTypeOf(parsed, context) !== undefined
         ? anywhere
         : {
@@ -377,8 +410,9 @@ const stageInputProblem = (
  * Every problem with the uses of functions that a stage declares
  * (`functionProblemsOf`), with paths from the stage. `roles` are those that some
  * text on the stage refers to, and `names` the values that its text names. A
- * function that both text and a rule use must be valid in both; one that nothing
- * uses is checked as text would use it.
+ * function that is used in several ways must be valid in each; one that nothing
+ * uses is checked as text would use it, except that a function that only a sort
+ * rule can use is not refused until something else uses it.
  */
 const stageFunctionProblems = (
   stage: Stage,
@@ -402,24 +436,43 @@ const stageFunctionProblems = (
     stage,
     stageRulesOf(stage).flatMap(({ rules }) => functionNamesInRules(rules)),
   ).functions;
-  const usesOf = (id: string): readonly StageUse[] => [
-    ...(inText.has(id) || !inRules.has(id) ? (['text'] as const) : []),
-    ...(inRules.has(id) ? (['rules'] as const) : []),
-  ];
+  const inSortRules = usedDefinitionsOf(
+    stage,
+    stageSortRulesOf(stage).flatMap(({ rules }) =>
+      functionNamesInSortRules(rules),
+    ),
+  ).functions;
+  const usesOf = (id: string): readonly StageUse[] => {
+    const others = [
+      ...(inRules.has(id) ? (['rules'] as const) : []),
+      ...(inSortRules.has(id) ? (['sort'] as const) : []),
+    ];
+    return inText.has(id) || others.length === 0 ? ['text', ...others] : others;
+  };
+  const rulePlace: TextReadPlace = { kind: 'stage', functions };
   const places: Readonly<Record<StageUse, TextReadPlace>> = {
     text: stageTextPlace(stage),
-    rules: { kind: 'stage', functions },
+    rules: rulePlace,
+    sort: rulePlace,
   };
   return functionProblemsOf({
     codebook,
     functions,
-    useProblem: (id, use) =>
-      'about' in use && usesOf(id).includes('text') && !roles.has(use.about)
+    useProblem: (id, use) => {
+      if (isSortOnly(use)) {
+        return inText.has(id) || inRules.has(id)
+          ? sortOnlyProblem(use)
+          : undefined;
+      }
+      return 'about' in use &&
+        usesOf(id).includes('text') &&
+        !roles.has(use.about)
         ? {
             key: 'about',
             message: `${functionNamed(use)} is about ${notOnStage(use.about)}.`,
           }
-        : undefined,
+        : undefined;
+    },
     inputProblem: (id, use, input) => {
       for (const usedIn of usesOf(id)) {
         const wrongType = wrongTypeProblem(use, input, usedIn === 'text');
@@ -446,7 +499,8 @@ const stageFunctionProblems = (
  * owners of definitions in its codebook declare (see `functions.ts` and
  * `functionProblemsOf`). A stage's functions may be about, and read, only the
  * roles that some text on the stage refers to (`stageRolesOf`), or, where a rule
- * of its skip logic or a filter uses them, what the rule is about.
+ * of its skip logic or a filter, or a sort rule, uses them, what the rule is
+ * about.
  *
  * A use that nothing reads is not refused for that alone: a save leaves it
  * out (`withoutUnusedTextDefinitions`). Whether a stage's text can read a

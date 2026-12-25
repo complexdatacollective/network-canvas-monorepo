@@ -189,6 +189,72 @@ describe('collectDynamicAttributeReferences', () => {
   });
 });
 
+describe('a dynamic attribute that a sort rule sorts by', () => {
+  const sort = (property: string, extra = {}) => ({
+    id: testId('sort'),
+    property,
+    direction: 'asc',
+    ...extra,
+  });
+  const subject = { entity: 'node', types: [PERSON] };
+
+  it.each([
+    [
+      'a bin',
+      {
+        type: 'OrdinalBin',
+        subject,
+        prompts: [{ id: testId('p'), binSortOrder: [sort(TITLE)] }],
+      },
+      'prompts.0.binSortOrder.0.property',
+    ],
+    [
+      'a Sociogram',
+      {
+        type: 'Sociogram',
+        subject,
+        prompts: [
+          { id: testId('p'), sortOrder: [sort(TITLE, { type: PERSON })] },
+        ],
+      },
+      'prompts.0.sortOrder.0.property',
+    ],
+    [
+      // Refused, but still a use of the dynamic attribute, and not one of an
+      // attribute that does not exist.
+      'a roster',
+      {
+        type: 'NameGeneratorRoster',
+        subject,
+        sortOptions: { sortOrder: [sort(TITLE)] },
+      },
+      'sortOptions.sortOrder.0.property',
+    ],
+  ])('is in use on %s, with its owner', (_, sorted, path) => {
+    const { codebook } = protocol();
+    const document = {
+      codebook,
+      stages: [{ id: testId('sorted'), label: 'Sorted', ...sorted }],
+    };
+    expect(
+      collectDynamicAttributeReferences(document)
+        .filter((hit) => hit.path[0] === 'stages')
+        .map((hit) => ({ ...hit, path: hit.path.join('.') })),
+    ).toEqual([
+      {
+        path: `stages.0.${path}`,
+        dynamicAttributeId: TITLE,
+        owner: { entity: 'node', type: PERSON },
+      },
+    ]);
+    expect(
+      collectEntityAttributeReferences(document).map(
+        ({ variableId }) => variableId,
+      ),
+    ).not.toContain(TITLE);
+  });
+});
+
 describe('a form field that is not finished', () => {
   it('reads what its question shows before its input control is chosen', () => {
     const { codebook } = protocol();
