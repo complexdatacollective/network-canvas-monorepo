@@ -142,19 +142,19 @@ const messages = defineMessages({
     id: 'architect.localization.translationTable.missingAny',
     defaultMessage: 'Missing in any shown language',
     description:
-      'Option in the menu above the translation table that shows only the localized strings with no translation into one or more of the languages whose columns are shown, or whose translation has versions of its logic (wording that changes with the case) still to translate.',
+      'Option in the menu above the translation table that shows only the localized strings with no translation into one or more of the languages whose columns are shown, or whose translation has cases of conditional text or of a conditional section still to translate.',
   },
   missingLanguage: {
     id: 'architect.localization.translationTable.missingLanguage',
     defaultMessage: 'Missing {language}',
     description:
-      'Option in the menu above the translation table, one per language, that shows only the localized strings with no translation into that language, or whose translation into it has versions of its logic (wording that changes with the case) still to translate. language is the language’s name, such as “French”.',
+      'Option in the menu above the translation table, one per language, that shows only the localized strings with no translation into that language, or whose translation into it has cases of conditional text or of a conditional section still to translate. language is the language’s name, such as “French”.',
   },
   needsTranslation: {
     id: 'architect.localization.translationTable.needsTranslation',
     defaultMessage: 'Needs translation',
     description:
-      'Tag under the name of a row of the translation table whose localized string still needs translating into one of the languages shown: it has no translation in that language, or its translation has versions of its logic (wording that changes with the case) that are empty or missing.',
+      'Tag under the name of a row of the translation table whose localized string still needs translating into one of the languages shown: it has no translation in that language, or its translation has cases of conditional text or of a conditional section that are empty or missing.',
   },
   languages: {
     id: 'architect.localization.translationTable.languages',
