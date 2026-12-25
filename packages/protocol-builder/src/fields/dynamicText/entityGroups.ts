@@ -50,7 +50,7 @@ import {
   isFunctionKind,
 } from './functionCatalog.ts';
 import { entityRank } from './useEditorEnvironment.ts';
-import { valueNamingMessages } from './valueNaming.ts';
+import { type ValueNaming, valueNamingMessages } from './valueNaming.ts';
 
 const messages = defineMessages({
   createDynamicAttribute: {
@@ -222,19 +222,36 @@ const choiceDescription = (
   return choice.description;
 };
 
+/**
+ * The option of `choice` in any list of attributes. A function has no type: it
+ * is not an attribute, and its pill (`pillFor`) says what it is.
+ */
+export const choiceOption = (
+  naming: ValueNaming,
+  choice: DynamicValueChoice,
+): VariablePickerOption => {
+  const type =
+    choice.kind === 'function'
+      ? undefined
+      : variablePillKindOf(choice.variableType);
+  return {
+    value: choice.name,
+    label: presentationalTextValue(naming.valueLabel(choice)),
+    ...(type !== undefined && { type }),
+    ...(choice.kind === 'dynamicAttribute' && { dynamic: true }),
+  };
+};
+
 const optionOf = (
   intl: IntlShape,
   source: FunctionParameterSource,
   choice: DynamicValueChoice,
   refused?: string,
 ): VariablePickerOption => {
-  const type = variablePillKindOf(choice.variableType);
   const reason = refused ?? unavailableReasonOf(intl, choice);
   const description = choiceDescription(intl, source, choice);
   return {
-    value: choice.name,
-    label: presentationalTextValue(source.naming.valueLabel(choice)),
-    ...(type !== undefined && { type }),
+    ...choiceOption(source.naming, choice),
     ...(description !== undefined && { description }),
     ...(reason !== undefined && { unavailableReason: reason }),
   };

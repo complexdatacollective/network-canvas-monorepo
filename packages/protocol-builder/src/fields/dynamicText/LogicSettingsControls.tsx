@@ -40,7 +40,6 @@ import {
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
 import VariablePickerField from '../VariablePickerField.tsx';
 import type { VariablePickerOption } from '../VariablePickerField.tsx';
-import { variablePillKindOf } from '../VariablePill.tsx';
 import {
   focusAfterCaseRemoval,
   useFocusAfterCaseRemoval,
@@ -58,6 +57,7 @@ import {
   type DynamicTextEnvironment,
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
+import { choiceOption } from './entityGroups.ts';
 import {
   answerChoices,
   isLogicKind,
@@ -227,30 +227,14 @@ export const useVersionDropConfirmation = (
   };
 };
 
-/**
- * The attribute options of logic that reads an attribute's answers or
- * number. A function has no type: it is not an attribute, and its pill
- * (`pillFor`) says what it is.
- */
+/** The attribute options of logic that reads an attribute's answers or number. */
 const attributeOptionsFor = (
-  environment: DynamicTextEnvironment,
+  { choices, naming }: DynamicTextEnvironment,
   kind: Exclude<LogicKind, 'rules'>,
 ): VariablePickerOption[] =>
-  (kind === 'answers'
-    ? answerChoices(environment.choices)
-    : numberChoices(environment.choices)
-  ).map((choice) => {
-    const type =
-      choice.kind === 'function'
-        ? undefined
-        : variablePillKindOf(choice.variableType);
-    return {
-      value: choice.name,
-      label: presentationalTextValue(environment.naming.valueLabel(choice)),
-      ...(type !== undefined && { type }),
-      ...(choice.kind === 'dynamicAttribute' && { dynamic: true }),
-    };
-  });
+  (kind === 'answers' ? answerChoices : numberChoices)(choices).map((choice) =>
+    choiceOption(naming, choice),
+  );
 
 /** What each part of the settings of logic is given. */
 type LogicPartProps = Readonly<{

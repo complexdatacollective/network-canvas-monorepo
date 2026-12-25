@@ -404,6 +404,28 @@ describe('the Attribute menu', () => {
     await user.click(within(menu).getByRole('option', { name: /^mood/ }));
     await waitFor(() => expect(held.current.message).toContain(`{${MOOD}}`));
   });
+
+  it('describes a dynamic attribute, of an entity or of the interview, as one', async () => {
+    const { user } = renderHost({
+      message: 'Hello ',
+      egoDynamicAttributes: true,
+    });
+    await user.click(await screen.findByRole('textbox'));
+    await chooseFromInsertMenu(user, /^Attribute/);
+
+    const menu = within(
+      await screen.findByRole('dialog', { name: 'Insert an attribute' }),
+    );
+    expect(
+      menu.getByRole('option', { name: /^Nickname/ }),
+    ).toHaveAccessibleDescription('Dynamic attribute, type: Text');
+    expect(
+      menu.getByRole('option', { name: /^Total/ }),
+    ).toHaveAccessibleDescription('Dynamic attribute, type: Number');
+    expect(
+      menu.getByRole('option', { name: /^age/ }),
+    ).toHaveAccessibleDescription('Attribute type: Number');
+  });
 });
 
 describe('the Attribute menu of built-in wording', () => {
