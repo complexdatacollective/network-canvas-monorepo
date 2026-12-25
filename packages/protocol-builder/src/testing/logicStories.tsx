@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor } from 'storybook/test';
 import type { Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import type { ConditionalSectionState } from '../fields/dynamicText/conditionalSectionModel.ts';
+import type { LogicState } from '../fields/dynamicText/logicModel.ts';
 import type { ConditionScope } from '../rules/conditionScope.ts';
 import type { RuleDraft } from '../rules/rule.ts';
 import { testId, testTypeId, testVariableId } from './testId.ts';
@@ -69,7 +69,7 @@ export const casesByRules = (count: number, rules = 1) => {
   const ids = Array.from({ length: count }, (_, index) =>
     testId(`story/condition/case-${index}`),
   );
-  const state: ConditionalSectionState = {
+  const state: LogicState = {
     kind: 'rules',
     conditionVersions: ids.map((conditionId, index) => ({
       conditionId,

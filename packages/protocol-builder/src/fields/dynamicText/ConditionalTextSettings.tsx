@@ -22,16 +22,16 @@ import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEn
 import { attributeInsertItem } from './attributeInsertItem.ts';
 import { AttributeMenu } from './AttributeMenu.tsx';
 import {
-  contentAfterChange,
-  type ConditionalSectionState,
-  conditionalSectionWithKind,
-} from './conditionalSectionModel.ts';
-import {
   conditionalTextChange,
   conditionalTextOf,
   conditionalTextStateOf,
 } from './conditionalTextModel.ts';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
+import {
+  contentAfterChange,
+  type LogicState,
+  logicWithKind,
+} from './logicModel.ts';
 import type { LogicKind } from './logicOptions.ts';
 import {
   LogicKindChoice,
@@ -158,7 +158,7 @@ export function ConditionalTextSettings({
   const headingOf = (key: string) => labels.versionLabel(meta, key);
 
   const apply = async (
-    next: ConditionalSectionState,
+    next: LogicState,
     written: Readonly<Record<string, ConditionDraft>> = {},
   ): Promise<boolean> => {
     const { from, dropped } = contentAfterChange(
@@ -186,11 +186,7 @@ export function ConditionalTextSettings({
 
   const choose = async (kind: LogicKind) => {
     if (kind !== state.kind) {
-      const changed = conditionalSectionWithKind(
-        state,
-        kind,
-        environment.choices,
-      );
+      const changed = logicWithKind(state, kind, environment.choices);
       if (!(await apply(changed.state, changed.written))) return;
     }
     onChosen();

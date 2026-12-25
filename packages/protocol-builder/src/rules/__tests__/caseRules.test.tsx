@@ -15,8 +15,8 @@ import {
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 
-import type { ConditionalSectionState } from '../../fields/dynamicText/conditionalSectionModel.ts';
 import type { FunctionRuleSource } from '../../fields/dynamicText/editorEnvironment.ts';
+import type { LogicState } from '../../fields/dynamicText/logicModel.ts';
 import { LogicCaseRows } from '../../fields/dynamicText/LogicSettingsControls.tsx';
 import { entitiesInContext } from '../../fields/dynamicText/useEditorEnvironment.ts';
 import { namingFor } from '../../fields/dynamicText/valueNaming.ts';
@@ -50,7 +50,7 @@ let latest: ConditionDraft = { rules: [] };
 const CONDITION = testId('condition/if');
 
 /** One case by rules, whose condition is `CONDITION`, and its owner. */
-const ONE_CASE: ConditionalSectionState = {
+const ONE_CASE: LogicState = {
   kind: 'rules',
   conditionVersions: [{ conditionId: CONDITION, when: 'met' }],
   value: undefined,

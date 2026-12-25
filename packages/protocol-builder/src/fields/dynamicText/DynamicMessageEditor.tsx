@@ -64,10 +64,7 @@ import {
   useCodebookDefinitionSlot,
   type ValueEditorProps,
 } from './codebookDefinitionSlot.ts';
-import {
-  conditionalSectionOf,
-  newLogicOfKind,
-} from './conditionalSectionModel.ts';
+import { conditionalSectionOf } from './conditionalSectionModel.ts';
 import { useConditionalSections } from './ConditionalSectionView.tsx';
 import {
   conditionalTextChange,
@@ -78,6 +75,7 @@ import {
 import { ConditionalTextSettings } from './ConditionalTextSettings.tsx';
 import { DynamicTextEnvironmentContext } from './editorEnvironment.ts';
 import { FunctionPopover } from './FunctionPopover.tsx';
+import { newLogicOfKind } from './logicModel.ts';
 import { firstAvailableLogicKind } from './logicOptions.ts';
 import {
   logicWithoutRules,

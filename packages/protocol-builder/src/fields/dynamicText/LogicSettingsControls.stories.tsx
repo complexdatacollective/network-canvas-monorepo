@@ -19,7 +19,7 @@ import {
 } from '../../testing/logicStories.tsx';
 import { testVariableId } from '../../testing/testId.ts';
 import { TextEnvironment } from '../../testing/textEnvironment.tsx';
-import type { ConditionalSectionState } from './conditionalSectionModel.ts';
+import type { LogicState } from './logicModel.ts';
 import type { LogicKind } from './logicOptions.ts';
 import {
   LogicKindChoice,
@@ -28,7 +28,7 @@ import {
 
 type HarnessProps = Readonly<{
   /** The logic that the settings open with, in place of cases by rules. */
-  initial?: ConditionalSectionState;
+  initial?: LogicState;
   /** How many cases there are, each with its rules. */
   cases?: number;
   /** How many rules each case has; none for logic just put in. */
@@ -61,7 +61,7 @@ function Harness({
   const [{ state: first, conditions }] = useState(() =>
     casesByRules(cases, rules),
   );
-  const [state, setState] = useState<ConditionalSectionState>(initial ?? first);
+  const [state, setState] = useState<LogicState>(initial ?? first);
   const settings = (
     <LogicSettingsControls
       name="story-logic"

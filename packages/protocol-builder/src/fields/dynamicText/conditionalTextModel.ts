@@ -16,49 +16,24 @@ import {
   type ConditionalTextLabels,
   type ConditionalTextMeta,
   conditionalTextKeys,
-  MISSING_VERSION,
-  OTHERWISE_VERSION,
 } from '../../localization/messageDocument.ts';
-import type { ConditionalSectionState } from './conditionalSectionModel.ts';
+import { type LogicState, logicStateOf } from './logicModel.ts';
 
 type VersionContent = RichTextVersion['content'];
 
 /**
- * The settings of conditional text (`ConditionalSectionState`, which a conditional section's
- * settings edit too) from what its element records: its `meta` and the keys
- * of its versions.
+ * The settings of conditional text, from what its element records: its `meta`
+ * and the keys of its versions.
  */
 export const conditionalTextStateOf = (
   meta: ConditionalTextMeta,
   keys: readonly string[],
-): ConditionalSectionState => {
-  switch (meta.kind) {
-    case 'answers':
-      return {
-        kind: 'answers',
-        conditionVersions: [],
-        value: meta.value,
-        answerKeys: keys.filter(
-          (key) => key !== MISSING_VERSION && key !== OTHERWISE_VERSION,
-        ),
-      };
-    case 'number':
-      return {
-        kind: 'number',
-        conditionVersions: [],
-        value: meta.value,
-        answerKeys: [],
-      };
-    case 'conditions':
-    default:
-      return {
-        kind: 'rules',
-        conditionVersions: meta.conditionVersions,
-        value: undefined,
-        answerKeys: [],
-      };
-  }
-};
+): LogicState =>
+  logicStateOf(
+    meta,
+    keys,
+    meta.kind === 'conditions' ? meta.conditionVersions : [],
+  );
 
 /**
  * What conditional text with the settings `state` records (`meta`), and the keys
@@ -66,7 +41,7 @@ export const conditionalTextStateOf = (
  * language `locale` (a number has a version for each of its plural forms).
  */
 export const conditionalTextOf = (
-  state: ConditionalSectionState,
+  state: LogicState,
   locale: LocaleTag,
 ): Readonly<{ meta: ConditionalTextMeta; keys: string[] }> => {
   switch (state.kind) {
@@ -106,7 +81,7 @@ export const conditionalTextOf = (
  * empty.
  */
 export const conditionalTextChange = (
-  state: ConditionalSectionState,
+  state: LogicState,
   locale: LocaleTag,
   labels: ConditionalTextLabels,
   content?: (key: string) => VersionContent | undefined,

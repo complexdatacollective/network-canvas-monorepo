@@ -23,7 +23,6 @@ import {
 } from '../../form/StageHistoryProvider.tsx';
 import { useLanguageNaming } from '../../localization/LanguageNaming.tsx';
 import {
-  conditionalSectionWithKind,
   missingNumberCategories,
   numberBranchesIn,
 } from './conditionalSectionModel.ts';
@@ -35,6 +34,7 @@ import {
 } from './ConditionalSectionSettings.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import { LogicCaption } from './LogicCaption.tsx';
+import { logicWithKind } from './logicModel.ts';
 import { type LogicKind, logicMessages } from './logicOptions.ts';
 import {
   LogicFooter,
@@ -140,11 +140,7 @@ function ConditionalSectionView({
 
   const choose = async (kind: LogicKind) => {
     if (kind !== state.kind) {
-      const changed = conditionalSectionWithKind(
-        state,
-        kind,
-        environment.choices,
-      );
+      const changed = logicWithKind(state, kind, environment.choices);
       if (!(await change(changed.state, changed.written))) return;
     }
     newSections.record(meta, { phase: 'settings' });

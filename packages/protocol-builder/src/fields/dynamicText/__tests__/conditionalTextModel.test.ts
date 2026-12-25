@@ -7,13 +7,13 @@ import {
   conditionVersionKey,
   type ConditionalTextLabels,
 } from '../../../localization/messageDocument.ts';
-import type { ConditionalSectionState } from '../conditionalSectionModel.ts';
 import {
   conditionalTextChange,
   conditionalTextOf,
   conditionalTextStateOf,
   versionWithoutValue,
 } from '../conditionalTextModel.ts';
+import type { LogicState } from '../logicModel.ts';
 import { numberChoices } from '../logicOptions.ts';
 
 const A = '11111111-1111-4111-8111-111111111111';
@@ -52,7 +52,7 @@ describe('the settings of conditional text', () => {
   });
 
   it('gives answers a version for each chosen answer, then any other answer, then no answer', () => {
-    const state: ConditionalSectionState = {
+    const state: LogicState = {
       kind: 'answers',
       conditionVersions: [],
       value: MOOD,
@@ -68,7 +68,7 @@ describe('the settings of conditional text', () => {
    * shown, so logic on one has no version for when it is not known.
    */
   it('gives logic on a contextual attribute no version for when it is not known', () => {
-    const answers: ConditionalSectionState = {
+    const answers: LogicState = {
       kind: 'answers',
       conditionVersions: [],
       value: 'isYou',
@@ -78,7 +78,7 @@ describe('the settings of conditional text', () => {
       'true',
       'otherwise',
     ]);
-    const number: ConditionalSectionState = {
+    const number: LogicState = {
       kind: 'number',
       conditionVersions: [],
       value: 'count',
@@ -88,7 +88,7 @@ describe('the settings of conditional text', () => {
   });
 
   it('gives a number a version for each plural form of the language being edited', () => {
-    const state: ConditionalSectionState = {
+    const state: LogicState = {
       kind: 'number',
       conditionVersions: [],
       value: AGE,

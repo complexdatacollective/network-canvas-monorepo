@@ -17,12 +17,11 @@ import {
 } from '../../rules/formAnswerScope.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
 import {
-  contentAfterChange,
-  type ConditionalSectionState,
   conditionalSectionOf,
   conditionalSectionStateOf,
 } from './conditionalSectionModel.ts';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
+import { contentAfterChange, type LogicState } from './logicModel.ts';
 import {
   LogicCaseControl,
   useVersionDropConfirmation,
@@ -81,13 +80,13 @@ export const useConditionalSectionRemoval = (
 };
 
 type ConditionalSectionSettings = Readonly<{
-  state: ConditionalSectionState;
+  state: LogicState;
   /**
    * Makes a change of the logic, with the conditions that it adds, and
    * resolves to whether it was made.
    */
   change: (
-    next: ConditionalSectionState,
+    next: LogicState,
     written?: Readonly<Record<string, ConditionDraft>>,
   ) => Promise<boolean>;
   /**

@@ -45,19 +45,19 @@ import {
   useFocusAfterCaseRemoval,
 } from './caseFocus.ts';
 import { CaseRules, VersionLabel } from './CaseRules.tsx';
-import {
-  caseKeysOf,
-  type ConditionalSectionState,
-  conditionalSectionWithKind,
-  conditionalSectionWithValue,
-  newConditionVersion,
-} from './conditionalSectionModel.ts';
 import { conditionalTextOf } from './conditionalTextModel.ts';
 import {
   type DynamicTextEnvironment,
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
 import { choiceOption } from './entityGroups.ts';
+import {
+  caseKeysOf,
+  type LogicState,
+  logicWithKind,
+  logicWithValue,
+  newConditionVersion,
+} from './logicModel.ts';
 import {
   answerChoices,
   isLogicKind,
@@ -185,7 +185,7 @@ const conditionIn = (
  * cancelling the rules would.
  */
 export const logicWithoutRules = (
-  state: ConditionalSectionState,
+  state: LogicState,
   conditions: Readonly<Record<string, unknown>>,
 ): boolean =>
   state.kind === 'rules' &&
@@ -240,13 +240,13 @@ const attributeOptionsFor = (
 type LogicPartProps = Readonly<{
   /** Unique among the controls on screen. */
   name: string;
-  state: ConditionalSectionState;
+  state: LogicState;
   /**
    * Makes a change of the logic, with the conditions that it adds (new
    * condition versions, whose conditions have no rules yet).
    */
   apply: (
-    next: ConditionalSectionState,
+    next: LogicState,
     written?: Readonly<Record<string, ConditionDraft>>,
   ) => void;
 }>;
@@ -306,7 +306,7 @@ export function LogicKindRow({
           value={kind}
           onChange={(next) => {
             if (!isLogicKind(next) || next === kind) return;
-            const changed = conditionalSectionWithKind(state, next, choices);
+            const changed = logicWithKind(state, next, choices);
             apply(changed.state, changed.written);
           }}
         />
@@ -338,7 +338,7 @@ export function LogicKindRow({
                 next !== '' &&
                 next !== state.value
               ) {
-                apply(conditionalSectionWithValue(state, next, choices));
+                apply(logicWithValue(state, next, choices));
               }
             }}
           />
@@ -428,7 +428,7 @@ export function LogicCaseControl({
   const conditionVersion = state.conditionVersions[index];
 
   /** The button that removes the case, leaving the logic `next`. */
-  const removeButton = (label: string, next: ConditionalSectionState) => (
+  const removeButton = (label: string, next: LogicState) => (
     <IconButton
       icon={<X />}
       // Read only by a screen reader, so English.

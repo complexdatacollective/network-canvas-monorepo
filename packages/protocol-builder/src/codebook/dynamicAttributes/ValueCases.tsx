@@ -3,8 +3,8 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useRemovalConfirmation } from '@codaco/fresco-ui/form/fields/ArrayField/useRemovalConfirmation';
 
 import { focusAfterCaseRemoval } from '../../fields/dynamicText/caseFocus.ts';
-import type { ConditionalSectionState } from '../../fields/dynamicText/conditionalSectionModel.ts';
 import { useDynamicTextEnvironment } from '../../fields/dynamicText/editorEnvironment.ts';
+import type { LogicState } from '../../fields/dynamicText/logicModel.ts';
 import {
   LogicCaseRows,
   LogicFooter,
@@ -96,14 +96,14 @@ function CaseRows<Outcome>({
         asConditionDraft(cases.conditions[conditionId]).rules.length === 0,
     ),
   );
-  const state: ConditionalSectionState = {
+  const state: LogicState = {
     kind: 'rules',
     conditionVersions: cases.conditionVersions,
     value: undefined,
     answerKeys: [],
   };
   const apply = (
-    next: ConditionalSectionState,
+    next: LogicState,
     written: Readonly<Record<string, ConditionDraft>> = {},
   ) => {
     const change = () => {
