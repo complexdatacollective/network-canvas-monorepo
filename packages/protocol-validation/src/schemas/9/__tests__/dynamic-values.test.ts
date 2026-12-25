@@ -39,6 +39,7 @@ import type { FunctionUse } from '../functions.ts';
 import { INTERFACE_TEXT_ENTRIES } from '../interface-text.ts';
 import { getLocalizedStringDescriptor } from '../localized-string.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
+import { problemsOf } from './codebookFixtures.ts';
 import { completeProtocol } from './complete-localized-protocol.ts';
 
 type Protocol = ReturnType<typeof completeProtocol>;
@@ -62,16 +63,6 @@ const editing = (id: string, edit: (stage: Stage) => void) => {
   const protocol = completeProtocol();
   edit(stageIn(protocol, id));
   return withTestIds(protocol);
-};
-
-const issuesOf = (protocol: unknown) => {
-  const result = ProtocolSchemaV9.safeParse(protocol);
-  return result.success
-    ? []
-    : result.error.issues.map((issue) => ({
-        path: issue.path.join('.'),
-        message: issue.message,
-      }));
 };
 
 const stageIndex = (protocol: Protocol, id: string) =>
@@ -148,21 +139,21 @@ const NOTHING =
 
 describe('dynamic values in stage text', () => {
   it('accepts the complete protocol, which shows no values', () => {
-    expect(issuesOf(withTestIds(completeProtocol()))).toEqual([]);
+    expect(problemsOf(withTestIds(completeProtocol()))).toEqual([]);
   });
 
   it('accepts an ego value guarded by a missing version on an Information screen', () => {
     const protocol = editing('information', (stage) => {
       stage.content = { en: guarded(EGO_NAME) };
     });
-    expect(issuesOf(protocol)).toEqual([]);
+    expect(problemsOf(protocol)).toEqual([]);
   });
 
   it('shows a value that can be missing anywhere, since a missing value shows nothing', () => {
     const protocol = editing('information', (stage) => {
       stage.content = { en: `Hello {${EGO_NAME}}` };
     });
-    expect(issuesOf(protocol)).toEqual([]);
+    expect(problemsOf(protocol)).toEqual([]);
   });
 
   it('refuses a choice by answer without a missing version, which is no conditional section', () => {
@@ -171,7 +162,7 @@ describe('dynamic values in stage text', () => {
         en: `{${EGO_NAME}, select, other {Hi {${EGO_NAME}}}}`,
       };
     });
-    expect(issuesOf(protocol)).toEqual([
+    expect(problemsOf(protocol)).toEqual([
       expect.objectContaining({
         message: expect.stringContaining('is not a conditional section'),
       }),
@@ -182,7 +173,7 @@ describe('dynamic values in stage text', () => {
     const protocol = editing('information', (stage) => {
       stage.content = { en: 'Interview {interviewId}' };
     });
-    expect(issuesOf(protocol)).toEqual([]);
+    expect(problemsOf(protocol)).toEqual([]);
   });
 
   it.each([
@@ -201,7 +192,7 @@ describe('dynamic values in stage text', () => {
       stage.content = { en: guarded(name) };
     });
     const index = stageIndex(protocol, 'information');
-    expect(issuesOf(protocol)).toEqual([
+    expect(problemsOf(protocol)).toEqual([
       {
         path: `stages.${index}.content.en`,
         message: `This wording cannot use "${name}": ${NOTHING}.`,
@@ -215,7 +206,7 @@ describe('dynamic values in stage text', () => {
       stage.content = { en: guarded(gone) };
     });
     const index = stageIndex(protocol, 'information');
-    expect(issuesOf(protocol)).toEqual([
+    expect(problemsOf(protocol)).toEqual([
       {
         path: `stages.${index}.content.en`,
         message: 'This wording refers to an attribute that no longer exists.',
@@ -233,7 +224,7 @@ describe('dynamic values in stage text', () => {
         en: `{${name}, select, true {Yes.} other {No.}}`,
       };
     });
-    expect(issuesOf(protocol)).toEqual([
+    expect(problemsOf(protocol)).toEqual([
       expect.objectContaining({
         message:
           'This wording has conditional text whose rules no longer exist.',
@@ -246,7 +237,7 @@ describe('dynamic values in stage text', () => {
       stage.content = { en: `{${EGO_NAME}, select, missing {} other {}}` };
     });
     const index = stageIndex(protocol, 'information');
-    expect(issuesOf(protocol)).toEqual([
+    expect(problemsOf(protocol)).toEqual([
       expect.objectContaining({
         path: `stages.${index}.content.en`,
         message: expect.stringContaining('blank in every case'),
@@ -261,7 +252,7 @@ describe('dynamic values in stage text', () => {
       };
     });
     const index = stageIndex(protocol, 'information');
-    expect(issuesOf(protocol)).toEqual([
+    expect(problemsOf(protocol)).toEqual([
       expect.objectContaining({
         path: `stages.${index}.content.en`,
         message: expect.stringContaining('blank in every case'),
@@ -273,7 +264,7 @@ describe('dynamic values in stage text', () => {
     const protocol = editing('information', (stage) => {
       stage.content = { en: 'Hello \uE000' };
     });
-    expect(issuesOf(protocol)).toEqual([
+    expect(problemsOf(protocol)).toEqual([
       expect.objectContaining({
         message: expect.stringContaining('U+E000'),
       }),
@@ -286,7 +277,7 @@ describe('dynamic values in stage text', () => {
       presets[0]!.label = { en: guarded(EGO_NAME) };
     });
     const index = stageIndex(protocol, 'narrative');
-    expect(issuesOf(protocol)).toEqual([
+    expect(problemsOf(protocol)).toEqual([
       expect.objectContaining({
         path: `stages.${index}.presets.0.label.en`,
         message: expect.stringContaining('cannot contain placeholders'),
@@ -298,7 +289,7 @@ describe('dynamic values in stage text', () => {
     it('lets a categorical value choose a version by the id of an option', () => {
       // `category` is not asked in this form, so it can already have a value.
       expect(
-        issuesOf(
+        problemsOf(
           askingInAlterForm(
             `{${CATEGORY}, select, missing {Their name?} ${FRIEND} {Your friend’s name?} other {Their name?}}`,
           ),
@@ -310,7 +301,7 @@ describe('dynamic values in stage text', () => {
       const strong = optionKey('node', 'person', 'strength', 1);
       for (const key of ['friend', strong]) {
         expect(
-          issuesOf(
+          problemsOf(
             askingInAlterForm(
               `{${CATEGORY}, select, missing {Them?} ${key} {Your friend?} other {Them?}}`,
             ),
@@ -326,7 +317,7 @@ describe('dynamic values in stage text', () => {
 
     it('refuses cases on a value without options', () => {
       expect(
-        issuesOf(
+        problemsOf(
           askingInAlterForm(
             `{${NICKNAME}, select, missing {Them?} bob {Bob?} other {{${NICKNAME}}?}}`,
           ),
@@ -343,14 +334,14 @@ describe('dynamic values in stage text', () => {
       // With a version for every option, an answer always chooses one of
       // them, so words only in "other" are never shown.
       const everyOption = `{${CATEGORY}, select, missing {} ${FRIEND} {} ${FAMILY} {} other {${FIELD}}}`;
-      expect(issuesOf(askingInAlterForm(everyOption))).toEqual([
+      expect(problemsOf(askingInAlterForm(everyOption))).toEqual([
         expect.objectContaining({
           message: expect.stringContaining('blank in every case'),
         }),
       ]);
       // With a version for only some, the others read "other".
       const someOptions = `{${CATEGORY}, select, missing {} ${FRIEND} {} other {${FIELD}}}`;
-      expect(issuesOf(askingInAlterForm(someOptions))).toEqual([]);
+      expect(problemsOf(askingInAlterForm(someOptions))).toEqual([]);
     });
   });
 
@@ -363,7 +354,7 @@ describe('dynamic values in stage text', () => {
     const UNLABELLED = `The "Flag" attribute of the node this stage is about cannot be shown as words. "Flag" is a Boolean attribute without labels for both of its answers. Add a label for yes and for no to "Flag", or give the wording a different case for each answer.`;
 
     it('shows a yes/no attribute with a label for each answer', () => {
-      expect(issuesOf(askingInAlterForm(guarded(FLAG)))).toEqual([]);
+      expect(problemsOf(askingInAlterForm(guarded(FLAG)))).toEqual([]);
     });
 
     it('refuses text whose words are only in the version no answer reaches', () => {
@@ -371,7 +362,7 @@ describe('dynamic values in stage text', () => {
         `{${FLAG}, select, missing {} true {} false {} other {${FIELD}}}`,
       );
       const index = stageIndex(protocol, 'alterForm');
-      expect(issuesOf(protocol)).toEqual([
+      expect(problemsOf(protocol)).toEqual([
         expect.objectContaining({
           path: `stages.${index}.form.content.en`,
           message: expect.stringContaining('blank in every case'),
@@ -379,7 +370,7 @@ describe('dynamic values in stage text', () => {
       ]);
       // With a version for only one answer, the other answer reads `other`.
       expect(
-        issuesOf(
+        problemsOf(
           askingInAlterForm(
             `{${FLAG}, select, missing {} true {} other {${FIELD}}}`,
           ),
@@ -389,7 +380,7 @@ describe('dynamic values in stage text', () => {
 
     it('refuses a case other than true or false', () => {
       expect(
-        issuesOf(
+        problemsOf(
           askingInAlterForm(
             `{${FLAG}, select, missing {Anything else?} yes {Tell us why.} other {Anything else?}}`,
           ),
@@ -406,7 +397,7 @@ describe('dynamic values in stage text', () => {
       const protocol = askingInAlterForm(guarded(FLAG));
       delete personVariables(protocol)[testVariableId('flag')]!.options;
       const index = stageIndex(protocol, 'alterForm');
-      expect(issuesOf(protocol)).toEqual([
+      expect(problemsOf(protocol)).toEqual([
         {
           path: `stages.${index}.form.content.en`,
           message: UNLABELLED,
@@ -420,7 +411,7 @@ describe('dynamic values in stage text', () => {
       flag.options = (flag.options as { value: boolean }[]).filter(
         (option) => option.value,
       );
-      expect(issuesOf(protocol)).toEqual([
+      expect(problemsOf(protocol)).toEqual([
         expect.objectContaining({ message: UNLABELLED }),
       ]);
     });
@@ -432,13 +423,13 @@ describe('dynamic values in stage text', () => {
       const flag = personVariables(byAnswer)[testVariableId('flag')]!;
       flag.component = 'Toggle';
       delete flag.options;
-      expect(issuesOf(byAnswer)).toEqual([]);
+      expect(problemsOf(byAnswer)).toEqual([]);
 
       const shown = askingInAlterForm(guarded(FLAG));
       const toggle = personVariables(shown)[testVariableId('flag')]!;
       toggle.component = 'Toggle';
       delete toggle.options;
-      expect(issuesOf(shown)).toEqual([
+      expect(problemsOf(shown)).toEqual([
         expect.objectContaining({ message: UNLABELLED }),
       ]);
     });
@@ -641,7 +632,7 @@ describe('dynamic values in stage text', () => {
             en: `How close is {${NODE_LABEL}}?`,
           };
         });
-        expect(issuesOf(protocol)).toEqual([]);
+        expect(problemsOf(protocol)).toEqual([]);
       });
 
       it('keeps the node a bin is placing out of the "other" bin\'s label', () => {
@@ -656,7 +647,7 @@ describe('dynamic values in stage text', () => {
           ...edited,
           interfaceText: interfaceTextFor(edited),
         };
-        expect(issuesOf(protocol)).toEqual([
+        expect(problemsOf(protocol)).toEqual([
           expect.objectContaining({
             message:
               'This wording cannot use the label of the node this stage is about, because the wording does not refer to that node.',
@@ -701,7 +692,7 @@ describe('dynamic values in stage text', () => {
             en: `Not {${NODE_LABEL}}`,
           };
         });
-        expect(issuesOf(misplaced)).toEqual([
+        expect(problemsOf(misplaced)).toEqual([
           expect.objectContaining({
             message: expect.stringContaining(
               'This wording cannot use the label of the node this stage is about, because the wording does not refer to that node.',
@@ -790,14 +781,14 @@ describe('dynamic values in stage text', () => {
             en: `Do {${FIRST_LABEL}} and {${SECOND_LABEL}} know each other?`,
           };
         });
-        expect(issuesOf(protocol)).toEqual([]);
+        expect(problemsOf(protocol)).toEqual([]);
       });
 
       it('refuses cases on a label', () => {
         const protocol = askingInAlterForm(
           `{${NODE_LABEL}, select, missing {Who?} bob {Is it Bob?} other {Who is it?}}`,
         );
-        expect(issuesOf(protocol)).toEqual([
+        expect(problemsOf(protocol)).toEqual([
           expect.objectContaining({
             message:
               'This wording chooses between cases by each value of the label of the node this stage is about, but only a categorical, ordinal or Boolean attribute can have a different case for each answer.',
@@ -811,7 +802,7 @@ describe('dynamic values in stage text', () => {
             en: `Do they know {${FIRST_LABEL}, select, missing {} other {{${FIRST_LABEL}}}}?`,
           };
         });
-        expect(issuesOf(protocol)).toEqual([]);
+        expect(problemsOf(protocol)).toEqual([]);
       });
 
       it('refuses conditional text with a line break in a version', () => {
@@ -820,7 +811,7 @@ describe('dynamic values in stage text', () => {
             en: `Do they know {${FIRST_LABEL}, select, missing {} other {each\nother}}?`,
           };
         });
-        expect(issuesOf(protocol)).toContainEqual(
+        expect(problemsOf(protocol)).toContainEqual(
           expect.objectContaining({
             message: CONTENT_DOCUMENT_PROBLEMS.inlineChoice,
           }),
@@ -834,7 +825,7 @@ describe('dynamic values in stage text', () => {
           en: `Tell us about {${THEM}}.`,
         };
       });
-      expect(issuesOf(protocol)).toEqual([
+      expect(problemsOf(protocol)).toEqual([
         expect.objectContaining({
           message:
             'This wording cannot use the "Nickname" attribute of the node this stage is about, because the wording does not refer to that node.',
@@ -852,7 +843,7 @@ describe('dynamic values in stage text', () => {
         >
       )[testTypeId('person')]!;
       person.variables[testVariableId('name')]!.encrypted = true;
-      expect(issuesOf(protocol)).toEqual(
+      expect(problemsOf(protocol)).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
             message:
@@ -878,7 +869,7 @@ describe('dynamic values in stage text', () => {
     };
 
     const contentIssues = (titles: Record<string, string>) =>
-      issuesOf(twoLanguages(titles)).filter((issue) =>
+      problemsOf(twoLanguages(titles)).filter((issue) =>
         issue.path.includes('content'),
       );
 
@@ -1923,10 +1914,10 @@ describe("a Network Composer node entry's form", () => {
 
   it("offers its own type's attributes on a stage with two entries", () => {
     expect(
-      issuesOf(withRelativeEntry(attribute('node', 'displayName'))),
+      problemsOf(withRelativeEntry(attribute('node', 'displayName'))),
     ).toEqual([]);
     expect(
-      issuesOf(withRelativeEntry(NICKNAME)).map(({ path }) => path),
+      problemsOf(withRelativeEntry(NICKNAME)).map(({ path }) => path),
     ).toEqual([expect.stringMatching(/\.nodes\.1\.form\.fields\.0\.label\./)]);
   });
 });

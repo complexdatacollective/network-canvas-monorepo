@@ -9,7 +9,7 @@ import {
   TextOperators,
   TypeLevelOperators,
 } from '../filters/filter.ts';
-import { ProtocolSchemaV9 } from '../schema.ts';
+import { problemsOf } from './codebookFixtures.ts';
 
 const COMPARING_TEXT_OPERATORS = TextOperators.filter(
   (operator) => !isPresenceOperator(operator),
@@ -86,10 +86,7 @@ const protocolWithRulesOn = (
   };
 };
 
-const issuesOf = (protocol: unknown) =>
-  (
-    ProtocolSchemaV9.safeParse(withFinishStage(protocol)).error?.issues ?? []
-  ).map(({ path, message }) => ({ path: path.join('.'), message }));
+const issuesOf = (protocol: unknown) => problemsOf(withFinishStage(protocol));
 
 const refusal = (path: string) => ({
   path,

@@ -9,7 +9,7 @@ import {
 import { CONTENT_DOCUMENT_PROBLEMS } from '../../../localization/contentDocumentProblems.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor, optionCaseKey } from '../dynamic-value-names.ts';
-import { ProtocolSchemaV9 } from '../schema.ts';
+import { problemsOf } from './codebookFixtures.ts';
 
 const ANSWERED_ID = testId('answered');
 const ANSWERED = dynamicValueNameFor({
@@ -55,16 +55,6 @@ const pageWith = (content: string) =>
       ],
     }),
   );
-
-const problemsOf = (protocol: unknown) => {
-  const result = ProtocolSchemaV9.safeParse(protocol);
-  return result.success
-    ? []
-    : result.error.issues.map(({ path, message }) => ({
-        path: path.join('.'),
-        message,
-      }));
-};
 
 const CONTENT = 'stages.0.content.en';
 

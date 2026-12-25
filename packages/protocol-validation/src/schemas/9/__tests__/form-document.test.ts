@@ -16,6 +16,7 @@ import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import { FORM_DOCUMENT_PROBLEMS } from '../form-document-validation.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
+import { problemsOf } from './codebookFixtures.ts';
 
 const NAME_FIELD = testId('field-name');
 const AGE_FIELD = testId('field-age');
@@ -69,17 +70,6 @@ const protocolWith = (
       stages: [stage],
     }),
   );
-};
-
-/** The problems of a protocol, by path, with their messages. */
-const problemsOf = (protocol: unknown) => {
-  const result = ProtocolSchemaV9.safeParse(protocol);
-  return result.success
-    ? []
-    : result.error.issues.map(({ path, message }) => ({
-        path: path.join('.'),
-        message,
-      }));
 };
 
 const CONTENT = 'stages.0.form.content';

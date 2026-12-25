@@ -10,7 +10,7 @@ import { CONTENT_DOCUMENT_PROBLEMS } from '../../../localization/contentDocument
 import { formOf } from '../../../testing/fixtures.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor, optionCaseKey } from '../dynamic-value-names.ts';
-import { ProtocolSchemaV9 } from '../schema.ts';
+import { problemsOf } from './codebookFixtures.ts';
 
 const KNOWN_ID = testId('known');
 const NAMED_ID = testId('named');
@@ -75,16 +75,6 @@ const protocolAsking = (prompt: string, stagePrompt = 'Who do you know?') => {
       ],
     }),
   );
-};
-
-const problemsOf = (protocol: unknown) => {
-  const result = ProtocolSchemaV9.safeParse(protocol);
-  return result.success
-    ? []
-    : result.error.issues.map(({ path, message }) => ({
-        path: path.join('.'),
-        message,
-      }));
 };
 
 describe('conditional text in one line of text', () => {
