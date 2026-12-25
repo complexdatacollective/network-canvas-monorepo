@@ -300,6 +300,17 @@ const clickPill = async (
   }
 };
 
+/** Changes what the cases depend on, in the settings that are open. */
+const dependOn = async (
+  user: ReturnType<typeof userEvent.setup>,
+  kind: RegExp,
+) => {
+  await user.click(
+    await screen.findByRole('combobox', { name: /Cases depend on/ }),
+  );
+  await user.click(await screen.findByRole('option', { name: kind }));
+};
+
 /** The pill drawn for the value `name` in the text. */
 const pillIn = (editor: HTMLElement, name: string) =>
   editor.querySelector<HTMLElement>(`[data-inline-value="${name}"]`);
@@ -609,15 +620,6 @@ describe('a conditional section', () => {
           ],
         ),
       );
-    const dependOn = async (
-      user: ReturnType<typeof userEvent.setup>,
-      kind: RegExp,
-    ) => {
-      await user.click(
-        await screen.findByRole('combobox', { name: /Cases depend on/ }),
-      );
-      await user.click(await screen.findByRole('option', { name: kind }));
-    };
 
     it('keeps the content of every case that finds a place, without a question, and one Undo puts it all back', async () => {
       const message = [
@@ -1361,21 +1363,15 @@ describe('conditional text', () => {
     });
     const editor = await screen.findByRole('textbox');
     await user.click(await logicPill(editor));
-    const settings = await findConditionalTextSettings();
-    const changeTo = async (kind: RegExp) => {
-      await user.click(
-        within(settings).getByRole('combobox', { name: /Cases depend on/ }),
-      );
-      await user.click(await screen.findByRole('option', { name: kind }));
-    };
+    await findConditionalTextSettings();
 
-    await changeTo(/^An answer/);
+    await dependOn(user, /^An answer/);
     await waitFor(() =>
       expect(held.current.message).toBe(
         `{${MOOD}, select, missing {} ${HAPPY_KEY} {Are you happy?} ${SAD_KEY} {} other {Is this person happy?}}`,
       ),
     );
-    await changeTo(/^A number/);
+    await dependOn(user, /^A number/);
     await waitFor(() =>
       expect(held.current.message).toBe(
         `{${AGE}, select, missing {} other {{${AGE}, plural, one {Are you happy?} other {Is this person happy?}}}}`,
