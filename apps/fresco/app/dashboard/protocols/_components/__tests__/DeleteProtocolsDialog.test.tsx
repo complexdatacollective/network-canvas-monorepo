@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -58,21 +59,28 @@ const other = { lineageId: 'other', name: 'Other Protocol' };
 const renderDialog = (protocols = [mine]) => {
   const onClose = vi.fn();
   // A new object each time, as after a refresh of the page.
-  const dialog = () => (
+  const dialog = (open: boolean) => (
     <AppI18nProvider
       locale="en"
       locales={frescoLocales}
       messages={frescoCatalogSource.peek('en')}
     >
       <DeleteProtocolsDialog
-        open
+        open={open}
         onClose={onClose}
         protocols={protocols.map((protocol) => ({ ...protocol }))}
       />
     </AppI18nProvider>
   );
-  const { rerender } = render(dialog());
-  return { onClose, refresh: () => rerender(dialog()) };
+  const { rerender } = render(dialog(true));
+  return {
+    onClose,
+    refresh: () => rerender(dialog(true)),
+    openAgain: () => {
+      rerender(dialog(false));
+      rerender(dialog(true));
+    },
+  };
 };
 
 const confirmButton = () =>
@@ -114,6 +122,56 @@ describe('DeleteProtocolsDialog', () => {
       lineageIds: ['protocol-1'],
       expected: [summary(0)],
     });
+  });
+
+  describe('when the interviews are found after the dialog has opened again', () => {
+    const exportAndOpenAgain = async () => {
+      getDeletionSummary.mockResolvedValue([summary(2)]);
+      const answer =
+        Promise.withResolvers<
+          Awaited<ReturnType<typeof InterviewActions.resolveInterviewIds>>
+        >();
+      resolveInterviewIds.mockReturnValueOnce(answer.promise);
+      const { openAgain } = renderDialog();
+      fireEvent.click(await screen.findByRole('button', { name: /^Export/ }));
+      openAgain();
+      await screen.findByRole('button', { name: /^Export/ });
+      return answer;
+    };
+
+    it('does not ask how to export them', async () => {
+      const answer = await exportAndOpenAgain();
+      await act(async () => {
+        answer.resolve({ error: null, ids: ['one', 'two'] });
+        await answer.promise;
+      });
+      expect(
+        screen.queryByRole('dialog', { name: 'Confirm File Export Options' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('does not say that they cannot be exported', async () => {
+      const answer = await exportAndOpenAgain();
+      await act(async () => {
+        answer.reject(new Error('offline'));
+        await answer.promise.catch(() => undefined);
+      });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  it('no longer asks how to export after the dialog has opened again', async () => {
+    getDeletionSummary.mockResolvedValue([summary(2)]);
+    resolveInterviewIds.mockResolvedValue({ error: null, ids: ['one'] });
+    const { openAgain } = renderDialog();
+    fireEvent.click(await screen.findByRole('button', { name: /^Export/ }));
+    const options = { name: 'Confirm File Export Options' };
+    await screen.findByRole('dialog', options);
+    openAgain();
+    await screen.findByRole('button', { name: /^Export/ });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', options)).not.toBeInTheDocument(),
+    );
   });
 
   it('says what is deleted with every version and with the draft', async () => {

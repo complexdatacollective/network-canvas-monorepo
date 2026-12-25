@@ -214,6 +214,14 @@ function UpgradeSteps({
     };
   }, [open, isAsking]);
 
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
   const createDraft = async (authoringLocale: string) => {
     const outcome = await createUpgradedDraft({
       lineageId,
@@ -222,7 +230,7 @@ function UpgradeSteps({
     });
     if (outcome.status === 'refused') {
       setStep({ kind: 'refused', refusal: outcome.refusal });
-    } else {
+    } else if (isMounted.current) {
       onCreated();
     }
   };
