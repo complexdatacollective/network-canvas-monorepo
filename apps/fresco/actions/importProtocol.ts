@@ -2,7 +2,6 @@
 
 import { createId } from '@paralleldrive/cuid2';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
 import { getServerIntl } from '~/i18n/server';
 import { addEvent } from '~/lib/activityFeed';
 import { requireApiAuth } from '~/lib/auth/guards';
@@ -17,21 +16,16 @@ import {
   inspectImport as inspect,
   type Inspection,
 } from '~/lib/protocol-import/inspectImport';
+import {
+  recordCreation,
+  savedCopyMessages,
+} from '~/lib/protocol/recordCreation';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import { sweepAfterResponse } from '~/lib/storage/unreferencedFiles';
 import type {
   ImportProtocolRequest,
   InspectImportRequest,
 } from '~/schemas/protocol';
-
-const messages = defineMessages({
-  savedCopyName: {
-    id: 'fresco.actions.importProtocol.savedCopyName',
-    defaultMessage: '{name} (saved copy)',
-    description:
-      'Name that is given to a copy of a protocol. The copy keeps the unpublished changes that somebody made to the protocol before a protocol file was imported as its next version. name is the name of the protocol.',
-  },
-});
 
 /** Compares a protocol file with the stored protocols, and changes nothing. */
 export async function inspectImport(
@@ -40,14 +34,6 @@ export async function inspectImport(
   await requireApiAuth();
   return inspect(request);
 }
-
-/** Records a new protocol that has no published version yet. */
-const recordCreation = (username: string, protocol: string) =>
-  addEvent(
-    'Protocol Created',
-    `User ${username} created protocol "${protocol}"`,
-    { kind: 'protocolCreated', values: { username, protocol } },
-  );
 
 export async function importProtocol(
   request: ImportProtocolRequest,
@@ -60,7 +46,7 @@ export async function importProtocol(
     userId,
     username,
     savedCopyName: (name) =>
-      intl.formatMessage(messages.savedCopyName, { name }),
+      intl.formatMessage(savedCopyMessages.name, { name }),
   });
 
   if (outcome.status === 'imported') {
@@ -77,10 +63,10 @@ export async function importProtocol(
     );
   } else if (outcome.status === 'draftCreated') {
     if (outcome.repeated) return outcome;
-    void recordCreation(username, outcome.name);
+    recordCreation(username, outcome.name);
   } else if (outcome.status === 'draftReplaced') {
     if (outcome.savedCopy) {
-      void recordCreation(username, outcome.savedCopy.name);
+      recordCreation(username, outcome.savedCopy.name);
     }
   } else {
     return outcome;
