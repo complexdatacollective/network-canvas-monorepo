@@ -412,6 +412,7 @@ const SETTINGS: ReadonlyMap<string, MessageDescriptor> = new Map([
   ['sortOptions', messages.sorting],
   ['sortOrder', messages.sorting],
   ['binSortOrder', messages.sorting],
+  ['bucketSortOrder', messages.sorting],
   ['searchOptions', messages.search],
   ['highlight', messages.highlighting],
   ['additionalAttributes', messages.additionalAttributes],

@@ -132,15 +132,16 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
   );
   await card.getByRole('textbox', { name: 'Label' }).fill('Age');
 
-  // The sort rule offers the data file's own order ("*") and the mapped
-  // attributes; the sortable properties offer the mapped attributes.
+  // The sort rule offers the order of the rows in the data file ("Existing
+  // order") and the mapped attributes; the sortable properties offer the mapped
+  // attributes.
   const sorting = architectPage.getByRole('region', { name: 'Sort behavior' });
   await sorting.getByRole('switch', { name: 'Sort behavior' }).click();
   const sortRule = editor.field('sortOptions.sortOrder');
   await sortRule.getByRole('button', { name: 'Add new sort rule' }).click();
   await chooseListedAttribute(
     sortRule.locator('[data-field-name$=".property"]'),
-    [/^\*/, /^age/, /^name/],
+    [/^Existing order/, /^age/, /^name/],
     'name',
   );
   await sortRule
@@ -198,10 +199,7 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
     stage.cardOptions?.additionalProperties?.map(({ variable }) => variable),
   ).toEqual([idOf('age')]);
   expect(
-    stage.sortOptions?.sortOrder?.map(({ property, direction }) => ({
-      property,
-      direction,
-    })),
+    stage.sortOptions?.sortOrder?.map(({ id: _id, ...rule }) => rule),
   ).toEqual([{ property: idOf('name'), direction: 'asc' }]);
   expect(
     stage.sortOptions?.sortableProperties?.map(({ variable }) => variable),

@@ -83,6 +83,28 @@ describe('describeProtocolProblems', () => {
     ]);
   });
 
+  it.each(['sortOrder', 'bucketSortOrder', 'binSortOrder'])(
+    'names the sort rules of a prompt: %s',
+    (key) => {
+      expect(
+        describeIssues({
+          code: 'custom',
+          path: ['stages', 1, 'prompts', 0, key, 0, 'function'],
+          message: 'This sort rule uses a function that no longer exists.',
+        }),
+      ).toEqual([
+        {
+          name: 'Stage 2',
+          problems: [
+            expect.stringMatching(
+              /^Prompt 1 \| Sorting \| .*This sort rule uses a function that no longer exists\.$/,
+            ),
+          ],
+        },
+      ]);
+    },
+  );
+
   it('lists a problem with the whole stage before those with its parts', () => {
     expect(
       describeIssues(

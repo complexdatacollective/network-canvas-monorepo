@@ -4407,10 +4407,6 @@
     "defaultMessage": "Node type",
     "description": "Item in the sort order list of a prompt in the printable protocol summary, on a stage that shows several node types, followed by \"in this order\" in brackets and a numbered list of node types: the nodes are sorted by their node type, in the order of that list."
   },
-  "architect.summary.prompt.nominationOrder": {
-    "defaultMessage": "Order of nomination",
-    "description": "Item in the sort order list of a prompt in the printable protocol summary, followed by \"ascending\" or \"descending\" in brackets: the nodes are sorted by the order in which they were added to the network during the interview."
-  },
   "architect.summary.prompt.otherattribute": {
     "defaultMessage": "Other attribute",
     "description": "Row label in a prompt's table in the printable protocol summary; its value is the variable that stores the text a participant types for an \"other\" answer."

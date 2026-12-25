@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, within } from 'storybook/test';
 
 import {
+  testId,
   testOptionId,
   testTypeId,
   testVariableId,
@@ -11,9 +12,11 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
   defaultNodeLabel,
   englishNodeLabelWording,
+  stageDynamicValueContext,
 } from '@codaco/protocol-validation';
 
 import SummaryContext, { type IndexEntry } from '../SummaryContext';
+import { SummaryDynamicValuesContext } from '../SummaryText';
 import Prompt from './Prompt';
 
 const PERSON = testTypeId('person');
@@ -82,6 +85,21 @@ const index: IndexEntry[] = [
   { id: VISITED, name: 'visited', type: 'boolean', stages: [], hits: [] },
 ];
 
+/** What the stage's text and rules can read, with the function that a rule uses. */
+const EXISTING_ORDER = testId('existing order');
+const SITE = {
+  context: stageDynamicValueContext({
+    codebook: protocol.codebook,
+    stage: {
+      type: 'Sociogram',
+      subject: { entity: 'node', types: [PERSON, PLACE] },
+      functions: {
+        [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
+      },
+    },
+  }),
+};
+
 const meta = {
   title: 'Protocol Summary/Stage/Prompt',
   component: Prompt,
@@ -91,9 +109,11 @@ const meta = {
       <SummaryContext.Provider
         value={{ protocol, protocolName: protocol.name, index }}
       >
-        <QueryClientProvider client={new QueryClient()}>
-          <Story />
-        </QueryClientProvider>
+        <SummaryDynamicValuesContext value={SITE}>
+          <QueryClientProvider client={new QueryClient()}>
+            <Story />
+          </QueryClientProvider>
+        </SummaryDynamicValuesContext>
       </SummaryContext.Provider>
     ),
   ],
@@ -135,7 +155,7 @@ const orderedItems = (rule: HTMLElement | undefined) => {
 /**
  * A positioning task on a stage with several node types: the sort rules are
  * printed in order, each attribute rule with its node type, a node type rule
- * with the node types in its order, and nomination order by name.
+ * with the node types in its order, and a function with its parameters.
  */
 export const LayoutTask: Story = {
   args: {
@@ -143,7 +163,7 @@ export const LayoutTask: Story = {
       { id: 's1', type: PERSON, property: CLOSE, direction: 'asc' },
       { id: 's2', property: '@type', order: [PLACE, PERSON] },
       { id: 's3', type: PLACE, property: VISITED, direction: 'desc' },
-      { id: 's4', property: '*', direction: 'desc' },
+      { id: 's4', function: EXISTING_ORDER, direction: 'desc' },
     ],
   },
   play: async ({ canvasElement }) => {
@@ -164,7 +184,7 @@ export const LayoutTask: Story = {
       'Placevisited (attribute type: Boolean) (descending)',
     );
     await expect(rules[3]).toHaveTextContent(
-      'Order of nomination (descending)',
+      'Existing order (function) (descending)',
     );
   },
 };
