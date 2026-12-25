@@ -449,7 +449,8 @@ test.describe('the translation table, for text that differs between languages', 
     await block.getByRole('button', { name: 'Add a rule' }).click();
     const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
     await expect(rule).toBeVisible();
-    await expectDrawnOver(rule, settings);
+    // By its element, as roles behind an open dialog are not exposed.
+    await expectDrawnOver(rule, page.locator('[data-logic-block-view]'));
     await rule.getByRole('radio', { name: /^Ego - / }).click();
     await chooseAttribute(
       rule.locator('[data-field-name="options.attribute"]'),
