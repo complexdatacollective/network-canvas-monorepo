@@ -13,7 +13,7 @@ import VariablePickerList, {
   type VariablePickerGroup,
 } from '../VariablePickerList.tsx';
 import type { FunctionParameterSource } from './editorEnvironment.ts';
-import { entityGroups, parseFunctionRow } from './entityGroups.ts';
+import { entityGroups, parseFunctionRow, rowPill } from './entityGroups.ts';
 import {
   type FunctionParameterDraft,
   type LiteralKind,
@@ -249,6 +249,7 @@ export function FunctionParameterMenu({
     refuses,
     withinControl,
   });
+  const current = currentRow(value);
   return (
     <Popover
       open
@@ -281,15 +282,12 @@ export function FunctionParameterMenu({
               />
             ) : undefined
           }
-          optionPill={(option) => {
-            if (option.value.startsWith(LITERAL_ROW)) {
-              return { name: option.label, kind: 'text' };
-            }
-            return parseFunctionRow(option.value) === undefined
-              ? source.naming.pillFor(option.value)
-              : { name: option.label, kind: 'function' };
-          }}
-          {...(currentRow(value) !== undefined && { value: currentRow(value) })}
+          optionPill={(option) =>
+            option.value.startsWith(LITERAL_ROW)
+              ? { name: option.label, kind: 'text' }
+              : rowPill(source.naming, option)
+          }
+          {...(current !== undefined && { value: current })}
           emptyMessage={intl.formatMessage(messages.noValues)}
           searchPlaceholder={intl.formatMessage(messages.searchPlaceholder)}
           searchLabel={SEARCH_LABEL}

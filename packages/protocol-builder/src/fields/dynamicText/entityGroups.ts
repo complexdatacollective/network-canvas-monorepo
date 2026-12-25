@@ -37,7 +37,10 @@ import type {
   PickerGroupHeadings,
   VariablePickerGroup,
 } from '../VariablePickerList.tsx';
-import { variablePillKindOf } from '../VariablePill.tsx';
+import {
+  variablePillKindOf,
+  type VariablePillProps,
+} from '../VariablePill.tsx';
 import type {
   EditorEntity,
   FunctionParameterSource,
@@ -179,6 +182,15 @@ export const parseFunctionRow = (
   const entity = DYNAMIC_VALUE_ROLES.find((each) => each === role);
   return { kind, role: entity };
 };
+
+/** The pill of a row that chooses either a value or a function. */
+export const rowPill = (
+  naming: ValueNaming,
+  { value, label }: VariablePickerOption,
+): VariablePillProps =>
+  parseFunctionRow(value) === undefined
+    ? naming.pillFor(value)
+    : { name: label, kind: 'function' };
 
 /** Why a value cannot be shown here, as the menu says it, if it cannot. */
 const unavailableReasonOf = (

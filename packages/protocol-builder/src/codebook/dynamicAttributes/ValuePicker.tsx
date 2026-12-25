@@ -12,6 +12,7 @@ import type { FunctionParameterSource } from '../../fields/dynamicText/editorEnv
 import {
   functionRowValue,
   parseFunctionRow,
+  rowPill,
 } from '../../fields/dynamicText/entityGroups.ts';
 import { functionReading } from '../../fields/dynamicText/functionCatalog.ts';
 import {
@@ -371,16 +372,13 @@ export function ValuePicker({
           id={controlId}
           name={`${id}-value`}
           groups={groups}
-          optionPill={({ value, label }) => {
-            if (parseFunctionRow(value) !== undefined) {
-              return { name: label, kind: 'function', size: 'md' };
-            }
-            if (value === NO_VALUE_ROW) return { name: label, size: 'md' };
+          optionPill={(option) => {
+            const { value, label } = option;
+            if (value === NO_VALUE_ROW) return { name: label };
             const typed = choiceOfRow(value);
             return typed?.kind === 'literal'
               ? {
                   name: label,
-                  size: 'md',
                   kind:
                     typed.literal === 'number'
                       ? 'number'
@@ -388,7 +386,7 @@ export function ValuePicker({
                         ? 'datetime'
                         : 'text',
                 }
-              : { ...source.naming.pillFor(value), size: 'md' };
+              : rowPill(source.naming, option);
           }}
           wording={WORDING}
           accessibleNames={ACCESSIBLE_NAMES}

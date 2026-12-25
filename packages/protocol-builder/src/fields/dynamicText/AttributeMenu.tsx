@@ -16,7 +16,7 @@ import {
   parameterSourceOf,
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
-import { entityGroups, parseFunctionRow } from './entityGroups.ts';
+import { entityGroups, parseFunctionRow, rowPill } from './entityGroups.ts';
 import { functionParameters } from './functionCatalog.ts';
 import { functionValueName } from './functionDraft.ts';
 import { newPill } from './functionPill.ts';
@@ -151,11 +151,7 @@ function AttributeList({
     <VariablePickerList
       aria-label={label}
       groups={groups}
-      optionPill={(option) =>
-        parseFunctionRow(option.value) === undefined
-          ? environment.naming.pillFor(option.value)
-          : { name: option.label, kind: 'function' }
-      }
+      optionPill={(option) => rowPill(environment.naming, option)}
       searchPlaceholder={intl.formatMessage(messages.placeholder)}
       searchLabel={SEARCH_LABEL}
       fillsHeight
