@@ -1,3 +1,5 @@
+import { isRecord } from '@codaco/shared-consts';
+
 import {
   attributeIdNamed,
   optionIdFromCaseKey,
@@ -49,9 +51,6 @@ const withoutOptionVersions = (
         })),
     };
   });
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * The records of `codebook` that contain attributes or dynamic attributes with

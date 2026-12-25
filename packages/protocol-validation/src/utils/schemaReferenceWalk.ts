@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { isRecord } from '@codaco/shared-consts';
+
 import { assetBlocksInMessage } from '../localization/assetBlock.ts';
 import {
   type AssetReferenceDescriptor,
@@ -164,9 +166,6 @@ type WalkContext = {
   attributeOwners: AttributeOwners | undefined;
   readAssetBlocks: boolean;
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 // Zod types its child accessors (`.unwrap()`, `.in`, `.element`, `.valueType`,
 // `.options`, `.shape`) against the structural schema type, which lacks the

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { isRecord } from '@codaco/shared-consts';
+
 import { isStoredFunctionRule } from '../schemas/9/conditions.ts';
 import {
   attributeIdNamed,
@@ -42,9 +44,6 @@ export type FreshenedProtocolFragment<T> = {
 };
 
 const stagesSchema = z.array(stageSchema);
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * An option by its attribute as well as its id: two attributes' options may
