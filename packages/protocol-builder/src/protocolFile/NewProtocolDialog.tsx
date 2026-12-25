@@ -1,5 +1,6 @@
 import {
   type ComponentProps,
+  type ReactNode,
   useCallback,
   useId,
   useLayoutEffect,
@@ -249,6 +250,11 @@ type NewProtocolDialogProps = {
   onOpenChange: (open: boolean) => void;
   title?: string;
   initialName?: string;
+  /**
+   * Rendered in the form while the dialog is open, for an application that asks
+   * before what was typed is lost.
+   */
+  children?: ReactNode;
 } & (
   | {
       /** A blank protocol has no languages yet, so the dialog asks for them. */
@@ -278,6 +284,7 @@ const NewProtocolDialog = ({
   onOpenChange,
   title,
   initialName = '',
+  children,
   ...submission
 }: NewProtocolDialogProps) => {
   const intl = useAppIntl();
@@ -396,6 +403,7 @@ const NewProtocolDialog = ({
               <DefaultLanguageField preferred={preferredLocale} />
             </>
           )}
+          {children}
         </FormWithoutProvider>
       </Dialog>
     </FormStoreProvider>

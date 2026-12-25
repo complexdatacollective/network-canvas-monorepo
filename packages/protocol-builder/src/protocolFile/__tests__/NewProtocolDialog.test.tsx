@@ -13,6 +13,8 @@ import {
   AppIntlOverlay,
   type AppMessageOverride,
 } from '@codaco/app-i18n/react';
+import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
+import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
 
 import NewProtocolDialog from '../NewProtocolDialog.tsx';
 import {
@@ -45,7 +47,31 @@ const nameInput = () =>
 const submit = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Create Protocol' }));
 
+const InputState = () => (
+  <output>{useFormStore(selectIsFormDirty) ? 'Changed' : 'Untouched'}</output>
+);
+
 describe('NewProtocolDialog', () => {
+  it('lets an application read the form while the dialog is open', () => {
+    const dialog = (open: boolean) => (
+      <NewProtocolDialog
+        open={open}
+        onOpenChange={vi.fn()}
+        chooseLanguages={false}
+        onCreate={vi.fn()}
+      >
+        <InputState />
+      </NewProtocolDialog>
+    );
+    const { rerender } = render(dialog(false));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    rerender(dialog(true));
+    expect(screen.getByRole('status')).toHaveTextContent('Untouched');
+    fireEvent.change(nameInput(), { target: { value: 'Friends' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Changed');
+  });
+
   it('states the limit before an error can happen', () => {
     renderDialog();
     expect(
