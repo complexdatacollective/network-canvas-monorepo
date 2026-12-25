@@ -1249,7 +1249,7 @@ function EntityEditor({
     }
     // Without the conditions and functions that no Label or dynamic
     // attribute reads any more.
-    const saved = entityDocumentAsSaved(draft, localization).document;
+    const saved = entityDocumentAsSaved(draft, localization);
 
     let document: SectionDoc;
     try {

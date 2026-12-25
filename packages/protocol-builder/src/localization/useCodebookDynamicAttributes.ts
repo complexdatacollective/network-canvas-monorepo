@@ -13,6 +13,7 @@ import {
 import {
   documentWithEntityProperties,
   entityDocumentAsSaved,
+  entityPropertiesAbsentFrom,
 } from '../codebook/editing.ts';
 import {
   type CodebookWriteOutcome,
@@ -82,8 +83,8 @@ export function useCodebookDynamicAttributes(): CodebookDynamicAttributeWrites {
         return documentWithEntityProperties({
           subject,
           authoritativeDocument,
-          draft: saved.document,
-          unsetProperties: saved.unsetProperties,
+          draft: saved,
+          unsetProperties: entityPropertiesAbsentFrom(saved),
         });
       }),
     [localization, write],

@@ -646,13 +646,12 @@ const TEXT_DEFINITION_PROPERTIES = [
  * The document of a codebook owner as a save writes it: without the conditions
  * and functions that neither its Label nor its dynamic attributes use any more
  * (`withoutUnusedTextDefinitions`), and without a record of definitions that is
- * empty. `unsetProperties` names the properties that are
- * then absent, for an update to take out of the stored document.
+ * empty.
  */
 export function entityDocumentAsSaved(
   document: CodebookEntityDraft,
   localization: ProtocolLocalization | undefined,
-): Readonly<{ document: SectionDoc; unsetProperties: readonly string[] }> {
+): SectionDoc {
   const kept = cloneDocument(
     withoutUnusedTextDefinitions(document, localization),
   );
@@ -662,12 +661,7 @@ export function entityDocumentAsSaved(
       delete kept[key];
     }
   }
-  return {
-    document: kept,
-    unsetProperties: TEXT_DEFINITION_PROPERTIES.filter(
-      (key) => !Object.hasOwn(kept, key),
-    ),
-  };
+  return kept;
 }
 
 /**
