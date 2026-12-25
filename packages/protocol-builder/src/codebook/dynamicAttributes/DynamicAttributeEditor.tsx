@@ -322,12 +322,10 @@ export function DynamicAttributeEditor({
       validate={(values) => {
         const result = resultOf(values);
         if (result === undefined || uses.length === 0) return undefined;
-        const problem = encryptedUseProblem(
-          intl,
-          edited,
-          result,
-          judgedStages(),
-        );
+        // A dialog around this one can still save or cancel its row.
+        const problem =
+          encryptedUseProblem(intl, edited, result, judgedStages()) ??
+          encryptedUseProblem(intl, edited, result, judgedStages('cancelled'));
         return problem === undefined ? undefined : { formErrors: [problem] };
       }}
       onSubmit={async (values) => {

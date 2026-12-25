@@ -1,11 +1,16 @@
 import { useContext, useMemo } from 'react';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
-import { resolveSubjectValue, type Stage } from '@codaco/protocol-validation';
+import {
+  resolveSubjectValue,
+  type Stage,
+  withoutUnusedTextDefinitions,
+} from '@codaco/protocol-validation';
 
 import { EditedRowContext, type EditedRowScope } from '../form/editedRow.ts';
 import { withRowInStage } from '../form/rowInStage.ts';
 import { StageEditorFormContext } from '../form/stageEditorContext.ts';
+import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 import {
   type FormOfItsOwn,
   FormOfItsOwnContext,
@@ -14,18 +19,23 @@ import { stageDocument } from '../stageDocument.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { stagesWithDraft, withStage } from './edgeTypeStages.ts';
 
+/** What becomes of the row that a dialog has open. */
+type RowOutcome = 'saved' | 'cancelled';
+
 type StageUnderEdit = Readonly<{
   /**
-   * The stage as the researcher has it now; undefined outside a stage edit. A
-   * row that a dialog has open is in it twice where the stage has a copy of
+   * The stage as the researcher has it now, without the form fields,
+   * conditions and functions that nothing uses any more, which a save leaves
+   * out; undefined outside a stage edit. A row that a dialog has open is in it twice where the stage has a copy of
    * it: as the dialog's save would leave it, and as its cancel would.
    */
   draft: () => SectionDoc | undefined;
   /**
    * The protocol's stages, with the draft in place where it is valid, and in
-   * it the row that a dialog has open, where the draft is valid with it.
+   * it the row that a dialog has open, where the draft is valid with it; or,
+   * for a row that is `cancelled`, the row as the draft has it.
    */
-  judgedStages: () => readonly Readonly<Stage>[];
+  judgedStages: (row?: RowOutcome) => readonly Readonly<Stage>[];
   /**
    * What the protocol's stages contain, with the draft (`draft`) in place
    * whatever its shape: for a search of what the stages name, which reads any
@@ -78,6 +88,7 @@ export function useStageUnderEdit(): StageUnderEdit {
   const stageEdit = useContext(StageEditorFormContext);
   const row = useContext(EditedRowContext);
   const ownForm = useContext(FormOfItsOwnContext);
+  const localization = useProtocolLocalization();
   return useMemo(() => {
     if (stageEdit === null) {
       return {
@@ -97,12 +108,34 @@ export function useStageUnderEdit(): StageUnderEdit {
         : withRowInStage(stage, listPath, row.committed(), { keepsSaved })
             .stage;
     };
-    const draft = () => withRow(withoutRow(), true);
+    const isPlaced = (stage: SectionDoc) =>
+      row === null || rowListPath(stage, row, ownForm) !== undefined;
+    const draft = () => {
+      const stage = withoutRow();
+      // What a row uses is not known where the row has no place in the stage.
+      return isPlaced(stage)
+        ? withoutUnusedTextDefinitions(withRow(stage, true), localization)
+        : stage;
+    };
     return {
       draft,
-      judgedStages: () => {
+      judgedStages: (outcome = 'saved') => {
         const stage = withoutRow();
-        return stagesWithDraft(orderedStages, id, withRow(stage, false), stage);
+        // The row's own conditions count while the stage is not valid with it.
+        const { conditions, functions } = draft();
+        const used = (each: SectionDoc): SectionDoc => ({
+          ...each,
+          conditions,
+          functions,
+        });
+        return outcome === 'cancelled'
+          ? stagesWithDraft(orderedStages, id, used(stage))
+          : stagesWithDraft(
+              orderedStages,
+              id,
+              used(withRow(stage, false)),
+              used(stage),
+            );
       },
       searchedStages: () => {
         const edited = draft();
@@ -114,5 +147,5 @@ export function useStageUnderEdit(): StageUnderEdit {
         );
       },
     };
-  }, [orderedStages, stageEdit, row, ownForm]);
+  }, [orderedStages, stageEdit, row, ownForm, localization]);
 }

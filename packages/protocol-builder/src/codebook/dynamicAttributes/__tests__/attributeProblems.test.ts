@@ -500,6 +500,58 @@ describe('a dynamic attribute that is in use', () => {
     expect(schemaProblems(allowed.codebook, stages)).toEqual([]);
   });
 
+  it('can begin to read an encrypted answer that only unused rules and functions would read', () => {
+    const { value: shown } = dynamicValue('node', EDITED);
+    const problemWith = (label: string) => {
+      const before = dynamicAttributeCodebook({
+        friend: {
+          dynamicAttributes: {
+            [EDITED]: text(attributeValue('node', NICKNAME)),
+          },
+          // Left in the draft of the node type by what has been deleted.
+          conditions: {
+            [CONDITION]: {
+              about: 'node',
+              rules: [nodeRule(EDITED, 'EXACTLY', 'A')],
+            },
+          },
+          functions: {
+            [FUNCTION]: {
+              function: 'findAttribute',
+              about: 'node',
+              search: dynamicValue('node', EDITED),
+            },
+          },
+        },
+      });
+      const friend = before.node?.[FRIEND];
+      if (friend === undefined) throw new Error('No node type');
+      friend.label = { en: label };
+      return saved(
+        before,
+        FRIEND_OWNER,
+        {
+          name: 'Edited',
+          type: 'text',
+          textValue: { uses: {}, value: attributeValue('node', SECRET) },
+        },
+        [],
+      ).problem;
+    };
+    expect(problemWith(`{${shown}}`)).toBeUndefined();
+    // The same rule and function are refused where the label uses them.
+    const condition = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: CONDITION,
+    });
+    expect(problemWith(`{${condition}, select, true {A} other {B}}`)).toContain(
+      'a rule in the label or a dynamic attribute of the node type “Friend”',
+    );
+    expect(problemWith(`{${functionValue(FUNCTION).value}}`)).toContain(
+      'a function in the label or a dynamic attribute of the node type “Friend”',
+    );
+  });
+
   it('can begin to read an encrypted answer where it is only shown', () => {
     const shown = dynamicValue('node', EDITED).value;
     const before = {

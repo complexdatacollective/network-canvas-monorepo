@@ -24,8 +24,13 @@ import {
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
+import { recordOf } from '../../codebookOwners.ts';
 import CodebookEntityEditorDialog from '../../components/CodebookEntityEditorDialog.tsx';
-import { StoredAttributeEditor } from '../StoredAttributeEditor.tsx';
+import { useStageUnderEdit } from '../../useStageUnderEdit.ts';
+import {
+  StoredAttributeEditor,
+  type StoredAttributeEditorProps,
+} from '../StoredAttributeEditor.tsx';
 
 const NICKNAME = testId('dynamic/nickname');
 const SHOWN = `Hello {${dynamicValueNameFor({
@@ -33,6 +38,24 @@ const SHOWN = `Hello {${dynamicValueNameFor({
   role: 'ego',
   id: NICKNAME,
 })}}`;
+
+const CONDITION = testId('condition');
+/** Words that depend on a rule, which asks whether the attribute has an answer. */
+const BY_RULE = `{${dynamicValueNameFor({
+  kind: 'condition',
+  conditionId: CONDITION,
+})}, select, true {Hello} other {Goodbye}}`;
+const conditions = {
+  [CONDITION]: {
+    rules: [
+      {
+        id: testId('rule'),
+        type: 'ego',
+        options: { attribute: NICKNAME, operator: 'EXISTS' },
+      },
+    ],
+  },
+};
 
 const en = (text: string) => ({ 'en-US': text });
 
@@ -61,6 +84,23 @@ function CodebookEditors() {
           onClose={() => setOpened(undefined)}
           onExitComplete={() => undefined}
         />
+      )}
+    </>
+  );
+}
+
+/** A button that opens the editor of one dynamic attribute. */
+function OpenedLater(
+  props: Pick<StoredAttributeEditorProps, 'owner' | 'attributeId'>,
+) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      {open && (
+        <StoredAttributeEditor {...props} open onClose={() => setOpen(false)} />
       )}
     </>
   );
@@ -117,7 +157,10 @@ const openStage = async (options: RenderStageEditorOptions) => {
 /** A page with the text `stored`, which its button changes to `next`. */
 const openPage = async (label: string, stored: string, next: string) => {
   const harness = await openStage({
-    stage: { type: 'Information', fields: { label, content: en(stored) } },
+    stage: {
+      type: 'Information',
+      fields: { label, content: en(stored), conditions },
+    },
     sections: <Page next={next} />,
   });
   await harness.user.click(
@@ -150,6 +193,9 @@ function PromptEditor() {
       <button type="button" onClick={() => setFieldValue('text', en(SHOWN))}>
         Show the attribute
       </button>
+      <button type="button" onClick={() => setFieldValue('text', en(BY_RULE))}>
+        Ask about the attribute
+      </button>
       <button type="button" onClick={() => setFieldValue('text', en('Hello'))}>
         Hide the attribute
       </button>
@@ -167,6 +213,7 @@ const openPrompt = async (text: string) => {
         label: 'Welcome',
         subject: { entity: 'node', types: [PERSON] },
         prompts: [{ id: testId('prompt'), text: en(text) }],
+        conditions,
       },
     },
     sections: (
@@ -210,6 +257,20 @@ describe('a dynamic attribute, opened from a prompt that is not saved', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '“nickname” cannot be deleted, because it is used by the stage “Welcome”. Remove it from there first.',
     );
+  });
+
+  it('keeps its type while only a rule that the prompt uses reads it', async () => {
+    const { user, prompt } = await openPrompt('Hello');
+    // The stage has the rule, but nothing uses it, so a save leaves it out.
+    const free = await openAttribute(user);
+    expect(free.queryByText(TYPE_LOCKED)).toBeNull();
+    await user.click(free.getByRole('button', { name: 'Cancel' }));
+
+    await user.click(
+      await prompt.findByRole('button', { name: 'Ask about the attribute' }),
+    );
+    const locked = await openAttribute(user);
+    expect(locked.getByText(TYPE_LOCKED)).toBeInTheDocument();
   });
 
   it('is free again once the prompt is cancelled', async () => {
@@ -271,6 +332,175 @@ describe('a dynamic attribute, opened from a prompt that is not saved', () => {
   });
 });
 
+describe('the stage that a value is judged against, in a row dialog', () => {
+  /** What the encryption check reads of the stage, for either end of the row. */
+  function Judged() {
+    const { judgedStages } = useStageUnderEdit();
+    const [read, setRead] = useState<unknown>();
+    const { identity } = useStageEditorForm();
+    const of = (row: 'saved' | 'cancelled') => {
+      const stage = judgedStages(row).find(({ id }) => id === identity.id);
+      return {
+        text: stage && 'prompts' in stage ? stage.prompts : undefined,
+        rules: Object.keys(stage?.conditions ?? {}),
+      };
+    };
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setRead([of('saved'), of('cancelled')])}
+        >
+          Read
+        </button>
+        <output>{JSON.stringify(read)}</output>
+      </>
+    );
+  }
+
+  it('has the row as Save would leave it, and as Cancel would', async () => {
+    const id = testId('prompt');
+    const row = { id, text: en('Changed') };
+    const { user } = await openStage({
+      stage: {
+        type: 'NameGeneratorQuickAdd',
+        fields: {
+          label: 'Welcome',
+          subject: { entity: 'node', types: [PERSON] },
+          quickAdd: fixtureVariableId(
+            { entity: 'node', typeName: 'person' },
+            'name',
+          ),
+          prompts: [{ id, text: en(BY_RULE) }],
+          conditions,
+        },
+      },
+      sections: (
+        <EditedRowContext
+          value={{
+            listPath: ['prompts'],
+            read: () => row,
+            committed: () => row,
+          }}
+        >
+          <Judged />
+        </EditedRowContext>
+      ),
+    });
+    await user.click(screen.getByRole('button', { name: 'Read' }));
+    expect(JSON.parse(screen.getByRole('status').textContent ?? '')).toEqual([
+      { text: [row], rules: [CONDITION] },
+      { text: [{ id, text: en(BY_RULE) }], rules: [CONDITION] },
+    ]);
+  });
+});
+
+describe('a value that reads an encrypted answer', () => {
+  it('is refused while a rule in the saved panel compares it, which Cancel would leave', async () => {
+    const KNOWN_AS = testId('dynamic/known as');
+    const SECRET = testId('dynamic/secret');
+    const owner = { entity: 'node', type: PERSON } as const;
+    const nodeValue = (variableId: string) => ({
+      value: dynamicValueNameFor({
+        kind: 'attribute',
+        role: 'node',
+        variableId,
+      }),
+    });
+    const quickAdd = fixtureVariableId(
+      { entity: 'node', typeName: 'person' },
+      'name',
+    );
+    // The filter has been taken out of the panel in its dialog.
+    const row = {
+      id: testId('panel'),
+      title: en('People'),
+      dataSource: 'existing',
+    };
+    const harness = await openStage({
+      stage: {
+        type: 'NameGeneratorQuickAdd',
+        fields: {
+          label: 'Welcome',
+          subject: { entity: 'node', types: [PERSON] },
+          quickAdd,
+          prompts: [{ id: testId('prompt'), text: en('Hello') }],
+          panels: [
+            {
+              ...row,
+              filter: {
+                rules: [
+                  {
+                    id: testId('filter rule'),
+                    type: 'node',
+                    options: {
+                      type: PERSON,
+                      attribute: KNOWN_AS,
+                      operator: 'EXACTLY',
+                      value: 'A',
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      sections: (
+        <EditedRowContext
+          value={{
+            listPath: ['panels'],
+            read: () => row,
+            committed: () => row,
+          }}
+        >
+          <OpenedLater owner={owner} attributeId={KNOWN_AS} />
+        </EditedRowContext>
+      ),
+    });
+    const person =
+      fixtureProtocolSections()[
+        sectionId({ kind: 'codebookNode', typeId: PERSON })
+      ];
+    harness.receiveCodebookUpdate({
+      node: {
+        [PERSON]: {
+          ...person,
+          variables: {
+            ...recordOf(person?.variables),
+            [SECRET]: {
+              name: 'secret name',
+              type: 'text',
+              component: 'Text',
+              encrypted: true,
+            },
+          },
+          dynamicAttributes: {
+            [KNOWN_AS]: {
+              name: 'known as',
+              type: 'text',
+              value: nodeValue(quickAdd),
+            },
+          },
+        },
+      },
+    });
+    const { user } = harness;
+    await user.click(await screen.findByRole('button', { name: 'Open' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('combobox', { name: /^Value/ }));
+    await user.click(
+      await screen.findByRole('option', { name: /^secret name/ }),
+    );
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(
+      await dialog.findByText(
+        /cannot be used by a rule in the stage “Welcome”/,
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('a dynamic attribute, opened from a stage that is not saved', () => {
   it.each([
     ['Welcome', 'the stage “Welcome”'],
@@ -306,17 +536,23 @@ describe('a dynamic attribute, opened from a stage that is not saved', () => {
     },
   );
 
-  it('is free to change once the stage no longer shows it, although the saved stage does', async () => {
-    const { user } = await openPage('Welcome', SHOWN, 'Hello');
-    await user.click(
-      screen.getByRole('button', { name: 'Open the attribute' }),
-    );
-    const dialog = within(
-      await screen.findByRole('dialog', {
-        name: 'Dynamic attribute for the ego',
-      }),
-    );
-    expect(dialog.getByRole('combobox', { name: /^Type/ })).toBeEnabled();
-    expect(dialog.queryByText(/cannot be changed/)).toBeNull();
-  });
+  it.each([
+    ['shows it', SHOWN],
+    ['has a rule that reads it', BY_RULE],
+  ])(
+    'is free to change once the stage no longer %s, although the saved stage does',
+    async (_name, stored) => {
+      const { user } = await openPage('Welcome', stored, 'Hello');
+      await user.click(
+        screen.getByRole('button', { name: 'Open the attribute' }),
+      );
+      const dialog = within(
+        await screen.findByRole('dialog', {
+          name: 'Dynamic attribute for the ego',
+        }),
+      );
+      expect(dialog.getByRole('combobox', { name: /^Type/ })).toBeEnabled();
+      expect(dialog.queryByText(/cannot be changed/)).toBeNull();
+    },
+  );
 });

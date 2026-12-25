@@ -8,6 +8,7 @@ import {
   definitionReads,
   readsReachedFrom,
   type Stage,
+  withoutUnusedTextDefinitions,
 } from '@codaco/protocol-validation';
 import { normalizeForComparison } from '@codaco/shared-consts';
 
@@ -317,7 +318,9 @@ export const attributeNameProblem = (
  * Why a dynamic attribute that is already used cannot have the value of
  * `result`, or undefined where it can: the value reads an encrypted answer, and
  * a rule, a parameter that decides what a function reads, or a dynamic
- * attribute that is not Text reads the attribute. Names each of them.
+ * attribute that is not Text reads the attribute. Names each of them. The owner
+ * is judged as a save would write it: in its editor's draft, a rule stays after
+ * what used it has been deleted.
  */
 export const encryptedUseProblem = (
   intl: IntlShape,
@@ -325,8 +328,12 @@ export const encryptedUseProblem = (
   result: DynamicAttributeResult,
   stages: readonly Readonly<Stage>[],
 ): string | undefined => {
-  const codebook = codebookWithResult(edited, result);
   const { owner, id } = edited;
+  const codebook = codebookWithOwner(
+    edited.codebook,
+    owner,
+    withoutUnusedTextDefinitions(ownerWith(edited, result), undefined),
+  );
   const encrypted = new Map<string, string>();
   for (const read of readsReachedFrom(
     codebook,
