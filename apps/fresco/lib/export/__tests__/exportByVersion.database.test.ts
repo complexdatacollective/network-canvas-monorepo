@@ -382,6 +382,7 @@ describe('the file of a version', () => {
     await createVersionWithResources();
     storedFiles.set('key-one', utf8.encode('first picture'));
     storedFiles.set('key-two', utf8.encode('second picture'));
+    storedFiles.set('key-token', utf8.encode(KEY_VALUE));
 
     const response = await readFile('published');
 
@@ -404,6 +405,11 @@ describe('the file of a version', () => {
     };
     expect(await contentOf('one')).toBe('first picture');
     expect(await contentOf('two')).toBe('second picture');
+    // The value of the API key is in the manifest only.
+    expect(zip.file(/^assets\//).map(({ name }) => name)).toEqual([
+      'assets/one.png',
+      'assets/two.png',
+    ]);
   });
 
   it('is refused when a resource cannot be read, without giving the key', async () => {
