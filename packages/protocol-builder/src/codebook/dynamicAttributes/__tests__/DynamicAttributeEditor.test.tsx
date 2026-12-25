@@ -5,6 +5,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Codebook, Condition } from '@codaco/protocol-validation';
 
 import type { CodebookSubject } from '../../../protocol-context.ts';
+import {
+  chooseFunction,
+  findRuleEditor,
+  saveRule,
+} from '../../../rules/__tests__/ruleEditorSteps.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import {
   AGE,
@@ -19,6 +24,7 @@ import {
   interviewRule,
   interviewValue,
   informationStage,
+  KNOWS,
   KNOWS_OWNER,
   NAME,
   NICKNAME,
@@ -630,5 +636,108 @@ describe('the rules of a dynamic attribute', () => {
     expect(
       screen.getByRole('option', { name: /^closeness/ }),
     ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  const mostRule = {
+    id: testId('rule'),
+    type: 'function',
+    options: { function: FUNCTION, operator: 'MOST' },
+  } as Condition['rules'][number];
+  it.each([
+    [
+      'a Boolean',
+      { name: 'most friends', type: 'boolean', conditionId: ADULT },
+    ],
+    [
+      'the cases of a Number',
+      {
+        name: 'score',
+        type: 'number',
+        value: {
+          cases: [{ conditionId: ADULT, when: 'met', value: { number: 1 } }],
+        },
+      },
+    ],
+  ] as const)(
+    'name the function that a stored rule compares, for %s',
+    async (_name, attribute) => {
+      const { dialog } = await renderEditor(
+        {
+          friend: {
+            dynamicAttributes: { [EDITED]: attribute },
+            functions: {
+              [FUNCTION]: {
+                function: 'numberOfEdges',
+                about: 'node',
+                edgeType: KNOWS,
+              },
+            },
+            conditions: { [ADULT]: { rules: [mostRule] } },
+          },
+        },
+        FRIEND_OWNER,
+      );
+      expect(
+        dialog.getByRole('button', {
+          name: 'Number of edges (Knows) is the highest among nodes of its type',
+        }),
+      ).toBeVisible();
+    },
+  );
+
+  it('name a function that is not saved yet, with its parameters as they are now', async () => {
+    const { user, dialog } = await renderEditor(
+      {
+        friend: {
+          dynamicAttributes: {
+            [EDITED]: {
+              name: 'most friends',
+              type: 'boolean',
+              conditionId: ADULT,
+            },
+          },
+          functions: {
+            [FUNCTION]: { function: 'numberOfEdges', about: 'node' },
+          },
+          conditions: { [ADULT]: { rules: [mostRule] } },
+        },
+      },
+      FRIEND_OWNER,
+    );
+    // The stored rule, with another edge type.
+    const rule = await openRule(
+      user,
+      dialog,
+      /^Number of edges \(any type\) is the highest/,
+    );
+    await user.click(rule.getByRole('button', { name: /any type/ }));
+    await user.click(await screen.findByRole('option', { name: /^Knows/ }));
+    await saveRule(user);
+    expect(
+      await dialog.findByRole('button', {
+        name: 'Number of edges (Knows) is the highest among nodes of its type',
+      }),
+    ).toBeVisible();
+
+    // A new rule.
+    await user.click(dialog.getByRole('button', { name: /^Add another rule/ }));
+    const added = await findRuleEditor();
+    await chooseFunction(user, added, /^Node number/);
+    await user.selectOptions(
+      await within(added).findByRole('combobox', { name: /Operator/ }),
+      'EXISTS',
+    );
+    await saveRule(user);
+    expect(
+      await dialog.findByRole('button', { name: 'Node number has an answer' }),
+    ).toBeVisible();
+    expect(
+      dialog
+        .getAllByRole('button', { name: /^Remove rule: / })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'Remove rule: Number of edges (Knows) is the highest among nodes of its type',
+      'Remove rule: Node number has an answer',
+    ]);
   });
 });

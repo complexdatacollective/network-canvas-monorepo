@@ -61,7 +61,9 @@ export function useSiteReading({
       ? { text: '' }
       : resolveTranslation(label, localization, locale);
   const naming = namingFor(intl, {
-    context,
+    // The functions as the owner declares them now, which the site may not
+    // have: those of a definition that is being edited are not in the codebook.
+    context: { ...context, functions },
     codebook,
     conditions,
     labelText: labelTranslation,
