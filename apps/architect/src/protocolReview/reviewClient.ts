@@ -143,6 +143,8 @@ export const requestReview = async ({
 };
 
 type RequestProviderStatusOptions = {
+  /** Ends the request, whose answer is then null. */
+  signal?: AbortSignal;
   url?: string;
   fetchImpl?: typeof fetch;
 };
@@ -154,6 +156,7 @@ type RequestProviderStatusOptions = {
  * the researcher or the protocol, and no header that needs a preflight.
  */
 export const requestProviderStatus = async ({
+  signal,
   url = reviewServiceUrl(PROVIDERS_PATH),
   fetchImpl = fetch,
 }: RequestProviderStatusOptions = {}): Promise<
@@ -164,6 +167,7 @@ export const requestProviderStatus = async ({
       method: 'GET',
       headers: { Accept: 'application/json' },
       cache: 'no-store',
+      signal,
     });
     if (!response.ok) return null;
     const body: unknown = await response.json();

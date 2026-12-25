@@ -249,6 +249,21 @@ describe('requestProviderStatus', () => {
     vi.unstubAllGlobals();
   });
 
+  it('gives the request up when its signal says so', async () => {
+    const controller = new AbortController();
+    const pending = requestProviderStatus({
+      signal: controller.signal,
+      fetchImpl: (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        }),
+    });
+    controller.abort();
+    expect(await pending).toBeNull();
+  });
+
   it.each([
     ['an error status', answering(STATUS, 503)],
     ['an answer that is not the contract’s', answering({ providers: 'all' })],

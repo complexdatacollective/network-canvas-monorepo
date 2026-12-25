@@ -123,7 +123,7 @@ const hosted: HostedReviewService = {
     }
     return outcome;
   },
-  providerStatus: () => requestProviderStatus(),
+  providerStatus: (signal) => requestProviderStatus({ signal }),
   quota: {
     // Another tab may have asked for a review since a protocol was last opened
     // here, so each new listener starts from what the browser has stored.
