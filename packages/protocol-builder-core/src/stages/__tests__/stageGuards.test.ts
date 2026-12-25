@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { developmentProtocol } from '../../__tests__/developmentProtocol.ts';
 import {
   getFamilyPedigreeDependentStages,
+  isLastAnonymisationStage,
   isLastFinishStage,
   stagesBlockingMove,
 } from '../stageGuards.ts';
@@ -29,6 +30,21 @@ describe('isLastFinishStage', () => {
     expect(isLastFinishStage(stages, pedigree.id)).toBe(false);
     expect(
       isLastFinishStage([...stages, { ...finish, id: pedigree.id }], finish.id),
+    ).toBe(false);
+  });
+});
+
+describe('isLastAnonymisationStage', () => {
+  it('is true only of an Anonymisation stage that is the only one', () => {
+    const anonymisation = stages.find(({ type }) => type === 'Anonymisation');
+    if (!anonymisation) throw new Error('No Anonymisation stage');
+    expect(isLastAnonymisationStage(stages, anonymisation.id)).toBe(true);
+    expect(isLastAnonymisationStage(stages, finish.id)).toBe(false);
+    expect(
+      isLastAnonymisationStage(
+        [...stages, { ...anonymisation, id: finish.id }],
+        anonymisation.id,
+      ),
     ).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import { createSlice, current, type PayloadAction } from '@reduxjs/toolkit';
 
 import {
   getFamilyPedigreeDependentStages,
+  isLastAnonymisationStage,
   isLastFinishStage,
   isStageReferencedAsSkipDestination,
   stagesBlockingMove,
@@ -64,7 +65,7 @@ const deleteStageAsync = createAppAsyncThunk(
     dispatch(
       deleteStage({
         stageId,
-        clearEncryptedVariables: stage?.type === 'Anonymisation',
+        clearEncryptedVariables: isLastAnonymisationStage(allStages, stageId),
       }),
     );
     return stageId;
