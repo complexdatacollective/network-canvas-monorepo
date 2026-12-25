@@ -961,6 +961,7 @@
         "__tests__/**",
         "i18n/**",
         "src/**",
+        "schema-8/**",
         "Dockerfile",
         "docker-compose.*.yml",
         ".github/**",
@@ -996,6 +997,7 @@
       "inputs": [
         "i18n/**",
         "src/**",
+        "schema-8/**",
         "app/**",
         "actions/**",
         "components/**",
@@ -1024,6 +1026,7 @@
       "inputs": [
         "i18n/**",
         "src/**",
+        "schema-8/**",
         "app/**",
         "actions/**",
         "components/**",
