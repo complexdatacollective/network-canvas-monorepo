@@ -9,6 +9,7 @@ import {
 
 import {
   attributeField,
+  attributeGroupsIn,
   closeAttributePicker,
   openAttributePicker,
   unavailableReason,
@@ -110,27 +111,6 @@ const openBlockSettings = async (): Promise<HTMLElement> => {
   return section;
 };
 
-type Listed = Readonly<{
-  group: string;
-  rows: readonly Readonly<{ id: string; unavailable: boolean }>[];
-}>;
-
-/** The groups of an open attribute list, with each row's attribute. */
-const groupsIn = (popup: HTMLElement): Listed[] =>
-  [...popup.querySelectorAll<HTMLElement>('[data-attribute-group]')].map(
-    (group) => ({
-      group: group.dataset.attributeGroup ?? '',
-      rows: [
-        ...group.querySelectorAll<HTMLElement>(
-          '[role="option"][data-attribute-id]',
-        ),
-      ].map((row) => ({
-        id: row.dataset.attributeId ?? '',
-        unavailable: row.dataset.unavailable !== undefined,
-      })),
-    }),
-  );
-
 describe('the rules of a conditional section in a form', () => {
   it('list the answers on the form first, and not the fields inside the block', async () => {
     const harness = openForm();
@@ -139,23 +119,24 @@ describe('the rules of a conditional section in a form', () => {
       harness.user,
       attributeField('Attribute', section),
     );
-    const groups = groupsIn(popup);
+    const groups = attributeGroupsIn(popup);
 
-    expect(groups.map(({ group }) => group)).toEqual([
-      'form-answers',
-      'earlier-answers',
-    ]);
+    expect(Object.keys(groups)).toEqual(['form-answers', 'earlier-answers']);
     // The answer given above the block is read as it is typed; the one
     // asked inside the block is listed, and cannot be chosen.
-    expect(groups[0]?.rows).toEqual([
-      { id: nodeValue('contactType'), unavailable: false },
-      { id: nodeValue('flagged'), unavailable: true },
+    expect(groups['form-answers']).toEqual([
+      nodeValue('contactType'),
+      `${nodeValue('flagged')} (not available)`,
     ]);
     // Everything else was recorded before the form.
-    const earlier = groups[1]?.rows.map(({ id }) => id) ?? [];
+    const earlier = groups['earlier-answers'];
     expect(earlier).toContain(nodeValue('contactFreq'));
-    expect(earlier).not.toContain(nodeValue('contactType'));
-    expect(earlier).not.toContain(nodeValue('flagged'));
+    // Neither as one that can be chosen, nor as one that cannot.
+    for (const onTheForm of ['contactType', 'flagged']) {
+      expect(earlier).not.toContainEqual(
+        expect.stringContaining(nodeValue(onTheForm)),
+      );
+    }
 
     await closeAttributePicker(harness.user);
 
@@ -182,15 +163,7 @@ describe('the rules of a conditional section in a form', () => {
       harness.user,
       await waitFor(() => attributeField('Node attribute')),
     );
-    const variableGroups = Object.fromEntries(
-      groupsIn(popup).map(({ group, rows }) => [
-        group,
-        rows.map(
-          ({ id, unavailable }) =>
-            `${id}${unavailable ? ' (not available)' : ''}`,
-        ),
-      ]),
-    );
+    const variableGroups = attributeGroupsIn(popup);
 
     expect(variableGroups['form-answers']).toEqual([
       personVariable('contactType'),

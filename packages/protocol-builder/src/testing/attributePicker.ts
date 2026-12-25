@@ -20,6 +20,7 @@ type HarnessUser = ReturnType<typeof userEvent.setup>;
  * - a row's `data-attribute-id` is what choosing it would store, and
  *   `data-unavailable` marks an attribute that is listed but cannot be chosen
  *   here (its reason is shown when it is chosen);
+ * - a group of rows carries `data-attribute-group`, its id;
  * - the create row carries `data-create-name` (the name it would create) and
  *   `data-create-state` (`offered`, `invalid`, `busy` or `refused`).
  */
@@ -131,6 +132,26 @@ const readUnavailableIds = (popup: HTMLElement): string[] =>
     .flatMap((row) =>
       row.dataset.attributeId === undefined ? [] : [row.dataset.attributeId],
     );
+
+/**
+ * The groups of the open popup, in the order that it lists them: under each
+ * group's id, the ids of its attributes, with " (not available)" after an
+ * attribute that cannot be chosen here.
+ */
+export const attributeGroupsIn = (
+  popup: HTMLElement,
+): Record<string, string[]> =>
+  Object.fromEntries(
+    [...popup.querySelectorAll<HTMLElement>('[data-attribute-group]')].map(
+      (group) => [
+        group.dataset.attributeGroup ?? '',
+        attributeRows(group).map(
+          (row) =>
+            `${row.dataset.attributeId ?? ''}${row.dataset.unavailable === undefined ? '' : ' (not available)'}`,
+        ),
+      ],
+    ),
+  );
 
 const waitForThePopupToClose = async (): Promise<void> => {
   await waitFor(() => {

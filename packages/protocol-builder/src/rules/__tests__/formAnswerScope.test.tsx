@@ -15,6 +15,7 @@ import {
 
 import {
   attributeField,
+  attributeGroupsIn,
   closeAttributePicker,
   openAttributePicker,
 } from '../../testing/attributePicker.ts';
@@ -93,24 +94,6 @@ const renderRule = (scope: FormAnswerScope | undefined) =>
     </RuleEditorHost>,
   );
 
-/** Each group of the open list, with the ids of its attributes. */
-const groupsIn = (popup: HTMLElement) =>
-  Object.fromEntries(
-    [...popup.querySelectorAll<HTMLElement>('[data-attribute-group]')].map(
-      (group) => [
-        group.dataset.attributeGroup ?? '',
-        [
-          ...group.querySelectorAll<HTMLElement>(
-            '[role="option"][data-attribute-id]',
-          ),
-        ].map(
-          (row) =>
-            `${row.dataset.attributeId ?? ''}${row.dataset.unavailable === undefined ? '' : ' (not available)'}`,
-        ),
-      ],
-    ),
-  );
-
 describe('a rule of a conditional section in a form', () => {
   it('lists the answers on the form first, then the attributes recorded before it', async () => {
     const user = userEvent.setup();
@@ -120,7 +103,7 @@ describe('a rule of a conditional section in a form', () => {
       await waitFor(() => attributeField('Node attribute')),
     );
 
-    expect(groupsIn(popup)).toEqual({
+    expect(attributeGroupsIn(popup)).toEqual({
       'form-answers': [AGE, `${FLAG} (not available)`],
       'earlier-answers': [NOTE],
     });
