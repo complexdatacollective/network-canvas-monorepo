@@ -90,7 +90,10 @@ function ExportCSVInterviewURLs({
       const blob = new Blob([csv], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
       // trigger the download
-      const protocolNameWithoutExtension = protocol.name.split('.')[0];
+      const protocolNameWithoutExtension = protocol.name.replace(
+        /\.netcanvas$/i,
+        '',
+      );
       const fileName = `incomplete_interview_urls_${protocolNameWithoutExtension}.csv`;
       download(url, fileName);
       // Clean up the URL object

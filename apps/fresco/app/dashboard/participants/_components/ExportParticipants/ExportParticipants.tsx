@@ -44,6 +44,18 @@ export function useExportParticipants(protocols: ProtocolWithInterviews[]) {
   return useCallback(
     (participants: ParticipantExportRow[]) => {
       try {
+        const columns = protocols.map((protocol) => {
+          const name = protocol.name.replace(/\.netcanvas$/i, '');
+          const isShared = protocols.some(
+            (other) =>
+              other.id !== protocol.id &&
+              other.name.replace(/\.netcanvas$/i, '') === name,
+          );
+          return {
+            protocolId: protocol.id,
+            title: `interview_url_${name}${isShared ? `_${protocol.id}` : ''}`,
+          };
+        });
         const csvData = participants.map((participant) => {
           const row: Record<string, string> = {
             id: participant.id,
@@ -51,12 +63,11 @@ export function useExportParticipants(protocols: ProtocolWithInterviews[]) {
             label: participant.label ?? '',
           };
 
-          for (const protocol of protocols) {
-            const name = protocol.name.split('.')[0] ?? protocol.id;
+          for (const { protocolId, title } of columns) {
             // The onboard route only reads `participantIdentifier`; this must
             // match the URL built by GenerateParticipantURLButton.
-            row[`interview_url_${name}`] =
-              `${window.location.origin}/onboard/${protocol.id}/?participantIdentifier=${encodeURIComponent(
+            row[title] =
+              `${window.location.origin}/onboard/${protocolId}/?participantIdentifier=${encodeURIComponent(
                 participant.identifier,
               )}`;
           }

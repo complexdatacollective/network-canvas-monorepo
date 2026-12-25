@@ -20,7 +20,7 @@ import { Prisma } from '~/lib/db/generated/client';
 import { setLimitInterviewsCookie } from '~/lib/limitInterviewsCookie';
 import {
   getInterviewById,
-  getInterviewFilterOptions,
+  getProtocolVersionOptions,
   getInterviews,
   type GetInterviewByIdQuery,
   type GetInterviewsQuery,
@@ -335,13 +335,62 @@ describe('the lists of the dashboard', () => {
     ]);
   });
 
-  it('offer each protocol once in the filter, by the name of its live version', async () => {
+  it('filter by some versions of a protocol, or by all of them', async () => {
     await createTwoVersions();
     await createVersion('other');
-    const { protocols } = await getInterviewFilterOptions();
-    expect(protocols).toEqual([
-      { value: 'other', label: 'other.netcanvas' },
-      { value: 'first', label: 'Second name' },
+    await createStoredInterview('first', 'p');
+    await createStoredInterview('second', 'q');
+    await createStoredInterview('other', 'r');
+
+    const participants = async (protocol: string) => {
+      const { rows } = await getInterviews(
+        searchParamsCache.parse({ iv_protocol: protocol }),
+      );
+      return SuperJSON.parse<GetInterviewsQuery>(rows)
+        .map(({ participant }) => participant.identifier)
+        .toSorted();
+    };
+    expect(await participants('first.1')).toEqual(['p']);
+    expect(await participants('first.2,other')).toEqual(['q', 'r']);
+    expect(await participants('first.1.2')).toEqual(['p', 'q']);
+
+    // A version that is published later belongs to all versions.
+    await createVersion('third', { lineageId: 'first', versionNumber: 3 });
+    await createStoredInterview('third', 's');
+    expect(await participants('first')).toEqual(['p', 'q', 's']);
+    expect(await participants('first.1.2')).toEqual(['p', 'q']);
+  });
+
+  it('give the schema of the version of an interview', async () => {
+    await createVersion('old', { schemaVersion: 8 });
+    await createStoredInterview('old', 'p');
+    const { rows } = await getInterviews(searchParamsCache.parse({}));
+    expect(SuperJSON.parse<GetInterviewsQuery>(rows)).toMatchObject([
+      { protocol: { versionNumber: 1, schemaVersion: 8 } },
+    ]);
+  });
+
+  it('offer each protocol once in the filter, with its versions', async () => {
+    await createTwoVersions();
+    await createVersion('other', { schemaVersion: 8 });
+    await createStoredInterview('first', 'p');
+    await createStoredInterview('first', 'q');
+    expect(await getProtocolVersionOptions()).toEqual([
+      {
+        lineageId: 'other',
+        name: 'other',
+        liveVersion: 1,
+        versions: [{ versionNumber: 1, schemaVersion: 8, interviews: 0 }],
+      },
+      {
+        lineageId: 'first',
+        name: 'Second name',
+        liveVersion: 2,
+        versions: [
+          { versionNumber: 2, schemaVersion: 9, interviews: 0 },
+          { versionNumber: 1, schemaVersion: 9, interviews: 2 },
+        ],
+      },
     ]);
   });
 });

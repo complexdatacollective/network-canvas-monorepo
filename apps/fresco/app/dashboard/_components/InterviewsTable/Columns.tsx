@@ -9,7 +9,6 @@ import { DataTableColumnHeader } from '@codaco/fresco-ui/DataTable/ColumnHeader'
 import {
   booleanFilterFn,
   dateFilterFn,
-  facetedFilterFn,
   operatorFilterFn,
   rangeFilterFn,
 } from '@codaco/fresco-ui/DataTable/filters/filterFns';
@@ -18,9 +17,13 @@ import { type StrictColumnDef } from '@codaco/fresco-ui/DataTable/types';
 import Checkbox from '@codaco/fresco-ui/form/fields/Checkbox';
 import ProgressBar from '@codaco/fresco-ui/ProgressBar';
 import TimeAgo from '@codaco/fresco-ui/TimeAgo';
+import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
+import StatusBadge from '~/app/dashboard/protocols/_components/status/StatusBadge';
+import VersionChip from '~/app/dashboard/protocols/_components/status/VersionChip';
 import type {
   GetInterviewsQuery,
   InterviewFilterOptions,
+  ProtocolVersionOption,
 } from '~/queries/interviews';
 
 import { computeInterviewProgress } from './computeInterviewProgress';
@@ -55,7 +58,13 @@ const messages = defineMessages({
     id: 'fresco.InterviewsTable.Columns.protocolName',
     defaultMessage: 'Protocol Name',
     description:
-      'Column heading of the interviews table for the name of the interview protocol each interview was conducted with. Also the label of its filter.',
+      'Column heading of the interviews table for the name of the interview protocol each interview was conducted with.',
+  },
+  version: {
+    id: 'fresco.InterviewsTable.Columns.version',
+    defaultMessage: 'Version',
+    description:
+      'Column heading of the interviews table for the number of the protocol version that each interview uses.',
   },
   started: {
     id: 'fresco.InterviewsTable.Columns.started',
@@ -148,6 +157,7 @@ type InterviewRow = GetInterviewsQuery[number];
 export const getInterviewColumns = (
   intl: IntlShape,
   filterOptions: InterviewFilterOptions,
+  protocols: readonly ProtocolVersionOption[],
 ): StrictColumnDef<InterviewRow>[] => {
   return [
     {
@@ -210,23 +220,10 @@ export const getInterviewColumns = (
       id: 'protocolName',
       accessorKey: 'protocol.name',
       sortFn: 'text',
-      meta: {
-        filterType: 'faceted',
-        filterConfig: {
-          type: 'faceted',
-          options: () =>
-            filterOptions.protocols.map(({ value, label }) => ({
-              value,
-              label: label.replace(/\.netcanvas$/, ''),
-            })),
-        },
-      },
-      filterFn: facetedFilterFn,
-      header: ({ column, table }) => {
+      header: ({ column }) => {
         return (
           <DataTableColumnHeader
             column={column}
-            table={table}
             title={
               <div className="flex items-center gap-2">
                 <Image
@@ -253,6 +250,35 @@ export const getInterviewColumns = (
             <span dir="auto" className="text-match-parent truncate">
               {protocolName}
             </span>
+          </div>
+        );
+      },
+    },
+    {
+      id: 'version',
+      accessorKey: 'protocol.versionNumber',
+      enableSorting: false,
+      header: ({ column, table }) => (
+        <DataTableColumnHeader
+          column={column}
+          table={table}
+          title={intl.formatMessage(messages.version)}
+        />
+      ),
+      cell: ({ row }) => {
+        const { lineageId, versionNumber, schemaVersion } =
+          row.original.protocol;
+        const isLive = protocols.some(
+          (protocol) =>
+            protocol.lineageId === lineageId &&
+            protocol.liveVersion === versionNumber,
+        );
+        return (
+          <div className="flex flex-wrap items-center gap-2">
+            <VersionChip version={versionNumber} neutral={!isLive} />
+            {schemaVersion < CURRENT_SCHEMA_VERSION && (
+              <StatusBadge status="older-schema" schema={schemaVersion} />
+            )}
           </div>
         );
       },

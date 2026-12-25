@@ -59,9 +59,12 @@ export function buildInterviewWhere(
   }
 
   if (params.protocol && params.protocol.length > 0) {
-    conditions.push(
-      Prisma.sql`COALESCE(p."lineageId", p."id") IN (${Prisma.join(params.protocol)})`,
+    const selections = params.protocol.map(({ lineageId, versions }) =>
+      versions === 'all'
+        ? Prisma.sql`COALESCE(p."lineageId", p."id") = ${lineageId}`
+        : Prisma.sql`(COALESCE(p."lineageId", p."id") = ${lineageId} AND COALESCE(p."versionNumber", 1) IN (${Prisma.join(versions)}))`,
     );
+    conditions.push(Prisma.sql`(${Prisma.join(selections, ' OR ')})`);
   }
 
   const started = parseRange(params.started);

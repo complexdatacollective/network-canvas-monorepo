@@ -20,33 +20,22 @@ describe('getInterviewFilterOptions', () => {
     findMany.mockResolvedValue([
       {
         id: 'readable',
-        name: 'Readable',
-        importedAt: new Date(0),
         codebook: {
           edge: { [friend]: { name: 'Friend' } },
         },
       },
       {
         id: 'damaged',
-        name: 'Damaged',
-        importedAt: new Date(0),
         codebook: { edge: { [createEntityTypeId()]: 'not an entity type' } },
       },
       {
         id: 'missing',
-        name: 'Missing',
         codebook: null,
-        importedAt: new Date(0),
       },
     ]);
 
     const options = await getInterviewFilterOptions();
 
-    expect(options.protocols).toEqual([
-      { value: 'damaged', label: 'Damaged' },
-      { value: 'missing', label: 'Missing' },
-      { value: 'readable', label: 'Readable' },
-    ]);
     expect(options.edgeTypes).toEqual([{ value: friend, label: 'Friend' }]);
     expect(options.nodeTypes).toEqual([]);
   });
