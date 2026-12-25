@@ -26,3 +26,7 @@ storybook-static/
 !package.json
 !pnpm-lock.yaml
 **/__tests__/
+**/*.stories.tsx
+app/**/testing/
+lib/**/testing/
+e2e/
