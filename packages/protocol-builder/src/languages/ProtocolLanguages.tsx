@@ -185,7 +185,8 @@ const LanguageSelect = ({ hint, onChoose, ...props }: LanguageSelectProps) => {
     <Tooltip disabled={readOnly === undefined}>
       <TooltipTrigger
         render={
-          <div>
+          // Spaced from what follows as a field is (`fieldSpacingVariants`).
+          <div className="not-last:mb-8">
             <UnconnectedField
               {...props}
               component={NativeSelectField}
