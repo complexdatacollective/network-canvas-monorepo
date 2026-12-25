@@ -131,14 +131,12 @@ export function createPublisher({
           severity: 'blocks-publishing',
           message,
           place: placeOfIssue(path, protocol()),
-          dismissible: false,
         }));
         const missing = review.missingFiles.map(({ assetId, name }): Issue => ({
           id: `missingFile:${assetId}`,
           severity: 'blocks-publishing',
           message: intl().formatMessage(messages.missingFile, { name }),
           place: { page: 'resources', resourceId: assetId },
-          dismissible: false,
         }));
         const data: PublishReview = {
           sequence: Number(review.sequence),

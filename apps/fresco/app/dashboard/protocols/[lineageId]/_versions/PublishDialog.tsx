@@ -498,9 +498,7 @@ export default function PublishDialog({
   // dialog keeps the request until it is, because only a repeat can tell.
   const isUnanswered = useRef(false);
   // The check on the server finds only what prevents a publication.
-  const advice = useIssues().issues.filter(
-    ({ severity }) => severity === 'advice',
-  );
+  const advice = useIssues().filter(({ severity }) => severity === 'advice');
   const isEditing = lease.status === 'editing';
   const isLost =
     notice?.kind === 'notEditing' ||
