@@ -635,7 +635,7 @@ describe('a rule about a dynamic attribute that shows an encrypted answer', () =
       dynamicAttributeReading(
         {
           entity: 'node',
-          node: node('dee', PERSON, { [NAME]: [1, 2] }, extra),
+          of: node('dee', PERSON, { [NAME]: [1, 2] }, extra),
         },
         NICKNAME,
         reads.interview,
@@ -666,7 +666,7 @@ describe('the value of a dynamic attribute', () => {
   }>[] = [
     {
       name: 'a Text attribute of a node',
-      subject: { entity: 'node', node: ben },
+      subject: { entity: 'node', of: ben },
       id: NICKNAME,
       path: role('node', NICKNAME),
       rule: (...args) => entityRule('node', NICKNAME, ...args),
@@ -675,7 +675,7 @@ describe('the value of a dynamic attribute', () => {
     },
     {
       name: 'a Number attribute of a node',
-      subject: { entity: 'node', node: ben },
+      subject: { entity: 'node', of: ben },
       id: SHARE,
       path: role('node', SHARE),
       rule: (...args) => entityRule('node', SHARE, ...args),
@@ -684,7 +684,7 @@ describe('the value of a dynamic attribute', () => {
     },
     {
       name: 'a Boolean attribute of a node',
-      subject: { entity: 'node', node: ben },
+      subject: { entity: 'node', of: ben },
       id: ADULT,
       path: role('node', ADULT),
       rule: (...args) => entityRule('node', ADULT, ...args),
@@ -693,7 +693,7 @@ describe('the value of a dynamic attribute', () => {
     },
     {
       name: 'an attribute of an edge',
-      subject: { entity: 'edge', edge: adaKnowsBen },
+      subject: { entity: 'edge', of: adaKnowsBen },
       id: YEARS,
       path: role('edge', YEARS),
       rule: (...args) => entityRule('edge', YEARS, ...args),
@@ -726,7 +726,7 @@ describe('the value of a dynamic attribute', () => {
       // Skip logic asks any edge, so an edge is alone.
       const only: NcNetwork = {
         ...network,
-        edges: subject.entity === 'edge' ? [subject.edge] : network.edges,
+        edges: subject.entity === 'edge' ? [subject.of] : network.edges,
       };
       const from = readsOf(only, codebook);
       expect(
@@ -738,8 +738,8 @@ describe('the value of a dynamic attribute', () => {
       const sources = {
         attributes: {
           ego: network.ego.attributes,
-          ...(subject.entity === 'node' && { node: subject.node.attributes }),
-          ...(subject.entity === 'edge' && { edge: subject.edge.attributes }),
+          ...(subject.entity === 'node' && { node: subject.of.attributes }),
+          ...(subject.entity === 'edge' && { edge: subject.of.attributes }),
         },
         types: { node: PERSON, edge: KNOWS },
         network: index,
@@ -773,7 +773,7 @@ describe('the value of a dynamic attribute', () => {
         const { nodes, edges } = filter({ rules }, from)(only);
         const found =
           subject.entity === 'edge'
-            ? edges.includes(subject.edge)
+            ? edges.includes(subject.of)
             : nodes.includes(ben);
         expect(found).toBe(matches);
       }

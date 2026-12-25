@@ -539,7 +539,7 @@ const valuesIn = (
   });
   return read.nodes.map((node) => {
     const reading = dynamicAttributeReading(
-      { entity: 'node', node },
+      { entity: 'node', of: node },
       attribute,
       interview,
     );

@@ -27,8 +27,8 @@ import type {
 
 /** What a rule is asked of, or whose dynamic attribute is read. */
 export type RuleSubject =
-  | Readonly<{ entity: 'node'; node: NcNode }>
-  | Readonly<{ entity: 'edge'; edge: NcEdge }>
+  | Readonly<{ entity: 'node'; of: NcNode }>
+  | Readonly<{ entity: 'edge'; of: NcEdge }>
   | Readonly<{ entity: 'ego' }>
   | Readonly<{ entity: 'interview' }>;
 
@@ -36,21 +36,8 @@ type AttributeRule = Exclude<FilterRule, { type: 'function' }>;
 type FunctionRule = Extract<FilterRule, { type: 'function' }>;
 
 /** The node or edge that `subject` is, or undefined for any other. */
-const typedEntityOf = (subject: RuleSubject): NcNode | NcEdge | undefined => {
-  switch (subject.entity) {
-    case 'node':
-      return subject.node;
-    case 'edge':
-      return subject.edge;
-    case 'ego':
-    case 'interview':
-      return undefined;
-    default: {
-      const unhandled: never = subject;
-      throw new Error('Unhandled subject of a rule', { cause: unhandled });
-    }
-  }
-};
+const typedEntityOf = (subject: RuleSubject): NcNode | NcEdge | undefined =>
+  'of' in subject ? subject.of : undefined;
 
 /** The entity that `subject` is. The interview is not an entity. */
 const entityOf = (
@@ -79,10 +66,10 @@ const sourcesOfSubject = (
   const ownerOf = (role: DynamicValueRole): ValuesOwner | undefined => {
     if (role === 'ego') return codebook?.ego;
     if (entity === undefined || role !== subject.entity) return undefined;
-    const types = role === 'edge' ? codebook?.edge : codebook?.node;
-    return types === undefined
-      ? undefined
-      : readOwnProperty(types, entity.type);
+    return readOwnProperty(
+      role === 'edge' ? codebook?.edge : codebook?.node,
+      entity.type,
+    );
   };
   const variablesFor = (role: DynamicValueRole) =>
     ownerOf(role)?.variables ?? {};
@@ -97,13 +84,13 @@ const sourcesOfSubject = (
     readAttribute: (role, variableId): AttributeReading => {
       const stored = inRole(role);
       const value = readOwnProperty(
-        stored?.[entityAttributesProperty] ?? {},
+        stored?.[entityAttributesProperty],
         variableId,
       );
       return isStoredEncrypted(
         value,
         readOwnProperty(variablesFor(role), variableId),
-        readOwnProperty(stored?.[entitySecureAttributesMeta] ?? {}, variableId),
+        readOwnProperty(stored?.[entitySecureAttributesMeta], variableId),
       )
         ? { kind: 'encrypted' }
         : { kind: 'value', value };
@@ -158,7 +145,7 @@ export const attributeMatcher = (
   return (subject) =>
     matches({
       value: readOwnProperty(
-        entityOf(subject, interview)?.[entityAttributesProperty] ?? {},
+        entityOf(subject, interview)?.[entityAttributesProperty],
         attribute,
       ),
       other,

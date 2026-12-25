@@ -1,7 +1,9 @@
 import type {
+  AttributeDynamicValueRole,
   Condition,
   ConditionRule,
   EdgeCountRule,
+  FilterRule,
   ParsedDynamicValuePath,
   ValuesCodebook,
 } from '@codaco/protocol-validation';
@@ -84,8 +86,8 @@ export const resultMatches = (
 };
 
 /**
- * The sources of a rule about a dynamic attribute of `edge`, which joins the
- * node that a condition is about to another: that edge alone, in the role
+ * The sources of a rule about an attribute of `edge`, which joins the node that
+ * a condition is about to another: that edge alone, in the role
  * `edge`. How the host reads the entities on screen says nothing of it.
  */
 const sourcesOfJoiningEdge = (
@@ -107,54 +109,63 @@ export const namesDynamicAttribute = (
   codebook !== undefined &&
   resolveRuleAttribute(codebook, rule)?.kind === 'dynamicAttribute';
 
+/**
+ * How a rule compares the attribute `id` that it names, of the entity in a role
+ * of the sources that it is given: the value of a dynamic attribute, or the
+ * stored answer. Which of them it names is found once, for however many entities
+ * are compared.
+ */
+const attributeComparison = (
+  rule: Exclude<FilterRule, { type: 'function' }>,
+  id: string,
+  codebook: ValuesCodebook | undefined,
+  read: ReadPath,
+): ((role: AttributeDynamicValueRole, where: LogicSources) => boolean) => {
+  const { operator, value: other } = rule.options;
+  if (namesDynamicAttribute(rule, codebook)) {
+    return (role, where) =>
+      resultMatches(
+        read({ kind: 'dynamicAttribute', role, id }, where),
+        operator,
+        other,
+      );
+  }
+  const matches = predicate(operator);
+  return (role, where) =>
+    matches({ value: readOwnProperty(where.attributes[role], id), other });
+};
+
 const ruleHolds = (
   rule: ConditionRule,
   about: Condition['about'],
   sources: LogicSources,
   read: ReadPath,
 ): boolean => {
-  /** Compares a value that is worked out, read in `where`. */
-  const valueMatches = (
-    path: ParsedDynamicValuePath,
-    { operator, value }: Readonly<{ operator: string; value?: unknown }>,
-    where: LogicSources = sources,
-  ): boolean => resultMatches(read(path, where), operator, value);
-
+  const { codebook } = sources;
   // A function says itself which node it is read on.
   if (rule.type === 'function') {
-    return valueMatches(
-      { kind: 'function', id: rule.options.function },
-      rule.options,
-    );
+    const { function: functionId, operator, value } = rule.options;
+    const result = read({ kind: 'function', id: functionId }, sources);
+    return resultMatches(result, operator, value);
   }
   if (rule.type === 'interview') {
-    return valueMatches(
-      { kind: 'interviewDynamicAttribute', id: rule.options.attribute },
-      rule.options,
+    const { attribute, operator, value } = rule.options;
+    const result = read(
+      { kind: 'interviewDynamicAttribute', id: attribute },
+      sources,
     );
+    return resultMatches(result, operator, value);
+  }
+  if (rule.type === 'ego') {
+    if (!('attribute' in rule.options)) return false;
+    const { attribute } = rule.options;
+    return attributeComparison(rule, attribute, codebook, read)('ego', sources);
+  }
+  // Nothing of this role is on screen, so nothing is true of it.
+  if (about === undefined || sources.attributes[about] === undefined) {
+    return false;
   }
   const connectivity = sources.connectivity ?? EMPTY_CONNECTIVITY;
-  if (rule.type === 'ego') {
-    if (isEdgeCountRule(rule) || !('attribute' in rule.options)) return false;
-    if (namesDynamicAttribute(rule, sources.codebook)) {
-      return valueMatches(
-        { kind: 'dynamicAttribute', role: 'ego', id: rule.options.attribute },
-        rule.options,
-      );
-    }
-    const ego = sources.attributes.ego;
-    return predicate(rule.options.operator)({
-      value:
-        ego === undefined
-          ? undefined
-          : readOwnProperty(ego, rule.options.attribute),
-      other: rule.options.value,
-    });
-  }
-  if (about === undefined) return false;
-  const attributes = sources.attributes[about];
-  // Nothing of this role is on screen, so nothing is true of it.
-  if (attributes === undefined) return false;
   const id = sources.entityIds?.[about];
 
   if (isEdgeCountRule(rule)) {
@@ -174,76 +185,33 @@ const ruleHolds = (
     });
   }
 
+  if (rule.type === 'node' && about === 'edge') return false;
   const { options } = rule;
   const attribute =
     'attribute' in options && options.attribute ? options.attribute : undefined;
-  const matches = predicate(options.operator);
-
-  if (
-    attribute !== undefined &&
-    namesDynamicAttribute(rule, sources.codebook)
-  ) {
-    // About a node, an edge rule asks of the edges that join it to others.
-    if (rule.type === 'edge' && about !== 'edge') {
-      return (
-        id !== undefined &&
-        connectivity
-          .edgesOf(id)
-          .some(
-            (edge) =>
-              edge.type === options.type &&
-              valueMatches(
-                { kind: 'dynamicAttribute', role: 'edge', id: attribute },
-                options,
-                sourcesOfJoiningEdge(edge, sources),
-              ),
-          )
-      );
-    }
-    return (
-      (rule.type === 'edge') === (about === 'edge') &&
-      valueMatches(
-        { kind: 'dynamicAttribute', role: about, id: attribute },
-        options,
-      )
-    );
+  // A node rule is about the node itself, and an edge rule about the edge that a
+  // form describes is about that edge. The entity is of the type that the rule
+  // names: the protocol's validation holds the rule to the type that its text is
+  // shown with.
+  if (rule.type === 'node' || about === 'edge') {
+    return attribute === undefined
+      ? options.operator === 'EXISTS'
+      : attributeComparison(rule, attribute, codebook, read)(about, sources);
   }
-
-  if (rule.type === 'node') {
-    // The node is of the type the rule names: the protocol's validation
-    // holds a node rule to the type its text is shown with.
-    if (about === 'edge') return false;
-    if (attribute === undefined) return options.operator === 'EXISTS';
-    return matches({
-      value: readOwnProperty(attributes, attribute),
-      other: options.value,
-    });
-  }
-
-  // An edge rule about the edge a form describes compares that edge.
-  if (about === 'edge') {
-    if (attribute === undefined) return options.operator === 'EXISTS';
-    return matches({
-      value: readOwnProperty(attributes, attribute),
-      other: options.value,
-    });
-  }
-  // About a node, it asks of the edges that join the node to others.
+  // About a node, an edge rule asks of the edges that join the node to others.
   if (attribute === undefined) {
     const has = id !== undefined && connectivity.degree(id, options.type) > 0;
     return options.operator === 'EXISTS' ? has : !has;
   }
-  return (
-    id !== undefined &&
-    connectivity.edgesOf(id).some(
+  if (id === undefined) return false;
+  const matches = attributeComparison(rule, attribute, codebook, read);
+  return connectivity
+    .edgesOf(id)
+    .some(
       (edge) =>
         edge.type === options.type &&
-        matches({
-          value: readOwnProperty(edge[entityAttributesProperty], attribute),
-          other: options.value,
-        }),
-    )
-  );
+        matches('edge', sourcesOfJoiningEdge(edge, sources)),
+    );
 };
 
 /**

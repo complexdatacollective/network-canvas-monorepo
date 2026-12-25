@@ -10,11 +10,11 @@ import {
   type NcNetwork,
   type VariableValue,
   VariableValueSchema,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import type { ProtocolExportInput } from '../input';
 import { ENCRYPTED_VALUE } from '../utils/encryptedAttribute';
-import { getOwn } from '../utils/general';
 
 type Definitions = Readonly<Record<string, unknown>> | undefined;
 
@@ -82,8 +82,8 @@ export const addDynamicAttributeValues = (
       withValues(
         node,
         valuesOf(
-          getOwn(codebook.node, node.type)?.dynamicAttributes,
-          { entity: 'node', node },
+          readOwnProperty(codebook.node, node.type)?.dynamicAttributes,
+          { entity: 'node', of: node },
           interview,
         ),
       ),
@@ -92,8 +92,8 @@ export const addDynamicAttributeValues = (
       withValues(
         edge,
         valuesOf(
-          getOwn(codebook.edge, edge.type)?.dynamicAttributes,
-          { entity: 'edge', edge },
+          readOwnProperty(codebook.edge, edge.type)?.dynamicAttributes,
+          { entity: 'edge', of: edge },
           interview,
         ),
       ),

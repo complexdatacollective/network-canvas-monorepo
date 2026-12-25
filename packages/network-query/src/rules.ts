@@ -7,36 +7,30 @@ import {
 
 import { functionSubject } from './functions.ts';
 import type { RuleReads } from './interviewReads.ts';
-import { attributeMatcher, functionMatches } from './ruleValues.ts';
+import {
+  attributeMatcher,
+  functionMatches,
+  type RuleSubject,
+} from './ruleValues.ts';
+
+/** A node or an edge, as what a rule is asked of. */
+type EntitySubject = Extract<RuleSubject, { of: unknown }>;
 
 /**
- * Whether a node matches a rule about a node: it is of the type that the rule
- * names (or is not, for "does not exist"), and where the rule names an
- * attribute, the node's matches.
+ * Whether a node matches a rule about a node, or an edge a rule about an edge: it
+ * is of the type that the rule names (or is not, for "does not exist"), and where
+ * the rule names an attribute, the entity's matches.
  */
-const nodeMatcher = (
+const entityMatcher = (
   rule: EntityFilterRule,
   reads: RuleReads,
-): ((node: NcNode) => boolean) => {
+): ((subject: EntitySubject) => boolean) => {
   const { type, operator } = rule.options;
   const matches = attributeMatcher(rule, reads);
   if (matches === undefined) {
-    return (node) => (node.type === type) === (operator === 'EXISTS');
+    return ({ of }) => (of.type === type) === (operator === 'EXISTS');
   }
-  return (node) => node.type === type && matches({ entity: 'node', node });
-};
-
-/** As `nodeMatcher`, for an edge and a rule about an edge. */
-const edgeMatcher = (
-  rule: EntityFilterRule,
-  reads: RuleReads,
-): ((edge: NcEdge) => boolean) => {
-  const { type, operator } = rule.options;
-  const matches = attributeMatcher(rule, reads);
-  if (matches === undefined) {
-    return (edge) => (edge.type === type) === (operator === 'EXISTS');
-  }
-  return (edge) => edge.type === type && matches({ entity: 'edge', edge });
+  return (subject) => subject.of.type === type && matches(subject);
 };
 
 /**
@@ -69,10 +63,12 @@ export type FilterRuleRunner =
   | Readonly<{ asks: 'whole'; holds: () => boolean }>;
 
 /** Keeps the nodes that match, and the edges between them. */
-const keepNodes = (matches: (node: NcNode) => boolean): FilterRuleRunner => ({
+const keepNodes = (
+  matches: (subject: EntitySubject) => boolean,
+): FilterRuleRunner => ({
   asks: 'node',
   run: (nodes, edges) => {
-    const kept = nodes.filter(matches);
+    const kept = nodes.filter((node) => matches({ entity: 'node', of: node }));
     const ids = new Set(kept.map((node) => node[entityPrimaryKeyProperty]));
     return {
       nodes: kept,
@@ -82,10 +78,12 @@ const keepNodes = (matches: (node: NcNode) => boolean): FilterRuleRunner => ({
 });
 
 /** Keeps the edges that match, and the nodes that they join. */
-const keepEdges = (matches: (edge: NcEdge) => boolean): FilterRuleRunner => ({
+const keepEdges = (
+  matches: (subject: EntitySubject) => boolean,
+): FilterRuleRunner => ({
   asks: 'edge',
   run: (nodes, edges) => {
-    const kept = edges.filter(matches);
+    const kept = edges.filter((edge) => matches({ entity: 'edge', of: edge }));
     const ends = new Set(kept.flatMap(({ from, to }) => [from, to]));
     return {
       nodes: nodes.filter((node) => ends.has(node[entityPrimaryKeyProperty])),
@@ -101,9 +99,9 @@ export const getRuleFunction = (
 ): FilterRuleRunner => {
   switch (rule.type) {
     case 'node':
-      return keepNodes(nodeMatcher(rule, reads));
+      return keepNodes(entityMatcher(rule, reads));
     case 'edge':
-      return keepEdges(edgeMatcher(rule, reads));
+      return keepEdges(entityMatcher(rule, reads));
     case 'ego':
     case 'interview':
       return { asks: 'whole', holds: wholeMatcher(rule, reads) };
@@ -114,16 +112,10 @@ export const getRuleFunction = (
         rule.options.function,
         reads.functions ?? {},
       );
-      if (asks === 'node') {
-        return keepNodes((node) =>
-          functionMatches(rule, { entity: 'node', node }, reads),
-        );
-      }
-      if (asks === 'edge') {
-        return keepEdges((edge) =>
-          functionMatches(rule, { entity: 'edge', edge }, reads),
-        );
-      }
+      const matches = (subject: EntitySubject) =>
+        functionMatches(rule, subject, reads);
+      if (asks === 'node') return keepNodes(matches);
+      if (asks === 'edge') return keepEdges(matches);
       return { asks, holds: wholeMatcher(rule, reads) };
     }
     default: {
@@ -162,10 +154,11 @@ export const getSingleRuleFunction = (
   const asksAbsence =
     options.operator === 'NOT_EXISTS' &&
     !('attribute' in options && options.attribute);
+  const matches = entityMatcher(rule, reads);
   if (rule.type === 'node') {
     return {
       asks: asksAbsence ? 'absent' : 'node',
-      holds: nodeMatcher(rule, reads),
+      holds: (node) => matches({ entity: 'node', of: node }),
     };
   }
   const edgesOf = (node: NcNode) =>
@@ -177,6 +170,9 @@ export const getSingleRuleFunction = (
         edgesOf(node).every((edge) => edge.type !== options.type),
     };
   }
-  const matches = edgeMatcher(rule, reads);
-  return { asks: 'edge', holds: (node) => edgesOf(node).some(matches) };
+  return {
+    asks: 'edge',
+    holds: (node) =>
+      edgesOf(node).some((edge) => matches({ entity: 'edge', of: edge })),
+  };
 };
