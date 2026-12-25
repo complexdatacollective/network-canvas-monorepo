@@ -8,6 +8,7 @@ import {
   type Transaction,
 } from '@tiptap/pm/state';
 import type { EditorView, ViewMutationRecord } from '@tiptap/pm/view';
+import { isEqual } from 'es-toolkit';
 import { GripVertical } from 'lucide-react';
 import {
   createContext,
@@ -1025,25 +1026,6 @@ const handleOf = (
   };
 };
 
-const sameFrame = (one: DrawnFrame | null, other: DrawnFrame | null) =>
-  one === other ||
-  (one !== null &&
-    other !== null &&
-    one.left === other.left &&
-    one.top === other.top &&
-    one.width === other.width &&
-    one.height === other.height &&
-    one.boxed === other.boxed);
-
-const sameDrawing = (one: Drawing, other: Drawing) =>
-  sameFrame(one.selected, other.selected) &&
-  sameFrame(one.around, other.around) &&
-  sameFrame(one.hovered, other.hovered) &&
-  one.handle?.left === other.handle?.left &&
-  one.handle?.top === other.handle?.top &&
-  one.handle?.position === other.handle?.position &&
-  one.handle?.inCase === other.handle?.inCase;
-
 const frameStyle = (frame: DrawnFrame): CSSProperties => ({
   left: frame.left,
   top: frame.top,
@@ -1541,7 +1523,7 @@ export function BlockFrameLayer({
       framed: (framed ?? around)?.dom ?? null,
       tabColumn: chromed === undefined ? null : columnOf(view, chromed),
     });
-    setDrawing((current) => (sameDrawing(current, next) ? current : next));
+    setDrawing((current) => (isEqual(current, next) ? current : next));
   }, [editor, hoverAt, store]);
 
   useLayoutEffect(() => {
@@ -1896,29 +1878,25 @@ export function BlockFrameLayer({
       // Placed from measured coordinates, which are physical.
       className="pointer-events-none absolute inset-0"
     >
-      {drawing.hovered !== null && (
-        // The same ring as a field under the pointer.
-        <div
-          data-block-frame="hovered"
-          className={cx(FRAME_CLASSES, 'border-platinum')}
-          style={frameStyle(drawing.hovered)}
-        />
-      )}
-      {drawing.around !== null && (
-        <div
-          data-block-frame="around"
-          className={cx(FRAME_CLASSES, 'border-(--focus-color,currentColor)')}
-          style={frameStyle(drawing.around)}
-        />
-      )}
-      {drawing.selected !== null && (
-        <div
-          data-block-frame="selected"
-          data-boxed={drawing.selected.boxed || undefined}
-          className={cx(FRAME_CLASSES, 'border-(--focus-color,currentColor)')}
-          style={frameStyle(drawing.selected)}
-        />
-      )}
+      {(['hovered', 'around', 'selected'] as const).map((name) => {
+        const frame = drawing[name];
+        if (frame === null) return null;
+        return (
+          <div
+            key={name}
+            data-block-frame={name}
+            data-boxed={frame.boxed || undefined}
+            className={cx(
+              FRAME_CLASSES,
+              name === 'hovered'
+                ? // The same ring as a field under the pointer.
+                  'border-platinum'
+                : 'border-(--focus-color,currentColor)',
+            )}
+            style={frameStyle(frame)}
+          />
+        );
+      })}
       {handle !== null && (
         // The keyboard moves a block with Mod-Shift-ArrowUp and
         // Mod-Shift-ArrowDown, and selects one with Escape.
