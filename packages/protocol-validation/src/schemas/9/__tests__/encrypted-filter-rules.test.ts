@@ -5,16 +5,14 @@ import { testId } from '../../../__tests__/testIds.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import {
   type FilterOperator,
+  isPresenceOperator,
   TextOperators,
   TypeLevelOperators,
 } from '../filters/filter.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 
-const isPresence = (operator: FilterOperator) =>
-  TypeLevelOperators.safeParse(operator).success;
-
 const COMPARING_TEXT_OPERATORS = TextOperators.filter(
-  (operator) => !isPresence(operator),
+  (operator) => !isPresenceOperator(operator),
 );
 
 const ruleOn = (
@@ -28,7 +26,7 @@ const ruleOn = (
     type: 'person',
     attribute,
     operator,
-    ...(isPresence(operator) ? {} : { value: 'Alice' }),
+    ...(isPresenceOperator(operator) ? {} : { value: 'Alice' }),
   },
 });
 
