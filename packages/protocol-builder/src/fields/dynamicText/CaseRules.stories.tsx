@@ -1,17 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
-
 import { conditionIn } from '../../localization/conditionText.ts';
-import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import type { ConditionScope } from '../../rules/conditionScope.ts';
 import {
   casesByRules,
   PERSON_SCOPE,
   SHORT_RULE,
-} from '../../testing/logicStories.tsx';
-import { TextEnvironment } from '../../testing/textEnvironment.tsx';
+} from '../../testing/logicStories.ts';
+import { TextEnvironmentStoryHost } from '../../testing/textEnvironment.tsx';
 import { CaseRules } from './CaseRules.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import { writeConditionsTo } from './LogicSettingsControls.tsx';
@@ -46,20 +43,14 @@ function Harness({
   readOnly = false,
 }: HarnessProps) {
   return (
-    <ProtocolLocalizationProvider
-      localization={{ defaultLocale: 'en', locales: ['en'] }}
+    <TextEnvironmentStoryHost
+      scope={scope}
+      initialConditions={casesByRules(1, rules).conditions}
     >
-      <DialogProvider>
-        <TextEnvironment
-          scope={scope}
-          initialConditions={casesByRules(1, rules).conditions}
-        >
-          <div className="flex max-w-xl p-4">
-            <Rules readOnly={readOnly} />
-          </div>
-        </TextEnvironment>
-      </DialogProvider>
-    </ProtocolLocalizationProvider>
+      <div className="flex max-w-xl p-4">
+        <Rules readOnly={readOnly} />
+      </div>
+    </TextEnvironmentStoryHost>
   );
 }
 

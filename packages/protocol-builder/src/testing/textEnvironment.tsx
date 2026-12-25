@@ -1,5 +1,6 @@
-import { type ReactNode, useState } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type {
   DynamicValueRole,
   DynamicValueSiteContext,
@@ -13,7 +14,10 @@ import { createNewConditionalSections } from '../fields/dynamicText/newCondition
 import { entitiesInContext } from '../fields/dynamicText/useEditorEnvironment.ts';
 import { useSiteReading } from '../fields/dynamicText/useSiteReading.ts';
 import { dynamicValueChoices } from '../localization/dynamicValueCatalog.ts';
-import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
+import {
+  ProtocolLocalizationProvider,
+  useEditingLanguage,
+} from '../localization/ProtocolLocalization.tsx';
 import type { ConditionScope } from '../rules/conditionScope.ts';
 
 type Conditions = Readonly<Record<string, unknown>>;
@@ -104,5 +108,23 @@ export function TextEnvironment({
     <DynamicTextEnvironmentContext value={environment}>
       {children}
     </DynamicTextEnvironmentContext>
+  );
+}
+
+/**
+ * `TextEnvironment` for a story, with what a stage editor gives around it: a
+ * protocol written in English only, and the dialogs that its rules open.
+ */
+export function TextEnvironmentStoryHost(
+  props: ComponentProps<typeof TextEnvironment>,
+) {
+  return (
+    <ProtocolLocalizationProvider
+      localization={{ defaultLocale: 'en', locales: ['en'] }}
+    >
+      <DialogProvider>
+        <TextEnvironment {...props} />
+      </DialogProvider>
+    </ProtocolLocalizationProvider>
   );
 }

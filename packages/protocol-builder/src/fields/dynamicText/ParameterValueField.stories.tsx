@@ -6,9 +6,8 @@ import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import type { FunctionParameterDefinition } from '@codaco/protocol-validation';
 
 import { UNCHOSEN } from '../../codebook/dynamicAttributes/attributeForm.ts';
-import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { PERSON_SCOPE } from '../../testing/logicStories.tsx';
-import { TextEnvironment } from '../../testing/textEnvironment.tsx';
+import { PERSON_SCOPE } from '../../testing/logicStories.ts';
+import { TextEnvironmentStoryHost } from '../../testing/textEnvironment.tsx';
 import {
   parameterSourceOf,
   useDynamicTextEnvironment,
@@ -63,15 +62,11 @@ function DateParameter({ problem, disabled, readOnly }: HarnessProps) {
 
 function Harness({ width = 40, ...field }: HarnessProps) {
   return (
-    <ProtocolLocalizationProvider
-      localization={{ defaultLocale: 'en', locales: ['en'] }}
-    >
-      <TextEnvironment scope={PERSON_SCOPE}>
-        <div className="max-w-full p-4" style={{ width: `${width}rem` }}>
-          <DateParameter {...field} />
-        </div>
-      </TextEnvironment>
-    </ProtocolLocalizationProvider>
+    <TextEnvironmentStoryHost scope={PERSON_SCOPE}>
+      <div className="max-w-full p-4" style={{ width: `${width}rem` }}>
+        <DateParameter {...field} />
+      </div>
+    </TextEnvironmentStoryHost>
   );
 }
 

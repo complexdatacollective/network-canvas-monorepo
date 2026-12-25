@@ -4,11 +4,9 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
-import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
-import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import { expectLevel } from '../../testing/layoutStories.ts';
 import {
   casesByRules,
@@ -16,9 +14,9 @@ import {
   linesOf,
   PERSON_SCOPE,
   SHORT_RULE,
-} from '../../testing/logicStories.tsx';
+} from '../../testing/logicStories.ts';
 import { testVariableId } from '../../testing/testId.ts';
-import { TextEnvironment } from '../../testing/textEnvironment.tsx';
+import { TextEnvironmentStoryHost } from '../../testing/textEnvironment.tsx';
 import { conditionalTextOf } from './conditionalTextModel.ts';
 import type { LogicState } from './logicModel.ts';
 import type { LogicKind } from './logicOptions.ts';
@@ -76,36 +74,26 @@ function Harness({
     />
   );
   return (
-    <ProtocolLocalizationProvider
-      localization={{ defaultLocale: 'en', locales: ['en'] }}
+    <TextEnvironmentStoryHost
+      scope={PERSON_SCOPE}
+      initialConditions={conditions}
+      changesLogic={changesLogic}
     >
-      <DialogProvider>
-        <TextEnvironment
-          scope={PERSON_SCOPE}
-          initialConditions={conditions}
-          changesLogic={changesLogic}
-        >
-          {inDialog ? (
-            <Dialog
-              open
-              title="Dynamic attribute"
-              footer={<Button>Save</Button>}
-            >
-              {settings}
-            </Dialog>
-          ) : (
-            <div className="max-w-full p-4">
-              <div className="max-w-full" style={{ width: `${width}rem` }}>
-                {settings}
-              </div>
-            </div>
-          )}
-          <output data-testid="logic" hidden>
-            {JSON.stringify(state)}
-          </output>
-        </TextEnvironment>
-      </DialogProvider>
-    </ProtocolLocalizationProvider>
+      {inDialog ? (
+        <Dialog open title="Dynamic attribute" footer={<Button>Save</Button>}>
+          {settings}
+        </Dialog>
+      ) : (
+        <div className="max-w-full p-4">
+          <div className="max-w-full" style={{ width: `${width}rem` }}>
+            {settings}
+          </div>
+        </div>
+      )}
+      <output data-testid="logic" hidden>
+        {JSON.stringify(state)}
+      </output>
+    </TextEnvironmentStoryHost>
   );
 }
 
@@ -421,20 +409,16 @@ export const OnlyRead: Story = {
 function KindChoice() {
   const [kind, setKind] = useState<LogicKind>();
   return (
-    <ProtocolLocalizationProvider
-      localization={{ defaultLocale: 'en', locales: ['en'] }}
-    >
-      <TextEnvironment scope={PERSON_SCOPE}>
-        <div className="max-w-xl p-4">
-          <LogicKindChoice
-            name="story-kind"
-            subject="wording"
-            onChoose={setKind}
-          />
-        </div>
-        <output data-testid="kind">{kind ?? 'none'}</output>
-      </TextEnvironment>
-    </ProtocolLocalizationProvider>
+    <TextEnvironmentStoryHost scope={PERSON_SCOPE}>
+      <div className="max-w-xl p-4">
+        <LogicKindChoice
+          name="story-kind"
+          subject="wording"
+          onChoose={setKind}
+        />
+      </div>
+      <output data-testid="kind">{kind ?? 'none'}</output>
+    </TextEnvironmentStoryHost>
   );
 }
 

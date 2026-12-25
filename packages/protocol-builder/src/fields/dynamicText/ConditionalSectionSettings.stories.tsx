@@ -23,7 +23,7 @@ import {
 import {
   expectNotClipped,
   pressBesideDialog,
-} from '../../testing/logicStories.tsx';
+} from '../../testing/logicStories.ts';
 
 const ADULT_CONTENT = 'The next questions are about your friend.';
 const BY_RULES = [

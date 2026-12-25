@@ -23,7 +23,7 @@ import {
 import {
   expectNotClipped,
   pressBesideDialog,
-} from '../../testing/logicStories.tsx';
+} from '../../testing/logicStories.ts';
 import { hostBarsStyle } from '../hostBars.ts';
 import { functionValueName } from './functionDraft.ts';
 

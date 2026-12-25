@@ -5,9 +5,8 @@ import {
   conditionCases,
   type SectionCase,
 } from '../../localization/messageDocument.ts';
-import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { casesByRules, PERSON_SCOPE } from '../../testing/logicStories.tsx';
-import { TextEnvironment } from '../../testing/textEnvironment.tsx';
+import { casesByRules, PERSON_SCOPE } from '../../testing/logicStories.ts';
+import { TextEnvironmentStoryHost } from '../../testing/textEnvironment.tsx';
 import { LogicCaption } from './LogicCaption.tsx';
 
 const { state, conditions } = casesByRules(3);
@@ -16,26 +15,25 @@ const CASES: readonly SectionCase[] = conditionCases(state.conditionVersions);
 /** The caption of each case of a conditional section, one under the other. */
 function Harness({ width }: Readonly<{ width: number }>) {
   return (
-    <ProtocolLocalizationProvider
-      localization={{ defaultLocale: 'en', locales: ['en'] }}
+    <TextEnvironmentStoryHost
+      scope={PERSON_SCOPE}
+      initialConditions={conditions}
     >
-      <TextEnvironment scope={PERSON_SCOPE} initialConditions={conditions}>
-        <div
-          className="flex max-w-full flex-col items-start gap-3 p-4"
-          style={{ width: `${width}rem` }}
-        >
-          {CASES.map((sectionCase, index) => (
-            <div key={sectionCase.key} data-caption="">
-              <LogicCaption
-                blockMeta={{ kind: 'conditions' }}
-                sectionCase={sectionCase}
-                index={index}
-              />
-            </div>
-          ))}
-        </div>
-      </TextEnvironment>
-    </ProtocolLocalizationProvider>
+      <div
+        className="flex max-w-full flex-col items-start gap-3 p-4"
+        style={{ width: `${width}rem` }}
+      >
+        {CASES.map((sectionCase, index) => (
+          <div key={sectionCase.key} data-caption="">
+            <LogicCaption
+              blockMeta={{ kind: 'conditions' }}
+              sectionCase={sectionCase}
+              index={index}
+            />
+          </div>
+        ))}
+      </div>
+    </TextEnvironmentStoryHost>
   );
 }
 
