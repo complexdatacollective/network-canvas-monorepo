@@ -91,7 +91,7 @@ const messages = defineMessages({
   inOtherDynamicAttribute: {
     id: 'protocolBuilder.dynamicAttributesSection.inOtherDynamicAttribute',
     defaultMessage:
-      '{entity, select, node {the dynamic attribute “{name}” of the node type “{type}”} edge {the dynamic attribute “{name}” of the edge type “{type}”} ego {the dynamic attribute “{name}” of the participant} other {the dynamic attribute “{name}” of the interview}}',
+      '{entity, select, node {the dynamic attribute “{name}” of the node type “{type}”} edge {the dynamic attribute “{name}” of the edge type “{type}”} ego {the dynamic attribute “{name}” of the ego} other {the dynamic attribute “{name}” of the interview}}',
     description:
       'One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted: a dynamic attribute of something else in the codebook. entity is node, edge, ego (the participant) or interview. name is that dynamic attribute’s name; type is the name of the node or edge type.',
   },

@@ -47,7 +47,7 @@ const messages = defineMessages({
   dynamicAttributeProblem: {
     id: 'protocolBuilder.dynamicAttributeProblem.ownedProblem',
     defaultMessage:
-      '{entity, select, node {Dynamic attribute “{name}” of {type} nodes: {problem}} edge {Dynamic attribute “{name}” of {type} edges: {problem}} ego {Dynamic attribute “{name}” of the participant: {problem}} other {Dynamic attribute “{name}” of the interview: {problem}}}',
+      '{entity, select, node {Dynamic attribute “{name}” of {type} nodes: {problem}} edge {Dynamic attribute “{name}” of {type} edges: {problem}} ego {Dynamic attribute “{name}” of the ego: {problem}} other {Dynamic attribute “{name}” of the interview: {problem}}}',
     description:
       'Names a problem with one dynamic attribute, in the list of problems of the codebook editor. entity is node, edge, ego (the participant) or interview. name is the dynamic attribute’s name; type is the name of the node or edge type, such as “Person” or “Friends”. problem is a whole sentence saying what is wrong.',
   },

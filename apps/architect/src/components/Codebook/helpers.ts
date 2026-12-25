@@ -78,7 +78,7 @@ const extraMessages = defineMessages({
   },
   egoDynamicAttribute: {
     id: 'architect.codebook.usage.egoDynamicAttribute',
-    defaultMessage: 'Used in the participant’s dynamic attribute “{name}”',
+    defaultMessage: 'Used in the ego’s dynamic attribute “{name}”',
     description:
       "Entry in the Used In cell of a codebook attribute: the value of a dynamic attribute of the participant (the person being interviewed) depends on the attribute. A dynamic attribute is an attribute whose value is worked out during the interview. name is the dynamic attribute's name.",
   },

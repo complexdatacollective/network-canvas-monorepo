@@ -477,7 +477,7 @@ describe('printable summary codebook', () => {
     );
     expect(usedInCell(SHY)).toHaveTextContent('Used in the label of “Person”');
     expect(usedInCell(EGO_NICKNAME)).toHaveTextContent(
-      'Used in the participant’s dynamic attribute “greeting”',
+      'Used in the ego’s dynamic attribute “greeting”',
     );
   });
 });

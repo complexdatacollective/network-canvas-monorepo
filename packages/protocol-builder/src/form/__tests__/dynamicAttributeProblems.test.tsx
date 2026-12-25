@@ -186,7 +186,7 @@ describe('namedCodebookDefinitionProblem', () => {
   it.each<[CodebookSubject, string]>([
     [PERSON, 'of Person nodes'],
     [{ entity: 'edge', type: PERSON.type }, 'of Person edges'],
-    [{ entity: 'ego' }, 'of the participant'],
+    [{ entity: 'ego' }, 'of the ego'],
     [{ entity: 'interview' }, 'of the interview'],
   ])('names a dynamic attribute of %o by its name and owner', (subject, of) => {
     if (attributeProblem === undefined) throw new Error('expected a problem');

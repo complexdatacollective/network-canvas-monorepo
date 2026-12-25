@@ -951,11 +951,7 @@ describe('the attributes a passphrase protects', () => {
           1,
           'a rule in the dynamic attributes of the "knows" edge type compares',
         ],
-        [
-          'ego',
-          2,
-          '2 rules in the dynamic attributes of the participant compare',
-        ],
+        ['ego', 2, '2 rules in the dynamic attributes of the ego compare'],
         [
           'interview',
           1,

@@ -558,9 +558,9 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
     ]);
   });
 
-  it('names the participant’s dynamic attribute', () => {
+  it('names the ego’s dynamic attribute', () => {
     expect(usageOf({ entity: 'ego' }, EGO_NICKNAME)).toEqual([
-      'Used in the participant’s dynamic attribute “greeting”',
+      'Used in the ego’s dynamic attribute “greeting”',
     ]);
   });
 
