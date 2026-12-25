@@ -34,16 +34,9 @@ const errorMessages = defineMessages({
   attributeInUse: {
     id: 'architect.codebook.error.attributeInUse',
     defaultMessage:
-      'This attribute is in use and cannot be deleted. Remove it from the stages listed under “Used in” first.',
-    description:
-      'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
-  },
-  dynamicAttributeInUse: {
-    id: 'architect.codebook.error.dynamicAttributeInUse',
-    defaultMessage:
       'This attribute is in use and cannot be deleted. Remove it from the places listed under “Used in” first.',
     description:
-      'Error shown in the confirmation dialog on the Codebook page of Architect when the researcher tries to delete a dynamic attribute that a stage or another part of the codebook still uses. “Used in” is the heading of the column that lists those places.',
+      'Error shown in the confirmation dialog on the Codebook page of Architect when the researcher tries to delete an attribute or a dynamic attribute that a stage or another part of the codebook still uses. “Used in” is the heading of the column that lists those places.',
   },
   typeInUse: {
     id: 'architect.codebook.error.typeInUse',
@@ -334,7 +327,7 @@ export const deleteDynamicAttributeAsync = createAppAsyncThunk(
   ) => {
     // Rejects for the same reason as `deleteVariableAsync`.
     if (getDynamicAttributeUses(getState()).has(id)) {
-      throw new Error(createMessageError(errorMessages.dynamicAttributeInUse));
+      throw new Error(createMessageError(errorMessages.attributeInUse));
     }
     dispatch(codebookSlice.actions.deleteDynamicAttribute({ owner, id }));
   },
