@@ -3293,7 +3293,6 @@
   "protocolBuilder.variableRoleConflictsAlert.unknownStage": "una fase sconosciuta",
   "protocolBuilder.variableRoleConflictsAlert.valuesWrittenOutsideAFormBypass": "I valori registrati al di fuori di un modulo aggirano le regole di convalida dell’attributo, quindi altri moduli possono ricevere valori che rifiuterebbero. Rimuovi ciascuno degli attributi qui sotto dal modulo oppure dall’altra fase.",
   "protocolBuilder.variableValidation.codebookRenderingContradiction": "Queste regole sono salvate sull’attributo stesso, quindi sono i controlli di inserimento del codebook, e non quelli di questo modulo, a stabilire se possono essere soddisfatte. {contradiction}",
-  "protocolBuilder.variableValidation.draftUnvalidatedElsewhere": "«{variableName}» viene assegnato senza convalida da una domanda di questa fase, quindi non può essere usato come campo del modulo",
   "protocolBuilder.variableValidation.draftValidatedElsewhere": "«{variableName}» è raccolto dal modulo di questa fase, quindi non può essere assegnato da questa domanda (i valori assegnati qui aggirerebbero la sua convalida)",
   "protocolBuilder.variableValidation.earliestDateUnset": "Senza una data minima, l’elenco degli anni tra cui sceglie la persona partecipante inizia dal 1920.",
   "protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis": "Qualsiasi attributo confrontabile renderebbe impossibile soddisfare questa regola.",

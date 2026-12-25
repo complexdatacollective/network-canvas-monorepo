@@ -3293,7 +3293,6 @@
   "protocolBuilder.variableRoleConflictsAlert.unknownStage": "某個未知階段",
   "protocolBuilder.variableRoleConflictsAlert.valuesWrittenOutsideAFormBypass": "在表單以外寫入的值會略過屬性的驗證規則，因此其他地方的表單可能會收到原本會拒絕的值。對於下列每個屬性，請將其從表單或另一個階段中移除。",
   "protocolBuilder.variableValidation.codebookRenderingContradiction": "這些規則儲存在屬性本身，因此能否符合規則取決於編碼簿本身的輸入控制項，而非此表單的控制項。{contradiction}",
-  "protocolBuilder.variableValidation.draftUnvalidatedElsewhere": "「{variableName}」已由此階段的某個提示在未經驗證的情況下指定，因此不能用作表單欄位",
   "protocolBuilder.variableValidation.draftValidatedElsewhere": "「{variableName}」已由此階段的表單收集，因此不能由此提示指定（在此指定的值會略過該屬性的驗證）",
   "protocolBuilder.variableValidation.earliestDateUnset": "未設定最早日期時，參與者可選擇的年份清單從 1920 年開始。",
   "protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis": "無論選擇哪個可比較的屬性，此規則都不可能成立。",

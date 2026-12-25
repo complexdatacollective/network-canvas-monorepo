@@ -3293,7 +3293,6 @@
   "protocolBuilder.variableRoleConflictsAlert.unknownStage": "未知阶段",
   "protocolBuilder.variableRoleConflictsAlert.valuesWrittenOutsideAFormBypass": "在表单之外写入的值会绕过属性的验证规则，因此其他位置的表单可能会收到本应拒绝的值。对于下方的每个属性，请将其从表单或另一个阶段中移除。",
   "protocolBuilder.variableValidation.codebookRenderingContradiction": "这些规则保存在属性本身上，因此能否满足这些规则取决于编码簿自身的输入控件，而非此表单的输入控件。{contradiction}",
-  "protocolBuilder.variableValidation.draftUnvalidatedElsewhere": "此阶段中的某个提示会在不经验证的情况下赋值给“{variableName}”，因此它不能用作表单字段",
   "protocolBuilder.variableValidation.draftValidatedElsewhere": "“{variableName}”由此阶段的表单收集，因此不能由此提示赋值（在此处赋的值会绕过其验证）",
   "protocolBuilder.variableValidation.earliestDateUnset": "未设置最早日期时，参与者可选择的年份列表从 1920 年开始。",
   "protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis": "与任何可比较的属性进行比较都会使此规则无法满足。",

@@ -3293,7 +3293,6 @@
   "protocolBuilder.variableRoleConflictsAlert.unknownStage": "uma etapa desconhecida",
   "protocolBuilder.variableRoleConflictsAlert.valuesWrittenOutsideAFormBypass": "Os valores gravados fora de um formulário contornam as regras de validação do atributo, então formulários em outras etapas podem receber valores que rejeitariam. Remova cada atributo abaixo do formulário ou da outra etapa.",
   "protocolBuilder.variableValidation.codebookRenderingContradiction": "Estas regras são salvas no próprio atributo, então são os controles de entrada do livro de códigos — e não os deste formulário — que decidem se elas podem ser atendidas. {contradiction}",
-  "protocolBuilder.variableValidation.draftUnvalidatedElsewhere": "“{variableName}” é atribuído sem validação por uma pergunta desta etapa, então não pode ser usado como campo de formulário",
   "protocolBuilder.variableValidation.draftValidatedElsewhere": "“{variableName}” é coletado pelo formulário desta etapa, então não pode ser atribuído por esta pergunta (os valores atribuídos aqui contornariam a validação do formulário)",
   "protocolBuilder.variableValidation.earliestDateUnset": "Sem uma data mínima, a lista de anos entre os quais a pessoa participante escolhe começa em 1920.",
   "protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis": "Qualquer atributo comparável tornaria esta regra impossível de atender.",

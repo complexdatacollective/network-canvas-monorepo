@@ -3293,7 +3293,6 @@
   "protocolBuilder.variableRoleConflictsAlert.unknownStage": "een onbekende fase",
   "protocolBuilder.variableRoleConflictsAlert.valuesWrittenOutsideAFormBypass": "Waarden die buiten een formulier worden vastgelegd, omzeilen de validatieregels van het attribuut, waardoor formulieren elders waarden kunnen krijgen die ze zouden afwijzen. Haal elk attribuut hieronder weg uit het formulier of uit de andere fase.",
   "protocolBuilder.variableValidation.codebookRenderingContradiction": "Deze regels worden bij het attribuut zelf opgeslagen. Daarom bepalen de invoerelementen van het codeboek – en niet die van dit formulier – of eraan kan worden voldaan. {contradiction}",
-  "protocolBuilder.variableValidation.draftUnvalidatedElsewhere": "“{variableName}” wordt in deze fase zonder validatie toegewezen door een prompt en kan daarom niet als formulierveld worden gebruikt",
   "protocolBuilder.variableValidation.draftValidatedElsewhere": "“{variableName}” wordt verzameld door het formulier van deze fase en kan daarom niet door deze prompt worden toegewezen (waarden die hier worden toegewezen, zouden de validatie ervan omzeilen)",
   "protocolBuilder.variableValidation.earliestDateUnset": "Zonder vroegste datum begint de lijst met jaren waaruit de deelnemer kiest bij 1920.",
   "protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis": "Met elk vergelijkbaar attribuut zou het onmogelijk worden om aan deze regel te voldoen.",

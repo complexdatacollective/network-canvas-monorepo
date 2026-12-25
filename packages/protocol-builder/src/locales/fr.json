@@ -3293,7 +3293,6 @@
   "protocolBuilder.variableRoleConflictsAlert.unknownStage": "une étape inconnue",
   "protocolBuilder.variableRoleConflictsAlert.valuesWrittenOutsideAFormBypass": "Les valeurs écrites en dehors d’un formulaire contournent les règles de validation de l’attribut : des formulaires situés ailleurs peuvent donc recevoir des valeurs qu’ils refuseraient. Pour chaque attribut ci-dessous, retirez-le soit du formulaire, soit de l’autre étape.",
   "protocolBuilder.variableValidation.codebookRenderingContradiction": "Ces règles sont enregistrées sur l’attribut lui-même : ce sont donc les commandes de saisie du livre de codes qui déterminent si elles peuvent être satisfaites, et non celles de ce formulaire. {contradiction}",
-  "protocolBuilder.variableValidation.draftUnvalidatedElsewhere": "« {variableName} » est attribué sans validation par une consigne de cette étape : il ne peut donc pas être utilisé comme champ de formulaire",
   "protocolBuilder.variableValidation.draftValidatedElsewhere": "« {variableName} » est recueilli par le formulaire de cette étape : il ne peut donc pas être attribué par cette consigne (les valeurs attribuées ici contourneraient sa validation)",
   "protocolBuilder.variableValidation.earliestDateUnset": "Sans date minimale, la liste des années proposée à la personne participante commence en 1920.",
   "protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis": "Tout attribut comparable rendrait cette règle impossible à satisfaire.",

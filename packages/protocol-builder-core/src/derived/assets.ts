@@ -166,16 +166,3 @@ export const withDisplayNames = (
 export const displayAssetManifestOf = memoizeByProtocol(
   ({ assetManifest = {} }) => withDisplayNames(assetManifest),
 );
-
-/** Where a protocol file contains the file of a resource, if it has one. */
-export const getAssetPath = (
-  assetManifest: Readonly<Record<string, Asset>>,
-  assetId: string,
-): string | null => {
-  const asset = Object.hasOwn(assetManifest, assetId)
-    ? assetManifest[assetId]
-    : undefined;
-  return asset !== undefined && 'source' in asset
-    ? `assets/${asset.source}`
-    : null;
-};

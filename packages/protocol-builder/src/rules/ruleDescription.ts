@@ -735,7 +735,7 @@ export const edgeCountMessages = defineMessages({
 });
 
 /** How a rule that compares the result of a function reads. */
-export const functionRuleMessages = defineMessages({
+const functionRuleMessages = defineMessages({
   hasAnswer: {
     id: 'protocolBuilder.ruleDescription.functionHasAnswer',
     defaultMessage: 'has an answer',

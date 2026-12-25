@@ -3293,7 +3293,6 @@
   "protocolBuilder.variableRoleConflictsAlert.unknownStage": "an unknown stage",
   "protocolBuilder.variableRoleConflictsAlert.valuesWrittenOutsideAFormBypass": "Values written outside a form bypass the attribute's validation rules, so forms elsewhere can receive values they would reject. For each attribute below, remove it from either the form or the other stage.",
   "protocolBuilder.variableValidation.codebookRenderingContradiction": "These rules are saved on the attribute itself, so the codebook’s own input controls decide whether they can be met — not this form’s. {contradiction}",
-  "protocolBuilder.variableValidation.draftUnvalidatedElsewhere": "\"{variableName}\" is assigned without validation by a prompt in this stage, so it cannot be used as a form field",
   "protocolBuilder.variableValidation.draftValidatedElsewhere": "\"{variableName}\" is collected by this stage's form, so it cannot be assigned by this prompt (values assigned here would bypass its validation)",
   "protocolBuilder.variableValidation.earliestDateUnset": "Without an earliest date, the list of years that the participant chooses from starts in 1920.",
   "protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis": "Every comparable attribute would make this rule impossible to satisfy.",

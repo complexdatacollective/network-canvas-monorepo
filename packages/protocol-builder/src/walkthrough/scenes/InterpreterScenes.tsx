@@ -160,7 +160,7 @@ const ARROW = { length: 18, halfWidth: 12 } as const;
  * strength whether or not the edge exists, since it shows the direction
  * asked.
  */
-export function JoinedNodes({
+function JoinedNodes({
   centre,
   from,
   to,

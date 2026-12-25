@@ -3293,7 +3293,6 @@
   "protocolBuilder.variableRoleConflictsAlert.unknownStage": "einem unbekannten Abschnitt",
   "protocolBuilder.variableRoleConflictsAlert.valuesWrittenOutsideAFormBypass": "Werte, die außerhalb eines Formulars gesetzt werden, umgehen die Prüfregeln des Attributs, sodass Formulare an anderer Stelle Werte erhalten können, die sie ablehnen würden. Entfernen Sie jedes der folgenden Attribute entweder aus dem Formular oder aus dem anderen Abschnitt.",
   "protocolBuilder.variableValidation.codebookRenderingContradiction": "Diese Regeln werden am Attribut selbst gespeichert. Ob sie erfüllt werden können, entscheiden daher die Eingabeelemente des Codebuchs – nicht die dieses Formulars. {contradiction}",
-  "protocolBuilder.variableValidation.draftUnvalidatedElsewhere": "„{variableName}“ wird von einer Frage in diesem Abschnitt ohne Validierung zugewiesen und kann daher nicht als Formularfeld verwendet werden",
   "protocolBuilder.variableValidation.draftValidatedElsewhere": "„{variableName}“ wird vom Formular dieses Abschnitts erfasst und kann daher nicht von dieser Frage zugewiesen werden (hier zugewiesene Werte würden seine Validierung umgehen)",
   "protocolBuilder.variableValidation.earliestDateUnset": "Ohne frühestes Datum beginnt die Liste der Jahre, aus der die teilnehmende Person wählt, mit dem Jahr 1920.",
   "protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis": "Jedes vergleichbare Attribut würde diese Regel unerfüllbar machen.",

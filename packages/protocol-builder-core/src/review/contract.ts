@@ -87,7 +87,7 @@ export type FindingCategory = (typeof FINDING_CATEGORIES)[number];
  */
 export const FIX_OPERATION_KINDS = ['set', 'remove', 'insert'] as const;
 
-export const FixOperationSchema = z.strictObject({
+const FixOperationSchema = z.strictObject({
   op: z.enum(FIX_OPERATION_KINDS),
   path: z.string().startsWith('/'),
   value: z.string().nullable(),
@@ -95,7 +95,7 @@ export const FixOperationSchema = z.strictObject({
 
 export type FixOperation = z.infer<typeof FixOperationSchema>;
 
-export const FindingFixSchema = z.strictObject({
+const FindingFixSchema = z.strictObject({
   /** What the fix does and why it helps, as one or two plain sentences. */
   summary: z.string(),
   /**
@@ -110,8 +110,6 @@ export const FindingFixSchema = z.strictObject({
    */
   operations: z.array(FixOperationSchema),
 });
-
-export type FindingFix = z.infer<typeof FindingFixSchema>;
 
 export const FindingSchema = z.strictObject({
   /** Unique within its review. */
@@ -196,7 +194,7 @@ export const REVIEW_ERROR_CODES = [
 export type ReviewErrorCode = (typeof REVIEW_ERROR_CODES)[number];
 
 /** Which of a provider's budgets is spent. */
-export const PROVIDER_LIMIT_CODES = ['daily_limit', 'monthly_limit'] as const;
+const PROVIDER_LIMIT_CODES = ['daily_limit', 'monthly_limit'] as const;
 
 /** Whether one provider can run a review now. */
 export const ProviderAvailabilitySchema = z.strictObject({

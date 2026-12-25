@@ -3293,7 +3293,6 @@
   "protocolBuilder.variableRoleConflictsAlert.unknownStage": "مرحلة غير معروفة",
   "protocolBuilder.variableRoleConflictsAlert.valuesWrittenOutsideAFormBypass": "القيم المكتوبة خارج النموذج تتجاوز قواعد التحقق الخاصة بالسمة، لذا قد تتلقى النماذج في أماكن أخرى قيمًا كانت سترفضها. أزل كل سمة مدرجة أدناه من النموذج أو من المرحلة الأخرى.",
   "protocolBuilder.variableValidation.codebookRenderingContradiction": "تُحفظ هذه القواعد على السمة نفسها، لذا فإن عناصر الإدخال الخاصة بدليل الترميز هي التي تحدد إمكان استيفائها، لا عناصر هذا النموذج. {contradiction}",
-  "protocolBuilder.variableValidation.draftUnvalidatedElsewhere": "السمة «{variableName}» يُسندها سؤال في هذه المرحلة دون تحقق من الصحة، فلا يمكن استخدامها حقلًا في النموذج",
   "protocolBuilder.variableValidation.draftValidatedElsewhere": "السمة «{variableName}» يجمعها نموذج هذه المرحلة، فلا يمكن لهذا السؤال إسنادها (القيم المسندة هنا تتجاوز التحقق من صحتها)",
   "protocolBuilder.variableValidation.earliestDateUnset": "عند عدم تحديد أبكر تاريخ، تبدأ قائمة السنوات التي يختار منها المشارك من عام 1920.",
   "protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis": "أي سمة قابلة للمقارنة ستجعل استيفاء هذه القاعدة مستحيلًا.",

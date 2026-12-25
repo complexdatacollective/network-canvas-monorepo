@@ -94,7 +94,7 @@ export const variableTypeLabel = (
  * own name for the type, and complete over it, so a type the schema adds
  * fails to typecheck here rather than falling through to a default colour.
  */
-export const VARIABLE_TYPE_BADGE_COLORS = {
+const VARIABLE_TYPE_BADGE_COLORS = {
   text: 'cerulean-blue',
   number: 'paradise-pink',
   boolean: 'neon-carrot',
