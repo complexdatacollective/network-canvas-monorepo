@@ -1,6 +1,5 @@
 import type { ExtractedAsset } from '@codaco/protocol-validation';
-
-import type { CatalogueEntry } from '../../../../packages/protocols/catalogue';
+import type { CatalogueEntry } from '@codaco/protocols/catalogue';
 
 export const createAssetUrlMap = (
   assetModules: Record<string, string>,
@@ -12,7 +11,10 @@ export const createAssetUrlMap = (
     ]),
   );
 
-const assetUrlByPath = createAssetUrlMap(
+// The one eager glob of the bundled files: it emits every file that it matches
+// into the build. The Development protocol is left out, because only
+// development builds offer it, and it ships a large video.
+export const assetUrlByPath = createAssetUrlMap(
   import.meta.glob<string>(
     [
       '../../../../packages/protocols/sample/assets/*',
@@ -29,8 +31,7 @@ const assetUrlByPath = createAssetUrlMap(
 
 // URLs of every file that the Sample protocol and the templates use, for
 // warming the offline cache so that they can be installed into the library
-// with no network. The Development protocol is intentionally excluded: only
-// development builds offer it, and it ships a large video.
+// with no network.
 export const bundledTemplateAssetUrls: string[] = [...assetUrlByPath.values()];
 
 // Fetches the bundled files of a catalogue entry into Blobs keyed by their
