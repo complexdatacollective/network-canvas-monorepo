@@ -57,7 +57,9 @@ const comparesNodes = (
  * Whether the node that the function `functionId` is about has the most, or the
  * fewest, edges of all the nodes of its own type in the whole interview. Nodes
  * that tie for the most, or for the fewest, all match. No node matches where
- * every node of the type has the same number, because then none stands out.
+ * every node of the type has the same number, because then none stands out. A
+ * node that is not saved yet, such as the card of a roster, is compared as one
+ * of the nodes of its type, so its result does not change when it is saved.
  */
 const standsOut = (
   functionId: string,
@@ -76,7 +78,10 @@ const standsOut = (
     (id === undefined ? undefined : connectivity.typeOf(id)) ??
     sources.types?.[about];
   if (nodeType === undefined) return false;
-  const { min, max } = connectivity.extremes(nodeType, edgeType);
+  const saved = connectivity.extremes(nodeType, edgeType);
+  // The network does not have a node that is not saved yet.
+  const min = Math.min(saved.min, own);
+  const max = Math.max(saved.max, own);
   return min !== max && own === (operator === 'MOST' ? max : min);
 };
 

@@ -216,6 +216,53 @@ describe('a rule about Number of edges', () => {
     expect(met(PERSON, 'MOST')).toBe(false);
     // The only place has as many edges as any other, so none stands out.
     expect(met(PLACE, 'FEWEST')).toBe(false);
+    // Nobody of the type is saved.
+    expect(met(testTypeId('nobody'), 'FEWEST')).toBe(false);
+  });
+
+  it('gives a node that is not saved yet the result that it has once it is saved', () => {
+    // Everyone who is saved has an edge, so nobody saved has the lowest number
+    // that a new person has.
+    const joined = {
+      ...network,
+      nodes: [node('ada'), node('ben'), node('cat')],
+      edges: [edge('ada', 'ben', KNOWS), edge('cat', 'ada', KNOWS)],
+    };
+    // Everyone who is saved has the same number.
+    const pair = {
+      ...network,
+      nodes: [node('ada'), node('ben')],
+      edges: [edge('ada', 'ben', KNOWS)],
+    };
+    const met = (
+      { nodes, edges }: NcNetwork,
+      operator: FunctionRuleOperator,
+      id?: string,
+    ) =>
+      holds(
+        { rules: [edgesRule(operator)] },
+        stageSourcesOf(
+          readsOf({ ...network, nodes, edges }, undefined, {
+            [EDGES]: edgesOf('node', KNOWS),
+          }),
+          {
+            attributes: { node: {} },
+            types: { node: PERSON },
+            ...(id !== undefined && { ids: { node: id } }),
+          },
+        ),
+      );
+    for (const saved of [joined, pair]) {
+      const withDan = { ...saved, nodes: [...saved.nodes, node('dan')] };
+      for (const [operator, expected] of [
+        ['FEWEST', true],
+        ['MOST', false],
+      ] as const) {
+        expect(met(saved, operator)).toBe(expected);
+        expect(met(saved, operator, 'dan')).toBe(expected);
+        expect(met(withDan, operator, 'dan')).toBe(expected);
+      }
+    }
   });
 
   it('matches nothing where no node is on screen, and for a function that does not compare nodes', () => {
