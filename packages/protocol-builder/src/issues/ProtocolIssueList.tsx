@@ -15,7 +15,7 @@ import VariableRoleConflictsAlert from './VariableRoleConflictsAlert.tsx';
  */
 export default function ProtocolIssueList({ onNavigate }: IssueNoteProps) {
   return (
-    <div className="min-h-0 overflow-y-auto p-4">
+    <div className="shrink-0 p-4">
       <DefaultLanguageTextAlert onNavigate={onNavigate} />
       <LabelCollisionsAlert onNavigate={onNavigate} />
       <TestingMapboxTokenAlert />

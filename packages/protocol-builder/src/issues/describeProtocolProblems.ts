@@ -664,9 +664,9 @@ const refusalMessages = defineMessages({
   labelCollisions: {
     id: 'protocolBuilder.labelCollisions.downloadRefused',
     defaultMessage:
-      'Some answer options or diseases have the same label in one of the protocol’s languages, so participants could not tell them apart. They are listed under Issues in the toolbar. The protocol can’t be downloaded until each pair has different labels.',
+      'Some answer options or diseases have the same label in one of the protocol’s languages, so participants could not tell them apart. They are listed under Issues. The protocol can’t be downloaded until each pair has different labels.',
     description:
-      'Shown in the dialog that refuses to download (or send) a protocol while two answer options of one attribute, or two diseases of a Narrative Pedigree stage, have the same label in one of the protocol’s languages, as a participant would see it: written the same, differing only in capital letters or spaces at either end, or because one has no translation in that language and shows another language’s text instead. Researcher-facing. “Issues” is the label of the toolbar button that opens a panel naming each pair.',
+      'Shown in the dialog that refuses to download (or send) a protocol while two answer options of one attribute, or two diseases of a Narrative Pedigree stage, have the same label in one of the protocol’s languages, as a participant would see it: written the same, differing only in capital letters or spaces at either end, or because one has no translation in that language and shows another language’s text instead. Researcher-facing. “Issues” is the label of the button that opens a panel naming each pair.',
   },
   missingBuiltInWording: {
     id: 'protocolBuilder.builtInWording.missingInDefaultLanguage',

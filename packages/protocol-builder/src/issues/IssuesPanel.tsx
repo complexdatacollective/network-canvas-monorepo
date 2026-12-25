@@ -112,7 +112,7 @@ export default function IssuesPanel({ stage, onNavigate }: IssuesPanelProps) {
           counts them. */}
       <div className="flex min-h-0 flex-col overflow-y-auto [counter-reset:issue]">
         {rows.length > 0 && (
-          <ol className="m-0 list-none overflow-y-auto p-0">
+          <ol className="m-0 shrink-0 list-none p-0">
             {rows.map((row) => (
               <li
                 key={row.id}
@@ -134,7 +134,7 @@ export default function IssuesPanel({ stage, onNavigate }: IssuesPanelProps) {
             </div>
             <ol
               aria-labelledby={elsewhereHeadingId}
-              className="m-0 list-none overflow-y-auto p-0"
+              className="m-0 shrink-0 list-none p-0"
             >
               {elsewhere.map((row) => (
                 <li
