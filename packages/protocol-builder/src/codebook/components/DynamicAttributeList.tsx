@@ -127,9 +127,8 @@ export const matchingDynamicAttributes = (
 /**
  * Whether any of an entity type's dynamic attributes is listed.
  */
-export const hasDynamicAttributeMatch = (
-  matches: DynamicAttributeMatches,
-): boolean => matches.label || matches.dynamicAttributes.length > 0;
+const hasDynamicAttributeMatch = (matches: DynamicAttributeMatches): boolean =>
+  matches.label || matches.dynamicAttributes.length > 0;
 
 const barClassName =
   'bg-surface-2 text-surface-2-contrast flex w-full min-w-0 items-center gap-3 rounded px-4 py-3 text-start';

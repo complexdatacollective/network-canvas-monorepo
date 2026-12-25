@@ -331,7 +331,7 @@ const pill = (props: VariablePillProps, key: number) => (
  * wording that Network Canvas supplies, or the pill of its versions, for the
  * inline logic of researcher text (`inlineLogic`).
  */
-export function MessageNodesSummary({
+function MessageNodesSummary({
   nodes,
   markdown,
   multiline,
