@@ -14,8 +14,7 @@ import {
 } from '@codaco/fresco-ui/Popover';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-
-import type { ProtocolWithInterviews } from '../ProtocolsTable/ProtocolsTableClient';
+import type { ProtocolWithInterviews } from '~/queries/protocols';
 
 const messages = defineMessages({
   copyCopyingURLToClipboard: {
@@ -48,6 +47,13 @@ const messages = defineMessages({
       'Select a protocol, and the URL will be copied to your clipboard.',
     description:
       "Hint at the top of the popover opened by the Copy Unique URL button in the Participants table; explains that choosing a protocol copies the participant's link for it.",
+  },
+  liveVersion: {
+    id: 'fresco.ParticipantsTable.GenerateParticipantURLButton.liveVersion',
+    defaultMessage:
+      'A new interview uses the version that is live when the participant opens the link.',
+    description:
+      'Hint in the popover opened by the Copy Unique URL button in the Participants table. The live version of a protocol is the published version that new interviews use.',
   },
   selectAProtocol: {
     id: 'fresco.ParticipantsTable.GenerateParticipantURLButton.selectAProtocol',
@@ -104,7 +110,7 @@ export const GenerateParticipationURLButton = memo(
         </PopoverTrigger>
         <PopoverContent
           aria-label={intl.formatMessage(messages.copyUniqueURL)}
-          className="flex flex-col"
+          className="flex max-w-sm flex-col"
         >
           <Paragraph intent="smallText">
             {intl.formatMessage(messages.selectAProtocolAndTheURLWill)}
@@ -131,6 +137,9 @@ export const GenerateParticipationURLButton = memo(
             value={selectedProtocol?.id}
             placeholder={intl.formatMessage(messages.selectAProtocol)}
           />
+          <Paragraph intent="smallText" margin="none" className="mt-4">
+            {intl.formatMessage(messages.liveVersion)}
+          </Paragraph>
         </PopoverContent>
       </Popover>
     );

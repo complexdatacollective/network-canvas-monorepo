@@ -9,9 +9,8 @@ import { Button } from '@codaco/fresco-ui/Button';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import type { IncompleteInterviewUrlData } from '~/actions/interviews';
 import { useDownload } from '~/hooks/useDownload';
+import type { ProtocolWithInterviews } from '~/queries/protocols';
 import stringifyCSV from '~/utils/stringifyCSV';
-
-import type { ProtocolWithInterviews } from '../../_components/ProtocolsTable/ProtocolsTableClient';
 
 const messages = defineMessages({
   copyAnErrorOccurredWhileExportingIncompleteInterview: {
@@ -91,7 +90,10 @@ function ExportCSVInterviewURLs({
       const blob = new Blob([csv], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
       // trigger the download
-      const protocolNameWithoutExtension = protocol.name.split('.')[0];
+      const protocolNameWithoutExtension = protocol.name.replace(
+        /\.netcanvas$/i,
+        '',
+      );
       const fileName = `incomplete_interview_urls_${protocolNameWithoutExtension}.csv`;
       download(url, fileName);
       // Clean up the URL object

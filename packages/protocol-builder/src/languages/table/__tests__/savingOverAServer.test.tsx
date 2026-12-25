@@ -160,16 +160,42 @@ describe('saving the translation table over a server', () => {
     expect(screen.queryByText(SAVED_EARLIER)).not.toBeInTheDocument();
   });
 
+  const byPerson: EditorAccess = {
+    state: 'readOnly',
+    reason: { kind: 'person', displayName: Redacted.make('Example Person') },
+  };
+
+  /** A table that can be edited until `loseAccess` is called. */
+  const renderUntilAccessIsLost = () => {
+    const memory = createMemoryEditorHost({ protocol });
+    let snapshot = memory.protocol.getSnapshot();
+    const listeners = new Set<() => void>();
+    const rendered = renderTranslationTable(protocol, {
+      host: {
+        ...memory,
+        protocol: {
+          getSnapshot: () => snapshot,
+          subscribe: (listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          },
+        },
+      },
+    });
+    return {
+      ...rendered,
+      loseAccess: (access: EditorAccess) =>
+        act(() => {
+          snapshot = { ...snapshot, access };
+          for (const listener of listeners) listener();
+        }),
+    };
+  };
+
   it.each<[string, EditorAccess, string]>([
     [
       'the person who is editing',
-      {
-        state: 'readOnly',
-        reason: {
-          kind: 'person',
-          displayName: Redacted.make('Example Person'),
-        },
-      },
+      byPerson,
       'Nothing was saved, because Example Person is editing this protocol.',
     ],
     [
@@ -182,20 +208,64 @@ describe('saving the translation table over a server', () => {
       'Saved somewhere else.',
     ],
   ])(
-    'refuses to save a protocol that can only be read, naming %s',
+    'refuses to save what was typed before the protocol could only be read, naming %s',
     async (_, access, sentence) => {
-      const { onSaved, user } = renderTranslationTable(protocol, {
-        host: createMemoryEditorHost({ protocol, access }),
-      });
+      const { host, loseAccess, onSaved, user } = renderUntilAccessIsLost();
       await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
 
+      loseAccess(access);
       await user.click(saveButton());
 
       expect(await screen.findByText(sentence)).toBeInTheDocument();
       expect(onSaved).not.toHaveBeenCalled();
-      expect(closedCell(cell('1', 'French'))).toHaveAccessibleDescription(
-        'Bonjour',
-      );
+      expect(host.operations).toEqual([]);
+      expect(
+        await closedCellOnceLeft(cell('1', 'French')),
+      ).toHaveAccessibleDescription(/^Bonjour/);
     },
   );
+
+  it('keeps what was typed when the protocol can no longer be changed, and opens no other cell', async () => {
+    const { host, loseAccess, user } = renderUntilAccessIsLost();
+    const editor = await openCell(user, cell('1', 'French'));
+    await user.type(editor, 'Bonjour');
+
+    loseAccess(byPerson);
+
+    expect(editor).toHaveFocus();
+    expect(
+      screen.getByText(/Example Person is editing this protocol/, {
+        selector: '[role=status] *',
+      }),
+    ).toBeInTheDocument();
+    await user.click(closedCell(cell('2', 'French')));
+    expect(
+      await closedCellOnceLeft(cell('1', 'French')),
+    ).toHaveAccessibleDescription(/^Bonjour .*Example Person is editing/);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(host.operations).toEqual([]);
+  });
+
+  it('cannot be changed while the protocol can only be read, and says why', async () => {
+    const { host, onSaved, user } = renderTranslationTable(protocol, {
+      host: createMemoryEditorHost({ protocol, access: byPerson }),
+    });
+    expect(
+      screen.getByText(/Example Person is editing this protocol/, {
+        selector: '[role=status] *',
+      }),
+    ).toBeInTheDocument();
+    for (const control of [saveButton(), closedCell(cell('1', 'French'))]) {
+      expect(control).toHaveAttribute('aria-disabled', 'true');
+      expect(control).toHaveAccessibleDescription(
+        /Example Person is editing this protocol/,
+      );
+      await user.click(control);
+      expect(control).toHaveFocus();
+    }
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nothing was saved/)).not.toBeInTheDocument();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(host.operations).toEqual([]);
+  });
 });

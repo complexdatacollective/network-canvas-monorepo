@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import type * as Actions from '~/actions/protocols';
-import type { ProtocolWithInterviews } from '~/app/dashboard/_components/ProtocolsTable/ProtocolsTableClient';
 import { DeleteProtocolsDialog } from '~/app/dashboard/protocols/_components/DeleteProtocolsDialog';
 import { frescoLocales } from '~/i18n/locales';
 import type { DeletionSummary } from '~/lib/protocol/deletionSummary';
@@ -14,41 +13,6 @@ const { deleteProtocols, getDeletionSummary } = vi.hoisted(() => ({
   getDeletionSummary: vi.fn<typeof Actions.getDeletionSummary>(),
 }));
 vi.mock('~/actions/protocols', () => ({ deleteProtocols, getDeletionSummary }));
-
-const protocol: ProtocolWithInterviews = {
-  id: 'protocol-1',
-  liveVersionId: 'protocol-1',
-  versionNumber: 1,
-  name: 'My Protocol.netcanvas',
-  schemaVersion: 9,
-  description: null,
-  importedAt: new Date(0),
-  lastModified: new Date(0),
-  originalFileUrl: null,
-  interviews: [],
-  versions: [
-    {
-      id: 'protocol-2',
-      versionNumber: 2,
-      hash: 'hash-2',
-      name: 'My Protocol',
-      schemaVersion: 9,
-      importedAt: new Date(0),
-      publishedAt: new Date(0),
-      interviews: [],
-    },
-    {
-      id: 'protocol-1',
-      versionNumber: 1,
-      hash: 'hash-1',
-      name: 'My Protocol.netcanvas',
-      schemaVersion: 9,
-      importedAt: new Date(0),
-      publishedAt: null,
-      interviews: [],
-    },
-  ],
-};
 
 const summary = (
   interviews: number,
@@ -71,8 +35,8 @@ const summary = (
 });
 
 const renderDialog = () => {
-  const setOpen = vi.fn();
-  // A new list each time, as after a refresh of the page.
+  const onClose = vi.fn();
+  // A new object each time, as after a refresh of the page.
   const dialog = () => (
     <AppI18nProvider
       locale="en"
@@ -81,17 +45,17 @@ const renderDialog = () => {
     >
       <DeleteProtocolsDialog
         open
-        setOpen={setOpen}
-        protocolsToDelete={[protocol]}
+        onClose={onClose}
+        protocol={{ lineageId: 'protocol-1', name: 'My Protocol' }}
       />
     </AppI18nProvider>
   );
   const { rerender } = render(dialog());
-  return { setOpen, refresh: () => rerender(dialog()) };
+  return { onClose, refresh: () => rerender(dialog()) };
 };
 
 const confirmButton = () =>
-  screen.findByRole('button', { name: 'Permanently Delete' });
+  screen.findByRole('button', { name: /^Delete protocol/ });
 
 const confirm = async () => {
   const button = await confirmButton();
@@ -108,7 +72,7 @@ describe('DeleteProtocolsDialog', () => {
   it('cannot be cancelled or dismissed while the deletion runs', async () => {
     const deletion = Promise.withResolvers<{ status: 'deleted' }>();
     deleteProtocols.mockReturnValue(deletion.promise);
-    const { setOpen } = renderDialog();
+    const { onClose } = renderDialog();
 
     const dialog = await screen.findByRole('dialog');
     await confirm();
@@ -121,14 +85,58 @@ describe('DeleteProtocolsDialog', () => {
       screen.queryByRole('button', { name: 'Close' }),
     ).not.toBeInTheDocument();
     fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(setOpen).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
 
     deletion.resolve({ status: 'deleted' });
-    await waitFor(() => expect(setOpen).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(deleteProtocols).toHaveBeenCalledWith({
       lineageIds: ['protocol-1'],
       expected: [summary(0)],
     });
+  });
+
+  it('says what is deleted with every version and with the draft', async () => {
+    getDeletionSummary.mockResolvedValue([
+      {
+        ...summary(0),
+        versions: [
+          {
+            id: 'protocol-3',
+            versionNumber: 3,
+            interviews: 9,
+            notExported: 5,
+            inProgress: 4,
+          },
+          {
+            id: 'protocol-1',
+            versionNumber: 1,
+            interviews: 32,
+            notExported: 0,
+            inProgress: 0,
+          },
+        ],
+        editor: { username: 'Ana Ruiz Ortega', isYou: false },
+        hasUnpublishedChanges: true,
+        draftSequence: '12',
+      },
+    ]);
+    renderDialog();
+
+    const [draft, third, first, ...others] =
+      await screen.findAllByRole('listitem');
+    expect(others).toEqual([]);
+    expect(draft).toHaveTextContent('Unpublished changes');
+    expect(draft).toHaveTextContent('Ana Ruiz Ortega is editing');
+    expect(third).toHaveTextContent('9 interviews');
+    expect(third).toHaveTextContent('5 not exported, 4 in progress');
+    expect(first).toHaveTextContent('32 interviews');
+    expect(first).toHaveTextContent('All exported');
+    expect(
+      screen.getByText('5 interviews have not been exported.'),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Delete protocol and 41 interviews' }),
+    ).toBeEnabled();
   });
 
   it('cannot delete before it knows what would be deleted', async () => {
@@ -138,27 +146,29 @@ describe('DeleteProtocolsDialog', () => {
     expect(await confirmButton()).toBeDisabled();
 
     loading.resolve([summary(2, 1)]);
-    expect(await screen.findByText(/has not yet been/)).toBeVisible();
+    expect(
+      await screen.findByText('1 interview has not been exported.'),
+    ).toBeVisible();
     expect(await confirmButton()).toBeEnabled();
     expect(getDeletionSummary.mock.calls).toEqual([[['protocol-1']]]);
   });
 
   it('stays open with the new information when something changed', async () => {
     deleteProtocols.mockResolvedValueOnce({ status: 'changed' });
-    const { setOpen } = renderDialog();
+    const { onClose } = renderDialog();
     await waitFor(async () => expect(await confirmButton()).toBeEnabled());
-    expect(screen.queryByText(/has not yet been/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/not been exported/)).not.toBeInTheDocument();
     getDeletionSummary.mockResolvedValue([summary(1)]);
 
     await confirm();
 
     expect(await screen.findByText('Nothing was deleted')).toBeVisible();
-    expect(screen.getByText(/has not yet been/)).toBeVisible();
-    expect(setOpen).not.toHaveBeenCalled();
+    expect(screen.getByText(/not been exported/)).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
 
     deleteProtocols.mockResolvedValueOnce({ status: 'deleted' });
     await confirm();
-    await waitFor(() => expect(setOpen).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(deleteProtocols).toHaveBeenLastCalledWith({
       lineageIds: ['protocol-1'],
       expected: [summary(1)],
@@ -167,20 +177,20 @@ describe('DeleteProtocolsDialog', () => {
 
   it('stays open when the deletion failed', async () => {
     deleteProtocols.mockResolvedValue({ status: 'failed', error: 'Failed' });
-    const { setOpen, refresh } = renderDialog();
+    const { onClose, refresh } = renderDialog();
     await confirm();
     expect(await screen.findByText('An error occurred')).toBeVisible();
     refresh();
     expect(screen.getByText('An error occurred')).toBeVisible();
     expect(await confirmButton()).toBeEnabled();
-    expect(setOpen).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('cannot delete when it could not find out what would be deleted', async () => {
     getDeletionSummary.mockRejectedValue(new Error('down'));
     renderDialog();
     expect(
-      await screen.findByText('The protocols cannot be deleted now'),
+      await screen.findByText('The protocol cannot be deleted now'),
     ).toBeVisible();
     expect(await confirmButton()).toBeDisabled();
   });

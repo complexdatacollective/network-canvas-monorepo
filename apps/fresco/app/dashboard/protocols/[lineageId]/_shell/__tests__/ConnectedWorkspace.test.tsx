@@ -23,6 +23,9 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
+vi.mock('~/actions/upgradeProtocol', () => ({}));
+vi.mock('~/actions/importProtocol', () => ({}));
+vi.mock('~/actions/protocols', () => ({}));
 vi.mock('~/actions/draftSummary', () => ({ readDraftSummary: vi.fn() }));
 vi.mock('~/actions/protocolVersions', () => ({}));
 vi.mock('~/actions/protocolDrafts', () => ({}));

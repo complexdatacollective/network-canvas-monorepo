@@ -77,13 +77,16 @@ export const settingsPlace: TopBarPlace = {
   icon: Settings,
 };
 
+const ACTIVITY_PATH = '/dashboard/activity' satisfies Route;
+
 /** `true` on a page inside the place, whose link leads to the page above it. */
 export const currentAt = (
   { href }: TopBarPlace,
   pathname: string,
 ): 'page' | 'true' | undefined => {
   if (pathname === href) return 'page';
-  // Every page is inside the dashboard, so only its own page marks it.
-  if (href === '/dashboard') return undefined;
-  return pathname.startsWith(`${href}/`) ? 'true' : undefined;
+  // The address of every page starts with that of the dashboard, but only the
+  // page with all activity belongs to it.
+  const inside = href === '/dashboard' ? ACTIVITY_PATH : `${href}/`;
+  return pathname.startsWith(inside) ? 'true' : undefined;
 };

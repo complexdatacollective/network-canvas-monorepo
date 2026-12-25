@@ -117,7 +117,13 @@ const CONFIRMATIONS = {
 /** Adds, shows, downloads, repairs and deletes the resources of the protocol. */
 export default function ResourceLibrary({
   undoScope,
-}: Readonly<{ undoScope: UndoScope }>) {
+  linkedId,
+  onLinkClosed,
+}: Readonly<{
+  undoScope: UndoScope;
+  linkedId?: string;
+  onLinkClosed?: () => void;
+}>) {
   const intl = useAppIntl();
   const { protocol, resources } = useEditorHost();
   const { confirm, openDialog } = useDialog();
@@ -125,6 +131,15 @@ export default function ResourceLibrary({
   const unavailable = useImportUnavailable();
   const handleDownload = useResourceDownload();
   const [previewedId, setPreviewedId] = useState<string | null>(null);
+  const [followedId, setFollowedId] = useState<string>();
+  const linkedExists = useEditorProtocol(
+    ({ assetManifest = {} }) =>
+      linkedId !== undefined && Object.hasOwn(assetManifest, linkedId),
+  );
+  if (linkedId !== followedId) {
+    setFollowedId(linkedId);
+    if (linkedId !== undefined && linkedExists) setPreviewedId(linkedId);
+  }
   const listRef = useRef<HTMLDivElement | null>(null);
 
   // Supplying a file for a resource that the protocol file did not contain. The
@@ -227,9 +242,8 @@ export default function ResourceLibrary({
         finalFocus: () =>
           exists()
             ? null
-            : (listRef.current?.querySelector<HTMLElement>(
-                '[role="listbox"]',
-              ) ?? null),
+            : (listRef.current?.querySelector<HTMLElement>('[role="grid"]') ??
+              null),
         // The dialog stays open and shows the message of an `Error`.
         onConfirm: async () => {
           // A stage may have started to use it since the question was asked.
@@ -293,7 +307,10 @@ export default function ResourceLibrary({
         <ResourcePreviewDialog
           id={previewedId}
           onDownload={handleDownload}
-          onClose={() => setPreviewedId(null)}
+          onClose={() => {
+            setPreviewedId(null);
+            if (previewedId === linkedId) onLinkClosed?.();
+          }}
         />
       )}
     </>

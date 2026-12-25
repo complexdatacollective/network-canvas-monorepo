@@ -83,7 +83,12 @@ const interfaceText = Object.values(
 const PRESERVED_IDS = ['fresco.actions.interviews.copyAnonymousParticipant'];
 
 /** The dashboard pages read in both languages. */
-const PAGES = ['/dashboard', '/dashboard/participants', '/dashboard/settings'];
+const PAGES = [
+  '/dashboard',
+  '/dashboard/activity',
+  '/dashboard/participants',
+  '/dashboard/settings',
+];
 
 const psql = (sql) =>
   execFileSync('docker', [
@@ -251,8 +256,8 @@ try {
           detail: 'the catalog holds no structured activity details at all',
         };
       return judgeInterpolated({
-        englishText: inEnglish['/dashboard'],
-        translatedText: await textOf(page, '/dashboard'),
+        englishText: inEnglish['/dashboard/activity'],
+        translatedText: await textOf(page, '/dashboard/activity'),
         english: appEnglish,
         translated: appSpanish,
         ids,

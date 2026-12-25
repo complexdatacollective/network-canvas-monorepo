@@ -50,6 +50,7 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
           afterCopy(from);
           return Effect.void;
         },
+        writeAsset: () => Effect.die('not used'),
         confirmAsset: () => Effect.die('not used'),
         deleteAssets: () => Effect.void,
         readAsset: (key) => {

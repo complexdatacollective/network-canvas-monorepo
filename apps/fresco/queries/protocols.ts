@@ -66,6 +66,8 @@ async function prisma_getProtocols() {
 
 export type GetProtocolsQuery = Awaited<ReturnType<typeof prisma_getProtocols>>;
 
+export type ProtocolWithInterviews = GetProtocolsQuery[number];
+
 export async function getProtocols() {
   'use cache';
   cacheLife('max');

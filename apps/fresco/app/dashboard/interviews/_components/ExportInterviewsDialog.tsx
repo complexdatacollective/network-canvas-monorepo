@@ -6,8 +6,11 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import useSafeLocalStorage from '@codaco/fresco-ui/hooks/useSafeLocalStorage';
-import { ExportOptionsSchema } from '@codaco/network-exporters/options';
 import { useExportProgress } from '~/components/ExportProgressProvider';
+import {
+  type FrescoExportOptions,
+  FrescoExportOptionsSchema,
+} from '~/schemas/export';
 
 import ExportOptionsView from './ExportOptionsView';
 
@@ -21,9 +24,9 @@ const messages = defineMessages({
   beforeExportingPleaseConfirmTheExportOptions: {
     id: 'fresco.interviews.ExportInterviewsDialog.beforeExportingPleaseConfirmTheExportOptions',
     defaultMessage:
-      'Before exporting, please confirm the export options that you wish to use. These options are identical to those found in Interviewer.',
+      'Before exporting, please confirm the export options that you wish to use. Fresco keeps your choices in this browser for the next export.',
     description:
-      'Description under the title of the dialog for confirming interview data export options. Interviewer is the name of the Network Canvas interview app and is not translated.',
+      'Description under the title of the dialog for confirming interview data export options. Fresco is the name of the application.',
   },
   startExportProcess: {
     id: 'fresco.interviews.ExportInterviewsDialog.startExportProcess',
@@ -32,6 +35,18 @@ const messages = defineMessages({
       'Confirm button in the footer of the dialog for interview data export options; pressing it starts exporting and downloading the selected interviews.',
   },
 });
+
+const DEFAULT_OPTIONS: FrescoExportOptions = {
+  exportCSV: true,
+  exportGraphML: true,
+  includeProtocolFiles: false,
+  excludeTestInterviews: true,
+  globalOptions: {
+    useScreenLayoutCoordinates: true,
+    screenLayoutHeight: 1080,
+    screenLayoutWidth: 1920,
+  },
+};
 
 export const ExportInterviewsDialog = ({
   open,
@@ -46,19 +61,13 @@ export const ExportInterviewsDialog = ({
 
   const { startExport } = useExportProgress();
 
-  const [exportOptions, setExportOptions] = useSafeLocalStorage(
+  const [savedOptions, setExportOptions] = useSafeLocalStorage(
     'exportOptions',
-    ExportOptionsSchema,
-    {
-      exportCSV: true,
-      exportGraphML: true,
-      globalOptions: {
-        useScreenLayoutCoordinates: true,
-        screenLayoutHeight: 1080,
-        screenLayoutWidth: 1920,
-      },
-    },
+    FrescoExportOptionsSchema,
+    DEFAULT_OPTIONS,
   );
+  // Options that were saved before Fresco had all of these choices lack some.
+  const exportOptions = { ...DEFAULT_OPTIONS, ...savedOptions };
 
   const handleConfirm = () => {
     startExport(interviewIds, exportOptions);

@@ -1,6 +1,6 @@
 'use client';
 
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   type ReactNode,
   Suspense,
@@ -12,8 +12,10 @@ import {
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
+import UpgradeDialog from '~/app/dashboard/protocols/_components/upgrade/UpgradeDialog';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
+import { protocolPath } from '~/lib/protocol-editing/paths';
 import type {
   ProtocolSummary,
   SourceId,
@@ -33,6 +35,13 @@ type ConnectedWorkspaceProps = Readonly<{
   source: SourceId;
   children: ReactNode;
 }>;
+
+/** The open version, when it must be upgraded before it can be edited. */
+const olderVersion = ({ versions }: ProtocolSummary, source: SourceId) =>
+  versions.find(
+    ({ versionNumber, schemaVersion }) =>
+      source === `v${versionNumber}` && schemaVersion < CURRENT_SCHEMA_VERSION,
+  );
 
 /** The workspace with one client, which lasts as long as the page. */
 export default function ConnectedWorkspace({
@@ -67,6 +76,7 @@ export default function ConnectedWorkspace({
           {children}
         </LoadedWorkspace>
       </Suspense>
+      <UpgradeOfVersion summary={summary} source={source} />
     </>
   );
 }
@@ -80,6 +90,7 @@ function LoadedWorkspace({
   use(loaded);
   const { summary, source, client } = workspace;
   const [dialog, setDialog] = useProtocolDialog();
+  const older = olderVersion(summary, source);
   const editFromVersion = useEditFromVersion({
     client,
     lineageId: summary.lineageId,
@@ -87,17 +98,18 @@ function LoadedWorkspace({
   const version = summary.versions.find(
     ({ versionNumber }) => source === `v${versionNumber}`,
   );
-  const canEditFrom =
-    version !== undefined && version.schemaVersion >= CURRENT_SCHEMA_VERSION;
+  const onEditFromVersion = () => {
+    if (older) void setDialog('upgrade');
+    else if (version) void editFromVersion(version);
+  };
+  const canEditFrom = older ? summary.draft === null : version !== undefined;
   const { isStageOpen } = placeOf(usePathname());
 
   return (
     <ProtocolWorkspace
       {...workspace}
       onPublish={() => void setDialog('publish')}
-      onEditFromVersion={
-        canEditFrom ? () => void editFromVersion(version) : undefined
-      }
+      onEditFromVersion={canEditFrom ? onEditFromVersion : undefined}
     >
       {children}
       {source === 'draft' && (
@@ -107,5 +119,31 @@ function LoadedWorkspace({
         />
       )}
     </ProtocolWorkspace>
+  );
+}
+
+function UpgradeOfVersion({
+  summary,
+  source,
+}: Pick<ConnectedWorkspaceProps, 'summary' | 'source'>) {
+  const router = useRouter();
+  const [dialog, setDialog] = useProtocolDialog();
+  const { lineageId, name, draft } = summary;
+  const older = olderVersion(summary, source);
+  // Rendered also when there is a draft, which an import in the dialog can make.
+  if (!older) return null;
+
+  return (
+    <UpgradeDialog
+      lineageId={lineageId}
+      name={name}
+      fromVersion={older}
+      open={draft === null && dialog === 'upgrade'}
+      onOpenChange={(open) => void setDialog(open ? 'upgrade' : null)}
+      // The address of the dialog would lead to this draft again.
+      onCreated={() =>
+        router.replace(protocolPath(lineageId, 'draft', { page: 'stages' }))
+      }
+    />
   );
 }

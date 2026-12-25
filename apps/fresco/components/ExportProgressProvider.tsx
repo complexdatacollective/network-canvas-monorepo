@@ -30,18 +30,44 @@ const messages = defineMessages({
       'Body of the persistent error toast shown when exporting interview data failed for a reason other than cancelling.',
   },
 
-  copyYourExportHasDownloadedInterviewSCould: {
-    id: 'fresco.ExportProgressProvider.copyYourExportHasDownloadedInterviewSCould',
-    defaultMessage:
-      'Your export has downloaded. {value1, plural, one {# interview could not be exported.} other {# interviews could not be exported.}}',
-    description:
-      'Body of the success toast shown after an interview data export file has downloaded but some interviews were left out. value1 is the number of interviews that could not be exported.',
-  },
   copyYourExportHasDownloaded: {
     id: 'fresco.ExportProgressProvider.copyYourExportHasDownloaded',
     defaultMessage: 'Your export has downloaded.',
     description:
-      'Body of the success toast shown after an interview data export file has downloaded and every selected interview was included.',
+      'Body of the success toast shown after an interview data export file has downloaded. Sentences about interviews that are not in the file can follow it.',
+  },
+  interviewsNotExported: {
+    id: 'fresco.ExportProgressProvider.interviewsNotExported',
+    defaultMessage:
+      '{count, plural, one {# interview could not be exported.} other {# interviews could not be exported.}}',
+    description:
+      'Sentence in the toast that is shown after an export of interview data. count is the number of selected interviews that could not be exported because of an error. The sentence can follow another sentence, and the sentence about test interviews that were left out can follow it.',
+  },
+  testInterviewsLeftOut: {
+    id: 'fresco.ExportProgressProvider.testInterviewsLeftOut',
+    defaultMessage:
+      '{count, plural, one {# test interview was left out.} other {# test interviews were left out.}}',
+    description:
+      'Last sentence in the toast that is shown after an export of interview data. count is the number of test interviews (interviews that Fresco generated) that the export did not include, because the researcher chose to leave them out.',
+  },
+  nothingExported: {
+    id: 'fresco.ExportProgressProvider.nothingExported',
+    defaultMessage: 'Nothing was exported',
+    description:
+      'Title of the persistent toast that is shown when an export contained no interviews, so that no file was downloaded.',
+  },
+  onlyTestInterviews: {
+    id: 'fresco.ExportProgressProvider.onlyTestInterviews',
+    defaultMessage:
+      '{count, plural, one {The selected interview is a test interview} other {All # selected interviews are test interviews}}, and this export leaves out test interviews. To export {count, plural, one {it} other {them}}, turn off the option “Leave out test interviews”.',
+    description:
+      'Body of the toast that is shown when every selected interview was a test interview (an interview that Fresco generated) and the researcher chose to leave out test interviews. count is the number of selected interviews. “Leave out test interviews” is the name of an option in the export dialog.',
+  },
+  noInterviews: {
+    id: 'fresco.ExportProgressProvider.noInterviews',
+    defaultMessage: 'There were no interviews to export.',
+    description:
+      'Body of the toast that is shown when none of the selected interviews exist any longer, for example because another user deleted them.',
   },
   exportingInterviews: {
     id: 'fresco.ExportProgressProvider.exportingInterviews',
@@ -149,7 +175,7 @@ export function ExportProgressProvider({
 
       void (async () => {
         try {
-          const { blob, exportedIds, failedIds, warnings } =
+          const { blob, exportedIds, failedIds, excludedIds, warnings } =
             await runBatchedExport(
               interviewIds,
               exportOptions,
@@ -168,6 +194,58 @@ export function ExportProgressProvider({
                 });
               },
             );
+
+          const notExported = failedIds.length > 0 && (
+            <>
+              {' '}
+              <AppMessage
+                message={messages.interviewsNotExported}
+                values={{ count: failedIds.length }}
+              />
+            </>
+          );
+          const leftOut = excludedIds.length > 0 && (
+            <>
+              {' '}
+              <AppMessage
+                message={messages.testInterviewsLeftOut}
+                values={{ count: excludedIds.length }}
+              />
+            </>
+          );
+
+          if (exportedIds.length === 0) {
+            close(toastId);
+            if (failedIds.length > 0) {
+              add({
+                variant: 'destructive',
+                title: <AppMessage message={messages.exportFailed} />,
+                description: (
+                  <>
+                    {notExported}
+                    {leftOut}
+                  </>
+                ),
+                timeout: 0,
+              });
+            } else {
+              add({
+                title: <AppMessage message={messages.nothingExported} />,
+                description:
+                  excludedIds.length > 0 ? (
+                    <AppMessage
+                      message={messages.onlyTestInterviews}
+                      values={{ count: excludedIds.length }}
+                    />
+                  ) : (
+                    <AppMessage message={messages.noInterviews} />
+                  ),
+                icon: <TriangleAlert className="size-5" aria-hidden />,
+                timeout: 0,
+              });
+            }
+            return;
+          }
 
           const date = new Date().toISOString().slice(0, 10);
           const objectUrl = URL.createObjectURL(blob);
@@ -195,26 +273,26 @@ export function ExportProgressProvider({
             add({
               title: <AppMessage message={messages.exportDownloaded} />,
               description: (
-                <AppMessage
-                  message={messages.yourExportDownloadedButItsStatusCould}
-                />
+                <>
+                  <AppMessage
+                    message={messages.yourExportDownloadedButItsStatusCould}
+                  />
+                  {notExported}
+                  {leftOut}
+                </>
               ),
               timeout: 8000,
             });
           } else {
             add({
               title: <AppMessage message={messages.exportComplete} />,
-              description:
-                failedIds.length > 0 ? (
-                  <AppMessage
-                    message={
-                      messages.copyYourExportHasDownloadedInterviewSCould
-                    }
-                    values={{ value1: failedIds.length }}
-                  />
-                ) : (
+              description: (
+                <>
                   <AppMessage message={messages.copyYourExportHasDownloaded} />
-                ),
+                  {notExported}
+                  {leftOut}
+                </>
+              ),
               variant: 'success',
               timeout: 8000,
             });

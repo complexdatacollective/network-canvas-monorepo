@@ -114,9 +114,11 @@ const openTable = async ({
 };
 
 /**
- * `name` allows for the isolating characters that surround each part of a
- * cell's name when the page is read from right to left.
+ * Allows for the isolating characters that surround each part of a cell's name
+ * when the page is read from right to left.
  */
+const SPANISH_WELCOME = /Stage 1\b.*\bConfigure content\b.* Spanish$/;
+
 const typeWelcome = async (
   table: Awaited<ReturnType<typeof openTable>>,
   userEvent: PlayContext['userEvent'],
@@ -132,13 +134,7 @@ const typeWelcome = async (
 const typeSpanishWelcome = (
   table: Awaited<ReturnType<typeof openTable>>,
   userEvent: PlayContext['userEvent'],
-) =>
-  typeWelcome(
-    table,
-    userEvent,
-    /Stage 1\b.*\bConfigure content\b.* Spanish$/,
-    'Gracias por participar.',
-  );
+) => typeWelcome(table, userEvent, SPANISH_WELCOME, 'Gracias por participar.');
 
 export const Languages: Story = {
   play: async ({ canvas }) => {
@@ -157,12 +153,45 @@ export const ReadOnly: Story = {
     },
   },
   play: async ({ canvas }) => {
-    await expect(
-      await canvas.findByRole('button', { name: 'Add languages' }),
-    ).toBeDisabled();
+    const add = await canvas.findByRole('button', { name: 'Add languages' });
+    await expect(add).toHaveAttribute('aria-disabled', 'true');
+    add.focus();
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      /Ada is editing/,
+    );
+    const defaultLanguage = canvas.getByRole('combobox', {
+      name: 'Default language',
+    });
+    defaultLanguage.focus();
+    await expect(defaultLanguage).toHaveFocus();
+    await expect(defaultLanguage).toHaveAccessibleDescription(/Ada is editing/);
     await expect(
       canvas.getByRole('link', { name: 'Open translation table' }),
     ).toBeVisible();
+  },
+};
+
+/** The table can be read, says why it cannot be changed, and opens no cell. */
+export const ReadOnlyTranslationTable: Story = {
+  args: { ...ReadOnly.args, tableOpen: true },
+  play: async ({ userEvent }) => {
+    const table = within(
+      await screen.findByRole('dialog', { name: 'Translation table' }),
+    );
+    await expect(
+      await table.findByText(/Ada is editing/, {
+        selector: '[role=status] *',
+      }),
+    ).toBeVisible();
+    const cell = await table.findByRole('button', { name: SPANISH_WELCOME });
+    await userEvent.click(cell);
+    await expect(cell).toHaveFocus();
+    await expect(table.queryByRole('textbox')).not.toBeInTheDocument();
+    const save = table.getByRole('button', { name: 'Save' });
+    save.focus();
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      /Ada is editing/,
+    );
   },
 };
 

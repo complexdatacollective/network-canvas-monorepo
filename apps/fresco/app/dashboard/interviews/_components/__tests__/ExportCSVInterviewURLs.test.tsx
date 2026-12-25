@@ -2,13 +2,14 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
-import type { ProtocolWithInterviews } from '~/app/dashboard/_components/ProtocolsTable/ProtocolsTableClient';
 import { frescoLocales } from '~/i18n/locales';
+import type { ProtocolWithInterviews } from '~/queries/protocols';
 import { frescoCatalogSource } from '~/src/locales/catalogs';
 
 import ExportCSVInterviewURLs from '../ExportCSVInterviewURLs';
 
-vi.mock('~/hooks/useDownload', () => ({ useDownload: () => vi.fn() }));
+const { download } = vi.hoisted(() => ({ download: vi.fn() }));
+vi.mock('~/hooks/useDownload', () => ({ useDownload: () => download }));
 vi.mock('@codaco/fresco-ui/Toast', () => ({
   useToast: () => ({ add: vi.fn() }),
 }));
@@ -17,7 +18,7 @@ const protocol: ProtocolWithInterviews = {
   id: 'protocol-1',
   liveVersionId: 'protocol-1',
   versionNumber: 1,
-  name: 'My Protocol.netcanvas',
+  name: 'Wave 1.5.netcanvas',
   schemaVersion: 9,
   description: null,
   importedAt: new Date(0),
@@ -48,5 +49,9 @@ it('stops a spreadsheet from running an identifier as a formula', async () => {
 
   await expect(createObjectURL.mock.calls[0]?.[0].text()).resolves.toBe(
     "identifier,interview_url\r\n'=1+1,http://localhost:3000/interview/interview-1",
+  );
+  expect(download).toHaveBeenCalledWith(
+    'blob:url',
+    'incomplete_interview_urls_Wave 1.5.csv',
   );
 });

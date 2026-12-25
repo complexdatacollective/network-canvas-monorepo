@@ -1,6 +1,6 @@
 import {
+  createParser,
   createSearchParamsCache,
-  parseAsArrayOf,
   parseAsBoolean,
   parseAsInteger,
   parseAsJson,
@@ -34,13 +34,45 @@ export type NetworkCondition = z.infer<typeof networkConditionSchema>[number];
 
 const parseNetwork = parseAsJson((v) => networkConditionSchema.parse(v));
 
+/** A protocol, by the id of its lineage. `'all'` includes later versions. */
+export type ProtocolVersions = Readonly<{
+  lineageId: string;
+  versions: readonly number[] | 'all';
+}>;
+
+/**
+ * Protocols separated by commas. A protocol alone means all its versions, and
+ * `protocol.2.3` means versions 2 and 3.
+ */
+export const parseAsProtocolVersions = createParser<ProtocolVersions[]>({
+  parse: (text) => {
+    const protocols: ProtocolVersions[] = [];
+    for (const item of text.split(',')) {
+      // Version numbers are 32-bit integers in the database.
+      if (!/^[^.]+(\.[1-9]\d{0,8})*$/u.test(item)) return null;
+      const [lineageId = '', ...versions] = item.split('.');
+      protocols.push({
+        lineageId,
+        versions: versions.length === 0 ? 'all' : versions.map(Number),
+      });
+    }
+    return protocols;
+  },
+  serialize: (protocols) =>
+    protocols
+      .map(({ lineageId, versions }) =>
+        [lineageId, ...(versions === 'all' ? [] : versions)].join('.'),
+      )
+      .join(','),
+});
+
 export const searchParamsParsers = {
   page: parseAsInteger.withDefault(1),
   perPage: parseAsInteger.withDefault(10),
   sort: parseAsStringLiteral(sortOrder).withDefault('none'),
   sortField: parseAsStringLiteral(sortableFields).withDefault('lastUpdated'),
   q: parseAsString,
-  protocol: parseAsArrayOf(parseAsString), // lineage ids
+  protocol: parseAsProtocolVersions,
   started: parseAsString, // "fromISO..toISO"
   updated: parseAsString, // "fromISO..toISO"
   progress: parseAsString, // "min..max"

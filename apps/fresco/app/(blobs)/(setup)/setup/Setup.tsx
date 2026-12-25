@@ -9,10 +9,10 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { containerClasses } from '~/components/ContainerClasses';
 
+import AddProtocol from '../_components/OnboardSteps/AddProtocol';
 import ConfigureStorage from '../_components/OnboardSteps/ConfigureStorage';
 import CreateAccount from '../_components/OnboardSteps/CreateAccount';
 import Documentation from '../_components/OnboardSteps/Documentation';
-import UploadProtocol from '../_components/OnboardSteps/UploadProtocol';
 import OnboardSteps from '../_components/Sidebar';
 import type { SetupData } from './page';
 
@@ -29,11 +29,11 @@ const messages = defineMessages({
     description:
       'Label of the second step in the first-run setup wizard, where the researcher chooses where uploaded files are stored (S3-compatible storage or UploadThing).',
   },
-  uploadProtocol: {
-    id: 'fresco.setup.Setup.uploadProtocol',
-    defaultMessage: 'Upload Protocol',
+  addProtocol: {
+    id: 'fresco.setup.Setup.addProtocol',
+    defaultMessage: 'Add a protocol',
     description:
-      'Label of the third step in the first-run setup wizard, where the researcher uploads an interview protocol.',
+      'Label of the third step in the first-run setup wizard, where the researcher creates or imports an interview protocol.',
   },
   documentation: {
     id: 'fresco.setup.Setup.documentation',
@@ -63,8 +63,14 @@ export default function Setup({ setupData }: { setupData: SetupData }) {
       ),
     },
     {
-      label: intl.formatMessage(messages.uploadProtocol),
-      content: <UploadProtocol />,
+      label: intl.formatMessage(messages.addProtocol),
+      content: (
+        <AddProtocol
+          protocols={setupData.protocols}
+          templates={setupData.templates}
+          storageReady={setupData.storageReady}
+        />
+      ),
     },
     {
       label: intl.formatMessage(messages.documentation),

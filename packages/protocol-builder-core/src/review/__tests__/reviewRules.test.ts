@@ -3,18 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { testOptionId } from '../../__tests__/testId.ts';
 import { applyOperations, fixFits, writtenHolds } from '../fixEngine.ts';
 import { readPath } from '../fixPath.ts';
-import {
-  editProtocol,
-  protocolReplacement,
-  recordFix,
-} from '../protocolFix.ts';
+import { editProtocol, recordFix } from '../protocolFix.ts';
 import { makeProtocol, op, FREQ, PERSON } from './fixtures.ts';
 
 /**
  * The engine's rules, each checked at every place that has to keep it.
- * Architect checks the halves of the same rules that its Redux slice keeps, in
+ * Architect checks the halves of the same rules that a review session keeps, in
  * `ducks/modules/__tests__/protocolReviewRules.test.ts`, and the half about the
- * preview of a fix, in `protocolReview/__tests__/describeFix.test.ts`.
+ * preview of a fix is checked in `packages/protocol-builder`, in
+ * `src/review/__tests__/describeFix.test.ts`.
  */
 
 /** JSON nested deeper than a recursive walk of it can go. */
@@ -147,10 +144,7 @@ describe('B on a real protocol (the family is in fixFamily.test.ts)', () => {
     const protocol = makeProtocol({ description: 'About' });
     const edit = await editProtocol(protocol, [op('remove', '/description')]);
     if (!edit.ok) throw new Error('setup');
-    const stored = {
-      ...protocol,
-      ...protocolReplacement(protocol, edit.protocol),
-    };
+    const stored = { ...edit.protocol, description: undefined };
     expect(Object.hasOwn(stored, 'description')).toBe(true);
     const undo = await editProtocol(stored, edit.inverse);
     expect(undo.ok && undo.protocol.description).toBe('About');

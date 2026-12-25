@@ -14,10 +14,12 @@ import { frescoCatalogSource } from '~/src/locales/catalogs';
 
 const { runBatchedExport } = vi.hoisted(() => ({ runBatchedExport: vi.fn() }));
 vi.mock('~/lib/export/runBatchedExport', () => ({ runBatchedExport }));
-vi.mock('~/actions/interviews', () => ({
-  commitInterviewExport: vi.fn(() => Promise.resolve({ error: null })),
+const { commitInterviewExport, download } = vi.hoisted(() => ({
+  commitInterviewExport: vi.fn(),
+  download: vi.fn(),
 }));
-vi.mock('~/hooks/useDownload', () => ({ useDownload: () => vi.fn() }));
+vi.mock('~/actions/interviews', () => ({ commitInterviewExport }));
+vi.mock('~/hooks/useDownload', () => ({ useDownload: () => download }));
 vi.mock('~/lib/posthog-client', () => ({ captureClientException: vi.fn() }));
 
 function StartExport() {
@@ -61,11 +63,14 @@ const finishedExport = (warnings: ExportWarning[]) => ({
   blob: new Blob(['zip'], { type: 'application/zip' }),
   exportedIds: ['interview-1'],
   failedIds: [],
+  excludedIds: [],
   warnings,
 });
 
 beforeEach(() => {
   runBatchedExport.mockReset();
+  download.mockReset();
+  commitInterviewExport.mockReset().mockResolvedValue({ error: null });
   URL.createObjectURL = vi.fn(() => 'blob:export');
   URL.revokeObjectURL = vi.fn();
 });
@@ -174,5 +179,83 @@ describe('the warnings after an export that renamed columns', () => {
       ]),
     );
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+});
+
+describe('an export that leaves out test interviews', () => {
+  const startWith = (
+    result: Partial<
+      Record<'exportedIds' | 'failedIds' | 'excludedIds', string[]>
+    >,
+  ) => {
+    runBatchedExport.mockResolvedValue({ ...finishedExport([]), ...result });
+    render(view);
+    fireEvent.click(screen.getByRole('button', { name: 'Start test export' }));
+  };
+
+  it('states how many it left out', async () => {
+    startWith({ excludedIds: ['test-1', 'test-2'] });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Export complete' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        'Your export has downloaded. 2 test interviews were left out.',
+      ),
+    ).toBeVisible();
+    expect(commitInterviewExport).toHaveBeenCalledWith(['interview-1']);
+  });
+
+  it('states how many it left out when the interviews could not be marked', async () => {
+    commitInterviewExport.mockResolvedValue({ error: 'not saved' });
+    startWith({ excludedIds: ['test-1'] });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Export downloaded' }),
+    ).toBeVisible();
+    expect(screen.getByText(/1 test interview was left out\.$/)).toBeVisible();
+  });
+
+  it('says that nothing was exported when it left out every interview', async () => {
+    startWith({ exportedIds: [], excludedIds: ['test-1', 'test-2'] });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Nothing was exported' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/All 2 selected interviews are test interviews/),
+    ).toBeVisible();
+    expect(screen.queryByText(/has downloaded|Export complete/)).toBeNull();
+    expect(download).not.toHaveBeenCalled();
+    expect(commitInterviewExport).not.toHaveBeenCalled();
+  });
+
+  it('reports a failure when no interview could be exported', async () => {
+    startWith({
+      exportedIds: [],
+      failedIds: ['interview-1'],
+      excludedIds: ['test-1'],
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Export failed' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        '1 interview could not be exported. 1 test interview was left out.',
+      ),
+    ).toBeVisible();
+    expect(download).not.toHaveBeenCalled();
+    expect(commitInterviewExport).not.toHaveBeenCalled();
+  });
+
+  it('says so when there was no interview to export', async () => {
+    startWith({ exportedIds: [] });
+
+    expect(
+      await screen.findByText('There were no interviews to export.'),
+    ).toBeVisible();
+    expect(download).not.toHaveBeenCalled();
   });
 });

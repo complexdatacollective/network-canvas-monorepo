@@ -22,6 +22,8 @@ export type StoredVersion = Readonly<{
 export type Candidate = Readonly<{
   lineageId: string;
   name: string;
+  /** `null` for a protocol that was never published. */
+  liveVersion: number | null;
   reasons: ('hash' | 'name' | 'resources')[];
 }>;
 
@@ -101,6 +103,7 @@ export async function findCandidates(
     ...lineages.map(({ lineageId, live, versions: all }) => ({
       lineageId,
       name: withoutExtension(displayNameOf(live)),
+      liveVersion: versionNumberOf(live),
       hashes: all.map((version) => version.hash),
       assets: [...all, draftOf.get(lineageId)].flatMap(
         (source) => source?.assets ?? [],
@@ -111,6 +114,7 @@ export async function findCandidates(
       .map((draft) => ({
         lineageId: draft.lineageId,
         name: draft.name ?? '',
+        liveVersion: null,
         hashes: [],
         assets: draft.assets,
       })),
@@ -119,6 +123,7 @@ export async function findCandidates(
     .map((protocol): Candidate => ({
       lineageId: protocol.lineageId,
       name: protocol.name,
+      liveVersion: protocol.liveVersion,
       reasons: [
         ...(protocol.hashes.some((hash) => hashes.includes(hash))
           ? ['hash' as const]

@@ -4,6 +4,7 @@ import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import type {
   DraftSummary,
+  ProtocolListItem,
   ProtocolSummary,
   VersionSummary,
 } from '~/lib/protocol-editing/viewModels';
@@ -51,11 +52,16 @@ const interviewsOf = (
   };
 };
 
-const readDraft = async (lineageId: string) => {
-  const draft = await prisma.protocolDraft.findFirst({
+const latest = (dates: readonly Date[]) =>
+  maxBy(dates, (date) => date.getTime());
+
+/** The drafts of all protocols, or of one, by the id of the protocol. */
+const readDrafts = async (lineageId?: string) => {
+  const drafts = await prisma.protocolDraft.findMany({
     // The row of a discarded draft stays, without its sections.
     where: { lineageId, NOT: { sections: { equals: Prisma.DbNull } } },
     select: {
+      lineageId: true,
       name: true,
       sequence: true,
       cleanSequence: true,
@@ -69,42 +75,42 @@ const readDraft = async (lineageId: string) => {
       lease: { select: { userId: true, username: true, expiresAt: true } },
     },
   });
-  if (draft === null) return null;
-
-  const { lease } = draft;
-  const editor =
-    lease?.userId && lease.expiresAt > new Date()
-      ? { userId: lease.userId, username: lease.username }
-      : null;
-  const summary: DraftSummary = {
-    basedOnVersion:
-      draft.baseVersion === null ? null : versionNumberOf(draft.baseVersion),
-    sequence: Number(draft.sequence),
-    changedSincePublish: Number(draft.sequence - draft.cleanSequence),
-    lastEditedAt: draft.updatedAt.toISOString(),
-    lastEditedBy: draft.events[0]?.authorName ?? null,
-    editor,
-  };
-  return { name: draft.name, summary };
+  return new Map(
+    drafts.map((draft) => {
+      const { lease } = draft;
+      const editor =
+        lease?.userId && lease.expiresAt > new Date()
+          ? { userId: lease.userId, username: lease.username }
+          : null;
+      const summary: DraftSummary = {
+        basedOnVersion:
+          draft.baseVersion === null
+            ? null
+            : versionNumberOf(draft.baseVersion),
+        sequence: Number(draft.sequence),
+        changedSincePublish: Number(draft.sequence - draft.cleanSequence),
+        lastEditedAt: draft.updatedAt.toISOString(),
+        lastEditedBy: draft.events[0]?.authorName ?? null,
+        editor,
+      };
+      return [draft.lineageId, { name: draft.name, summary }] as const;
+    }),
+  );
 };
 
 /** The stored draft of a protocol, or null when it has none. */
 export const getDraftSummary = async (
   lineageId: string,
 ): Promise<DraftSummary | null> =>
-  (await readDraft(lineageId))?.summary ?? null;
+  (await readDrafts(lineageId)).get(lineageId)?.summary ?? null;
 
-/**
- * One protocol, with its draft and its versions, the newest first. Null when
- * `lineageId` is not the id of a protocol. It is not cached, because it says
- * who is editing now.
- */
-export async function getProtocolSummary(
-  lineageId: string,
-): Promise<ProtocolSummary | null> {
-  const [rows, draft] = await Promise.all([
+type Read = ProtocolSummary & Readonly<{ lastEditedAt: string }>;
+
+/** All the protocols, or one, with their drafts and versions. */
+async function readSummaries(lineageId?: string): Promise<Read[]> {
+  const [rows, drafts] = await Promise.all([
     prisma.protocol.findMany({
-      where: lineageWhere(lineageId),
+      where: lineageId === undefined ? {} : lineageWhere(lineageId),
       select: {
         id: true,
         lineageId: true,
@@ -120,40 +126,84 @@ export async function getProtocolSummary(
         versionNote: true,
       },
     }),
-    readDraft(lineageId),
+    readDrafts(lineageId),
   ]);
-
-  const lineage = groupByLineage(rows).find(
-    (group) => group.lineageId === lineageId,
+  const countsOf = new Map(
+    (await countContents(rows.map(({ id }) => id))).map((counts) => [
+      counts.id,
+      counts,
+    ]),
   );
-  if (lineage === undefined && draft === null) return null;
-
-  const counts = await countContents(rows.map(({ id }) => id));
-  const versions = (lineage?.versions ?? []).map((version): VersionSummary => ({
-    rowId: version.id,
-    versionNumber: versionNumberOf(version),
-    schemaVersion: version.schemaVersion,
-    publishedAt: version.publishedAt?.toISOString() ?? null,
-    publishedBy: version.publishedBy?.username ?? null,
-    note: version.versionNote,
-    isLive: version.id === lineage?.live.id,
-    stageCount: counts.find(({ id }) => id === version.id)?.stageCount ?? 0,
-    interviews: interviewsOf(counts.filter(({ id }) => id === version.id)),
-  }));
-  const lastInterview = maxBy(
-    counts.flatMap(({ lastStartTime }) => lastStartTime ?? []),
-    (startTime) => startTime.getTime(),
+  const lineages = new Map(
+    groupByLineage(rows).map((lineage) => [lineage.lineageId, lineage]),
   );
 
-  return {
-    lineageId,
-    name: lineage ? displayNameOf(lineage.live) : (draft?.name ?? ''),
-    description: lineage?.live.description ?? null,
-    live: versions.find(({ isLive }) => isLive) ?? null,
-    versionCount: versions.length,
-    versions,
-    draft: draft?.summary ?? null,
-    interviews: interviewsOf(counts),
-    lastInterviewAt: lastInterview?.toISOString() ?? null,
-  };
+  return [...new Set([...lineages.keys(), ...drafts.keys()])].map((id) => {
+    const lineage = lineages.get(id);
+    const draft = drafts.get(id);
+    const rowsOfLineage = lineage?.versions ?? [];
+    const counts = rowsOfLineage.flatMap(
+      (version) => countsOf.get(version.id) ?? [],
+    );
+    const versions = rowsOfLineage.map((version): VersionSummary => ({
+      rowId: version.id,
+      versionNumber: versionNumberOf(version),
+      schemaVersion: version.schemaVersion,
+      publishedAt: version.publishedAt?.toISOString() ?? null,
+      publishedBy: version.publishedBy?.username ?? null,
+      note: version.versionNote,
+      isLive: version.id === lineage?.live.id,
+      stageCount: countsOf.get(version.id)?.stageCount ?? 0,
+      interviews: interviewsOf(counts.filter((row) => row.id === version.id)),
+    }));
+    const lastPublished = latest(
+      rowsOfLineage.map(
+        ({ publishedAt, importedAt }) => publishedAt ?? importedAt,
+      ),
+    );
+    return {
+      lineageId: id,
+      name: lineage ? displayNameOf(lineage.live) : (draft?.name ?? ''),
+      description: lineage?.live.description ?? null,
+      live: versions.find(({ isLive }) => isLive) ?? null,
+      versionCount: versions.length,
+      versions,
+      draft: draft?.summary ?? null,
+      interviews: interviewsOf(counts),
+      lastInterviewAt:
+        latest(
+          counts.flatMap(({ lastStartTime }) => lastStartTime ?? []),
+        )?.toISOString() ?? null,
+      lastEditedAt:
+        draft?.summary.lastEditedAt ?? lastPublished?.toISOString() ?? '',
+    };
+  });
+}
+
+/**
+ * One protocol, with its draft and its versions, the newest first. Null when
+ * `lineageId` is not the id of a protocol. It is not cached, because it says
+ * who is editing now.
+ */
+export async function getProtocolSummary(
+  lineageId: string,
+): Promise<ProtocolSummary | null> {
+  const summaries = await readSummaries(lineageId);
+  return summaries.find((summary) => summary.lineageId === lineageId) ?? null;
+}
+
+export type ListedProtocol = ProtocolListItem &
+  Readonly<{
+    /** When the draft was changed, or else when a version was published. */
+    lastEditedAt: string;
+  }>;
+
+/**
+ * Every protocol, including those without a version, the last edited first. It
+ * is not cached, because it says who is editing now.
+ */
+export async function listProtocols(): Promise<ListedProtocol[]> {
+  return (await readSummaries())
+    .map(({ versions: _versions, ...protocol }) => protocol)
+    .toSorted((a, b) => b.lastEditedAt.localeCompare(a.lastEditedAt));
 }

@@ -13,6 +13,7 @@ import {
   type ReviewResult,
 } from '@codaco/protocol-builder-core/review/contract';
 import { FINDING_DECISIONS } from '@codaco/protocol-builder-core/review/record';
+import { WITHHELD_API_KEY } from '@codaco/protocol-builder/review/reviewSession';
 import { type ReviewEvent } from '@codaco/protocol-review-worker/contract';
 import { posthog } from '~/analytics';
 import { timelineActions } from '~/ducks/middleware/timeline';
@@ -21,31 +22,12 @@ import {
   setActiveProtocol,
   setProtocolTranslation,
 } from '~/ducks/modules/activeProtocol';
-import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
-import { test as stagesTest } from '~/ducks/modules/protocol/stages';
 import {
-  cancelReview,
-  checkFixAvailability,
-  chooseReviewProvider,
-  decideFinding,
-  getProtocolReviewCounts,
-  getProtocolReviewFindings,
-  getProtocolReviewPhase,
-  getProtocolReviewProgress,
-  getProtocolReviewQuota,
-  getProtocolReviewRun,
-  getProtocolReviewStartBlock,
-  dismissReview,
-  getShareReviewsChoice,
-  refreshReviewProviders,
-  reviewProgressFraction,
-  reviewProviderChoices,
-  serviceProviderFor,
-  setShareReviews,
-  startReview,
-  undoFix,
-  WITHHELD_API_KEY,
-} from '~/ducks/modules/protocolReview';
+  getActiveProtocolId,
+  setActiveProtocolId,
+  setProtocolLockState,
+} from '~/ducks/modules/app';
+import { test as stagesTest } from '~/ducks/modules/protocol/stages';
 import { openStage } from '~/protocolBuilder/editorDrafts';
 import {
   makeFinding,
@@ -58,6 +40,7 @@ import {
   FINISH_STAGE_ID,
   PERSON,
 } from '~/protocolReview/__tests__/fixtures';
+import { reviewSessionOf } from '~/protocolReview/reviewListener';
 import {
   clearReviewRecords,
   readReviewRecord,
@@ -68,8 +51,12 @@ import {
 } from '~/utils/storageNames';
 
 import {
+  fixesChecked,
   makeReviewStore,
   openProtocol,
+  sessionOf,
+  stateOf,
+  stopReview,
   type ReviewStore,
 } from './protocolReviewStore';
 
@@ -164,7 +151,7 @@ const promptText = (store: ReviewStore) => {
 };
 
 const findingOf = (store: ReviewStore, id: string) => {
-  const finding = getProtocolReviewFindings(store.getState()).find(
+  const finding = stateOf(store).findings.find(
     (candidate) => candidate.id === id,
   );
   if (!finding) throw new Error(`No finding ${id}`);
@@ -175,11 +162,11 @@ const findingOf = (store: ReviewStore, id: string) => {
 const reviewed = async (store: ReviewStore) => {
   const id = await openProtocol(store);
   vi.stubGlobal('fetch', answering().fetchImpl);
-  expect(await store.dispatch(startReview())).toEqual({
+  expect(await sessionOf(store).start()).toEqual({
     status: 'completed',
     findingCount: FINDINGS.length,
   });
-  await store.dispatch(checkFixAvailability());
+  await fixesChecked(store);
   return id;
 };
 
@@ -199,32 +186,33 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  store.dispatch(cancelReview());
+  stopReview(store);
 });
 
 describe('startReview refusals', () => {
   it('refuses when offline', async () => {
     await openProtocol(store);
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    expect(await store.dispatch(startReview())).toEqual({
+    expect(await sessionOf(store).start()).toEqual({
       status: 'refused',
       reason: 'offline',
     });
   });
 
-  it('refuses with nothing open', async () => {
-    expect(await store.dispatch(startReview())).toEqual({
-      status: 'refused',
-      reason: 'no_protocol',
-    });
+  it('has no session to review with while nothing is open', async () => {
+    expect(reviewSessionOf(store).getSnapshot()).toBeNull();
+    // The control: opening a protocol makes one.
+    await openProtocol(store);
+    expect(reviewSessionOf(store).getSnapshot()).not.toBeNull();
   });
 
   it('refuses when the experiment is off', async () => {
     const { experiments: _off, ...withoutExperiment } = makeProtocol();
     await openProtocol(store, withoutExperiment);
-    expect(await store.dispatch(startReview())).toMatchObject({
+    expect(await sessionOf(store).start()).toMatchObject({
       reason: 'experiment_off',
     });
   });
@@ -234,7 +222,7 @@ describe('startReview refusals', () => {
       store,
       makeProtocol({ experiments: { protocolReview: {} } }),
     );
-    expect(await store.dispatch(startReview())).toMatchObject({
+    expect(await sessionOf(store).start()).toMatchObject({
       reason: 'missing_study_context',
     });
     await openProtocol(
@@ -247,7 +235,7 @@ describe('startReview refusals', () => {
         },
       }),
     );
-    expect(await store.dispatch(startReview())).toMatchObject({
+    expect(await sessionOf(store).start()).toMatchObject({
       reason: 'missing_study_context',
     });
   });
@@ -263,10 +251,9 @@ describe('startReview refusals', () => {
         },
       }),
     );
-    expect(getProtocolReviewStartBlock(store.getState())).toBeNull();
     const answer = answering();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    expect(await store.dispatch(startReview())).toMatchObject({
+    expect(await sessionOf(store).start()).toMatchObject({
       status: 'completed',
     });
     expect(answer.requestBody()).toMatchObject({
@@ -290,26 +277,26 @@ describe('startReview refusals', () => {
       store,
       makeProtocol({ experiments: { protocolReview: {} } }),
     );
-    expect(getProtocolReviewStartBlock(store.getState(), now)).toMatchObject({
-      code: 'hourly_limit',
+    expect(await sessionOf(store).start()).toEqual({
+      status: 'refused',
+      reason: 'hourly_limit',
     });
-    expect(getProtocolReviewStartBlock(store.getState(), now + 60_000)).toEqual(
-      { code: 'missing_study_context' },
-    );
+    vi.useFakeTimers({ now: now + 60_000, toFake: ['Date'] });
+    expect(await sessionOf(store).start()).toEqual({
+      status: 'refused',
+      reason: 'missing_study_context',
+    });
   });
 
   it('refuses while a review is running', async () => {
     await openProtocol(store);
     const answer = gatedAnswer();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    const first = store.dispatch(startReview());
+    const first = sessionOf(store).start();
     await vi.waitFor(() => {
-      expect(getProtocolReviewRun(store.getState()).status).toBe('running');
+      expect(stateOf(store).run.status).toBe('running');
     });
-    expect(getProtocolReviewStartBlock(store.getState())).toEqual({
-      code: 'running',
-    });
-    expect(await store.dispatch(startReview())).toMatchObject({
+    expect(await sessionOf(store).start()).toMatchObject({
       reason: 'running',
     });
     answer.finish();
@@ -319,8 +306,7 @@ describe('startReview refusals', () => {
 
   it('reviews again though nothing has changed since the last review', async () => {
     await reviewed(store);
-    const first = store.getState().protocolReview.record?.review?.reviewId;
-    expect(getProtocolReviewStartBlock(store.getState())).toBeNull();
+    const first = stateOf(store).summary?.reviewId;
     vi.stubGlobal(
       'fetch',
       answering({
@@ -328,10 +314,10 @@ describe('startReview refusals', () => {
         reviewId: '5d2c1b0a-7e6f-4a3b-9c8d-0f1e2d3c4b5a',
       }).fetchImpl,
     );
-    expect(await store.dispatch(startReview())).toMatchObject({
+    expect(await sessionOf(store).start()).toMatchObject({
       status: 'completed',
     });
-    expect(store.getState().protocolReview.record?.review?.reviewId).toBe(
+    expect(stateOf(store).summary?.reviewId).toBe(
       '5d2c1b0a-7e6f-4a3b-9c8d-0f1e2d3c4b5a',
     );
     expect(first).not.toBe('5d2c1b0a-7e6f-4a3b-9c8d-0f1e2d3c4b5a');
@@ -348,16 +334,15 @@ describe('startReview refusals', () => {
       }),
     );
     await openProtocol(store);
-    expect(getProtocolReviewStartBlock(store.getState(), now)).toEqual({
-      code: 'hourly_limit',
-      resetsAt: new Date(now + 60_000).toISOString(),
-    });
-    expect(await store.dispatch(startReview())).toMatchObject({
+    expect(await sessionOf(store).start()).toEqual({
+      status: 'refused',
       reason: 'hourly_limit',
     });
-    expect(
-      getProtocolReviewStartBlock(store.getState(), now + 60_000),
-    ).toBeNull();
+    vi.useFakeTimers({ now: now + 60_000, toFake: ['Date'] });
+    vi.stubGlobal('fetch', answering().fetchImpl);
+    expect(await sessionOf(store).start()).toMatchObject({
+      status: 'completed',
+    });
   });
 });
 
@@ -366,7 +351,7 @@ describe('a review run', () => {
     const id = await openProtocol(store);
     const answer = gatedAnswer();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(answer.fetchImpl).toHaveBeenCalled());
 
     // The store holds none of the Finish button's wording, because it reads
@@ -394,18 +379,15 @@ describe('a review run', () => {
 
     answer.send({ type: 'progress', received: 2000 });
     await vi.waitFor(() => {
-      expect(getProtocolReviewRun(store.getState())).toMatchObject({
+      expect(stateOf(store).run).toMatchObject({
         status: 'running',
         received: 2000,
       });
     });
-    const progress = getProtocolReviewProgress(store.getState());
-    expect(progress).toBeCloseTo(reviewProgressFraction(2000));
     answer.finish();
     expect(await run).toEqual({ status: 'completed', findingCount: 4 });
 
-    expect(getProtocolReviewRun(store.getState())).toEqual({ status: 'idle' });
-    expect(getProtocolReviewProgress(store.getState())).toBeNull();
+    expect(stateOf(store).run).toEqual({ status: 'idle' });
     const stored = await readReviewRecord(id);
     expect(stored.review?.findings.map((f) => f.finding.id)).toEqual([
       'prompt',
@@ -415,7 +397,7 @@ describe('a review run', () => {
     ]);
     expect(stored.review?.locale).toBe('en');
     expect(stored.review?.provider).toBe('anthropic');
-    expect(getProtocolReviewCounts(store.getState())).toEqual({
+    expect(stateOf(store).counts).toEqual({
       total: 4,
       undecided: 4,
       fixed: 0,
@@ -450,7 +432,7 @@ describe('a review run', () => {
     );
     const answer = gatedAnswer();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(answer.fetchImpl).toHaveBeenCalled());
 
     const sent = answer.requestBody();
@@ -485,7 +467,7 @@ describe('a review run', () => {
     await openProtocol(store);
     const answer = gatedAnswer();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(answer.fetchImpl).toHaveBeenCalled());
 
     // The researcher rewrites the prompt while the review runs, as the
@@ -499,12 +481,12 @@ describe('a review run', () => {
     );
     answer.finish();
     await run;
-    await store.dispatch(checkFixAvailability());
+    await fixesChecked(store);
 
     expect(findingOf(store, 'prompt').availability).toBe('changed');
     expect(findingOf(store, 'prompt').canFix).toBe(false);
     expect(findingOf(store, 'title').availability).toBe('available');
-    expect(await store.dispatch(decideFinding('prompt', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('prompt', 'fix')).toEqual({
       ok: false,
       reason: 'changed',
     });
@@ -515,11 +497,10 @@ describe('a review run', () => {
     const id = await openProtocol(store);
     const answer = gatedAnswer();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(answer.fetchImpl).toHaveBeenCalled());
     store.dispatch(setActiveProtocolId(null));
     expect(await run).toEqual({ status: 'cancelled' });
-    expect(getProtocolReviewRun(store.getState())).toEqual({ status: 'idle' });
     expect((await readReviewRecord(id)).review).toBeNull();
   });
 
@@ -527,11 +508,11 @@ describe('a review run', () => {
     const id = await openProtocol(store);
     const answer = gatedAnswer();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(answer.fetchImpl).toHaveBeenCalled());
-    store.dispatch(cancelReview());
+    sessionOf(store).cancel();
     expect(await run).toEqual({ status: 'cancelled' });
-    expect(getProtocolReviewRun(store.getState())).toEqual({ status: 'idle' });
+    expect(stateOf(store).run).toEqual({ status: 'idle' });
     expect((await readReviewRecord(id)).review).toBeNull();
   });
 
@@ -547,21 +528,26 @@ describe('a review run', () => {
           }),
       ),
     );
-    expect(await store.dispatch(startReview())).toEqual({
+    expect(await sessionOf(store).start()).toEqual({
       status: 'failed',
       code: 'hourly_limit',
       retryAt,
       provider: 'anthropic',
     });
-    expect(getProtocolReviewRun(store.getState())).toEqual({
+    expect(stateOf(store).run).toEqual({
       status: 'failed',
       code: 'hourly_limit',
       retryAt,
       provider: 'anthropic',
     });
-    expect(getProtocolReviewStartBlock(store.getState())).toEqual({
-      code: 'hourly_limit',
+    expect(stateOf(store).quota).toEqual({
+      limit: 5,
+      remaining: 0,
       resetsAt: retryAt,
+    });
+    expect(await sessionOf(store).start()).toEqual({
+      status: 'refused',
+      reason: 'hourly_limit',
     });
     expect(posthog.capture).toHaveBeenCalledWith('protocol_review_failed', {
       error_code: 'hourly_limit',
@@ -569,67 +555,26 @@ describe('a review run', () => {
     });
   });
 
-  it('only ever moves its progress estimate forward, short of the end', () => {
-    // A review as it goes: the thinking grows, then the answer.
-    const steps: [received: number, thinking: number][] = [
-      [0, 0],
-      [0, 200],
-      [0, 2500],
-      [0, 1_000_000],
-      [1, 1_000_000],
-      [500, 1_000_000],
-      [5000, 1_000_000],
-      [1_000_000, 1_000_000],
-    ];
-    let previous = 0;
-    for (const [received, thinking] of steps) {
-      const fraction = reviewProgressFraction(received, thinking);
-      expect(fraction).toBeGreaterThan(previous);
-      expect(fraction).toBeLessThanOrEqual(0.95);
-      previous = fraction;
-    }
-    expect(reviewProgressFraction(0, 0)).toBeCloseTo(0.05);
-  });
-
-  it('moves during the thinking, and never as far as any of the answer takes it', () => {
-    // However long the model thinks, the first of its answer still moves the
-    // estimate on, with or without a service that reports the thinking.
-    expect(reviewProgressFraction(0, 1_000_000)).toBeLessThan(
-      reviewProgressFraction(1, 0),
-    );
-    expect(reviewProgressFraction(0, 2500)).toBeGreaterThan(
-      reviewProgressFraction(0, 0) + 0.2,
-    );
-  });
-
-  it('is thinking until any of the answer has arrived, then writing', async () => {
+  it('shows how much of the thinking and of the answer has arrived', async () => {
     await openProtocol(store);
-    expect(getProtocolReviewPhase(store.getState())).toBeNull();
     const answer = gatedAnswer();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(answer.fetchImpl).toHaveBeenCalled());
-    expect(getProtocolReviewPhase(store.getState())).toBe('thinking');
 
     answer.send({ type: 'progress', received: 0, thinking: 3000 });
     await vi.waitFor(() => {
-      expect(getProtocolReviewRun(store.getState())).toMatchObject({
-        received: 0,
+      expect(stateOf(store).run).toMatchObject({ received: 0, thinking: 3000 });
+    });
+    answer.send({ type: 'progress', received: 40, thinking: 3000 });
+    await vi.waitFor(() => {
+      expect(stateOf(store).run).toMatchObject({
+        received: 40,
         thinking: 3000,
       });
     });
-    expect(getProtocolReviewPhase(store.getState())).toBe('thinking');
-    expect(getProtocolReviewProgress(store.getState())).toBeCloseTo(
-      reviewProgressFraction(0, 3000),
-    );
-
-    answer.send({ type: 'progress', received: 40, thinking: 3000 });
-    await vi.waitFor(() => {
-      expect(getProtocolReviewPhase(store.getState())).toBe('writing');
-    });
     answer.finish();
     await run;
-    expect(getProtocolReviewPhase(store.getState())).toBeNull();
   });
 });
 
@@ -643,7 +588,7 @@ describe('decisions', () => {
       location: {
         kind: 'stage',
         position: 2,
-        href: `/protocol/stage/${NAMES_STAGE_ID}`,
+        place: { page: 'stage', stageId: NAMES_STAGE_ID },
       },
       textEdits: [
         {
@@ -667,7 +612,7 @@ describe('decisions', () => {
   it('Fix for me applies the edits as one undo step, which the app’s Undo takes back', async () => {
     await reviewed(store);
     const pastBefore = store.getState().activeProtocol.past.length;
-    expect(await store.dispatch(decideFinding('prompt', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('prompt', 'fix')).toEqual({
       ok: true,
     });
     expect(store.getState().activeProtocol.past).toHaveLength(pastBefore + 1);
@@ -681,7 +626,7 @@ describe('decisions', () => {
       decision: 'fix',
       canUndo: true,
     });
-    expect(getProtocolReviewCounts(store.getState()).fixed).toBe(1);
+    expect(stateOf(store).counts.fixed).toBe(1);
 
     store.dispatch(timelineActions.undo());
     expect(promptText(store)).toEqual({ en: 'Name people', fr: 'Nommez' });
@@ -706,19 +651,19 @@ describe('decisions', () => {
       'fetch',
       answering({ ...RESULT, findings: [removal] }).fetchImpl,
     );
-    await store.dispatch(startReview());
-    await store.dispatch(checkFixAvailability());
+    await sessionOf(store).start();
+    await fixesChecked(store);
     const before = protocolOf(store);
 
     const close = openStage.registerStage(first.id, () => {});
-    expect(await store.dispatch(decideFinding('drop', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('drop', 'fix')).toEqual({
       ok: false,
       reason: 'invalid',
     });
     expect(protocolOf(store)).toBe(before);
 
     close();
-    expect(await store.dispatch(decideFinding('drop', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('drop', 'fix')).toEqual({
       ok: true,
     });
     expect(protocolOf(store).stages.map((stage) => stage.id)).not.toContain(
@@ -752,19 +697,19 @@ describe('decisions', () => {
       'fetch',
       answering({ ...RESULT, findings: [converted] }).fetchImpl,
     );
-    await store.dispatch(startReview());
-    await store.dispatch(checkFixAvailability());
+    await sessionOf(store).start();
+    await fixesChecked(store);
     const before = protocolOf(store);
 
     const close = openStage.registerStage(WELCOME_STAGE_ID, () => {});
-    expect(await store.dispatch(decideFinding('convert', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('convert', 'fix')).toEqual({
       ok: false,
       reason: 'invalid',
     });
     expect(protocolOf(store)).toBe(before);
 
     close();
-    expect(await store.dispatch(decideFinding('convert', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('convert', 'fix')).toEqual({
       ok: true,
     });
     expect(
@@ -791,11 +736,11 @@ describe('decisions', () => {
       'fetch',
       answering({ ...RESULT, findings: [moved] }).fetchImpl,
     );
-    await store.dispatch(startReview());
-    await store.dispatch(checkFixAvailability());
+    await sessionOf(store).start();
+    await fixesChecked(store);
     const original = stageIds();
 
-    expect(await store.dispatch(decideFinding('order', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('order', 'fix')).toEqual({
       ok: true,
     });
     expect(stageIds().slice(0, 2)).toEqual([second.id, first.id]);
@@ -820,7 +765,7 @@ describe('decisions', () => {
     await reviewed(store);
     store.dispatch(setProtocolLockState('open-elsewhere'));
     const before = protocolOf(store);
-    expect(await store.dispatch(decideFinding('prompt', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('prompt', 'fix')).toEqual({
       ok: false,
       reason: 'not_owned',
     });
@@ -830,7 +775,7 @@ describe('decisions', () => {
   it('never lets an invalid fix reach the store', async () => {
     await reviewed(store);
     const before = protocolOf(store);
-    expect(await store.dispatch(decideFinding('broken', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('broken', 'fix')).toEqual({
       ok: false,
       reason: 'invalid',
     });
@@ -840,9 +785,9 @@ describe('decisions', () => {
   it('Undo on the finding applies the inverse as a new step and returns it to undecided', async () => {
     const id = await reviewed(store);
     const original = protocolOf(store);
-    await store.dispatch(decideFinding('title', 'fix'));
+    await sessionOf(store).decide('title', 'fix');
     const pastAfterFix = store.getState().activeProtocol.past.length;
-    expect(await store.dispatch(undoFix('title'))).toEqual({ ok: true });
+    expect(await sessionOf(store).undoFix('title')).toEqual({ ok: true });
     expect(store.getState().activeProtocol.past).toHaveLength(pastAfterFix + 1);
     expect(protocolOf(store).stages).toEqual(original.stages);
     expect(findingOf(store, 'title')).toMatchObject({
@@ -863,16 +808,16 @@ describe('decisions', () => {
     const path = findingOf(store, 'prompt').textEdits[0]?.path;
     if (path === undefined) throw new Error('The fix rewrites no text');
     expect(
-      await store.dispatch(
-        decideFinding('prompt', 'fix', { [path]: 'Name your friends' }),
-      ),
+      await sessionOf(store).decide('prompt', 'fix', {
+        [path]: 'Name your friends',
+      }),
     ).toEqual({ ok: true });
     expect(promptText(store)).toEqual({
       en: 'Name your friends',
       fr: 'Nommez',
     });
 
-    expect(await store.dispatch(undoFix('prompt'))).toEqual({ ok: true });
+    expect(await sessionOf(store).undoFix('prompt')).toEqual({ ok: true });
     expect(promptText(store)).toEqual({ en: 'Name people', fr: 'Nommez' });
     expect(findingOf(store, 'prompt').status).toBe('undecided');
 
@@ -891,7 +836,7 @@ describe('decisions', () => {
     );
 
     // And the finding's Undo works on it again.
-    expect(await store.dispatch(undoFix('prompt'))).toEqual({ ok: true });
+    expect(await sessionOf(store).undoFix('prompt')).toEqual({ ok: true });
     expect(promptText(store)).toEqual({ en: 'Name people', fr: 'Nommez' });
     expect(findingOf(store, 'prompt').status).toBe('undecided');
   });
@@ -917,8 +862,8 @@ describe('decisions', () => {
         ],
       }).fetchImpl,
     );
-    await store.dispatch(startReview());
-    await store.dispatch(checkFixAvailability());
+    await sessionOf(store).start();
+    await fixesChecked(store);
     const original = protocolOf(store);
     expect(original.stages[2]).not.toHaveProperty('finishLabel');
     expect(findingOf(store, 'finish')).toMatchObject({
@@ -927,7 +872,7 @@ describe('decisions', () => {
       textEdits: [{ now: 'Finish', after: 'Send my answers', locale: 'en' }],
     });
 
-    expect(await store.dispatch(decideFinding('finish', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('finish', 'fix')).toEqual({
       ok: true,
     });
     expect(protocolOf(store).stages[2]).toMatchObject({
@@ -938,7 +883,7 @@ describe('decisions', () => {
       canUndo: true,
     });
 
-    expect(await store.dispatch(undoFix('finish'))).toEqual({ ok: true });
+    expect(await sessionOf(store).undoFix('finish')).toEqual({ ok: true });
     expect(protocolOf(store)).toEqual(original);
     expect(findingOf(store, 'finish')).toMatchObject({
       status: 'undecided',
@@ -948,7 +893,7 @@ describe('decisions', () => {
 
   it('keeps a fix made, and withdraws its Undo, once the researcher rewrites what the fix wrote', async () => {
     await reviewed(store);
-    await store.dispatch(decideFinding('title', 'fix'));
+    await sessionOf(store).decide('title', 'fix');
     store.dispatch(
       actionCreators.updateProtocol({
         stages: protocolOf(store).stages.map((stage, index) =>
@@ -961,7 +906,7 @@ describe('decisions', () => {
       canFix: false,
       canUndo: false,
     });
-    expect(await store.dispatch(undoFix('title'))).toEqual({
+    expect(await sessionOf(store).undoFix('title')).toEqual({
       ok: false,
       reason: 'not_fixed',
     });
@@ -969,8 +914,8 @@ describe('decisions', () => {
 
   it('keeps Fix it myself and Dismiss, and restores only a dismissal to undecided', async () => {
     const id = await reviewed(store);
-    await store.dispatch(decideFinding('prompt', 'mine'));
-    await store.dispatch(decideFinding('title', 'dismissed'));
+    await sessionOf(store).decide('prompt', 'mine');
+    await sessionOf(store).decide('title', 'dismissed');
     expect(findingOf(store, 'prompt')).toMatchObject({
       status: 'mine',
       canFix: true,
@@ -981,23 +926,26 @@ describe('decisions', () => {
       canFix: false,
       canRestore: true,
     });
-    expect(getProtocolReviewCounts(store.getState())).toMatchObject({
+    expect(stateOf(store).counts).toMatchObject({
       undecided: 2,
       mine: 1,
       dismissed: 1,
     });
-    await store.dispatch(decideFinding('title', 'undecided'));
+    await sessionOf(store).decide('title', 'undecided');
     expect(findingOf(store, 'title').status).toBe('undecided');
     // Kept beside the protocol, so a reopened protocol finds them again.
     const reopened = makeReviewStore();
     reopened.dispatch(setActiveProtocolId(id));
     reopened.dispatch(setActiveProtocol(makeProtocol()));
     await vi.waitFor(() => {
-      expect(reopened.getState().protocolReview.record?.protocolId).toBe(id);
+      expect(stateOf(reopened).recordRead).toBe(true);
     });
-    expect(
-      getProtocolReviewFindings(reopened.getState()).map((f) => f.status),
-    ).toEqual(['mine', 'undecided', 'undecided', 'undecided']);
+    expect(stateOf(reopened).findings.map((f) => f.status)).toEqual([
+      'mine',
+      'undecided',
+      'undecided',
+      'undecided',
+    ]);
   });
 
   it('shows a problem as fixed once another fix has already made its change, and undecided again once that is undone', async () => {
@@ -1025,10 +973,10 @@ describe('decisions', () => {
         ],
       }).fetchImpl,
     );
-    await store.dispatch(startReview());
-    await store.dispatch(checkFixAvailability());
+    await sessionOf(store).start();
+    await fixesChecked(store);
 
-    expect(await store.dispatch(decideFinding('dropWelcome', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('dropWelcome', 'fix')).toEqual({
       ok: true,
     });
     expect(findingOf(store, 'alsoDropWelcome')).toMatchObject({
@@ -1037,14 +985,14 @@ describe('decisions', () => {
       canFix: false,
       canUndo: false,
     });
-    expect(getProtocolReviewCounts(store.getState()).fixed).toBe(2);
-    expect(await store.dispatch(undoFix('alsoDropWelcome'))).toEqual({
+    expect(stateOf(store).counts.fixed).toBe(2);
+    expect(await sessionOf(store).undoFix('alsoDropWelcome')).toEqual({
       ok: false,
       reason: 'not_fixed',
     });
 
     store.dispatch(timelineActions.undo());
-    await store.dispatch(checkFixAvailability());
+    await fixesChecked(store);
     expect(findingOf(store, 'alsoDropWelcome')).toMatchObject({
       status: 'undecided',
       availability: 'available',
@@ -1090,14 +1038,14 @@ describe('decisions', () => {
         ],
       }).fetchImpl,
     );
-    await store.dispatch(startReview());
-    await store.dispatch(checkFixAvailability());
+    await sessionOf(store).start();
+    await fixesChecked(store);
     expect(findingOf(store, 'finishCopy')).toMatchObject({
       title: 'Stage 3 · Finish is abrupt.',
       location: { kind: 'stage', position: 3 },
     });
 
-    await store.dispatch(decideFinding('dropWelcome', 'fix'));
+    await sessionOf(store).decide('dropWelcome', 'fix');
     expect(findingOf(store, 'finishCopy')).toMatchObject({
       title: 'Stage 2 · Finish is abrupt.',
       explanation: 'Welcome promises more than Stage 2 · Finish.',
@@ -1109,8 +1057,8 @@ describe('decisions', () => {
 
   it('refuses to re-decide a fix that holds; Undo is the way back', async () => {
     await reviewed(store);
-    await store.dispatch(decideFinding('title', 'fix'));
-    expect(await store.dispatch(decideFinding('title', 'dismissed'))).toEqual({
+    await sessionOf(store).decide('title', 'fix');
+    expect(await sessionOf(store).decide('title', 'dismissed')).toEqual({
       ok: false,
       reason: 'fixed',
     });
@@ -1165,8 +1113,8 @@ describe('stage numbers in the review’s text', () => {
   const reviewedWith = async (findings: Finding[]) => {
     await openProtocol(store);
     vi.stubGlobal('fetch', answering({ ...RESULT, findings }).fetchImpl);
-    await store.dispatch(startReview());
-    await store.dispatch(checkFixAvailability());
+    await sessionOf(store).start();
+    await fixesChecked(store);
   };
 
   it('follow a stage the researcher deleted', async () => {
@@ -1195,9 +1143,9 @@ describe('stage numbers in the review’s text', () => {
 
   it('follow a stage another fix removed, and its Undo', async () => {
     await reviewedWith([NUMBERED, REMOVES_WELCOME]);
-    expect(
-      await store.dispatch(decideFinding('remove-welcome', 'fix')),
-    ).toEqual({ ok: true });
+    expect(await sessionOf(store).decide('remove-welcome', 'fix')).toEqual({
+      ok: true,
+    });
 
     expect(texts()).toMatchObject({
       title: 'Stage 1 · Names asks too little',
@@ -1217,24 +1165,24 @@ describe('stage numbers in the review’s text', () => {
 describe('sharing', () => {
   it('is not chosen until the researcher chooses, and nothing is shared meanwhile', async () => {
     await openProtocol(store);
-    expect(getShareReviewsChoice(store.getState())).toBeNull();
+    expect(stateOf(store).shareReviews).toBeNull();
     const answer = answering();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    await store.dispatch(startReview());
+    await sessionOf(store).start();
     expect(answer.requestBody()).toMatchObject({ share: false });
-    expect(getShareReviewsChoice(store.getState())).toBeNull();
+    expect(stateOf(store).shareReviews).toBeNull();
   });
 
   it.each([true, false])(
     'keeps a choice of %s between reviews, and sends it with the request',
     async (choice) => {
       await openProtocol(store);
-      await store.dispatch(setShareReviews(choice));
+      await sessionOf(store).setShareReviews(choice);
       const answer = answering();
       vi.stubGlobal('fetch', answer.fetchImpl);
-      await store.dispatch(startReview());
+      await sessionOf(store).start();
       expect(answer.requestBody()).toMatchObject({ share: choice });
-      expect(getShareReviewsChoice(store.getState())).toBe(choice);
+      expect(stateOf(store).shareReviews).toBe(choice);
     },
   );
 });
@@ -1242,39 +1190,31 @@ describe('sharing', () => {
 describe('dismissing a review', () => {
   it('removes the review from the record, keeping the sharing choice and what its fixes changed', async () => {
     const id = await reviewed(store);
-    await store.dispatch(setShareReviews(true));
-    await store.dispatch(decideFinding('title', 'fix'));
+    await sessionOf(store).setShareReviews(true);
+    await sessionOf(store).decide('title', 'fix');
     const fixed = store.getState().activeProtocol.present;
 
-    expect(await store.dispatch(dismissReview())).toBe(true);
+    expect(await sessionOf(store).dismiss()).toBe(true);
 
-    expect(store.getState().protocolReview.record).toEqual({
-      protocolId: id,
-      shareReviews: true,
-      review: null,
-    });
+    expect(stateOf(store)).toMatchObject({ shareReviews: true, summary: null });
     expect(await readReviewRecord(id)).toEqual({
       protocolId: id,
       shareReviews: true,
       review: null,
     });
-    expect(getProtocolReviewFindings(store.getState())).toEqual([]);
+    expect(stateOf(store).findings).toEqual([]);
     expect(store.getState().activeProtocol.present).toBe(fixed);
-    // Dismissed, the protocol can be reviewed afresh.
-    expect(getProtocolReviewStartBlock(store.getState())).toBeNull();
   });
 
   it('does nothing with no review, or in a tab that does not hold the protocol', async () => {
     await openProtocol(store);
-    expect(await store.dispatch(dismissReview())).toBe(false);
+    expect(await sessionOf(store).dismiss()).toBe(false);
 
     const id = await reviewed(store);
-    const reviewId = store.getState().protocolReview.record?.review?.reviewId;
+    const reviewId = stateOf(store).summary?.reviewId;
     store.dispatch(setProtocolLockState('open-elsewhere'));
-    expect(await store.dispatch(dismissReview())).toBe(false);
-    expect(store.getState().protocolReview.record?.review?.reviewId).toBe(
-      reviewId,
-    );
+    expect(await sessionOf(store).dismiss()).toBe(false);
+    expect(stateOf(store).summary?.reviewId).toBe(reviewId);
     expect((await readReviewRecord(id)).review?.reviewId).toBe(reviewId);
   });
 });
@@ -1288,21 +1228,21 @@ describe('a review that is stopped, replaced or outlived', () => {
     };
     localStorage.setItem(PROTOCOL_REVIEW_QUOTA_KEY, JSON.stringify(quota));
     await openProtocol(store);
-    expect(store.getState().protocolReview.quota?.remaining).toBe(3);
+    expect(stateOf(store).quota?.remaining).toBe(3);
     const answer = gatedAnswer();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(answer.fetchImpl).toHaveBeenCalled());
-    store.dispatch(cancelReview());
+    sessionOf(store).cancel();
     expect(await run).toEqual({ status: 'cancelled' });
 
-    expect(store.getState().protocolReview.quota?.remaining).toBe(2);
+    expect(stateOf(store).quota?.remaining).toBe(2);
     expect(
       JSON.parse(localStorage.getItem(PROTOCOL_REVIEW_QUOTA_KEY) ?? 'null'),
     ).toMatchObject({ remaining: 2 });
     // Nothing running, nothing to count.
-    store.dispatch(cancelReview());
-    expect(store.getState().protocolReview.quota?.remaining).toBe(2);
+    sessionOf(store).cancel();
+    expect(stateOf(store).quota?.remaining).toBe(2);
   });
 
   it('counts a review cancelled after the saved quota ran out into a new window', async () => {
@@ -1317,12 +1257,12 @@ describe('a review that is stopped, replaced or outlived', () => {
     await openProtocol(store);
     const answer = gatedAnswer();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(answer.fetchImpl).toHaveBeenCalled());
-    store.dispatch(cancelReview());
+    sessionOf(store).cancel();
     expect(await run).toEqual({ status: 'cancelled' });
 
-    expect(getProtocolReviewQuota(store.getState())?.remaining).toBe(4);
+    expect(stateOf(store).quota?.remaining).toBe(4);
     const saved = JSON.parse(
       localStorage.getItem(PROTOCOL_REVIEW_QUOTA_KEY) ?? 'null',
     );
@@ -1335,12 +1275,12 @@ describe('a review that is stopped, replaced or outlived', () => {
     await openProtocol(store);
     const answer = gatedAnswer();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(answer.fetchImpl).toHaveBeenCalled());
-    store.dispatch(cancelReview());
+    sessionOf(store).cancel();
     expect(await run).toEqual({ status: 'cancelled' });
 
-    expect(getProtocolReviewQuota(store.getState())).toMatchObject({
+    expect(stateOf(store).quota).toMatchObject({
       limit: 5,
       remaining: 4,
     });
@@ -1355,7 +1295,7 @@ describe('a review that is stopped, replaced or outlived', () => {
     const id = await openProtocol(store);
     const answer = gatedAnswer();
     vi.stubGlobal('fetch', answer.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(answer.fetchImpl).toHaveBeenCalled());
 
     await clearReviewRecords();
@@ -1363,31 +1303,31 @@ describe('a review that is stopped, replaced or outlived', () => {
 
     expect(await run).toEqual({ status: 'cancelled' });
     expect((await readReviewRecord(id)).review).toBeNull();
-    expect(getProtocolReviewRun(store.getState())).toEqual({ status: 'idle' });
+    expect(stateOf(store).run).toEqual({ status: 'idle' });
   });
 
   it('does not apply Fix for me to a review dismissed while the edit was checked', async () => {
     const id = await reviewed(store);
     const before = store.getState().activeProtocol.present;
 
-    const deciding = store.dispatch(decideFinding('title', 'fix'));
-    const dismissing = store.dispatch(dismissReview());
+    const deciding = sessionOf(store).decide('title', 'fix');
+    const dismissing = sessionOf(store).dismiss();
 
     expect(await deciding).toEqual({ ok: false, reason: 'no_review' });
     await dismissing;
     expect(store.getState().activeProtocol.present).toBe(before);
     expect((await readReviewRecord(id)).review).toBeNull();
-    expect(store.getState().protocolReview.record?.review).toBeNull();
+    expect(stateOf(store).summary).toBeNull();
   });
 });
 
 describe('analytics', () => {
   it('sends only fixed codes, numbers and booleans', async () => {
     await reviewed(store);
-    await store.dispatch(decideFinding('prompt', 'fix'));
-    await store.dispatch(undoFix('prompt'));
-    await store.dispatch(decideFinding('title', 'mine'));
-    await store.dispatch(decideFinding('broken', 'dismissed'));
+    await sessionOf(store).decide('prompt', 'fix');
+    await sessionOf(store).undoFix('prompt');
+    await sessionOf(store).decide('title', 'mine');
+    await sessionOf(store).decide('broken', 'dismissed');
 
     const calls = vi.mocked(posthog.capture).mock.calls;
     expect(calls.map(([event]) => event)).toEqual([
@@ -1437,13 +1377,6 @@ describe('providers', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
-  const idle = { status: 'idle' } as const;
-  const refused = (
-    provider: 'anthropic' | 'openai',
-    code: 'daily_limit' | 'monthly_limit' | 'too_large',
-    retryAt: string | null,
-  ) => ({ status: 'failed', code, retryAt, provider }) as const;
-
   /**
    * A stand-in for the service: `status` answers which providers have budget
    * left, and `review` every review. Records what each review asked for.
@@ -1498,108 +1431,19 @@ describe('providers', () => {
     retryAt: null,
   });
 
-  it('takes every provider to have budget until the service says otherwise', () => {
-    expect(reviewProviderChoices({ spent: {}, run: idle }, NOW)).toEqual([
-      { provider: 'anthropic', available: true, retryAt: null },
-      { provider: 'openai', available: true, retryAt: null },
-    ]);
-  });
-
-  it('holds a provider the service said is spent until the time it gave', () => {
-    const state = { spent: { openai: { retryAt: LATER } }, run: idle };
-    expect(reviewProviderChoices(state, NOW)[1]).toEqual({
-      provider: 'openai',
-      available: false,
-      retryAt: Date.parse(LATER),
-    });
-    expect(
-      reviewProviderChoices(state, Date.parse(LATER) - 1)[1],
-    ).toMatchObject({ available: false });
-    expect(reviewProviderChoices(state, Date.parse(LATER))[1]).toEqual({
-      provider: 'openai',
-      available: true,
-      retryAt: null,
-    });
-    expect(reviewProviderChoices(state, NOW)[0]).toMatchObject({
-      available: true,
-    });
-  });
-
-  it('holds a provider given no time until the service is asked again', () => {
-    expect(
-      reviewProviderChoices(
-        { spent: { anthropic: { retryAt: null } }, run: idle },
-        Date.parse(MUCH_LATER),
-      )[0],
-    ).toEqual({ provider: 'anthropic', available: false, retryAt: null });
-  });
-
-  it.each(['daily_limit', 'monthly_limit'] as const)(
-    'holds the provider a review was refused for (%s), though the service has not said it is spent',
-    (code) => {
-      const state = { spent: {}, run: refused('openai', code, LATER) };
-      expect(reviewProviderChoices(state, NOW)).toEqual([
-        { provider: 'anthropic', available: true, retryAt: null },
-        { provider: 'openai', available: false, retryAt: Date.parse(LATER) },
-      ]);
-      expect(reviewProviderChoices(state, Date.parse(LATER))[1]).toMatchObject({
-        available: true,
-      });
-      expect(
-        reviewProviderChoices(
-          { spent: {}, run: refused('openai', code, null) },
-          Date.parse(MUCH_LATER),
-        )[1],
-      ).toEqual({ provider: 'openai', available: false, retryAt: null });
-    },
-  );
-
-  it('does not hold a provider for a failure that is not about its budget', () => {
-    expect(
-      reviewProviderChoices(
-        { spent: {}, run: refused('openai', 'too_large', LATER) },
-        NOW,
-      )[1],
-    ).toMatchObject({ available: true });
-  });
-
-  it('holds a provider until the later of two times it was given', () => {
-    expect(
-      reviewProviderChoices(
-        {
-          spent: { openai: { retryAt: LATER } },
-          run: refused('openai', 'monthly_limit', MUCH_LATER),
-        },
-        NOW,
-      )[1],
-    ).toEqual({
-      provider: 'openai',
-      available: false,
-      retryAt: Date.parse(MUCH_LATER),
-    });
-  });
-
-  it('asks the chosen provider, or the first with budget while the chosen one has none', () => {
-    const choices = (anthropic: boolean, openai: boolean) => [
-      { provider: 'anthropic' as const, available: anthropic, retryAt: null },
-      { provider: 'openai' as const, available: openai, retryAt: null },
-    ];
-    expect(serviceProviderFor('openai', choices(true, true))).toBe('openai');
-    expect(serviceProviderFor('openai', choices(true, false))).toBe(
-      'anthropic',
-    );
-    expect(serviceProviderFor('anthropic', choices(false, true))).toBe(
-      'openai',
-    );
-    expect(serviceProviderFor('openai', choices(false, false))).toBe('openai');
+  // What the service said is known for as long as the page is open.
+  afterEach(async () => {
+    service({ status: [open_('anthropic'), open_('openai')] });
+    await openProtocol(store);
+    await sessionOf(store).refreshProviders();
   });
 
   it('names the chosen provider in the request, records it with the review, and remembers the choice', async () => {
     const { reviews } = service({});
     const id = await openProtocol(store);
-    store.dispatch(chooseReviewProvider('openai'));
+    sessionOf(store).chooseWriter('openai');
     expect(localStorage.getItem(PROTOCOL_REVIEW_PROVIDER_KEY)).toBe('openai');
-    expect(await store.dispatch(startReview())).toMatchObject({
+    expect(await sessionOf(store).start()).toMatchObject({
       status: 'completed',
     });
     expect(reviews).toEqual([expect.objectContaining({ provider: 'openai' })]);
@@ -1612,8 +1456,8 @@ describe('providers', () => {
     // A new session in this browser starts from the same choice.
     const next = makeReviewStore();
     await openProtocol(next);
-    expect(next.getState().protocolReview.provider).toBe('openai');
-    next.dispatch(cancelReview());
+    expect(stateOf(next).writer).toBe('openai');
+    stopReview(next);
   });
 
   it.each(['daily_limit', 'monthly_limit'] as const)(
@@ -1637,13 +1481,13 @@ describe('providers', () => {
         },
       });
       await openProtocol(store);
-      expect(await store.dispatch(startReview())).toEqual({
+      expect(await sessionOf(store).start()).toEqual({
         status: 'failed',
         code,
         retryAt: MUCH_LATER,
         provider: 'anthropic',
       });
-      expect(getProtocolReviewRun(store.getState())).toEqual({
+      expect(stateOf(store).run).toEqual({
         status: 'failed',
         code,
         retryAt: MUCH_LATER,
@@ -1651,8 +1495,7 @@ describe('providers', () => {
       });
       await vi.waitFor(() => expect(statusRequests()).toBe(1));
 
-      expect(getProtocolReviewStartBlock(store.getState())).toBeNull();
-      expect(await store.dispatch(startReview())).toMatchObject({
+      expect(await sessionOf(store).start()).toMatchObject({
         status: 'completed',
       });
       expect(reviews.map((review) => review.provider)).toEqual([
@@ -1660,14 +1503,11 @@ describe('providers', () => {
         'openai',
       ]);
       expect(
-        (
-          await readReviewRecord(
-            store.getState().protocolReview.record?.protocolId ?? '',
-          )
-        ).review?.provider,
+        (await readReviewRecord(getActiveProtocolId(store.getState()) ?? ''))
+          .review?.provider,
       ).toBe('openai');
       // The choice itself stands, for when its budget starts again.
-      expect(store.getState().protocolReview.provider).toBe('anthropic');
+      expect(stateOf(store).writer).toBe('anthropic');
       expect(localStorage.getItem(PROTOCOL_REVIEW_PROVIDER_KEY)).toBeNull();
     },
   );
@@ -1677,20 +1517,16 @@ describe('providers', () => {
       status: [spent('anthropic', MUCH_LATER), spent('openai', LATER)],
     });
     await openProtocol(store);
-    await store.dispatch(refreshReviewProviders());
+    await sessionOf(store).refreshProviders();
 
-    expect(getProtocolReviewStartBlock(store.getState(), NOW)).toEqual({
-      code: 'budget_spent',
-    });
-    expect(await store.dispatch(startReview())).toEqual({
+    expect(await sessionOf(store).start()).toEqual({
       status: 'refused',
       reason: 'budget_spent',
     });
     expect(reviews).toEqual([]);
 
     vi.setSystemTime(Date.parse(LATER));
-    expect(getProtocolReviewStartBlock(store.getState())).toBeNull();
-    expect(await store.dispatch(startReview())).toMatchObject({
+    expect(await sessionOf(store).start()).toMatchObject({
       status: 'completed',
     });
     expect(reviews.map((review) => review.provider)).toEqual(['openai']);
@@ -1700,21 +1536,22 @@ describe('providers', () => {
     const first = service({
       status: [open_('anthropic'), spent('openai', LATER)],
     });
-    await store.dispatch(refreshReviewProviders());
+    await openProtocol(store);
+    await sessionOf(store).refreshProviders();
     expect(first.statusRequests()).toBe(1);
-    expect(store.getState().protocolReview.spent).toEqual({
+    expect(stateOf(store).spent).toEqual({
       openai: { retryAt: LATER },
     });
 
     service({ status: 'down' });
-    await store.dispatch(refreshReviewProviders());
-    expect(store.getState().protocolReview.spent).toEqual({
+    await sessionOf(store).refreshProviders();
+    expect(stateOf(store).spent).toEqual({
       openai: { retryAt: LATER },
     });
 
     service({ status: [spent('anthropic', null), open_('openai')] });
-    await store.dispatch(refreshReviewProviders());
-    expect(store.getState().protocolReview.spent).toEqual({
+    await sessionOf(store).refreshProviders();
+    expect(stateOf(store).spent).toEqual({
       anthropic: { retryAt: null },
     });
   });
@@ -1722,11 +1559,11 @@ describe('providers', () => {
   it('keeps the choice and what the service said when another protocol opens', async () => {
     service({ status: [open_('anthropic'), spent('openai', LATER)] });
     await openProtocol(store);
-    store.dispatch(chooseReviewProvider('openai'));
-    await store.dispatch(refreshReviewProviders());
+    sessionOf(store).chooseWriter('openai');
+    await sessionOf(store).refreshProviders();
     await openProtocol(store);
-    expect(store.getState().protocolReview.provider).toBe('openai');
-    expect(store.getState().protocolReview.spent).toEqual({
+    expect(stateOf(store).writer).toBe('openai');
+    expect(stateOf(store).spent).toEqual({
       openai: { retryAt: LATER },
     });
   });
@@ -1739,10 +1576,11 @@ describe('providers', () => {
           release = resolve;
         }),
     );
+    await openProtocol(store);
     vi.stubGlobal('fetch', fetchImpl);
     const both = Promise.all([
-      store.dispatch(refreshReviewProviders()),
-      store.dispatch(refreshReviewProviders()),
+      sessionOf(store).refreshProviders(),
+      sessionOf(store).refreshProviders(),
     ]);
     await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalled());
     release(
@@ -1754,7 +1592,7 @@ describe('providers', () => {
     );
     await both;
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(store.getState().protocolReview.spent).toEqual({
+    expect(stateOf(store).spent).toEqual({
       anthropic: { retryAt: LATER },
     });
   });

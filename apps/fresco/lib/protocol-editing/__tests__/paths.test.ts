@@ -6,9 +6,12 @@ import {
   newStagePath,
   parseSource,
   placeAt,
+  protocolHomePath,
   protocolPath,
   publishPath,
+  reviewPath,
   skipLogicPath,
+  upgradePath,
 } from '../paths';
 import type { FrescoPlace } from '../viewModels';
 
@@ -156,6 +159,20 @@ describe('publishPath', () => {
   });
 });
 
+describe('protocolHomePath', () => {
+  it('leads to the protocol, with an encoded id', () => {
+    expect(protocolHomePath('a/b')).toBe('/dashboard/protocols/a%2Fb');
+  });
+});
+
+describe('upgradePath', () => {
+  it('leads to the version, with the question about the upgrade', () => {
+    expect(upgradePath('lineage', 2)).toBe(
+      '/dashboard/protocols/lineage/v2/stages?dialog=upgrade',
+    );
+  });
+});
+
 describe('comparePath', () => {
   it('compares a source with another one', () => {
     expect(comparePath('study', 'draft', 'v3')).toBe(
@@ -163,6 +180,14 @@ describe('comparePath', () => {
     );
     expect(comparePath('study', 'v2', 'v1')).toBe(
       '/dashboard/protocols/study/v2/compare?with=v1',
+    );
+  });
+});
+
+describe('reviewPath', () => {
+  it('leads to the review of the draft or a version', () => {
+    expect(reviewPath('a/b', 'v2')).toBe(
+      '/dashboard/protocols/a%2Fb/v2/review',
     );
   });
 });

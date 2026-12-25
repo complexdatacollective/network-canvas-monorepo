@@ -117,9 +117,12 @@ describe('the layouts on the Codebook page', () => {
       'href',
       host.links.href({ page: 'stage', stageId: stageId('Narrative') }),
     );
-    expect(
-      within(closeness).getByRole('link', { name: 'person' }),
-    ).toHaveAttribute('href', `#codebook-node-${PERSON}`);
+    const target = within(closeness)
+      .getByRole('link', { name: 'person' })
+      .getAttribute('href');
+    expect(document.getElementById(target?.slice(1) ?? '')).toBe(
+      screen.getByRole('rowgroup', { name: /^person/i }),
+    );
 
     const shared = openRow('people_and_venues');
     expect(listed(shared, 'Created on')).toEqual([

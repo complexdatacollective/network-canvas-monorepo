@@ -12,13 +12,14 @@ import {
   store,
   writeOnce,
 } from '~/lib/protocol-draft/draftStore';
+import { readLease } from '~/lib/protocol-draft/lease';
 import {
   migrateForEditing,
+  type MigrationPreview,
   type MigrationRefusal,
 } from '~/lib/protocol-draft/migrateForEditing';
 import {
   createDraft,
-  type MigrationPreview,
   storeCopy,
   writesToReplace,
 } from '~/lib/protocol-draft/openDraft';
@@ -41,10 +42,12 @@ import { ensureAssetHashes } from '~/lib/protocol/assetHash';
 import { insertVersion } from '~/lib/protocol/insertVersion';
 import { lineageWhere } from '~/lib/protocol/lineage';
 import { lockProtocolHash, withLineageLock } from '~/lib/protocol/lineageLock';
+import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
 import { HAS_FILE } from '~/lib/storage/storedFile';
 import { claimUploads, secureUploads } from '~/lib/storage/unreferencedFiles';
+import { isStorageReady } from '~/queries/storageProvider';
 import {
   type ImportFile,
   type ImportProtocolRequest,
@@ -85,6 +88,8 @@ export type ImportOutcome =
   /** Import again with the language of the protocol. */
   | { status: 'needsMigration'; preview: MigrationPreview }
   | { status: 'refused'; refusal: MigrationRefusal }
+  /** There is a draft, or somebody has the lease, and no lease was given. */
+  | { status: 'draftInUse' }
   | NotWritten;
 
 type Importer = Readonly<{
@@ -224,6 +229,30 @@ const draftIdFor = (userId: string, requestId: string) =>
     .digest('hex')
     .slice(0, 32);
 
+/**
+ * Stores a new protocol without a version. Changes nothing when there is a
+ * protocol with this id already, or when a resource is not there any more.
+ */
+export const storeAsDraft = (
+  lineageId: string,
+  document: CurrentProtocol,
+  resources: ResolvedResources,
+): Promise<'created' | 'repeated' | 'filesGone'> =>
+  withLineageLock(lineageId, async (tx) => {
+    const existing =
+      (await readDraft(lineageId, tx)) ??
+      (await tx.protocol.findFirst({
+        where: lineageWhere(lineageId),
+        select: { id: true },
+      }));
+    if (existing) return 'repeated';
+    if (!(await takeResources(tx, resources))) return 'filesGone';
+    await createDraft(tx, lineageId, document, null, {
+      assets: [...resources.connect, ...resources.create].map(({ key }) => key),
+    });
+    return 'created';
+  });
+
 /** `null` when another import of the same content finished first. */
 async function importSeparate(
   { resources, missing }: Imported,
@@ -239,28 +268,18 @@ async function importSeparate(
     (missing.files.length > 0 || missing.issues.length > 0)
   ) {
     const lineageId = draftIdFor(userId, requestId);
-    const created = {
-      status: 'draftCreated',
-      lineageId,
-      name,
-      missing,
-    } as const;
-    return withLineageLock(lineageId, async (tx) => {
-      const existing =
-        (await readDraft(lineageId, tx)) ??
-        (await tx.protocol.findFirst({
-          where: lineageWhere(lineageId),
-          select: { id: true },
-        }));
-      if (existing) return { ...created, repeated: true };
-      if (!(await takeResources(tx, resources))) return { status: 'filesGone' };
-      await createDraft(tx, lineageId, document, null, {
-        assets: [...connect, ...create].map(({ key }) => key),
-      });
-      return { ...created, repeated: false };
-    });
+    const stored = await storeAsDraft(lineageId, document, resources);
+    return stored === 'filesGone'
+      ? { status: 'filesGone' }
+      : {
+          status: 'draftCreated',
+          lineageId,
+          name,
+          missing,
+          repeated: stored === 'repeated',
+        };
   }
-  if (!originalFile) return { status: 'invalid' };
+  if (!originalFile && (await isStorageReady())) return { status: 'invalid' };
 
   const hash = hashDocument(document);
   const compared = await findVersionsWithHash(hash);
@@ -282,7 +301,7 @@ async function importSeparate(
       ) {
         return { status: 'hashTaken' };
       }
-      if (!(await takeResources(tx, resources, originalFile.key))) {
+      if (!(await takeResources(tx, resources, originalFile?.key))) {
         return { status: 'filesGone' };
       }
       await insertVersion(tx, {
@@ -306,6 +325,9 @@ async function importSeparate(
 /**
  * Makes the draft equal to the imported protocol. Its changes are copied to a
  * new protocol first, because nothing can undo this.
+ *
+ * Without a draft, one is made from the imported protocol alone. The live
+ * version is not read, so it does not matter whether it can be upgraded.
  */
 async function importNextVersion(
   { resources, missing }: Imported,
@@ -324,12 +346,42 @@ async function importNextVersion(
     );
     if (migrated.status !== 'ok') return migrated;
     if (authoringLocale === undefined) {
-      const { optionValueChanges } = migrated;
-      return { status: 'needsMigration', preview: { optionValueChanges } };
+      return { status: 'needsMigration', preview: migrated.preview };
     }
     current = migrated.document;
   } else {
     current = document;
+  }
+
+  if (fence === undefined) {
+    return withLineageLock<ImportOutcome>(lineageId, async (tx) => {
+      const { holder } = await readLease(lineageId, { userId, tabId }, tx);
+      if (holder || (await readDraft(lineageId, tx))) {
+        return { status: 'draftInUse' };
+      }
+      const live = await resolveLiveVersion(lineageId, tx);
+      if (live?.lineageId !== lineageId) return { status: 'noDraft' };
+      if (!(await takeResources(tx, resources))) return { status: 'filesGone' };
+
+      await createDraft(tx, lineageId, current, live.id, {
+        assets: assets.map(({ key }) => key),
+      });
+      const draft = await readDraft(lineageId, tx);
+      if (!draft) throw new Error('The draft was not created');
+      // The event makes the draft count as changed, and a repeat do nothing.
+      await store(
+        tx,
+        draft,
+        // There is no lease, and an event does not record its number.
+        {
+          lineageId,
+          editor: { userId, username, tabId, fence: 0n },
+          requestId,
+        },
+        { operation: 'replace', writes: [], resultWith: { savedCopy: null } },
+      );
+      return { status: 'draftReplaced', lineageId, missing, savedCopy: null };
+    });
   }
 
   const request = {
@@ -372,6 +424,19 @@ const isResourceIdTaken = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
   error.code === 'P2002';
 
+/** Tries again when another import stored something first. */
+export async function retryImport<T>(run: () => Promise<T | null>): Promise<T> {
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    try {
+      const outcome = await run();
+      if (outcome !== null) return outcome;
+    } catch (error) {
+      if (attempt === MAX_ATTEMPTS || !isResourceIdTaken(error)) throw error;
+    }
+  }
+  throw new Error('Other imports of the same protocol kept finishing first');
+}
+
 /**
  * Imports a protocol as a new one, or as the draft of the next version of a
  * stored one, which is then published like any other draft. It believes
@@ -394,7 +459,13 @@ export async function importProtocol(
     target.kind === 'separate' ? target.originalFileKey : undefined;
   const uploads = await findUploads(files, originalFileKey);
   if (!uploads) return { status: 'filesGone' };
-  const fileUrl = await createFileUrlBuilder();
+  const hasUploads =
+    originalFileKey !== undefined ||
+    files.some(({ source }) => source === 'uploaded');
+  // Only an upload has an address, and there is none without file storage.
+  const fileUrl = hasUploads
+    ? await createFileUrlBuilder()
+    : (key: string) => key;
   const contents = await readFiles(files, uploads, fileUrl);
   // One that is in use already has no other key. It cannot be claimed again.
   const originalKey =
@@ -404,7 +475,7 @@ export async function importProtocol(
       ? undefined
       : { key: originalKey, url: fileUrl(originalKey) };
 
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+  return retryImport(async () => {
     const resources = await resolveResources(read.document, contents);
     if (
       resources.missing.length > 0 &&
@@ -416,15 +487,8 @@ export async function importProtocol(
       resources,
       missing: { files: resources.missing, issues: read.issues },
     };
-    try {
-      const outcome =
-        target.kind === 'separate'
-          ? await importSeparate(imported, target, originalFile, importer)
-          : await importNextVersion(imported, target, importer);
-      if (outcome) return outcome;
-    } catch (error) {
-      if (attempt === MAX_ATTEMPTS || !isResourceIdTaken(error)) throw error;
-    }
-  }
-  throw new Error('Other imports of the same protocol kept finishing first');
+    return target.kind === 'separate'
+      ? importSeparate(imported, target, originalFile, importer)
+      : importNextVersion(imported, target, importer);
+  });
 }

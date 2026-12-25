@@ -1,6 +1,5 @@
 // fake-indexeddb must be installed before Dexie opens a database.
 import 'fake-indexeddb/auto';
-import { configureStore } from '@reduxjs/toolkit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -12,22 +11,11 @@ import { REVIEW_PATH } from '@codaco/protocol-review-worker/contract';
 import { posthog, sendFeedbackEvent } from '~/analytics';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
-import { setActiveProtocolId } from '~/ducks/modules/app';
 import {
-  cancelReview,
-  checkFixAvailability,
-  commentOnReview,
-  decideFinding,
-  dismissReview,
-  getProtocolReviewComment,
-  getProtocolReviewFindings,
-  rateFinding,
-  sendFeedback,
-  setShareReviews,
-  startReview,
-  undoFix,
-} from '~/ducks/modules/protocolReview';
-import { rootReducer } from '~/ducks/modules/root';
+  getActiveProtocolId,
+  setActiveProtocolId,
+  setProtocolLockState,
+} from '~/ducks/modules/app';
 import {
   makeFinding,
   makeProtocol,
@@ -44,28 +32,24 @@ import {
   REVIEW_SURVEY_ID,
   surveyEvents,
 } from '~/protocolReview/__tests__/surveyEvents';
-import { keepProtocolReviewOnActiveProtocol } from '~/protocolReview/reviewListener';
 import {
   readReviewRecord,
   writeReviewRecord,
 } from '~/protocolReview/reviewStore';
 
+import {
+  fixesChecked,
+  makeReviewStore,
+  type ReviewStore,
+  sessionOf,
+  stateOf,
+  stopReview,
+} from './protocolReviewStore';
+
 vi.mock('~/analytics', () => ({
   posthog: { capture: vi.fn() },
   sendFeedbackEvent: vi.fn(async () => {}),
 }));
-
-const makeStore = () => {
-  const created = configureStore({
-    reducer: rootReducer,
-    middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware({ serializableCheck: false }),
-  });
-  keepProtocolReviewOnActiveProtocol(created);
-  return created;
-};
-
-type Store = ReturnType<typeof makeStore>;
 
 const FINDINGS: Finding[] = [
   makeFinding(
@@ -128,8 +112,11 @@ const latestByFinding = () =>
  * The random id an unshared review's responses go under, which must not be
  * the review's own id.
  */
-const feedbackId = () => {
-  const id = store.getState().protocolReview.record?.review?.feedbackId;
+const feedbackId = async () => {
+  const { review } = await readReviewRecord(
+    getActiveProtocolId(store.getState()) ?? '',
+  );
+  const id = review?.feedbackId;
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
   expect(id).not.toBe(RESULT.reviewId);
   return id;
@@ -141,7 +128,7 @@ const outcomes = () =>
   );
 
 let protocolCounter = 0;
-let store: Store;
+let store: ReviewStore;
 
 /** Opens a protocol and completes a review of it, shared or not. */
 const reviewed = async (share: boolean) => {
@@ -150,26 +137,49 @@ const reviewed = async (share: boolean) => {
   store.dispatch(setActiveProtocolId(id));
   store.dispatch(setActiveProtocol(makeProtocol()));
   await vi.waitFor(() => {
-    expect(store.getState().protocolReview.record?.protocolId).toBe(id);
+    expect(stateOf(store).recordRead).toBe(true);
   });
-  await store.dispatch(setShareReviews(share));
-  expect(await store.dispatch(startReview())).toMatchObject({
+  await sessionOf(store).setShareReviews(share);
+  expect(await sessionOf(store).start()).toMatchObject({
     status: 'completed',
   });
-  await store.dispatch(checkFixAvailability());
+  await fixesChecked(store);
   vi.mocked(posthog.capture).mockClear();
   vi.mocked(sendFeedbackEvent).mockClear();
   return id;
 };
 
+/** Lets the sends that have begun finish, and their answers be saved. */
+const settled = async () => {
+  for (let turn = 0; turn < 50; turn += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- one turn of the event loop after another
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+  }
+};
+
+/**
+ * Sends what is due, and waits for it. Becoming the owner of the protocol
+ * schedules everything that is still due, as opening it does.
+ */
+const feedbackSent = async () => {
+  store.dispatch(setProtocolLockState('open-elsewhere'));
+  store.dispatch(setProtocolLockState('owned'));
+  await settled();
+  await vi.advanceTimersByTimeAsync(3000);
+  await settled();
+};
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   vi.stubGlobal('fetch', fetchImpl);
-  store = makeStore();
+  store = makeReviewStore();
   localStorage.clear();
 });
 
 afterEach(() => {
-  store.dispatch(cancelReview());
+  stopReview(store);
   // Closing the protocol sends any feedback still waiting, to the mock.
   store.dispatch(setActiveProtocolId(null));
   vi.useRealTimers();
@@ -180,26 +190,23 @@ describe('feedback on a review that was not shared', () => {
   it('sends a rated problem without the review id, and nothing for one only decided', async () => {
     await reviewed(false);
     expect(
-      (
-        await readReviewRecord(
-          store.getState().protocolReview.record?.protocolId ?? '',
-        )
-      ).review?.shared,
+      (await readReviewRecord(getActiveProtocolId(store.getState()) ?? ''))
+        .review?.shared,
     ).toBe(false);
 
-    await store.dispatch(decideFinding('title', 'fix'));
-    await store.dispatch(decideFinding('advice', 'dismissed'));
-    await store.dispatch(sendFeedback());
+    await sessionOf(store).decide('title', 'fix');
+    await sessionOf(store).decide('advice', 'dismissed');
+    await feedbackSent();
     expect(problemEvents()).toEqual([]);
 
-    expect(
-      await store.dispatch(rateFinding('title', 'not_useful', 'wrong')),
-    ).toEqual({ ok: true });
-    await store.dispatch(sendFeedback());
+    expect(await sessionOf(store).rate('title', 'not_useful', 'wrong')).toEqual(
+      { ok: true },
+    );
+    await feedbackSent();
     expect(problemEvents()).toEqual([
       {
         $survey_id: PROBLEM_SURVEY_ID,
-        $survey_submission_id: `${feedbackId()}:title`,
+        $survey_submission_id: `${await feedbackId()}:title`,
         $survey_completed: true,
         [RATING]: 'Not useful',
         [REASON]: 'It is wrong about my protocol',
@@ -214,29 +221,29 @@ describe('feedback on a review that was not shared', () => {
 
     // A rated problem's outcome is sent again when it changes, and a rating
     // taken back leaves the response incomplete.
-    await store.dispatch(undoFix('title'));
-    await store.dispatch(sendFeedback());
+    await sessionOf(store).undoFix('title');
+    await feedbackSent();
     expect(latestByFinding().title).toMatchObject({ outcome: 'undecided' });
-    await store.dispatch(rateFinding('title', null));
-    await store.dispatch(sendFeedback());
+    await sessionOf(store).rate('title', null);
+    await feedbackSent();
     expect(problemEvents()).toHaveLength(3);
     expect(latestByFinding().title).toMatchObject({ $survey_completed: false });
     expect(latestByFinding().title).toHaveProperty(RATING, '');
 
-    await store.dispatch(dismissReview());
+    await sessionOf(store).dismiss();
     expect(problemEvents()).toHaveLength(3);
     expect(commentEvents()).toEqual([]);
   });
 
   it('sends written feedback, without the review id', async () => {
     await reviewed(false);
-    expect(await store.dispatch(commentOnReview('Too many suggestions.'))).toBe(
+    expect(await sessionOf(store).comment('Too many suggestions.')).toBe(
       'sent',
     );
     expect(commentEvents()).toEqual([
       {
         $survey_id: REVIEW_SURVEY_ID,
-        $survey_submission_id: feedbackId(),
+        $survey_submission_id: await feedbackId(),
         $survey_completed: true,
         [COMMENT]: 'Too many suggestions.',
         shared: false,
@@ -250,15 +257,15 @@ describe('feedback on a review that was not shared', () => {
 describe('feedback on a shared review', () => {
   it('sends nothing while nothing has been done with the review', async () => {
     await reviewed(true);
-    await store.dispatch(sendFeedback());
+    await feedbackSent();
     expect(posthog.capture).not.toHaveBeenCalled();
   });
 
   it('says what was done with each problem, and again only for a problem that changes', async () => {
     const id = await reviewed(true);
-    await store.dispatch(decideFinding('title', 'fix'));
-    await store.dispatch(decideFinding('advice', 'dismissed'));
-    await store.dispatch(sendFeedback());
+    await sessionOf(store).decide('title', 'fix');
+    await sessionOf(store).decide('advice', 'dismissed');
+    await feedbackSent();
 
     expect(problemEvents()).toEqual([
       {
@@ -291,12 +298,12 @@ describe('feedback on a shared review', () => {
       comment: '',
     });
 
-    await store.dispatch(sendFeedback());
+    await feedbackSent();
     expect(problemEvents()).toHaveLength(2);
 
-    await store.dispatch(decideFinding('advice', 'undecided'));
-    await store.dispatch(decideFinding('prompt', 'mine'));
-    await store.dispatch(sendFeedback());
+    await sessionOf(store).decide('advice', 'undecided');
+    await sessionOf(store).decide('prompt', 'mine');
+    await feedbackSent();
     expect(problemEvents()).toHaveLength(4);
     expect(outcomes()).toEqual({
       prompt: 'mine',
@@ -307,15 +314,13 @@ describe('feedback on a shared review', () => {
 
   it('goes by itself a little after the last choice', async () => {
     await reviewed(true);
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    await store.dispatch(decideFinding('title', 'fix'));
+    await sessionOf(store).decide('title', 'fix');
     await vi.advanceTimersByTimeAsync(2000);
-    await store.dispatch(decideFinding('advice', 'dismissed'));
+    await sessionOf(store).decide('advice', 'dismissed');
     await vi.advanceTimersByTimeAsync(2000);
     expect(problemEvents()).toEqual([]);
 
     await vi.advanceTimersByTimeAsync(1000);
-    vi.useRealTimers();
     await vi.waitFor(() => expect(problemEvents()).toHaveLength(2));
     expect(outcomes()).toEqual({ title: 'fixed', advice: 'dismissed' });
   });
@@ -323,41 +328,37 @@ describe('feedback on a shared review', () => {
   it('tells a fix made as written from one the researcher edited first', async () => {
     await reviewed(true);
     const [edit] =
-      getProtocolReviewFindings(store.getState()).find(
-        (finding) => finding.id === 'title',
-      )?.textEdits ?? [];
+      stateOf(store).findings.find((finding) => finding.id === 'title')
+        ?.textEdits ?? [];
     if (!edit) throw new Error('The title fix rewrites no text');
     expect(
-      await store.dispatch(
-        decideFinding('title', 'fix', { [edit.path]: 'Welcome, everyone' }),
-      ),
+      await sessionOf(store).decide('title', 'fix', {
+        [edit.path]: 'Welcome, everyone',
+      }),
     ).toEqual({ ok: true });
     // Opening a value to edit and leaving it as suggested is not an edit.
     const [unchanged] =
-      getProtocolReviewFindings(store.getState()).find(
-        (finding) => finding.id === 'prompt',
-      )?.textEdits ?? [];
+      stateOf(store).findings.find((finding) => finding.id === 'prompt')
+        ?.textEdits ?? [];
     if (!unchanged) throw new Error('The prompt fix rewrites no text');
     expect(
-      await store.dispatch(
-        decideFinding('prompt', 'fix', {
-          [unchanged.path]: 'Name everyone you know',
-        }),
-      ),
+      await sessionOf(store).decide('prompt', 'fix', {
+        [unchanged.path]: 'Name everyone you know',
+      }),
     ).toEqual({ ok: true });
-    await store.dispatch(sendFeedback());
+    await feedbackSent();
     expect(outcomes()).toEqual({ prompt: 'fixed', title: 'fixed_edited' });
   });
 
   it('follows a fix that is undone, from the review or the toolbar', async () => {
     await reviewed(true);
-    await store.dispatch(decideFinding('title', 'fix'));
-    await store.dispatch(decideFinding('prompt', 'fix'));
-    await store.dispatch(sendFeedback());
+    await sessionOf(store).decide('title', 'fix');
+    await sessionOf(store).decide('prompt', 'fix');
+    await feedbackSent();
     expect(outcomes()).toEqual({ prompt: 'fixed', title: 'fixed' });
 
-    expect(await store.dispatch(undoFix('prompt'))).toEqual({ ok: true });
-    await store.dispatch(sendFeedback());
+    expect(await sessionOf(store).undoFix('prompt')).toEqual({ ok: true });
+    await feedbackSent();
     expect(outcomes()).toEqual({ prompt: 'undecided', title: 'fixed' });
 
     // The app's own Undo takes the fix to the prompt back in (its undo was
@@ -365,16 +366,16 @@ describe('feedback on a shared review', () => {
     store.dispatch(timelineActions.undo());
     store.dispatch(timelineActions.undo());
     store.dispatch(timelineActions.undo());
-    await store.dispatch(sendFeedback());
+    await feedbackSent();
     expect(outcomes()).toEqual({ prompt: 'undecided', title: 'undecided' });
   });
 
   it('answers the survey with the rating, and a reason only for a problem that was not useful', async () => {
     await reviewed(true);
-    await store.dispatch(rateFinding('prompt', 'useful', 'wrong'));
-    await store.dispatch(rateFinding('title', 'not_useful', 'not_relevant'));
-    await store.dispatch(rateFinding('advice', 'not_useful'));
-    await store.dispatch(sendFeedback());
+    await sessionOf(store).rate('prompt', 'useful', 'wrong');
+    await sessionOf(store).rate('title', 'not_useful', 'not_relevant');
+    await sessionOf(store).rate('advice', 'not_useful');
+    await feedbackSent();
 
     const latest = latestByFinding();
     expect(latest.prompt).toMatchObject({
@@ -390,9 +391,10 @@ describe('feedback on a shared review', () => {
     expect(latest.advice).toMatchObject({ [RATING]: 'Not useful' });
     expect(latest.advice).toHaveProperty(REASON, '');
     expect(
-      getProtocolReviewFindings(store.getState()).map(
-        ({ rating, ratingReason }) => [rating, ratingReason],
-      ),
+      stateOf(store).findings.map(({ rating, ratingReason }) => [
+        rating,
+        ratingReason,
+      ]),
     ).toEqual([
       ['useful', null],
       ['not_useful', 'not_relevant'],
@@ -400,8 +402,8 @@ describe('feedback on a shared review', () => {
     ]);
 
     // A rating taken back leaves the response incomplete and unanswered.
-    await store.dispatch(rateFinding('title', null));
-    await store.dispatch(sendFeedback());
+    await sessionOf(store).rate('title', null);
+    await feedbackSent();
     expect(problemEvents()).toHaveLength(4);
     expect(latestByFinding().title).toMatchObject({ $survey_completed: false });
     expect(latestByFinding().title).toHaveProperty(RATING, '');
@@ -409,10 +411,10 @@ describe('feedback on a shared review', () => {
 
     // A reason given with Not useful is cleared when the rating becomes Useful,
     // since PostHog would otherwise keep it beside the new rating.
-    await store.dispatch(rateFinding('advice', 'not_useful', 'wrong'));
-    await store.dispatch(sendFeedback());
-    await store.dispatch(rateFinding('advice', 'useful'));
-    await store.dispatch(sendFeedback());
+    await sessionOf(store).rate('advice', 'not_useful', 'wrong');
+    await feedbackSent();
+    await sessionOf(store).rate('advice', 'useful');
+    await feedbackSent();
     expect(latestByFinding().advice).toMatchObject({
       [RATING]: 'Useful',
       [REASON]: '',
@@ -422,7 +424,7 @@ describe('feedback on a shared review', () => {
   it('sends written feedback as soon as it is made, trimmed and within the limit', async () => {
     await reviewed(true);
     const long = 'x'.repeat(FEEDBACK_COMMENT_MAX_LENGTH + 50);
-    expect(await store.dispatch(commentOnReview(`  ${long}  `))).toBe('sent');
+    expect(await sessionOf(store).comment(`  ${long}  `)).toBe('sent');
     expect(commentEvents()).toEqual([
       {
         $survey_id: REVIEW_SURVEY_ID,
@@ -434,12 +436,12 @@ describe('feedback on a shared review', () => {
         provider: 'anthropic',
       },
     ]);
-    expect(getProtocolReviewComment(store.getState())).toBe(
+    expect(stateOf(store).comment).toBe(
       'x'.repeat(FEEDBACK_COMMENT_MAX_LENGTH),
     );
 
     // Emptied, the comment sent before is taken back.
-    await store.dispatch(commentOnReview('   '));
+    await sessionOf(store).comment('   ');
     expect(commentEvents()).toHaveLength(2);
     expect(commentEvents()[1]).toMatchObject({ $survey_completed: false });
     expect(commentEvents()[1]).toHaveProperty(COMMENT, '');
@@ -447,9 +449,9 @@ describe('feedback on a shared review', () => {
 
   it('is sent as the review is dismissed, when some is still waiting', async () => {
     await reviewed(true);
-    await store.dispatch(decideFinding('advice', 'dismissed'));
+    await sessionOf(store).decide('advice', 'dismissed');
     expect(problemEvents()).toEqual([]);
-    expect(await store.dispatch(dismissReview())).toBe(true);
+    expect(await sessionOf(store).dismiss()).toBe(true);
     expect(outcomes()).toEqual({ advice: 'dismissed' });
   });
 });
@@ -457,8 +459,8 @@ describe('feedback on a shared review', () => {
 describe('sending feedback', () => {
   it('goes anonymously, never through the identified PostHog client', async () => {
     await reviewed(true);
-    await store.dispatch(rateFinding('title', 'useful'));
-    await store.dispatch(commentOnReview('Helpful.'));
+    await sessionOf(store).rate('title', 'useful');
+    await sessionOf(store).comment('Helpful.');
     expect(problemEvents().length).toBeGreaterThan(0);
     expect(commentEvents()).toHaveLength(1);
     expect(
@@ -470,18 +472,18 @@ describe('sending feedback', () => {
 
   it('keeps a problem the relay refused due, and sends only it again', async () => {
     await reviewed(true);
-    await store.dispatch(rateFinding('prompt', 'useful'));
-    await store.dispatch(rateFinding('title', 'not_useful'));
+    await sessionOf(store).rate('prompt', 'useful');
+    await sessionOf(store).rate('title', 'not_useful');
     vi.mocked(sendFeedbackEvent).mockImplementation(
       async (_event, properties) => {
         if (properties.finding_id === 'title') throw new Error('offline');
       },
     );
-    await store.dispatch(sendFeedback());
+    await feedbackSent();
     const first = problemEvents().length;
 
     vi.mocked(sendFeedbackEvent).mockImplementation(async () => {});
-    await store.dispatch(sendFeedback());
+    await feedbackSent();
     const resent = problemEvents().slice(first);
     expect(resent).toHaveLength(1);
     expect(resent[0]).toMatchObject({
@@ -489,26 +491,26 @@ describe('sending feedback', () => {
       [RATING]: 'Not useful',
     });
 
-    await store.dispatch(sendFeedback());
+    await feedbackSent();
     expect(problemEvents()).toHaveLength(first + 1);
   });
 
   it('says written feedback failed, keeps it, and sends it with the next send', async () => {
     await reviewed(false);
     vi.mocked(sendFeedbackEvent).mockRejectedValueOnce(new Error('offline'));
-    expect(await store.dispatch(commentOnReview('Too long.'))).toBe('failed');
-    expect(getProtocolReviewComment(store.getState())).toBe('Too long.');
+    expect(await sessionOf(store).comment('Too long.')).toBe('failed');
+    expect(stateOf(store).comment).toBe('Too long.');
 
-    await store.dispatch(sendFeedback());
+    await feedbackSent();
     expect(commentEvents()).toHaveLength(2);
     expect(commentEvents()[1]).toMatchObject({ [COMMENT]: 'Too long.' });
-    await store.dispatch(sendFeedback());
+    await feedbackSent();
     expect(commentEvents()).toHaveLength(2);
   });
 
   it('sends what was waiting at once when the protocol is closed', async () => {
     await reviewed(true);
-    await store.dispatch(rateFinding('prompt', 'useful'));
+    await sessionOf(store).rate('prompt', 'useful');
     expect(problemEvents()).toEqual([]);
     // Closing it before the wait is over sends now, well inside the wait.
     store.dispatch(setActiveProtocolId(null));
@@ -523,7 +525,7 @@ describe('sending feedback', () => {
 
   it('sends a rating even when the protocol closes as it is saved', async () => {
     await reviewed(true);
-    const rating = store.dispatch(rateFinding('prompt', 'useful'));
+    const rating = sessionOf(store).rate('prompt', 'useful');
     store.dispatch(setActiveProtocolId(null));
     await rating;
     await vi.waitFor(
@@ -550,10 +552,10 @@ describe('sending feedback', () => {
     store.dispatch(setActiveProtocolId(null));
     store.dispatch(setActiveProtocolId(id));
     await vi.waitFor(() => {
-      expect(store.getState().protocolReview.record?.review).toBeTruthy();
+      expect(stateOf(store).summary).toBeTruthy();
     });
 
-    await store.dispatch(rateFinding('prompt', 'useful'));
+    await sessionOf(store).rate('prompt', 'useful');
     store.dispatch(setActiveProtocolId(null));
     await vi.waitFor(() => expect(problemEvents()).toHaveLength(1));
 
@@ -567,8 +569,8 @@ describe('sending feedback', () => {
 
   it('still sends a change made while written feedback was being saved', async () => {
     await reviewed(true);
-    const commenting = store.dispatch(commentOnReview('Too long.'));
-    const rating = store.dispatch(rateFinding('prompt', 'useful'));
+    const commenting = sessionOf(store).comment('Too long.');
+    const rating = sessionOf(store).rate('prompt', 'useful');
     expect(await commenting).toBe('sent');
     await rating;
     await vi.waitFor(
@@ -580,7 +582,7 @@ describe('sending feedback', () => {
 
   it('sends written feedback even when the protocol closes as it is saved', async () => {
     await reviewed(false);
-    const commenting = store.dispatch(commentOnReview('Too long.'));
+    const commenting = sessionOf(store).comment('Too long.');
     store.dispatch(setActiveProtocolId(null));
     expect(await commenting).toBe('sent');
     expect(commentEvents()).toEqual([
@@ -590,7 +592,7 @@ describe('sending feedback', () => {
 
   it('sends one thing at a time, in order', async () => {
     await reviewed(true);
-    await store.dispatch(rateFinding('prompt', 'useful'));
+    await sessionOf(store).rate('prompt', 'useful');
     let deliver = () => {};
     vi.mocked(sendFeedbackEvent).mockImplementationOnce(
       () =>
@@ -598,11 +600,11 @@ describe('sending feedback', () => {
           deliver = resolve;
         }),
     );
-    const first = store.dispatch(sendFeedback());
+    const first = feedbackSent();
     await vi.waitFor(() => expect(problemEvents()).toHaveLength(1));
 
-    await store.dispatch(rateFinding('title', 'useful'));
-    const dismissing = store.dispatch(dismissReview());
+    await sessionOf(store).rate('title', 'useful');
+    const dismissing = sessionOf(store).dismiss();
     expect(await dismissing).toBe(true);
     // The dismissal's send waits for the one before it.
     expect(problemEvents()).toHaveLength(1);
@@ -621,7 +623,7 @@ describe('sending feedback', () => {
 
   it('keeps a change made while a send was on its way', async () => {
     await reviewed(true);
-    await store.dispatch(rateFinding('prompt', 'useful'));
+    await sessionOf(store).rate('prompt', 'useful');
     let deliver = () => {};
     vi.mocked(sendFeedbackEvent).mockImplementationOnce(
       () =>
@@ -629,19 +631,18 @@ describe('sending feedback', () => {
           deliver = resolve;
         }),
     );
-    const sending = store.dispatch(sendFeedback());
+    const sending = feedbackSent();
     await vi.waitFor(() => expect(problemEvents().length).toBeGreaterThan(0));
-    await store.dispatch(rateFinding('title', 'useful'));
+    await sessionOf(store).rate('title', 'useful');
     deliver();
     await sending;
+    await settled();
 
     expect(
-      getProtocolReviewFindings(store.getState()).find(
-        (finding) => finding.id === 'title',
-      )?.rating,
+      stateOf(store).findings.find((finding) => finding.id === 'title')?.rating,
     ).toBe('useful');
     const before = problemEvents().length;
-    await store.dispatch(sendFeedback());
+    await feedbackSent();
     expect(problemEvents().slice(before)).toEqual([
       expect.objectContaining({ finding_id: 'title', [RATING]: 'Useful' }),
     ]);

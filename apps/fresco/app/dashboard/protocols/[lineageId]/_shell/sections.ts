@@ -38,14 +38,17 @@ type CurrentPlace = Readonly<{
   isStageOpen: boolean;
 }>;
 
+/** Pages without a link in the menu, with the page that leads to them. */
+const parentSections: ReadonlyMap<string | undefined, Section> = new Map([
+  ['compare', 'overview'],
+  ['review', 'summary'],
+]);
+
 /** Reads `/dashboard/protocols/<lineage>/<source>/<section>/<stage>`. */
 export const placeOf = (pathname: string): CurrentPlace => {
   const [page, stage] = pathname.split('/').slice(5);
-  // The comparison of versions is reached from the overview.
   const section =
-    page === 'compare'
-      ? 'overview'
-      : (sections.find((name) => name === page) ?? null);
+    parentSections.get(page) ?? sections.find((name) => name === page) ?? null;
   const isStageOpen = section === 'stages' && stage !== undefined;
   return {
     section,

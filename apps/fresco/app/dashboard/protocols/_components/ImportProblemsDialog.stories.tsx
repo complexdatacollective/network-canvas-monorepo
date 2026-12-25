@@ -1,0 +1,89 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, fn, screen, userEvent } from 'storybook/test';
+
+import { withFrescoLocale } from '~/i18n/withFrescoLocale';
+
+import ImportProblemsDialog from './ImportProblemsDialog';
+import { storyParameters } from './testing/storyParameters';
+
+const files = [
+  { assetId: 'a', name: 'map-of-neighbourhoods.png', type: 'image' },
+  { assetId: 'b', name: 'Introduction, recorded in Spanish', type: 'audio' },
+];
+
+const meta = {
+  title: 'Dashboard/Protocols/Import problems dialog',
+  component: ImportProblemsDialog,
+  decorators: [withFrescoLocale],
+  parameters: storyParameters,
+  globals: { viewport: { value: 'wide' } },
+  args: {
+    open: true,
+    problems: {
+      kind: 'draft',
+      name: 'Care & Support Networks',
+      lineageId: 'care',
+      missing: { files, issues: [] },
+    },
+    onOpenDraft: fn(),
+    onClose: fn(),
+  },
+} satisfies Meta<typeof ImportProblemsDialog>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** The file was imported as a draft, without some of its files. */
+export const DraftWithMissingFiles: Story = {
+  play: async ({ args }) => {
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Open the draft' }),
+    );
+    await expect(args.onOpenDraft).toHaveBeenCalledWith('care');
+  },
+};
+
+export const DraftWithProblems: Story = {
+  args: {
+    problems: {
+      kind: 'draft',
+      name: 'Care & Support Networks',
+      lineageId: 'care',
+      missing: {
+        files: [],
+        issues: [
+          {
+            path: ['stages', 2, 'prompts'],
+            message: 'At least one prompt',
+            code: 'custom',
+          },
+        ],
+      },
+    },
+  },
+};
+
+export const NotImportedWithoutItsFiles: Story = {
+  args: {
+    problems: { kind: 'filesMissing', name: 'Health Study 2024', files },
+  },
+};
+
+export const NotImported: Story = {
+  args: {
+    problems: {
+      kind: 'refused',
+      name: 'Health Study 2024',
+      refusal: {
+        kind: 'content',
+        problems: [
+          {
+            path: ['stages', 2, 'prompts', 0, 'text'],
+            place: 'Stage “Closeness”, prompt 1',
+            message: 'The prompt is empty.',
+          },
+        ],
+      },
+    },
+  },
+};

@@ -13,10 +13,7 @@ import {
   type ProtocolSectionId,
   sectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
-import type {
-  CurrentProtocol,
-  OptionValueChange,
-} from '@codaco/protocol-validation';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
 import { prisma, type TransactionClient } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
@@ -32,7 +29,9 @@ import {
 } from '~/lib/protocol-draft/draftStore';
 import {
   migrateForEditing,
+  type MigrationPreview,
   type MigrationRefusal,
+  otherRefusal,
 } from '~/lib/protocol-draft/migrateForEditing';
 import {
   type WriteResult,
@@ -44,10 +43,6 @@ import { withLineageLock } from '~/lib/protocol/lineageLock';
 import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
 import { readVersionDocument } from '~/lib/protocol/versionDocument';
 import { DATABASE_NOW } from '~/lib/storage/sweepFiles';
-
-export type MigrationPreview = Readonly<{
-  optionValueChanges: OptionValueChange[];
-}>;
 
 type Refused = { status: 'refused'; refusal: MigrationRefusal };
 
@@ -148,7 +143,7 @@ export async function createProtocol({
 
 const refuse = (reason: string): Refused => ({
   status: 'refused',
-  refusal: { kind: 'other', reason },
+  refusal: otherRefusal(new Error(reason)),
 });
 
 async function findVersion(
@@ -188,8 +183,7 @@ async function openVersion(
     const migrated = await migrateForEditing(source, authoringLocale ?? 'en');
     if (migrated.status !== 'ok') return migrated;
     if (authoringLocale === undefined) {
-      const { optionValueChanges } = migrated;
-      return { status: 'needsMigration', preview: { optionValueChanges } };
+      return { status: 'needsMigration', preview: migrated.preview };
     }
     document = migrated.document;
   }
@@ -357,5 +351,36 @@ export function copyDraft({
     const draft = await readDraft(lineageId, tx);
     if (!draft) return { status: 'noDraft' };
     return { status: 'copied', lineageId: await storeCopy(tx, draft, name) };
+  });
+}
+
+/**
+ * Like `copyDraft`, for the live version of a protocol without a draft. The
+ * protocol itself does not get a draft. A schema 8 version gives `unreadable`,
+ * because a copy would upgrade it.
+ */
+export async function copyLiveVersion({
+  lineageId,
+  name,
+}: {
+  lineageId: string;
+  name: string;
+}): Promise<
+  { status: 'copied'; lineageId: string } | { status: 'unreadable' }
+> {
+  const { versionId, document } = await readLiveDocument(lineageId);
+  if (!document) return { status: 'unreadable' };
+  // Locked, so that a deletion does not remove the resources meanwhile.
+  return withLineageLock(lineageId, async (tx) => {
+    const live = await resolveLiveVersion(lineageId, tx);
+    if (live?.id !== versionId) return { status: 'unreadable' };
+    const copyId = createId();
+    await createDraft(
+      tx,
+      copyId,
+      { ...document, name: stripXmlIllegalCharacters(name) },
+      null,
+    );
+    return { status: 'copied', lineageId: copyId };
   });
 }

@@ -26,8 +26,15 @@ export const readStoredFile = async (key: string) => {
  * The `.netcanvas` file of a version: the file that was imported, or for a
  * version that was published in Fresco, one made from the stored protocol. It
  * contains the values of the protocol's API keys, as every protocol file does.
+ *
+ * A protocol that lacks the file of a resource is `unreadable`, unless
+ * `withoutMissingFiles` is set. Architect opens such a file and names what is
+ * missing, so a person can add it there.
  */
-export async function readVersionFile(versionId: string): Promise<VersionFile> {
+export async function readVersionFile(
+  versionId: string,
+  { withoutMissingFiles = false }: { withoutMissingFiles?: boolean } = {},
+): Promise<VersionFile> {
   const version = await prisma.protocol.findUnique({
     where: { id: versionId },
     select: { originalFileKey: true },
@@ -57,7 +64,8 @@ export async function readVersionFile(versionId: string): Promise<VersionFile> {
       continue;
     }
     const asset = assets.get(assetId);
-    if (!asset || !hasFile(asset)) {
+    const file = asset && hasFile(asset) ? asset : undefined;
+    if (!file && !withoutMissingFiles) {
       return {
         status: 'unreadable',
         reason: `The file of the resource "${entry.name}" is missing`,
@@ -67,7 +75,7 @@ export async function readVersionFile(versionId: string): Promise<VersionFile> {
     fileCount += 1;
     const extension = /\.[A-Za-z0-9]+$/.exec(entry.source)?.[0] ?? '';
     const source = `${String(fileCount)}${extension}`;
-    zip.file(`assets/${source}`, await readStoredFile(asset.key));
+    if (file) zip.file(`assets/${source}`, await readStoredFile(file.key));
     manifest.push([assetId, { ...entry, source }]);
   }
 

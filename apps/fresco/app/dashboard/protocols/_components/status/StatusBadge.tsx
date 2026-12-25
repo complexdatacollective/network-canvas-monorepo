@@ -43,7 +43,7 @@ const messages = defineMessages({
 type StatusBadgeProps = Readonly<
   | { status: 'live' | 'draft' | 'earlier' }
   | { status: 'older-schema'; schema: number }
-  | { status: 'editing'; person: Person }
+  | { status: 'editing'; person: Pick<Person, 'username'> }
 >;
 
 /** The state of a protocol, or of one version of it, as an icon and words. */

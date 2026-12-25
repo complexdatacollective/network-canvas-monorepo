@@ -138,6 +138,7 @@ const ENGLISH_BY_RULE: readonly Readonly<{ file: string; value: string }>[] = [
     file: 'languages/table/TranslationTable.tsx',
     value: '${name} translation progress',
   },
+  { file: 'review/ReviewPopoverContent.tsx', value: 'Review progress' },
 ];
 
 const findingsIn = (path: string): Finding[] =>

@@ -72,7 +72,7 @@ const pagePath = (place: FrescoPlace): string => {
 // `Route` lists only the addresses without parameters.
 const isRoute = (path: string): path is Route => path.startsWith('/');
 
-/** The address that leads to the draft or the version that is open first. */
+/** The address that leads to the draft of a protocol, or to its live version. */
 export const protocolHomePath = (lineageId: string): Route => {
   const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}`;
   if (!isRoute(path)) throw new Error(`${path} is not an address`);
@@ -115,6 +115,13 @@ export const comparePath = (
   other: SourceId,
 ): Route => {
   const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/${source}/compare?with=${other}`;
+  if (!isRoute(path)) throw new Error(`${path} is not an address`);
+  return path;
+};
+
+/** The address of the review by a model of the person. */
+export const reviewPath = (lineageId: string, source: SourceId): Route => {
+  const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/${source}/review`;
   if (!isRoute(path)) throw new Error(`${path} is not an address`);
   return path;
 };
@@ -215,3 +222,16 @@ export const placeAt = (
       return null;
   }
 };
+
+/** The address that offers to upgrade a schema 8 version, to edit it. */
+export const upgradePath = (
+  lineageId: string,
+  versionNumber: number,
+): Route => {
+  const path = `${protocolPath(lineageId, `v${versionNumber}`, { page: 'stages' })}?dialog=upgrade`;
+  if (!isRoute(path)) throw new Error(`${path} is not an address`);
+  return path;
+};
+
+/** The page with the templates for a new protocol. */
+export const TEMPLATES_PATH = '/dashboard/protocols/templates' satisfies Route;

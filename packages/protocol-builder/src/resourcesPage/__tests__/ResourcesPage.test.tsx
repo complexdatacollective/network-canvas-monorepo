@@ -66,7 +66,7 @@ const drop = (file: File) =>
   });
 const getCard = async (name: string) => {
   const card = (await screen.findByRole('heading', { name })).closest(
-    '[role="option"]',
+    '[role="gridcell"]',
   );
   if (card === null) throw new Error(`No card for ${name}.`);
   return card;
@@ -87,6 +87,41 @@ describe('the Resources page', () => {
       { host: makeHost() },
     );
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.queryByRole('link', { name: /documentation/ })).toBeNull();
+  });
+
+  it('skips no level of heading', () => {
+    renderPage();
+    expect(
+      new Set(screen.getAllByRole('heading').map(({ tagName }) => tagName)),
+    ).toEqual(new Set(['H1', 'H2', 'H3']));
+  });
+
+  it('opens the resource that a link names, and tells its host when that is closed', async () => {
+    const onLinkClosed = vi.fn();
+    renderWithEditorHost(
+      <ResourcesPage
+        undoScope="whileEditing"
+        linkedId="chime"
+        onLinkClosed={onLinkClosed}
+      />,
+      { host: makeHost() },
+    );
+    const dialog = await screen.findByRole('dialog', { name: /chime/i });
+    expect(onLinkClosed).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getAllByRole('button', { name: 'Close' })[0]!,
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onLinkClosed).toHaveBeenCalledOnce();
+  });
+
+  it('opens nothing for a link to a resource that is gone', () => {
+    renderWithEditorHost(
+      <ResourcesPage undoScope="whileEditing" linkedId="gone" />,
+      { host: makeHost() },
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('adds a dropped file to the library', async () => {
@@ -191,7 +226,7 @@ describe('a missing file', () => {
     expect(card).toHaveTextContent('File missing');
     fireEvent.click(card);
     await waitFor(() => expect(openPicker).toHaveBeenCalledOnce());
-    // Activating a card opens it, so no card is ever the selected option.
+    // Activating a card opens it, so no card is ever selected.
     expect(card).toHaveAttribute('aria-selected', 'false');
   });
 
@@ -245,7 +280,7 @@ describe('deleting a resource', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() =>
       expect(
-        screen.getByRole('listbox', { name: 'Resource library' }),
+        screen.getByRole('grid', { name: 'Resource library' }),
       ).toContainElement(
         document.activeElement instanceof HTMLElement
           ? document.activeElement
@@ -293,6 +328,40 @@ describe('deleting a resource', () => {
     renderPage(host);
     await userEvent.click(await findAction('chime.mp3', 'Delete resource'));
     await screen.findByRole('dialog', { name: 'Cannot delete resource' });
+    expect(manifestOf(host)).toHaveProperty('chime');
+  });
+
+  it('refuses when a stage started to use the resource after the question', async () => {
+    const { host } = renderPage();
+    await userEvent.click(await findAction('chime.mp3', 'Delete resource'));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete Resource?',
+    });
+    const { protocol, revision } = host.protocol.getSnapshot();
+    await act(async () => {
+      await host.edit({
+        type: 'replaceProtocol',
+        base: revision,
+        protocol: {
+          ...protocol,
+          stages: [
+            {
+              id: testId('information'),
+              type: 'Information',
+              label: 'Info',
+              content: { en: '![](asset:chime)' },
+            },
+          ],
+        },
+      });
+    });
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete Resource' }),
+    );
+    expect(
+      await within(dialog).findByText(/^Cannot delete this resource because/),
+    ).toBeInTheDocument();
     expect(manifestOf(host)).toHaveProperty('chime');
   });
 });
@@ -426,6 +495,17 @@ describe('while the protocol is read-only', () => {
     await Promise.resolve();
     expect(openPicker).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('ignores a dropped file', async () => {
+    const host = makeHost(READ_ONLY);
+    const importFile = vi.fn(host.resources.importFile);
+    renderPage(withResources(host, { importFile }));
+    drop(csv('refused.csv'));
+    // A drop is read asynchronously, so one that was not ignored would only be
+    // imported after this.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(importFile).not.toHaveBeenCalled();
   });
 
   it('ignores a file from a picker that was open before', async () => {

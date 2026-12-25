@@ -48,7 +48,7 @@ export default async function InterviewPage({
         <Suspense
           fallback={
             <DataTableSkeleton
-              columnCount={7}
+              columnCount={8}
               searchableColumnCount={1}
               headerItemsCount={2}
             />

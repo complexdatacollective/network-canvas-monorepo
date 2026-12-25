@@ -7,7 +7,7 @@ import {
   TooltipTrigger,
 } from '@codaco/fresco-ui/Tooltip';
 
-import { useReadOnlyReasonId } from '../host/ReadOnlyReason.tsx';
+import { useReadOnlyReason } from '../host/ReadOnlyReason.tsx';
 
 type SectionIconButtonProps = Readonly<{
   /** What the button does and to what, for a screen reader, in English. */
@@ -15,7 +15,8 @@ type SectionIconButtonProps = Readonly<{
   /** What the button does, seen as its tooltip. */
   tooltip: string;
   /**
-   * Why the button is not available, which takes the place of the tooltip. The
+   * Why the button is not available although the protocol can be changed. This,
+   * or why the protocol cannot be changed, takes the place of the tooltip. The
    * button then stays focusable (aria-disabled rather than disabled), so that
    * the reason reaches keyboard and pointer users as a tooltip and screen
    * readers as its description.
@@ -23,7 +24,7 @@ type SectionIconButtonProps = Readonly<{
   unavailableReason?: string | undefined;
   onClick: () => void;
 }> &
-  Pick<ComponentProps<typeof IconButton>, 'icon' | 'color' | 'disabled'>;
+  Pick<ComponentProps<typeof IconButton>, 'icon' | 'color'>;
 
 /** A button in the heading of a section that is seen as an icon alone. */
 const SectionIconButton = ({
@@ -34,8 +35,9 @@ const SectionIconButton = ({
   ...props
 }: SectionIconButtonProps) => {
   const reasonId = useId();
-  const readOnlyReasonId = useReadOnlyReasonId();
-  const unavailable = unavailableReason !== undefined;
+  const readOnly = useReadOnlyReason();
+  const reason = readOnly?.text ?? unavailableReason;
+  const unavailable = reason !== undefined;
   return (
     <>
       <Tooltip>
@@ -49,7 +51,7 @@ const SectionIconButton = ({
               lang="en"
               aria-disabled={unavailable || undefined}
               aria-describedby={
-                readOnlyReasonId ?? (unavailable ? reasonId : undefined)
+                readOnly?.id ?? (unavailable ? reasonId : undefined)
               }
               onClick={() => {
                 if (!unavailable) onClick();
@@ -58,10 +60,10 @@ const SectionIconButton = ({
           }
         />
         <TooltipContent className="max-w-64">
-          {unavailableReason ?? tooltip}
+          {reason ?? tooltip}
         </TooltipContent>
       </Tooltip>
-      {unavailable && (
+      {readOnly === undefined && unavailable && (
         <span id={reasonId} hidden>
           {unavailableReason}
         </span>

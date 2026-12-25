@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '~/lib/db';
 import { type Prisma } from '~/lib/db/generated/client';
 
-import { getProtocolSummary } from '../protocolSummary';
+import { getProtocolSummary, listProtocols } from '../protocolSummary';
 
 const day = (dayOfMonth: number) => new Date(Date.UTC(2026, 0, dayOfMonth));
 
@@ -201,5 +201,105 @@ describe('getProtocolSummary', () => {
       versions: [],
       draft: { basedOnVersion: null, lastEditedBy: null },
     });
+  });
+});
+
+describe('listProtocols', () => {
+  it('is empty before there is a protocol', async () => {
+    expect(await listProtocols()).toEqual([]);
+  });
+
+  it('has one entry for each protocol, the last edited first', async () => {
+    await createVersion('a', { liveSince: day(1), stages: [{}, {}] });
+    await createVersion('b', {
+      lineageId: 'a',
+      versionNumber: 2,
+      ownName: 'Study two',
+      liveSince: day(2),
+      publishedAt: day(2),
+      stages: [{}],
+    });
+    await createVersion('older', { ownName: 'Older', importedAt: day(1) });
+    await createInterview('a', { startTime: day(3), finishTime: day(3) });
+    await createInterview('b', { startTime: day(4) });
+    await prisma.protocolDraft.createMany({
+      data: [
+        {
+          lineageId: 'new',
+          name: 'New study',
+          sections: {},
+          updatedAt: day(9),
+        },
+        // Left from a draft that was discarded.
+        { lineageId: 'older', updatedAt: day(10) },
+      ],
+    });
+
+    const protocols = await listProtocols();
+
+    expect(protocols).toMatchObject([
+      {
+        lineageId: 'new',
+        name: 'New study',
+        live: null,
+        versionCount: 0,
+        draft: { basedOnVersion: null },
+        lastEditedAt: day(9).toISOString(),
+      },
+      {
+        lineageId: 'a',
+        name: 'Study two',
+        live: { rowId: 'b', versionNumber: 2, stageCount: 1 },
+        versionCount: 2,
+        draft: null,
+        interviews: { total: 2, completed: 1, inProgress: 1, notExported: 2 },
+        lastInterviewAt: day(4).toISOString(),
+        lastEditedAt: day(2).toISOString(),
+      },
+      {
+        lineageId: 'older',
+        draft: null,
+        interviews: { total: 0 },
+        lastEditedAt: day(1).toISOString(),
+      },
+    ]);
+    // The list needs only the live version, and its page is sent to a browser.
+    for (const protocol of protocols) {
+      expect(protocol).not.toHaveProperty('versions');
+    }
+  });
+
+  it('gives each protocol its own draft and editor', async () => {
+    const user = await prisma.user.create({ data: { username: 'Ana Ruiz' } });
+    for (const lineageId of ['a', 'b']) {
+      await createVersion(lineageId);
+      await prisma.protocolDraft.create({
+        data: { lineageId, sections: {}, updatedAt: day(8) },
+      });
+    }
+    await prisma.protocolEditLease.create({
+      data: {
+        lineageId: 'b',
+        userId: user.id,
+        username: 'Ana Ruiz',
+        tabId: 'tab',
+        expiresAt: new Date(Date.now() + 60_000),
+        lastActivityAt: new Date(),
+      },
+    });
+
+    const editors = new Map(
+      (await listProtocols()).map(({ lineageId, draft }) => [
+        lineageId,
+        draft?.editor,
+      ]),
+    );
+
+    expect(editors).toEqual(
+      new Map([
+        ['a', null],
+        ['b', { userId: user.id, username: 'Ana Ruiz' }],
+      ]),
+    );
   });
 });

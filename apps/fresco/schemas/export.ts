@@ -14,7 +14,7 @@ const MAX_EXPORT_CONCURRENCY = 8;
  *   protocol that the exported interviews used.
  * - `excludeTestInterviews`: leaves out the interviews that Fresco generated.
  */
-const FrescoExportOptionsSchema = z.extend(ExportOptionsSchema, {
+export const FrescoExportOptionsSchema = z.extend(ExportOptionsSchema, {
   includeProtocolFiles: z.optional(z.boolean()),
   excludeTestInterviews: z.optional(z.boolean()),
 });

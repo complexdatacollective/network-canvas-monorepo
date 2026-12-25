@@ -7,7 +7,6 @@ import {
   type SortingState,
 } from '@tanstack/react-table';
 import {
-  parseAsArrayOf,
   parseAsBoolean,
   parseAsInteger,
   parseAsJson,
@@ -91,9 +90,6 @@ const isNumericRange = (v: unknown): v is { min: number; max: number } =>
   typeof v.min === 'number' &&
   typeof v.max === 'number';
 
-const isStringArray = (v: unknown): v is string[] =>
-  Array.isArray(v) && v.every((item) => typeof item === 'string');
-
 const isOperatorValue = (
   v: unknown,
 ): v is { conditions: OperatorCondition[] } =>
@@ -145,7 +141,6 @@ export default function InterviewsTableRows({
       sort: parseAsStringLiteral(sortOrder).withDefault('none'),
       sortField:
         parseAsStringLiteral(sortableFields).withDefault('lastUpdated'),
-      protocol: parseAsArrayOf(parseAsString),
       started: parseAsString,
       updated: parseAsString,
       progress: parseAsString,
@@ -172,9 +167,6 @@ export default function InterviewsTableRows({
 
   const columnFilters: ColumnFiltersState = useMemo(() => {
     const filters: ColumnFiltersState = [];
-    if (params.protocol) {
-      filters.push({ id: 'protocolName', value: params.protocol });
-    }
     if (params.started) {
       const range = parseRange(params.started);
       if (range) filters.push({ id: 'startTime', value: range });
@@ -202,7 +194,6 @@ export default function InterviewsTableRows({
     }
     return filters;
   }, [
-    params.protocol,
     params.started,
     params.updated,
     params.progress,
@@ -215,7 +206,6 @@ export default function InterviewsTableRows({
       typeof updater === 'function' ? updater(columnFilters) : updater;
     const byId = new Map(next.map((f) => [f.id, f.value]));
 
-    const protocol = byId.get('protocolName');
     const startTime = byId.get('startTime');
     const lastUpdated = byId.get('lastUpdated');
     const progress = byId.get('progress');
@@ -224,7 +214,6 @@ export default function InterviewsTableRows({
 
     void setTableState({
       page: 1,
-      protocol: isStringArray(protocol) ? protocol : null,
       started: isStringRange(startTime)
         ? `${startTime.from}..${startTime.to}`
         : null,

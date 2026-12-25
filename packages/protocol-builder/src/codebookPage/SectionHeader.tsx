@@ -7,7 +7,7 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import type { CodebookSection } from './codebookSections.ts';
-import { sectionControlId, sectionElementId } from './sectionElements.ts';
+import { useSectionElementIds } from './sectionElements.ts';
 import { SectionIcon } from './SectionIcon.tsx';
 
 type SectionHeaderProps = Readonly<{
@@ -48,6 +48,7 @@ const SectionHeader = ({
   usage,
   actions,
 }: SectionHeaderProps) => {
+  const { sectionElementId, sectionControlId } = useSectionElementIds();
   const controlId = sectionControlId(section.key);
   // Mixed with the surface, because the rows pass under the name line.
   const highlight =

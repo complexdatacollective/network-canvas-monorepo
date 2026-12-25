@@ -25,7 +25,7 @@ import {
   VariablePill,
   type VariablePillProps,
 } from '../fields/VariablePill.tsx';
-import { useReadOnlyReasonId } from '../host/ReadOnlyReason.tsx';
+import { useReadOnlyReason } from '../host/ReadOnlyReason.tsx';
 import {
   type AttributeRow as AttributeRowData,
   type DynamicAttributeRow as DynamicAttributeRowData,
@@ -130,7 +130,8 @@ type RowFrameProps = Readonly<{
   /** Whether the row opens in place, and whether it is open. */
   expanded?: boolean;
   controls?: string;
-  disabled?: boolean;
+  /** Whether opening the row edits it, which needs a protocol that can change. */
+  opensToEdit?: boolean;
   highlighted: boolean;
 }>;
 
@@ -148,15 +149,16 @@ export const RowFrame = ({
   onOpen,
   expanded,
   controls,
-  disabled = false,
+  opensToEdit = false,
   highlighted,
 }: RowFrameProps) => {
   const descriptionId = useId();
-  const readOnlyReasonId = useReadOnlyReasonId();
+  const readOnly = useReadOnlyReason();
+  const unavailable = opensToEdit ? readOnly : undefined;
   return (
     <TableRow
       onClick={
-        disabled
+        unavailable
           ? undefined
           : (event) => {
               if (opensRow(event)) onOpen();
@@ -164,7 +166,7 @@ export const RowFrame = ({
       }
       className={cx(
         'h-12 transition-none',
-        !disabled && 'cursor-pointer',
+        !unavailable && 'cursor-pointer',
         expanded === true && 'bg-selected/12 hover:bg-selected/12! border-b-0',
         highlighted && 'bg-selected/35 hover:bg-selected/35!',
       )}
@@ -175,6 +177,7 @@ export const RowFrame = ({
       >
         <Tooltip
           onOpenChange={(open, details) => {
+            if (unavailable) return;
             // Only for a name that is cut short.
             const button = details.trigger;
             const name = button?.querySelector<HTMLElement>('[dir]');
@@ -193,14 +196,14 @@ export const RowFrame = ({
                   cx(
                     (pill.description !== undefined || match !== undefined) &&
                       descriptionId,
-                    disabled && readOnlyReasonId,
+                    unavailable?.id,
                   ) || undefined
                 }
                 aria-expanded={expanded}
                 aria-controls={expanded === true ? controls : undefined}
-                disabled={disabled}
-                onClick={onOpen}
-                className="focusable flex max-w-full min-w-0 cursor-pointer rounded-lg text-start disabled:cursor-not-allowed"
+                aria-disabled={unavailable !== undefined || undefined}
+                onClick={unavailable ? undefined : onOpen}
+                className="focusable ui-disabled:cursor-not-allowed flex max-w-full min-w-0 cursor-pointer rounded-lg text-start"
               >
                 <VariablePill
                   {...pill}
@@ -211,10 +214,12 @@ export const RowFrame = ({
               </button>
             }
           />
-          <TooltipContent>
-            <span dir="auto" className="text-match-parent wrap-anywhere">
-              {pill.name}
-            </span>
+          <TooltipContent className={cx(unavailable && 'max-w-64')}>
+            {unavailable?.text ?? (
+              <span dir="auto" className="text-match-parent wrap-anywhere">
+                {pill.name}
+              </span>
+            )}
           </TooltipContent>
         </Tooltip>
         {match !== undefined && (
@@ -445,7 +450,6 @@ type DynamicAttributeRowProps = Readonly<{
   attribute: DynamicAttributeRowData;
   columns: readonly CodebookColumn[];
   onEdit: () => void;
-  readOnly: boolean;
 }>;
 
 /**
@@ -459,7 +463,6 @@ export const DynamicAttributeRow = ({
   attribute,
   columns,
   onEdit,
-  readOnly,
 }: DynamicAttributeRowProps) => {
   const intl = useAppIntl();
   const { name, isLabel, description, inUse, usage } = attribute;
@@ -479,7 +482,7 @@ export const DynamicAttributeRow = ({
       }}
       columns={columns}
       onOpen={onEdit}
-      disabled={readOnly}
+      opensToEdit
       highlighted={false}
       cells={{
         validation: <Nothing words="No validation" />,

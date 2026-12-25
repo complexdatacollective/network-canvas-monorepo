@@ -8,10 +8,20 @@ import {
 import {
   type CurrentProtocol,
   type ExtractedAsset,
+  type MissingAsset,
 } from '@codaco/protocol-validation';
 
 /** A file of a protocol, by the id of its resource. */
 type ProtocolFile = Readonly<{ assetId: string; file: File }>;
+
+type Manifest = Pick<CurrentProtocol | LegacyProtocol, 'assetManifest'>;
+
+/** The resources whose files the archive does not contain. */
+export const missingFiles = (
+  { assetManifest }: Manifest,
+  missingAssets: readonly MissingAsset[],
+): string[] =>
+  missingAssets.map(({ id }) => id).filter((id) => assetManifest?.[id]);
 
 /**
  * The files of a `.netcanvas`, each named as its resource will be stored.
@@ -40,7 +50,7 @@ type ProtocolFile = Readonly<{ assetId: string; file: File }>;
  * validation long before reaching here.
  */
 export const protocolFiles = (
-  { assetManifest }: Pick<CurrentProtocol | LegacyProtocol, 'assetManifest'>,
+  { assetManifest }: Manifest,
   extractedAssets: ExtractedAsset[],
 ): ProtocolFile[] =>
   extractedAssets.flatMap(({ id, data }) => {

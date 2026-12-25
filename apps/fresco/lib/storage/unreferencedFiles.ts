@@ -45,6 +45,8 @@ export async function recordUpload(keys: string[]): Promise<void> {
 export async function secureUploads(
   keys: string[],
 ): Promise<ReadonlyMap<string, string>> {
+  // Without file storage, there is no configuration to read.
+  if (keys.length === 0) return new Map();
   const { provider } = await getStorageConfig();
   if (provider !== 's3') return new Map(keys.map((key) => [key, key]));
 

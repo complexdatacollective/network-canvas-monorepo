@@ -14,7 +14,11 @@ import type { InterviewsSearchParams } from '~/app/dashboard/_components/Intervi
 import { safeCacheTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
-import { displayNameOf, groupByLineage } from '~/lib/protocol/lineage';
+import {
+  displayNameOf,
+  groupByLineage,
+  versionNumberOf,
+} from '~/lib/protocol/lineage';
 import { isLegacySchemaVersion } from '~/lib/schema-8/version';
 
 type NetworkSummaryEntry = {
@@ -43,6 +47,7 @@ type InterviewListRow = {
     name: string;
     lineageId: string;
     versionNumber: number;
+    schemaVersion: number;
     stageCount: number;
   };
   network: InterviewNetworkSummary;
@@ -61,6 +66,7 @@ type RawInterviewRow = {
   protocolName: string;
   lineageId: string;
   versionNumber: number;
+  schemaVersion: number;
   stageCount: number;
   nodeSummary: NetworkSummaryEntry[];
   edgeSummary: NetworkSummaryEntry[];
@@ -111,6 +117,7 @@ function mapRawInterviewRow(row: RawInterviewRow): InterviewListRow {
       name: row.protocolName,
       lineageId: row.lineageId,
       versionNumber: row.versionNumber,
+      schemaVersion: row.schemaVersion,
       stageCount: row.stageCount,
     },
     network: {
@@ -140,6 +147,7 @@ export async function getInterviews(searchParams: InterviewsSearchParams) {
       ${Prisma.raw(PROTOCOL_NAME_SQL)} AS "protocolName",
       COALESCE(p."lineageId", p."id") AS "lineageId",
       COALESCE(p."versionNumber", 1) AS "versionNumber",
+      p."schemaVersion",
       ${Prisma.raw(PROGRESS_STAGE_COUNT_SQL)}::int AS "stageCount",
       ${Prisma.raw(NODE_SUMMARY_SQL)} AS "nodeSummary",
       ${Prisma.raw(EDGE_SUMMARY_SQL)} AS "edgeSummary"
@@ -175,30 +183,13 @@ export type GetInterviewsReturnType = ReturnType<typeof getInterviews>;
 export async function getInterviewFilterOptions() {
   'use cache';
   cacheLife('max');
-  // Options derive from protocols (names + codebook node/edge types), so they
+  // Options derive from protocols (codebook node/edge types), so they
   // must refresh when protocols change — not when interviews are exported.
   safeCacheTag('getProtocols');
 
   const protocols = await prisma.protocol.findMany({
-    select: {
-      id: true,
-      name: true,
-      ownName: true,
-      codebook: true,
-      schemaVersion: true,
-      lineageId: true,
-      versionNumber: true,
-      importedAt: true,
-      liveSince: true,
-    },
+    select: { codebook: true, schemaVersion: true },
   });
-
-  const protocolOptions = groupByLineage(protocols)
-    .map(({ lineageId, live }) => ({
-      value: lineageId,
-      label: displayNameOf(live),
-    }))
-    .toSorted((a, b) => a.label.localeCompare(b.label));
 
   const nodeTypes = new Map<string, string>();
   const edgeTypes = new Map<string, string>();
@@ -222,7 +213,6 @@ export async function getInterviewFilterOptions() {
   }
 
   return {
-    protocols: protocolOptions,
     nodeTypes: [...nodeTypes].map(([value, label]) => ({ value, label })),
     edgeTypes: [...edgeTypes].map(([value, label]) => ({ value, label })),
   };
@@ -231,6 +221,72 @@ export async function getInterviewFilterOptions() {
 export type InterviewFilterOptions = Awaited<
   ReturnType<typeof getInterviewFilterOptions>
 >;
+
+/** Each protocol once, with the interviews of each of its versions. */
+export async function getProtocolVersionOptions() {
+  'use cache';
+  cacheLife('max');
+  safeCacheTag(['getProtocols', 'getInterviews']);
+
+  const protocols = await prisma.protocol.findMany({
+    select: {
+      id: true,
+      name: true,
+      ownName: true,
+      schemaVersion: true,
+      lineageId: true,
+      versionNumber: true,
+      importedAt: true,
+      liveSince: true,
+      _count: { select: { interviews: true } },
+    },
+  });
+
+  return groupByLineage(protocols)
+    .map(({ lineageId, live, versions }) => ({
+      lineageId,
+      name: displayNameOf(live).replace(/\.netcanvas$/i, ''),
+      liveVersion: versionNumberOf(live),
+      versions: versions.map((version) => ({
+        versionNumber: versionNumberOf(version),
+        schemaVersion: version.schemaVersion,
+        interviews: version._count.interviews,
+      })),
+    }))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+}
+
+export type ProtocolVersionOption = Awaited<
+  ReturnType<typeof getProtocolVersionOptions>
+>[number];
+
+export type InterviewsToExport = {
+  lineageId: string;
+  count: number;
+  /** The versions that these interviews used, the lowest first. */
+  versions: number[];
+};
+
+/** Completed interviews that nobody has exported, without test interviews. */
+export async function listInterviewsToExport() {
+  'use cache';
+  cacheLife('max');
+  safeCacheTag(['getProtocols', 'getInterviews']);
+
+  return prisma.$queryRaw<InterviewsToExport[]>`
+    SELECT COALESCE(p."lineageId", p."id") AS "lineageId",
+           count(*)::int AS "count",
+           array_agg(DISTINCT COALESCE(p."versionNumber", 1)
+                     ORDER BY COALESCE(p."versionNumber", 1)) AS "versions"
+    FROM "Interview" i
+    JOIN "Protocol" p ON i."protocolId" = p."id"
+    WHERE i."finishTime" IS NOT NULL
+      AND i."exportTime" IS NULL
+      AND NOT i."isSynthetic"
+    GROUP BY 1
+    ORDER BY 2 DESC, 1
+  `;
+}
 
 export async function getInterviewIdsMatching(
   searchParams: InterviewsSearchParams,

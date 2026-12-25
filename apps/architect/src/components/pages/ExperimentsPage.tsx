@@ -11,9 +11,9 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
 import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
+import ReviewSparklesIcon from '@codaco/protocol-builder/review/ReviewSparklesIcon';
 import PageHeading from '~/components/ProjectNav/PageHeading';
 import { pageInsetClasses } from '~/components/ProjectNav/pageInset';
-import ReviewSparklesIcon from '~/components/ProtocolReview/ReviewSparklesIcon';
 import { useAppDispatch, useAppSelector, useAppStore } from '~/ducks/hooks';
 import {
   disableProtocolReview,

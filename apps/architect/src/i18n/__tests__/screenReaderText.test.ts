@@ -26,8 +26,6 @@ const SHOWN_AS_WELL: Record<string, string> = {
     'a toolbar icon button shows its name as a tooltip',
   'components/ProjectNav/historyToolbarItems.tsx: messages.redo':
     'a toolbar icon button shows its name as a tooltip',
-  'components/ProtocolReview/ReviewProblemRating.tsx: control.name':
-    'each rating icon button shows its name as a tooltip',
 };
 
 describe('text only a screen reader reads', () => {

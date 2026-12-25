@@ -20,6 +20,7 @@ import type {
 
 import IssuesPopover from '../_issues/IssuesPopover';
 import { useIssues } from '../_issues/useIssues';
+import { ReviewSessionProvider } from '../_review/ReviewSessionProvider';
 import EditRequestDialog from '../_together/EditRequestDialog';
 import ProtocolDeleted from '../_together/ProtocolDeleted';
 import FloatingToolbars from './FloatingToolbars';
@@ -107,7 +108,9 @@ function Workspace({
             {lease.status === 'deleted' ? (
               <ProtocolDeleted />
             ) : (
-              <Layout {...actions}>{children}</Layout>
+              <ReviewSessionProvider>
+                <Layout {...actions}>{children}</Layout>
+              </ReviewSessionProvider>
             )}
           </PageSlotsProvider>
         </ProtocolContextProvider>
@@ -150,7 +153,7 @@ function Layout({
   return (
     <div
       data-protocol-workspace
-      className="max-laptop:[--menu:16rem] flex min-w-0 flex-1 flex-col [--menu-start:1rem] [--menu:18rem]"
+      className="max-laptop:[--menu:16rem] tablet-landscape:[--protocol-covered-top:var(--top-bar-height)] flex min-w-0 flex-1 flex-col [--menu-start:1rem] [--menu:18rem] [--protocol-covered-bottom:5rem] [--protocol-covered-top:calc(var(--top-bar-height)+4rem)]"
     >
       <ProtocolMenuDrawer
         {...menu}

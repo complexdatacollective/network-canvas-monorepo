@@ -26,7 +26,7 @@ export default defineConfig({
           exclude: [
             '**/*.stories.tsx', // Exclude Storybook files from unit tests
             '**/*.stories.ts',
-            '**/*.database.test.ts',
+            '**/*.database.test.{ts,tsx}',
           ],
           name: 'units',
           // Parallelised with the rest of the workspace's tests in the CI
@@ -46,7 +46,7 @@ export default defineConfig({
         extends: true,
         test: {
           environment: 'node',
-          include: ['**/*.database.test.ts'],
+          include: ['**/*.database.test.{ts,tsx}'],
           name: 'database',
           globalSetup: ['./lib/db/__tests__/database/globalSetup.ts'],
           setupFiles: ['./lib/db/__tests__/database/setup.ts'],

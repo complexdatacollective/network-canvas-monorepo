@@ -1,11 +1,9 @@
 import {
+  getMigrationInfo,
   createNetcanvasReader,
-  type ExtractedAsset,
   getProtocolFileErrorKind,
   isProtocolFileFault,
   loadNetcanvasArchive,
-  missingAssetsError,
-  type NetcanvasReader,
   toReportableProtocolError,
 } from '@codaco/protocol-validation';
 import { describeProtocolFileErrorMessage } from '@codaco/protocol-validation/messages';
@@ -33,20 +31,6 @@ export function validateProtocolForImport(
     : validateImportedProtocol(protocolJson);
 }
 
-export async function readProtocolAssets(
-  reader: NetcanvasReader,
-): Promise<ExtractedAsset[]> {
-  const { assets, missingAssets } = await reader.readAssets();
-
-  // Extraction leaves missing files to the host; Fresco refuses the protocol so
-  // a participant never meets a missing stimulus.
-  if (missingAssets.length > 0) {
-    throw missingAssetsError(missingAssets);
-  }
-
-  return assets;
-}
-
 // A damaged file is the researcher's problem, not a Fresco defect, so it is not
 // reported as an exception. Other classified errors are reported without their
 // message, which can quote the researcher's protocol.
@@ -62,3 +46,6 @@ export function classifyImportError(error: Error) {
         : toReportableProtocolError(error),
   };
 }
+
+/** What the upgrade from schema 8 changes, for the person who confirms it. */
+export const upgradeNotes = () => getMigrationInfo(8, 9).notes;

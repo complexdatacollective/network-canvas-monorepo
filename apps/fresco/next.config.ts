@@ -72,6 +72,18 @@ const config: NextConfig = {
       },
     },
   },
+  // The server reads these files when a protocol is created from a template, so
+  // nothing imports them.
+  outputFileTracingIncludes: {
+    '/dashboard/**': [
+      './node_modules/@codaco/protocols/sample/assets/**',
+      './node_modules/@codaco/protocols/templates/*/assets/**',
+    ],
+    '/setup': [
+      './node_modules/@codaco/protocols/sample/assets/**',
+      './node_modules/@codaco/protocols/templates/*/assets/**',
+    ],
+  },
   transpilePackages: ['@codaco/shared-consts'],
   experimental: {
     optimizePackageImports: ['lucide-react', 'es-toolkit'],

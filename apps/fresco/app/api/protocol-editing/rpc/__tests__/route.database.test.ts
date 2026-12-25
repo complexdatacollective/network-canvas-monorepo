@@ -73,6 +73,7 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
         copyAsset: () => Effect.die('not used'),
+        writeAsset: () => Effect.die('not used'),
         confirmAsset: () => Effect.die('not used'),
         deleteAssets: () => Effect.void,
         readAsset: (key) => Effect.succeed(files.get(key) ?? new Uint8Array()),

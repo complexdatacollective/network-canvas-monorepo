@@ -4,6 +4,7 @@ import {
   type DeleteObjectsCommandOutput,
   GetObjectCommand,
   HeadObjectCommand,
+  PutObjectCommand,
 } from '@aws-sdk/client-s3';
 import { Effect, type Layer } from 'effect';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,9 +13,10 @@ import { S3AssetStorage } from '~/lib/storage/layers/S3AssetStorage';
 import { UploadThingAssetStorage } from '~/lib/storage/layers/UploadThingAssetStorage';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
-const { send, generateSignedURL } = vi.hoisted(() => ({
+const { send, generateSignedURL, uploadFiles } = vi.hoisted(() => ({
   send: vi.fn(),
   generateSignedURL: vi.fn(),
+  uploadFiles: vi.fn(),
 }));
 
 vi.mock('~/lib/storage/layers/S3Client', () => ({
@@ -23,7 +25,7 @@ vi.mock('~/lib/storage/layers/S3Client', () => ({
   getS3Bucket: () => Promise.resolve('assets'),
 }));
 vi.mock('~/lib/uploadthing/server-helpers', () => ({
-  getUTApi: () => Promise.resolve({ generateSignedURL }),
+  getUTApi: () => Promise.resolve({ generateSignedURL, uploadFiles }),
 }));
 
 const bytes = new Uint8Array([1, 2, 3]);
@@ -36,6 +38,14 @@ const read = (layer: Layer.Layer<AssetStorage>) =>
 const confirm = (layer: Layer.Layer<AssetStorage>) =>
   Effect.gen(function* () {
     yield* (yield* AssetStorage).confirmAsset('a.png');
+  }).pipe(Effect.provide(layer), Effect.runPromise);
+
+const write = (layer: Layer.Layer<AssetStorage>) =>
+  Effect.gen(function* () {
+    return yield* (yield* AssetStorage).writeAsset({
+      name: 'A photo.PNG',
+      contents: bytes,
+    });
   }).pipe(Effect.provide(layer), Effect.runPromise);
 
 const remove = (keys: string[]) =>
@@ -92,6 +102,44 @@ describe('reading a file from UploadThing', () => {
     await expect(read(UploadThingAssetStorage)).rejects.toMatchObject({
       _tag: 'AssetStorageError',
     });
+  });
+});
+
+describe('storing a file', () => {
+  it('sends it to S3 under a new key with the same extension', async () => {
+    send.mockResolvedValue({});
+
+    const key = await write(S3AssetStorage);
+
+    expect(key).toMatch(/^[0-9a-f-]{36}\.png$/);
+    const command: unknown = send.mock.calls[0]?.[0];
+    expect(command).toBeInstanceOf(PutObjectCommand);
+    expect(command).toHaveProperty('input', {
+      Bucket: 'assets',
+      Key: key,
+      Body: bytes,
+    });
+  });
+
+  it('sends it to UploadThing, which chooses the key', async () => {
+    uploadFiles.mockResolvedValue({ data: { key: 'chosen' }, error: null });
+
+    expect(await write(UploadThingAssetStorage)).toBe('chosen');
+
+    const file: unknown = uploadFiles.mock.calls[0]?.[0];
+    if (!(file instanceof File)) throw new Error('No file was sent');
+    expect(file.name).toBe('A photo.PNG');
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(bytes);
+  });
+
+  it('fails when the storage refuses the file', async () => {
+    send.mockRejectedValue(new Error('AccessDenied'));
+    uploadFiles.mockResolvedValue({ data: null, error: { code: 'FORBIDDEN' } });
+    for (const layer of [S3AssetStorage, UploadThingAssetStorage]) {
+      await expect(write(layer)).rejects.toMatchObject({
+        _tag: 'AssetStorageError',
+      });
+    }
   });
 });
 

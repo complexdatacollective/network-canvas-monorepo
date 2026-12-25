@@ -11,6 +11,10 @@ import {
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import {
+  CodebookViewContext,
+  createCodebookView,
+} from '@codaco/protocol-builder/codebookPage/codebookView';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import {
   CURRENT_SCHEMA_VERSION,
@@ -131,6 +135,8 @@ export function ProtocolContextProvider({
     store.getSnapshot,
   );
   const [mapView] = useState(createMapViewMemory);
+  // Kept here, so that the page is as it was left after a visit to a stage.
+  const [codebookView] = useState(createCodebookView);
   const readOnlyReason = useReason(lease, source);
   const version =
     summary.versions.find(
@@ -165,7 +171,7 @@ export function ProtocolContextProvider({
   );
   return (
     <ProtocolContext.Provider value={value}>
-      {children}
+      <CodebookViewContext value={codebookView}>{children}</CodebookViewContext>
     </ProtocolContext.Provider>
   );
 }

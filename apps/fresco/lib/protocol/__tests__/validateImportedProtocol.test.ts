@@ -6,6 +6,7 @@ import {
   createEntityTypeId,
   createProtocolObjectId,
   ProtocolValidationError,
+  validateProtocol,
 } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
@@ -100,11 +101,14 @@ describe('validateImportedProtocol', () => {
     return error.issues;
   };
 
-  it('refuses one in a language Network Canvas has no wording in, naming each text it lacks', async () => {
-    const issues = await validationIssues(handWritten('sw'));
-    expect(issues.map(({ path }) => path.join('.'))).toContain(
-      'interfaceText.navigation.back.sw',
-    );
+  it('accepts one that lacks text and is therefore valid only as a draft', async () => {
+    const protocol = handWritten('sw');
+    // Network Canvas has no wording in this language to show instead.
+    expect((await validateProtocol(protocol)).success).toBe(false);
+    expect(await validateImportedProtocol(protocol)).toMatchObject({
+      success: true,
+      protocol: { name: 'Hand-written protocol' },
+    });
   });
 
   // Import stores a schema 9 protocol as it is, so ids that would be repaired

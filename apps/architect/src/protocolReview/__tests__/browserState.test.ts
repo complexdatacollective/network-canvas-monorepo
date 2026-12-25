@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { effectiveQuota } from '@codaco/protocol-builder-core/review/contract';
 import { OWN_MODEL } from '@codaco/protocol-builder-core/review/ownModel';
 import {
   PROTOCOL_REVIEW_INSTALLATION_ID_KEY,
@@ -9,7 +10,6 @@ import {
 } from '~/utils/storageNames';
 
 import {
-  effectiveQuota,
   getReviewInstallationId,
   readStoredOwnModel,
   readStoredProvider,

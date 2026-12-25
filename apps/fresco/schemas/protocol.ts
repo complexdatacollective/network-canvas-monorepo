@@ -48,15 +48,18 @@ const importTargetSchema = z.discriminatedUnion('kind', [
     kind: z.literal('separate'),
     /** Identifies the import, so that a repeat of it makes no second draft. */
     requestId: z.string().min(1),
-    /** Not needed for a protocol that can only be a draft. */
+    /** Not needed for a protocol that can only be a draft, or without storage. */
     originalFileKey: z.string().min(1).optional(),
   }),
-  /** Replaces the draft, for which the person must have the lease. */
   z.object({
     kind: z.literal('nextVersion'),
     lineageId: z.string().min(1),
     tabId: z.string().min(1),
-    fence: z.bigint(),
+    /**
+     * Of the person's lease, to replace the draft. Without it, the import only
+     * makes a draft for a protocol that has none.
+     */
+    fence: z.bigint().optional(),
     /** Identifies the import, so that a repeat of it changes nothing. */
     requestId: z.string().min(1),
     /** The language of the text of a schema 8 protocol, which is migrated. */
@@ -71,3 +74,18 @@ export const importProtocolSchema = z.object({
 });
 
 export type ImportProtocolRequest = z.input<typeof importProtocolSchema>;
+
+export const blankProtocolSchema = z.object({
+  name: z.string().trim().min(1),
+  locales: z.array(z.string()).min(1),
+  defaultLocale: z.string(),
+});
+
+export type BlankProtocolRequest = z.input<typeof blankProtocolSchema>;
+
+export const fromTemplateSchema = z.object({
+  templateId: z.string(),
+  name: z.string().trim().min(1),
+});
+
+export type FromTemplateRequest = z.input<typeof fromTemplateSchema>;
