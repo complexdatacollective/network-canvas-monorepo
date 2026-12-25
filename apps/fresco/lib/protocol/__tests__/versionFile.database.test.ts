@@ -21,6 +21,7 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
         readAsset: (key) =>
           Effect.sync(() => {
             readKeys.push(key);
+            if (key === 'unreadable') throw new Error('The storage failed');
             return new Uint8Array([1]);
           }),
       }),
@@ -83,3 +84,37 @@ it.each([8, 9])(
     expect(readKeys).toEqual([]);
   },
 );
+
+it('does not call a file missing when the storage fails', async () => {
+  const picture = (id: string) => ({
+    id,
+    type: 'image',
+    name: `Picture ${id}`,
+    source: `${id}.png`,
+  });
+  const { id } = await prisma.protocol.create({
+    data: {
+      hash: 'hash of two pictures',
+      name: 'Study of two pictures',
+      schemaVersion: 8,
+      lastModified: new Date(),
+      stages: [],
+      codebook: {},
+      assetManifest: {
+        absent: picture('absent'),
+        unreadable: picture('unreadable'),
+      },
+      assets: {
+        create: {
+          key: 'unreadable',
+          assetId: 'unreadable',
+          name: 'Picture unreadable',
+          type: 'image',
+          url: '',
+          size: 1,
+        },
+      },
+    },
+  });
+  await expect(readVersionFile(id)).rejects.toThrow('The storage failed');
+});

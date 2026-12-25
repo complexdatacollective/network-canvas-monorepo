@@ -84,7 +84,7 @@ These conditions are not covered by the tests in the parts. Each has a test in t
 | 1.1 Core operations and derived functions                                            | SP F1                                                                   | shared    |            |
 | 1.2 Host interface and memory host                                                   | SP F2                                                                   | shared    | 1.1        |
 | 1.3 Architect's host                                                                 | SP F3                                                                   | shared    | 1.2        |
-| 1.4 Package set-up, display parts, `move-messages.mjs`                               | SP F4 (first, before 1.2, owns `package.json` of both builder packages) | shared    | 1.1        |
+| 1.4 Package set-up, display parts, `move-messages.mjs` (deleted after use)           | SP F4 (first, before 1.2, owns `package.json` of both builder packages) | shared    | 1.1        |
 | 1.5 Editing contract, planning functions, `fixedHostSession`, handler split          | SP F5, PE 1, DS "Needs from other parts"                                | shared    | 1.4        |
 | 1.6 Release defects A, B and C                                                       | PR 1 to 3                                                               | release   |            |
 | 1.7 Private packages as source members, closure, lockfile guards, Dockerfile, CI job | PR 4 to 8                                                               | release   | 1.6        |

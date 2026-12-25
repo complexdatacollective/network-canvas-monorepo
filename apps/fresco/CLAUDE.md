@@ -432,12 +432,12 @@ then runs two Docker stacks via
   request. It also imports the damaged protocol fixtures, because "opening a
   damaged file is no longer recorded as an application error" is a claim about
   what is sent. Every readable fixture it imports there is schema 8 or 9,
-  which Fresco stores as it is, so none can fail an upgrade: a damaged archive
-  is reported as a `ProtocolImportFailed` refusal of its kind and never as an
-  exception, the schema 8 file with a missing resource is refused in a dialog
-  that names the resource, which sends neither, the schema 9 fractional COUNT fixture is refused as an invalid
-  protocol, which also sends neither, and a refusal naming a failed upgrade fails
-  the run. Nothing is upgraded at deploy either.
+  which Fresco stores as it is, so none can fail an upgrade. The damaged
+  archive, the file that expands past the limit and the schema 8 file with a
+  missing resource must each be reported as a `ProtocolImportFailed` refusal of
+  its kind and never as an exception. The schema 9 fractional COUNT fixture is
+  refused as an invalid protocol, which sends neither, and a refusal naming a
+  failed upgrade fails the run. Nothing is upgraded at deploy either.
 - **Two-factor lane** (ports 3213/5536/9313): a deployment that sets
   `REQUIRE_TWO_FACTOR`.
 

@@ -845,6 +845,11 @@ describe('importing a protocol with files', () => {
     expect(dialog).toHaveTextContent('Map of the town');
     expect(uploadAssets).not.toHaveBeenCalled();
     expect(importProtocol).not.toHaveBeenCalled();
+    expect(captureClientEvent).toHaveBeenCalledExactlyOnceWith(
+      'ProtocolImportFailed',
+      { reason: 'missingNamedAsset' },
+    );
+    expect(captureClientException).not.toHaveBeenCalled();
   });
 
   it('does not say that a protocol was imported when it was not', async () => {

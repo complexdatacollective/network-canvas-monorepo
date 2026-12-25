@@ -1,6 +1,9 @@
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
-const STAGE_REFERENCE = /(\p{L}+\s+)?(?<![\p{L}\p{N}])(\d+)(\s·\s)/gu;
+// A capital letter tells the word for "stage" from another word before the
+// number, as in "Stages 1 · Welcome and 2 · Family", in any language.
+const STAGE_REFERENCE =
+  /((?<!\p{L})\p{Lu}\p{L}*\s+)?(?<![\p{L}\p{N}])(\d+)(\s·\s)/gu;
 
 export const currentStageReferences = (
   text: string,

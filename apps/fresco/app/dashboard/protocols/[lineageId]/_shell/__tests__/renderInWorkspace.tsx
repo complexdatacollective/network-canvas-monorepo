@@ -30,11 +30,19 @@ export function renderInWorkspace(
     client: ProtocolEditingClient;
     summary?: ProtocolSummary;
     source?: SourceId;
-    search?: string;
-    onSearch?: (search: string) => void;
-    /** The providers of the app, with its messages and without animations. */
-    hasAppProviders?: boolean;
-  },
+  } & (
+    | {
+        hasAppProviders?: false;
+        search?: string;
+        onSearch?: (search: string) => void;
+      }
+    | {
+        /** The providers of the app, with its messages and without animations. */
+        hasAppProviders: true;
+        search?: never;
+        onSearch?: never;
+      }
+  ),
 ) {
   const element = (content: ReactNode, shown: ProtocolSummary) => {
     const workspace = (

@@ -521,6 +521,9 @@ export const useProtocolImport = ({
         return;
       }
       if (inspection.status === 'filesMissing') {
+        captureClientEvent('ProtocolImportFailed', {
+          reason: 'missingNamedAsset',
+        });
         toastRef.current.close(toastId);
         tellProblems({
           kind: 'filesMissing',

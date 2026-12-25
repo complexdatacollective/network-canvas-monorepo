@@ -17,7 +17,6 @@ import {
   fieldIdsInDocument,
   findInterfaceOwnedOptionBindings,
   isBlankMessage,
-  isBlankText,
   isFallbackLanguageChoice,
   isFinishSessionStage,
   isSuppliedOptionLabelSet,
@@ -40,7 +39,6 @@ import {
 } from '@codaco/protocol-validation';
 import { isRecord, valueAtPath } from '@codaco/shared-consts';
 
-import { withTranslation } from './localizedStrings.ts';
 import { setAtPath } from './setAtPath.ts';
 import type { LocalizedStringUpdate } from './types.ts';
 
@@ -656,45 +654,6 @@ const storedAfterEdit = (
   };
 };
 
-/**
- * Writes one translation of one participant-facing text, stored exactly as the
- * stage editors store it. `path` must be where `collectLocalizedStrings` finds
- * that text in the protocol with the wording it shows written out
- * (`withSuppliedWording`), so a text Network Canvas words can be written
- * whether or not the protocol holds any wording for it yet, and nothing else
- * in the protocol can be written through it. The protocol is stored holding
- * only the researcher's own wording (`withoutSuppliedWording`), so a
- * translation written exactly as Network Canvas words it is not kept.
- */
-export const setTranslation = (
-  protocol: CurrentProtocol,
-  path: readonly (string | number)[],
-  locale: LocaleTag,
-  text: string,
-): LocaleOperationResult => {
-  if (!isDeclared(protocol, locale)) return fail('not-declared');
-  if (isBlankText(text)) return fail('blank-text');
-  const shown = withSuppliedWording(protocol);
-  const hit = collectLocalizedStrings(shown).find((candidate) =>
-    isEqual(candidate.path, path),
-  );
-  if (!hit) return fail('not-localized-string');
-  return {
-    ok: true,
-    protocol: storedAfterEdit(
-      protocol,
-      produce(shown, (draft) => {
-        // Never empty: blank text was refused above.
-        setAtPath(
-          draft,
-          hit.path,
-          withTranslation(hit.value, locale, text) ?? {},
-        );
-      }),
-    ),
-  };
-};
-
 /** Why one text cannot be set to `value`, or undefined when it can. */
 const localizedStringRefusal = (
   protocol: CurrentProtocol,
@@ -729,15 +688,19 @@ const isRequired = (
  * every one is set, or, when one cannot be, none is. Each `value` holds
  * stored messages, as the localized fields write them, and each `path` must
  * be where `collectLocalizedStrings` finds that text in the protocol with the
- * wording it shows written out (see `setTranslation`). Every translation must
- * say something, as the schema requires: a language with nothing to show is
- * left out of `value`, never stored blank.
+ * wording it shows written out (`withSuppliedWording`), so a text that Network
+ * Canvas words can be written before the protocol contains any wording for it.
+ * The protocol stores only the researcher's own wording
+ * (`withoutSuppliedWording`), so a translation written exactly as Network
+ * Canvas words it is not kept. Every translation must say something, as the
+ * schema requires: a language with nothing to show is left out of `value`,
+ * never stored blank.
  *
  * An update with no `value` removes the text. One that Network Canvas words
  * is then shown as Network Canvas words it; any other must be one that the
  * schema lets a protocol be without.
  */
-export const setLocalizedStrings = (
+const setLocalizedStrings = (
   protocol: CurrentProtocol,
   updates: readonly LocalizedStringUpdate[],
 ): LocaleOperationResult => {
@@ -852,7 +815,7 @@ export const setTranslations = (
     updates,
   }: Readonly<{
     definitions: readonly OwnerTextDefinitions[];
-    updates: Parameters<typeof setLocalizedStrings>[1];
+    updates: readonly LocalizedStringUpdate[];
   }>,
 ): LocaleOperationResult => {
   const declared = withOwnerDefinitions(protocol, definitions);

@@ -43,7 +43,12 @@ import {
 import { answerImportQuestion } from './interview-walk.mjs';
 import { lane, postgresContainer } from './lanes.mjs';
 import { relayHost } from './relay-host.mjs';
-import { evaluateAnalyticsContract } from './relay-payload-protocol.mjs';
+import {
+  DAMAGED_FILE_REASONS,
+  decodeRecords,
+  evaluateAnalyticsContract,
+  importFailureReasons,
+} from './relay-payload-protocol.mjs';
 
 const argv = process.argv.slice(2);
 const argument = (name, fallback) => {
@@ -80,6 +85,35 @@ const psql = (sql) =>
   ])
     .toString()
     .trim();
+
+const readCapture = () =>
+  readFileSync(captureFile, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        return { unreadable: true };
+      }
+    });
+
+/**
+ * Waits until the sink has the report of a damaged fixture, because the next
+ * fixture leaves the page that sends it. The verdict on the whole capture says
+ * which report is missing.
+ */
+const waitForReport = async (page, file, since) => {
+  const reason = DAMAGED_FILE_REASONS[file];
+  if (!reason) return;
+  for (let waited = 0; waited < 30_000; waited += 1000) {
+    const events = decodeRecords(
+      readCapture().filter((entry) => !entry.kind),
+    ).flatMap((request) => request.events);
+    if (importFailureReasons(events, since).includes(reason)) return;
+    await page.waitForTimeout(1000);
+  }
+};
 
 /**
  * What each damaged fixture must be told about, and by which message.
@@ -227,6 +261,7 @@ try {
           said = (await page.getByRole('dialog').allTextContents()).join(' ');
           if (fixture.expect.test(said)) break;
         }
+        await waitForReport(page, fixture.file, result.damagedImportFrom);
         return {
           pass: fixture.expect.test(said),
           detail: fixture.expect.test(said)
@@ -278,16 +313,7 @@ try {
   browser = null;
 
   // --- what was actually sent ---------------------------------------------
-  const lines = readFileSync(captureFile, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      try {
-        return JSON.parse(line);
-      } catch {
-        return { unreadable: true };
-      }
-    });
+  const lines = readCapture();
   const listeningRecords = lines.filter(
     (entry) => entry.kind === 'listening',
   ).length;

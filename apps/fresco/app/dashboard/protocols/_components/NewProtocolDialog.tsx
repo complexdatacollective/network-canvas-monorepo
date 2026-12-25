@@ -16,6 +16,7 @@ import {
   useLeaveCheck,
   useLeaveGuard,
 } from '~/components/navigation/LeaveGuard';
+import { useIsMounted } from '~/hooks/useIsMounted';
 import type { Template } from '~/lib/protocol-templates/templates';
 
 import ProtocolEditorProviders from '../[lineageId]/_shell/ProtocolEditorProviders';
@@ -94,6 +95,7 @@ function Creation({
   const { openDialog } = useDialog();
   const isInsideGuard = useLeaveGuard() !== null;
   const [hasInput, setHasInput] = useState(false);
+  const isMounted = useIsMounted();
 
   const ask = async () =>
     (await openDialog({
@@ -126,6 +128,7 @@ function Creation({
     ),
   };
   const created = (lineageId: string) => {
+    if (!isMounted.current) return;
     onOpenChange(false);
     onCreated(lineageId);
   };

@@ -22,6 +22,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import { FormWithoutProvider } from '@codaco/fresco-ui/form/Form';
+import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import FormStoreProvider from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type {
@@ -275,11 +276,17 @@ type NewProtocolDialogProps = {
 );
 
 /**
- * Asks for what a new protocol needs. The dialog stays open, and cannot be
- * submitted again, until `onCreate` settles; if it rejects, the form says so
+ * Asks for what a new protocol needs. The dialog cannot be closed or submitted
+ * again until `onCreate` settles; if it rejects, the form says so
  * and keeps what was typed.
  */
-const NewProtocolDialog = ({
+const NewProtocolDialog = (props: NewProtocolDialogProps) => (
+  <FormStoreProvider>
+    <NewProtocolForm {...props} />
+  </FormStoreProvider>
+);
+
+const NewProtocolForm = ({
   open,
   onOpenChange,
   title,
@@ -352,61 +359,61 @@ const NewProtocolDialog = ({
     [preferredLocale, submission],
   );
 
+  const isSubmitting = useFormStore((state) => state.isSubmitting);
+
   return (
-    <FormStoreProvider>
-      <Dialog
-        open={open}
-        closeDialog={() => handleOpenChange(false)}
-        title={title ?? intl.formatMessage(extraMessages.title)}
-        size="readable"
-        footer={
-          <>
-            <Button color="default" onClick={() => handleOpenChange(false)}>
-              {intl.formatMessage(commonMessages.cancel)}
-            </Button>
-            <SubmitButton form={formId}>
-              {intl.formatMessage(messages.createProtocol)}
-            </SubmitButton>
-          </>
-        }
-      >
-        <FormWithoutProvider id={formId} onSubmit={handleSubmit}>
-          <Field
-            name="name"
-            label={intl.formatMessage(messages.protocolName)}
-            hint={intl.formatMessage(
-              messages.optionUseAShortRecognizableNameOf,
-              {
-                PROTOCOL_NAME_MAX_LENGTH: PROTOCOL_NAME_MAX_LENGTH,
-              },
-            )}
-            component={InputField}
-            initialValue={initialName}
-            placeholder={intl.formatMessage(messages.enterANameForYourProtocol)}
-            required={intl.formatMessage(
-              remainingMessages.protocolNameIsRequired,
-            )}
-            custom={nameLengthValidation.custom}
-            autoFocus
-            {...selectProposedName}
-          />
-          {submission.chooseLanguages !== false && (
-            <>
-              <LanguagePicker
-                label={intl.formatMessage(languageMessages.protocolLanguages)}
-                hint={intl.formatMessage(
-                  languageMessages.protocolLanguagesHint,
-                )}
-                choices={getLanguageChoices(intl.locale)}
-                initialValue={[preferredLocale]}
-              />
-              <DefaultLanguageField preferred={preferredLocale} />
-            </>
+    <Dialog
+      open={open}
+      dismissible={!isSubmitting}
+      closeDialog={() => handleOpenChange(false)}
+      title={title ?? intl.formatMessage(extraMessages.title)}
+      size="readable"
+      footer={
+        <>
+          <Button
+            color="default"
+            disabled={isSubmitting}
+            onClick={() => handleOpenChange(false)}
+          >
+            {intl.formatMessage(commonMessages.cancel)}
+          </Button>
+          <SubmitButton form={formId}>
+            {intl.formatMessage(messages.createProtocol)}
+          </SubmitButton>
+        </>
+      }
+    >
+      <FormWithoutProvider id={formId} onSubmit={handleSubmit}>
+        <Field
+          name="name"
+          label={intl.formatMessage(messages.protocolName)}
+          hint={intl.formatMessage(messages.optionUseAShortRecognizableNameOf, {
+            PROTOCOL_NAME_MAX_LENGTH: PROTOCOL_NAME_MAX_LENGTH,
+          })}
+          component={InputField}
+          initialValue={initialName}
+          placeholder={intl.formatMessage(messages.enterANameForYourProtocol)}
+          required={intl.formatMessage(
+            remainingMessages.protocolNameIsRequired,
           )}
-          {children}
-        </FormWithoutProvider>
-      </Dialog>
-    </FormStoreProvider>
+          custom={nameLengthValidation.custom}
+          autoFocus
+          {...selectProposedName}
+        />
+        {submission.chooseLanguages !== false && (
+          <>
+            <LanguagePicker
+              label={intl.formatMessage(languageMessages.protocolLanguages)}
+              hint={intl.formatMessage(languageMessages.protocolLanguagesHint)}
+              choices={getLanguageChoices(intl.locale)}
+              initialValue={[preferredLocale]}
+            />
+            <DefaultLanguageField preferred={preferredLocale} />
+          </>
+        )}
+        {children}
+      </FormWithoutProvider>
+    </Dialog>
   );
 };
 

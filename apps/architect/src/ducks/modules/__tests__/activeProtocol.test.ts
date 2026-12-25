@@ -160,7 +160,7 @@ describe('activeProtocol', () => {
       expect(state).toMatchObject(mockProtocol);
     });
 
-    it('should handle updateProtocolDescription action', () => {
+    it('should handle updateProtocol action with a description', () => {
       // Set initial protocol
       store.dispatch(actionCreators.setActiveProtocol(mockProtocol));
 

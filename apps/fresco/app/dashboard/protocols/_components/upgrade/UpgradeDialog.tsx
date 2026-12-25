@@ -13,6 +13,7 @@ import {
   previewUpgrade,
 } from '~/actions/upgradeProtocol';
 import ProtocolEditorProviders from '~/app/dashboard/protocols/[lineageId]/_shell/ProtocolEditorProviders';
+import { useIsMounted } from '~/hooks/useIsMounted';
 import { useProtocolImport } from '~/hooks/useProtocolImport';
 import type { MigrationRefusal } from '~/lib/protocol-draft/migrateForEditing';
 import { versionFileUrl } from '~/lib/protocol-editing/downloadProtocol';
@@ -211,13 +212,7 @@ function UpgradeSteps({
     };
   }, [open, isAsking]);
 
-  const isMounted = useRef(false);
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
+  const isMounted = useIsMounted();
 
   const createDraft = async (authoringLocale: string) => {
     const outcome = await createUpgradedDraft({

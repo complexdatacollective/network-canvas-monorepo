@@ -32,6 +32,7 @@ const require = createRequire(join(repoRoot, 'package.json'));
 
 const {
   APP_DEFECT_KINDS,
+  DAMAGED_FILE_REASONS,
   ELEMENT_EVENTS,
   ELEMENT_PROPERTIES,
   ENTITY_ID_PROPERTIES,
@@ -133,6 +134,9 @@ const upgradeException = () =>
     ],
   });
 
+const importFailures = (reasons) =>
+  reasons.map((reason) => webEvent('ProtocolImportFailed', { reason }));
+
 /** A run in which an enabled deployment behaved. */
 const cleanRun = () => ({
   records: [
@@ -140,7 +144,7 @@ const cleanRun = () => ({
     request('/flags/?v=2', {}),
     request('/e/', [
       webEvent('$pageview'),
-      webEvent('ProtocolImportFailed', { reason: 'notArchive' }),
+      ...importFailures(Object.values(DAMAGED_FILE_REASONS)),
       interviewEvent('stage_entered'),
       interviewEvent('node_added', { node_id: 'pseudonym-1' }),
     ]),
@@ -354,36 +358,37 @@ test('a refusal naming a failed upgrade fails the run, with no exception', () =>
   assert.ok(failing(run).includes('analytics-damaged-file-not-an-error'));
 });
 
-test('a failed upgrade does not stand in for a damaged file', () => {
-  const run = cleanRun();
-  run.records = run.records.map((record) =>
-    record.path === '/e/'
-      ? request('/e/', [
-          webEvent('$pageview'),
-          webEvent('ProtocolImportFailed', { reason: 'upgradeStepFailed' }),
-          interviewEvent('stage_entered'),
-          interviewEvent('node_added', { node_id: 'pseudonym-1' }),
-        ])
-      : record,
-  );
-  assert.ok(failing(run).includes('analytics-damaged-file-not-an-error'));
-});
+for (const missing of Object.values(DAMAGED_FILE_REASONS))
+  test(`a damaged import that is not reported as ${missing} fails the run`, () => {
+    const run = cleanRun();
+    run.records = run.records.map((record) =>
+      record.path === '/e/'
+        ? request('/e/', [
+            webEvent('$pageview'),
+            ...importFailures(
+              Object.values(DAMAGED_FILE_REASONS).filter(
+                (reason) => reason !== missing,
+              ),
+            ),
+            interviewEvent('stage_entered'),
+            interviewEvent('node_added', { node_id: 'pseudonym-1' }),
+          ])
+        : record,
+    );
+    assert.deepEqual(failing(run), ['analytics-damaged-file-not-an-error']);
+  });
 
 test('a free-form import-failure reason fails the run', () => {
   const run = cleanRun();
-  run.records = run.records.map((record) =>
-    record.path === '/e/'
-      ? request('/e/', [
-          webEvent('$pageview'),
-          webEvent('ProtocolImportFailed', {
-            reason: 'could not open /Users/jo/Protocols/Study One.netcanvas',
-          }),
-          interviewEvent('stage_entered'),
-          interviewEvent('node_added', { node_id: 'pseudonym-1' }),
-        ])
-      : record,
+  run.records.push(
+    request(
+      '/e/',
+      importFailures([
+        'could not open /Users/jo/Protocols/Study One.netcanvas',
+      ]),
+    ),
   );
-  assert.ok(failing(run).includes('analytics-damaged-file-not-an-error'));
+  assert.deepEqual(failing(run), ['analytics-damaged-file-not-an-error']);
 });
 
 test('a payload nobody could read is a violation, not a silence', () => {

@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -135,6 +136,44 @@ describe('closing the dialog for a new protocol', () => {
     });
     press('Cancel');
     await expectClosed();
+  });
+
+  it('stays open with the input while the protocol is being created', async () => {
+    let fail = () => {};
+    createBlankProtocol.mockReturnValue(
+      new Promise((_, reject) => {
+        fail = () => reject(new Error('No connection'));
+      }),
+    );
+    show();
+    await typeName('Friendship study');
+    press('Create Protocol');
+    await waitFor(() => expect(createBlankProtocol).toHaveBeenCalledOnce());
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    act(() => fail());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled(),
+    );
+    expect(screen.getByRole('textbox', { name: 'Protocol Name' })).toHaveValue(
+      'Friendship study',
+    );
+  });
+
+  it('does not open a protocol that was created after the page was left', async () => {
+    let create = () => {};
+    createBlankProtocol.mockReturnValue(
+      new Promise((resolve) => {
+        create = () => resolve({ lineageId: 'new-lineage' });
+      }),
+    );
+    const { unmount } = show();
+    await typeName('Friendship study');
+    press('Create Protocol');
+    await waitFor(() => expect(createBlankProtocol).toHaveBeenCalledOnce());
+    unmount();
+    await act(async () => create());
+    expect(visited()).toEqual([]);
   });
 
   it('asks also where no page is guarded, as in the setup of Fresco', async () => {

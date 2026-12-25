@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { escapeMessageText } from '@codaco/protocol-validation';
+
 import { withTranslation } from '../localizedStrings.ts';
 
 describe('withTranslation', () => {
@@ -7,6 +9,12 @@ describe('withTranslation', () => {
     expect(withTranslation({ en: 'Yes' }, 'fr', 'Oui')).toEqual({
       en: 'Yes',
       fr: 'Oui',
+    });
+  });
+
+  it('stores the text escaped as message syntax', () => {
+    expect(withTranslation({}, 'en', "Don't {skip} this")).toEqual({
+      en: escapeMessageText("Don't {skip} this"),
     });
   });
 

@@ -17,3 +17,5 @@ Changes to existing components:
 - `EnclosingHeadingLevel` accepts `h1`, for sections directly under the title of a page.
 - In a dialog, a long error message no longer pushes the buttons out of shape.
 - The language menu of `LocaleSwitcher` is never taller than the space on the screen.
+- `downloadBlob`, from `utils/saveBlob`, downloads a file without a dialog that asks where to save it.
+- An `acknowledge` dialog no longer needs `actions`. Without them, its button says "OK".
