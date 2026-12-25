@@ -2,7 +2,11 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Codebook, Condition } from '@codaco/protocol-validation';
+import type {
+  Codebook,
+  CodebookDynamicAttribute,
+  Condition,
+} from '@codaco/protocol-validation';
 
 import type { CodebookSubject } from '../../../protocol-context.ts';
 import {
@@ -643,7 +647,7 @@ describe('the rules of a dynamic attribute', () => {
     type: 'function',
     options: { function: FUNCTION, operator: 'MOST' },
   } as Condition['rules'][number];
-  it.each([
+  it.each<[string, CodebookDynamicAttribute]>([
     [
       'a Boolean',
       { name: 'most friends', type: 'boolean', conditionId: ADULT },
@@ -658,7 +662,7 @@ describe('the rules of a dynamic attribute', () => {
         },
       },
     ],
-  ] as const)(
+  ])(
     'name the function that a stored rule compares, for %s',
     async (_name, attribute) => {
       const { dialog } = await renderEditor(
