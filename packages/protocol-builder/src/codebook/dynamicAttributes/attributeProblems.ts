@@ -110,9 +110,9 @@ const messages = defineMessages({
   readsEncrypted: {
     id: 'protocolBuilder.dynamicAttribute.readsEncryptedInUse',
     defaultMessage:
-      'This value uses the encrypted attribute {attributes}, but the answers to an encrypted attribute cannot be used by {places}. Choose another value, or change those first.',
+      'This value uses the encrypted {count, plural, one {attribute} other {attributes}} {attributes}, but the answers to an encrypted attribute cannot be used by {places}. Choose another value, or change those first.',
     description:
-      'Shown when a researcher saves a dynamic attribute that is already used, after changing its value so that it reads an encrypted answer. An encrypted answer cannot be read without the participant’s passphrase, so the rules and functions that use the dynamic attribute would no longer work. attributes is the names of the encrypted attributes, each in quotation marks. places is a list of what uses the dynamic attribute in that way, such as: a rule in the stage “Who knows whom”, and the dynamic attribute “age group”.',
+      'Shown when a researcher saves a dynamic attribute that is already used, after changing its value so that it reads an encrypted answer. An encrypted answer cannot be read without the participant’s passphrase, so the rules and functions that use the dynamic attribute would no longer work. count is how many encrypted attributes it reads; attributes is their names, each in quotation marks. places is a list of what uses the dynamic attribute in that way, such as: a rule in the stage “Who knows whom”, and the dynamic attribute “age group”.',
   },
   quoted: {
     id: 'protocolBuilder.dynamicAttribute.quotedName',
@@ -373,6 +373,7 @@ export const encryptedUseProblem = (
   return places.size === 0
     ? undefined
     : intl.formatMessage(messages.readsEncrypted, {
+        count: encrypted.size,
         attributes: intl.formatList(
           [...encrypted.values()].map((name) =>
             intl.formatMessage(messages.quoted, { name }),

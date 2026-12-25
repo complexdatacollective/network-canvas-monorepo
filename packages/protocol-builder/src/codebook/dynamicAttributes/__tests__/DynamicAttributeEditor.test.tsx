@@ -98,6 +98,9 @@ describe('the editor of a dynamic attribute', () => {
         'The type cannot be changed, because this attribute is used by the stage “Known”.',
       ),
     ).toBeInTheDocument();
+    expect(dialog.getByRole('textbox', { name: /^Type/ })).toHaveAttribute(
+      'readonly',
+    );
 
     const value = dialog.getByRole('combobox', { name: /^Value/ });
     await user.click(value);
