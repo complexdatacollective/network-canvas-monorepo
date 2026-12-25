@@ -152,12 +152,16 @@ const open = async (person: string) => {
 };
 
 /** Makes an undo that the server does, but whose answer is lost. */
-const withoutAnswer = async (undo: () => Promise<unknown>) => {
+const withoutAnswer = async (
+  undo: () => Promise<unknown>,
+  beforeLoss: () => Promise<void> = () => Promise.resolve(),
+) => {
   const connected = fetch;
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const answer = await connected(input, init);
-    if (bodies.at(-1)?.includes('"Undo"')) throw new TypeError('offline');
-    return answer;
+    if (!bodies.at(-1)?.includes('"Undo"')) return answer;
+    await beforeLoss();
+    throw new TypeError('offline');
   });
   await undo();
   vi.stubGlobal('fetch', connected);
@@ -315,6 +319,36 @@ describe('one person who edits', () => {
     await withoutAnswer(() => host.history.undo());
     await host.history.undo();
     expect(nameNow()).toBe('Two');
+    await host.history.undo();
+    expect(nameNow()).toBe('One');
+  });
+
+  it('undoes a second step when the page already shows the first one, whose answer was lost', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    for (const name of ['One', 'Two', 'Three']) {
+      await host.edit({ type: 'setDetails', name });
+    }
+    await withoutAnswer(() => host.history.undo());
+    wake();
+    await vi.waitFor(() => expect(nameNow()).toBe('Two'));
+    await host.history.undo();
+    expect(nameNow()).toBe('One');
+  });
+
+  it('does so too when the page shows the step before the answer is lost', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    for (const name of ['One', 'Two', 'Three']) {
+      await host.edit({ type: 'setDetails', name });
+    }
+    await withoutAnswer(
+      () => host.history.undo(),
+      async () => {
+        wake();
+        await vi.waitFor(() => expect(nameNow()).toBe('Two'));
+      },
+    );
     await host.history.undo();
     expect(nameNow()).toBe('One');
   });
