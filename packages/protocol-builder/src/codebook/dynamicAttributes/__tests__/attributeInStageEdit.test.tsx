@@ -496,14 +496,7 @@ describe('a dynamic attribute, opened from a stage that is not saved', () => {
     'keeps its type, and cannot be deleted, while the text of the stage (named “%s”) shows it',
     async (label, place) => {
       const { user } = await openPage(label, 'Hello', SHOWN);
-      await user.click(
-        screen.getByRole('button', { name: 'Open the attribute' }),
-      );
-      const dialog = within(
-        await screen.findByRole('dialog', {
-          name: 'Dynamic attribute for the ego',
-        }),
-      );
+      const dialog = await openAttribute(user);
       expect(
         dialog.getByText(
           `The type cannot be changed, because this attribute is used by ${place}.`,
@@ -530,14 +523,7 @@ describe('a dynamic attribute, opened from a stage that is not saved', () => {
     'is free to change once the stage no longer %s, although the saved stage does',
     async (_name, stored) => {
       const { user } = await openPage('Welcome', stored, 'Hello');
-      await user.click(
-        screen.getByRole('button', { name: 'Open the attribute' }),
-      );
-      const dialog = within(
-        await screen.findByRole('dialog', {
-          name: 'Dynamic attribute for the ego',
-        }),
-      );
+      const dialog = await openAttribute(user);
       expect(dialog.getByRole('combobox', { name: /^Type/ })).toBeEnabled();
       expect(dialog.queryByText(/cannot be changed/)).toBeNull();
     },
