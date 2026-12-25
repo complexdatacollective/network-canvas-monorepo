@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
 
 import { useEditorHost } from '../host/EditorHostProvider.tsx';
+import { useWithdrawableEdit } from '../host/useWithdrawableEdit.ts';
 import { describeEditFailure } from '../languages/describeEditFailure.ts';
 
 type Commit = Readonly<{ id: number; value: string; settled: boolean }>;
@@ -20,7 +21,8 @@ export const useFieldCommits = (
   stored: string,
   onExternalChange: () => void,
 ) => {
-  const { edit } = useEditorHost();
+  const host = useEditorHost();
+  const { edit, withdraw, abandon } = useWithdrawableEdit(host.edit);
   const [commits, setCommits] = useState<readonly Commit[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
   const [adopted, setAdopted] = useState(stored);
@@ -47,13 +49,13 @@ export const useFieldCommits = (
     setFailure(null);
     setCommits((current) => [...current, { id, value, settled: false }]);
 
-    const outcome = describeEditFailure(await edit(operation));
+    const { outcome, isNewest } = await edit(operation);
     setCommits((current) =>
       current.map((each) =>
         each.id === id ? { ...each, settled: true } : each,
       ),
     );
-    if (id === newestId.current) setFailure(outcome);
+    if (isNewest) setFailure(describeEditFailure(outcome));
   };
 
   return {
@@ -61,8 +63,15 @@ export const useFieldCommits = (
     latest: commits.at(-1)?.value ?? stored,
     failure,
     clearFailure: () => setFailure(null),
+    /** Call it when the value changes: a failed save is then not made later. */
+    withdrawFailure: () => {
+      withdraw();
+      setFailure(null);
+    },
     commit,
     /** Treats changes that are still on their way as made elsewhere. */
     forgetCommits: () => setCommits([]),
+    /** Withdraws every change that is not saved, and the one on its way if it fails. */
+    abandonCommits: abandon,
   };
 };

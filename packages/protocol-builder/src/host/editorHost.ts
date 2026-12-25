@@ -58,7 +58,15 @@ export type EditOutcome =
     }>
   | Readonly<{ status: 'refused'; refusal: OperationRefusal }>
   | Readonly<{ status: 'readOnly'; reason: ReadOnlyReason }>
-  | Readonly<{ status: 'failed'; retryable: boolean }>;
+  | Readonly<{
+      status: 'failed';
+      retryable: boolean;
+      /**
+       * Given when the host will send the change again by itself. Call it when
+       * the person no longer wants the change.
+       */
+      withdraw?: () => void;
+    }>;
 
 /**
  * Which strings the translation table shows: every string, those that miss a
