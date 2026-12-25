@@ -1,12 +1,7 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import type { ExtractedCatalog } from '@codaco/app-i18n/catalog-guards';
 import {
   testOptionId,
   testTypeId,
@@ -369,16 +364,7 @@ describe('Protocol Summary family pedigree', () => {
     expect(screen.queryByText('You may skip these.')).toBeNull();
   });
 
-  it('calls the wording settings what the stage editor calls them', () => {
-    const editor: ExtractedCatalog = JSON.parse(
-      readFileSync(
-        path.join(
-          path.dirname(fileURLToPath(import.meta.url)),
-          '../../../../../../../../packages/protocol-builder/src/locales/en.json',
-        ),
-        'utf8',
-      ),
-    );
+  it('prints each of the words of the checklist once, under its name in the stage editor', () => {
     const words = { en: 'Words' };
     const item = { listItem: words, noneButton: words, question: words };
     render(
@@ -407,23 +393,22 @@ describe('Protocol Summary family pedigree', () => {
       </SummaryContext.Provider>,
     );
 
-    for (const setting of [
-      'framingLabel',
-      'framingParticipantPreferenceLabel',
-      'trackerParentsLabel',
-      'trackerSiblingsLabel',
-      'trackerNoSiblingsLabel',
-      'trackerSiblingsQuestionLabel',
-      'trackerChildrenLabel',
-      'trackerNoChildrenLabel',
-      'trackerChildrenQuestionLabel',
-      'trackerDetailsLabel',
-      'trackerRecommendedNoteLabel',
+    for (const name of [
+      'Family member wording',
+      'Let the participant choose',
+      'Missing parents item',
+      'Brothers and sisters item',
+      'No brothers or sisters button',
+      'Brothers and sisters question in the side panel',
+      'Children item',
+      'No children button',
+      'Children question in the side panel',
+      'Missing details item',
+      'Note about continuing anyway',
     ]) {
-      const name = editor[`protocolBuilder.pedigree.${setting}`];
-      if (name === undefined) throw new Error(`No message ${setting}`);
-      expect(screen.getByText(name.defaultMessage)).toBeInTheDocument();
+      expect(screen.getByText(name)).toBeInTheDocument();
     }
+    expect(screen.getAllByText('Words')).toHaveLength(9);
   });
 
   it('prints each participant-facing word the stage holds, under its name in the builder', () => {

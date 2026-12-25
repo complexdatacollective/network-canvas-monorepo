@@ -3527,10 +3527,6 @@
     "defaultMessage": "Current partner",
     "description": "Label for the boolean attribute marking a partnership as current, in the printable protocol summary."
   },
-  "architect.protocolSummary.stage.familyPedigree.framing": {
-    "defaultMessage": "Family member wording",
-    "description": "Label for the setting choosing the words used to describe family members, in the printable protocol summary."
-  },
   "architect.protocolSummary.stage.familyPedigree.framingGamete": {
     "defaultMessage": "Egg parent and sperm parent",
     "description": "Printable protocol summary text for the wording setting that describes biological parents by the egg or sperm they gave, without gendered words."
@@ -3538,10 +3534,6 @@
   "architect.protocolSummary.stage.familyPedigree.framingGendered": {
     "defaultMessage": "Everyday kinship words (mother, father, sister, brother)",
     "description": "Printable protocol summary text for the wording setting that uses the usual kinship words. It is what the stage uses when no wording is chosen."
-  },
-  "architect.protocolSummary.stage.familyPedigree.framingParticipantPreference": {
-    "defaultMessage": "Let the participant choose",
-    "description": "Printable protocol summary text for the wording setting that lets the participant choose between everyday kinship words and egg parent and sperm parent words."
   },
   "architect.protocolSummary.stage.familyPedigree.genderIdentity": {
     "defaultMessage": "Gender identity",
@@ -3582,14 +3574,6 @@
   "architect.protocolSummary.stage.familyPedigree.name": {
     "defaultMessage": "Name",
     "description": "Label for the text attribute that holds each family member’s name, in the printable protocol summary."
-  },
-  "architect.protocolSummary.stage.familyPedigree.nameQuestion": {
-    "defaultMessage": "Name question",
-    "description": "Label for the question asking each family member’s name, as participants read it, in the printable protocol summary."
-  },
-  "architect.protocolSummary.stage.familyPedigree.nameQuestionHint": {
-    "defaultMessage": "Name question guidance",
-    "description": "Label for the guidance shown beneath the question asking each family member’s name, in the printable protocol summary."
   },
   "architect.protocolSummary.stage.familyPedigree.nominationLimit": {
     "defaultMessage": "Who can be selected",
@@ -3654,42 +3638,6 @@
   "architect.protocolSummary.stage.familyPedigree.title": {
     "defaultMessage": "Family Pedigree",
     "description": "Heading of the printable protocol summary section describing how a Family Pedigree stage records each family member and each relationship."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerChildren": {
-    "defaultMessage": "Children item",
-    "description": "Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s children."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerChildrenQuestion": {
-    "defaultMessage": "Children question in the side panel",
-    "description": "Label, in the printable protocol summary, for the side panel’s question asking about a person’s children."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerDetails": {
-    "defaultMessage": "Missing details item",
-    "description": "Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for details still missing about a person."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerNoChildren": {
-    "defaultMessage": "No children button",
-    "description": "Label, in the printable protocol summary, for the words of the button that answers that a person has no children."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerNoSiblings": {
-    "defaultMessage": "No brothers or sisters button",
-    "description": "Label, in the printable protocol summary, for the words of the button that answers that a person has no brothers or sisters."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerParents": {
-    "defaultMessage": "Missing parents item",
-    "description": "Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s missing parents."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerRecommendedNote": {
-    "defaultMessage": "Note about continuing anyway",
-    "description": "Label, in the printable protocol summary, for the note shown under the Family Pedigree’s list of what is still needed when participants may continue without completing it."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerSiblings": {
-    "defaultMessage": "Brothers and sisters item",
-    "description": "Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s brothers and sisters."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerSiblingsQuestion": {
-    "defaultMessage": "Brothers and sisters question in the side panel",
-    "description": "Label, in the printable protocol summary, for the side panel’s question asking about a person’s brothers and sisters."
   },
   "architect.protocolSummary.stage.form.form": {
     "defaultMessage": "Form",
