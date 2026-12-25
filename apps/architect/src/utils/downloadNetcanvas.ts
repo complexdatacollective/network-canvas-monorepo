@@ -6,6 +6,7 @@ import {
   zipProtocol,
 } from '@codaco/protocol-builder-core/download/bundleProtocol';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 
 import { getAssetById } from './assetUtils';
 import {
@@ -27,9 +28,6 @@ export const bundleStoredProtocol = (
   bundleProtocol(protocol, async (assetId) =>
     fileOf(await getAssetById(assetId, protocolId)),
   );
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 // A schema 8 (or older) document is not validated here, so its manifest is
 // read defensively: an entry without a name or type cannot be bundled and is
