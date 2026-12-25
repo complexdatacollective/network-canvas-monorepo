@@ -46,10 +46,10 @@ describe.each(APPS)('bundleLegacyApp for %s', (name) => {
   const cacheDir = () =>
     join(appRoot, 'node_modules', '.cache', app.cacheDirName);
 
-  const packFixture = (files = legacyDistFiles(), extraTarArgs = []) => {
+  const packFixture = (files = legacyDistFiles(), rename) => {
     const source = mkdtempSync(join(root, 'source-'));
     writeFiles(source, files);
-    return packTarball(source, tarball, extraTarArgs);
+    return packTarball(source, tarball, rename);
   };
 
   const run = (options = {}) =>
@@ -213,10 +213,10 @@ describe.each(APPS)('bundleLegacyApp for %s', (name) => {
   });
 
   it('refuses an archive with an entry outside its root', async () => {
-    sha256 = packFixture(legacyDistFiles(), [
-      '--absolute-names',
-      '--transform=s,^\\./sw\\.js$,../escaped.js,',
-    ]);
+    sha256 = packFixture(legacyDistFiles(), {
+      from: './sw.js',
+      to: '../escaped.js',
+    });
     await expect(run()).rejects.toThrow(/unsafe entry: \.\.\/escaped\.js/);
     expect(existsSync(join(cacheDir(), 'escaped.js'))).toBe(false);
     expect(existsSync(join(dist, 'v8'))).toBe(false);
