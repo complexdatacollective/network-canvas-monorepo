@@ -1,3 +1,5 @@
+'use client';
+
 import type { Editor } from '@tiptap/core';
 import {
   useCallback,
