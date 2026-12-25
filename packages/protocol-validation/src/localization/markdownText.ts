@@ -1,6 +1,6 @@
 import { isBlankText } from './blankText.ts';
 import {
-  type MessageNode,
+  flatMapMessageNodes,
   messageStructure,
   printMessageStructure,
 } from './messageStructure.ts';
@@ -189,22 +189,6 @@ const headingEnd = (escaped: string): string =>
 export const headingMarkdown = (text: string): string =>
   `# ${headingEnd(escapeMarkdownText(oneLine(text.trim())))}`;
 
-const mapText = (
-  nodes: readonly MessageNode[],
-  map: (text: string) => string,
-): MessageNode[] =>
-  nodes.map((node) => {
-    if (node.kind === 'text') return { kind: 'text', text: map(node.text) };
-    if (node.kind !== 'switch') return node;
-    return {
-      ...node,
-      versions: node.versions.map((version) => ({
-        key: version.key,
-        nodes: mapText(version.nodes, map),
-      })),
-    };
-  });
-
 /**
  * A message whose words are plain text, as one line of markdown that shows
  * them as written once its values are filled in. Only its words are escaped
@@ -221,7 +205,11 @@ const messageLine = (
   const structure = messageStructure(message);
   if (!('nodes' in structure)) return message.trim();
   return printMessageStructure(
-    mapText(structure.nodes, (text) => end(escapeMarkdownText(oneLine(text)))),
+    flatMapMessageNodes(structure.nodes, (node) => [
+      node.kind === 'text'
+        ? { kind: 'text', text: end(escapeMarkdownText(oneLine(node.text))) }
+        : node,
+    ]),
   ).trim();
 };
 

@@ -8,7 +8,7 @@ import {
   MISSING_CASE,
 } from '../../localization/dynamicValueMessages.ts';
 import {
-  type MessageNode,
+  flatMapMessageNodes,
   messageStructure,
   printMessageStructure,
 } from '../../localization/messageStructure.ts';
@@ -156,33 +156,27 @@ export const rewriteDynamicValueReferences = (
   const structure = messageStructure(message);
   if (!('nodes' in structure)) return message;
   let changed = false;
-  const rewrite = (nodes: readonly MessageNode[]): MessageNode[] =>
-    nodes.map((node): MessageNode => {
-      if (node.kind === 'argument') {
-        const renamed = renameName?.(node.name);
-        if (renamed === undefined || renamed === node.name) return node;
-        changed = true;
-        return { kind: 'argument', name: renamed };
-      }
-      if (node.kind !== 'switch') return node;
-      const renamed = renameName?.(node.argument) ?? node.argument;
-      if (renamed !== node.argument) changed = true;
-      return {
-        ...node,
-        argument: renamed,
-        versions: node.versions.map((version) => {
-          const key =
-            node.type === 'select' &&
-            version.key !== MISSING_CASE &&
-            version.key !== 'other'
-              ? (renameCaseKey?.(node.argument, version.key) ?? version.key)
-              : version.key;
-          if (key !== version.key) changed = true;
-          return { key, nodes: rewrite(version.nodes) };
-        }),
-      };
+  const nodes = flatMapMessageNodes(structure.nodes, (node) => {
+    if (node.kind === 'argument') {
+      const name = renameName?.(node.name) ?? node.name;
+      if (name !== node.name) changed = true;
+      return [{ ...node, name }];
+    }
+    if (node.kind !== 'switch') return [node];
+    const argument = renameName?.(node.argument) ?? node.argument;
+    if (argument !== node.argument) changed = true;
+    const versions = node.versions.map((version) => {
+      const key =
+        node.type === 'select' &&
+        version.key !== MISSING_CASE &&
+        version.key !== 'other'
+          ? (renameCaseKey?.(node.argument, version.key) ?? version.key)
+          : version.key;
+      if (key !== version.key) changed = true;
+      return { ...version, key };
     });
-  const nodes = rewrite(structure.nodes);
+    return [{ ...node, argument, versions }];
+  });
   return changed ? printMessageStructure(nodes) : message;
 };
 

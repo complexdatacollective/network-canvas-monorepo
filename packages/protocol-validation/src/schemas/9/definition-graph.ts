@@ -149,7 +149,7 @@ const subjectOf = (owner: DefinitionOwner): ResolvedSubject | undefined => {
  * `edge`, `ego`), so the name of a value of any other role reads nothing here;
  * it is refused where the definition is checked.
  */
-const nameReads = (
+export const nameReads = (
   codebook: ValuesCodebook,
   owner: DefinitionOwner,
   name: string,

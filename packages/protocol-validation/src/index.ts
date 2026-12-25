@@ -235,6 +235,7 @@ export {
   type MessageSwitch,
   type MessageVersion,
   emptiedSelectVersions,
+  flatMapMessageNodes,
   messageStructure,
   printMessageStructure,
 } from './localization/messageStructure.ts';
@@ -397,6 +398,7 @@ export {
   dynamicAttributeReadsEncrypted,
   dynamicAttributesReading,
   labelRef,
+  nameReads,
   readsReachedFrom,
   storedDefinition,
 } from './schemas/9/definition-graph.ts';

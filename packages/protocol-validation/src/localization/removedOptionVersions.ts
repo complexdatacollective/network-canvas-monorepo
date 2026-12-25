@@ -16,6 +16,7 @@ import {
 } from '../utils/schemaReferenceWalk.ts';
 import { codebookOwnersIn } from '../utils/textOwners.ts';
 import {
+  flatMapMessageNodes,
   type MessageNode,
   messageStructure,
   printMessageStructure,
@@ -30,26 +31,17 @@ const withoutOptionVersions = (
   variableId: string,
   optionIds: ReadonlySet<string>,
 ): MessageNode[] =>
-  nodes.map((node): MessageNode => {
-    if (node.kind !== 'switch') return node;
+  flatMapMessageNodes(nodes, (node) => {
+    if (node.kind !== 'switch' || node.type !== 'select') return [node];
     const parsed = parseDynamicValueName(node.argument);
-    const onVariable =
-      node.type === 'select' &&
-      parsed !== undefined &&
-      attributeIdNamed(parsed) === variableId;
-    return {
-      ...node,
-      versions: node.versions
-        .filter((version) => {
-          if (!onVariable) return true;
-          const optionId = optionIdFromCaseKey(version.key);
-          return optionId === undefined || !optionIds.has(optionId);
-        })
-        .map((version) => ({
-          key: version.key,
-          nodes: withoutOptionVersions(version.nodes, variableId, optionIds),
-        })),
-    };
+    if (parsed === undefined || attributeIdNamed(parsed) !== variableId) {
+      return [node];
+    }
+    const versions = node.versions.filter(({ key }) => {
+      const optionId = optionIdFromCaseKey(key);
+      return optionId === undefined || !optionIds.has(optionId);
+    });
+    return [{ ...node, versions }];
   });
 
 /**
