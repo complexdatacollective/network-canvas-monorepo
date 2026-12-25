@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { useRemovalConfirmation } from '@codaco/fresco-ui/form/fields/ArrayField/useRemovalConfirmation';
 
@@ -19,6 +19,7 @@ import {
   conditionVersionKey,
   OTHERWISE_VERSION,
 } from '../../localization/messageDocument.ts';
+import { useLatest } from '../../state/useLatest.ts';
 import { type CasesDraft, caseKeysIn, hasRules } from './attributeForm.ts';
 import { OwnerEnvironment } from './OwnerEnvironment.tsx';
 import type { EditedAttribute } from './ownerValues.ts';
@@ -84,10 +85,7 @@ function CaseRows<Outcome>({
   const confirmRemoval = useRemovalConfirmation();
   // Read as a removal is confirmed, which can be after the cases can no longer
   // be changed.
-  const latestReadOnly = useRef(!environment.changesLogic);
-  useEffect(() => {
-    latestReadOnly.current = !environment.changesLogic;
-  });
+  const isReadOnly = useLatest(!environment.changesLogic);
   // A new attribute's first case says what it needs, and is drawn as a problem
   // only once its rules have been changed, or Save has been refused.
   const [isNew] = useState(() =>
@@ -129,7 +127,7 @@ function CaseRows<Outcome>({
     // Nothing in the dialog can undo it, so it asks, as removing a rule does.
     void confirmRemoval({
       remove: change,
-      isUnavailable: () => latestReadOnly.current,
+      isUnavailable: isReadOnly,
       finalFocus: focusAfterCaseRemoval(document.activeElement),
     });
   };
