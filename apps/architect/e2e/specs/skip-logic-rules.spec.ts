@@ -219,8 +219,8 @@ test('rules in a node type’s label compare a function and never ask whether th
   await page.keyboard.type('Friend');
   await page.keyboard.press('Shift+Home');
   const attributes = new TextAttributes(page);
-  await attributes.insertLogic('Label', 'Rules');
-  const logic = attributes.logicSettings();
+  await attributes.insertConditionalText('Label', 'Rules');
+  const logic = attributes.conditionalTextSettings();
 
   const rule = ruleDialog(page);
   // The Label is shown wherever the node appears, and whether a node is the

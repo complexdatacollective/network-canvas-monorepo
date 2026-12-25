@@ -450,7 +450,7 @@ test.describe('the translation table, for text that differs between languages', 
       exact: true,
     });
     await expect(settings).toBeVisible();
-    await attributes.chooseLogic(settings, 'Rules');
+    await attributes.chooseWhatCasesDependOn(settings, 'Rules');
     await block.getByRole('button', { name: 'Add a rule' }).click();
     const rule = ruleDialog(page);
     await expect(rule).toBeVisible();

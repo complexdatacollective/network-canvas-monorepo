@@ -103,7 +103,10 @@ export class TextAttributes {
    * was just put in depend on, in its `settings`: "Rules", "An answer" or
    * "A number".
    */
-  async chooseLogic(settings: Locator, kind: string): Promise<void> {
+  async chooseWhatCasesDependOn(
+    settings: Locator,
+    kind: string,
+  ): Promise<void> {
     await settings
       .getByRole('option', { name: new RegExp(`^${kind}`) })
       .click();
@@ -116,13 +119,13 @@ export class TextAttributes {
    * Puts conditional text in at the caret, from the Insert menu, and chooses
    * what its cases depend on: "Rules", "An answer" or "A number".
    */
-  async insertLogic(label: string, kind: string): Promise<void> {
+  async insertConditionalText(label: string, kind: string): Promise<void> {
     await chooseFromInsertMenu(this.field(label), /^Conditional text/);
-    await this.chooseLogic(this.logicSettings(), kind);
+    await this.chooseWhatCasesDependOn(this.conditionalTextSettings(), kind);
   }
 
   /** The settings of conditional text, which open under its line. */
-  logicSettings(): Locator {
+  conditionalTextSettings(): Locator {
     return this.page.getByRole('group', {
       name: 'Conditional text settings',
       exact: true,
@@ -133,7 +136,7 @@ export class TextAttributes {
    * The pills of the conditional text in the text. Each is named by the words
    * of its cases ("Conditional text: happy / sad").
    */
-  logicPills(label: string): Locator {
+  conditionalTextPills(label: string): Locator {
     return this.textbox(label).getByRole('button', {
       name: /^Conditional text: /,
     });

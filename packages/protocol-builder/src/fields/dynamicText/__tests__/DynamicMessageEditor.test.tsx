@@ -67,7 +67,7 @@ const MOOD = dynamicValueNameFor({
   variableId: MOOD_ID,
 });
 // The Insert menu's items are named by their label and what they do.
-const LOGIC_ITEM = /^Conditional text/;
+const CONDITIONAL_TEXT_ITEM = /^Conditional text/;
 const CONDITIONAL_SECTION_ITEM = /^Conditional section/;
 const HAPPY = testId('option/happy');
 const HAPPY_KEY = optionCaseKey(HAPPY);
@@ -803,7 +803,7 @@ describe('a conditional section', () => {
     },
     {
       insert: 'Conditional text',
-      item: LOGIC_ITEM,
+      item: CONDITIONAL_TEXT_ITEM,
       settings: CONDITIONAL_TEXT_SETTINGS.name,
       role: 'group',
       multiLine: false,
@@ -867,10 +867,10 @@ describe('a conditional section', () => {
     await waitFor(() => expect(held.current.message).toBe(typed));
 
     await user.click(editor);
-    await user.keyboard('{Control>}z{/Control}');
+    await user.keyboard(withMod('z'));
     await waitFor(() => expect(held.current.message).toBe('Intro'));
     expect(editor.querySelector('[data-conditional-section]')).toBeNull();
-    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    await user.keyboard(withMod('{Shift>}z{/Shift}'));
     await waitFor(() => expect(held.current.message).toBe(typed));
     expect(editor.querySelector('[data-conditional-section]')).toBeNull();
   });
@@ -960,7 +960,7 @@ describe('logic in the Insert menu', () => {
     const { user } = renderHost({ message: 'Intro', multiLine: true });
     const menu = await openMenu(user);
     expect(
-      within(menu).getByRole('menuitem', { name: LOGIC_ITEM }),
+      within(menu).getByRole('menuitem', { name: CONDITIONAL_TEXT_ITEM }),
     ).toBeInTheDocument();
     expect(
       within(menu).getByRole('menuitem', { name: CONDITIONAL_SECTION_ITEM }),
@@ -971,7 +971,7 @@ describe('logic in the Insert menu', () => {
     const { user } = renderHost({ message: 'Hello' });
     const menu = await openMenu(user);
     expect(
-      within(menu).getByRole('menuitem', { name: LOGIC_ITEM }),
+      within(menu).getByRole('menuitem', { name: CONDITIONAL_TEXT_ITEM }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('menuitem', { name: CONDITIONAL_SECTION_ITEM }),
@@ -979,11 +979,11 @@ describe('logic in the Insert menu', () => {
   });
 
   it.each([
-    { length: 'one line', multiLine: false, items: [LOGIC_ITEM] },
+    { length: 'one line', multiLine: false, items: [CONDITIONAL_TEXT_ITEM] },
     {
       length: 'several lines',
       multiLine: true,
-      items: [LOGIC_ITEM, CONDITIONAL_SECTION_ITEM],
+      items: [CONDITIONAL_TEXT_ITEM, CONDITIONAL_SECTION_ITEM],
     },
   ])(
     'says that logic cannot be added where it cannot be changed, in a string of $length',
@@ -1016,7 +1016,7 @@ describe('undo', () => {
     await waitFor(() => expect(held.current.message).toContain(MOOD));
 
     await user.click(editor);
-    await user.keyboard('{Control>}z{/Control}');
+    await user.keyboard(withMod('z'));
     await waitFor(() => expect(held.current.message).not.toContain(MOOD));
   });
 });
@@ -1122,7 +1122,7 @@ describe('conditional text', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(conditionalTextSettingsAreOpen()).toBe(false));
     await user.click(editor);
-    await user.keyboard('{Control>}z{/Control}');
+    await user.keyboard(withMod('z'));
     await waitFor(() => expect(held.current.message).toBe(IF_ELSE));
   });
 
@@ -1191,10 +1191,10 @@ describe('conditional text', () => {
     await waitFor(() => expect(held.current.message).toBe(typed));
 
     await user.click(editor);
-    await user.keyboard('{Control>}z{/Control}');
+    await user.keyboard(withMod('z'));
     await waitFor(() => expect(held.current.message).toBe('Hello there'));
     expect(editor.querySelector('[data-versions-pill]')).toBeNull();
-    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    await user.keyboard(withMod('{Shift>}z{/Shift}'));
     await waitFor(() => expect(held.current.message).toBe(typed));
     expect(editor.querySelector('[data-versions-pill]')).toBeNull();
   });
@@ -1291,7 +1291,7 @@ describe('conditional text', () => {
     const { user, held } = renderHost({ message: 'Hello' });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
-    await chooseFromInsertMenu(user, LOGIC_ITEM);
+    await chooseFromInsertMenu(user, CONDITIONAL_TEXT_ITEM);
     const settings = await findConditionalTextSettings();
     expect(
       within(settings).getByRole('option', { name: /^Rules/ }),
@@ -1433,7 +1433,7 @@ describe('conditional text', () => {
       allowEgoRules: true,
     });
     await user.click(await screen.findByRole('textbox'));
-    await chooseFromInsertMenu(user, LOGIC_ITEM);
+    await chooseFromInsertMenu(user, CONDITIONAL_TEXT_ITEM);
 
     const settings = await findConditionalTextSettings();
     const choices = within(settings).getAllByRole('option');
@@ -1480,7 +1480,7 @@ describe('conditional text', () => {
       });
       const editor = await screen.findByRole('textbox');
       await user.click(editor);
-      await chooseFromInsertMenu(user, LOGIC_ITEM);
+      await chooseFromInsertMenu(user, CONDITIONAL_TEXT_ITEM);
       await findConditionalTextSettings();
       await waitFor(() =>
         expect(held.current.message).toMatch(/^\{condition_\w+, select,/),
@@ -1492,7 +1492,7 @@ describe('conditional text', () => {
 
       // As if it had never been put in: Undo does not bring it back.
       await user.click(editor);
-      await user.keyboard('{Control>}z{/Control}');
+      await user.keyboard(withMod('z'));
       expect(held.current.message).toBe('Hello there');
       expect(editor.querySelector('[data-versions-pill]')).toBeNull();
     },

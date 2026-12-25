@@ -378,8 +378,8 @@ test.describe('conditional text', () => {
     for (let letter = 0; letter < 'friend'.length; letter += 1) {
       await page.keyboard.press('Shift+ArrowLeft');
     }
-    await attributes.insertLogic(PAGE_TEXT, EACH_ANSWER);
-    const logic = attributes.logicSettings();
+    await attributes.insertConditionalText(PAGE_TEXT, EACH_ANSWER);
+    const logic = attributes.conditionalTextSettings();
     await expect(logic.getByRole('textbox', { name: /^Show: / })).toHaveText([
       'friend',
       '',
@@ -401,7 +401,7 @@ test.describe('conditional text', () => {
     await expect(logic).toBeHidden();
 
     // The pill shows its versions.
-    const pill = attributes.logicPills(PAGE_TEXT);
+    const pill = attributes.conditionalTextPills(PAGE_TEXT);
     await expect(pill).toHaveCount(1);
     await expect(pill).toHaveAccessibleName(/happy friend.*friend, take care/);
 
@@ -427,7 +427,7 @@ test.describe('conditional text', () => {
 
     // Edited from its pill.
     await openStage(page, INFO_STAGE_ID);
-    await attributes.logicPills(PAGE_TEXT).click();
+    await attributes.conditionalTextPills(PAGE_TEXT).click();
     await expect(logic).toBeVisible();
     const sadVersion = logic.getByRole('textbox', { name: 'Show: Sad' });
     await placeCaretAtEnd(sadVersion);
