@@ -747,7 +747,7 @@ describe('TranslationTable: the rows of the codebook', () => {
         'Dynamic attribute › Time known › Option 2 label',
       ],
       [
-        'Codebook · Participant',
+        'Codebook · Ego',
         'Dynamic attribute › Life stage › Option 1 label',
         'Dynamic attribute › Life stage › Option 2 label',
       ],
@@ -765,7 +765,7 @@ describe('TranslationTable: the rows of the codebook', () => {
     for (const [name, link] of [
       ['Person', { entity: 'node', type: 'person' }],
       ['Knows', { entity: 'edge', type: 'knows' }],
-      ['Participant', { entity: 'ego' }],
+      ['Ego', { entity: 'ego' }],
       ['Interview', { entity: 'interview' }],
     ] as const) {
       expect(screen.getByRole('link', { name })).toHaveAttribute(

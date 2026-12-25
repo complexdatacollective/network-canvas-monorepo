@@ -498,9 +498,9 @@ test.describe('the translation table, for text that differs between languages', 
 });
 
 test.describe('the translation table, for the codebook', () => {
-  const PARTICIPANT = /^Codebook · Participant$/;
+  const EGO = /^Codebook · Ego$/;
   const CHEERFUL = 'Dynamic attribute › Mood wording › Option 1 label';
-  const SPANISH_CELL = `Codebook · Participant ${CHEERFUL} Spanish`;
+  const SPANISH_CELL = `Codebook · Ego ${CHEERFUL} Spanish`;
 
   test('has a row for the label of each option of a dynamic attribute, and none for the attribute itself', async ({
     architectPage: page,
@@ -508,7 +508,7 @@ test.describe('the translation table, for the codebook', () => {
   }) => {
     await seed(protocolWithSpanishForm());
     const opened = await openTable(page);
-    const rows = stageRows(opened, PARTICIPANT);
+    const rows = stageRows(opened, EGO);
     await expect(
       rows.getByRole('rowheader', { name: /^Dynamic attribute/ }),
     ).toHaveText([

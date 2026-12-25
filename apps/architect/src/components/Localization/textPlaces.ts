@@ -32,9 +32,9 @@ const messages = defineMessages({
   },
   participant: {
     id: 'architect.localization.textPlaces.participant',
-    defaultMessage: 'Participant',
+    defaultMessage: 'Ego',
     description:
-      'Names the participant in the heading of the group of rows in the translation table whose localized strings belong to the participant in the codebook, such as the options of the participant’s attributes. It follows “Codebook”, as in “Codebook · Participant”. It also names that group in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Participant, so nothing was saved.”',
+      'Names the ego (the person being interviewed) in the heading of the group of rows in the translation table whose localized strings belong to the ego in the codebook, such as the options of the attributes of the ego. Ego is the term of social network analysis. It follows “Codebook”, as in “Codebook · Ego”. It also names that group in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Ego, so nothing was saved.”',
   },
   interview: {
     id: 'architect.localization.textPlaces.interview',
@@ -81,7 +81,7 @@ type PlaceName = Readonly<{ text: string; lang: LocaleTag | null }>;
 /**
  * How the heading of the place's group of rows in the translation table
  * reads: "Stage 4 · Welcome · Information", "Codebook · Person · node type",
- * "Codebook · Participant", "Interview text".
+ * "Codebook · Ego", "Interview text".
  */
 export type PlaceHeading = Readonly<{
   /** What the heading begins with, such as "Stage 4" or "Codebook". */
