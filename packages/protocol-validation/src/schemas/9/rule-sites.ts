@@ -1,5 +1,6 @@
 import { isRecord, valueAtPath } from '@codaco/shared-consts';
 
+import type { DynamicValueRole } from './dynamic-value-names.ts';
 import type { FilterRule } from './filters/filter.ts';
 import type { Stage } from './stages/index.ts';
 
@@ -87,6 +88,36 @@ export const RULE_SITES: Readonly<Record<RuleSite, RuleSiteDefinition>> = {
     dynamicAttributes: false,
     function: 'none',
   },
+};
+
+/**
+ * Whether a rule at `site` can compare a function that reads `roles`
+ * (`functionRolesRead`), as `RULE_SITES` says.
+ */
+export const ruleSiteAllowsFunction = (
+  site: RuleSite,
+  roles: ReadonlySet<DynamicValueRole>,
+): boolean => {
+  const readsOnly = (...offered: DynamicValueRole[]) =>
+    [...roles].every((role) => offered.includes(role));
+  const allowed = RULE_SITES[site].function;
+  switch (allowed) {
+    case 'none':
+      return false;
+    case 'interview':
+      return readsOnly('ego');
+    case 'any':
+      return readsOnly('node', 'ego');
+    case 'entity':
+      return (
+        readsOnly('node', 'edge', 'ego') &&
+        roles.has('node') !== roles.has('edge')
+      );
+    default: {
+      const unhandled: never = allowed;
+      throw new Error('Unhandled rule site', { cause: unhandled });
+    }
+  }
 };
 
 /** The rules at one site of a stage, with where they are, from the stage. */

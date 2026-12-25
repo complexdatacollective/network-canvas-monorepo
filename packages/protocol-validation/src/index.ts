@@ -404,6 +404,7 @@ export {
 export {
   RULE_SITES,
   type RuleSite,
+  ruleSiteAllowsFunction,
   type RuleSiteDefinition,
   type StageRules,
   stageRulesOf,
