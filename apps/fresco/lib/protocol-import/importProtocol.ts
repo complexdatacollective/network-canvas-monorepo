@@ -41,7 +41,11 @@ import {
 import { ensureAssetHashes } from '~/lib/protocol/assetHash';
 import { insertVersion } from '~/lib/protocol/insertVersion';
 import { lineageWhere } from '~/lib/protocol/lineage';
-import { lockProtocolHash, withLineageLock } from '~/lib/protocol/lineageLock';
+import {
+  lockProtocolHash,
+  TRANSACTION_LIMITS,
+  withLineageLock,
+} from '~/lib/protocol/lineageLock';
 import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
@@ -290,36 +294,30 @@ async function importSeparate(
   if (same) return { status: 'alreadyHere', ...same };
 
   const lineageId = createId();
-  return prisma.$transaction<ImportOutcome | null>(
-    async (tx) => {
-      await lockProtocolHash(tx, hash);
-      const stored = await findVersionsWithHash(hash, tx);
-      if (stored.some((id) => !compared.includes(id))) return null;
-      if (
-        stored.length > 0 &&
-        document.schemaVersion === LEGACY_SCHEMA_VERSION
-      ) {
-        return { status: 'hashTaken' };
-      }
-      if (!(await takeResources(tx, resources, originalFile?.key))) {
-        return { status: 'filesGone' };
-      }
-      await insertVersion(tx, {
-        id: lineageId,
-        lineageId,
-        versionNumber: 1,
-        protocol: document,
-        hash,
-        name,
-        lastModified: new Date(document.lastModified ?? Date.now()),
-        publishedById: userId,
-        originalFile,
-        assets: [...connect, ...create].map(({ key }) => key),
-      });
-      return { status: 'imported', lineageId, name };
-    },
-    { maxWait: 10_000, timeout: 20_000 },
-  );
+  return prisma.$transaction<ImportOutcome | null>(async (tx) => {
+    await lockProtocolHash(tx, hash);
+    const stored = await findVersionsWithHash(hash, tx);
+    if (stored.some((id) => !compared.includes(id))) return null;
+    if (stored.length > 0 && document.schemaVersion === LEGACY_SCHEMA_VERSION) {
+      return { status: 'hashTaken' };
+    }
+    if (!(await takeResources(tx, resources, originalFile?.key))) {
+      return { status: 'filesGone' };
+    }
+    await insertVersion(tx, {
+      id: lineageId,
+      lineageId,
+      versionNumber: 1,
+      protocol: document,
+      hash,
+      name,
+      lastModified: new Date(document.lastModified ?? Date.now()),
+      publishedById: userId,
+      originalFile,
+      assets: [...connect, ...create].map(({ key }) => key),
+    });
+    return { status: 'imported', lineageId, name };
+  }, TRANSACTION_LIMITS);
 }
 
 /**
