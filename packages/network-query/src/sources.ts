@@ -169,6 +169,10 @@ export type DynamicValueReading =
 
 export const MISSING: DynamicValueReading = { missing: true };
 
+/** `value` as a reading that nothing describes: missing where it is undefined. */
+export const present = (value: unknown): DynamicValueReading =>
+  value === undefined ? MISSING : { missing: false, value };
+
 /** Whether a reading still needs the plaintext of an encrypted attribute. */
 export const isLocked = (reading: DynamicValueReading): boolean =>
   !reading.missing && (reading.encrypted?.waitingFor.length ?? 0) > 0;

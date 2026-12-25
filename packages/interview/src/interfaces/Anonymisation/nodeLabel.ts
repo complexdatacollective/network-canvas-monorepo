@@ -135,7 +135,7 @@ export function readNodeLabel(
   const reading = evaluate(context.formatters);
   const pending: EncryptedValue[] = [];
   const unreadable: UnreadableReason[] = [];
-  for (const { variableId } of reading.waitingFor) {
+  for (const variableId of reading.waitingFor) {
     const source = stored.get(variableId);
     if (source === undefined) continue;
     if (source.status === 'unreadable') {

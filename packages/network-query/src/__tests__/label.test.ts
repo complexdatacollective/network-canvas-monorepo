@@ -243,7 +243,7 @@ describe('evaluateNodeLabel, with the starting Label', () => {
     expect(locked).toEqual({
       text: 'Encrypted',
       showsEncrypted: true,
-      waitingFor: [{ variableId: NAME }],
+      waitingFor: [NAME],
     });
     const open = labelOf({ [NAME]: [1, 2, 3] }, personType(), {
       readAttribute: (_role, variableId) =>
@@ -401,7 +401,7 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
     ).toEqual({
       text: 'Encrypted',
       showsEncrypted: true,
-      waitingFor: [{ variableId: ALIAS }],
+      waitingFor: [ALIAS],
     });
     const byNumber = customType(
       {

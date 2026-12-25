@@ -1,3 +1,5 @@
+import { mean, sum } from 'es-toolkit';
+
 import type {
   DynamicValueRole,
   FindAttributeSearch,
@@ -19,6 +21,7 @@ import {
   isLocked,
   type LogicSources,
   MISSING,
+  present,
   readAttributeOf,
 } from './sources.ts';
 
@@ -74,6 +77,19 @@ const changedText = (
 /** Reads the value that a parameter of a function names. */
 type ReadName = (name: string) => DynamicValueReading;
 
+/**
+ * The answer to the value that a parameter names. Undefined where it names
+ * none, and where the answer is missing or not decrypted yet.
+ */
+const answerOf = (
+  parameter: FunctionParameterValue,
+  read: ReadName,
+): unknown => {
+  if (!('value' in parameter)) return undefined;
+  const reading = read(parameter.value);
+  return reading.missing || isLocked(reading) ? undefined : reading.value;
+};
+
 /** The most characters that First letters keeps, whatever it is given. */
 const MOST_LETTERS = 100;
 
@@ -90,10 +106,8 @@ const searchOf = (
 ): FindAttributeSearch | undefined => {
   if ('text' in search) return search;
   if ('pattern' in search) return search;
-  if (!('value' in search)) return undefined;
-  const reading = read(search.value);
-  if (reading.missing || isLocked(reading)) return undefined;
-  const text = textOf(reading.value).trim();
+  const answer = answerOf(search, read);
+  const text = answer === undefined ? '' : textOf(answer).trim();
   return text === '' ? undefined : { text };
 };
 
@@ -107,10 +121,7 @@ const numberFrom = (
   read: ReadName,
 ): number | undefined => {
   if ('number' in parameter) return parameter.number;
-  if (!('value' in parameter)) return undefined;
-  const reading = read(parameter.value);
-  if (reading.missing || isLocked(reading)) return undefined;
-  const { value } = reading;
+  const value = answerOf(parameter, read);
   return typeof value === 'number' && Number.isFinite(value)
     ? value
     : undefined;
@@ -120,14 +131,10 @@ const numberFrom = (
 const dayFrom = (
   parameter: FunctionParameterValue,
   read: ReadName,
-): CalendarDay | undefined => {
-  if ('date' in parameter) return calendarDayOf(parameter.date);
-  if (!('value' in parameter)) return undefined;
-  const reading = read(parameter.value);
-  return reading.missing || isLocked(reading)
-    ? undefined
-    : calendarDayOf(reading.value);
-};
+): CalendarDay | undefined =>
+  calendarDayOf(
+    'date' in parameter ? parameter.date : answerOf(parameter, read),
+  );
 
 /**
  * How many characters First letters keeps: the number that it is given,
@@ -142,9 +149,6 @@ const countOf = (
   const kept = Math.min(MOST_LETTERS, Math.trunc(given));
   return kept < 1 ? undefined : kept;
 };
-
-const present = (value: unknown): DynamicValueReading =>
-  value === undefined ? MISSING : { missing: false, value };
 
 /**
  * The result of a calculation with `numbers`: missing where any of them is,
@@ -162,9 +166,6 @@ const calculated = (
   const result = Number(calculate(known).toPrecision(15));
   return Number.isFinite(result) ? present(result) : MISSING;
 };
-
-const sumOf = (numbers: readonly number[]): number =>
-  numbers.reduce((sum, number) => sum + number, 0);
 
 /** The result of `functionResult`, without what describes it. */
 const resultOf = (
@@ -205,7 +206,7 @@ const resultOf = (
           .join(''),
       );
     case 'add':
-      return calculated(numbersOf(use.values), sumOf);
+      return calculated(numbersOf(use.values), sum);
     case 'subtract':
       return calculated(
         numbersOf([use.from, use.subtract]),
@@ -221,10 +222,7 @@ const resultOf = (
         ([dividend = 0, divisor = 0]) => dividend / divisor,
       );
     case 'average':
-      return calculated(
-        numbersOf(use.values),
-        (numbers) => sumOf(numbers) / numbers.length,
-      );
+      return calculated(numbersOf(use.values), mean);
     case 'yearsSince': {
       const from = dayFrom(use.date, read);
       const to = calendarDayOf(sources.today);

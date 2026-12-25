@@ -28,6 +28,7 @@ import {
   type LockedAttribute,
   type LogicSources,
   MISSING,
+  present,
   type ValueDescription,
 } from './sources.ts';
 import { withValueCache } from './valueCache.ts';
@@ -419,10 +420,7 @@ const resolveParts = (
     }
     const part = labelPart(name, label, locale, formatters, options);
     wordings.set(name, part);
-    resolved.set(
-      name,
-      part === undefined ? MISSING : { missing: false, value: part.text },
-    );
+    resolved.set(name, present(part?.text));
   }
   const stateOf = (
     name: string,

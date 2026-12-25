@@ -46,10 +46,10 @@ export type NodeLabelReading = Readonly<{
   /** Whether it shows the answer of an encrypted attribute. */
   showsEncrypted: boolean;
   /**
-   * The encrypted attributes whose answers it shows but whose plaintext it
-   * does not have yet: it shows `encryptedValue` in their place.
+   * The ids of the encrypted attributes whose answers it shows but whose
+   * plaintext it does not have yet: it shows `encryptedValue` in their place.
    */
-  waitingFor: readonly Readonly<{ variableId: string }>[];
+  waitingFor: readonly string[];
 }>;
 
 const NODE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
@@ -147,10 +147,8 @@ export const evaluateNodeLabel = ({
     showsEncrypted: encrypted !== undefined,
     // The Label reads one node, so its attributes are told apart by id.
     waitingFor: [
-      ...new Set(
-        (encrypted?.waitingFor ?? []).map(({ variableId }) => variableId),
-      ),
-    ].map((variableId) => ({ variableId })),
+      ...new Set(encrypted?.waitingFor.map(({ variableId }) => variableId)),
+    ],
   };
 };
 

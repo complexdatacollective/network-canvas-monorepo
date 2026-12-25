@@ -21,6 +21,7 @@ import {
   type DynamicValueReading,
   type LogicSources,
   MISSING,
+  present,
   readAttributeOf,
 } from './sources.ts';
 import { entityValues, withValueCache } from './valueCache.ts';
@@ -157,19 +158,15 @@ const readValue = (
     case 'contextual': {
       // A list is read whole; an empty one, as an empty name, is missing.
       const value = readOwnProperty(sources.contextual, parsed.name);
-      return isUnanswered(value) ? MISSING : { missing: false, value };
+      return isUnanswered(value) ? MISSING : present(value);
     }
-    case 'label': {
+    case 'label':
       // The Label as the host has already read it, shown as the host shows it,
       // even when that is only spaces. Text reads the codebook Label itself
       // (`resolveTextParts`).
-      const label = sources.labelOverrides?.[parsed.role];
-      return label === undefined ? MISSING : { missing: false, value: label };
-    }
-    case 'condition': {
-      const isMet = met(parsed.conditionId, sources, reading);
-      return isMet === undefined ? MISSING : { missing: false, value: isMet };
-    }
+      return present(sources.labelOverrides?.[parsed.role]);
+    case 'condition':
+      return present(met(parsed.conditionId, sources, reading));
     case 'function':
       return evaluate(parsed.id, sources, reading);
     case 'dynamicAttribute':
