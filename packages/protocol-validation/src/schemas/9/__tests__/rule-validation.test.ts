@@ -387,10 +387,8 @@ describe('the comparison of a rule', () => {
 describe('rules on what an encrypted answer decides', () => {
   const HAS_SECRET = testId('has secret');
   const SECRET_TEXT = testId('secret text');
-  const secretVariables = {
-    ...PERSON_VARIABLES,
-    secret: { name: 'Secret', type: 'text', encrypted: true },
-  };
+  const secret = { name: 'Secret', type: 'text', encrypted: true };
+  const secretVariables = { ...PERSON_VARIABLES, secret };
   const conditions = {
     [CONDITION]: {
       about: 'node',
@@ -519,6 +517,53 @@ describe('rules on what an encrypted answer decides', () => {
     expect(encryptedColleague(['colleague'])).toContain(
       `stages.0.conditions.${CONDITION}.rules.0.options.operator`,
     );
+  });
+
+  it('refuses to compare an answer that is read of an edge on a stage without a subject', () => {
+    const EDGE_LETTERS = testId('edge letters');
+    const problems = problemsOf(
+      protocolWithStage(
+        {
+          id: testId('composer'),
+          type: 'NetworkComposer',
+          label: 'Build the network',
+          nodes: [
+            {
+              id: testId('person entry'),
+              subject: { entity: 'node', type: 'person' },
+              label: localized('Person'),
+              quickAdd: 'name',
+            },
+          ],
+          layout: 'layoutPosition',
+          background: { concentricCircles: 4 },
+          functions: {
+            [EDGE_LETTERS]: {
+              function: 'firstLetters',
+              from: { value: attribute('edge', 'secret') },
+              count: { number: 1 },
+            },
+          },
+          conditions: {
+            [CONDITION]: {
+              rules: [
+                rule('function', {
+                  function: EDGE_LETTERS,
+                  operator: 'EXACTLY',
+                  value: 'J',
+                }),
+              ],
+            },
+          },
+        },
+        { knows: { variables: { ...KNOWS_VARIABLES, secret } } },
+      ),
+    );
+    expect(problems).toContainEqual({
+      path: `stages.0.conditions.${CONDITION}.rules.0.options.operator`,
+      message:
+        'The attribute "Secret" is encrypted, and the "First letters" function reads it, so a rule can only check whether the function gives a result. Rules are checked without the participant\'s passphrase, so they cannot compare its answers.',
+    });
   });
 });
 

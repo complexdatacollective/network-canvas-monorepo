@@ -799,16 +799,9 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     localizedStrings,
   );
   protocol.stages.forEach((stage, stageIndex) => {
-    const nodeTypes = getStageNodeTypes(stage);
-    const subject =
-      nodeTypes.length > 0
-        ? { entity: 'node' as const, types: nodeTypes }
-        : 'subject' in stage && stage.subject.entity === 'edge'
-          ? stage.subject
-          : undefined;
     validateConditions(stage.conditions, {
       codebook: protocol.codebook,
-      owner: { kind: 'stage', subject, roles: stageRoles(stageIndex) },
+      owner: { kind: 'stage', stage, roles: stageRoles(stageIndex) },
       functions: stage.functions,
       path: ['stages', stageIndex, 'conditions'],
       addIssue: reportIssue,

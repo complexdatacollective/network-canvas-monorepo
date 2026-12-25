@@ -11,8 +11,8 @@ import {
   isPresenceOperator,
   ownerDefinitionOf,
   type Stage,
-  stageRoleTypes,
   stageRulesOf,
+  stageTextPlace,
   type TextReadPlace,
   textReads,
 } from '@codaco/protocol-validation';
@@ -106,12 +106,7 @@ export const encryptionBlockersOf = (
   const stageFunctions = [];
   for (const stage of stages) {
     const { conditions, functions } = stage;
-    const inText: TextReadPlace = {
-      kind: 'stage',
-      conditions,
-      functions,
-      typesOf: stageRoleTypes(stage),
-    };
+    const inText = stageTextPlace(stage);
     // A rule of skip logic or of a filter is about whichever type it names, so
     // a function that it compares may be read on a node of any type.
     const inRules: TextReadPlace = { kind: 'stage', functions };

@@ -790,7 +790,7 @@ export {
   getSingleStageNodeType,
   getStageNodeTypes,
   nodeTypeCapabilityOf,
-  stageRoleTypes,
+  stageTextPlace,
 } from './schemas/9/stage-capabilities.ts';
 export {
   type ResolvedSubject,

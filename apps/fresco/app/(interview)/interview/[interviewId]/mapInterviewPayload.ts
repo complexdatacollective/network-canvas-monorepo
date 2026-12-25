@@ -10,6 +10,7 @@ import {
   dynamicValueNamesIn,
   getLocaleMetadata,
   type LocalizedString,
+  stageTextPlace,
   type TextReadPlace,
   type TextReadStart,
   textReads,
@@ -155,11 +156,7 @@ function finishedScreenNetwork(payload: InterviewPayload): NcNetwork {
   for (const stage of payload.protocol.stages) {
     if (stage.type !== 'FinishSession') continue;
     if (finishStageId !== null && stage.id !== finishStageId) continue;
-    readIn(stage.finishedContent, {
-      kind: 'stage',
-      conditions: stage.conditions,
-      functions: stage.functions,
-    });
+    readIn(stage.finishedContent, stageTextPlace(stage));
   }
   for (const entries of Object.values(interfaceText ?? {})) {
     for (const text of Object.values(entries)) {

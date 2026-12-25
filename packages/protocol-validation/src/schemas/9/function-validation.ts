@@ -32,7 +32,7 @@ import {
 } from './functions.ts';
 import { ownerValueOf } from './owner-values.ts';
 import { stageRulesOf } from './rule-sites.ts';
-import { stageRoleTypes } from './stage-capabilities.ts';
+import { stageTextPlace } from './stage-capabilities.ts';
 import type { Stage } from './stages/index.ts';
 import { encryptedAnswerReadBy, type TextReadPlace } from './text-reads.ts';
 import { functionNamesInRules, usedDefinitionsOf } from './used-definitions.ts';
@@ -408,12 +408,7 @@ const stageFunctionProblems = (
     ...(inRules.has(id) ? (['rules'] as const) : []),
   ];
   const places: Readonly<Record<StageUse, TextReadPlace>> = {
-    text: {
-      kind: 'stage',
-      conditions: stage.conditions,
-      functions,
-      typesOf: stageRoleTypes(stage),
-    },
+    text: stageTextPlace(stage),
     rules: { kind: 'stage', functions },
   };
   return functionProblemsOf({

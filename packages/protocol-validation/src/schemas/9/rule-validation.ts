@@ -34,6 +34,8 @@ import {
   type RuleSite,
   ruleSiteAllowsFunction,
 } from './rule-sites.ts';
+import { getStageNodeTypes, stageTextPlace } from './stage-capabilities.ts';
+import type { Stage } from './stages/index.ts';
 import { encryptedAnswerReadBy, type TextReadPlace } from './text-reads.ts';
 import { attributeOfType } from './variables/attribute-type-phrase.ts';
 
@@ -364,15 +366,15 @@ const SEVERAL_TYPES_NODE_RULE_MESSAGES: Record<
 };
 
 /** The entity that the node and edge rules of an owner's conditions are asked of. */
-export type ConditionsSubject =
+type ConditionsSubject =
   | Readonly<{ entity: 'node'; types: readonly string[] }>
   | Readonly<{ entity: 'edge'; type: string }>
   | undefined;
 
 /**
  * Who declares a set of conditions, which decides what their rules may ask:
- * - `stage`, a stage, whose rules are asked of its subject (`subject`), of the
- *   participant and of the interview. A condition may be about only a role that
+ * - `stage`, a stage, whose rules are asked of its subject (its node types, or
+ *   its edge type), of the participant and of the interview. A condition may be about only a role that
  *   some text on the stage refers to (`roles`, `stageRolesOf`).
  * - `codebook`, an owner of definitions, whose rules are asked of its own
  *   entity and of the interview.
@@ -380,7 +382,7 @@ export type ConditionsSubject =
 export type ConditionsOwner =
   | Readonly<{
       kind: 'stage';
-      subject: ConditionsSubject;
+      stage: Stage;
       roles: ReadonlySet<DynamicValueRole>;
     }>
   | Readonly<{ kind: 'codebook'; owner: DefinitionOwner }>;
@@ -397,7 +399,14 @@ const CODEBOOK_OWNER_TESTS: Readonly<
 };
 
 const subjectOf = (owner: ConditionsOwner): ConditionsSubject => {
-  if (owner.kind === 'stage') return owner.subject;
+  if (owner.kind === 'stage') {
+    const { stage } = owner;
+    const types = getStageNodeTypes(stage);
+    if (types.length > 0) return { entity: 'node', types };
+    return 'subject' in stage && stage.subject.entity === 'edge'
+      ? stage.subject
+      : undefined;
+  }
   const own = owner.owner;
   if (own.entity === 'node') return { entity: 'node', types: [own.type] };
   return own.entity === 'edge' ? { entity: 'edge', type: own.type } : undefined;
@@ -422,32 +431,6 @@ const codebookOwnerProblem = (
   return foreign === false
     ? undefined
     : `${CODEBOOK_OWNER_TESTS[entity]}, so they cannot use a rule about ${foreign}. Remove this rule.`;
-};
-
-/** Where the names that the functions of an owner's conditions read are read. */
-const placeOfConditions = (
-  owner: ConditionsOwner,
-  functions: Functions,
-): TextReadPlace => {
-  if (owner.kind === 'codebook') return { kind: 'codebook', ...owner.owner };
-  const { subject } = owner;
-  const types =
-    subject?.entity === 'node'
-      ? subject.types
-      : subject === undefined
-        ? []
-        : [subject.type];
-  return {
-    kind: 'stage',
-    functions,
-    // The two ends of an edge can be nodes of any type.
-    typesOf: (role) =>
-      role === 'edgeFrom' || role === 'edgeTo'
-        ? undefined
-        : subject?.entity === (role === 'edge' ? 'edge' : 'node')
-          ? types
-          : [],
-  };
 };
 
 /**
@@ -483,7 +466,10 @@ export const validateConditions = (
   const context: RuleContext = {
     codebook,
     functions,
-    place: placeOfConditions(owner, functions),
+    place:
+      owner.kind === 'stage'
+        ? stageTextPlace(owner.stage)
+        : { kind: 'codebook', ...owner.owner },
     addIssue,
   };
   for (const [conditionId, condition] of Object.entries(conditions ?? {})) {

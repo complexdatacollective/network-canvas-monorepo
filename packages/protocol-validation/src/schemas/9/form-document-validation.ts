@@ -11,7 +11,7 @@ import { logicReads, logicVersions } from '../../localization/logic.ts';
 import { textPlaceOf } from '../../utils/textPlace.ts';
 import type { ValuesCodebook } from './codebook/values-codebook.ts';
 import { dynamicValueNameFor } from './dynamic-value-names.ts';
-import { stageRoleTypes } from './stage-capabilities.ts';
+import { stageTextPlace } from './stage-capabilities.ts';
 import type { Stage } from './stages/index.ts';
 import { attributesReadBy, type TextReadPlace } from './text-reads.ts';
 
@@ -157,12 +157,7 @@ export const findFormDocumentProblems = (
         ? undefined
         : {
             role,
-            place: {
-              kind: 'stage',
-              conditions: stage.conditions,
-              functions: stage.functions,
-              typesOf: stageRoleTypes(stage),
-            },
+            place: stageTextPlace(stage),
             codebook: protocol.codebook,
           };
 
