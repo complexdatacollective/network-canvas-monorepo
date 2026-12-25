@@ -13,7 +13,7 @@ import {
   printMessageStructure,
 } from '../../localization/messageStructure.ts';
 import type { StageSubject } from './common/subjects.ts';
-import { isConditionRole } from './conditions.ts';
+import { functionIdsInRules, isConditionRole } from './conditions.ts';
 import {
   type ContextualBinding,
   contextualArgument,
@@ -1298,15 +1298,7 @@ export const conditionsContextOf = (
   return new Map(
     Object.entries(conditions).map(([id, condition]) => {
       const about = entryOf(condition, 'about');
-      const rules = entryOf(condition, 'rules');
-      const ruleList: unknown[] = Array.isArray(rules) ? rules : [];
-      const functions = ruleList.flatMap((rule: unknown) => {
-        const functionId = entryOf(entryOf(rule, 'options'), 'function');
-        return entryOf(rule, 'type') === 'function' &&
-          typeof functionId === 'string'
-          ? [functionId]
-          : [];
-      });
+      const functions = functionIdsInRules(entryOf(condition, 'rules'));
       return [
         id,
         {

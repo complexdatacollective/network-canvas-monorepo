@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { isStoredFunctionRule } from '../schemas/9/conditions.ts';
 import {
   attributeIdNamed,
   dynamicValueNameFor,
@@ -242,14 +243,7 @@ export const freshenProtocolFragmentIds = <T>(
       ),
     ];
     for (const rule of rules) {
-      if (
-        !isRecord(rule) ||
-        rule.type !== 'function' ||
-        !isRecord(rule.options) ||
-        typeof rule.options.function !== 'string'
-      ) {
-        continue;
-      }
+      if (!isStoredFunctionRule(rule)) continue;
       rule.options.function =
         renames.get(rule.options.function) ?? rule.options.function;
     }

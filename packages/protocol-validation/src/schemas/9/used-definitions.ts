@@ -1,5 +1,6 @@
 import { isRecord } from '@codaco/shared-consts';
 
+import { functionIdsInRules } from './conditions.ts';
 import { dynamicValueNameFor } from './dynamic-value-names.ts';
 import { functionInputs, FunctionUseSchema } from './functions.ts';
 
@@ -9,23 +10,10 @@ export type UsedDefinitions = Readonly<{
   functions: ReadonlySet<string>;
 }>;
 
-/**
- * The names of the functions that `rules` compare, read leniently: rules that
- * are still being written may lack any part.
- */
+/** The names of the functions that `rules` compare (`functionIdsInRules`). */
 export const functionNamesInRules = (rules: unknown): string[] =>
-  (Array.isArray(rules) ? rules : []).flatMap((rule: unknown) =>
-    isRecord(rule) &&
-    rule.type === 'function' &&
-    isRecord(rule.options) &&
-    typeof rule.options.function === 'string'
-      ? [
-          dynamicValueNameFor({
-            kind: 'function',
-            id: rule.options.function,
-          }),
-        ]
-      : [],
+  functionIdsInRules(rules).map((id) =>
+    dynamicValueNameFor({ kind: 'function', id }),
   );
 
 /** The definitions in `record`, each by the name by which text names it. */

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { isRecord } from '@codaco/shared-consts';
+
 import type { DynamicValueRole } from './dynamic-values.ts';
 import { entityTypeReference } from './entity-type-reference.ts';
 import { filterRuleSchema } from './filters/index.ts';
@@ -77,6 +79,30 @@ export type ConditionRule = z.infer<typeof ConditionRuleSchema>;
 /** Whether a condition's rule counts edges rather than comparing an answer. */
 export const isEdgeCountRule = (rule: ConditionRule): rule is EdgeCountRule =>
   'count' in rule.options;
+
+/**
+ * Whether `rule`, as it is stored, compares the result of a function and names
+ * it. Read leniently: a rule that is still being written may lack any part.
+ */
+export const isStoredFunctionRule = (
+  rule: unknown,
+): rule is Record<string, unknown> & {
+  type: 'function';
+  options: Record<string, unknown> & { function: string };
+} =>
+  isRecord(rule) &&
+  rule.type === 'function' &&
+  isRecord(rule.options) &&
+  typeof rule.options.function === 'string';
+
+/**
+ * The ids of the functions that `rules` compare, read leniently
+ * (`isStoredFunctionRule`), with one for each rule.
+ */
+export const functionIdsInRules = (rules: unknown): string[] =>
+  (Array.isArray(rules) ? rules : [])
+    .filter(isStoredFunctionRule)
+    .map((rule) => rule.options.function);
 
 /** The roles a condition's node and edge rules can be asked of. */
 export const CONDITION_ROLES = [
