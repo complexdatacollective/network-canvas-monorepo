@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -116,15 +117,14 @@ export function VersionsSettingsShelf({
   }, [handle]);
 
   /** Closes them, before the consumer is told, which can change the text. */
-  const close = (change: BlockShelfChange) => {
-    told.current = true;
-    closeVersionsSettings(editor);
-    latest.current.onClose(change);
-  };
-  const closeRef = useRef(close);
-  useLayoutEffect(() => {
-    closeRef.current = close;
-  });
+  const close = useCallback(
+    (change: BlockShelfChange) => {
+      told.current = true;
+      closeVersionsSettings(editor);
+      latest.current.onClose(change);
+    },
+    [editor],
+  );
 
   useEffect(() => {
     const { ownerDocument } = editor.view.dom;
@@ -140,11 +140,11 @@ export function VersionsSettingsShelf({
       ) {
         return;
       }
-      closeRef.current({ takeOut: takeOutWhereMoved, reason: 'outside-press' });
+      close({ takeOut: takeOutWhereMoved, reason: 'outside-press' });
     };
     ownerDocument.addEventListener('click', press, true);
     return () => ownerDocument.removeEventListener('click', press, true);
-  }, [editor, handle]);
+  }, [close, editor, handle]);
 
   // A dialog that the settings open marks the page outside it. Text whose
   // blocks have frames ignores those marks already (`BlockFrameLayer`).
