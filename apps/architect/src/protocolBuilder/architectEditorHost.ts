@@ -485,7 +485,14 @@ export function createArchitectEditorHost({
         store.dispatch(setPreviewRespectSkipLogic(respectSkipLogic));
       }
     },
-    open: launchPreview,
+    // The browser allows the window only in the click itself, so a preview that
+    // is known already does not wait.
+    open: (launch) =>
+      launch instanceof Promise
+        ? launch.then((known) =>
+            known === null ? { kind: 'withdrawn' } : launchPreview(known),
+          )
+        : launchPreview(launch),
   };
 
   const preferences: EditorPreferences = {

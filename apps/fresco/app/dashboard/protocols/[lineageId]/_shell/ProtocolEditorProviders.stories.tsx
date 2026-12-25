@@ -147,6 +147,14 @@ export const TwoColumns: Story = {
         '--protocol-builder-page-height',
       ),
     ).toBe('100dvh');
+
+    // Only the printable summary of the editor has a class with this width.
+    const rules = Array.from(document.styleSheets).flatMap(({ cssRules }) =>
+      Array.from(cssRules, ({ cssText }) => cssText),
+    );
+    await expect(rules.some((rule) => rule.includes('max-width: 7cm'))).toBe(
+      true,
+    );
   },
 };
 

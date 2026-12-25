@@ -1,5 +1,6 @@
+import { MotionGlobalConfig } from 'motion/react';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { frescoLocales } from '~/i18n/locales';
@@ -9,9 +10,8 @@ const { mockUsePrefersReducedMotion } = vi.hoisted(() => ({
 }));
 
 // Only the preference is stubbed, so it can return the `null` that only the
-// server ever sees. The real `motion/react` stays in place so the bar still
-// resolves `initial` into markup; replacing it would reduce this to a test of
-// the mock.
+// server ever sees. The bar has no animated element of its own. What this
+// covers is the logo, which is a Spinner, and whatever is added to the bar.
 vi.mock('@codaco/fresco-ui/reducedMotion', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@codaco/fresco-ui/reducedMotion')>()),
   usePrefersReducedMotion: mockUsePrefersReducedMotion,
@@ -46,6 +46,15 @@ const serverMarkupFor = (preference: boolean | null) => {
 };
 
 describe('dashboard top bar server markup', () => {
+  // While the tests skip animations, the logo does not read the preference.
+  const { skipAnimations } = MotionGlobalConfig;
+  beforeAll(() => {
+    MotionGlobalConfig.skipAnimations = false;
+  });
+  afterAll(() => {
+    MotionGlobalConfig.skipAnimations = skipAnimations;
+  });
+
   it('does not depend on the reduced-motion preference', () => {
     const server = serverMarkupFor(null);
 

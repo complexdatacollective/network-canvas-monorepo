@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -15,6 +16,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
+  type AssetRequestHandler,
   createInitialNetwork,
   type FinishHandler,
   type InterviewPayload,
@@ -174,6 +176,24 @@ function protocolWithoutSkipLogic(protocol: CurrentProtocol): CurrentProtocol {
   };
 }
 
+const hasApiKey = ({ assetManifest }: CurrentProtocol) =>
+  Object.values(assetManifest ?? {}).some(({ type }) => type === 'apikey');
+
+const withApiKeys = (
+  protocol: CurrentProtocol,
+  values: ApiKeyValues,
+): CurrentProtocol => ({
+  ...protocol,
+  assetManifest: Object.fromEntries(
+    Object.entries(protocol.assetManifest ?? {}).map(([id, asset]) => [
+      id,
+      asset.type === 'apikey'
+        ? { ...asset, value: values[id] ?? asset.value }
+        : asset,
+    ]),
+  ),
+});
+
 async function buildSession(
   payload: PreviewPayload,
   browserLanguages: readonly string[],
@@ -259,6 +279,9 @@ type PreviewFailure =
   | { kind: 'constraints'; conflicts: ConstraintConflict[] }
   | { kind: 'processing' };
 
+/** The value of each API key, by the id of its resource. */
+type ApiKeyValues = Readonly<Record<string, string>>;
+
 type PreviewSessionProps = Readonly<{
   /** The file of a resource, or null when it is missing. */
   readBlob: EditorResources['readBlob'];
@@ -270,7 +293,30 @@ type PreviewSessionProps = Readonly<{
    * that the app can take from it what it needs to read the resources.
    */
   onReady?: (payload: PreviewPayload) => void;
+  /**
+   * The values of the API keys, for an app that leaves them out of the payload.
+   * It is asked only when the protocol has an API key.
+   */
+  readApiKeys?: () => Promise<ApiKeyValues>;
+  /**
+   * The address of the file of a resource, for an app that stores files on a
+   * server. Without it, the interview gets the files from `readBlob`.
+   */
+  assetUrl?: AssetRequestHandler;
+  /** Replaces the page that is shown when the opener of the preview has gone. */
+  ended?: ReactNode;
+  /**
+   * Draws the page around the interview, for example with a header. `content`
+   * fills the height of its container.
+   */
+  renderPage?: (
+    page: Readonly<{ content: ReactNode; restart: () => void }>,
+  ) => ReactNode;
 }>;
+
+const contentAsPage = ({ content }: { content: ReactNode }) => (
+  <div className="h-dvh">{content}</div>
+);
 
 /**
  * The whole page of the preview window that `openPreviewWindow` opens: it asks
@@ -283,6 +329,10 @@ export function PreviewSession({
   appName,
   reportError,
   onReady,
+  readApiKeys,
+  assetUrl,
+  ended,
+  renderPage = contentAsPage,
 }: PreviewSessionProps) {
   const intl = useAppIntl();
   const [interviewPayload, setInterviewPayload] =
@@ -294,11 +344,16 @@ export function PreviewSession({
   const [initialStageOverrideIndex, setInitialStageOverrideIndex] = useState<
     number | null
   >(null);
-  const onRequestAsset = useAssetResolver(readBlob);
+  const readBlobUrl = useAssetResolver(readBlob);
   const [browserLanguages] = useState(readBrowserLanguages);
   const announceReady = useEffectEvent((payload: PreviewPayload) => {
     onReady?.(payload);
   });
+  const withRealApiKeys = useEffectEvent(async (protocol: CurrentProtocol) =>
+    readApiKeys && hasApiKey(protocol)
+      ? withApiKeys(protocol, await readApiKeys())
+      : protocol,
+  );
   const buildLatestSession = useEffectEvent((payload: PreviewPayload) =>
     buildSession(payload, browserLanguages, readBlob),
   );
@@ -318,9 +373,10 @@ export function PreviewSession({
         // Resolve the protocol payload first (a throw here means an invalid
         // protocol shape), then build the session, which is async because
         // synthetic previews fetch and parse the protocol's roster assets.
+        const whole = await withRealApiKeys(previewPayload.protocol);
         const previewProtocol = previewPayload.respectSkipLogic
-          ? previewPayload.protocol
-          : protocolWithoutSkipLogic(previewPayload.protocol);
+          ? whole
+          : protocolWithoutSkipLogic(whole);
         const protocol = currentProtocolToPayload(previewProtocol, {
           id: uuid(),
           importedAt: new Date().toISOString(),
@@ -371,7 +427,7 @@ export function PreviewSession({
       window.removeEventListener('message', onMessage);
       clearTimeout(timeoutId);
     };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `retryNonce` is bumped by Try again to run the handshake afresh; its value is not needed
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `retryNonce` is bumped by `restartPreview` to run the handshake afresh; its value is not needed
   }, [retryNonce]);
   // Nothing in a preview is saved, so there is no finish to record. Once this
   // resolves the interview shows its completed state, as it would for a
@@ -401,127 +457,123 @@ export function PreviewSession({
     [restartPreview],
   );
   if (!window.opener) {
-    return (
-      <div className="flex h-dvh w-full flex-col items-center justify-center gap-4 p-8 text-center">
-        <Heading level="h1" margin="none" className="text-2xl font-semibold">
-          {intl.formatMessage(messages.thisPreviewHasEnded)}
-        </Heading>
-        <Paragraph margin="none">
-          {intl.formatMessage(messages.returnToAppAndClickPreview, { appName })}
-        </Paragraph>
-        <Button color="primary" onClick={() => window.close()}>
-          {intl.formatMessage(messages.closeTab)}
-        </Button>
-      </div>
-    );
-  }
-  if (!interviewPayload && failure?.kind === 'timeout') {
-    return (
-      <div className="flex h-dvh w-full flex-col items-center justify-center gap-4 p-8 text-center">
-        <Heading level="h1" margin="none" className="text-2xl font-semibold">
-          {intl.formatMessage(messages.couldnTReachTheAppTab, { appName })}
-        </Heading>
-        <Paragraph margin="none">
-          {intl.formatMessage(messages.thePreviewCouldnTBeLoadedThe, {
-            appName,
-          })}
-        </Paragraph>
-        <div className="flex gap-3">
-          <Button
-            color="primary"
-            onClick={() => {
-              setFailure(null);
-              setRetryNonce((n) => n + 1);
-            }}
-          >
-            {intl.formatMessage(commonMessages.retry)}
-          </Button>
-          <Button color="default" onClick={() => window.close()}>
+    return renderPage({
+      content: ended ?? (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-4 p-8 text-center">
+          <Heading level="h1" margin="none" className="text-2xl font-semibold">
+            {intl.formatMessage(messages.thisPreviewHasEnded)}
+          </Heading>
+          <Paragraph margin="none">
+            {intl.formatMessage(messages.returnToAppAndClickPreview, {
+              appName,
+            })}
+          </Paragraph>
+          <Button color="primary" onClick={() => window.close()}>
             {intl.formatMessage(messages.closeTab)}
           </Button>
         </div>
-      </div>
-    );
+      ),
+      restart: restartPreview,
+    });
   }
-  if (!interviewPayload && failure?.kind === 'constraints') {
-    return (
-      <div className="flex h-dvh w-full flex-col items-center gap-4 overflow-y-auto p-8 pt-16 text-center">
-        <Heading level="h1" margin="none" className="text-2xl font-semibold">
-          {intl.formatMessage(messages.thisProtocolCanTBePreviewed)}
-        </Heading>
-        <Paragraph margin="none" className="max-w-xl">
-          {intl.formatMessage(messages.syntheticDataCouldnTBeGeneratedBecause, {
-            appName,
-          })}
-        </Paragraph>
-        <div className="flex w-full max-w-xl flex-col gap-3 text-start">
-          {failure.conflicts.map((conflict, index) => (
-            <Alert
-              key={`${conflict.entity}-${conflict.variableIds.join(',')}-${index}`}
-              variant="destructive"
-              className="my-0"
-            >
-              <AlertTitle>
-                {intl.formatMessage(messages.conflictSubject, {
-                  entityName:
-                    conflict.entity === 'ego'
-                      ? intl.formatMessage(messages.ego)
-                      : (conflict.entityTypeName ??
-                        intl.formatMessage(extraMessages.thisType)),
-                  variableNames: intl.formatList(conflict.variableNames),
-                })}
-              </AlertTitle>
-              <AlertDescription>
-                {formatConstraintConflictReason(conflict, intl)}
-              </AlertDescription>
-            </Alert>
-          ))}
+  const drawContent = () => {
+    if (!interviewPayload && failure?.kind === 'timeout') {
+      return (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-4 p-8 text-center">
+          <Heading level="h1" margin="none" className="text-2xl font-semibold">
+            {intl.formatMessage(messages.couldnTReachTheAppTab, { appName })}
+          </Heading>
+          <Paragraph margin="none">
+            {intl.formatMessage(messages.thePreviewCouldnTBeLoadedThe, {
+              appName,
+            })}
+          </Paragraph>
+          <div className="flex gap-3">
+            <Button color="primary" onClick={restartPreview}>
+              {intl.formatMessage(commonMessages.retry)}
+            </Button>
+            <Button color="default" onClick={() => window.close()}>
+              {intl.formatMessage(messages.closeTab)}
+            </Button>
+          </div>
         </div>
-        <Button color="primary" onClick={() => window.close()}>
-          {intl.formatMessage(messages.closeTab)}
-        </Button>
-      </div>
-    );
-  }
-  if (!interviewPayload && failure?.kind === 'processing') {
-    return (
-      <div className="flex h-dvh w-full flex-col items-center justify-center gap-4 p-8 text-center">
-        <Heading level="h1" margin="none" className="text-2xl font-semibold">
-          {intl.formatMessage(messages.couldnTBuildThePreview)}
-        </Heading>
-        <Paragraph margin="none">
-          {intl.formatMessage(
-            messages.somethingWentWrongPreparingThisProtocol,
-            { appName },
-          )}
-        </Paragraph>
-        <div className="flex gap-3">
-          <Button
-            color="primary"
-            onClick={() => {
-              setFailure(null);
-              setRetryNonce((n) => n + 1);
-            }}
-          >
-            {intl.formatMessage(commonMessages.retry)}
-          </Button>
-          <Button color="default" onClick={() => window.close()}>
+      );
+    }
+    if (!interviewPayload && failure?.kind === 'constraints') {
+      return (
+        <div className="flex h-full w-full flex-col items-center gap-4 overflow-y-auto p-8 pt-16 text-center">
+          <Heading level="h1" margin="none" className="text-2xl font-semibold">
+            {intl.formatMessage(messages.thisProtocolCanTBePreviewed)}
+          </Heading>
+          <Paragraph margin="none" className="max-w-xl">
+            {intl.formatMessage(
+              messages.syntheticDataCouldnTBeGeneratedBecause,
+              {
+                appName,
+              },
+            )}
+          </Paragraph>
+          <div className="flex w-full max-w-xl flex-col gap-3 text-start">
+            {failure.conflicts.map((conflict, index) => (
+              <Alert
+                key={`${conflict.entity}-${conflict.variableIds.join(',')}-${index}`}
+                variant="destructive"
+                className="my-0"
+              >
+                <AlertTitle>
+                  {intl.formatMessage(messages.conflictSubject, {
+                    entityName:
+                      conflict.entity === 'ego'
+                        ? intl.formatMessage(messages.ego)
+                        : (conflict.entityTypeName ??
+                          intl.formatMessage(extraMessages.thisType)),
+                    variableNames: intl.formatList(conflict.variableNames),
+                  })}
+                </AlertTitle>
+                <AlertDescription>
+                  {formatConstraintConflictReason(conflict, intl)}
+                </AlertDescription>
+              </Alert>
+            ))}
+          </div>
+          <Button color="primary" onClick={() => window.close()}>
             {intl.formatMessage(messages.closeTab)}
           </Button>
         </div>
-      </div>
-    );
-  }
-  if (!interviewPayload) {
+      );
+    }
+    if (!interviewPayload && failure?.kind === 'processing') {
+      return (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-4 p-8 text-center">
+          <Heading level="h1" margin="none" className="text-2xl font-semibold">
+            {intl.formatMessage(messages.couldnTBuildThePreview)}
+          </Heading>
+          <Paragraph margin="none">
+            {intl.formatMessage(
+              messages.somethingWentWrongPreparingThisProtocol,
+              { appName },
+            )}
+          </Paragraph>
+          <div className="flex gap-3">
+            <Button color="primary" onClick={restartPreview}>
+              {intl.formatMessage(commonMessages.retry)}
+            </Button>
+            <Button color="default" onClick={() => window.close()}>
+              {intl.formatMessage(messages.closeTab)}
+            </Button>
+          </div>
+        </div>
+      );
+    }
+    if (!interviewPayload) {
+      return (
+        <div className="flex h-full w-full items-center justify-center">
+          <Paragraph>{intl.formatMessage(messages.loadingPreview)}</Paragraph>
+        </div>
+      );
+    }
     return (
-      <div className="flex h-dvh w-full items-center justify-center">
-        <Paragraph>{intl.formatMessage(messages.loadingPreview)}</Paragraph>
-      </div>
-    );
-  }
-  return (
-    <div className="flex h-screen flex-col">
-      <div className="min-h-0 flex-1">
+      <div className="h-full">
         <Shell
           requestedLocales={browserLanguages}
           payload={interviewPayload}
@@ -529,7 +581,7 @@ export function PreviewSession({
           onFinish={handleFinish}
           finishConfirmationDescription={<PreviewFinishConfirmation />}
           completedActions={completedActions}
-          onRequestAsset={onRequestAsset}
+          onRequestAsset={assetUrl ?? readBlobUrl}
           currentStep={currentStep}
           onStepChange={setCurrentStep}
           flags={{ isDevelopment: import.meta.env?.DEV ?? false }}
@@ -542,6 +594,7 @@ export function PreviewSession({
           }}
         />
       </div>
-    </div>
-  );
+    );
+  };
+  return renderPage({ content: drawContent(), restart: restartPreview });
 }

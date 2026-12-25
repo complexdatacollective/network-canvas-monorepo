@@ -170,6 +170,26 @@ export const Today: Story = {
   },
 };
 
+/** A press on the map, beside its stages, gives the map its keys. */
+export const PressOnTheMap: Story = {
+  play: async ({ canvasElement }) => {
+    const map = await openMap(canvasElement);
+    const { left, top, height } = map.getBoundingClientRect();
+    const beside = { clientX: left + 20, clientY: top + height / 2 };
+    const pressed = document.elementFromPoint(beside.clientX, beside.clientY);
+    if (pressed === null || !map.contains(pressed) || pressed.closest('button'))
+      throw new Error('There is no empty place on the map');
+    await userEvent.pointer({
+      keys: '[MouseLeft]',
+      target: pressed,
+      coords: beside,
+    });
+    await expect(map).toHaveFocus();
+    await userEvent.keyboard('{End}');
+    await expect(cardOf(map, 'Not Taking Part')).toHaveFocus();
+  },
+};
+
 /** Several stages with skip logic, which skip to different stages. */
 export const Branching: Story = {
   args: { protocol: CurrentProtocolSchema.parse(sample) },

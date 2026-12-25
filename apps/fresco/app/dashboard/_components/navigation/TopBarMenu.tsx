@@ -2,6 +2,7 @@
 
 import { LogOut, Menu } from 'lucide-react';
 import { usePathname } from 'next/navigation';
+import type { ComponentProps } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -34,6 +35,10 @@ const messages = defineMessages({
 
 const itemClass =
   'focusable font-heading hover:bg-surface-1 hover:text-surface-1-contrast flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-sm px-4 py-2 text-start [&>svg]:size-5 [&>svg]:shrink-0';
+
+const MenuButton = ({ className, ...props }: ComponentProps<'button'>) => (
+  <button type="button" {...props} className={cx(itemClass, className)} />
+);
 
 /** What the top bar contains, behind one button, for a narrow screen. */
 export default function TopBarMenu({
@@ -87,19 +92,12 @@ export default function TopBarMenu({
             <FrescoLocaleSwitcher
               display="label"
               renderTrigger={
-                // Named by the switcher, which sets the language on it at runtime.
-                // oxlint-disable-next-line jsx-a11y/control-has-associated-label
-                <button
-                  type="button"
-                  className={cx(itemClass, '[&>svg:last-child]:ms-auto')}
-                />
+                <MenuButton className="[&>svg:last-child]:ms-auto" />
               }
             />
           </li>
           <li>
-            <button
-              type="button"
-              className={itemClass}
+            <MenuButton
               onClick={() => {
                 close();
                 void signOut();
@@ -107,7 +105,7 @@ export default function TopBarMenu({
             >
               <LogOut aria-hidden />
               {intl.formatMessage(signOutMessage)}
-            </button>
+            </MenuButton>
           </li>
         </ul>
       </PopoverContent>

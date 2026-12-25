@@ -451,7 +451,9 @@ export function createMemoryEditorHost({
           ...previewOptions.readable.getSnapshot(),
           ...change,
         }),
-      open: () => Promise.resolve({ kind: 'delivered' }),
+      open: async (launch) => ({
+        kind: (await launch) === null ? 'withdrawn' : 'delivered',
+      }),
     },
     preferences: {
       dismissedMissingTranslations: dismissedMissing.readable,

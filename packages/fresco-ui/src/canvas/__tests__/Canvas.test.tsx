@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useRef } from 'react';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
@@ -141,6 +142,40 @@ const pinch = (element: HTMLElement, from: number, to: number) => {
   fireEvent.pointerUp(element, { ...finger(2, 100 + to), buttons: 0 });
   fireEvent.pointerUp(element, { ...finger(1, 100), buttons: 0 });
 };
+
+describe('a canvas that can take the focus', () => {
+  const Canvas = ({ isFocusable }: { isFocusable?: boolean }) => {
+    const viewportRef = useRef<HTMLElement>(null);
+    const contentRef = useRef<HTMLDivElement>(null);
+    const panZoom = usePanZoom({ viewportRef, contentRef });
+    return (
+      <CanvasViewport
+        viewportRef={viewportRef}
+        contentRef={contentRef}
+        panZoom={panZoom}
+        label="Stages"
+        isFocusable={isFocusable}
+      >
+        <div data-testid="drawing" />
+      </CanvasViewport>
+    );
+  };
+
+  test('takes the focus from a press, and is not a stop for the Tab key', async () => {
+    render(<Canvas isFocusable />);
+    const region = screen.getByRole('region', { name: 'Stages' });
+    await userEvent.tab();
+    expect(region).not.toHaveFocus();
+    await userEvent.click(screen.getByTestId('drawing'));
+    expect(region).toHaveFocus();
+  });
+
+  test('takes the focus only when it is asked to', async () => {
+    render(<Canvas />);
+    await userEvent.click(screen.getByTestId('drawing'));
+    expect(screen.getByRole('region', { name: 'Stages' })).not.toHaveFocus();
+  });
+});
 
 describe('limits', () => {
   const limits = { min: 0.8, max: 1.2, fitMax: 0.9 };

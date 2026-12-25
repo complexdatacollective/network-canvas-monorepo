@@ -6,6 +6,7 @@ import {
   useContext,
   useId,
   useMemo,
+  useState,
   type ReactNode,
 } from 'react';
 
@@ -15,6 +16,7 @@ import type {
   Presence,
   ReadOnlyReason,
 } from '@codaco/protocol-builder-core/contract/schemas';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   isCodebookSectionId,
   sectionId as toSectionId,
@@ -197,6 +199,8 @@ function useFormId(requested: string | undefined): string {
   return requested ?? `protocol-builder-${generated}`;
 }
 
+const STAGE_IS_GONE: ReadOnlyReason = { kind: 'unavailable' };
+
 /**
  * A stage the protocol already holds.
  *
@@ -225,19 +229,34 @@ function EditingStage({
   const staged = useStagedResources();
   const resourceClient = useResourceClient();
   const localization = useProtocolLocalization();
-  const { submit, holder } = section;
-  const access =
-    section.access === 'editing' && hostReason !== undefined
-      ? 'readOnly'
-      : section.access;
-  const readOnlyReason = hostReason ?? section.reason;
+  const { submit } = section;
 
+  // Another person can remove a stage that is open. The form can then contain
+  // work that is nowhere else, so a stage that was once open stays on screen,
+  // as it was last read, and can only be read.
+  const [lastOpen, setLastOpen] = useState<SectionDoc | undefined>(undefined);
+  const isOpen = section.access === 'editing' || section.access === 'readOnly';
+  if (
+    isOpen &&
+    section.document !== undefined &&
+    section.document !== lastOpen
+  ) {
+    setLastOpen(section.document);
+  }
+  const shown = section.document ?? lastOpen;
+  const isLost =
+    lastOpen !== undefined &&
+    (section.document === undefined || section.access === 'unavailable');
+  const isRefusedByHost =
+    section.access === 'editing' && hostReason !== undefined;
+  const access = isLost || isRefusedByHost ? 'readOnly' : section.access;
+  const holder = isLost ? undefined : section.holder;
+  const readOnlyReason = isLost
+    ? STAGE_IS_GONE
+    : (hostReason ?? section.reason);
   const opened = useMemo(
-    () =>
-      section.document === undefined
-        ? undefined
-        : stageDraftFromDocument(section.document),
-    [section.document],
+    () => (shown === undefined ? undefined : stageDraftFromDocument(shown)),
+    [shown],
   );
   const identity = opened?.identity;
   // The form opens on these once and keeps them. It holds Network Canvas's

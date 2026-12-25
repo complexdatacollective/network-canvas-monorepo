@@ -166,7 +166,7 @@ const buttons = useCanvasZoomButtons({
 <SegmentedToolbar aria-label="Zoom">{buttons}</SegmentedToolbar>
 \`\`\`
 
-\`CanvasViewport\` draws the region and handles the + and − keys. Its \`label\` is the accessible name of the region. Give it one child: the children of that child are what the canvas keeps on screen, unless \`usePanZoom\` is given \`keepBoxes\`.
+\`CanvasViewport\` draws the region and handles the + and − keys. Its \`label\` is the accessible name of the region. With \`isFocusable\`, a press on the canvas gives the region the focus, so that your own \`onKeyDown\` also works when no item has it. Give it one child: the children of that child are what the canvas keeps on screen, unless \`usePanZoom\` is given \`keepBoxes\`.
 
 \`usePanZoom\` moves the content. \`limits\` sets how far it zooms, \`clearInsets\` says how much of each edge is covered by something else, \`startsPan\` refuses a drag on something that can itself be dragged, and \`onUserMove\` reports every move that a person makes.
 

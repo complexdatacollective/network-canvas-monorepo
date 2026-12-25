@@ -172,10 +172,16 @@ export type PreviewLaunch = PreviewOptions &
 export type EditorPreview = Readonly<{
   options: Readable<PreviewOptions>;
   setOptions: (change: Partial<PreviewOptions>) => void;
-  open: (
-    launch: PreviewLaunch,
-  ) => Promise<
-    Readonly<{ kind: 'delivered' | 'popup-blocked' | 'popup-closed' }>
+  /**
+   * Opens the preview in a new window. A browser allows that only while it
+   * handles a click, so a caller that has more to find out first gives a
+   * promise. The window then waits for it, and closes again for null
+   * (`withdrawn`).
+   */
+  open: (launch: PreviewLaunch | Promise<PreviewLaunch | null>) => Promise<
+    Readonly<{
+      kind: 'delivered' | 'popup-blocked' | 'popup-closed' | 'withdrawn';
+    }>
   >;
 }>;
 

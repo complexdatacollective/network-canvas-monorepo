@@ -154,6 +154,9 @@ const HistoryToolbar = ({ slot }: { slot: StageToolbarSlot | null }) => {
   const { history, protocol: stored } = useEditorHost();
   const pathname = usePathname();
   const toolbarRef = useRef<HTMLDivElement>(null);
+  // Until the editor of a stage has loaded, the history is that of the whole
+  // protocol, which a person on this page does not expect to change.
+  const isLoading = slot === null && placeOf(pathname).isStageOpen;
   const { subscribe, getSnapshot } = slot?.history ?? history.state;
   const { canUndo, canRedo } = useSyncExternalStore(
     subscribe,
@@ -231,14 +234,14 @@ const HistoryToolbar = ({ slot }: { slot: StageToolbarSlot | null }) => {
         key="undo"
         aria-label={intl.formatMessage(messages.undo)}
         icon={<Undo2 className="rtl:-scale-x-100" />}
-        disabled={!canUndo}
+        disabled={isLoading || !canUndo}
         onClick={() => void step('undo')}
       />
       <ToolbarIconButton
         key="redo"
         aria-label={intl.formatMessage(messages.redo)}
         icon={<Redo2 className="rtl:-scale-x-100" />}
-        disabled={!canRedo}
+        disabled={isLoading || !canRedo}
         onClick={() => void step('redo')}
       />
     </SegmentedToolbar>

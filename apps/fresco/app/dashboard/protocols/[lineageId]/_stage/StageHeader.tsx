@@ -10,6 +10,7 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import StageNameField from '@codaco/protocol-builder/fields/StageNameField';
 import { useStageTypeInfo } from '@codaco/protocol-builder/interfaces/useStageTypeInfo';
 import { useStageName } from '@codaco/protocol-builder/naming/useStageName';
+import WalkthroughButton from '@codaco/protocol-builder/walkthrough/WalkthroughButton';
 
 const messages = defineMessages({
   documentation: {
@@ -41,11 +42,14 @@ export default function StageHeader() {
           {interfaceName}
         </Paragraph>
       </div>
-      <Button asChild size="sm" icon={<BookOpenText aria-hidden />}>
-        <a href={documentationUrl} target="_blank" rel="noopener noreferrer">
-          {intl.formatMessage(messages.documentation)}
-        </a>
-      </Button>
+      <div className="flex flex-wrap gap-3">
+        <WalkthroughButton />
+        <Button asChild size="sm" icon={<BookOpenText aria-hidden />}>
+          <a href={documentationUrl} target="_blank" rel="noopener noreferrer">
+            {intl.formatMessage(messages.documentation)}
+          </a>
+        </Button>
+      </div>
     </div>
   );
 }

@@ -43,6 +43,10 @@ const meta = {
           styles: { width: '768px', height: '1024px' },
         },
         phone: { name: 'Phone', styles: { width: '390px', height: '844px' } },
+        shortPhone: {
+          name: 'Short phone',
+          styles: { width: '375px', height: '667px' },
+        },
       },
     },
     ...at('/dashboard/protocols'),
@@ -182,6 +186,27 @@ export const Phone: Story = {
     await expect(
       within(menu).getByRole('combobox', { name: /^Interface language/ }),
     ).toBeVisible();
+  },
+};
+
+/** The list of languages from the menu fits in the window. */
+export const LanguagesOnAShortPhone: Story = {
+  globals: { viewport: { value: 'shortPhone' } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Menu' }),
+    );
+    const menu = await screen.findByRole('dialog', { name: 'Menu' });
+    await userEvent.click(within(menu).getByRole('combobox'));
+    const search = await screen.findByRole('combobox', { name: 'Search' });
+    await waitFor(async () => {
+      const list = screen.getByRole('listbox').getBoundingClientRect();
+      await expect(list.height).toBeGreaterThan(80);
+      await expect(list.bottom).toBeLessThanOrEqual(window.innerHeight);
+      await expect(search.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        0,
+      );
+    });
   },
 };
 

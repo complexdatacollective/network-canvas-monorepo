@@ -88,6 +88,12 @@ const readDraft = async (lineageId: string) => {
   return { name: draft.name, summary };
 };
 
+/** The stored draft of a protocol, or null when it has none. */
+export const getDraftSummary = async (
+  lineageId: string,
+): Promise<DraftSummary | null> =>
+  (await readDraft(lineageId))?.summary ?? null;
+
 /**
  * One protocol, with its draft and its versions, the newest first. Null when
  * `lineageId` is not the id of a protocol. It is not cached, because it says

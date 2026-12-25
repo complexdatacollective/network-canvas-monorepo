@@ -48,6 +48,24 @@ const messages = defineMessages({
     description:
       'Title of a message that is shown when a stage was not copied.',
   },
+  removeSkipLogicTitle: {
+    id: 'fresco.useStageActions.removeSkipLogicTitle',
+    defaultMessage: 'Remove the skip logic of “{stage}”?',
+    description:
+      'Title of the dialog that asks whether to remove the skip logic of a stage. stage is the name of the stage.',
+  },
+  removeSkipLogicDescription: {
+    id: 'fresco.useStageActions.removeSkipLogicDescription',
+    defaultMessage:
+      'The stage is then always shown. You can restore the skip logic with Undo until you stop editing this protocol.',
+    description:
+      'Body of the dialog that asks whether to remove the skip logic of a stage.',
+  },
+  removeSkipLogic: {
+    id: 'fresco.useStageActions.removeSkipLogic',
+    defaultMessage: 'Remove skip logic',
+    description: 'Button that removes the skip logic of a stage.',
+  },
   skipLogicNotRemoved: {
     id: 'fresco.useStageActions.skipLogicNotRemoved',
     defaultMessage: 'The skip logic was not removed',
@@ -168,6 +186,7 @@ export type StageActions = Readonly<{
   insert: (stageId: string, side: 'before' | 'after') => void;
   preview: (stageId: string) => void;
   duplicate: (stageId: string) => void;
+  /** Asks first. */
   removeSkipLogic: (stageId: string) => void;
   /** Asks first, or says why the stage cannot be deleted. */
   remove: (stageId: string) => void;
@@ -261,22 +280,29 @@ export const useStageActions = ({
     announce(intl.formatMessage(messages.duplicated, { stage }));
   };
 
-  const removeSkipLogic = async (stageId: string) => {
-    const { protocol: current, revision } = store.getSnapshot();
-    const outcome = await edit({
-      type: 'replaceProtocol',
-      base: revision,
-      protocol: withoutSkipLogic(current, stageId),
-    });
-    if (!isDone(outcome, intl.formatMessage(messages.skipLogicNotRemoved))) {
-      return;
-    }
-    focusItem(stageId);
-    announce(
-      intl.formatMessage(messages.skipLogicRemoved, {
-        stage: nameOf(stageId),
-      }),
+  const removeSkipLogic = (stageId: string) => {
+    const stage = nameOf(stageId);
+    const decision = items.find(
+      (item) => item.kind === 'decision' && item.guards === stageId,
     );
+    return confirm({
+      title: intl.formatMessage(messages.removeSkipLogicTitle, { stage }),
+      description: intl.formatMessage(messages.removeSkipLogicDescription),
+      confirmLabel: intl.formatMessage(messages.removeSkipLogic),
+      intent: 'destructive',
+      onConfirm: async () => {
+        const { protocol: current, revision } = store.getSnapshot();
+        const outcome = await edit({
+          type: 'replaceProtocol',
+          base: revision,
+          protocol: withoutSkipLogic(current, stageId),
+        });
+        if (isDone(outcome, intl.formatMessage(messages.skipLogicNotRemoved))) {
+          announce(intl.formatMessage(messages.skipLogicRemoved, { stage }));
+        }
+      },
+      finalFocus: () => itemButton(decision?.id ?? '') ?? itemButton(stageId),
+    });
   };
 
   const reasonOf = (block: DeletionBlock) => {

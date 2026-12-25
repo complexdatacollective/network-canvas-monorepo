@@ -131,7 +131,7 @@ function Workspace({
           <PageSlotsProvider>
             <div
               data-protocol-workspace
-              className="max-laptop:[--menu:16rem] tablet-landscape:[--protocol-covered-top:var(--top-bar-height)] flex min-w-0 flex-1 flex-col [--menu-start:1rem] [--menu:18rem] [--protocol-covered-bottom:5rem] [--protocol-covered-top:calc(var(--top-bar-height)+4rem)]"
+              className="max-laptop:[--menu:16rem] flex min-w-0 flex-1 flex-col [--menu-start:1rem] [--menu:18rem]"
             >
               <ProtocolMenuDrawer {...menu} />
               <aside

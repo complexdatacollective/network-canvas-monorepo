@@ -55,6 +55,27 @@ describe('the guide to a stage', () => {
     expect(screen.getByRole('button', { name: 'Walkthrough' })).toHaveFocus();
   });
 
+  it('opens beside the form of the stage, whatever its id is', async () => {
+    const form = new DOMRect(100, 0, 800, 900);
+    const page = new DOMRect(0, 0, 1600, 900);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        return this instanceof HTMLFormElement ? form : page;
+      },
+    );
+    const panel = await openGuide(
+      createMemoryEditorHost({ protocol: fixtureProtocol() }),
+    );
+    const width = 480;
+    const inTheCorner = page.width - width;
+    const card = panel.parentElement;
+    const left = Number(
+      /translateX\((\d+)px\)/u.exec(card?.style.transform ?? '')?.[1],
+    );
+    expect(left).toBeGreaterThanOrEqual(form.right);
+    expect(left).toBeLessThan(inTheCorner);
+  });
+
   it('tells the host about a scene that fails to load, and keeps the step', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     Scene.mockImplementation(() => {

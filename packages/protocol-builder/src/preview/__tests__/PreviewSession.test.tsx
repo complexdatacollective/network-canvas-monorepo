@@ -981,6 +981,117 @@ describe('PreviewSession', () => {
     await waitFor(() => expect(calls).toEqual(['ready', `read ${roster}`]));
   });
 
+  it('fills in the values of API keys that the app left out of the payload', async () => {
+    const key = createProtocolObjectId();
+    const readApiKeys = vi.fn(() => Promise.resolve({ [key]: 'real-value' }));
+    render(
+      <PreviewSession
+        readBlob={readBlob}
+        readApiKeys={readApiKeys}
+        appName="Example app"
+        reportError={reportError}
+      />,
+    );
+    postPayload(
+      openerStub,
+      makePayload({
+        protocol: {
+          ...makeProtocol(),
+          assetManifest: {
+            [key]: {
+              id: key,
+              type: 'apikey',
+              name: 'Map',
+              value: 'placeholder',
+            },
+          },
+        },
+      }),
+    );
+    await screen.findByTestId('shell-mounted');
+    expect(lastShellProps().payload.protocol.assets).toEqual([
+      { assetId: key, name: 'Map', type: 'apikey', value: 'real-value' },
+    ]);
+  });
+
+  it('does not ask for the values of API keys when the protocol has none', async () => {
+    const readApiKeys = vi.fn(() => Promise.resolve({}));
+    render(
+      <PreviewSession
+        readBlob={readBlob}
+        readApiKeys={readApiKeys}
+        appName="Example app"
+        reportError={reportError}
+      />,
+    );
+    postPayload(openerStub, makePayload());
+    await screen.findByTestId('shell-mounted');
+    expect(readApiKeys).not.toHaveBeenCalled();
+  });
+
+  it('shows files at the addresses that the app gives', async () => {
+    render(
+      <PreviewSession
+        readBlob={readBlob}
+        assetUrl={(id) => Promise.resolve(`/files/${id}`)}
+        appName="Example app"
+        reportError={reportError}
+      />,
+    );
+    postPayload(openerStub, makePayload());
+    await screen.findByTestId('shell-mounted');
+    await expect(lastShellProps().onRequestAsset('photo')).resolves.toBe(
+      '/files/photo',
+    );
+    expect(readBlob).not.toHaveBeenCalledWith('photo');
+  });
+
+  it('keeps the page of the app around the interview when it starts again', async () => {
+    render(
+      <PreviewSession
+        readBlob={readBlob}
+        appName="Example app"
+        reportError={reportError}
+        renderPage={({ content, restart }) => (
+          <main>
+            <button onClick={restart}>Start again</button>
+            {content}
+          </main>
+        )}
+      />,
+    );
+    postPayload(openerStub, makePayload());
+    await screen.findByTestId('shell-mounted');
+    const first = lastShellProps().payload.session.id;
+    const button = screen.getByRole('button', { name: 'Start again' });
+    button.focus();
+    fireEvent.click(button);
+    expect(screen.queryByTestId('shell-mounted')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(openerStub.postMessage).toHaveBeenCalledTimes(2);
+
+    postPayload(openerStub, makePayload());
+    await screen.findByTestId('shell-mounted');
+    expect(lastShellProps().payload.session.id).not.toBe(first);
+  });
+
+  it('shows what the app says when the page that opened the preview has gone', () => {
+    Object.defineProperty(window, 'opener', {
+      value: null,
+      configurable: true,
+    });
+    render(
+      <PreviewSession
+        readBlob={readBlob}
+        appName="Example app"
+        reportError={reportError}
+        ended={<p>Open it from the study</p>}
+      />,
+    );
+    expect(screen.getByText('Open it from the study')).toBeInTheDocument();
+    expect(screen.queryByText(/preview has ended/i)).not.toBeInTheDocument();
+  });
+
   it('ignores payload messages from a non-opener source', () => {
     render(session());
     postPayload({}, makePayload());

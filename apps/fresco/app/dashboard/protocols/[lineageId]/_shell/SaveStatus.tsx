@@ -35,8 +35,7 @@ const messages = defineMessages({
   },
 });
 
-const line =
-  'mt-2 flex items-center gap-1.5 text-sm leading-5 [@media(max-height:800px)]:mt-1.5';
+const line = 'flex flex-wrap items-center gap-x-1.5 text-sm leading-5';
 
 /** Whether the draft is saved. Only for the person who edits it. */
 export default function SaveStatus({
@@ -71,7 +70,7 @@ export default function SaveStatus({
   }
   if (isStageOpen) return null;
   return (
-    <p className={`${line} text-text/75`}>
+    <p role="status" className={`${line} text-text/75`}>
       {saves === 'saved' ? (
         <CheckCheck aria-hidden className="text-success size-4 shrink-0" />
       ) : (

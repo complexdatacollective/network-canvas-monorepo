@@ -38,6 +38,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => router,
 }));
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
+vi.mock('~/actions/draftSummary', () => ({ readDraftSummary: vi.fn() }));
 
 const protocol = CurrentProtocolSchema.parse(template);
 const idOf = (label: string) => {
@@ -139,6 +140,10 @@ const placeOnScreen = (item: HTMLElement) => {
     at('translateY') + scale * Number.parseFloat(box?.style.top ?? ''),
   );
 };
+const removal = () =>
+  screen.findByRole('dialog', {
+    name: `Remove the skip logic of “${BACKGROUND}”?`,
+  });
 const drawn = () => act(() => vi.dynamicImportSettled());
 
 beforeEach(() => {
@@ -250,6 +255,28 @@ describe('the menu of a stage', () => {
     expect(commands(menu)).not.toContain('Skip this stage when…');
   });
 
+  it.each([
+    ['F10', { shiftKey: true }],
+    ['ContextMenu', { shiftKey: false }],
+  ])('opens with the key %s', async (name, options) => {
+    await open();
+    act(() => card(CONSENT).focus());
+    key(name, options);
+    expect(
+      await screen.findByRole('menuitem', { name: 'Edit stage' }),
+    ).toBeVisible();
+  });
+
+  it('opens a preview that begins at the stage', async () => {
+    const { host } = await open();
+    const launch = vi.spyOn(host.preview, 'open');
+    await choose(card(CONSENT), 'Preview from this stage');
+    await waitFor(() => expect(launch).toHaveBeenCalledOnce());
+    expect(await launch.mock.calls[0]?.[0]).toMatchObject({
+      startStage: protocol.stages.findIndex(({ label }) => label === CONSENT),
+    });
+  });
+
   it('opens with the button and returns the focus to the stage', async () => {
     await open();
     act(() => card(CONSENT).focus());
@@ -294,6 +321,11 @@ describe('the menu of a stage', () => {
     fireEvent.click(
       screen.getByRole('menuitem', { name: 'Remove skip logic' }),
     );
+    fireEvent.click(
+      within(await removal()).getByRole('button', {
+        name: 'Remove skip logic',
+      }),
+    );
     await waitFor(() => expect(card(BACKGROUND)).toHaveFocus());
     expect(
       within(map()).queryByRole('button', { name: /^Skip logic of/ }),
@@ -303,6 +335,19 @@ describe('the menu of a stage', () => {
         .getSnapshot()
         .protocol.stages.some((stage) => 'skipLogic' in stage),
     ).toBe(false);
+  });
+});
+
+describe('deleting the skip logic of a stage', () => {
+  it.each(['Delete', 'Backspace'])('asks first with %s', async (name) => {
+    const { host } = await open();
+    act(() => skipLogic().focus());
+    key(name);
+    const dialog = await removal();
+    expect(host.operations).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(skipLogic()).toHaveFocus());
+    expect(host.operations).toEqual([]);
   });
 });
 
@@ -412,6 +457,48 @@ describe('the keys on the map', () => {
       expect(pushed()).toEqual([
         '/dashboard/protocols/study/draft/stages/new?at=1',
       ]),
+    );
+  });
+});
+
+describe('the keys that need no stage', () => {
+  it('move the map by a part of the screen', async () => {
+    await open();
+    act(() => map().focus());
+    expect(map()).toHaveFocus();
+    const start = placeOnScreen(card(CONSENT));
+    key('PageDown');
+    await waitFor(() =>
+      expect(placeOnScreen(card(CONSENT))).toBeLessThan(start),
+    );
+    key('PageUp');
+    await waitFor(() => expect(placeOnScreen(card(CONSENT))).toBe(start));
+  });
+
+  it.each([
+    ['Home', 'Template notes \\(delete before deploying\\)'],
+    ['End', NOT_TAKING_PART],
+  ])('%s goes to the stage at that end', async (name, label) => {
+    await open();
+    act(() => map().focus());
+    key(name);
+    expect(card(label)).toHaveFocus();
+  });
+
+  it('0 shows the whole interview', async () => {
+    await open();
+    act(() => map().focus());
+    key('0');
+    await drawn();
+    const whole = placeOnScreen(card(NOT_TAKING_PART));
+    key('+');
+    key('+');
+    await waitFor(() =>
+      expect(placeOnScreen(card(NOT_TAKING_PART))).not.toBe(whole),
+    );
+    key('0');
+    await waitFor(() =>
+      expect(placeOnScreen(card(NOT_TAKING_PART))).toBe(whole),
     );
   });
 });

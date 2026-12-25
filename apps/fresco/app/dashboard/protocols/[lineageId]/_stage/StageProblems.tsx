@@ -27,25 +27,27 @@ export default function StageProblems({
     formatMessageError(sentence, intl) ?? sentence;
   if (ofStage.length + ofProtocol.length === 0) return null;
   return (
-    <ul
+    <div
       role="alert"
-      className="bg-surface mb-6 flex flex-col gap-2 rounded-sm px-4 py-3 text-sm shadow-sm"
+      className="bg-surface mb-6 rounded-sm px-4 py-3 text-sm shadow-sm"
     >
-      {[
-        ...ofStage.map((problem) => ({ key: problem, words: read(problem) })),
-        ...ofProtocol.map(({ key, placeName, problem }) => ({
-          key,
-          words: `${read(placeName)}: ${read(problem)}`,
-        })),
-      ].map(({ key, words }) => (
-        <li key={key} className="flex items-start gap-2">
-          <CircleAlert
-            aria-hidden
-            className="text-destructive-ink mt-0.5 size-4 shrink-0"
-          />
-          <span className="min-w-0 wrap-anywhere">{words}</span>
-        </li>
-      ))}
-    </ul>
+      <ul className="flex flex-col gap-2">
+        {[
+          ...ofStage.map((problem) => ({ key: problem, words: read(problem) })),
+          ...ofProtocol.map(({ key, placeName, problem }) => ({
+            key,
+            words: `${read(placeName)}: ${read(problem)}`,
+          })),
+        ].map(({ key, words }) => (
+          <li key={key} className="flex items-start gap-2">
+            <CircleAlert
+              aria-hidden
+              className="text-destructive-ink mt-0.5 size-4 shrink-0"
+            />
+            <span className="min-w-0 wrap-anywhere">{words}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

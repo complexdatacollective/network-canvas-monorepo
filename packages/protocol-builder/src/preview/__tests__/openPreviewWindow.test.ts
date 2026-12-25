@@ -35,10 +35,12 @@ describe('openPreviewWindow', () => {
   const open = vi.fn<typeof window.open>();
   const onOpened = vi.fn();
 
-  const openPreview = () =>
+  const openPreview = (
+    sent: Parameters<typeof openPreviewWindow>[0]['payload'] = payload,
+  ) =>
     openPreviewWindow({
       url: '/preview/',
-      payload,
+      payload: sent,
       timeoutMs: 1_500,
       onOpened,
     });
@@ -122,5 +124,60 @@ describe('openPreviewWindow', () => {
 
     announceReady(popup);
     expect(post).not.toHaveBeenCalled();
+  });
+
+  describe('with a payload that is not known yet', () => {
+    const later = () => {
+      let give: (found: PreviewPayload | null) => void = () => undefined;
+      let fail: (error: Error) => void = () => undefined;
+      const promised = new Promise<PreviewPayload | null>((resolve, reject) => {
+        give = resolve;
+        fail = reject;
+      });
+      return { promised, give, fail };
+    };
+
+    beforeEach(() => {
+      vi.spyOn(popup, 'close');
+    });
+
+    it('opens the window at once and sends the payload when it is known', async () => {
+      const { promised, give } = later();
+      const opening = openPreview(promised);
+      expect(open).toHaveBeenCalledOnce();
+
+      announceReady(popup);
+      // The window has asked, so it is not late.
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(post).not.toHaveBeenCalled();
+
+      give(payload);
+      await expect(opening).resolves.toEqual({ kind: 'delivered' });
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        payload,
+        window.location.origin,
+      );
+    });
+
+    it('closes the window when there is nothing to show', async () => {
+      const { promised, give } = later();
+      const opening = openPreview(promised);
+      announceReady(popup);
+      give(null);
+
+      await expect(opening).resolves.toEqual({ kind: 'withdrawn' });
+      expect(popup.close).toHaveBeenCalledOnce();
+      announceReady(popup);
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it('closes the window when the payload cannot be made', async () => {
+      const { promised, fail } = later();
+      const opening = openPreview(promised);
+      fail(new Error('no payload'));
+
+      await expect(opening).rejects.toThrow('no payload');
+      expect(popup.close).toHaveBeenCalledOnce();
+    });
   });
 });

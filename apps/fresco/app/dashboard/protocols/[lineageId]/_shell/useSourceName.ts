@@ -2,6 +2,7 @@
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { versionOfSource } from '~/lib/protocol-editing/versionOfSource';
 import type { SourceId } from '~/lib/protocol-editing/viewModels';
 
 import { useProtocol } from './ProtocolContext';
@@ -24,12 +25,11 @@ export const sourceMessages = defineMessages({
 export function useSourceName(): (source: SourceId) => string {
   const intl = useAppIntl();
   const { versions } = useProtocol().summary;
-  const next =
-    Math.max(0, ...versions.map(({ versionNumber }) => versionNumber)) + 1;
   return (source) =>
-    source === 'draft'
-      ? intl.formatMessage(sourceMessages.draft, { version: next })
-      : intl.formatMessage(sourceMessages.version, {
-          version: Number(source.slice(1)),
-        });
+    intl.formatMessage(
+      sourceMessages[source === 'draft' ? source : 'version'],
+      {
+        version: versionOfSource(source, versions),
+      },
+    );
 }

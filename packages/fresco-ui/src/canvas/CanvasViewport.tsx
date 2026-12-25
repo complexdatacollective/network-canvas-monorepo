@@ -122,6 +122,10 @@ export type CanvasViewportProps = {
   foreground?: ReactNode;
   /** Keys the canvas does not handle itself (it handles + and −). */
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
+  /** Whether a press on the canvas gives the region the focus, so that the
+   * canvas has its keys although no item in it has the focus. The region is
+   * not a stop for the Tab key. */
+  isFocusable?: boolean;
   onBlur?: FocusEventHandler<HTMLElement>;
   onClick?: MouseEventHandler<HTMLElement>;
   /** What + and − keep in view when focus is on `target`, inside the
@@ -152,6 +156,7 @@ export function CanvasViewport({
   overlay,
   foreground,
   onKeyDown,
+  isFocusable = false,
   onBlur,
   onClick,
   zoomFocus,
@@ -181,6 +186,7 @@ export function CanvasViewport({
     <section
       ref={viewportRef}
       aria-label={label}
+      tabIndex={isFocusable ? -1 : undefined}
       className="relative min-h-0 w-full flex-1 cursor-grab touch-none overflow-clip select-none"
       onKeyDown={handleKeyDown}
       onBlur={onBlur}
