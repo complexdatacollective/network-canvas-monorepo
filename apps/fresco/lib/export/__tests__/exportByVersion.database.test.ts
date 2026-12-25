@@ -420,14 +420,19 @@ describe('the file of a version', () => {
     );
   });
 
-  it('is refused when the row of a resource is missing', async () => {
+  it('is refused with the names of the resources whose rows are missing', async () => {
     await createVersion('published', {
       assetManifest: {
         one: { type: 'image', name: 'First', source: 'map.png' },
       },
     });
 
-    expect((await readFile('published')).status).toBe(500);
+    const response = await readFile('published');
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      status: 'missingFiles',
+      names: ['First'],
+    });
   });
 
   it('lacks a missing file when that was asked for, and still names it', async () => {
