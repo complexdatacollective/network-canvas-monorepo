@@ -8,6 +8,7 @@ const english = createAppIntl({ locale: 'en' });
 
 const STAGE = {
   kind: 'stage',
+  stageId: 'friends',
   position: 4,
   label: 'Close friends',
   place: { page: 'stage', stageId: 'friends' },
