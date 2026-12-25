@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { type ComponentProps, Fragment } from 'react';
+import { expect, within } from 'storybook/test';
 
 import { Button, ButtonSkeleton, MotionButton } from './Button';
 import { BUTTON_COLORS } from './button-constants';
@@ -98,6 +99,11 @@ The story controls map these states to their native or ARIA props while allowing
       options: ['default', 'uppercase'],
       description:
         'Controls casing and letter spacing. Uppercase text uses wider spacing and one smaller text-size step. Raised buttons use it when omitted.',
+    },
+    wrap: {
+      control: 'boolean',
+      description:
+        'Lets a label that is wider than the container wrap between its words.',
     },
     disabled: {
       control: 'boolean',
@@ -713,6 +719,54 @@ export const AdaptiveToContext: Story = {
       </div>
     </div>
   ),
+};
+
+const BUTTON_SIZES = ['sm', 'md', 'lg', 'xl'] as const;
+
+export const WrappingLabel: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'With `wrap`, a label that is wider than its container wraps between its words, and the button grows. A short label is drawn as it is without `wrap`.',
+      },
+    },
+  },
+  render: () => (
+    <div className="flex flex-col gap-8">
+      {BUTTON_SIZES.map((size) => (
+        <div
+          key={size}
+          data-testid={size}
+          className="flex w-72 flex-col items-start gap-3"
+        >
+          <Button size={size}>Short</Button>
+          <Button size={size} wrap>
+            Short
+          </Button>
+          <Button size={size} wrap icon={<Plus aria-hidden />}>
+            Add the plural forms that this language uses
+          </Button>
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const size of BUTTON_SIZES) {
+      const box = canvas.getByTestId(size);
+      const [plain, short, long] = within(box)
+        .getAllByRole('button')
+        .map((button) => button.getBoundingClientRect());
+      if (!plain || !short || !long) throw new Error('No buttons');
+      await expect(short.height).toBe(plain.height);
+      await expect(short.width).toBe(plain.width);
+      await expect(long.height).toBeGreaterThan(plain.height);
+      await expect(long.right).toBeLessThanOrEqual(
+        box.getBoundingClientRect().right,
+      );
+    }
+  },
 };
 
 export const LongUnbreakableLabel: Story = {
