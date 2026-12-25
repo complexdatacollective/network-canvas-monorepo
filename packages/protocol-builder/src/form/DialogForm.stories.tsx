@@ -178,7 +178,7 @@ export const Unavailable: Story = {
     requireVariable: false,
     openOnMount: true,
     unavailable:
-      'This stage is read-only, so your change was not made. Ana Ruiz Ortega is editing it.',
+      'This stage is read-only, so your change was not made. Ana Ruiz Ortega is editing this protocol.',
   },
   play: async () => {
     await awaitPassiveEffects();
@@ -186,6 +186,6 @@ export const Unavailable: Story = {
     const dialog = await screen.findByRole('dialog');
     await expect(
       within(dialog).getByRole('button', { name: 'Save rule' }),
-    ).toHaveAccessibleDescription(/Ana Ruiz Ortega is editing it/);
+    ).toHaveAccessibleDescription(/Ana Ruiz Ortega is editing this protocol/);
   },
 };

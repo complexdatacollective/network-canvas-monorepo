@@ -11,8 +11,8 @@ import PreviewWindow from './PreviewWindow';
 type StoryArgs = Readonly<{
   /** What the page that opened the window sends, or null when it has gone. */
   payload: FrescoPreviewPayload | null;
-  /** Whether the page that opened the window answers. */
-  answers: boolean;
+  /** What the page that opened the window does when it is asked. */
+  opener: 'answers' | 'prepares' | 'silent';
   /** Whether the server gives the files and the keys. */
   hasResources: boolean;
 }>;
@@ -42,7 +42,7 @@ const meta = {
       <PreviewWindow />
     </LeaveGuardProvider>
   ),
-  args: { payload: launch(), answers: true, hasResources: true },
+  args: { payload: launch(), opener: 'answers', hasResources: true },
   parameters: {
     layout: 'fullscreen',
     nextjs: { appDirectory: true },
@@ -53,7 +53,7 @@ const meta = {
       },
     },
   },
-  beforeEach: ({ args: { payload, answers, hasResources } }) => {
+  beforeEach: ({ args: { payload, opener, hasResources } }) => {
     requests = [];
     window.sessionStorage.clear();
 
@@ -74,18 +74,28 @@ const meta = {
     // The story is its own opener, so that the messages have a real source.
     const originalOpener: unknown = window.opener;
     window.opener = payload && window;
+    let repeated: ReturnType<typeof setInterval> | undefined;
+    const prepare = () =>
+      window.postMessage({ type: 'preview:preparing' }, window.location.origin);
     const answer = ({ data }: MessageEvent<unknown>) => {
       const isRequest =
         typeof data === 'object' &&
         data !== null &&
         'type' in data &&
         data.type === 'preview:ready';
-      if (isRequest && answers)
+      if (!isRequest) return;
+      if (opener === 'answers') {
         window.postMessage(payload, window.location.origin);
+      }
+      if (opener === 'prepares') {
+        clearInterval(repeated);
+        repeated = setInterval(prepare, 1_000);
+      }
     };
     window.addEventListener('message', answer);
     return () => {
       window.removeEventListener('message', answer);
+      clearInterval(repeated);
       window.opener = originalOpener;
       window.fetch = originalFetch;
     };
@@ -177,6 +187,19 @@ export const Finished: Story = {
   },
 };
 
+/** The page that opened the window still reads the files of the protocol. */
+export const Preparing: Story = {
+  args: { opener: 'prepares' },
+  play: async () => {
+    // Longer than the window waits for a page that does not answer.
+    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    await expect(screen.getByText('Loading preview…')).toBeVisible();
+    await expect(
+      screen.queryByRole('heading', { name: 'This preview has ended' }),
+    ).not.toBeInTheDocument();
+  },
+};
+
 /** The page that opened the window has gone, as after a reload. */
 export const Ended: Story = {
   args: { payload: null },
@@ -192,7 +215,7 @@ export const Ended: Story = {
 
 /** The page that opened the window shows something else now. */
 export const EndedWithoutAnswer: Story = {
-  args: { answers: false },
+  args: { opener: 'silent' },
   play: async () => {
     await expect(
       await screen.findByRole(

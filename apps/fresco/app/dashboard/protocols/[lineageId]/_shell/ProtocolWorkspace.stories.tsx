@@ -686,7 +686,29 @@ const takeOver: Story['play'] = async ({ canvasElement }) => {
   await expect(
     table.getByRole('button', { name: 'Restore my changes' }),
   ).toHaveAttribute('aria-disabled', 'true');
+  const canvas = within(canvasElement);
+  await waitFor(() =>
+    expect(canvas.getByRole('textbox', { name: 'Stage name' })).toBeDisabled(),
+  );
+  await expect(
+    canvas.queryByText(/so you can read this stage/),
+  ).not.toBeInTheDocument();
   await expectNoOverflow(canvasElement);
+};
+
+/** A stage without changes of this person, while another person edits. */
+export const StageOfAFollower: Story = {
+  args: { address: { stageId: information }, lease: following },
+  parameters: atInformation,
+  play: async ({ canvasElement }) => {
+    await expect(await nameField(canvasElement)).toBeDisabled();
+    await expect(
+      within(canvasElement).getByText(
+        'Ana Ruiz Ortega is editing this protocol, so you can read this stage but not change it.',
+      ),
+    ).toBeVisible();
+    await expectNoOverflow(canvasElement);
+  },
 };
 
 /** Another person has started to edit while the stage had changes. */

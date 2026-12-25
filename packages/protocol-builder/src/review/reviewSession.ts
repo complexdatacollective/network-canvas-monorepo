@@ -569,7 +569,9 @@ export function createReviewSession(
       described.review !== review ||
       described.checks !== checks
     ) {
-      const findings = review ? describeFindings(protocol, review, checks) : [];
+      const findings = review
+        ? describeFindings(protocol, review, checks, host.numbersStages)
+        : [];
       described = {
         protocol,
         review,

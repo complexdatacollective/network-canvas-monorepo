@@ -6,6 +6,7 @@ export const currentStageReferences = (
   text: string,
   reviewedStageIds: readonly string[] | undefined,
   protocol: CurrentProtocol,
+  numbersStages: boolean,
 ): string => {
   if (!reviewedStageIds) return text;
   return text.replace(
@@ -14,7 +15,7 @@ export const currentStageReferences = (
       const stageId = reviewedStageIds[Number(number) - 1];
       if (stageId === undefined) return match;
       const index = protocol.stages.findIndex((stage) => stage.id === stageId);
-      if (index === -1) return '';
+      if (!numbersStages || index === -1) return '';
       return `${word ?? ''}${index + 1}${separator}`;
     },
   );

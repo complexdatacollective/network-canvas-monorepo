@@ -1133,11 +1133,18 @@ function StageEditorFormBody({
               */}
               <LayoutGroup id={layoutGroupId}>
                 {/* Only the host can say what to do about a removed stage. */}
-                {access === 'readOnly' && !edit.isRemoved && (
-                  <Alert variant="info">
-                    {stageReadOnlyNotice(intl, holder, readOnlyReason)}
-                  </Alert>
-                )}
+                {access === 'readOnly' &&
+                  !edit.isRemoved &&
+                  !edit.hostSaysReadOnly && (
+                    <Alert variant="info">
+                      {stageReadOnlyNotice(
+                        intl,
+                        holder,
+                        readOnlyReason,
+                        edit.isProtocolReadOnly,
+                      )}
+                    </Alert>
+                  )}
                 <SaveRefusal
                   key="form-errors"
                   errors={formErrors}

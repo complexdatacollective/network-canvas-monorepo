@@ -149,14 +149,30 @@ describe('openPreviewWindow', () => {
       announceReady(popup);
       // The window has asked, so it is not late.
       await vi.advanceTimersByTimeAsync(2_000);
-      expect(post).not.toHaveBeenCalled();
+      expect(post).not.toHaveBeenCalledWith(payload, window.location.origin);
 
       give(payload);
       await expect(opening).resolves.toEqual({ kind: 'delivered' });
-      expect(post).toHaveBeenCalledExactlyOnceWith(
-        payload,
-        window.location.origin,
-      );
+      expect(post).toHaveBeenLastCalledWith(payload, window.location.origin);
+    });
+
+    it('goes on telling the window that the payload is being prepared', async () => {
+      const preparing = [{ type: 'preview:preparing' }, window.location.origin];
+      const { promised, give } = later();
+      const opening = openPreview(promised);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(post).not.toHaveBeenCalled();
+
+      announceReady(popup);
+      expect(post.mock.calls).toEqual([preparing]);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(post.mock.calls).toEqual([preparing, preparing, preparing]);
+
+      give(payload);
+      await opening;
+      post.mockClear();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(post).not.toHaveBeenCalled();
     });
 
     it('closes the window when there is nothing to show', async () => {
@@ -167,6 +183,7 @@ describe('openPreviewWindow', () => {
 
       await expect(opening).resolves.toEqual({ kind: 'withdrawn' });
       expect(popup.close).toHaveBeenCalledOnce();
+      post.mockClear();
       announceReady(popup);
       expect(post).not.toHaveBeenCalled();
     });

@@ -148,6 +148,7 @@ const extraMessages = defineMessages({
   },
 });
 
+/** How long the page that opened the preview may send nothing. */
 const PAYLOAD_TIMEOUT_MS = 5000;
 
 // The interview chooses its language from the browser's languages, never from
@@ -369,7 +370,6 @@ export function PreviewSession({
     const opener = window.opener as Window | null;
     if (!opener) return undefined;
     const expectedOrigin = window.location.origin;
-    let received = false;
     let cancelled = false;
     const processPayload = async (previewPayload: PreviewPayload) => {
       let nextPayload: InterviewPayload;
@@ -408,24 +408,35 @@ export function PreviewSession({
         previewPayload.respectSkipLogic ? previewPayload.startStage : null,
       );
     };
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const waitForOpener = () => {
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(
+        () => setFailure({ kind: 'timeout' }),
+        PAYLOAD_TIMEOUT_MS,
+      );
+    };
     const onMessage = (event: MessageEvent) => {
       if (event.source !== opener) return;
       if (event.origin !== expectedOrigin) return;
       if (!isPreviewMessage(event.data)) return;
+      if (event.data.type === 'preview:preparing') {
+        waitForOpener();
+        setFailure((shown) => (shown?.kind === 'timeout' ? null : shown));
+        return;
+      }
       if (event.data.type !== 'preview:payload') return;
       const previewPayload: PreviewPayload = event.data;
       announceReady(previewPayload);
       // The payload message arrived — the handshake succeeded, so disarm the
       // "couldn't reach the tab" timeout. If it already fired, processPayload
       // replaces that state with this build's own outcome.
-      received = true;
+      clearTimeout(timeoutId);
       void processPayload(previewPayload);
     };
     window.addEventListener('message', onMessage);
     opener.postMessage({ type: 'preview:ready' }, expectedOrigin);
-    const timeoutId = setTimeout(() => {
-      if (!received) setFailure({ kind: 'timeout' });
-    }, PAYLOAD_TIMEOUT_MS);
+    waitForOpener();
     return () => {
       cancelled = true;
       window.removeEventListener('message', onMessage);

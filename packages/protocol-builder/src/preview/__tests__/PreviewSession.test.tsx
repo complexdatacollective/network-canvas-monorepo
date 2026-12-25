@@ -391,6 +391,10 @@ function postPayload(
   });
 }
 
+function postPreparing(source: unknown) {
+  postPayload(source, { type: 'preview:preparing' });
+}
+
 const pageWithRestart: ComponentProps<typeof PreviewSession>['renderPage'] = ({
   content,
   restart,
@@ -1123,6 +1127,46 @@ describe('PreviewSession', () => {
       vi.useRealTimers();
     }
   });
+
+  it.each([
+    ['in time', 4_000],
+    ['late', 6_000],
+  ])(
+    'goes on loading while the page that opened the preview prepares it, and says so %s',
+    (_, first) => {
+      vi.useFakeTimers();
+      try {
+        render(
+          <PreviewSession
+            readBlob={readBlob}
+            appName="Example app"
+            reportError={reportError}
+            ended={<p>Open it from the study</p>}
+          />,
+        );
+        act(() => {
+          vi.advanceTimersByTime(first);
+        });
+        postPreparing(openerStub);
+        act(() => {
+          vi.advanceTimersByTime(4_000);
+        });
+        postPreparing(openerStub);
+        act(() => {
+          vi.advanceTimersByTime(4_000);
+        });
+        expect(screen.getByText(/loading preview/i)).toBeInTheDocument();
+
+        // The page that opened the preview has stopped answering.
+        act(() => {
+          vi.advanceTimersByTime(1_000);
+        });
+        expect(screen.getByText('Open it from the study')).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('offers no restart when the page that opened the preview goes away', async () => {
     const page = (

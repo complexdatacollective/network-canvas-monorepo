@@ -1190,7 +1190,7 @@ describe('StageEditorShell', () => {
 
     expect(
       await screen.findByText(
-        'This stage is read-only, so your change was not made. Robin is editing it.',
+        'This stage is read-only, so your change was not made. Robin is editing this protocol.',
       ),
     ).toBeInTheDocument();
     expect(harness.protocolSections()[stageSection]).toEqual(before);

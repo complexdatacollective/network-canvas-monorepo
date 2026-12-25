@@ -123,7 +123,7 @@ export const Spectating: Story = {
     // when the host does not say who, and this host does.
     await expect(
       await canvas.findByText(
-        'Robin is editing this stage, so you can read it but not change it.',
+        'Robin is editing this protocol, so you can read this stage but not change it.',
       ),
     ).toBeInTheDocument();
 

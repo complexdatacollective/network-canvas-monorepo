@@ -117,6 +117,7 @@ const following: LeaseView = {
   canStartNow: false,
   requested: false,
 };
+const ownOtherTab: LeaseView = { ...following, tab: 'own-other-tab' };
 const editing: LeaseView = { status: 'editing', request: null };
 const asked: LeaseView = {
   status: 'editing',
@@ -190,6 +191,8 @@ const renameStage = async (host: MemoryEditorHost, label: string) => {
   expect(status).toBe('saved');
 };
 
+/** Why the stage can only be read, as the shared editor says it. */
+const shellNotice = /so you can read this stage/;
 const nameField = () =>
   screen.findByRole('textbox', { name: 'Stage name' }, { timeout: 10_000 });
 const destinations = () =>
@@ -515,9 +518,11 @@ describe('the preview of an open stage', () => {
       });
       Object.defineProperty(event, 'source', { value: popup });
       window.dispatchEvent(event);
-      await waitFor(() => expect(popup.postMessage).toHaveBeenCalledOnce());
-      const payload: unknown = popup.postMessage.mock.calls[0]?.[0];
-      if (!isFrescoPreviewPayload(payload)) throw new Error('No payload');
+      const payload = await waitFor(() => {
+        const sent: unknown = popup.postMessage.mock.lastCall?.[0];
+        if (!isFrescoPreviewPayload(sent)) throw new Error('No payload');
+        return sent;
+      });
       expect(payload).toMatchObject({
         useSyntheticData: false,
         earlierStageData: true,
@@ -644,7 +649,9 @@ describe('a stage that cannot be edited', () => {
     fireEvent.change(typeName, { target: { value: 'Clinic' } });
     act(() => client.setLease(following));
     expect(
-      await screen.findByText(/Ana Ruiz Ortega is editing this stage/),
+      await screen.findByText(
+        'Ana Ruiz Ortega is editing now, and your unsaved changes are kept',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(typeName).toBeInTheDocument();
@@ -671,7 +678,9 @@ describe('a stage that cannot be edited', () => {
     act(() => client.setLease(following));
     const save = within(dialog).getByRole('button', { name: 'Save' });
     await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'));
-    expect(save).toHaveAccessibleDescription(/Ana Ruiz Ortega is editing it/);
+    expect(save).toHaveAccessibleDescription(
+      /Ana Ruiz Ortega is editing this protocol/,
+    );
     expect(option).toBeInTheDocument();
     expect(option).toHaveAttribute('aria-checked', changed);
 
@@ -767,7 +776,7 @@ describe('a stage that another person removes', () => {
       block: 'center',
     });
     expect(await nameField()).toHaveValue('Welcome back');
-    expect(screen.queryByText(/is editing this stage/)).not.toBeInTheDocument();
+    expect(screen.queryByText(shellNotice)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Copy the stage' }));
     expect(write).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining('"label": "Welcome back"'),
@@ -981,7 +990,9 @@ describe('a new stage', () => {
     expect(name).toHaveValue('Welcome');
     expect(name).toBeDisabled();
     expect(
-      screen.getByText(/Ana Ruiz Ortega is editing this stage/),
+      screen.getByText(
+        'Ana Ruiz Ortega is editing now, and your unsaved changes are kept',
+      ),
     ).toBeVisible();
 
     act(() => client.setLease(editing));
@@ -1069,6 +1080,28 @@ const changedRows = () =>
         .map((cell) => cell.textContent),
     );
 
+describe('a stage without unsaved changes', () => {
+  it.each([
+    [
+      'another person',
+      following,
+      'Ana Ruiz Ortega is editing this protocol, so you can read this stage but not change it.',
+    ],
+    [
+      'another tab of the same person',
+      ownOtherTab,
+      'You are editing this protocol in another tab, so you can read this stage here but not change it.',
+    ],
+  ])('says once that %s edits the protocol', async (_, lease, notice) => {
+    const client = open({ stageId });
+    await nameField();
+    act(() => client.setLease(lease));
+    expect(await screen.findByText(notice)).toBeVisible();
+    expect(screen.getAllByText(shellNotice)).toHaveLength(1);
+    expect(keptChanges()).not.toBeInTheDocument();
+  });
+});
+
 describe('the right to edit is lost with an unsaved stage', () => {
   it('shows the changes, and says why they cannot be restored yet', async () => {
     const client = open({ stageId });
@@ -1079,6 +1112,8 @@ describe('the right to edit is lost with an unsaved stage', () => {
         'Ana Ruiz Ortega is editing now, and your unsaved changes are kept',
       ),
     ).toBeVisible();
+    await waitFor(async () => expect(await nameField()).toBeDisabled());
+    expect(screen.queryByText(shellNotice)).not.toBeInTheDocument();
     expect(changedRows()).toEqual([['Stage name', savedName, 'Welcome back']]);
     const restore = screen.getByRole('button', { name: 'Restore my changes' });
     expect(restore).toHaveAttribute('aria-disabled', 'true');

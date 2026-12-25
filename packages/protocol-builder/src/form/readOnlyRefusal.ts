@@ -46,6 +46,20 @@ const messages = defineMessages({
     description:
       'Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because the same researcher is already editing in another tab of the browser. A stage is one step of an interview.',
   },
+  protocolHeldBy: {
+    id: 'protocolBuilder.shell.readOnlyRefusalProtocolHeldBy',
+    defaultMessage:
+      'This stage is read-only, so your change was not made. {holder} is editing this protocol.',
+    description:
+      'Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because another person is editing the protocol, who may have another stage open. holder is that person’s display name. A stage is one step of an interview.',
+  },
+  protocolOwnOtherTab: {
+    id: 'protocolBuilder.shell.readOnlyRefusalProtocolOwnOtherTab',
+    defaultMessage:
+      'This stage is read-only, so your change was not made. You are editing this protocol in another tab.',
+    description:
+      'Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because the same researcher is editing the protocol in another tab of the browser, which may show another stage. A stage is one step of an interview.',
+  },
   leaseLost: {
     id: 'protocolBuilder.shell.readOnlyRefusalLeaseLost',
     defaultMessage:
@@ -85,11 +99,13 @@ const messages = defineMessages({
 
 /**
  * Why a change to a stage that is open to be read but not changed was not
- * made. `reason` is absent when the host did not give one.
+ * made. `reason` is absent when the host did not give one, and
+ * `isProtocolReadOnly` is that of the stage edit.
  */
 export function readOnlyRefusal(
   reason: ReadOnlyReason | undefined,
   holder: Presence | undefined,
+  isProtocolReadOnly = false,
 ): string {
   if (reason === undefined) {
     return holder === undefined
@@ -100,11 +116,15 @@ export function readOnlyRefusal(
   }
   switch (reason.kind) {
     case 'person':
-      return createMessageError(messages.heldBy, {
+      return createMessageError(messages.protocolHeldBy, {
         holder: Redacted.value(reason.displayName),
       });
     case 'ownOtherTab':
-      return createMessageError(messages.ownOtherTab);
+      return createMessageError(
+        isProtocolReadOnly
+          ? messages.protocolOwnOtherTab
+          : messages.ownOtherTab,
+      );
     case 'leaseLost':
       return reason.displayName === undefined
         ? createMessageError(messages.leaseLost)
