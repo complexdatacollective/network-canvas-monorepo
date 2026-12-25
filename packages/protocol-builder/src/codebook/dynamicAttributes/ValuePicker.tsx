@@ -20,6 +20,7 @@ import {
   literalMessages,
   type ParameterLimits,
   parameterValueGroups,
+  typedGroupMessages,
 } from '../../fields/dynamicText/FunctionParameterMenu.tsx';
 import {
   chosenValue,
@@ -67,12 +68,6 @@ const messages = defineMessages({
     defaultMessage: 'Unknown value',
     description:
       'Name of the value that was chosen, in the control that chooses a value, when it has been deleted, so that its own name is not known.',
-  },
-  typed: {
-    id: 'protocolBuilder.valuePicker.typedGroup',
-    defaultMessage: 'Value that you enter',
-    description:
-      'Heading in the list of values, above the entries with which the researcher types a value, such as a number or a date, instead of choosing an attribute or a function.',
   },
   number: {
     id: 'protocolBuilder.valuePicker.number',
@@ -277,7 +272,7 @@ export function ValuePicker({
         ? [
             {
               id: 'typed',
-              label: intl.formatMessage(messages.typed),
+              label: intl.formatMessage(typedGroupMessages.heading),
               ordered: true,
               options: typed.map((literal) => literalOption(intl, literal)),
             },

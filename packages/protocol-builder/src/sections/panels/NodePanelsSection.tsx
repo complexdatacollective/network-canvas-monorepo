@@ -269,22 +269,23 @@ export const nodePanelsMessages = defineMessages({
   },
   unanswerableRulesClearTitle: {
     id: 'protocolBuilder.nodePanels.unanswerableRulesClearTitle',
-    defaultMessage: 'This will delete rules an imported file cannot answer',
+    defaultMessage:
+      'This will delete rules that an imported file cannot answer',
     description:
       'Title of the dialog asked when a side panel stops listing the interview’s own network, because rules about edges (connections between people), the ego (the participant), the interview itself, a dynamic attribute or the result of a function cannot be answered by an imported file.',
   },
   unanswerableRulesClearDescription: {
     id: 'protocolBuilder.nodePanels.unanswerableRulesClearDescription',
     defaultMessage:
-      'Rules about edges, the ego, the interview, a dynamic attribute or the result of a function read the interview that the participant is taking. An imported file is not part of the interview, so those rules would match nobody. Delete them and use the file, or cancel to keep the rules and go on listing the people named so far.',
+      'Rules about edges, the ego, the interview, a dynamic attribute or the result of a function test data from the interview that the participant is taking. An imported file is not part of the interview, so those rules would match nobody. Delete them and use the file, or cancel to keep the rules and go on listing the people named so far.',
     description:
-      'Body of the dialog asked when a side panel stops listing the interview’s own network, naming both answers: delete the rules an imported file cannot answer, or cancel and keep reading the interview.',
+      'Body of the dialog asked when a side panel stops listing the interview’s own network, naming both answers: delete the rules that an imported file cannot answer, or cancel and keep reading the interview.',
   },
   unanswerableRulesClearConfirm: {
     id: 'protocolBuilder.nodePanels.unanswerableRulesClearConfirm',
     defaultMessage: 'Delete the rules',
     description:
-      'Action that confirms deleting the side panel’s rules an imported file cannot answer, so the panel can list that file instead.',
+      'Action that confirms deleting the side panel’s rules that an imported file cannot answer, so the panel can list that file instead.',
   },
   clearTitle: {
     id: 'protocolBuilder.nodePanels.clearTitle',
@@ -953,7 +954,7 @@ function useUnanswerableRulesClearedWithSource(dataSource: string): void {
 }
 
 /**
- * The same rule set with every rule an imported file cannot answer taken out
+ * The same rule set with every rule that an imported file cannot answer taken out
  * of it.
  *
  * Which those are is what `ruleSetTargets` says of a panel over imported data,

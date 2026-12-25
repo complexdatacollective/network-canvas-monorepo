@@ -25,7 +25,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.localizedMessage.required',
     defaultMessage: 'Required in this wording',
     description:
-      'Note under an entry in the Attribute menu, such as the name of the person, while the researcher edits wording supplied by Network Canvas. Shown when the version of the wording being written must include the entry and does not include it yet.',
+      'Note under an entry in the Attribute menu, such as the name of the person, while the researcher edits wording supplied by Network Canvas. Shown when the case of the wording being written must include the entry and does not include it yet.',
   },
   placeholder: {
     id: 'protocolBuilder.attributeMenu.searchPlaceholder',

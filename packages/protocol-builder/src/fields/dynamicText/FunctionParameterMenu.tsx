@@ -23,12 +23,6 @@ import {
 } from './functionPill.ts';
 
 const messages = defineMessages({
-  kindGroup: {
-    id: 'protocolBuilder.functions.parameterKind',
-    defaultMessage: 'Value that you type',
-    description:
-      'Heading of the first group in the list of values for a parameter of a function. Its entries let the researcher type the value of the parameter: as text, as a regular expression, as a number or as a date.',
-  },
   nodeTypes: {
     id: 'protocolBuilder.functions.nodeTypes',
     defaultMessage: 'Node types',
@@ -46,6 +40,16 @@ const messages = defineMessages({
     defaultMessage: 'There is no value of the right type to choose here.',
     description:
       'Shown in place of the list of values for a parameter of a function, when nothing in context has the type of value that the parameter takes.',
+  },
+});
+
+/** The heading, in every list of values, of the kinds of value to type. */
+export const typedGroupMessages = defineMessages({
+  heading: {
+    id: 'protocolBuilder.functions.parameterKind',
+    defaultMessage: 'Value that you enter',
+    description:
+      'Heading in the list of values for a dynamic attribute or for a parameter of a function, above the entries that let the researcher type the value (as text, as a regular expression, as a number or as a date) instead of choosing an attribute or a function.',
   },
 });
 
@@ -164,7 +168,7 @@ export const parameterMenuGroups = (
       ? [
           {
             id: 'literal',
-            label: intl.formatMessage(messages.kindGroup),
+            label: intl.formatMessage(typedGroupMessages.heading),
             ordered: true,
             options: literals.map((literal) => ({
               value: `${LITERAL_ROW}${literal}`,

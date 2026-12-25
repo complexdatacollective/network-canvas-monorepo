@@ -95,7 +95,7 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.deletedOption',
     defaultMessage: 'Deleted option',
     description:
-      'Label of a version of a piece of text that was written for one answer to an attribute, when that answer (one of the attribute’s options) has been deleted from the codebook.',
+      'Label of a case of conditional text or of a conditional section that was written for one answer to an attribute, when that answer (one of the attribute’s options) has been deleted from the codebook.',
   },
   deletedCondition: {
     id: 'protocolBuilder.dynamicText.deletedCondition',
@@ -107,13 +107,13 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.yes',
     defaultMessage: 'Yes',
     description:
-      'Label of the version of a piece of text shown when a yes-or-no attribute is yes.',
+      'Label of the case of conditional text or of a conditional section that applies when a Boolean attribute is yes.',
   },
   no: {
     id: 'protocolBuilder.dynamicText.no',
     defaultMessage: 'No',
     description:
-      'Label of the version of a piece of text shown when a yes-or-no attribute is no.',
+      'Label of the case of conditional text or of a conditional section that applies when a Boolean attribute is no.',
   },
 });
 

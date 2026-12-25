@@ -89,7 +89,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.dynamicText.needsAnswerLabels',
     defaultMessage: 'Add labels for its yes and no answers first',
     description:
-      'Second line of an entry in the insert-a-value menu that cannot be chosen yet. The entry is a yes-or-no attribute without its own words for its two answers, so the text has nothing in the protocol’s languages to show for it. The researcher can add those words where the attribute is set up.',
+      'Second line of an entry in the insert-a-value menu that cannot be chosen yet. The entry is a Boolean attribute without its own words for its two answers, so the text has nothing in the protocol’s languages to show for it. The researcher can add those words where the attribute is set up.',
   },
   switchHasNoLabels: {
     id: 'protocolBuilder.attributeMenu.switchHasNoLabels',

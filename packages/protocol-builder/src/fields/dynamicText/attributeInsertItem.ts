@@ -37,7 +37,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.localizedMessage.requiredMissing',
     defaultMessage: 'This wording is missing something that it requires.',
     description:
-      'Shown under “Attribute” in the Insert menu, above wording supplied by Network Canvas, while the version of the wording being written lacks something that it must include, such as the name of the person. Also read by a screen reader as the description of the Insert button, which shows a dot for sighted users.',
+      'Shown under “Attribute” in the Insert menu, above wording supplied by Network Canvas, while the case of the wording being written lacks something that it must include, such as the name of the person. Also read by a screen reader as the description of the Insert button, which shows a dot for sighted users.',
   },
 });
 

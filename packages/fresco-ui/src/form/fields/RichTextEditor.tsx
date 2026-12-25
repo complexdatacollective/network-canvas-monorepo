@@ -325,7 +325,7 @@ const messages = defineMessages({
     id: 'frescoUi.richTextEditor.emptyVersion',
     defaultMessage: 'Shows nothing',
     description:
-      'Muted hint shown inside an empty version of a piece of text, such as the version shown when a participant’s name is not known. An empty version is allowed: in that case nothing is shown in its place. The hint is not part of the text.',
+      'Muted hint shown inside an empty case of conditional text, such as the case for a participant’s name that is not known. An empty case is allowed: nothing is shown in its place when it applies. The hint is not part of the text.',
   },
   linkUrlLabel: {
     id: 'frescoUi.richTextEditor.linkUrlLabel',

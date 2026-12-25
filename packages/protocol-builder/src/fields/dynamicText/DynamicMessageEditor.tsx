@@ -130,7 +130,7 @@ const messages = defineMessages({
     defaultMessage:
       'This wording cannot be edited here, because the editor does not support the way it is written. It is shown below as it is stored.',
     description:
-      'Shown in place of a text editor when the stored text cannot be opened, such as text in an imported or hand-written protocol that chooses between versions inside a sentence in a way that the editor does not recognise.',
+      'Shown in place of a text editor when the stored text cannot be opened, such as text in an imported or hand-written protocol that chooses between cases inside a sentence in a way that the editor does not recognise.',
   },
 });
 
