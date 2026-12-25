@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import { settledAt } from '@codaco/fresco-ui/storybook-support/blockChrome';
+import {
+  handleOfPointedSection,
+  settledAt,
+} from '@codaco/fresco-ui/storybook-support/blockChrome';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 
 import { selectLogicBlock } from '../../testing/dynamicTextStories.tsx';
@@ -336,6 +339,38 @@ export const ItsFirstRule: Story = {
       within(dialog).getByRole('button', { name: 'Cancel' }),
     );
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
+    await expect(sectionsIn(canvasElement)).toHaveLength(1);
+  },
+};
+
+/**
+ * A press on the toolbar, or on the handle of the section, does not leave the
+ * section: one just put in, with no rule and nothing written in it yet, is
+ * not taken back while its first content is put in or it is selected.
+ */
+export const KeptAsItsContentIsPutIn: Story = {
+  ...JustPutIn,
+  play: async (context) => {
+    await JustPutIn.play?.(context);
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('option', { name: /^Rules/ }));
+    await canvas.findByRole('combobox', { name: /Cases depend on/ });
+
+    const [section] = sectionsIn(canvasElement);
+    if (section === undefined) throw new Error('No section');
+    const editor = canvas.getByRole('textbox', { name: 'Page content' });
+    await userEvent.click(await handleOfPointedSection(editor, section));
+    await waitFor(() =>
+      expect(sectionsIn(canvasElement)[0]).toHaveAttribute('data-selected'),
+    );
+
+    const line = section.querySelector('[data-key="otherwise"] p');
+    if (line === null) throw new Error('No line to write in');
+    await userEvent.click(line);
+    await userEvent.click(canvas.getByRole('button', { name: 'Bold' }));
+    await userEvent.keyboard('Take your time.');
+    await expect(messageIn(canvasElement)).toContain('**Take your time.**');
     await expect(sectionsIn(canvasElement)).toHaveLength(1);
   },
 };

@@ -11,11 +11,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-import {
-  type BlockChrome,
-  BlockChromeContext,
-  blockElementOf,
-} from './blockFrames';
+import { type BlockChrome, BlockChromeContext } from './blockFrames';
 import { isInPopup } from './popups';
 import { branchedSectionAt } from './sectionBlocks';
 
@@ -43,6 +39,25 @@ type Attention = Readonly<{
 const attentions = new WeakMap<Editor, Attention>();
 
 /**
+ * Whether `target` is in the field of `editor`, its toolbar and the handles of
+ * its blocks included; undefined for something that opened over the page, or
+ * for no element of the page, which changes nothing.
+ */
+const isInField = (
+  editor: Editor,
+  target: EventTarget | null,
+): boolean | undefined => {
+  if (!(target instanceof Element) || editor.isDestroyed) return undefined;
+  const { dom } = editor.view;
+  if ((dom.closest('[data-rich-text-field]') ?? dom).contains(target)) {
+    return true;
+  }
+  return isInPopup(target, dom) || target === dom.ownerDocument.documentElement
+    ? undefined
+    : false;
+};
+
+/**
  * Follows the keyboard and the pointer over the whole page. The field's own
  * account of whether it has focus (`useFocusWithin`) does not do here: it
  * does not know of a dialog that is opened imperatively, such as the question
@@ -58,19 +73,6 @@ const attentionOf = (editor: Editor): Attention => {
   let detach: (() => void) | null = null;
   const notify = () => {
     for (const listener of listeners) listener();
-  };
-  // Whether `target` is in the field; undefined for something that opened
-  // over the page, or for no element of the page, which changes nothing.
-  const isInField = (target: EventTarget | null): boolean | undefined => {
-    if (!(target instanceof Element) || editor.isDestroyed) return undefined;
-    const { dom } = editor.view;
-    if ((dom.closest('[data-rich-text-field]') ?? dom).contains(target)) {
-      return true;
-    }
-    return isInPopup(target, dom) ||
-      target === dom.ownerDocument.documentElement
-      ? undefined
-      : false;
   };
   const onUp = () => {
     if (!pressed) return;
@@ -90,9 +92,9 @@ const attentionOf = (editor: Editor): Attention => {
     const { activeElement } = page;
     // First seen with the keyboard in something over the page: the menu that
     // the block is being put in from.
-    engaged = isInField(activeElement) ?? activeElement !== null;
+    engaged = isInField(editor, activeElement) ?? activeElement !== null;
     const onFocus = ({ target }: FocusEvent) => {
-      const inField = isInField(target);
+      const inField = isInField(editor, target);
       if (inField === undefined || inField === engaged) return;
       engaged = inField;
       notify();
@@ -101,7 +103,7 @@ const attentionOf = (editor: Editor): Attention => {
       pressed = true;
       pressedOn = target instanceof Element ? target : null;
       // A press in the field engages it once it takes the keyboard.
-      if (isInField(target) === false) engaged = false;
+      if (isInField(editor, target) === false) engaged = false;
       notify();
     };
     page.addEventListener('focusin', onFocus, true);
@@ -181,8 +183,8 @@ export function useLogicBlockOpen(chrome: BlockChrome): boolean {
 /**
  * Calls `left` once as the researcher leaves the logic block whose view this
  * is used in, while `watching`: when the selection goes out of it, when the
- * keyboard goes to something else on the page, or when a press lands anywhere
- * outside it. For a press it is called as its click begins, before what was
+ * keyboard goes to something else on the page, or when a press lands outside
+ * the field. For such a press it is called as its click begins, before what was
  * pressed acts on it (Undo, or the button that saves). It is never called
  * while the text is being changed or drawn, so it can change the text.
  */
@@ -196,7 +198,7 @@ export function useLeavingLogicBlock(watching: boolean, left: () => void) {
     if (!watching || chrome === null || chrome.editor.isDestroyed) {
       return undefined;
     }
-    const { editor, getPos } = chrome;
+    const { editor } = chrome;
     const page = editor.view.dom.ownerDocument;
     let isOver = false;
     let wasIn = isWorkedIn(chrome);
@@ -217,15 +219,9 @@ export function useLeavingLogicBlock(watching: boolean, left: () => void) {
       });
     };
     const onClick = ({ target }: MouseEvent) => {
-      if (
-        !(target instanceof Element) ||
-        editor.isDestroyed ||
-        blockElementOf(editor, getPos)?.contains(target) === true ||
-        isInPopup(target, editor.view.dom)
-      ) {
-        return;
-      }
-      leave();
+      // In the field, the selection says whether the block is left (`onWork`):
+      // the toolbar puts things in the block, and its handle selects it.
+      if (isInField(editor, target) === false) leave();
     };
     const unsubscribe = subscribeToWork(editor, onWork);
     page.addEventListener('click', onClick, true);

@@ -68,8 +68,8 @@ export const writeInCase = (
  * `assetBlock`) in the editor `textbox`, with focus in the editor, as Escape
  * from its text or a click on it does in a browser. jsdom has no layout, so
  * neither the pointer nor the caret can reach a block there: the selection
- * is made through the editor. The block then shows its tab, or its settings. A field that
- * cannot be changed takes no focus (`focus: false`).
+ * is made through the editor. The block then shows its tab, or its settings. A
+ * field that cannot be changed takes no focus (`focus: false`).
  */
 export const selectBlock = async (
   textbox: HTMLElement,

@@ -167,8 +167,9 @@ const tabOf = (view: EditorView, block: FoundBlock): HTMLElement | null => {
 
 /**
  * What Tab on the selected block moves to: the first control of its tab that
- * is a Tab stop, or, for a logic block, the first control of its settings. A button kept out of the Tab order (a field's
- * button that its settings button reaches) is passed over.
+ * is a Tab stop, or, for a logic block, the first control of its settings. A
+ * button kept out of the Tab order (a field's button that its settings button
+ * reaches) is passed over.
  */
 export const tabControlOf = (
   view: EditorView,
@@ -200,8 +201,9 @@ const enterableAt = (
 };
 
 /**
- * Where a block moved one step up or down goes: past the block beside it, into the nearest branch of a logic block beside it, or out of
- * the branch it is in, into the branch beside that or past the logic block.
+ * Where a block moved one step up or down goes: past the block beside it,
+ * into the nearest branch of a logic block beside it, or out of the branch it
+ * is in, into the branch beside that or past the logic block.
  * Null at the very top or bottom of the document.
  */
 const moveTarget = (
@@ -531,10 +533,10 @@ const oneLevelOutwards = (
  *   elsewhere it is not, and what the editor stands in may act on it too.
  * - Tab on a selected block moves to the first control of its tab, where it
  *   has one (`BlockTab`), and both Tab and Enter on a selected logic block to
- *   the first control of its settings; Enter presses the tab's action, which opens the
- *   block's settings, or, in a tab with no action (a file that cannot be
- *   shown has no settings), moves to its first control as Tab does. Either
- *   way Enter on a block with a tab never changes the text.
+ *   the first control of its settings. Enter presses the tab's action, which
+ *   opens the block's settings, or, in a tab with no action (a file that
+ *   cannot be shown has no settings), moves to its first control as Tab does.
+ *   Either way Enter on a block with a tab never changes the text.
  * - Backspace on an empty first line above a field, a logic block or a file
  *   removes the line (`removeFirstEmptyLine`).
  * - Text typed or pasted over a selected block goes below it (see
