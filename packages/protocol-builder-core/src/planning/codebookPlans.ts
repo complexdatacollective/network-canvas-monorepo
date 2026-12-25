@@ -2,7 +2,6 @@ import { withoutRosterLayoutNamesOf } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
 import type { CodebookSubject } from '../contract/schemas.ts';
-import type { SectionDoc } from '../sections/apply.ts';
 import {
   planEdgeTypeDirection,
   type EdgeTypeDirectionChange,
@@ -15,12 +14,9 @@ import {
   sweepReferences,
   variableReferences,
 } from '../sections/references.ts';
-import {
-  parseSectionId,
-  sectionId,
-  type ProtocolSectionId,
-} from '../sections/taxonomy.ts';
+import { sectionId, type ProtocolSectionId } from '../sections/taxonomy.ts';
 import { documentsAfter } from './documentsAfter.ts';
+import { nodeTypeWrites } from './nodeTypeWrites.ts';
 import type {
   Blocked,
   InvalidSection,
@@ -33,17 +29,6 @@ import type {
 import { NOTHING_OWNED, unlessBlocked } from './unlessBlocked.ts';
 
 type RemovalPlan = PlannedWrites | NotFound | Referenced | Blocked;
-
-function nodeTypeSections(
-  documents: PlanContext['documents'],
-): (readonly [ProtocolSectionId, SectionDoc])[] {
-  return Object.entries(documents).flatMap(([id, document]) => {
-    const ref = parseSectionId(id);
-    return ref.kind === 'codebookNode'
-      ? [[sectionId(ref), document] as const]
-      : [];
-  });
-}
 
 /**
  * Removes a layout, with the roster names that node types give it and the
@@ -63,10 +48,9 @@ export function planDeleteLayout(
   if (documents[target] === undefined) {
     return { status: 'notFound', sectionId: target };
   }
-  const renamed = nodeTypeSections(documents).flatMap(([id, document]) => {
-    const next = withoutRosterLayoutNamesOf(document, layoutId);
-    return next === document ? [] : [[id, next] as const];
-  });
+  const renamed = nodeTypeWrites(documents, (nodeType) =>
+    withoutRosterLayoutNamesOf(nodeType, layoutId),
+  );
   const seed: SectionWrite[] = [[target, undefined], ...renamed];
   const { stages } = layoutReferences(
     assembledProtocol(documentsAfter(documents, seed)),

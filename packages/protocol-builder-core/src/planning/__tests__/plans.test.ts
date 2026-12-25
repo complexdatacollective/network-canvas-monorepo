@@ -203,6 +203,71 @@ describe('the plans that remove part of the protocol', () => {
     }
   });
 
+  describe('deleting an Anonymisation stage', () => {
+    const anonymisation = development.stages.find(
+      ({ type }) => type === 'Anonymisation',
+    );
+    const [nodeTypeId] = Object.keys(development.codebook.node ?? {});
+    if (!anonymisation || !nodeTypeId) throw new Error('Not a usable protocol');
+    const NODE = sectionId({ kind: 'codebookNode', typeId: nodeTypeId });
+    const SECOND = sectionId({ kind: 'stage', stageId: testId('second') });
+    const nameId = testId('name');
+    const noteId = testId('note');
+    const plain = {
+      ...documents[NODE],
+      variables: {
+        [nameId]: { name: 'encrypted_name', type: 'text' },
+        [noteId]: { name: 'note', type: 'text' },
+      },
+    };
+    const order = documents[STAGE_ORDER_SECTION];
+    const encrypted: PlanContext = {
+      ...context(),
+      documents: deepFreeze({
+        ...documents,
+        [NODE]: {
+          ...plain,
+          variables: {
+            ...plain.variables,
+            [nameId]: { ...plain.variables[nameId], encrypted: true },
+          },
+        },
+        [SECOND]: { ...anonymisation, id: testId('second') },
+        [STAGE_ORDER_SECTION]: {
+          ...order,
+          stages: [testId('second'), ...development.stages.map(({ id }) => id)],
+        },
+      }),
+    };
+
+    it.each([anonymisation.id, testId('second')])(
+      'stops encrypting every attribute in the same change, even while another remains (%s)',
+      (stageId) => {
+        const plan = planned(planDeleteStage(encrypted, stageId));
+        expect(idsOf(plan.writes)).toEqual([
+          sectionId({ kind: 'stage', stageId }),
+          STAGE_ORDER_SECTION,
+          NODE,
+        ]);
+        expect(plan.writes.at(-1)).toEqual([NODE, plain]);
+      },
+    );
+
+    it('is blocked while somebody edits a node type with an encrypted attribute', () => {
+      expect(
+        planDeleteStage(
+          { ...encrypted, access: heldElsewhere(NODE) },
+          anonymisation.id,
+        ),
+      ).toEqual({ status: 'blocked', blocked: [{ sectionId: NODE }] });
+    });
+
+    it('is not what deleting any other stage does', () => {
+      const plan = planned(planDeleteStage(encrypted, stage.id));
+      expect(idsOf(plan.writes)).toEqual([STAGE, STAGE_ORDER_SECTION]);
+    });
+  });
+
   it('are blocked by the caller’s own lock on the stage', () => {
     expect(
       planDeleteStage(context(heldElsewhere(STAGE)), stage.id).status,

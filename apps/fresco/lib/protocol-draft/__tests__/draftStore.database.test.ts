@@ -14,7 +14,10 @@ import {
   SETTINGS_SECTION,
   STAGE_ORDER_SECTION,
 } from '@codaco/protocol-builder-core/sections/protocol-sections';
-import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  parseSectionId,
+  sectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import { prisma } from '~/lib/db';
 
 import {
@@ -428,6 +431,66 @@ describe('a plan with three sections', () => {
       result: { revision: { sequence: 3n }, canUndo: true, canRedo: false },
     });
     expect(await documentsNow()).toEqual(planContextOf(after).documents);
+  });
+});
+
+describe('deleting an Anonymisation stage', () => {
+  it('stops encrypting the attributes, and one undo restores both', async () => {
+    const node = sectionId({ kind: 'codebookNode', typeId: 'person' });
+    const seeded = await applyToDraft({
+      lineageId: LINEAGE,
+      editor,
+      operation: 'create',
+      requestId: nextRequest(),
+      plan: ({ sections }) => ({
+        status: 'ok',
+        writes: [
+          [STAGE, { id: STAGE_ID, type: 'Anonymisation', label: 'Privacy' }],
+          [
+            STAGE_ORDER_SECTION,
+            {
+              stages: [
+                STAGE_ID,
+                ...Object.keys(sections).flatMap((id) => {
+                  const ref = parseSectionId(id);
+                  return ref.kind === 'stage' ? [ref.stageId] : [];
+                }),
+              ],
+            },
+          ],
+          [
+            node,
+            {
+              name: 'Person',
+              variables: {
+                alias: { name: 'alias', type: 'text', encrypted: true },
+              },
+            },
+          ],
+        ],
+      }),
+    });
+    expect(seeded.status).toBe('applied');
+    const before = await documentsNow();
+
+    expect(
+      await applyToDraft({
+        lineageId: LINEAGE,
+        editor,
+        operation: 'delete',
+        requestId: nextRequest(),
+        plan: (draft) => planDeleteStage(planContextOf(draft), STAGE_ID),
+      }),
+    ).toMatchObject({ status: 'applied' });
+    const after = await documentsNow();
+    expect(after[STAGE]).toBeUndefined();
+    expect(after[node]).toEqual({
+      name: 'Person',
+      variables: { alias: { name: 'alias', type: 'text' } },
+    });
+
+    expect(await undo(editor)).toMatchObject({ status: 'applied' });
+    expect(await documentsNow()).toEqual(before);
   });
 });
 
