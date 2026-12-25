@@ -304,7 +304,7 @@ describe('the overview of a protocol', () => {
     let answer = () => {};
     vi.spyOn(client.versions, 'editFrom').mockReturnValue(
       new Promise((resolve) => {
-        answer = () => resolve({ data: 'open', error: null });
+        answer = () => resolve({ data: { status: 'open' }, error: null });
       }),
     );
     await choose('Version 2', 'Edit from this version');
