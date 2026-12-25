@@ -1,5 +1,6 @@
 import type { Decorator } from '@storybook/nextjs-vite';
 
+import ImportDialogsProvider from '~/components/ProtocolImport/ImportDialogsProvider';
 import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 import { isFrescoLocale } from '~/i18n/locales';
 import { frescoCatalogSource } from '~/src/locales/catalogs';
@@ -22,7 +23,10 @@ export const withFrescoLocale: Decorator = (Story, { globals }) => {
       }}
       messages={frescoCatalogSource.peek(locale) ?? {}}
     >
-      <Story />
+      {/* The one in `Providers` is outside the language of Fresco. */}
+      <ImportDialogsProvider>
+        <Story />
+      </ImportDialogsProvider>
     </FrescoI18nProvider>
   );
 };

@@ -40,7 +40,7 @@ vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
 vi.mock('~/hooks/useProtocolImport', () => ({
   useProtocolImport: (options: typeof importOptions.current) => {
     importOptions.current = options;
-    return { importProtocols, dialogs: null };
+    return { importProtocols, isAsking: false };
   },
 }));
 vi.mock(

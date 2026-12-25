@@ -28,6 +28,7 @@ import {
 import ImportToastContent from '~/components/ProtocolImport/ImportToastContent';
 import { useImportQuestions } from '~/components/ProtocolImport/useImportQuestions';
 import { APP_SUPPORTED_SCHEMA_VERSIONS } from '~/fresco.config';
+import { useIsMounted } from '~/hooks/useIsMounted';
 import {
   captureClientEvent,
   captureClientException,
@@ -181,15 +182,37 @@ type ImportPipeline = Awaited<ReturnType<typeof loadImportPipeline>>;
 /** The stored protocol that a file is loaded for. */
 type ImportTarget = Readonly<{ lineageId: string; name: string }>;
 
-type ImportJob = { file: File; toastId: string; target?: ImportTarget };
+type ImportJob = {
+  file: File;
+  toastId: string;
+  target?: ImportTarget;
+  requestIdFor: RequestIdFor;
+};
+
+/** Gives one id for each answer of the person about one chosen file. */
+type RequestIdFor = (answer: string) => string;
+
+/**
+ * An attempt that is made again sends the same id, so that Fresco recognises
+ * an import whose response was lost.
+ */
+const createRequestIds = (): RequestIdFor => {
+  const ids = new Map<string, string>();
+  return (answer) => {
+    const id = ids.get(answer) ?? createId();
+    ids.set(answer, id);
+    return id;
+  };
+};
 
 function generateJobId(): string {
   return `import-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 }
 
 /**
- * Imports protocol files, one toast each. Render `dialogs`: they ask how to
- * import a file that resembles a stored protocol, and say what a file lacks.
+ * Imports protocol files, one toast each. Dialogs ask how to import a file that
+ * resembles a stored protocol, and say what a file lacks. An import continues
+ * after its page was left, but then it does not open a draft.
  */
 export const useProtocolImport = ({
   storageReady,
@@ -201,7 +224,8 @@ export const useProtocolImport = ({
   onOpenDraft?: (lineageId: string) => void;
 }) => {
   const { add, update, close } = useToast();
-  const { askHowToImport, askToUpgrade, tellProblems, dialogs } =
+  const isMounted = useIsMounted();
+  const { askHowToImport, askToUpgrade, tellProblems, isAsking } =
     useImportQuestions({ onOpenDraft });
   const activeJobs = useRef<Set<string>>(new Set());
   // Store refs to toast manager functions so the queue callback can access them
@@ -282,52 +306,62 @@ export const useProtocolImport = ({
   // discard a queue on every render to keep the first one.
   const jobQueue = useRef<QueueObject<ImportJob> | null>(null);
 
-  /** With a target, each file becomes the draft of that protocol. */
-  const importProtocols = useCallback(
-    (files: File[], target?: ImportTarget) => {
-      files.forEach((file) => {
-        const sizeError = getProtocolSizeError(file, createMessageError);
-        if (sizeError) {
-          toastRef.current.add({
-            id: generateJobId(),
-            variant: 'destructive',
-            title: file.name,
-            description: <AppErrorMessage error={sizeError} />,
-            timeout: 0,
-          });
-          return;
-        }
+  const startImport = useCallback(
+    ({ file, target, requestIdFor }: Omit<ImportJob, 'toastId'>) => {
+      const sizeError = getProtocolSizeError(file, createMessageError);
+      if (sizeError) {
+        toastRef.current.add({
+          id: generateJobId(),
+          variant: 'destructive',
+          title: file.name,
+          description: <AppErrorMessage error={sizeError} />,
+          timeout: 0,
+        });
+        return;
+      }
 
-        const jobAlreadyExists = activeJobs.current.has(file.name);
+      const jobAlreadyExists = activeJobs.current.has(file.name);
 
-        if (jobAlreadyExists) {
-          // eslint-disable-next-line no-console
-          console.warn(`Skipping duplicate job: ${file.name}`);
-          return;
-        }
+      if (jobAlreadyExists) {
+        // eslint-disable-next-line no-console
+        console.warn(`Skipping duplicate job: ${file.name}`);
+        return;
+      }
 
-        activeJobs.current.add(file.name);
+      activeJobs.current.add(file.name);
 
-        const toastId = generateJobId();
-        addImportToast(toastId, file.name);
+      const toastId = generateJobId();
+      addImportToast(toastId, file.name);
 
-        jobQueue.current ??= queue(
-          async (job: ImportJob) => processJobRef.current?.(job),
-          2,
-        );
-        jobQueue.current.push({ file, toastId, target }).catch((error) => {
+      jobQueue.current ??= queue(
+        async (job: ImportJob) => processJobRef.current?.(job),
+        2,
+      );
+      jobQueue.current
+        .push({ file, toastId, target, requestIdFor })
+        .catch((error) => {
           // eslint-disable-next-line no-console
           console.log('jobQueue error', error);
         });
-      });
     },
     [addImportToast],
+  );
+
+  /** With a target, each file becomes the draft of that protocol. */
+  const importProtocols = useCallback(
+    (files: File[], target?: ImportTarget) => {
+      for (const file of files) {
+        startImport({ file, target, requestIdFor: createRequestIds() });
+      }
+    },
+    [startImport],
   );
 
   const processJob = async ({
     file,
     toastId: firstToastId,
     target,
+    requestIdFor,
   }: ImportJob) => {
     const fileName = file.name;
     const protocolName = fileName.replace(/\.netcanvas$/i, '');
@@ -335,7 +369,7 @@ export const useProtocolImport = ({
 
     const retryThisFile = () => {
       toastRef.current.close(toastId);
-      importProtocols([file], target);
+      startImport({ file, target, requestIdFor });
     };
 
     /** Nothing happens while a dialog waits for an answer. */
@@ -388,17 +422,18 @@ export const useProtocolImport = ({
         protocol,
         files,
         notes,
+        canBeSeparate,
       }: Pick<Parameters<typeof importNextVersion>[0], 'protocol' | 'files'> & {
         notes: ImportPipeline['upgradeNotes'];
+        canBeSeparate: boolean;
       },
     ) => {
-      const requestId = createId();
       const save = (authoringLocale?: string) =>
         importNextVersion({
           protocol,
           files,
           lineageId,
-          requestId,
+          requestId: requestIdFor(JSON.stringify([lineageId, authoringLocale])),
           authoringLocale,
         });
       let outcome = await save();
@@ -437,12 +472,15 @@ export const useProtocolImport = ({
           kind: 'refused',
           name: protocolName,
           refusal: outcome.refusal,
+          canBeSeparate,
         });
         return;
       }
       if (outcome.status !== 'draftReplaced' && outcome.status !== 'repeated') {
         throw new Error(`The protocol was refused: ${outcome.status}`);
       }
+      // The earlier attempt already used the files that it uploaded itself.
+      if (outcome.status === 'repeated') deleteUploads();
       const { savedCopy, missing } = outcome;
       updateToastPhase(toastId, 'complete', {
         description: (
@@ -464,7 +502,7 @@ export const useProtocolImport = ({
           missing,
           protocol,
         });
-      } else if (target) {
+      } else if (target && isMounted.current) {
         onOpenDraft?.(lineageId);
       }
     };
@@ -538,6 +576,8 @@ export const useProtocolImport = ({
 
       const candidates =
         inspection.status === 'new' ? [] : inspection.candidates;
+      const canBeSeparate =
+        inspection.status !== 'resembles' || inspection.canBeSeparate;
       const choice = target
         ? ({ kind: 'nextVersion', ...target } as const)
         : candidates.length === 0
@@ -546,8 +586,7 @@ export const useProtocolImport = ({
               askHowToImport({
                 fileName,
                 candidates,
-                canBeSeparate:
-                  inspection.status !== 'resembles' || inspection.canBeSeparate,
+                canBeSeparate,
               }),
             );
       if (choice === null) return;
@@ -620,6 +659,7 @@ export const useProtocolImport = ({
           protocol: validatedProtocol,
           files,
           notes: pipeline.upgradeNotes,
+          canBeSeparate,
         });
         return;
       }
@@ -627,7 +667,11 @@ export const useProtocolImport = ({
       const outcome = await importProtocol({
         protocol: validatedProtocol,
         files,
-        target: { kind: 'separate', requestId: createId(), originalFileKey },
+        target: {
+          kind: 'separate',
+          requestId: requestIdFor('separate'),
+          originalFileKey,
+        },
       });
       if (outcome.status === 'alreadyHere' || outcome.status === 'hashTaken') {
         deleteUploads();
@@ -637,6 +681,7 @@ export const useProtocolImport = ({
         return;
       }
       if (outcome.status === 'draftCreated') {
+        if (outcome.repeated) deleteUploads();
         // The dialog says that the import succeeded, and what the file lacks.
         toastRef.current.close(toastId);
         tellProblems({
@@ -709,5 +754,5 @@ export const useProtocolImport = ({
     processJobRef.current = processJob;
   });
 
-  return { importProtocols, dialogs };
+  return { importProtocols, isAsking };
 };

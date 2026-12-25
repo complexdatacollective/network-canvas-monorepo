@@ -1,6 +1,7 @@
 'use client';
 
-import { Suspense, useLayoutEffect, useState } from 'react';
+import { Suspense, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -93,9 +94,13 @@ function Creation({
   onCreated,
 }: NewProtocolDialogProps) {
   const intl = useAppIntl();
-  const { openDialog } = useDialog();
+  const { openDialog, closeAllDialogs } = useDialog();
   const isInsideGuard = useLeaveGuard() !== null;
   const [hasInput, setHasInput] = useState(false);
+  const [isOffering, setIsOffering] = useState(false);
+  // The form counts as being sent while the person chooses the base language.
+  const isUnsaved = hasInput || isOffering;
+  const wasAbandoned = useRef(false);
   const isMounted = useIsMounted();
   const offerBaseLanguage = useBaseLanguageOffer();
 
@@ -114,7 +119,7 @@ function Creation({
       },
     })) === true;
   const close = async () => {
-    if (!hasInput || (await ask())) onOpenChange(false);
+    if (!isUnsaved || (await ask())) onOpenChange(false);
   };
 
   const shared = {
@@ -124,7 +129,17 @@ function Creation({
       <>
         <InputWatcher onChange={setHasInput} />
         {open && isInsideGuard && (
-          <PageLeaveCheck hasInput={hasInput} ask={ask} />
+          <PageLeaveCheck
+            hasInput={isUnsaved}
+            ask={ask}
+            discard={() => {
+              if (!isOffering) return;
+              // The question about the language must not follow the person to
+              // the next page.
+              wasAbandoned.current = true;
+              closeAllDialogs();
+            }}
+          />
         )}
       </>
     ),
@@ -160,7 +175,17 @@ function Creation({
       {...shared}
       title={intl.formatMessage(messages.title)}
       onCreate={async ({ name, locales, defaultLocale }) => {
-        const bases = await offerBaseLanguage(locales, [], defaultLocale);
+        wasAbandoned.current = false;
+        setIsOffering(true);
+        const bases = await offerBaseLanguage(
+          locales,
+          [],
+          defaultLocale,
+        ).finally(() => {
+          // At once, because the guard reads it when the new draft is opened.
+          flushSync(() => setIsOffering(false));
+        });
+        if (wasAbandoned.current) return;
         const { lineageId } = await createBlankProtocol({
           name,
           locales: [...locales, ...bases],
@@ -189,7 +214,12 @@ function InputWatcher({
 function PageLeaveCheck({
   hasInput,
   ask,
-}: Readonly<{ hasInput: boolean; ask: () => Promise<boolean> }>) {
-  useLeaveCheck({ hasUnsaved: () => hasInput, ask });
+  discard,
+}: Readonly<{
+  hasInput: boolean;
+  ask: () => Promise<boolean>;
+  discard: () => void;
+}>) {
+  useLeaveCheck({ hasUnsaved: () => hasInput, ask, discard });
   return null;
 }

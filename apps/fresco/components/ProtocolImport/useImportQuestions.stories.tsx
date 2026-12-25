@@ -12,7 +12,7 @@ function UpgradeQuestion({
 }: {
   onAnswer: (locale: string | null) => void;
 }) {
-  const { askToUpgrade, dialogs } = useImportQuestions({});
+  const { askToUpgrade } = useImportQuestions({});
   const isAsked = useRef(false);
   useEffect(() => {
     if (isAsked.current) return;
@@ -36,7 +36,7 @@ function UpgradeQuestion({
       },
     }).then(onAnswer);
   });
-  return dialogs;
+  return null;
 }
 
 const meta = {

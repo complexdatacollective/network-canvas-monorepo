@@ -1596,6 +1596,29 @@ describe('importing the next version', () => {
       expect(addEvent).toHaveBeenCalledOnce();
     });
 
+    it('does it once when a new attempt uploads the files again', async () => {
+      const { lineageId, editor } = await start();
+      await rename(lineageId, editor, 'My changes');
+      await releaseLease(lineageId, editor);
+      const attempt = {
+        ...request(lineageId),
+        files: [await uploadPhoto('frown')],
+      };
+      const first = await importNextVersion(attempt);
+      const again = await uploadPhoto('frown');
+      const draft = await readDraft(lineageId);
+
+      expect(await importNextVersion({ ...attempt, files: [again] })).toEqual({
+        ...first,
+        status: 'repeated',
+      });
+      expect(await prisma.protocolDraft.count()).toBe(2);
+      expect(await readDraft(lineageId)).toEqual(draft);
+      expect(
+        await prisma.unreferencedFile.count({ where: { key: again.key } }),
+      ).toBe(1);
+    });
+
     it('takes the draft from nobody', async () => {
       const { lineageId } = await start();
       const before = await readDraft(lineageId);

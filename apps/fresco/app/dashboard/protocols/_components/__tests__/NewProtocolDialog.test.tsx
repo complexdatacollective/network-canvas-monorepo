@@ -246,6 +246,24 @@ describe('a new protocol in a regional language', () => {
       expect(visited()).toEqual(['/dashboard/interviews']);
     },
   );
+
+  it('asks before the page is left while the base language is offered', async () => {
+    await createInMexicanSpanish();
+    press('Leave');
+    const asked = await screen.findByRole('dialog', question);
+    expect(visited()).toEqual([]);
+    fireEvent.click(within(asked).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(visited()).toEqual(['/dashboard/settings']));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Also add Spanish?',
+          hidden: true,
+        }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(createBlankProtocol).not.toHaveBeenCalled();
+  });
 });
 
 describe('leaving the page while the dialog for a new protocol is open', () => {

@@ -33,7 +33,7 @@ vi.mock('~/actions/createProtocol', () => ({
   createProtocolFromTemplate: vi.fn(),
 }));
 vi.mock('~/hooks/useProtocolImport', () => ({
-  useProtocolImport: () => ({ importProtocols: vi.fn(), dialogs: null }),
+  useProtocolImport: () => ({ importProtocols: vi.fn(), isAsking: false }),
 }));
 
 const show = (protocols: readonly ListedProtocol[]) =>

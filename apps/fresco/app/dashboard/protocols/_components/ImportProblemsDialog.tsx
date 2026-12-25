@@ -55,6 +55,13 @@ const messages = defineMessages({
     description:
       'Explains why a protocol file could not become the next version of a stored protocol. A schema is a version of the protocol format.',
   },
+  refusedOnlyNextVersion: {
+    id: 'fresco.ImportProblemsDialog.refusedOnlyNextVersion',
+    defaultMessage:
+      'The protocol uses schema 8, and it could not be upgraded to the schema that Fresco uses for drafts. Correct the protocol in Architect, then import the corrected file.',
+    description:
+      'Explains why a protocol file could not become the next version of a stored protocol, when the file cannot be imported as a separate protocol either. A schema is a version of the protocol format. Architect is the application where protocols are made. A list of what needs to be corrected follows.',
+  },
   missingFiles: {
     id: 'fresco.ImportProblemsDialog.missingFiles',
     defaultMessage: 'Missing files',
@@ -86,7 +93,12 @@ export type ImportProblems = Readonly<
         protocol: unknown;
       }
     | { kind: 'filesMissing'; files: readonly MissingFile[] }
-    | { kind: 'refused'; refusal: MigrationRefusal }
+    | {
+        kind: 'refused';
+        refusal: MigrationRefusal;
+        /** Whether the file can be imported as a separate protocol instead. */
+        canBeSeparate: boolean;
+      }
   )
 >;
 
@@ -126,7 +138,11 @@ export default function ImportProblemsDialog({
         footer={footer()}
       >
         <Paragraph>
-          {intl.formatMessage(messages.refusedIntroduction)}
+          {intl.formatMessage(
+            problems.canBeSeparate
+              ? messages.refusedIntroduction
+              : messages.refusedOnlyNextVersion,
+          )}
         </Paragraph>
         <MigrationProblems refusal={problems.refusal} />
       </Dialog>

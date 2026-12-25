@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  type ComponentProps,
-  type ReactNode,
-  Suspense,
-  useCallback,
-  useRef,
-  useState,
-} from 'react';
+import { type ComponentProps, Suspense } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -22,6 +15,8 @@ import ImportProblemsDialog, {
 import ConfirmUpgradeDialog, {
   type Upgrade,
 } from '~/app/dashboard/protocols/_components/upgrade/ConfirmUpgradeDialog';
+
+import { useImportDialogs } from './ImportDialogsProvider';
 
 const messages = defineMessages({
   title: {
@@ -54,33 +49,28 @@ type UpgradeQuestion = Readonly<{
   upgrade: Upgrade;
 }>;
 
-type Shown = Readonly<{
-  id: number;
-  render: (open: boolean, close: () => void, remove: () => void) => ReactNode;
-}>;
-
 /**
- * The dialogs of the import. Several files can be imported at the same time,
- * so the dialogs wait for each other.
+ * The dialogs of the import. They stay when the component that uses this hook
+ * leaves the page, but then they no longer offer to open a draft, because the
+ * person is somewhere else.
  */
 export function useImportQuestions({
   onOpenDraft,
 }: {
   onOpenDraft?: (lineageId: string) => void;
 }) {
-  const [waiting, setWaiting] = useState<readonly Shown[]>([]);
-  const [closingId, setClosingId] = useState<number | null>(null);
-  const nextId = useRef(0);
-
-  const show = useCallback((render: Shown['render']) => {
-    const id = (nextId.current += 1);
-    setWaiting((others) => [...others, { id, render }]);
-  }, []);
+  const { show: showDialog, isAsking } = useImportDialogs();
+  const show = (render: Parameters<typeof showDialog>[0]) =>
+    showDialog((state) => (
+      <Suspense fallback={null}>
+        <ProtocolEditorProviders>{render(state)}</ProtocolEditorProviders>
+      </Suspense>
+    ));
 
   /** Gives `null` when the researcher cancels. */
   const askHowToImport = (question: MatchQuestion) =>
     new Promise<ImportChoice | null>((resolve) => {
-      show((open, close, remove) => {
+      show(({ open, close, remove }) => {
         const answer = (choice: ImportChoice | null) => {
           resolve(choice);
           close();
@@ -100,7 +90,7 @@ export function useImportQuestions({
   /** Gives the language of the protocol, or `null` when it is cancelled. */
   const askToUpgrade = (question: UpgradeQuestion) =>
     new Promise<string | null>((resolve) => {
-      show((_open, _close, remove) => (
+      show(({ remove }) => (
         <ImportUpgradeDialog
           {...question}
           onAnswer={(locale) => {
@@ -112,42 +102,24 @@ export function useImportQuestions({
     });
 
   const tellProblems = (problems: ImportProblems) =>
-    show((open, close, remove) => (
+    show(({ open, isCallerShown, close, remove }) => (
       <ImportProblemsDialog
         open={open}
         problems={problems}
         onOpenDraft={
-          onOpenDraft &&
-          ((lineageId) => {
-            close();
-            onOpenDraft(lineageId);
-          })
+          onOpenDraft && isCallerShown
+            ? (lineageId) => {
+                close();
+                onOpenDraft(lineageId);
+              }
+            : undefined
         }
         onClose={close}
         onExitComplete={remove}
       />
     ));
 
-  const [current] = waiting;
-  return {
-    askHowToImport,
-    askToUpgrade,
-    tellProblems,
-    dialogs: current ? (
-      <Suspense fallback={null}>
-        <ProtocolEditorProviders key={current.id}>
-          {current.render(
-            closingId !== current.id,
-            () => setClosingId(current.id),
-            () =>
-              setWaiting((others) =>
-                others.filter(({ id }) => id !== current.id),
-              ),
-          )}
-        </ProtocolEditorProviders>
-      </Suspense>
-    ) : null,
-  };
+  return { askHowToImport, askToUpgrade, tellProblems, isAsking };
 }
 
 function ImportUpgradeDialog({
