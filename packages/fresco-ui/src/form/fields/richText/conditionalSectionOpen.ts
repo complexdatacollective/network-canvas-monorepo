@@ -16,9 +16,9 @@ import { isInPopup } from './popups';
 import { branchedSectionAt } from './sectionBlocks';
 
 /*
- * When a logic block shows its settings: exactly while it is selected, or the
+ * When a conditional section shows its settings: exactly while it is selected, or the
  * selection is in one of its branches, and the researcher is working in the
- * editor. Of logic blocks in each other, only the innermost does. It needs no
+ * editor. Of conditional sections in each other, only the innermost does. It needs no
  * button: selecting something else is what puts the settings away.
  */
 
@@ -142,7 +142,7 @@ const attentionOf = (editor: Editor): Attention => {
 export const pressedOnIn = (editor: Editor): Element | null =>
   attentionOf(editor).pressedOn();
 
-/** Whether the logic block that `chrome` draws is the one being worked in. */
+/** Whether the conditional section that `chrome` draws is the one being worked in. */
 const isWorkedIn = ({ editor, getPos }: BlockChrome): boolean =>
   !editor.isDestroyed &&
   attentionOf(editor).engaged() &&
@@ -159,12 +159,12 @@ const subscribeToWork = (editor: Editor, listener: () => void) => {
 };
 
 /**
- * Whether the logic block that `chrome` draws shows its settings. What a
+ * Whether the conditional section that `chrome` draws shows its settings. What a
  * press changes is held until the press has ended, so that nothing moves
  * under the pointer between the press and its click, or as a block is
  * dragged.
  */
-export function useLogicBlockOpen(chrome: BlockChrome): boolean {
+export function useConditionalSectionOpen(chrome: BlockChrome): boolean {
   const { editor } = chrome;
   const subscribe = useCallback(
     (listener: () => void) => subscribeToWork(editor, listener),
@@ -181,14 +181,17 @@ export function useLogicBlockOpen(chrome: BlockChrome): boolean {
 }
 
 /**
- * Calls `left` once as the researcher leaves the logic block whose view this
+ * Calls `left` once as the researcher leaves the conditional section whose view this
  * is used in, while `watching`: when the selection goes out of it, when the
  * keyboard goes to something else on the page, or when a press lands outside
  * the field. For such a press it is called as its click begins, before what was
  * pressed acts on it (Undo, or the button that saves). It is never called
  * while the text is being changed or drawn, so it can change the text.
  */
-export function useLeavingLogicBlock(watching: boolean, left: () => void) {
+export function useLeavingConditionalSection(
+  watching: boolean,
+  left: () => void,
+) {
   const chrome = useContext(BlockChromeContext);
   const latest = useRef(left);
   useLayoutEffect(() => {

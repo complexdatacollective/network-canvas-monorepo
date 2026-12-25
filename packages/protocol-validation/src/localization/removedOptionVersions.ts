@@ -131,7 +131,7 @@ export const removedOptionIds = (
  * attribute or dynamic attribute `variableId` no longer has (`optionIds`): in
  * every translation of every string that can show values, wherever it is (a
  * stage's text, a form field's question, a panel's title, a node type's Label,
- * interface text), including the versions of its logic blocks.
+ * interface text), including the versions of its conditional sections.
  *
  * A version is written for an option by its id (`optionCaseKey`), so once
  * the option is deleted nothing could ever choose it, and validation refuses

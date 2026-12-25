@@ -94,16 +94,18 @@ export const seedPageWithLogic = (host: InMemoryHost) => {
  * as a researcher does: its settings show while it is selected. Resolves to
  * the section.
  */
-export const selectLogicBlock = async (
+export const selectConditionalSection = async (
   canvasElement: HTMLElement,
 ): Promise<HTMLElement> => {
   const caption = await waitFor(() => {
-    const found = canvasElement.querySelector('[data-logic-block-heading]');
+    const found = canvasElement.querySelector(
+      '[data-conditional-section-heading]',
+    );
     if (found === null) throw new Error('No conditional section');
     return found;
   });
   await userEvent.click(caption.querySelector('[lang]') ?? caption);
-  const block = caption.closest<HTMLElement>('[data-logic-block-view]');
+  const block = caption.closest<HTMLElement>('[data-conditional-section-view]');
   if (block === null) throw new Error('No conditional section');
   await waitFor(() => expect(block).toHaveAttribute('data-selected'));
   return block;

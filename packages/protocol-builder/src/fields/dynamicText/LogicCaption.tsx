@@ -3,7 +3,7 @@ import type { RichTextLogicBranchLabelProps } from '@codaco/fresco-ui/form/field
 
 import {
   conditionVersionMetaOf,
-  logicBlockMetaOf,
+  conditionalSectionMetaOf,
 } from '../../localization/messageDocument.ts';
 import { VersionLabel } from './CaseRules.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
@@ -30,7 +30,7 @@ export function LogicCaption({
       hasCondition: (conditionId) =>
         Object.hasOwn(conditions.values, conditionId),
     },
-    logicBlockMetaOf(blockMeta) ?? { kind: 'conditions' },
+    conditionalSectionMetaOf(blockMeta) ?? { kind: 'conditions' },
     branch.key,
     conditionVersionMetaOf(branch.meta),
     index,

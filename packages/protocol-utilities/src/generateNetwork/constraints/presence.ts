@@ -23,7 +23,7 @@ const ruleKey = (id: string, rule: string): string =>
  * values that the form can read: its own answers, and the values that the
  * entity already has. So a stage asks a variable when a form shows its field:
  * `asked` when the form always shows it, and `askedWhenShown` when it is
- * inside a logic block, which shows it only when the block's condition is
+ * inside a conditional section, which shows it only when the block's condition is
  * met. A value that the stage writes without a form is `given`: a prompt's
  * `additionalAttributes`, the mapped columns of a data file's row, a bin, a
  * layout or a highlight. A given value is present, so the rules of the
@@ -45,14 +45,14 @@ export type StageWrite = Readonly<{
  * Which fields count as asked.
  *
  * With `whenShown`, every field that a form may show: those that it always
- * shows and those inside a logic block. These are the rules that the
+ * shows and those inside a conditional section. These are the rules that the
  * interview may check on some route.
  *
  * Without it, only the fields that every route answers: a field that a form
  * always shows and whose variable is `required`. A participant may leave any
  * other field blank, and every rule but `required` passes a blank answer, so
  * these are the rules that the interview checks on every route. An answer
- * that a participant may leave blank, or that a logic block hides and so
+ * that a participant may leave blank, or that a conditional section hides and so
  * clears, is not certain to be present from that stage on.
  */
 type AskedFields = Readonly<{ whenShown: boolean }>;
@@ -299,7 +299,7 @@ export function tiedVariables(
  * both are present on one entity and the form asks the one that declares the
  * rule.
  *
- * With `whenShown`, a field inside a logic block is read as asked and its
+ * With `whenShown`, a field inside a conditional section is read as asked and its
  * answer as present: the rules that the interview may check, which the draw
  * reads to keep a value that an entity is given out of the way of the values
  * that it draws (`uniqueSlotsHeldEqual`). Without it, only the fields that

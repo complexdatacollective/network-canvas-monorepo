@@ -490,7 +490,7 @@ export function useTextFormatting(): Readonly<{
 /**
  * The translation of protocol text that the interview shows, as it is
  * written: the message, unformatted, and the language it is in. For text
- * that is read before it is shown (a document's logic blocks and fields;
+ * that is read before it is shown (a document's conditional sections and fields;
  * see `ContentDocument`).
  */
 export function useResolveLocalizedSource(): (

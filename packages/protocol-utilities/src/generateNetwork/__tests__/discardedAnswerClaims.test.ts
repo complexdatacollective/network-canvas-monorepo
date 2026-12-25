@@ -58,7 +58,7 @@ const formField = (variable: string) => ({
 });
 
 /**
- * A logic block that shows `content` only when a Boolean value is true. The
+ * A conditional section that shows `content` only when a Boolean value is true. The
  * tests read a value that no form asks, so the block is always hidden.
  */
 const whenTrue = (

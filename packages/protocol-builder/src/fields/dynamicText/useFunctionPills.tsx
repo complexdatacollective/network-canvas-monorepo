@@ -33,7 +33,7 @@ import type { ValueNaming } from './valueNaming.ts';
 
 /**
  * Every value in a document, as the editor holds it: its id and data, in the
- * text and in the versions of its inline logic.
+ * text and in the versions of its conditional text.
  */
 const inlineValuesIn = (
   content: unknown,
@@ -53,7 +53,7 @@ const inlineValuesIn = (
       return;
     }
     if (Array.isArray(node.content)) visit(node.content);
-    // The versions of inline logic, and the branches of a logic block.
+    // The versions of conditional text, and the branches of a conditional section.
     if (attrs !== undefined) {
       for (const value of Object.values(attrs)) {
         if (Array.isArray(value)) visit(value);

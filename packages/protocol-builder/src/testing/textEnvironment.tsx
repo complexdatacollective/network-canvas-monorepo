@@ -106,8 +106,8 @@ export function TextEnvironment({
         ruleReadingOf(scope, condition.about, { localization, locale }),
       );
     },
-    pendingLogicBlock: null,
-    setPendingLogicBlock: () => undefined,
+    pendingConditionalSection: null,
+    setPendingConditionalSection: () => undefined,
     casesAtOpening: new Set(),
     setCasesAtOpening: () => undefined,
   };

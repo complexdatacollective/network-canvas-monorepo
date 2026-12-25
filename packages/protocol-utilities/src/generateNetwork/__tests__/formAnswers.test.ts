@@ -19,7 +19,7 @@ import { generateNetwork } from '../../generateNetwork.ts';
 
 // A form's fields are answered only where a participant sees them: the
 // fields that the form's document places in the participant's language, in
-// the versions of its logic blocks that are shown. The interview clears the
+// the versions of its conditional sections that are shown. The interview clears the
 // answer to a hidden field when the form is submitted, so the network never
 // stores one.
 
@@ -54,7 +54,7 @@ const formField = (variable: string) => ({
 
 const en = (text: string): LocalizedString => ({ en: text });
 
-/** A logic block that shows `content` only when a Boolean value is true. */
+/** A conditional section that shows `content` only when a Boolean value is true. */
 const whenTrue = (
   role: 'ego' | 'node' | 'edge',
   variableId: string,
@@ -79,7 +79,7 @@ const NEVER_ASKED = testId('never-asked');
  */
 const NEVER_MET = testId('condition/never-met');
 
-/** A logic block that shows `content` only when `NEVER_MET` is met. */
+/** A conditional section that shows `content` only when `NEVER_MET` is met. */
 const onlyWhenNeverMet = (content: ContentNodes): ContentNodes[number] => ({
   kind: 'logic',
   logic: {
@@ -219,7 +219,7 @@ const egoAttributesOf = (network: NcNetwork) =>
   network.ego[entityAttributesProperty];
 
 describe('generateNetwork answers only the fields a participant sees', () => {
-  it('answers a field in a logic block only when its logic shows it', () => {
+  it('answers a field in a conditional section only when its logic shows it', () => {
     const stage = egoForm(
       [field(HAS_PARTNER), whenTrue('ego', HAS_PARTNER, [field(PARTNER_NAME)])],
       [HAS_PARTNER, PARTNER_NAME],

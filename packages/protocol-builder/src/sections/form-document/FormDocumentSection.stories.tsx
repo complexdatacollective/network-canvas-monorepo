@@ -659,7 +659,7 @@ export const MoveFieldIntoLogicBranch: Story = {
     );
     await waitFor(() =>
       expect(
-        editor.querySelector('[data-logic-block="answers"]'),
+        editor.querySelector('[data-conditional-section="answers"]'),
       ).not.toBeNull(),
     );
 
@@ -883,7 +883,7 @@ export const ConditionalSection: Story = {
     );
     const section = await waitFor(() => {
       const found = editor.querySelector<HTMLElement>(
-        '[data-logic-block-view]',
+        '[data-conditional-section-view]',
       );
       if (found === null) throw new Error('No conditional section');
       expect(found).toHaveTextContent(/If .*employed/);

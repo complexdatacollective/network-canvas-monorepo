@@ -200,7 +200,7 @@ const codebook = {
 const field = (variable: string, prefix = '') =>
   ({ kind: 'field', fieldId: testId(`${prefix}field-${variable}`) }) as const;
 
-/** A logic block that shows `content` only while a value has no answer. */
+/** A conditional section that shows `content` only while a value has no answer. */
 const whenMissing = (
   variableId: string,
   content: ContentNodes,
@@ -215,7 +215,7 @@ const whenMissing = (
   },
 });
 
-/** A logic block that shows `content` only when a Boolean value is true. */
+/** A conditional section that shows `content` only when a Boolean value is true. */
 const whenTrue = (
   variableId: string,
   content: ContentNodes,

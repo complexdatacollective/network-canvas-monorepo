@@ -309,7 +309,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
       ]);
     });
 
-    it('reports the versions of inline logic that a translation leaves out', () => {
+    it('reports the versions of conditional text that a translation leaves out', () => {
       const friend = optionCaseKey(
         testId(`option/${testVariableId('category')}/friend`),
       );

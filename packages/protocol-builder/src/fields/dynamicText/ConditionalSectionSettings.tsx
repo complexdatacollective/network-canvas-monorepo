@@ -3,8 +3,8 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import {
-  LogicBlockSettingsRow,
-  type RichTextLogicBlockActions,
+  ConditionalSectionSettingsRow,
+  type RichTextConditionalSectionActions,
   type RichTextLogicBranch,
   type RichTextLogicBranchSettingsProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
@@ -16,13 +16,13 @@ import {
   FormAnswerScopeProvider,
 } from '../../rules/formAnswerScope.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
-import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import {
   contentAfterChange,
-  type LogicBlockState,
-  logicBlockOf,
-  logicBlockStateOf,
-} from './logicBlockModel.ts';
+  type ConditionalSectionState,
+  conditionalSectionOf,
+  conditionalSectionStateOf,
+} from './conditionalSectionModel.ts';
+import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import {
   LogicCaseControl,
   useVersionDropConfirmation,
@@ -56,7 +56,7 @@ export const sectionMessages = defineMessages({
  * (`branchesWithContent`, fresco-ui's), as a change that removes cases with
  * content does.
  */
-export const useLogicBlockRemoval = (
+export const useConditionalSectionRemoval = (
   remove: () => void,
   branchesWithContent: () => readonly string[],
 ): (() => Promise<void>) => {
@@ -80,14 +80,14 @@ export const useLogicBlockRemoval = (
   };
 };
 
-type LogicBlockSettings = Readonly<{
-  state: LogicBlockState;
+type ConditionalSectionSettings = Readonly<{
+  state: ConditionalSectionState;
   /**
    * Makes a change of the logic, with the conditions that it adds, and
    * resolves to whether it was made.
    */
   change: (
-    next: LogicBlockState,
+    next: ConditionalSectionState,
     written?: Readonly<Record<string, ConditionDraft>>,
   ) => Promise<boolean>;
   /**
@@ -104,19 +104,23 @@ type LogicBlockSettings = Readonly<{
  * cases (`contentAfterChange`); a change that leaves content without a place
  * asks first.
  */
-export const useLogicBlockSettings = (
+export const useConditionalSectionSettings = (
   meta: unknown,
   branches: readonly RichTextLogicBranch[],
-  { update, branchesWithContent, fieldScope }: RichTextLogicBlockActions,
-): LogicBlockSettings => {
+  {
+    update,
+    branchesWithContent,
+    fieldScope,
+  }: RichTextConditionalSectionActions,
+): ConditionalSectionSettings => {
   const confirmDrop = useVersionDropConfirmation('content');
   const environment = useDynamicTextEnvironment();
   const { locale, formFieldVariable } = environment;
-  const state = logicBlockStateOf(meta, branches);
+  const state = conditionalSectionStateOf(meta, branches);
   return {
     state,
     change: async (next, written = {}) => {
-      const changed = logicBlockOf(next, locale);
+      const changed = conditionalSectionOf(next, locale);
       const filled = new Set(branchesWithContent());
       const { from, dropped } = contentAfterChange(
         state,
@@ -149,7 +153,7 @@ export const useLogicBlockSettings = (
  * caption: what selects the case, as the settings of conditional text show it
  * (`LogicCaseControl`).
  */
-export function LogicBlockCaseSettings({
+export function ConditionalSectionCaseSettings({
   blockMeta,
   branches,
   branch,
@@ -157,22 +161,22 @@ export function LogicBlockCaseSettings({
   ...actions
 }: RichTextLogicBranchSettingsProps) {
   const { casesAtOpening } = useDynamicTextEnvironment();
-  const { state, change, formScope } = useLogicBlockSettings(
+  const { state, change, formScope } = useConditionalSectionSettings(
     blockMeta,
     branches,
     actions,
   );
   return (
-    <LogicBlockSettingsRow place="branch" name="Case settings">
+    <ConditionalSectionSettingsRow place="branch" name="Case settings">
       <FormAnswerScopeProvider value={formScope}>
         <LogicCaseControl
-          name="logic-block"
+          name="conditional-section"
           state={state}
           apply={(next, written) => void change(next, written)}
           caseKey={branch.key}
           hadAtOpening={casesAtOpening.has(branch.key)}
         />
       </FormAnswerScopeProvider>
-    </LogicBlockSettingsRow>
+    </ConditionalSectionSettingsRow>
   );
 }

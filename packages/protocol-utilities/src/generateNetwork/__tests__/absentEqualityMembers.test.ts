@@ -27,7 +27,7 @@ import { SyntheticDataConstraintError } from '../constraints/error.ts';
 // when that variable has an answer: `sameAs: A` passes whatever B is while A
 // is unanswered (`getComparisonValue` in fresco-ui reads a variable that the
 // form asks only from the form's mounted fields). So an answer that a stage
-// does not give (hidden by a logic block, not asked when a person is added)
+// does not give (hidden by a conditional section, not asked when a person is added)
 // lends none of its rules to the answers drawn while it is absent: not its
 // `unique`, not its bounds, not its options. Here A is unique and may only
 // be 1, and B must be the same as A. While A is absent, B is free.
@@ -544,7 +544,7 @@ const codebook = {
 const field = (variable: string, prefix = '') =>
   ({ kind: 'field', fieldId: testId(`${prefix}field-${variable}`) }) as const;
 
-/** A logic block that shows `content` only when a Boolean value is true. */
+/** A conditional section that shows `content` only when a Boolean value is true. */
 const whenTrue = (
   role: 'ego' | 'node' | 'edge',
   variableId: string,
@@ -560,7 +560,7 @@ const whenTrue = (
   },
 });
 
-/** A logic block that shows `content` only while a value has no answer. */
+/** A conditional section that shows `content` only while a value has no answer. */
 const whenMissing = (
   role: 'ego' | 'node' | 'edge',
   variableId: string,
@@ -1302,7 +1302,7 @@ describe('an answer drawn before a later stage asks a rule against it', () => {
     }
   });
 
-  it('leaves room for it when a logic block may show it', () => {
+  it('leaves room for it when a conditional section may show it', () => {
     const stages = [
       nameGenerator([field(NAME), field(U_TWIN)], [NAME, U_TWIN], 3),
       alterForm(
@@ -1361,7 +1361,7 @@ describe('an answer drawn before a later stage asks a rule against it', () => {
 });
 
 describe('a later stage steers the answers drawn now and never refuses them', () => {
-  it('when a logic block that never shows the later answer would leave none', () => {
+  it('when a conditional section that never shows the later answer would leave none', () => {
     // Twin of Sole is answered when each of two people is added. The Alter
     // Form shows Sole, which is unique, may only be 1 and must be the same
     // as Twin, only when Never is true, and no stage asks Never. Drawing the
@@ -1421,7 +1421,7 @@ describe('a later stage steers the answers drawn now and never refuses them', ()
     // asks Capped, which may only be 5 and must be at least Spread, so each
     // Spread must be 5, and Spread is unique. The second person's Spread is
     // drawn without Capped, and the Alter Form, which cannot change Spread,
-    // leaves Capped blank for that person. When a logic block that never
+    // leaves Capped blank for that person. When a conditional section that never
     // shows Capped asks it instead, no answer to Capped is drawn.
     const asked = [
       nameGenerator([field(NAME), field(SPREAD)], [NAME, SPREAD], 2),
@@ -1936,7 +1936,7 @@ describe('an answer that a later form asks again', () => {
 
 describe('an answer that a later form asks again', () => {
   it('lends its rules to the answers drawn before it is asked again', () => {
-    // Matched is answered when a logic block shows it as each person is
+    // Matched is answered when a conditional section shows it as each person is
     // added, and the second Alter Form asks it again. It is unique and must
     // be the same as Answer, which the first Alter Form asks, so the two
     // people's Answers must differ.
@@ -2121,7 +2121,7 @@ describe('values that no form asks', () => {
   });
 });
 
-describe('a field inside a logic block', () => {
+describe('a field inside a conditional section', () => {
   it('is asked of everyone when the block reads only a value that no stage asks', () => {
     // A is unique and may only be 1. The block shows it while Never has no
     // answer, and no stage asks Never, so every person is asked A: two

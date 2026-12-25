@@ -59,7 +59,7 @@ describe('a page of content rather than a task', () => {
     await harness.roundTrip();
   });
 
-  it('shows a logic block of the page as its branches, and saves it unchanged', async () => {
+  it('shows a conditional section of the page as its branches, and saves it unchanged', async () => {
     const returning = dynamicValueNameFor({
       kind: 'condition',
       conditionId: SHORT,

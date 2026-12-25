@@ -64,7 +64,7 @@ const sameClearance = (one: Clearance, other: Clearance) =>
 
 /**
  * The content of a popover opened from a pill in text (a Label, a dynamic
- * attribute, a function, inline logic): below the pill, or above it where that
+ * attribute, a function, conditional text): below the pill, or above it where that
  * leaves more of it in sight, as Base UI measures the room on each side.
  * The room is the window, less the host's bars at its top and bottom (a
  * title, the bar that saves the stage), which it keeps clear of as a block's

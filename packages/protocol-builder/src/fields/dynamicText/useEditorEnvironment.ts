@@ -200,7 +200,7 @@ export function useEditorEnvironment({
       allowEgoRules ||
       writeDefinitions !== undefined ||
       Object.keys(codebook?.interview?.dynamicAttributes ?? {}).length > 0);
-  const [pendingLogicBlock, setPendingLogicBlock] =
+  const [pendingConditionalSection, setPendingConditionalSection] =
     useState<HTMLElement | null>(null);
   const [casesAtOpening, setCasesAtOpening] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -286,8 +286,8 @@ export function useEditorEnvironment({
             : undefined,
         ),
       ),
-    pendingLogicBlock,
-    setPendingLogicBlock,
+    pendingConditionalSection,
+    setPendingConditionalSection,
     casesAtOpening,
     setCasesAtOpening,
   };

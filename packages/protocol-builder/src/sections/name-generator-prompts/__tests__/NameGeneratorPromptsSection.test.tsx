@@ -584,10 +584,10 @@ describe("a name generator prompt's preview", () => {
   /**
    * The preview reads a prompt as the participant will, with each set of
    * versions folded into the pill of the value that chooses between them. The
-   * inline logic here chooses by a condition of the stage, so the preview can
+   * conditional text here chooses by a condition of the stage, so the preview can
    * only name it if the section reads the stage's conditions.
    */
-  it('shows inline logic as the pill of its versions', async () => {
+  it('shows conditional text as the pill of its versions', async () => {
     const { type, fields } = loadFixtureStage('name-generator-1');
     const named = testId('condition/named');
     const today = testId('function/today');
@@ -625,7 +625,7 @@ describe("a name generator prompt's preview", () => {
 
     // The logic is drawn as the pill of its versions, as the editor draws it.
     const logic = await waitFor(() => {
-      const pill = document.querySelector('[data-inline-logic-summary]');
+      const pill = document.querySelector('[data-conditional-text-summary]');
       expect(pill).not.toBeNull();
       return pill;
     });

@@ -103,7 +103,7 @@ describe('TranslationTable: built-in wording', () => {
 
     const cell = wordingCell('English').closest('td');
     const versions = [
-      ...(cell?.querySelectorAll('[data-inline-logic-version]') ?? []),
+      ...(cell?.querySelectorAll('[data-conditional-text-version]') ?? []),
     ];
     // The slash between two versions is drawn with the last word of the
     // version before it.

@@ -68,7 +68,7 @@ const problemsOf = (protocol: unknown) => {
 
 const CONTENT = 'stages.0.content.en';
 
-describe('logic blocks in text of several lines', () => {
+describe('conditional sections in text of several lines', () => {
   it.each([
     [
       'conditions',
@@ -90,7 +90,7 @@ describe('logic blocks in text of several lines', () => {
     expect(problemsOf(pageWith(`Hello {${NAME}}.`))).toEqual([]);
   });
 
-  it('accepts inline logic inside a sentence', () => {
+  it('accepts conditional text inside a sentence', () => {
     expect(
       problemsOf(
         pageWith(
@@ -100,7 +100,7 @@ describe('logic blocks in text of several lines', () => {
     ).toEqual([]);
   });
 
-  it('refuses a choice of versions inside a sentence that is not inline logic', () => {
+  it('refuses a choice of versions inside a sentence that is not conditional text', () => {
     expect(
       problemsOf(
         pageWith(
@@ -112,7 +112,7 @@ describe('logic blocks in text of several lines', () => {
     ]);
   });
 
-  it('refuses a whole-block choice that is not a logic block', () => {
+  it('refuses a whole-block choice that is not a conditional section', () => {
     expect(
       problemsOf(pageWith(`{${ANSWERED}, select, yes {Yes.} other {No.}}`)),
     ).toEqual([
@@ -120,7 +120,7 @@ describe('logic blocks in text of several lines', () => {
     ]);
   });
 
-  it('refuses a logic block whose condition the stage does not have', () => {
+  it('refuses a conditional section whose condition the stage does not have', () => {
     const gone = dynamicValueNameFor({
       kind: 'condition',
       conditionId: testId('gone'),
@@ -144,12 +144,12 @@ describe('logic blocks in text of several lines', () => {
 
   it.each([
     [
-      'accepts inline logic in text of one line, which has no logic blocks',
+      'accepts conditional text in text of one line, which has no conditional sections',
       `{${ANSWERED}, select, true {Their name?} other {Name?}}`,
       [],
     ],
     [
-      'refuses a choice in text of one line that is not inline logic',
+      'refuses a choice in text of one line that is not conditional text',
       `{${ANSWERED}, select, yes {Their name?} other {Name?}}`,
       [
         {

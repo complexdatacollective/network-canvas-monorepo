@@ -64,7 +64,7 @@ export const writeInCase = (
 };
 
 /**
- * Selects the `index`th block of the type `type` (`logicBlock`, `fieldBlock`,
+ * Selects the `index`th block of the type `type` (`conditionalSection`, `fieldBlock`,
  * `assetBlock`) in the editor `textbox`, with focus in the editor, as Escape
  * from its text or a click on it does in a browser. jsdom has no layout, so
  * neither the pointer nor the caret can reach a block there: the selection

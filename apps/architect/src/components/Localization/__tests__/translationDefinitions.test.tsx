@@ -265,7 +265,7 @@ const LETTERS_USE = {
 };
 
 describe('the logic that a cell of the translation table writes', () => {
-  it('is saved with the text that uses it: a new function, and the rules of a new logic block', async () => {
+  it('is saved with the text that uses it: a new function, and the rules of a new conditional section', async () => {
     const table = renderTableDefinitions();
 
     act(() => {
@@ -277,7 +277,7 @@ describe('the logic that a cell of the translation table writes', () => {
         [LETTERS]: LETTERS_USE,
       });
     });
-    // The cell's text shows the new function, and its logic block
+    // The cell's text shows the new function, and its conditional section
     // tests the new rules.
     const content = [
       `# About {${INITIALS_NAME}}, {${LETTERS_NAME}}`,
@@ -368,8 +368,8 @@ describe('the logic that the cell of a node type’s label writes', () => {
 });
 
 describe('the logic that a cell changed', () => {
-  // The English text has a logic block on whether the participant is Sam.
-  const withLogicBlock = (() => {
+  // The English text has a conditional section on whether the participant is Sam.
+  const withConditionalSection = (() => {
     const seeded = structuredClone(protocol) as unknown as {
       stages: [
         {
@@ -395,8 +395,8 @@ describe('the logic that a cell changed', () => {
     ],
   };
 
-  it('is changed when a rule of its logic block is, though the text is not', async () => {
-    const table = renderTableDefinitions(withLogicBlock);
+  it('is changed when a rule of its conditional section is, though the text is not', async () => {
+    const table = renderTableDefinitions(withConditionalSection);
     expect(table.logic().changed).toBe(false);
 
     act(() => {
@@ -428,7 +428,9 @@ describe('the logic that a cell changed', () => {
 
     /** The first cell changes the rule; the second, the function that the heading shows: it keeps the first two letters of the name in place of its initials. */
     const changeBoth = async () => {
-      const table = renderTableDefinitions(withLogicBlock, [QUESTION_EN]);
+      const table = renderTableDefinitions(withConditionalSection, [
+        QUESTION_EN,
+      ]);
       act(() => {
         table.definitions(FIRST).conditions.set({ [ASKED]: askedAlex });
       });
@@ -443,7 +445,9 @@ describe('the logic that a cell changed', () => {
 
     /** Both cells change the same rule. */
     const changeSameRule = async () => {
-      const table = renderTableDefinitions(withLogicBlock, [QUESTION_EN]);
+      const table = renderTableDefinitions(withConditionalSection, [
+        QUESTION_EN,
+      ]);
       act(() => {
         table.definitions(FIRST).conditions.set({ [ASKED]: askedAlex });
       });

@@ -594,7 +594,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
             ],
           },
         };
-        // Each sentence is inline logic: wording chosen by its "If".
+        // Each sentence is conditional text: wording chosen by its "If".
         const secondIsSamName = dynamicValueNameFor({
           kind: 'condition',
           conditionId: secondIsSam,
@@ -683,7 +683,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
     },
 
     {
-      id: 'custom-label-with-inline-logic-names-the-pair',
+      id: 'custom-label-with-conditional-text-names-the-pair',
       covers: ['codebook.node.label=custom'],
       seedNetwork: true,
       build: () => {
@@ -691,7 +691,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const nodeType = synth.addNodeType({ name: 'Person' });
         const personName = nodeType.addVariable({ name: 'name', type: 'text' });
         const close = nodeType.addVariable({ name: 'close', type: 'boolean' });
-        // The type's own Label: inline logic that marks a close person with
+        // The type's own Label: conditional text that marks a close person with
         // a star before their name, and shows anyone else by the initials of
         // their name.
         const isClose = createConditionId();

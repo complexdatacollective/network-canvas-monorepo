@@ -14,7 +14,7 @@ import {
   INFORMATION_STAGE,
   pageContentField,
   seedPageWithLogic,
-  selectLogicBlock,
+  selectConditionalSection,
   SHOWN_WHEN_MET,
 } from '../../testing/dynamicTextStories.tsx';
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
@@ -57,7 +57,9 @@ export const ABlockOfThePage: Story = {
         editor.querySelectorAll('[data-logic-branch-view]'),
       ).toHaveLength(2);
     });
-    const frame = editor.querySelector<HTMLElement>('[data-logic-block-view]');
+    const frame = editor.querySelector<HTMLElement>(
+      '[data-conditional-section-view]',
+    );
     await expect(frame).toHaveTextContent('If ego_name has an answer');
     await expect(frame).toHaveTextContent('Otherwise');
     await expect(frame).toHaveTextContent(SHOWN_WHEN_MET);
@@ -183,7 +185,7 @@ export const CaptionsInTheInterfaceLanguage: Story = {
     });
     await expectDrawnAfterThePrecedingCharacter(listed, '…');
 
-    await selectLogicBlock(canvasElement);
+    await selectConditionalSection(canvasElement);
     const addForms = await canvas.findByRole('button', {
       name: /^Add a case for each number form of/,
     });

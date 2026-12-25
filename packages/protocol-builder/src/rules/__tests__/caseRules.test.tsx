@@ -15,8 +15,8 @@ import {
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 
+import type { ConditionalSectionState } from '../../fields/dynamicText/conditionalSectionModel.ts';
 import type { FunctionRuleSource } from '../../fields/dynamicText/editorEnvironment.ts';
-import type { LogicBlockState } from '../../fields/dynamicText/logicBlockModel.ts';
 import { LogicCaseRows } from '../../fields/dynamicText/LogicSettingsControls.tsx';
 import { entitiesInContext } from '../../fields/dynamicText/useEditorEnvironment.ts';
 import { namingFor } from '../../fields/dynamicText/valueNaming.ts';
@@ -50,7 +50,7 @@ let latest: ConditionDraft = { rules: [] };
 const CONDITION = testId('condition/if');
 
 /** One case by rules, whose condition is `CONDITION`, and its owner. */
-const ONE_CASE: LogicBlockState = {
+const ONE_CASE: ConditionalSectionState = {
   kind: 'rules',
   conditionVersions: [{ conditionId: CONDITION, when: 'met' }],
   value: undefined,
@@ -359,11 +359,11 @@ describe('what the rules of a case are checked against', () => {
 });
 
 /**
- * A logic block or dynamic attribute gives a piped value a version for when
+ * A conditional section or dynamic attribute gives a piped value a version for when
  * it is missing through a rule that asks whether the attribute has an answer:
  * "If: Participant has first_name", otherwise the wording without it.
  */
-describe('the rules of a logic block', () => {
+describe('the rules of a conditional section', () => {
   it('can ask whether one of the participant’s attributes has an answer', async () => {
     const user = userEvent.setup();
     renderControl({

@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 
 import { assetBlockInsertion } from '../richText/assetBlockNode';
 import type { RichTextAssetBlockViewProps } from '../richText/assetBlockNode';
+import { conditionalSectionInsertion } from '../richText/conditionalSectionNode';
 import { fieldBlockInsertion } from '../richText/fieldBlockNode';
-import { logicBlockInsertion } from '../richText/logicBlockNode';
 import {
   branch,
   doc,
@@ -156,7 +156,7 @@ const CARETS: readonly Readonly<{
   {
     where: 'inside a list item',
     caret: caretIn('One', 1),
-    // A list item holds no field or logic block. Its first line becomes a
+    // A list item holds no field or conditional section. Its first line becomes a
     // heading once it is lifted out of the list.
     expected: {
       field: false,
@@ -198,7 +198,7 @@ const CARETS: readonly Readonly<{
     pastedField: false,
   },
   {
-    where: 'in a branch of a logic block',
+    where: 'in a branch of a conditional section',
     caret: caretIn('Shown', 2),
     expected: {
       field: true,
@@ -247,7 +247,7 @@ const nodesOf = (content: JSONContent): JSONContent[] => [
   ...(content.content ?? []).flatMap(nodesOf),
 ];
 
-/** The field `f1` and the logic block, as they are now. */
+/** The field `f1` and the conditional section, as they are now. */
 const originals = (editor: Editor) => {
   const nodes = nodesOf(json(editor));
   return {
@@ -302,8 +302,10 @@ describe('what can be put in or changed at the caret', () => {
           ),
         ],
         logic: [
-          view.insert().canInsertLogicBlocks,
-          can.command(logicBlockInsertion(null, [{ key: 'a', meta: null }])),
+          view.insert().canInsertConditionalSections,
+          can.command(
+            conditionalSectionInsertion(null, [{ key: 'a', meta: null }]),
+          ),
         ],
         rule: [
           await menuOffers(user, 'Insert', /^Horizontal line/),
@@ -516,7 +518,7 @@ describe('what can be put in or changed at the caret', () => {
     expect(types.slice(3, 6)).toEqual([
       'fieldBlock',
       'assetBlock',
-      'logicBlock',
+      'conditionalSection',
     ]);
 
     act(() => {
@@ -643,7 +645,7 @@ describe('what can be put in or changed at the caret', () => {
     }
   });
 
-  it('lifts a line out of a list, and makes a heading a paragraph, without taking it out of a logic block', async () => {
+  it('lifts a line out of a list, and makes a heading a paragraph, without taking it out of a conditional section', async () => {
     const listInBranch = doc(
       logic(
         { kind: 'conditions' },

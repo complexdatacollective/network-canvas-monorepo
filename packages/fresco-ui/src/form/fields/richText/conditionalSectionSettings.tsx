@@ -19,8 +19,8 @@ import {
   selectBlock,
 } from './blockFrames';
 import { opensListOutside, selectionTopOf } from './blockShelf';
-import { LOGIC_BLEED, LOGIC_INSET } from './logicBlockGeometry';
-import { pressedOnIn } from './logicBlockOpen';
+import { LOGIC_BLEED, LOGIC_INSET } from './conditionalSectionGeometry';
+import { pressedOnIn } from './conditionalSectionOpen';
 
 /**
  * A press between the controls of a row leaves the caret and the focus where
@@ -39,7 +39,7 @@ const keepFocus = (event: ReactMouseEvent<HTMLDivElement>) => {
 };
 
 /**
- * A row of a logic block's settings, drawn in place while the block is
+ * A row of a conditional section's settings, drawn in place while the block is
  * selected or the caret is in it: above its branches (`start`), in the place
  * of a branch's label (`branch`), or below its branches (`end`). It is on the
  * surface that a block's shelf (`BlockShelf`) is on, as wide as the block's
@@ -50,7 +50,7 @@ const keepFocus = (event: ReactMouseEvent<HTMLDivElement>) => {
  * Escape in it selects the block and gives the text the keyboard, unless
  * `onEscape` says otherwise.
  */
-export function LogicBlockSettingsRow({
+export function ConditionalSectionSettingsRow({
   place,
   name,
   onEscape,
@@ -129,7 +129,7 @@ type HoldStillProps = Readonly<{ chrome: BlockChrome; open: boolean }>;
 type Held = Readonly<{ top: () => number | null; before: number }> | null;
 
 /**
- * Holds the page still as a logic block's settings show and go: what was
+ * Holds the page still as a conditional section's settings show and go: what was
  * pressed, or else the selection, stays where it was in the window, and the
  * page is scrolled by as much as the settings above it take. A class, as only
  * a class can measure the page just before React changes it.

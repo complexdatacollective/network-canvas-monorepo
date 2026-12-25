@@ -4,7 +4,7 @@ import { GapCursor } from '@tiptap/pm/gapcursor';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it, vi } from 'vitest';
 
-import { setLogicBlock } from '../richText/logicBlockNode';
+import { setConditionalSection } from '../richText/conditionalSectionNode';
 import {
   branch,
   doc,
@@ -30,7 +30,7 @@ const positionOf = (editor: Editor, words: string): number => {
   return first;
 };
 
-describe('a logic block', () => {
+describe('a conditional section', () => {
   it('is put in by the insert tools with one empty branch for each case, selected', async () => {
     const view = renderSections({ value: doc(paragraph(text('Intro'))) });
     const editor = await view.editor();
@@ -40,7 +40,7 @@ describe('a logic block', () => {
 
     let element: HTMLElement | null = null;
     act(() => {
-      element = view.commands().insertLogicBlock(IF_ELSE, [
+      element = view.commands().insertConditionalSection(IF_ELSE, [
         { key: 'if', meta: { condition: 'c1' } },
         { key: 'otherwise', meta: null },
       ]);
@@ -76,7 +76,7 @@ describe('a logic block', () => {
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     try {
       act(() => {
-        view.commands().insertLogicBlock(IF_ELSE, [
+        view.commands().insertConditionalSection(IF_ELSE, [
           { key: 'if', meta: { condition: 'c1' } },
           { key: 'otherwise', meta: null },
         ]);
@@ -102,7 +102,7 @@ describe('a logic block', () => {
       editor.commands.focus();
       editor.commands.setTextSelection(1 + 'In'.length);
       editor.commands.insertContent('side, in');
-      view.commands().insertLogicBlock(IF_ELSE, [
+      view.commands().insertConditionalSection(IF_ELSE, [
         { key: 'if', meta: { condition: 'c1' } },
         { key: 'otherwise', meta: null },
       ]);
@@ -161,7 +161,7 @@ describe('a logic block', () => {
     ).toBe(false);
   });
 
-  it('holds any blocks in its branches, fields and other logic blocks included', async () => {
+  it('holds any blocks in its branches, fields and other conditional sections included', async () => {
     const nested = doc(
       logic(
         IF_ELSE,
@@ -201,7 +201,7 @@ describe('a logic block', () => {
     const editor = await view.editor();
 
     act(() => {
-      setLogicBlock(editor, 0, { kind: 'answers' }, [
+      setConditionalSection(editor, 0, { kind: 'answers' }, [
         { key: 'missing', meta: null },
         { key: 'if', meta: { renamed: true } },
       ]);
@@ -243,7 +243,7 @@ describe('a logic block', () => {
     const editor = await view.editor();
 
     act(() => {
-      setLogicBlock(editor, 0, { kind: 'number' }, [
+      setConditionalSection(editor, 0, { kind: 'number' }, [
         { key: 'one', meta: null, from: 'if' },
         // Named a second time: it starts empty, so a field stays in the
         // document once.
@@ -284,7 +284,7 @@ describe('a logic block', () => {
     });
 
     act(() => {
-      setLogicBlock(editor, 0, { kind: 'number' }, [
+      setConditionalSection(editor, 0, { kind: 'number' }, [
         { key: 'one', meta: null, from: 'otherwise' },
         { key: 'other', meta: null, from: 'if' },
       ]);
@@ -294,7 +294,7 @@ describe('a logic block', () => {
     expect(from).toBe(positionOf(editor, 'otherwise'));
 
     act(() => {
-      setLogicBlock(editor, 0, { kind: 'number' }, [
+      setConditionalSection(editor, 0, { kind: 'number' }, [
         { key: 'other', meta: null },
       ]);
     });
@@ -306,7 +306,7 @@ describe('a logic block', () => {
     const view = renderSections();
     const editor = await view.editor();
     const { nodes } = editor.schema;
-    const blockType = nodes.logicBlock;
+    const blockType = nodes.conditionalSection;
     const fieldType = nodes.fieldBlock;
     if (blockType === undefined || fieldType === undefined) {
       throw new Error('no sections');
@@ -324,7 +324,7 @@ describe('a logic block', () => {
   });
 });
 
-describe('the branches of a logic block that show something', () => {
+describe('the branches of a conditional section that show something', () => {
   it('are read from the document as it is now', async () => {
     const view = renderSections({
       value: doc(
@@ -345,7 +345,7 @@ describe('the branches of a logic block that show something', () => {
     await waitFor(() => expect(withContent()).toEqual(['if', 'missing']));
 
     act(() => {
-      setLogicBlock(editor, 0, IF_ELSE, [
+      setConditionalSection(editor, 0, IF_ELSE, [
         { key: 'otherwise', meta: null },
         { key: 'missing', meta: null },
       ]);
@@ -354,7 +354,7 @@ describe('the branches of a logic block that show something', () => {
   });
 });
 
-describe('the fields that a logic block sees', () => {
+describe('the fields that a conditional section sees', () => {
   it('are told apart by whether they are inside the block, in another version of a block around it, or elsewhere', async () => {
     const inner = logic(
       { kind: 'inner' },
@@ -405,7 +405,7 @@ describe('the fields that a logic block sees', () => {
   });
 });
 
-describe('the settings of a logic block', () => {
+describe('the settings of a conditional section', () => {
   const NESTED = doc(
     paragraph(text('Before')),
     logic(
@@ -512,7 +512,7 @@ describe('the settings of a logic block', () => {
     expect(editor.state.selection.from).toBe(positionOf(editor, 'After'));
     await waitFor(() => expect(shownBy()).toBe(null));
 
-    // Outside a logic block, the key goes on to what the editor stands in.
+    // Outside a conditional section, the key goes on to what the editor stands in.
     expect(pressEscape(dom)).toBe(true);
     expect(selectionOf(editor)).toBe('paragraph');
   });

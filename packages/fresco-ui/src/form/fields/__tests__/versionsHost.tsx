@@ -9,7 +9,7 @@ import { inlineValuesFor } from '../../../testing/inlineValues';
 import { withSafeTypingIntoRichText } from '../../../testing/withSafeTypingIntoRichText';
 import type { RichTextCommands } from '../richText/insertTools';
 import RichTextEditorField, {
-  type RichTextLogicBlocks,
+  type RichTextConditionalSections,
   type RichTextVersionsActivate,
   type RichTextVersionsHandle,
   type RichTextVersionsSettings,
@@ -29,7 +29,7 @@ const editorOf = (element: HTMLElement): Editor => {
 
 export const META = { logic: 'condition', condition: 'c1' };
 
-/** Inline logic as the value holds it: "Are you / Is {name} / Is this person". */
+/** Conditional text as the value holds it: "Are you / Is {name} / Is this person". */
 export const logic = (
   versions: readonly Readonly<{
     key: string;
@@ -42,7 +42,7 @@ export const logic = (
 ): JSONContent => ({
   type: 'versions',
   attrs: {
-    label: 'Logic',
+    label: 'Conditional text',
     meta: META,
     versions: versions.map(({ key, content }) => ({
       key,
@@ -66,7 +66,7 @@ type Opened = Readonly<{
 }>;
 
 /** What the settings that `Host` gives are called. */
-export const SETTINGS = { name: 'Logic settings' };
+export const SETTINGS = { name: 'Conditional text settings' };
 
 type Close = Readonly<{
   handle: RichTextVersionsHandle;
@@ -135,7 +135,7 @@ function Settings({ handle }: { handle: RichTextVersionsHandle }) {
 }
 
 /**
- * A field (of one line, unless `multiLine`) that contains inline logic, and
+ * A field (of one line, unless `multiLine`) that contains conditional text, and
  * gives its settings: a Show field for each version, with a one-value
  * Attribute tool. Those of logic inside a version of it stay open with it.
  */
@@ -146,7 +146,7 @@ function Host({
   commandsRef,
   changeMode = 'input',
   multiLine = false,
-  logicBlocks,
+  conditionalSections,
   onClose,
   closesOnOutsidePress,
 }: {
@@ -156,7 +156,7 @@ function Host({
   commandsRef?: React.Ref<RichTextCommands>;
   changeMode?: 'input' | 'blur';
   multiLine?: boolean;
-  logicBlocks?: RichTextLogicBlocks;
+  conditionalSections?: RichTextConditionalSections;
   onClose?: (closed: Close) => void;
   closesOnOutsidePress?: () => boolean;
 }) {
@@ -180,7 +180,7 @@ function Host({
       name="question"
       aria-label="Question"
       singleLine={!multiLine}
-      {...(logicBlocks !== undefined && { logicBlocks })}
+      {...(conditionalSections !== undefined && { conditionalSections })}
       changeMode={changeMode}
       inlineValues={inlineValuesFor({ name: 'Name' })}
       versions={{
@@ -248,7 +248,7 @@ export const renderHost = (
     },
     pill: () =>
       screen.findByRole('button', {
-        name: 'Logic: Are you / Is Name / Is this person',
+        name: 'Conditional text: Are you / Is Name / Is this person',
       }),
   };
 };

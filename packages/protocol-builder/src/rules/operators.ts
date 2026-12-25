@@ -805,7 +805,7 @@ export const rangeSatisfiesComparison = (
  * A presence rule about an attribute asks whether it has been answered, by
  * the definition that a form's required check uses (`isUnanswered`: blank
  * text and an empty list are no answer). Every rule reads it so — skip logic,
- * filters, and the rules of a logic block, a dynamic attribute or a dynamic
+ * filters, and the rules of a conditional section, a dynamic attribute or a dynamic
  * label (`predicate` in `@codaco/network-query`) — so every rule editor
  * offers it.
  *

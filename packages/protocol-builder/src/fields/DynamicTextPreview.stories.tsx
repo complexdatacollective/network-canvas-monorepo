@@ -95,13 +95,13 @@ export const ShowingAValue: Story = {
 const CONDITION = 'condition_6f1c2a4e_0b3d_4c5e_9f7a_1d2e3f4a5b6c';
 
 /**
- * Inline logic in a row drawn on a coloured card, as a list of prompts or
+ * Conditional text in a row drawn on a coloured card, as a list of prompts or
  * fields draws its rows: the pill, its logic mark and the slash between its
  * versions are drawn in the colour of the text on the card, as the attribute
- * pills there are. In the logic block's own colour they were all but
+ * pills there are. In the conditional section's own colour they were all but
  * invisible on a purple card.
  */
-export const InlineLogicOnACard: Story = {
+export const ConditionalTextOnACard: Story = {
   args: {
     children: (
       <div
@@ -123,9 +123,9 @@ export const InlineLogicOnACard: Story = {
     const card = await canvas.findByTestId('card');
     const pill = await waitFor(() => {
       const found = card.querySelector<HTMLElement>(
-        '[data-inline-logic-summary]',
+        '[data-conditional-text-summary]',
       );
-      if (found === null) throw new Error('No pill of inline logic yet.');
+      if (found === null) throw new Error('No pill of conditional text yet.');
       return found;
     });
     await expect(pill).toHaveTextContent(
@@ -137,7 +137,7 @@ export const InlineLogicOnACard: Story = {
     const separator = pill.querySelector('[aria-hidden="true"]:not(svg)');
     await expect(mark).not.toBeNull();
     await expect(separator).toHaveTextContent('/');
-    // The mark is drawn in the card's text colour, not the logic block's
+    // The mark is drawn in the card's text colour, not the conditional section's
     // blue. The slash and the pill's edge are the same colour, faded.
     await expect(getComputedStyle(mark as Element).color).toBe(textColour);
   },

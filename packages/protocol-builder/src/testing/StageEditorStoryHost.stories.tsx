@@ -405,7 +405,7 @@ export const BlockChromeNeverCoversContent: Story = {
       return found;
     });
     const section = editor.querySelector<HTMLElement>(
-      '[data-logic-block-view]',
+      '[data-conditional-section-view]',
     );
     if (section === null) throw new Error('No conditional section');
     await handleOfPointedSection(editor, section);

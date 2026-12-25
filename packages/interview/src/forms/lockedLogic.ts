@@ -33,12 +33,12 @@ export type FormLogicPlace = Readonly<{
  */
 export type SettledFormDocument = Readonly<{
   /**
-   * The document, with each logic block that cannot be decided showing every
+   * The document, with each conditional section that cannot be decided showing every
    * one of its versions.
    */
   reading: FormDocumentReading;
   /**
-   * The ids of the fields inside a logic block that cannot be decided, at
+   * The ids of the fields inside a conditional section that cannot be decided, at
    * any depth and in any of its versions. Each is a locked question.
    */
   undecided: ReadonlySet<string>;
@@ -129,7 +129,7 @@ const mapVersions = <T>(logic: Logic<T>, map: (content: T) => T): Logic<T> => {
  *
  * Logic that reads a locked answer cannot be decided: the answer may be
  * anything, and the form leaves it out. So nothing that such logic shows or
- * hides may change. A logic block that reads a locked answer, through its
+ * hides may change. A conditional section that reads a locked answer, through its
  * conditions, the functions and dynamic attributes they compare, or the value
  * it chooses by, even
  * beside answers that are not locked, shows every one of its versions, and

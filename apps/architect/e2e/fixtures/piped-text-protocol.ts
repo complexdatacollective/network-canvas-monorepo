@@ -356,9 +356,9 @@ export const FORM_FIELD_IDS = {
 
 /**
  * The protocol of `protocolWithSpanishForm`, whose English form text also
- * has inline logic in its heading ("About you, happy friend" for a happy
+ * has conditional text in its heading ("About you, happy friend" for a happy
  * participant, "About you, friend" otherwise) and asks the age only of a
- * happy participant, in a logic block on the mood.
+ * happy participant, in a conditional section on the mood.
  */
 export function protocolWithFormLogic(): CurrentProtocol {
   const protocol = protocolWithSpanishForm();

@@ -33,16 +33,19 @@ const fastRefreshCheck = async (): Promise<Validate> => {
   return (id, before, after) => validate(id, before, after);
 };
 
-describe('the node views of a logic block', () => {
+describe('the node views of a conditional section', () => {
   it('can be updated in place by React Fast Refresh when they are edited', async () => {
     const check = await fastRefreshCheck();
-    const before: Exports = await import('../richText/logicBlockViews');
+    const before: Exports = await import('../richText/conditionalSectionViews');
     vi.resetModules();
-    const after: Exports = await import('../richText/logicBlockViews');
+    const after: Exports = await import('../richText/conditionalSectionViews');
 
     // Evaluated again, as an edit evaluates it.
     expect(after).not.toBe(before);
-    expect(Object.keys(after)).toEqual(['LogicBlockView', 'LogicBranchView']);
-    expect(check('logicBlockViews', before, after)).toBeUndefined();
+    expect(Object.keys(after)).toEqual([
+      'ConditionalSectionView',
+      'LogicBranchView',
+    ]);
+    expect(check('conditionalSectionViews', before, after)).toBeUndefined();
   });
 });

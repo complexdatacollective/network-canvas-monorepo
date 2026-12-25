@@ -107,7 +107,7 @@ export type GenerateNetworkParams = {
    * The language that the participant reads, as a locale tag. Forms are
    * answered as the form's document in this language asks them: a field that
    * the document does not place is neither drawn nor checked against its
-   * rules, and a field that a logic block hides is not answered. A form without a document in this language is read in
+   * rules, and a field that a conditional section hides is not answered. A form without a document in this language is read in
    * the closest related language, else in the protocol's default language
    * (see `localization`).
    */

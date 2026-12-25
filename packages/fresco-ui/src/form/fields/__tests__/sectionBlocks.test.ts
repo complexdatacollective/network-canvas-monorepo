@@ -117,7 +117,7 @@ describe('moving a section from the keyboard', () => {
     expect($from.parentOffset).toBe(3);
   });
 
-  it('moves a field into a logic block’s branches, through them, and out again', async () => {
+  it('moves a field into a conditional section’s branches, through them, and out again', async () => {
     const view = renderSections({
       value: doc(
         field('f1', 'age', 'How old?'),
@@ -193,7 +193,7 @@ describe('moving a section from the keyboard', () => {
     );
   });
 
-  it('moves a whole logic block, with what it holds', async () => {
+  it('moves a whole conditional section, with what it holds', async () => {
     const view = renderSections({
       value: doc(
         paragraph(text('One')),
@@ -522,7 +522,7 @@ describe('dragging a block by its handle', () => {
     const fieldAt = 5;
     const fieldSize = editor.state.doc.nodeAt(fieldAt)?.nodeSize ?? 0;
     const logicAt = fieldAt + fieldSize;
-    // The start of the branch: inside the logic block, inside the branch.
+    // The start of the branch: inside the conditional section, inside the branch.
     const branchStart = logicAt + 2;
 
     act(() => {

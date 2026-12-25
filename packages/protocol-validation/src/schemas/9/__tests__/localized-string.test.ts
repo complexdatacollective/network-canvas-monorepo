@@ -474,8 +474,8 @@ describe('versions of text of several lines', () => {
   const VERSIONS =
     'Hello\n\n{name, select, missing {there} other {{name},\nwelcome}}';
 
-  // Each version of a logic block is text of several lines of its own.
-  it('may contain a line break in a logic block of markdown', () => {
+  // Each version of a conditional section is text of several lines of its own.
+  it('may contain a line break in a conditional section of markdown', () => {
     expect(issuesOf(stageTextOf('markdown'), { en: VERSIONS })).toEqual([]);
     expect(
       issuesOf(stageTextOf('markdown'), {
@@ -484,9 +484,9 @@ describe('versions of text of several lines', () => {
     ).toEqual([]);
   });
 
-  // Plain text has only inline logic, and a version of inline logic is one
+  // Plain text has only conditional text, and a version of conditional text is one
   // line.
-  it('are refused in plain text, which has no logic blocks', () => {
+  it('are refused in plain text, which has no conditional sections', () => {
     expect(issuesOf(stageTextOf('plain'), { en: VERSIONS })).toEqual([
       { message: CONTENT_DOCUMENT_PROBLEMS.inlineChoice, path: ['en'] },
     ]);
@@ -518,7 +518,7 @@ describe('a value inside a link address of formatted text', () => {
       'See [your page][page].\n\n[page]: https://example.com/{today}',
     ],
     [
-      'in a link reference definition after a logic block',
+      'in a link reference definition after a conditional section',
       'See [your page][page].\n\n{name, select, missing {Hello} other {Welcome}}\n\n[page]: https://example.com "For {name}"',
     ],
   ])('is refused %s', (_where, message) => {

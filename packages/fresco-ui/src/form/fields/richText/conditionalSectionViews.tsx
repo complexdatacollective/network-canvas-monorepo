@@ -22,30 +22,30 @@ import {
   selectBlockKeepingFocus,
 } from './blockFrames';
 import { useSelectionInBlock } from './blockShelf';
-import { dispatchRemoval, takeBackInsertion } from './insertionTakeBack';
-import { LOGIC_BLEED, LOGIC_INSET } from './logicBlockGeometry';
+import { LOGIC_BLEED, LOGIC_INSET } from './conditionalSectionGeometry';
 import {
   branchesOf,
   branchesWithContent,
   branchOf,
-  logicBlockFieldScope,
+  conditionalSectionFieldScope,
   NO_FIELD_SCOPE,
-  type RichTextLogicBlockActions,
-  setLogicBlock,
-} from './logicBlockNode';
-import { useLogicBlockOpen } from './logicBlockOpen';
-import { LogicBlocksContext } from './logicBlocksContext';
-import { HoldStill } from './logicBlockSettings';
+  type RichTextConditionalSectionActions,
+  setConditionalSection,
+} from './conditionalSectionNode';
+import { useConditionalSectionOpen } from './conditionalSectionOpen';
+import { ConditionalSectionsContext } from './conditionalSectionsContext';
+import { HoldStill } from './conditionalSectionSettings';
+import { dispatchRemoval, takeBackInsertion } from './insertionTakeBack';
 import { SplitIcon } from './SplitIcon';
 
 /*
- * The node views of a logic block and of its branches. This module exports
+ * The node views of a conditional section and of its branches. This module exports
  * React components only, so that React Fast Refresh can update them in
  * place while the editor stays mounted.
  */
 
 /*
- * How a logic block is drawn. At rest: a rail down the start from a round
+ * How a conditional section is drawn. At rest: a rail down the start from a round
  * node, with a branch to the label of each case, and a pale line down what
  * the case shows. While its settings are shown, its frame is the one box round
  * the cases, which reach it and each other, each under a band of its settings.
@@ -91,23 +91,23 @@ const caseContentClass = ({ configured, empty }: CaseState) => {
 };
 
 /**
- * What a logic block's view, and the settings of each of its branches, can
+ * What a conditional section's view, and the settings of each of its branches, can
  * do with the block and ask of it.
  */
-const logicBlockActions = (
+const conditionalSectionActions = (
   { editor, getPos }: BlockChrome,
   editable: boolean,
-): RichTextLogicBlockActions => ({
+): RichTextConditionalSectionActions => ({
   update: (meta, branches) => {
     const position = getPos();
     if (!editable || position === undefined) return;
-    setLogicBlock(editor, position, meta, branches);
+    setConditionalSection(editor, position, meta, branches);
   },
   fieldScope: () => {
     const position = getPos();
     return position === undefined
       ? NO_FIELD_SCOPE
-      : logicBlockFieldScope(editor.state.doc, position);
+      : conditionalSectionFieldScope(editor.state.doc, position);
   },
   branchesWithContent: () => {
     const position = getPos();
@@ -118,21 +118,21 @@ const logicBlockActions = (
 });
 
 /**
- * A logic block, drawn as part of the document: it has no box and no heading
+ * A conditional section, drawn as part of the document: it has no box and no heading
  * of its own. Its frame and its handle are drawn outside it (see
  * `BlockFrameLayer`).
  */
-export function LogicBlockView({
+export function ConditionalSectionView({
   node,
   selected,
   editor,
   getPos,
   deleteNode,
 }: ReactNodeViewProps) {
-  const { blocks, editable, active } = useContext(LogicBlocksContext);
+  const { blocks, editable, active } = useContext(ConditionalSectionsContext);
   const frame = useRef<HTMLElement>(null);
   const chrome = useMemo(() => ({ editor, getPos }), [editor, getPos]);
-  const open = useLogicBlockOpen(chrome) && editable;
+  const open = useConditionalSectionOpen(chrome) && editable;
   const content = (
     <NodeViewContent
       data-logic-branches=""
@@ -142,7 +142,7 @@ export function LogicBlockView({
   return (
     <NodeViewWrapper
       ref={frame}
-      data-logic-block-view=""
+      data-conditional-section-view=""
       data-selected={selected || undefined}
       // Its settings' margins stay inside it (`flow-root`).
       className="relative flow-root"
@@ -160,7 +160,7 @@ export function LogicBlockView({
             editable={editable}
             active={active}
             open={open}
-            {...logicBlockActions(chrome, editable)}
+            {...conditionalSectionActions(chrome, editable)}
             remove={() => {
               if (!editable) return;
               deleteNode();
@@ -196,14 +196,14 @@ export function LogicBlockView({
 }
 
 /**
- * One branch of a logic block: its label, and what it shows, joined to it.
+ * One branch of a conditional section: its label, and what it shows, joined to it.
  * While the block is being worked in, the settings of the branch
  * (`BranchSettings`) stand in the place of its label, and are stronger while
  * the caret is in it. At rest, a branch that shows nothing says so beside its
  * label (`emptyBranchText`).
  */
 export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
-  const { blocks, editable } = useContext(LogicBlocksContext);
+  const { blocks, editable } = useContext(ConditionalSectionsContext);
   const position = getPos();
   const $branch =
     position === undefined ? null : editor.state.doc.resolve(position);
@@ -229,7 +229,7 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
     [editor, getPos],
   );
   const selectionInBranch = useSelectionInBlock(branchChrome);
-  const configured = useLogicBlockOpen(blockChrome) && editable;
+  const configured = useConditionalSectionOpen(blockChrome) && editable;
   const state: CaseState = { first: index === 0, configured, empty };
 
   // A press on a label selects the block, as a press on a field outside its
@@ -251,7 +251,7 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
       className={cx('group/case relative flow-root', caseClass(state))}
     >
       {blocks !== null && (
-        // The label says its own language (`RichTextLogicBlocks.BranchLabel`).
+        // The label says its own language (`RichTextConditionalSections.BranchLabel`).
         // The keyboard selects the block with Escape.
         // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
         <div
@@ -259,7 +259,7 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
           onMouseDown={pressLabel}
           data-logic-caption=""
           // The first label stands for the heading of the block.
-          data-logic-block-heading={index === 0 ? '' : undefined}
+          data-conditional-section-heading={index === 0 ? '' : undefined}
           className="max-w-full cursor-default select-none"
         >
           {configured ? (
@@ -270,7 +270,7 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
                 branches={block === undefined ? [] : branchesOf(block)}
                 branch={branch}
                 index={index}
-                {...logicBlockActions(blockChrome, editable)}
+                {...conditionalSectionActions(blockChrome, editable)}
               />
             </BlockChromeContext>
           ) : (

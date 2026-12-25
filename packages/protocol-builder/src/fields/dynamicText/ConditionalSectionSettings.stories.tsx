@@ -7,7 +7,7 @@ import {
 } from '@codaco/fresco-ui/storybook-support/blockChrome';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 
-import { selectLogicBlock } from '../../testing/dynamicTextStories.tsx';
+import { selectConditionalSection } from '../../testing/dynamicTextStories.tsx';
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import {
   byAge,
@@ -69,14 +69,16 @@ const DELETE = { name: 'Delete conditional section' };
 
 const sectionsIn = (canvasElement: HTMLElement) =>
   Array.from(
-    canvasElement.querySelectorAll<HTMLElement>('[data-logic-block-view]'),
+    canvasElement.querySelectorAll<HTMLElement>(
+      '[data-conditional-section-view]',
+    ),
   );
 
 const settingsIn = (canvasElement: HTMLElement) =>
   within(canvasElement).queryByRole('group', SETTINGS);
 
 const select = async (canvasElement: HTMLElement) => {
-  const section = await selectLogicBlock(canvasElement);
+  const section = await selectConditionalSection(canvasElement);
   await within(section).findByRole('group', SETTINGS);
   return section;
 };
@@ -245,7 +247,7 @@ export const Nested: Story = {
     await userEvent.click(canvas.getByText(ADULT_CONTENT));
     await waitFor(() =>
       expect(
-        settingsIn(canvasElement)?.closest('[data-logic-block-view]'),
+        settingsIn(canvasElement)?.closest('[data-conditional-section-view]'),
       ).toBe(outer),
     );
   },
@@ -518,10 +520,16 @@ export const RightToLeft: Story = {
   },
   play: async ({ canvasElement }) => {
     const caption = await waitFor(() =>
-      boxOf(canvasElement.querySelector('[data-logic-block-heading] [lang]')),
+      boxOf(
+        canvasElement.querySelector(
+          '[data-conditional-section-heading] [lang]',
+        ),
+      ),
     );
     const mark = boxOf(
-      canvasElement.querySelector('[data-logic-block-heading] [aria-hidden]'),
+      canvasElement.querySelector(
+        '[data-conditional-section-heading] [aria-hidden]',
+      ),
     );
     await expect(mark.left).toBeGreaterThanOrEqual(caption.right);
   },

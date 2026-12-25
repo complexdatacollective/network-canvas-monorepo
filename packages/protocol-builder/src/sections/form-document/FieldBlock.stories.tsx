@@ -551,7 +551,7 @@ export const LongNameRightToLeft: Story = {
 };
 
 /**
- * A field in a branch of a logic block shows its tab on its top edge, as any
+ * A field in a branch of a conditional section shows its tab on its top edge, as any
  * field does, and opens its settings under it.
  */
 export const FieldInsideALogicBranch: Story = {

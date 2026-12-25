@@ -1398,7 +1398,7 @@ const useRuleCascade = (
 
 /**
  * A rule's attribute list. Dynamic attributes have a group of their own, after
- * the other attributes; a list with none has no groups. In a logic block of a
+ * the other attributes; a list with none has no groups. In a conditional section of a
  * form, the answers on the form come first (`FormAnswerScopeProvider`).
  */
 const useAttributeList = (

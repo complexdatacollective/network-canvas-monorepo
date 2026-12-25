@@ -30,7 +30,7 @@ const isWordCharacter = (unit: Unit | undefined) =>
  * a line with the word before it and the word after it (with the spaces
  * between them), while the rest of the words wrap as usual.
  *
- * It decides how a pill of inline logic wraps, wherever the pill is drawn
+ * It decides how a pill of conditional text wraps, wherever the pill is drawn
  * (in an editor, or in a read-only summary): a run that is `together` is
  * drawn as one box that moves to the next line whole when it does not fit
  * at the end of a line, and wraps at its spaces only when it is wider than a

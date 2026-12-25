@@ -139,7 +139,7 @@ export type FunctionRuleSource = FunctionParameterSource &
   }>;
 
 /**
- * What the views inside a text's editor (logic blocks and their branches)
+ * What the views inside a text's editor (conditional sections and their branches)
  * know about where the text is, read through a context: a node view is
  * given only its own node.
  */
@@ -163,11 +163,11 @@ export type DynamicTextEnvironment = Readonly<{
   /** The entities that the stage offers in another setting, with why. */
   withheldEntities?: readonly WithheldEntity[];
   codebook: Readonly<Codebook> | undefined;
-  /** Whether the text is a form's, whose logic blocks can contain fields. */
+  /** Whether the text is a form's, whose conditional sections can contain fields. */
   isForm: boolean;
   /**
    * For the text of a form: the attribute that the field `fieldId` collects,
-   * or nothing for a field that has none yet. What a logic block's rules read
+   * or nothing for a field that has none yet. What a conditional section's rules read
    * as answers on the form.
    */
   formFieldVariable?: (fieldId: string) => string | undefined;
@@ -191,8 +191,8 @@ export type DynamicTextEnvironment = Readonly<{
    * The conditional section just put in from the toolbar, until its view has
    * taken note that it is new; null otherwise.
    */
-  pendingLogicBlock: HTMLElement | null;
-  setPendingLogicBlock: (element: HTMLElement | null) => void;
+  pendingConditionalSection: HTMLElement | null;
+  setPendingConditionalSection: (element: HTMLElement | null) => void;
   /**
    * The cases that the conditional section whose settings are shown had as
    * they opened (none, for a section just put in). What is wrong with the

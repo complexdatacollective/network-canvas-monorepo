@@ -138,7 +138,7 @@ const outlineContent = (
     }
   });
 
-/** A logic block with every word taken out (see `outlineSwitch`). */
+/** A conditional section with every word taken out (see `outlineSwitch`). */
 const outlineLogic = (logic: ContentLogic, locale: LocaleTag): ContentLogic => {
   const outline = (nodes: ContentNodes) => outlineContent(nodes, locale);
   switch (logic.kind) {
@@ -189,7 +189,7 @@ const outlineLogic = (logic: ContentLogic, locale: LocaleTag): ContentLogic => {
   }
 };
 
-const hasLogicBlock = (nodes: ContentNodes): boolean =>
+const hasConditionalSection = (nodes: ContentNodes): boolean =>
   nodes.some((node) => node.kind === 'logic');
 
 /**
@@ -199,10 +199,10 @@ const hasLogicBlock = (nodes: ContentNodes): boolean =>
  * categories of `locale`. Words outside the logic are left out. Undefined
  * when the source contains no logic.
  *
- * In text of several lines (`multiLine`), the logic is the source's logic
- * blocks, and a form's fields stay where the source places them. A switch
+ * In text of several lines (`multiLine`), the logic is the source's conditional
+ * sections, and a form's fields stay where the source places them. A switch
  * inside a paragraph of such text is left out, as on its own it would read as
- * a logic block.
+ * a conditional section.
  */
 export const startingTranslation = (
   source: string,
@@ -213,7 +213,9 @@ export const startingTranslation = (
     const reading = readContentDocument(source);
     if (reading.problems.length > 0) return undefined;
     const outline = outlineContent(reading.nodes, locale);
-    return hasLogicBlock(outline) ? printContentDocument(outline) : undefined;
+    return hasConditionalSection(outline)
+      ? printContentDocument(outline)
+      : undefined;
   }
   const nodes = nodesOf(source);
   if (nodes === undefined || !containsLogic(nodes)) return undefined;
@@ -224,7 +226,7 @@ export const startingTranslation = (
 
 /**
  * Whether content shows words: a run of markdown with words in it, at any
- * depth of its inline logic, or a logic block with such content in any
+ * depth of its conditional text, or a conditional section with such content in any
  * version. A form's fields are not words.
  */
 const contentHasWords = (nodes: ContentNodes): boolean =>
@@ -242,7 +244,7 @@ const contentHasWords = (nodes: ContentNodes): boolean =>
     }
   });
 
-/** Whether content contains logic: a logic block, or inline logic. */
+/** Whether content contains logic: a conditional section, or conditional text. */
 const contentHasLogic = (nodes: ContentNodes): boolean =>
   nodes.some(
     (node) =>

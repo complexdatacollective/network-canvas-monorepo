@@ -81,7 +81,7 @@ const en = (text: string): LocalizedString => ({ en: text });
 const field = (variable: string) =>
   ({ kind: 'field', fieldId: `field-${variable}` }) as const;
 
-/** A logic block that shows `content` only when a Boolean value is true. */
+/** A conditional section that shows `content` only when a Boolean value is true. */
 const whenTrue = (
   role: 'ego' | 'node',
   variableId: string,
@@ -97,7 +97,7 @@ const whenTrue = (
   },
 });
 
-/** A logic block that shows `content` only while a value has no answer. */
+/** A conditional section that shows `content` only while a value has no answer. */
 const whenMissing = (
   role: 'ego' | 'node',
   variableId: string,

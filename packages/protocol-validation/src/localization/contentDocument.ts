@@ -21,27 +21,27 @@ import { isPluralCategory } from './pluralCounts.ts';
 
 /**
  * Text of several lines read as a document: runs of markdown, the fields of a
- * form, and logic blocks, each of which shows one of its versions. This is the
+ * form, and conditional sections, each of which shows one of its versions. This is the
  * one reading of such text. Validation, the editor, the interview and the
  * protocol summary all read it through `readContentDocument`, and the editor
  * writes it through `printContentDocument`.
  *
- * A logic block is an ICU `select` (or a `select` around a `plural`) that is
+ * A conditional section is an ICU `select` (or a `select` around a `plural`) that is
  * a whole block of the text: the text before it is empty or ends with a
  * blank line, and the text after it is empty or starts with one. Each of its
  * versions is a document of its own, which may contain any block, including
- * fields and further logic blocks. A field is a paragraph that contains only
+ * fields and further conditional sections. A field is a paragraph that contains only
  * `![](field:<id>)` (see `fieldBlock.ts`).
  */
 export type ContentNodes = readonly ContentNode[];
 
 export type ContentNode =
   /**
-   * Whole markdown blocks: text, the values it shows, and its inline logic.
+   * Whole markdown blocks: text, the values it shows, and its conditional text.
    * A `#` in a version of a number block is read as the value the block is
    * on, which is the number it shows (`withCountAsValue`). A switch that is
-   * not a whole block is kept here as it is written: inline logic, whose
-   * versions `readInlineLogic` reads, or, in text with a problem
+   * not a whole block is kept here as it is written: conditional text, whose
+   * versions `readConditionalText` reads, or, in text with a problem
    * (`inlineChoice`, `unrecognisedLogic`), a switch that is kept so that it
    * is not lost, with any `#` of a plural inside it.
    */
@@ -50,7 +50,7 @@ export type ContentNode =
   | Readonly<{ kind: 'logic'; logic: ContentLogic }>;
 
 /**
- * The logic of a logic block (see `Logic`), whose versions are documents. A
+ * The logic of a conditional section (see `Logic`), whose versions are documents. A
  * number block has a version for each plural category of its language.
  */
 export type ContentLogic = Logic<ContentNodes>;
@@ -59,11 +59,11 @@ export type ContentDocumentProblemKind =
   /** The text is not a message that can be read (bad ICU syntax). */
   | 'unreadable'
   /**
-   * A choice of versions inside a line that is not inline logic (see
-   * `readInlineLogic`).
+   * A choice of versions inside a line that is not conditional text (see
+   * `readConditionalText`).
    */
   | 'inlineChoice'
-  /** A whole-block choice that is not one of the logic block shapes. */
+  /** A whole-block choice that is not one of the conditional section shapes. */
   | 'unrecognisedLogic'
   /** A field block beside other content, or inside other markdown. */
   | 'fieldNotOwnParagraph'
@@ -306,7 +306,7 @@ const withCountAsValue = (
     node.kind === 'count' ? { kind: 'argument', name: argument } : node,
   );
 
-/** How the versions of a switch are read, as a logic block or inline logic. */
+/** How the versions of a switch are read, as a conditional section or conditional text. */
 type LogicReading<C> = Readonly<{
   /** The content of a version, from its message nodes. */
   read: (nodes: readonly MessageNode[], at: readonly string[]) => C;
@@ -444,7 +444,7 @@ const logicOf = <C>(
   };
 };
 
-/** The `conditions` logic block that a document is, when it is only that. */
+/** The `conditions` conditional section that a document is, when it is only that. */
 const nestedConditionsBlock = (
   content: ContentNodes,
 ): Extract<ContentLogic, { kind: 'conditions' }> | undefined => {
@@ -457,32 +457,32 @@ const nestedConditionsBlock = (
 };
 
 /**
- * One node of the content of a version of inline logic: text and the values
+ * One node of the content of a version of conditional text: text and the values
  * it shows, as a message has them (a `#` of a number's version is read as
- * the value, as in a logic block), or further inline logic.
+ * the value, as in a conditional section), or further conditional text.
  */
 export type InlineNode =
   | Exclude<MessageNode, MessageSwitch>
-  | Readonly<{ kind: 'inlineLogic'; logic: InlineLogic }>;
+  | Readonly<{ kind: 'conditionalText'; logic: ConditionalText }>;
 
-/** The content of a version of inline logic: part of one line. */
+/** The content of a version of conditional text: part of one line. */
 export type InlineContent = readonly InlineNode[];
 
 /**
- * Inline logic: logic within one line of text, or within a paragraph, whose
+ * Conditional text: logic within one line of text, or within a paragraph, whose
  * versions are parts of that line (see `Logic`). It is written as a switch
- * inside the line, in the shapes that a logic block has (see `logicOf`),
- * and is the same choice as a logic block, made inside a sentence. A
+ * inside the line, in the shapes that a conditional section has (see `logicOf`),
+ * and is the same choice as a conditional section, made inside a sentence. A
  * version cannot contain a line break, and so no block.
  */
-export type InlineLogic = Logic<InlineContent>;
+export type ConditionalText = Logic<InlineContent>;
 
-/** The `conditions` inline logic that content is, when it is only that. */
+/** The `conditions` conditional text that content is, when it is only that. */
 const nestedInlineConditions = (
   content: InlineContent,
-): Extract<InlineLogic, { kind: 'conditions' }> | undefined => {
+): Extract<ConditionalText, { kind: 'conditions' }> | undefined => {
   const [only, ...rest] = content;
-  return only?.kind === 'inlineLogic' &&
+  return only?.kind === 'conditionalText' &&
     only.logic.kind === 'conditions' &&
     rest.length === 0
     ? only.logic
@@ -492,15 +492,15 @@ const nestedInlineConditions = (
 const LINE_BREAK = /[\r\n]/;
 
 /**
- * The inline logic that a switch inside a line is, or undefined when it is
- * not inline logic: a switch of none of the shapes of logic (see `logicOf`),
+ * The conditional text that a switch inside a line is, or undefined when it is
+ * not conditional text: a switch of none of the shapes of logic (see `logicOf`),
  * or one with a version, at any depth, that contains a line break or a
- * switch that is not inline logic either. The switch is the stored form;
+ * switch that is not conditional text either. The switch is the stored form;
  * this is what an editor shows of it and what validation reads.
  */
-export const readInlineLogic = (
+export const readConditionalText = (
   node: MessageSwitch,
-): InlineLogic | undefined => {
+): ConditionalText | undefined => {
   let readable = true;
   const reading: LogicReading<InlineContent> = {
     read: (nodes) =>
@@ -511,7 +511,7 @@ export const readInlineLogic = (
             readable = false;
             return [];
           }
-          return [{ kind: 'inlineLogic', logic }];
+          return [{ kind: 'conditionalText', logic }];
         }
         if (inner.kind === 'text' && LINE_BREAK.test(inner.text)) {
           readable = false;
@@ -587,8 +587,8 @@ const readLevel = (
       return;
     }
     if (!standsAsBlock(nodes, index)) {
-      // Inline logic stays in its line, as it is written.
-      if (readInlineLogic(node) === undefined) {
+      // Conditional text stays in its line, as it is written.
+      if (readConditionalText(node) === undefined) {
         problems.push({ kind: 'inlineChoice', at });
       }
       run.push(node);
@@ -621,7 +621,7 @@ const readMessage = (message: string): ContentDocumentReading => {
 /**
  * The document a message of several lines is (see `ContentNode`), with what
  * stops it being read as one: a choice inside a sentence, a whole-block
- * choice that is no logic block, and a field written where it cannot be a
+ * choice that is no conditional section, and a field written where it cannot be a
  * block. Leading and trailing blank lines of each version are not
  * significant.
  *
@@ -636,8 +636,8 @@ const BLOCK_SEPARATOR: MessageNode = { kind: 'text', text: '\n\n' };
 
 /**
  * The message nodes of a piece of logic: one switch, in the shape of its
- * kind, with each version's content written by `nodesOf`. A logic block's
- * versions are documents and inline logic's are lines, so the one printer
+ * kind, with each version's content written by `nodesOf`. A conditional section's
+ * versions are documents and conditional text's are lines, so the one printer
  * serves both.
  *
  * - If… (`conditions`): a select on the first condition, whose `other`
@@ -756,20 +756,20 @@ const documentNodes = (nodes: ContentNodes): MessageNode[] =>
 
 /**
  * The message a document is written as: its blocks separated by one blank
- * line, each logic block in its one shape (see `ContentLogic`), each field
+ * line, each conditional section in its one shape (see `ContentLogic`), each field
  * as `![](field:<id>)`. Text read by `readContentDocument` and printed again
  * comes back unchanged when it was written this way.
  */
 export const printContentDocument = (nodes: ContentNodes): string =>
   printMessageStructure(documentNodes(nodes));
 
-/** The documents of a logic block's versions, in the order they are written. */
+/** The documents of a conditional section's versions, in the order they are written. */
 const versionContents = (logic: ContentLogic): readonly ContentNodes[] =>
   logicVersions(logic).map(({ content }) => content);
 
 /**
  * The id of every field the document places, in document order, in every
- * version of every logic block.
+ * version of every conditional section.
  */
 export const fieldIdsIn = (nodes: ContentNodes): readonly string[] =>
   nodes.flatMap((node) => {
@@ -821,7 +821,7 @@ const shownMarkdown = (run: readonly MessageNode[]): string[] => {
 
 /**
  * The level of every heading that the document can show (1 for `#`), in
- * every version of every logic block and of its inline logic.
+ * every version of every conditional section and of its conditional text.
  */
 export const headingLevelsIn = (nodes: ContentNodes): readonly number[] =>
   nodes.flatMap((node) => {
@@ -835,10 +835,10 @@ export const headingLevelsIn = (nodes: ContentNodes): readonly number[] =>
   });
 
 /**
- * Every logic block of the document, at any depth, outer blocks before the
+ * Every conditional section of the document, at any depth, outer blocks before the
  * blocks inside them, each with the fields inside it (at any depth).
  */
-export const logicBlocksIn = (
+export const conditionalSectionsIn = (
   nodes: ContentNodes,
 ): readonly Readonly<{
   logic: ContentLogic;
@@ -849,6 +849,6 @@ export const logicBlocksIn = (
     const versions = versionContents(node.logic);
     return [
       { logic: node.logic, fieldIds: versions.flatMap(fieldIdsIn) },
-      ...versions.flatMap(logicBlocksIn),
+      ...versions.flatMap(conditionalSectionsIn),
     ];
   });

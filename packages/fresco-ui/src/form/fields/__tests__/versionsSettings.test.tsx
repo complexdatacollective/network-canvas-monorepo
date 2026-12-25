@@ -170,14 +170,16 @@ describe('a set of versions inside a version of another', () => {
       ),
     );
     await view.user.click(
-      await screen.findByRole('button', { name: /^Logic: Outer/ }),
+      await screen.findByRole('button', { name: /^Conditional text: Outer/ }),
     );
     const settings = await screen.findByRole('group', SETTINGS);
     const show = within(settings).getByRole('textbox', {
       name: 'Show for other',
     });
     await view.user.click(
-      await within(show).findByRole('button', { name: 'Logic: Inner' }),
+      await within(show).findByRole('button', {
+        name: 'Conditional text: Inner',
+      }),
     );
     await waitFor(() =>
       expect(screen.getAllByRole('group', SETTINGS)).toHaveLength(2),
@@ -212,7 +214,9 @@ describe('the tooltip of a set of versions', () => {
         ),
       ),
     );
-    const pill = await screen.findByRole('button', { name: /^Logic: / });
+    const pill = await screen.findByRole('button', {
+      name: /^Conditional text: /,
+    });
     await view.user.hover(pill);
     const tooltip = await screen.findByRole('tooltip');
     expect(
@@ -248,7 +252,7 @@ describe('a document that the host replaces', () => {
 
     rerender(field(doc(paragraph(text('Hello '), logic()))));
     expect(
-      await screen.findByRole('button', { name: /^Logic: / }),
+      await screen.findByRole('button', { name: /^Conditional text: / }),
     ).toBeInTheDocument();
     expect(
       reported.mock.calls.filter(([message]) =>

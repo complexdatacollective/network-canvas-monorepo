@@ -47,7 +47,7 @@ const codebook: Codebook = {
   edge: {},
 } as Codebook;
 
-/** A logic block that shows `content` only when SHOW is true. */
+/** A conditional section that shows `content` only when SHOW is true. */
 const whenShown = (content: ContentNodes): ContentNodes[number] => ({
   kind: 'logic',
   logic: {
@@ -105,7 +105,7 @@ describe('a prompt value for a variable that the form also asks', () => {
     expect(people.some((person) => person[CLOSE] === true)).toBe(true);
   });
 
-  it("is replaced by the form's answer only where a logic block shows the field, and stays where it is hidden", () => {
+  it("is replaced by the form's answer only where a conditional section shows the field, and stays where it is hidden", () => {
     const people = peopleOf(
       nameGenerator([field(SHOW), whenShown([field(CLOSE)])], [SHOW, CLOSE]),
     );

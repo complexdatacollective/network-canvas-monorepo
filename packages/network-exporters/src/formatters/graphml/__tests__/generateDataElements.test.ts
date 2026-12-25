@@ -235,7 +235,7 @@ describe('GraphML node labels', () => {
     ).toEqual(['1,234.5', '1E-7', '2.5E21']);
   });
 
-  it("writes a researcher's Label, choosing its words by its inline logic", async () => {
+  it("writes a researcher's Label, choosing its words by its conditional text", async () => {
     const HAS_NICKNAME = testObjectId('has-nickname-condition');
     const nickname = `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`;
     const hasNickname = dynamicValueNameFor({

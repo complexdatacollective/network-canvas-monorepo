@@ -55,7 +55,7 @@ const CONDITION = { join: 'OR', rules: [HAS_NAME, HAS_NO_NAME] };
 
 /**
  * A page whose text shows one greeting or another by the condition, as
- * inline logic in a line of text.
+ * conditional text in a line of text.
  */
 const openPage = (
   content = `Hello {${NAMED_VALUE}, select, true {friend} other {stranger}} there`,
@@ -195,7 +195,7 @@ const OTHER_HAS_NO_NAME = rule('other-has-no-name', 'NOT_EXISTS');
 
 /**
  * A stage with two texts, the closing and finished screens of a stage that
- * finishes the interview, each with inline logic on a condition of its own.
+ * finishes the interview, each with conditional text on a condition of its own.
  */
 const openTwoTexts = () =>
   renderStageEditor({
@@ -263,7 +263,7 @@ const historyButton = (
 };
 
 /**
- * Opens the settings of the first piece of inline logic in `editor`,
+ * Opens the settings of the first piece of conditional text in `editor`,
  * deletes the second rule of its condition there, and closes the settings:
  * a change to the conditions, not to the text. Deleting a rule does not ask
  * first, as Undo takes it back.
@@ -274,7 +274,7 @@ const deleteSecondRule = async (
 ) => {
   const logic = await waitFor(() => {
     const found = editor.querySelector<HTMLElement>('[data-versions-pill]');
-    if (found === null) throw new Error('The text shows no inline logic.');
+    if (found === null) throw new Error('The text shows no conditional text.');
     return found;
   });
   await harness.user.click(logic);

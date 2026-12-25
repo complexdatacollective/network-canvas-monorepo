@@ -123,17 +123,17 @@ type InterviewOptions = {
   sisters?: boolean;
   /** The age question must be answered. */
   required?: boolean;
-  /** The form asks its questions only of the participant (a logic block). */
+  /** The form asks its questions only of the participant (a conditional section). */
   onlyOfParticipant?: boolean;
   /**
-   * The form asks its questions only of someone with a label (a logic block
+   * The form asks its questions only of someone with a label (a conditional section
    * on the node's label), which everyone on the canvas has.
    */
   onlyWhileLabelled?: boolean;
   /**
    * The protocol is also in French, whose form alone asks whether someone
    * smokes; the English form asks the age question only of a smoker (a
-   * logic block). The mother's answer, that she smokes, is stored.
+   * conditional section). The mother's answer, that she smokes, is stored.
    */
   smokingAskedOnlyInFrench?: boolean;
   /**
@@ -144,7 +144,7 @@ type InterviewOptions = {
   encryptedQuestionOnlyInFrench?: boolean;
   /**
    * The form asks the age question only of someone whose name, or whose
-   * nickname, has an answer (a logic block). With `'nickname'`, the form
+   * nickname, has an answer (a conditional section). With `'nickname'`, the form
    * first asks for a nickname, which the study encrypts, and the mother's
    * nickname is stored encrypted with the key of `PASSPHRASE`. With
    * `'name'`, give `mumEncryptedName` too.

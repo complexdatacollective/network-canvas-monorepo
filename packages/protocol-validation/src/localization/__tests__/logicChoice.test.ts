@@ -63,14 +63,14 @@ const inputs = ({
 
 const logicOf = (message: string): ContentLogic => {
   const [block] = readContentDocument(message).nodes;
-  if (block?.kind !== 'logic') throw new Error('Not a logic block');
+  if (block?.kind !== 'logic') throw new Error('Not a conditional section');
   return block.logic;
 };
 
 const shown = (message: string, given: LogicInputs) =>
   printContentDocument(chooseVersion(logicOf(message), given));
 
-describe('chooseVersion: logic blocks', () => {
+describe('chooseVersion: conditional sections', () => {
   const rows = `{${A}, select, true {First.} other {{${B}, select, false {Second.} other {Third.}}}}`;
 
   it('shows the first version of a conditions block whose condition is as the version asks', () => {
@@ -186,7 +186,7 @@ describe('shownContent', () => {
 });
 
 describe('shownFieldIds', () => {
-  it('lists the fields of a document in order, with those of the version each logic block shows', () => {
+  it('lists the fields of a document in order, with those of the version each conditional section shows', () => {
     const { nodes } = readContentDocument(
       [
         'Intro.',

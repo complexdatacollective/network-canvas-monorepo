@@ -388,7 +388,7 @@ type FallbackProps = {
 /**
  * How text with values draws `message`: one piece of logic in a line is
  * written out, each version under the case it is shown in, as text of
- * several lines draws a logic block; other text of one line is drawn in a
+ * several lines draws a conditional section; other text of one line is drawn in a
  * paragraph, with its logic as the pill of its versions.
  */
 const linesOf = (message: string, markdown: boolean, singleLine: boolean) => {
@@ -430,7 +430,7 @@ const DynamicSummary = ({
         message={message}
         markdown={markdown}
         multiline={multiline}
-        // A line of text written out by version is inline logic, which
+        // A line of text written out by version is conditional text, which
         // chooses wording, as its editor calls it.
         logicChooses={singleLine ? 'wording' : 'content'}
         locale={locale}
@@ -611,7 +611,7 @@ const isEditableCaretAt = (editable: HTMLElement, edge: 'start' | 'end') => {
 // line, or under it in a narrow cell. Text whose blocks have frames keeps a
 // start gutter wide enough for their drag handles (`BlockFrameLayer` draws
 // each 40px before its block), and an end gutter as wide as the stage
-// editor's for the tab of a field, a logic block or a file (`BlockTab`), with
+// editor's for the tab of a field, a conditional section or a file (`BlockTab`), with
 // room below for the tab of a short last block, so that a handle and a tab
 // stay inside the cell rather than over the column beside it
 // (`BLOCK_FRAMES_PADDING`).
@@ -730,7 +730,7 @@ const useEditedCell = ({
   };
 
   // Whether a key is from the cell's own elements: a popup that the editor
-  // opened, such as the rules of a logic block or a pill's wording, is
+  // opened, such as the rules of a conditional section or a pill's wording, is
   // elsewhere on the page, but its keys reach the cell through React.
   const fromCell = (target: EventTarget) =>
     target instanceof Node && cellRef.current?.contains(target) === true;
@@ -890,7 +890,7 @@ const EditedCellFrame = ({
   /**
    * Whether the cell's editor frames its blocks, with their handles in a
    * gutter at its start (`CELL_EDITOR_CLASSES`): a text of several lines
-   * that can contain fields, logic blocks or files. The text keeps that
+   * that can contain fields, conditional sections or files. The text keeps that
    * inset when it is not edited too, so it stays in place as the cell is
    * edited.
    */
@@ -1438,7 +1438,7 @@ const useFieldsInTable = (
 /**
  * The text of a form: shown with its fields, each with its question, until
  * the cell has focus, then edited in the cell with the stage editor's form
- * editor. The text is translated here, with its logic blocks and dynamic
+ * editor. The text is translated here, with its conditional sections and dynamic
  * attributes, which can be created and changed here as in the stage editor;
  * each field's question and hint are shown and translated in rows of their
  * own, and only the form's own fields can be put in. New fields and
@@ -1611,7 +1611,7 @@ const DynamicTextCell = ({
       {...props}
       draft={draft}
       singleLine={singleLine}
-      // Text of several lines offers logic blocks (`DynamicMessageEditor`).
+      // Text of several lines offers conditional sections (`DynamicMessageEditor`).
       blockFrames={!singleLine && (markdown || assetBlocks)}
       providesLocalization
       untranslated={untranslated}

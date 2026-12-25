@@ -64,7 +64,7 @@ const MOOD = dynamicValueNameFor({
 });
 // The Insert menu's items are named by their label and what they do.
 const LOGIC_ITEM = /^Conditional text/;
-const LOGIC_BLOCK_ITEM = /^Conditional section/;
+const CONDITIONAL_SECTION_ITEM = /^Conditional section/;
 const HAPPY = testId('option/happy');
 const HAPPY_KEY = optionCaseKey(HAPPY);
 const SAD = testId('option/sad');
@@ -496,7 +496,7 @@ describe('a conditional section', () => {
     });
     expect(screen.queryByRole('group', SETTINGS)).toBeNull();
     // The selected section shows its settings.
-    await selectBlock(await screen.findByRole('textbox'), 'logicBlock');
+    await selectBlock(await screen.findByRole('textbox'), 'conditionalSection');
     await screen.findByRole('group', SETTINGS);
     await user.click(
       screen.getByRole('button', { name: 'Remove the case: Happy' }),
@@ -550,7 +550,7 @@ describe('a conditional section', () => {
       multiLine: true,
     });
     const editor = await screen.findByRole('textbox');
-    await selectBlock(editor, 'logicBlock');
+    await selectBlock(editor, 'conditionalSection');
     const remove = await screen.findByRole('button', DELETE);
     remove.focus();
     await user.keyboard('{Enter}');
@@ -573,7 +573,7 @@ describe('a conditional section', () => {
       ].join('\n'),
       multiLine: true,
     });
-    await selectBlock(await screen.findByRole('textbox'), 'logicBlock');
+    await selectBlock(await screen.findByRole('textbox'), 'conditionalSection');
     const remove = await screen.findByRole('button', {
       name: 'Remove the case: Sad',
     });
@@ -618,7 +618,7 @@ describe('a conditional section', () => {
       ].join('\n');
       const { user, held } = renderHost({ message, multiLine: true });
       const editor = await screen.findByRole('textbox');
-      await selectBlock(editor, 'logicBlock');
+      await selectBlock(editor, 'conditionalSection');
       await dependOn(user, /^A number/);
 
       await waitFor(() => expect(held.current.message).toContain('plural,'));
@@ -644,7 +644,7 @@ describe('a conditional section', () => {
         allowEgoRules: true,
       });
       const editor = await screen.findByRole('textbox');
-      await selectBlock(editor, 'logicBlock');
+      await selectBlock(editor, 'conditionalSection');
       await dependOn(user, /^Rules/);
 
       const question = await screen.findByRole('dialog', {
@@ -669,7 +669,7 @@ describe('a conditional section', () => {
       });
       const editor = await screen.findByRole('textbox');
       await host.user.click(editor);
-      await chooseFromInsertMenu(host.user, LOGIC_BLOCK_ITEM);
+      await chooseFromInsertMenu(host.user, CONDITIONAL_SECTION_ITEM);
       const settings = await screen.findByRole('group', SETTINGS);
       return { ...host, editor, settings };
     };
@@ -706,7 +706,7 @@ describe('a conditional section', () => {
 
       await user.keyboard('{Escape}');
       await waitFor(() => expect(held.current.message).toBe('Intro'));
-      expect(editor.querySelector('[data-logic-block]')).toBeNull();
+      expect(editor.querySelector('[data-conditional-section]')).toBeNull();
       await waitFor(() => expect(editor).toHaveFocus());
     });
 
@@ -724,13 +724,13 @@ describe('a conditional section', () => {
 
       // Out of the settings to the section, and then out of the section.
       await user.keyboard('{Escape}');
-      expect(editor.querySelector('[data-logic-block]')).not.toBeNull();
+      expect(editor.querySelector('[data-conditional-section]')).not.toBeNull();
       await waitFor(() => expect(editor).toHaveFocus());
       await user.keyboard('{Escape}');
       await waitFor(() => expect(held.current.message).toBe('Intro'));
 
       await user.keyboard(withMod('z'));
-      expect(editor.querySelector('[data-logic-block]')).toBeNull();
+      expect(editor.querySelector('[data-conditional-section]')).toBeNull();
       expect(held.current.message).toBe('Intro');
     });
 
@@ -751,7 +751,9 @@ describe('a conditional section', () => {
           expect(screen.queryByRole('group', SETTINGS)).toBeNull(),
         );
         expect(held.current.message).toContain('Written');
-        expect(editor.querySelector('[data-logic-block]')).not.toBeNull();
+        expect(
+          editor.querySelector('[data-conditional-section]'),
+        ).not.toBeNull();
       } finally {
         elsewhere.remove();
       }
@@ -781,7 +783,7 @@ describe('a conditional section', () => {
   it.each([
     {
       insert: 'Conditional section',
-      item: LOGIC_BLOCK_ITEM,
+      item: CONDITIONAL_SECTION_ITEM,
       settings: 'Conditional section settings',
       role: 'group',
       multiLine: true,
@@ -842,7 +844,7 @@ describe('a conditional section', () => {
       return held.current.message;
     });
     separateInHistory();
-    await chooseFromInsertMenu(user, LOGIC_BLOCK_ITEM);
+    await chooseFromInsertMenu(user, CONDITIONAL_SECTION_ITEM);
     await screen.findByRole('group', SETTINGS);
     await waitFor(() =>
       expect(held.current.message).toMatch(/\{condition_\w+, select,/),
@@ -854,17 +856,17 @@ describe('a conditional section', () => {
     await user.click(editor);
     await user.keyboard('{Control>}z{/Control}');
     await waitFor(() => expect(held.current.message).toBe('Intro'));
-    expect(editor.querySelector('[data-logic-block]')).toBeNull();
+    expect(editor.querySelector('[data-conditional-section]')).toBeNull();
     await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
     await waitFor(() => expect(held.current.message).toBe(typed));
-    expect(editor.querySelector('[data-logic-block]')).toBeNull();
+    expect(editor.querySelector('[data-conditional-section]')).toBeNull();
   });
 
   it('is put in from the Insert menu with its settings open', async () => {
     const { user, held } = renderHost({ message: 'Intro', multiLine: true });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
-    await chooseFromInsertMenu(user, LOGIC_BLOCK_ITEM);
+    await chooseFromInsertMenu(user, CONDITIONAL_SECTION_ITEM);
 
     expect(await screen.findByRole('group', SETTINGS)).toBeInTheDocument();
     await waitFor(() =>
@@ -895,7 +897,7 @@ describe('a conditional section for singular or plural numbers', () => {
       locale: 'ar',
     });
     const editor = await screen.findByRole('textbox');
-    await selectBlock(editor, 'logicBlock');
+    await selectBlock(editor, 'conditionalSection');
     const add = await screen.findByRole('button', {
       name: /^Add a case for each number form of /,
     });
@@ -919,7 +921,7 @@ describe('a conditional section for singular or plural numbers', () => {
 
   it('offers nothing when it has a version for each number form', async () => {
     renderHost({ message: ENGLISH_BLOCK, multiLine: true });
-    await selectBlock(await screen.findByRole('textbox'), 'logicBlock');
+    await selectBlock(await screen.findByRole('textbox'), 'conditionalSection');
     await screen.findByRole('button', { name: 'Delete conditional section' });
     await waitFor(() =>
       expect(
@@ -948,7 +950,7 @@ describe('logic in the Insert menu', () => {
       within(menu).getByRole('menuitem', { name: LOGIC_ITEM }),
     ).toBeInTheDocument();
     expect(
-      within(menu).getByRole('menuitem', { name: LOGIC_BLOCK_ITEM }),
+      within(menu).getByRole('menuitem', { name: CONDITIONAL_SECTION_ITEM }),
     ).toBeInTheDocument();
   });
 
@@ -959,7 +961,7 @@ describe('logic in the Insert menu', () => {
       within(menu).getByRole('menuitem', { name: LOGIC_ITEM }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('menuitem', { name: LOGIC_BLOCK_ITEM }),
+      screen.queryByRole('menuitem', { name: CONDITIONAL_SECTION_ITEM }),
     ).not.toBeInTheDocument();
   });
 
@@ -968,7 +970,7 @@ describe('logic in the Insert menu', () => {
     {
       length: 'several lines',
       multiLine: true,
-      items: [LOGIC_ITEM, LOGIC_BLOCK_ITEM],
+      items: [LOGIC_ITEM, CONDITIONAL_SECTION_ITEM],
     },
   ])(
     'says that logic cannot be added where it cannot be changed, in a string of $length',
@@ -1047,7 +1049,7 @@ describe('a line that the stored text cannot contain', () => {
   });
 });
 
-/** The pill of the inline logic in the text. */
+/** The pill of the conditional text in the text. */
 const logicPill = (editor: HTMLElement) =>
   waitFor(() => {
     const pill = editor.querySelector<HTMLElement>('[data-versions-pill]');
@@ -1059,7 +1061,7 @@ const COND = testId('condition/a');
 const CONDITION = dynamicValueNameFor({ kind: 'condition', conditionId: COND });
 const IF_ELSE = `{${CONDITION}, select, true {Are you happy?} other {Is this person happy?}}`;
 
-describe('inline logic', () => {
+describe('conditional text', () => {
   it('is shown as a pill of its versions, which opens its settings with a Show field for each case', async () => {
     const { user } = renderHost({ message: IF_ELSE, allowEgoRules: true });
     const editor = await screen.findByRole('textbox');
@@ -1599,7 +1601,7 @@ describe('inline logic', () => {
   });
 });
 
-/** Today's date in the text, and in both versions of its inline logic. */
+/** Today's date in the text, and in both versions of its conditional text. */
 const TODAY_TWICE = `Hi {${TODAY}} {${CONDITION}, select, true {On {${TODAY}}} other {Off {${TODAY}}}}`;
 
 describe('a pill that opens settings of its own', () => {
@@ -1620,7 +1622,7 @@ describe('a pill that opens settings of its own', () => {
     ).toBeInTheDocument();
   });
 
-  it('removes a value whose pill is in the text from the text only, not from its inline logic', async () => {
+  it('removes a value whose pill is in the text from the text only, not from its conditional text', async () => {
     const { user, held } = renderHost({
       message: TODAY_TWICE,
       ...SHOWS_TODAY,

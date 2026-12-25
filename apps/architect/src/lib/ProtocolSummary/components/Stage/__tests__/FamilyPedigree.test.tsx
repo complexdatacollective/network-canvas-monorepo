@@ -325,7 +325,7 @@ describe('Protocol Summary family pedigree', () => {
     // versions it chooses between, each with its words, never the syntax it
     // is stored in.
     const parents = [
-      ...document.querySelectorAll('[data-inline-logic-version]'),
+      ...document.querySelectorAll('[data-conditional-text-version]'),
     ];
     // The slash between two versions is drawn with the last word of the
     // version before it.

@@ -364,7 +364,7 @@ export const LogicRevealsField: Story = {
     docs: {
       description: {
         story:
-          'A form is one text. Its logic block shows the "Your work" heading and the employer question only once the participant answers that they are employed, and screen readers hear that a new question is shown.',
+          'A form is one text. Its conditional section shows the "Your work" heading and the employer question only once the participant answers that they are employed, and screen readers hear that a new question is shown.',
       },
     },
   },

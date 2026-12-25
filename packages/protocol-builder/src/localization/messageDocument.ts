@@ -15,7 +15,7 @@ import {
   type ContentNodes,
   fieldBlockMarkdown,
   type InlineContent,
-  type InlineLogic,
+  type ConditionalText,
   isPluralCategory,
   type Logic,
   logicSwitchNodes,
@@ -27,7 +27,7 @@ import {
   printContentDocument,
   printMessageStructure,
   readContentDocument,
-  readInlineLogic,
+  readConditionalText,
   VERSION_LINE_LEAD,
 } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
@@ -43,9 +43,9 @@ import {
 /**
  * How a message's text is read: as markdown, or as plain text. Markdown of
  * several lines is a document (`readContentDocument`): paragraphs and other
- * blocks, files as blocks where the text may contain them, logic blocks, and,
+ * blocks, files as blocks where the text may contain them, conditional sections, and,
  * in a form, its fields. A message of one line is words, values, formatting
- * and inline logic.
+ * and conditional text.
  */
 export type MessageDocumentFormat = Readonly<{
   markdown: boolean;
@@ -78,22 +78,22 @@ export type FieldText = Readonly<{
 }>;
 
 /**
- * What the editor calls a piece of inline logic and each of its versions,
+ * What the editor calls a piece of conditional text and each of its versions,
  * in the interface's words: what its pill and its Show fields are named for
  * a screen reader. Without them, each version is named by its key.
  */
-export type InlineLogicLabels = Readonly<{
-  logicLabel: (meta: InlineLogicMeta) => string;
+export type ConditionalTextLabels = Readonly<{
+  logicLabel: (meta: ConditionalTextMeta) => string;
   /**
    * An answer is the option's label in its own language; the rest are the
    * interface's words.
    */
-  versionLabel: (meta: InlineLogicMeta, key: string) => PresentationalText;
+  versionLabel: (meta: ConditionalTextMeta, key: string) => PresentationalText;
 }>;
 
 type MessageDocumentOptions = Readonly<{
-  /** What researcher text calls its inline logic (`InlineLogicLabels`). */
-  inlineLogic?: InlineLogicLabels;
+  /** What researcher text calls its conditional text (`ConditionalTextLabels`). */
+  conditionalText?: ConditionalTextLabels;
   /** The field each field block names, for the text of a form. */
   fieldText?: (fieldId: string) => FieldText | undefined;
   /**
@@ -113,8 +113,8 @@ type MessageDocumentOptions = Readonly<{
 /**
  * Why a message cannot be shown in the editor as it is: a value inside a link
  * address, a choice of versions inside a sentence of researcher text that is
- * not inline logic (`readInlineLogic`), a
- * document that `readContentDocument` cannot read as one (a logic block of
+ * not conditional text (`readConditionalText`), a
+ * document that `readContentDocument` cannot read as one (a conditional section of
  * no known shape, a field written where a block cannot stand), or a file
  * written where the editor holds no block, which it would write back as the
  * file's description alone.
@@ -140,7 +140,7 @@ const INLINE_VALUE = 'inlineValue';
 const FIELD_BLOCK = 'fieldBlock';
 const FIELD_LABEL = 'fieldLabel';
 const FIELD_HINT = 'fieldHint';
-const LOGIC_BLOCK = 'logicBlock';
+const CONDITIONAL_SECTION = 'conditionalSection';
 const LOGIC_BRANCH = 'logicBranch';
 
 const inlineValue = (id: string, reading: Reading): RichTextContent => {
@@ -152,15 +152,15 @@ const inlineValue = (id: string, reading: Reading): RichTextContent => {
 };
 
 // ---------------------------------------------------------------------------
-// Logic blocks as the editor holds them
+// Conditional sections as the editor holds them
 // ---------------------------------------------------------------------------
 
 /**
- * What a logic block's node records about its logic (its `meta`). The condition
+ * What a conditional section's node records about its logic (its `meta`). The condition
  * versions of a `conditions` block are its branches (`ConditionVersionMeta`);
  * the value an `answers` or `number` block reads is here.
  */
-export type LogicBlockMeta =
+export type ConditionalSectionMeta =
   | Readonly<{ kind: 'conditions' }>
   | Readonly<{ kind: 'answers'; value: string }>
   | Readonly<{ kind: 'number'; value: string }>;
@@ -175,7 +175,7 @@ export type ConditionVersionMeta = Readonly<{
 }>;
 
 /**
- * One branch of a logic block: its key, and, for a `conditions` block, its
+ * One branch of a conditional section: its key, and, for a `conditions` block, its
  * condition version.
  */
 export type LogicBranch = Readonly<{
@@ -184,7 +184,7 @@ export type LogicBranch = Readonly<{
 }>;
 
 /**
- * The key of the last branch of a logic block: the one shown when no condition
+ * The key of the last branch of a conditional section: the one shown when no condition
  * version of a `conditions` block applies, or when an `answers` block's answer
  * has no branch. One key for both, so a block whose logic changes between
  * “If” and “Different content for each answer” keeps the content of its last
@@ -198,13 +198,15 @@ const CONDITION_VERSION_KEY_PREFIX = 'row:';
 
 /**
  * The key of the branch for a condition version of a `conditions` block, and
- * of the version of inline logic for it.
+ * of the version of conditional text for it.
  */
 export const conditionVersionKey = (conditionId: string): string =>
   `${CONDITION_VERSION_KEY_PREFIX}${conditionId}`;
 
 /** The logic a block's `meta` records, or undefined when it records none. */
-export const logicBlockMetaOf = (meta: unknown): LogicBlockMeta | undefined => {
+export const conditionalSectionMetaOf = (
+  meta: unknown,
+): ConditionalSectionMeta | undefined => {
   if (!isRecord(meta)) return undefined;
   switch (meta.kind) {
     case 'conditions':
@@ -295,8 +297,8 @@ export const editableContentDocument = (
   return document.problems.length === 0 ? document.nodes : undefined;
 };
 
-/** What a logic block's node records about `logic` (its `meta`). */
-export const metaOfLogic = (logic: ContentLogic): LogicBlockMeta => {
+/** What a conditional section's node records about `logic` (its `meta`). */
+export const metaOfLogic = (logic: ContentLogic): ConditionalSectionMeta => {
   if (logic.kind === 'conditions') return { kind: 'conditions' };
   return { kind: logic.kind, value: logic.value };
 };
@@ -354,7 +356,7 @@ type BranchContent = Readonly<{
 
 /** The logic a block of `meta` with these branches is. */
 const logicOfBranches = (
-  meta: LogicBlockMeta,
+  meta: ConditionalSectionMeta,
   branches: readonly BranchContent[],
 ): ContentLogic => {
   const contentOf = (key: string): ContentNodes =>
@@ -408,16 +410,16 @@ const logicOfBranches = (
 };
 
 // ---------------------------------------------------------------------------
-// Inline logic as the editor holds it
+// Conditional text as the editor holds it
 // ---------------------------------------------------------------------------
 
 /**
- * What a versions element of inline logic records about its logic (its
+ * What a versions element of conditional text records about its logic (its
  * `meta`): the condition versions of an “If”, in order, or the value that
- * an answers or number element reads. Its versions are keyed as a logic
- * block's branches are (see `inlineLogicKeys`).
+ * an answers or number element reads. Its versions are keyed as a conditional
+ * section's branches are (see `conditionalTextKeys`).
  */
-export type InlineLogicMeta =
+export type ConditionalTextMeta =
   | Readonly<{
       kind: 'conditions';
       conditionVersions: readonly ConditionVersionMeta[];
@@ -425,10 +427,10 @@ export type InlineLogicMeta =
   | Readonly<{ kind: 'answers'; value: string }>
   | Readonly<{ kind: 'number'; value: string }>;
 
-/** The inline logic a versions element's `meta` records, if it records one. */
-export const inlineLogicMetaOf = (
+/** The conditional text a versions element's `meta` records, if it records one. */
+export const conditionalTextMetaOf = (
   meta: unknown,
-): InlineLogicMeta | undefined => {
+): ConditionalTextMeta | undefined => {
   if (!isRecord(meta)) return undefined;
   if (meta.kind === 'conditions') {
     if (!Array.isArray(meta.conditionVersions)) return undefined;
@@ -442,20 +444,20 @@ export const inlineLogicMetaOf = (
       ? { kind: 'conditions', conditionVersions }
       : undefined;
   }
-  const block = logicBlockMetaOf(meta);
+  const block = conditionalSectionMetaOf(meta);
   return block === undefined || block.kind === 'conditions' ? undefined : block;
 };
 
 /**
- * The keys of the versions of inline logic with `meta`, in the order in
+ * The keys of the versions of conditional text with `meta`, in the order in
  * which the editor shows them: each condition version, then `otherwise`;
  * each answer (`caseKeys`), then any other answer; each plural category
  * (`caseKeys`, without `other`), then `other`. The version for an answer or a
  * number that is not known is the last, as the participant most often sees one
  * that is known. Logic on a contextual value has none (`hasMissingVersion`).
  */
-export const inlineLogicKeys = (
-  meta: InlineLogicMeta,
+export const conditionalTextKeys = (
+  meta: ConditionalTextMeta,
   caseKeys: readonly string[] = [],
 ): string[] => {
   switch (meta.kind) {
@@ -483,13 +485,13 @@ export const inlineLogicKeys = (
 };
 
 /**
- * What `logic` records (`InlineLogicMeta`), and its versions, in the order
- * in which the editor shows them (`inlineLogicKeys`).
+ * What `logic` records (`ConditionalTextMeta`), and its versions, in the order
+ * in which the editor shows them (`conditionalTextKeys`).
  */
-export const inlineLogicVersions = <T>(
+export const conditionalTextVersions = <T>(
   logic: Logic<T>,
 ): Readonly<{
-  meta: InlineLogicMeta;
+  meta: ConditionalTextMeta;
   versions: readonly Readonly<{ key: string; content: T }>[];
 }> => {
   switch (logic.kind) {
@@ -543,15 +545,15 @@ export const inlineLogicVersions = <T>(
 };
 
 /**
- * The message nodes of the content of a version of inline logic, with each
- * piece of inline logic inside it written as its switch (`inlineLogicNodes`).
+ * The message nodes of the content of a version of conditional text, with each
+ * piece of conditional text inside it written as its switch (`conditionalTextNodes`).
  */
 export const inlineContentNodes = (content: InlineContent): MessageNode[] =>
   content.flatMap((node): MessageNode[] => {
-    if (node.kind !== 'inlineLogic') return [node];
-    const { meta, versions } = inlineLogicVersions(node.logic);
-    return inlineLogicNodes(
-      inlineLogicOfVersions(
+    if (node.kind !== 'conditionalText') return [node];
+    const { meta, versions } = conditionalTextVersions(node.logic);
+    return conditionalTextNodes(
+      conditionalTextOfVersions(
         meta,
         versions.map((version) => ({
           key: version.key,
@@ -563,8 +565,8 @@ export const inlineContentNodes = (content: InlineContent): MessageNode[] =>
   });
 
 /** The logic that an element with `meta` and these versions is. */
-const inlineLogicOfVersions = <T>(
-  meta: InlineLogicMeta,
+const conditionalTextOfVersions = <T>(
+  meta: ConditionalTextMeta,
   versions: readonly Readonly<{ key: string; content: T }>[],
   empty: T,
 ): Logic<T> => {
@@ -617,11 +619,11 @@ const inlineLogicOfVersions = <T>(
 };
 
 /**
- * The message nodes that inline logic is written as: one switch in the
- * shape of its kind, written by the printer that writes a logic block
+ * The message nodes that conditional text is written as: one switch in the
+ * shape of its kind, written by the printer that writes a conditional section
  * (`logicSwitchNodes`), with each version's message nodes as they are.
  */
-const inlineLogicNodes = (
+const conditionalTextNodes = (
   logic: Logic<readonly MessageNode[]>,
 ): MessageNode[] => logicSwitchNodes(logic, (content) => content);
 
@@ -768,7 +770,7 @@ type Level = { text: string; pieces: RichTextContent[] };
 
 /**
  * One level of a message as text with a marker for each value and each
- * piece of inline logic, and the nodes the markers stand for.
+ * piece of conditional text, and the nodes the markers stand for.
  */
 const levelOf = (nodes: readonly MessageNode[], reading: Reading): Level => {
   const pieces: RichTextContent[] = [];
@@ -779,8 +781,8 @@ const levelOf = (nodes: readonly MessageNode[], reading: Reading): Level => {
       continue;
     }
     if (node.kind === 'count') {
-      // `#` is a plural's number only inside one: a switch is read as inline
-      // logic below, which reads its own `#`, and a number logic block reads
+      // `#` is a plural's number only inside one: a switch is read as conditional
+      // text below, which reads its own `#`, and a number conditional section reads
       // its `#` as the value it is on (`readContentDocument`).
       text += '#';
       continue;
@@ -790,17 +792,17 @@ const levelOf = (nodes: readonly MessageNode[], reading: Reading): Level => {
       pieces.push(inlineValue(node.name, reading));
       continue;
     }
-    // A switch inside a line is inline logic.
-    const logic = readInlineLogic(node);
+    // A switch inside a line is conditional text.
+    const logic = readConditionalText(node);
     if (logic === undefined) throw new MessageDocumentProblem('inlineChoice');
-    pieces.push(inlineLogicElement(logic, reading));
+    pieces.push(conditionalTextElement(logic, reading));
   }
   return { text, pieces };
 };
 
 /**
- * One level of a version of inline logic as text with a marker for each
- * value and each piece of inline logic inside it, and the nodes the markers
+ * One level of a version of conditional text as text with a marker for each
+ * value and each piece of conditional text inside it, and the nodes the markers
  * stand for (see `levelOf`).
  */
 const inlineLevelOf = (nodes: InlineContent, reading: Reading): Level => {
@@ -815,13 +817,13 @@ const inlineLevelOf = (nodes: InlineContent, reading: Reading): Level => {
         text += markerFor(pieces.length);
         pieces.push(inlineValue(node.name, reading));
         break;
-      case 'inlineLogic':
+      case 'conditionalText':
         text += markerFor(pieces.length);
-        pieces.push(inlineLogicElement(node.logic, reading));
+        pieces.push(conditionalTextElement(node.logic, reading));
         break;
       case 'count':
       default:
-        // `readInlineLogic` reads a number's `#` as the value it is on; a `#`
+        // `readConditionalText` reads a number's `#` as the value it is on; a `#`
         // anywhere else is the character.
         text += '#';
         break;
@@ -831,16 +833,16 @@ const inlineLevelOf = (nodes: InlineContent, reading: Reading): Level => {
 };
 
 /**
- * The versions element of a piece of inline logic, in `'settings'` mode: its
- * logic as `meta` (`InlineLogicMeta`), and each version a line of its own,
- * in the order that `inlineLogicKeys` gives.
+ * The versions element of a piece of conditional text, in `'settings'` mode: its
+ * logic as `meta` (`ConditionalTextMeta`), and each version a line of its own,
+ * in the order that `conditionalTextKeys` gives.
  */
-const inlineLogicElement = (
-  logic: InlineLogic,
+const conditionalTextElement = (
+  logic: ConditionalText,
   reading: Reading,
 ): RichTextContent => {
-  const { meta, versions } = inlineLogicVersions(logic);
-  const labels = reading.options.inlineLogic;
+  const { meta, versions } = conditionalTextVersions(logic);
+  const labels = reading.options.conditionalText;
   const attrs: RichTextVersionsAttributes = {
     label: labels?.logicLabel(meta) ?? '',
     versions: versions.map((version) => ({
@@ -918,11 +920,11 @@ const fieldLineOf = (
   const line =
     lineDocumentOf(structure.nodes, {
       format: { markdown: true, singleLine: true },
-      // A field's question is researcher text, with inline logic.
+      // A field's question is researcher text, with conditional text.
       options: {
         fieldText: reading.options.fieldText,
-        ...(reading.options.inlineLogic !== undefined && {
-          inlineLogic: reading.options.inlineLogic,
+        ...(reading.options.conditionalText !== undefined && {
+          conditionalText: reading.options.conditionalText,
         }),
         ...(reading.options.inlineValueData !== undefined && {
           inlineValueData: reading.options.inlineValueData,
@@ -982,18 +984,18 @@ const blocksOf = (nodes: ContentNodes, reading: Reading): RichTextContent[] =>
       return markdownBlocksOf(node.nodes, reading);
     }
     if (node.kind === 'field') return [fieldBlockOf(node.fieldId, reading)];
-    return [logicBlockOf(node.logic, reading)];
+    return [conditionalSectionOf(node.logic, reading)];
   });
 
 /** A branch's blocks; one empty paragraph for a branch that shows nothing. */
 const branchBlocks = (blocks: RichTextContent[]): RichTextContent[] =>
   blocks.length === 0 ? [{ type: 'paragraph' }] : blocks;
 
-const logicBlockOf = (
+const conditionalSectionOf = (
   logic: ContentLogic,
   reading: Reading,
 ): RichTextContent => ({
-  type: LOGIC_BLOCK,
+  type: CONDITIONAL_SECTION,
   attrs: { meta: metaOfLogic(logic) },
   content: branchesOfLogic(logic).map((branch) => ({
     type: LOGIC_BRANCH,
@@ -1005,9 +1007,9 @@ const logicBlockOf = (
 /**
  * The editor's document for a message: its text read as markdown or plain
  * text, each value an `inlineValue`, each switch inside a line a versions
- * element of inline logic (`InlineLogicMeta`) whose versions are lines of
+ * element of conditional text (`ConditionalTextMeta`) whose versions are lines of
  * their own, and, in
- * markdown of several lines, each logic block a `logicBlock` and each field of a form a
+ * markdown of several lines, each conditional section a `conditionalSection` and each field of a form a
  * `fieldBlock` (with its question and hint from `options.fieldText`, unless
  * `options.fieldBlockText` is `'none'`).
  *
@@ -1101,7 +1103,7 @@ const lineDocument = (line: readonly RichTextContent[]): RichTextContent => ({
   ],
 });
 
-/** The message nodes of a value's pill or a piece of inline logic. */
+/** The message nodes of a value's pill or a piece of conditional text. */
 const pieceNodes = (
   piece: RichTextContent,
   format: MessageDocumentFormat,
@@ -1111,12 +1113,12 @@ const pieceNodes = (
     const id = typeof attrs.id === 'string' ? attrs.id : '';
     return [{ kind: 'argument', name: id }];
   }
-  const logic = inlineLogicMetaOf(attrs.meta);
+  const logic = conditionalTextMetaOf(attrs.meta);
   if (logic === undefined || !Array.isArray(attrs.versions)) return [];
-  // A version of inline logic is written outside any plural, so its number
-  // is written as the value the logic is on, as in a logic block.
-  return inlineLogicNodes(
-    inlineLogicOfVersions(
+  // A version of conditional text is written outside any plural, so its number
+  // is written as the value the logic is on, as in a conditional section.
+  return conditionalTextNodes(
+    conditionalTextOfVersions(
       logic,
       attrs.versions.filter(isRichTextVersion).map((version) => ({
         key: version.key,
@@ -1216,7 +1218,7 @@ type Writing = Readonly<{
 
 /**
  * A document's nodes from the editor's blocks. A blank line between two of
- * them is written as markdown of its own where a field or a logic block is
+ * them is written as markdown of its own where a field or a conditional section is
  * on either side of it, and by the markdown writer inside a run of text. One
  * at either end of the document is left out, as the markdown writer does.
  */
@@ -1262,7 +1264,7 @@ const contentOfBlocks = (
       addNode({ kind: 'field', fieldId });
       continue;
     }
-    if (block.type === LOGIC_BLOCK) {
+    if (block.type === CONDITIONAL_SECTION) {
       endRun();
       const logic = contentLogicOf(block, writing);
       if (logic !== undefined) addNode({ kind: 'logic', logic });
@@ -1282,7 +1284,7 @@ const contentLogicOf = (
   block: RichTextContent,
   writing: Writing,
 ): ContentLogic | undefined => {
-  const meta = logicBlockMetaOf(block.attrs?.meta);
+  const meta = conditionalSectionMetaOf(block.attrs?.meta);
   if (meta === undefined) return undefined;
   const branches = (block.content ?? [])
     .filter((child) => child.type === LOGIC_BRANCH)
@@ -1300,7 +1302,7 @@ const contentLogicOf = (
 /**
  * The message nodes the editor's document of one line is: its text as
  * markdown or plain text, each value an argument, and each versions element
- * inline logic in its one shape.
+ * conditional text in its one shape.
  */
 const documentToMessageNodes = (
   document: RichTextContent,
@@ -1312,7 +1314,7 @@ const documentToMessageNodes = (
  * nothing, and the question, hint and settings of each field it places, by
  * field id (for the text of a form; see `FieldText`). Markdown of several
  * lines is written as `printContentDocument` writes a document: its blocks
- * separated by blank lines, each logic block in its one shape, each field as
+ * separated by blank lines, each conditional section in its one shape, each field as
  * `![](field:<id>)`.
  */
 export const documentToMessage = (
@@ -1343,14 +1345,14 @@ export const documentToMessage = (
 
 /**
  * The editor node of one field block, with `text` as its question and hint:
- * what a form's text holds for the field `fieldId`. Inline logic in the
- * question is named as the editor names it (`inlineLogic`). Undefined where
+ * what a form's text holds for the field `fieldId`. Conditional text in the
+ * question is named as the editor names it (`conditionalText`). Undefined where
  * the block cannot be opened (`MessageDocumentProblem`).
  */
 export const fieldBlockNodeOf = (
   fieldId: string,
   text: FieldText,
-  inlineLogic?: InlineLogicLabels,
+  conditionalText?: ConditionalTextLabels,
 ): RichTextContent | undefined => {
   try {
     return messageToDocument(
@@ -1358,7 +1360,7 @@ export const fieldBlockNodeOf = (
       { markdown: true, singleLine: false },
       {
         fieldText: (candidate) => (candidate === fieldId ? text : undefined),
-        ...(inlineLogic !== undefined && { inlineLogic }),
+        ...(conditionalText !== undefined && { conditionalText }),
       },
     ).content?.[0];
   } catch (error) {

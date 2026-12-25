@@ -22,7 +22,7 @@ const AGE = testVariableId('ego_age');
 const PREGNANT = testVariableId('ego_pregnant');
 
 /**
- * An Ego Form whose second field is only in the version, of a logic block on
+ * An Ego Form whose second field is only in the version, of a conditional section on
  * the participant's sex, for one option.
  */
 const submitted = {

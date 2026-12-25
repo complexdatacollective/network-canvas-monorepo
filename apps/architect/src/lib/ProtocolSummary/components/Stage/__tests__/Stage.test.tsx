@@ -710,7 +710,7 @@ describe('Protocol Summary form text', () => {
     },
   ];
 
-  it('prints the text of a form with each field where the text places it, including a field inside a logic block', () => {
+  it('prints the text of a form with each field where the text places it, including a field inside a conditional section', () => {
     render(
       <SummaryContext.Provider
         value={{
@@ -762,14 +762,14 @@ describe('Protocol Summary form text', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/field:/)).not.toBeInTheDocument();
 
-    // A field outside the logic block is drawn in the text itself.
+    // A field outside the conditional section is drawn in the text itself.
     const first = document.querySelector(
       `[data-field-summary="${NAME_FIELD}"]`,
     );
     expect(first).toHaveTextContent('Are you employed?');
     expect(first?.closest('[data-logic-summary]')).toBeNull();
 
-    // The field inside the logic block is drawn in the branch that shows it,
+    // The field inside the conditional section is drawn in the branch that shows it,
     // with its hint, its attribute and its input control.
     const inBranch = document.querySelector(
       `[data-logic-summary="answers"] [data-branch-summary="true"] [data-field-summary="${EMPLOYER_FIELD}"]`,
@@ -831,7 +831,7 @@ describe('Protocol Summary form text', () => {
 });
 
 describe('Protocol Summary text that reads by a number answer', () => {
-  it('shows a logic block on a number answer as the number’s pill and a branch for each form of the number', () => {
+  it('shows a conditional section on a number answer as the number’s pill and a branch for each form of the number', () => {
     const czechProtocol = {
       ...protocol,
       localization: { defaultLocale: 'cs', locales: ['cs'] },

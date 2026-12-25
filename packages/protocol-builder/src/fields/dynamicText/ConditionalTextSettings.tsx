@@ -17,21 +17,21 @@ import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 
 import { useFinishStageStep } from '../../form/StageHistoryProvider.tsx';
 import type { ConditionDraft } from '../../localization/conditionText.ts';
-import { inlineLogicMetaOf } from '../../localization/messageDocument.ts';
+import { conditionalTextMetaOf } from '../../localization/messageDocument.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
 import { attributeInsertItem } from './attributeInsertItem.ts';
 import { AttributeMenu } from './AttributeMenu.tsx';
-import { useDynamicTextEnvironment } from './editorEnvironment.ts';
-import {
-  inlineLogicChange,
-  inlineLogicOf,
-  inlineLogicStateOf,
-} from './inlineLogicModel.ts';
 import {
   contentAfterChange,
-  type LogicBlockState,
-  logicBlockWithKind,
-} from './logicBlockModel.ts';
+  type ConditionalSectionState,
+  conditionalSectionWithKind,
+} from './conditionalSectionModel.ts';
+import {
+  conditionalTextChange,
+  conditionalTextOf,
+  conditionalTextStateOf,
+} from './conditionalTextModel.ts';
+import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import type { LogicKind } from './logicOptions.ts';
 import {
   LOGIC_FOOTER_BUTTON,
@@ -42,7 +42,7 @@ import {
   useVersionDropConfirmation,
   writeConditionsTo,
 } from './LogicSettingsControls.tsx';
-import { inlineLogicLabels } from './versionLabels.ts';
+import { conditionalTextLabels } from './versionLabels.ts';
 
 const messages = defineMessages({
   nothingShown: {
@@ -81,8 +81,8 @@ const hasContent = (handle: RichTextVersionsHandle): boolean =>
   handle.attributes()?.versions.some(({ content }) => content.length > 0) ??
   false;
 
-type InlineLogicSettingsProps = Readonly<{
-  /** The element of inline logic, as the editor gave it (`onActivate`). */
+type ConditionalTextSettingsProps = Readonly<{
+  /** The element of conditional text, as the editor gave it (`onActivate`). */
   handle: RichTextVersionsHandle;
   /** Whether it was put in as the settings opened. */
   justPutIn: boolean;
@@ -106,25 +106,25 @@ type InlineLogicSettingsProps = Readonly<{
  * place for the words of a case, and deleting conditional text with words,
  * ask first.
  */
-export function InlineLogicSettings({
+export function ConditionalTextSettings({
   handle,
   justPutIn,
   choosing,
   onChosen,
-}: InlineLogicSettingsProps) {
+}: ConditionalTextSettingsProps) {
   const intl = useAppIntl();
   const { confirm } = useDialog();
   const environment = useDynamicTextEnvironment();
   const confirmDrop = useVersionDropConfirmation('wording');
   const attributes = useSyncExternalStore(handle.subscribe, handle.attributes);
-  const meta = inlineLogicMetaOf(attributes?.meta);
+  const meta = conditionalTextMetaOf(attributes?.meta);
   useFinishStageStep(
     justPutIn &&
       attributes !== undefined &&
       meta !== undefined &&
       (choosing ||
         logicWithoutRules(
-          inlineLogicStateOf(
+          conditionalTextStateOf(
             meta,
             attributes.versions.map(({ key }) => key),
           ),
@@ -143,7 +143,7 @@ export function InlineLogicSettings({
   }, [choosing]);
   if (attributes === undefined || meta === undefined) return null;
 
-  const labels = inlineLogicLabels({
+  const labels = conditionalTextLabels({
     intl,
     naming: environment.naming,
     locale: environment.locale,
@@ -153,26 +153,26 @@ export function InlineLogicSettings({
     filled: content.length > 0,
   }));
   const keys = attributes.versions.map(({ key }) => key);
-  const state = inlineLogicStateOf(meta, keys);
+  const state = conditionalTextStateOf(meta, keys);
   // Named afresh rather than from the element, whose names were given as
   // it was read and may be in another language, or none.
   const headingOf = (key: string) => labels.versionLabel(meta, key);
 
   const apply = async (
-    next: LogicBlockState,
+    next: ConditionalSectionState,
     written: Readonly<Record<string, ConditionDraft>> = {},
   ): Promise<boolean> => {
     const { from, dropped } = contentAfterChange(
       state,
       next,
       cases,
-      inlineLogicOf(next, environment.locale).keys,
+      conditionalTextOf(next, environment.locale).keys,
     );
     if (!(await confirmDrop(dropped))) return false;
     // The text is changed first and the owner after it, as the field hands
     // the editor its own document back only while it writes the message.
     handle.update(
-      inlineLogicChange(
+      conditionalTextChange(
         next,
         environment.locale,
         labels,
@@ -187,7 +187,11 @@ export function InlineLogicSettings({
 
   const choose = async (kind: LogicKind) => {
     if (kind !== state.kind) {
-      const changed = logicBlockWithKind(state, kind, environment.choices);
+      const changed = conditionalSectionWithKind(
+        state,
+        kind,
+        environment.choices,
+      );
       if (!(await apply(changed.state, changed.written))) return;
     }
     onChosen();
@@ -212,9 +216,9 @@ export function InlineLogicSettings({
 
   if (choosing) {
     return (
-      <div data-inline-logic-choice="" className="pb-2">
+      <div data-conditional-text-choice="" className="pb-2">
         <LogicKindChoice
-          name="inline-logic-kind"
+          name="conditional-text-kind"
           subject="wording"
           onChoose={(kind) => void choose(kind)}
         />
@@ -256,9 +260,9 @@ export function InlineLogicSettings({
 
   // The fields are spaced by their own margins, as every list of fields is.
   return (
-    <div ref={root} data-inline-logic-settings="">
+    <div ref={root} data-conditional-text-settings="">
       <LogicSettingsControls
-        name="inline-logic"
+        name="conditional-text"
         subject="wording"
         state={state}
         justPutIn={justPutIn}

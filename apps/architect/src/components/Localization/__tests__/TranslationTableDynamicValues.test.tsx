@@ -835,11 +835,11 @@ const TOWN = testVariableId('town');
 
 /**
  * An Ego Form in English and French whose three questions are each one line
- * of inline logic: the first is not translated yet, the second's French
+ * of conditional text: the first is not translated yet, the second's French
  * lacks the version that the English gained for Alex, and the third's French
  * has a version of its own, for Kim, that its grammar needs.
  */
-const inlineLogicProtocol = (() => {
+const conditionalTextProtocol = (() => {
   const base = dynamicValuesProtocol({ en: WELCOME });
   const fields = [
     {
@@ -938,7 +938,7 @@ const questionOf = (store: RenderedTable['store'], field: number): unknown => {
     : undefined;
 };
 
-/** An Ego Form whose one question is inline logic on each answer to mood. */
+/** An Ego Form whose one question is conditional text on each answer to mood. */
 const answersLogicProtocol = (() => {
   const base = dynamicValuesProtocol({ en: WELCOME });
   const mood = dynamicValueNameFor({
@@ -976,9 +976,9 @@ const answersLogicProtocol = (() => {
   } as unknown as CurrentProtocol;
 })();
 
-describe('TranslationTable: inline logic', () => {
-  it('writes out a line that is inline logic, each version under the rule that chooses it', () => {
-    renderTable(inlineLogicProtocol);
+describe('TranslationTable: conditional text', () => {
+  it('writes out a line that is conditional text, each version under the rule that chooses it', () => {
+    renderTable(conditionalTextProtocol);
 
     expect(versionsIn(questionCell(0, 'English'))).toEqual([
       expect.stringMatching(/^If .*Sam.*Is your name still Sam\?$/),
@@ -987,7 +987,7 @@ describe('TranslationTable: inline logic', () => {
     ]);
   });
 
-  it('calls a line that is inline logic by the name that its editor gives it', () => {
+  it('calls a line that is conditional text by the name that its editor gives it', () => {
     renderTable(answersLogicProtocol);
 
     // The question is the only text with logic, written out by version.
@@ -996,7 +996,7 @@ describe('TranslationTable: inline logic', () => {
   });
 
   it('starts a translation from the logic of the English text, each version empty', () => {
-    renderTable(inlineLogicProtocol);
+    renderTable(conditionalTextProtocol);
 
     const french = questionCell(0, 'French');
     const td = french.closest('td');
@@ -1021,7 +1021,7 @@ describe('TranslationTable: inline logic', () => {
   });
 
   it('translates a version of the English text’s logic in a translation that had none', async () => {
-    const { store, user } = renderTable(inlineLogicProtocol);
+    const { store, user } = renderTable(conditionalTextProtocol);
 
     await user.click(questionCell(0, 'French'));
     const editor = await screen.findByRole('textbox', {
@@ -1031,7 +1031,8 @@ describe('TranslationTable: inline logic', () => {
     const logic = editor.querySelector<HTMLElement>(
       '[data-versions-mode="settings"] [data-versions-pill]',
     );
-    if (logic === null) throw new Error('The editor shows no inline logic.');
+    if (logic === null)
+      throw new Error('The editor shows no conditional text.');
 
     // Its settings show the English text's versions, each empty and waiting
     // for its translation.
@@ -1075,7 +1076,7 @@ describe('TranslationTable: inline logic', () => {
   });
 
   it('keeps the keys of the cell’s own text from the words of a case, until its settings are closed', async () => {
-    const { user } = renderTable(inlineLogicProtocol);
+    const { user } = renderTable(conditionalTextProtocol);
 
     await user.click(questionCell(0, 'French'));
     const editor = await screen.findByRole('textbox', {
@@ -1083,7 +1084,8 @@ describe('TranslationTable: inline logic', () => {
     });
     await waitFor(() => expect(editor).toHaveFocus());
     const logic = editor.querySelector<HTMLElement>('[data-versions-pill]');
-    if (logic === null) throw new Error('The editor shows no inline logic.');
+    if (logic === null)
+      throw new Error('The editor shows no conditional text.');
     await user.click(logic);
     const settings = await screen.findByRole('group', {
       name: 'Conditional text settings',
@@ -1110,7 +1112,7 @@ describe('TranslationTable: inline logic', () => {
   });
 
   it('saves nothing for a translation whose versions are all left empty', async () => {
-    const { store, user, form, onSaved } = renderTable(inlineLogicProtocol);
+    const { store, user, form, onSaved } = renderTable(conditionalTextProtocol);
 
     await user.click(questionCell(0, 'French'));
     const editor = await screen.findByRole('textbox', {
@@ -1120,7 +1122,8 @@ describe('TranslationTable: inline logic', () => {
     const logic = editor.querySelector<HTMLElement>(
       '[data-versions-mode="settings"] [data-versions-pill]',
     );
-    if (logic === null) throw new Error('The editor shows no inline logic.');
+    if (logic === null)
+      throw new Error('The editor shows no conditional text.');
     await user.click(logic);
     const settings = await screen.findByRole('group', {
       name: 'Conditional text settings',
@@ -1193,7 +1196,8 @@ describe('TranslationTable: inline logic', () => {
       const logic = editor.querySelector<HTMLElement>(
         '[data-versions-mode="settings"] [data-versions-pill]',
       );
-      if (logic === null) throw new Error('The editor shows no inline logic.');
+      if (logic === null)
+        throw new Error('The editor shows no conditional text.');
       await user.click(logic);
       const settings = await screen.findByRole('group', {
         name: 'Conditional text settings',
@@ -1229,7 +1233,7 @@ describe('TranslationTable: inline logic', () => {
       );
 
     it('has no translation again where it had none, rather than the English logic with every version empty', async () => {
-      const { user, form } = renderTable(inlineLogicProtocol);
+      const { user, form } = renderTable(conditionalTextProtocol);
       await translateVersion(user, 0, 0, 'Ton nom ?');
 
       const editor = await undoInReopened(user, 0);
@@ -1240,7 +1244,7 @@ describe('TranslationTable: inline logic', () => {
     });
 
     it('lacks again the version that the English gained, rather than having it empty', async () => {
-      const { user, form } = renderTable(inlineLogicProtocol);
+      const { user, form } = renderTable(conditionalTextProtocol);
       // The version for Alex, which the French lacks.
       await translateVersion(user, 1, 1, 'Où habites-tu, Alex ?');
 
@@ -1253,7 +1257,7 @@ describe('TranslationTable: inline logic', () => {
   });
 
   it('shows a version that the English gained empty in the translation, which needs translating', () => {
-    renderTable(inlineLogicProtocol);
+    renderTable(conditionalTextProtocol);
 
     const french = questionCell(1, 'French');
     expect(versionsIn(french)).toEqual([
@@ -1272,7 +1276,7 @@ describe('TranslationTable: inline logic', () => {
   });
 
   it('keeps a version that only the translation has, and needs nothing more of it', async () => {
-    const { store, user } = renderTable(inlineLogicProtocol);
+    const { store, user } = renderTable(conditionalTextProtocol);
 
     const french = questionCell(2, 'French');
     expect(versionsIn(french)).toEqual([
@@ -1293,8 +1297,8 @@ describe('TranslationTable: inline logic', () => {
     );
   });
 
-  it('keeps the condition that a cell’s new inline logic creates with the cell, for the stage', async () => {
-    const { user, form } = renderTable(inlineLogicProtocol);
+  it('keeps the condition that a cell’s new conditional text creates with the cell, for the stage', async () => {
+    const { user, form } = renderTable(conditionalTextProtocol);
 
     await user.click(questionCell(2, 'English'));
     const editor = await screen.findByRole('textbox', {
@@ -1323,7 +1327,7 @@ describe('TranslationTable: inline logic', () => {
   });
 
   it('lists a text whose translation has versions to translate among those missing that language', async () => {
-    const { user } = renderTable(inlineLogicProtocol);
+    const { user } = renderTable(conditionalTextProtocol);
 
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Translations to show' }),

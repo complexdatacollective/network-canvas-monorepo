@@ -115,11 +115,11 @@ describe('a file written where the editor holds no block', () => {
     ['a sentence', 'See ![A](asset:one) here'],
     ['an item of a list', '- one\n- ![A](asset:one)'],
     [
-      'a branch of a logic block',
+      'a branch of a conditional section',
       '{condition_11111111_1111_4111_8111_111111111111, select, true {![A](asset:one)} other {![B](asset:two)}}',
     ],
     [
-      'the words beside a logic block',
+      'the words beside a conditional section',
       '{condition_11111111_1111_4111_8111_111111111111, select, true {One} other {Other}}\n\n![A](asset:one)',
     ],
   ])('is shown in %s', (_where, message) => {

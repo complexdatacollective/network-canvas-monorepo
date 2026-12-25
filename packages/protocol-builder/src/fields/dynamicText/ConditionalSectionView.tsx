@@ -6,10 +6,10 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import {
   firstSettingsControlIn,
-  LogicBlockSettingsRow,
-  type RichTextLogicBlocks,
-  type RichTextLogicBlockViewProps,
-  useLeavingLogicBlock,
+  ConditionalSectionSettingsRow,
+  type RichTextConditionalSections,
+  type RichTextConditionalSectionViewProps,
+  useLeavingConditionalSection,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 
 import {
@@ -17,18 +17,18 @@ import {
   useJoinStageStep,
 } from '../../form/StageHistoryProvider.tsx';
 import { useLanguageNaming } from '../../localization/LanguageNaming.tsx';
-import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import {
-  logicBlockWithKind,
+  conditionalSectionWithKind,
   missingNumberCategories,
   numberBranchesIn,
-} from './logicBlockModel.ts';
+} from './conditionalSectionModel.ts';
 import {
-  LogicBlockCaseSettings,
+  ConditionalSectionCaseSettings,
   sectionMessages,
-  useLogicBlockRemoval,
-  useLogicBlockSettings,
-} from './LogicBlockSettings.tsx';
+  useConditionalSectionRemoval,
+  useConditionalSectionSettings,
+} from './ConditionalSectionSettings.tsx';
+import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import { LogicCaption } from './LogicCaption.tsx';
 import { type LogicKind, logicMessages } from './logicOptions.ts';
 import {
@@ -61,7 +61,7 @@ type Phase = 'choosing' | 'settings';
  * selected, or the caret is in one of its cases, it shows its settings in
  * place, as conditional text shows its own: above the cases, what they depend
  * on; in the place of each caption, what selects the case
- * (`LogicBlockCaseSettings`), with the content of the case below it; and under
+ * (`ConditionalSectionCaseSettings`), with the content of the case below it; and under
  * the cases, the buttons that add a case and delete the section, which asks
  * first when the section has content.
  *
@@ -71,7 +71,7 @@ type Phase = 'choosing' | 'settings';
  * on rules, none of which has a rule, and nothing written in any: a condition
  * with no rules cannot be saved.
  */
-function LogicBlockView({
+function ConditionalSectionView({
   meta,
   branches,
   content,
@@ -81,22 +81,26 @@ function LogicBlockView({
   takeBack,
   fieldScope,
   branchesWithContent,
-}: RichTextLogicBlockViewProps) {
+}: RichTextConditionalSectionViewProps) {
   const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
   const {
-    pendingLogicBlock,
-    setPendingLogicBlock,
+    pendingConditionalSection,
+    setPendingConditionalSection,
     setCasesAtOpening,
     changesLogic,
   } = environment;
   const { name: languageName } = useLanguageNaming();
-  const { state, change, formScope } = useLogicBlockSettings(meta, branches, {
-    update,
-    fieldScope,
-    branchesWithContent,
-  });
-  const removeBlock = useLogicBlockRemoval(remove, branchesWithContent);
+  const { state, change, formScope } = useConditionalSectionSettings(
+    meta,
+    branches,
+    {
+      update,
+      fieldScope,
+      branchesWithContent,
+    },
+  );
+  const removeBlock = useConditionalSectionRemoval(remove, branchesWithContent);
   const root = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase | null>(null);
   const choosing = phase === 'choosing';
@@ -106,20 +110,20 @@ function LogicBlockView({
   useLayoutEffect(() => {
     if (
       root.current === null ||
-      pendingLogicBlock?.contains(root.current) !== true
+      pendingConditionalSection?.contains(root.current) !== true
     ) {
       return;
     }
-    setPendingLogicBlock(null);
+    setPendingConditionalSection(null);
     // oxlint-disable-next-line react/set-state-in-effect -- which block is new is known only by the element that it is drawn in
     setPhase('choosing');
-  }, [pendingLogicBlock, setPendingLogicBlock]);
+  }, [pendingConditionalSection, setPendingConditionalSection]);
 
   // Part of putting the block in, for the stage's Undo, not a deletion.
   const join = useJoinStageStep();
   const withoutRules = logicWithoutRules(state, environment.conditions.values);
   useFinishStageStep(choosing || (phase === 'settings' && withoutRules));
-  useLeavingLogicBlock(phase !== null, () => {
+  useLeavingConditionalSection(phase !== null, () => {
     setPhase(null);
     if (choosing || (withoutRules && branchesWithContent().length === 0)) {
       // The keyboard stays where the researcher moved it.
@@ -151,7 +155,11 @@ function LogicBlockView({
 
   const choose = async (kind: LogicKind) => {
     if (kind !== state.kind) {
-      const changed = logicBlockWithKind(state, kind, environment.choices);
+      const changed = conditionalSectionWithKind(
+        state,
+        kind,
+        environment.choices,
+      );
       if (!(await change(changed.state, changed.written))) return;
     }
     setPhase('settings');
@@ -167,9 +175,9 @@ function LogicBlockView({
       : [];
 
   return (
-    <div ref={root} data-logic-block={state.kind}>
+    <div ref={root} data-conditional-section={state.kind}>
       {choosing && (
-        <LogicBlockSettingsRow
+        <ConditionalSectionSettingsRow
           place="start"
           name="Conditional section settings"
           onEscape={() => {
@@ -178,30 +186,33 @@ function LogicBlockView({
           }}
         >
           <LogicKindChoice
-            name="logic-block-kind"
+            name="conditional-section-kind"
             subject="content"
             onChoose={(kind) => void choose(kind)}
           />
-        </LogicBlockSettingsRow>
+        </ConditionalSectionSettingsRow>
       )}
       {open && !choosing && (
-        <LogicBlockSettingsRow
+        <ConditionalSectionSettingsRow
           place="start"
           name="Conditional section settings"
         >
           <LogicKindRow
-            name="logic-block"
+            name="conditional-section"
             subject="content"
             state={state}
             apply={apply}
             {...(formScope !== undefined && { formScope })}
           />
-        </LogicBlockSettingsRow>
+        </ConditionalSectionSettingsRow>
       )}
       {/* Its cases stay in the page, as the editor writes in them. */}
       <div hidden={choosing}>{content}</div>
       {open && !choosing && (
-        <LogicBlockSettingsRow place="end" name="Conditional section actions">
+        <ConditionalSectionSettingsRow
+          place="end"
+          name="Conditional section actions"
+        >
           {changesLogic ? (
             <LogicFooter state={state} apply={apply} className="p-0">
               {missingNumbers.length > 0 && (
@@ -237,19 +248,19 @@ function LogicBlockView({
           ) : (
             <LogicWordingOnly />
           )}
-        </LogicBlockSettingsRow>
+        </ConditionalSectionSettingsRow>
       )}
     </div>
   );
 }
 
 /** The conditional sections of researcher text, for `RichTextEditorField`. */
-export const useLogicBlocks = (): RichTextLogicBlocks => {
+export const useConditionalSections = (): RichTextConditionalSections => {
   const intl = useAppIntl();
   return {
-    View: LogicBlockView,
+    View: ConditionalSectionView,
     BranchLabel: LogicCaption,
-    BranchSettings: LogicBlockCaseSettings,
+    BranchSettings: ConditionalSectionCaseSettings,
     emptyBranchText: intl.formatMessage(logicMessages.emptyBranch),
   };
 };

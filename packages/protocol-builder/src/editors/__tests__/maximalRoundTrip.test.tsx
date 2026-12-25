@@ -181,7 +181,7 @@ const NAME_INITIALS = testId('function/name-initials');
 const EVERY_STAGE = {
   interviewScript: 'Read this to the participant before you begin.',
   skipLogic,
-  // Tested by a logic block, and by nothing else: a save keeps it while the
+  // Tested by a conditional section, and by nothing else: a save keeps it while the
   // stage's text tests it (`withTheDefinitionsUsed`), and drops it otherwise.
   conditions: {
     [CONSENTED]: {
@@ -726,7 +726,7 @@ const withTextAt = (
  * `stage` with its function shown at the end of the first line of the first
  * text of the stage's own that can show values, and is not only a block (a
  * field or an asset alone in its paragraph), and its condition tested by a
- * logic block after the first text of several lines that can show values. A
+ * conditional section after the first text of several lines that can show values. A
  * save drops a function or a condition that no text uses, so a stage that
  * declares one has to use it; a stage with no text that can is left without.
  */

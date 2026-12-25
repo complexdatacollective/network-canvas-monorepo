@@ -678,7 +678,7 @@ describe('dynamic values in a stage’s text', () => {
     );
   });
 
-  it('chooses inline logic by a rule on a function’s result, and shows the result', async () => {
+  it('chooses conditional text by a rule on a function’s result, and shows the result', async () => {
     const people = testTypeId('person');
     const count = testId('function count');
     const several = testId('condition several');

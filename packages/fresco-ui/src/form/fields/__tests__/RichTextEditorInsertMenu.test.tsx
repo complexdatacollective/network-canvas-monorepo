@@ -29,27 +29,32 @@ const item = (label: string): RichTextInsertItem => ({
 });
 
 describe('matchInsertItems', () => {
-  const items = ['Logic', 'Logic block', 'Horizontal line', 'Emoji'].map(item);
+  const items = [
+    'Conditional text',
+    'Conditional section',
+    'Horizontal line',
+    'Emoji',
+  ].map(item);
   const matched = (typed: string) =>
     matchInsertItems(items, typed).map(({ label }) => label);
 
   it('gives every item for the trigger alone', () => {
     expect(matched('/')).toEqual([
-      'Logic',
-      'Logic block',
+      'Conditional text',
+      'Conditional section',
       'Horizontal line',
       'Emoji',
     ]);
   });
 
   it('gives the items with a word that begins with each word typed, in any order and case', () => {
-    expect(matched('/lo')).toEqual(['Logic', 'Logic block']);
-    expect(matched('/logic bl')).toEqual(['Logic block']);
+    expect(matched('/co')).toEqual(['Conditional text', 'Conditional section']);
+    expect(matched('/section cond')).toEqual(['Conditional section']);
     expect(matched('/LINE ho')).toEqual(['Horizontal line']);
   });
 
   it('gives nothing for the middle of a word', () => {
-    expect(matched('/ogic')).toEqual([]);
+    expect(matched('/ditional')).toEqual([]);
   });
 });
 

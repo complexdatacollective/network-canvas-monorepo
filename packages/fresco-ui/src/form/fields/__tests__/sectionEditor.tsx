@@ -14,6 +14,13 @@ import type { RichTextAssetBlockViewProps } from '../richText/assetBlockNode';
 import { BlockDeleteButton } from '../richText/blockButtons';
 import { blockActionProps, BlockTab } from '../richText/blockFrames';
 import type {
+  RichTextConditionalSections,
+  RichTextConditionalSectionViewProps,
+  RichTextLogicBranchLabelProps,
+  RichTextLogicBranchSettingsProps,
+} from '../richText/conditionalSectionNode';
+import { ConditionalSectionSettingsRow } from '../richText/conditionalSectionSettings';
+import type {
   RichTextFieldBlocks,
   RichTextFieldBlockViewProps,
 } from '../richText/fieldBlockNode';
@@ -21,13 +28,6 @@ import type {
   RichTextCommands,
   RichTextInsertState,
 } from '../richText/insertTools';
-import type {
-  RichTextLogicBlocks,
-  RichTextLogicBlockViewProps,
-  RichTextLogicBranchLabelProps,
-  RichTextLogicBranchSettingsProps,
-} from '../richText/logicBlockNode';
-import { LogicBlockSettingsRow } from '../richText/logicBlockSettings';
 import RichTextEditorField from '../RichTextEditor';
 
 type FieldProps = ComponentProps<typeof RichTextEditorField>;
@@ -80,7 +80,7 @@ export const branch = (
 });
 
 export const logic = (meta: unknown, ...branches: JSONContent[]) => ({
-  type: 'logicBlock',
+  type: 'conditionalSection',
   attrs: { meta },
   content: branches,
 });
@@ -142,7 +142,7 @@ function LogicView({
   fieldScope,
   branchesWithContent,
   takeBack,
-}: RichTextLogicBlockViewProps) {
+}: RichTextConditionalSectionViewProps) {
   return (
     <div
       data-testid="logic"
@@ -151,9 +151,9 @@ function LogicView({
       data-branches-with-content={JSON.stringify(branchesWithContent())}
     >
       {open && (
-        <LogicBlockSettingsRow place="start" name="Section settings">
+        <ConditionalSectionSettingsRow place="start" name="Section settings">
           <button type="button">Cases depend on</button>
-        </LogicBlockSettingsRow>
+        </ConditionalSectionSettingsRow>
       )}
       {content}
       {/* What a consumer's control that takes back a block just put in calls. */}
@@ -178,9 +178,9 @@ function BranchLabel({ branch: { key } }: RichTextLogicBranchLabelProps) {
 
 function BranchSettings({ branch: { key } }: RichTextLogicBranchSettingsProps) {
   return (
-    <LogicBlockSettingsRow place="branch" name="Case settings">
+    <ConditionalSectionSettingsRow place="branch" name="Case settings">
       <button type="button">Rules of {key}</button>
-    </LogicBlockSettingsRow>
+    </ConditionalSectionSettingsRow>
   );
 }
 
@@ -196,17 +196,17 @@ const editorOf = (element: HTMLElement): Editor => {
 };
 
 /**
- * A multi-line field labelled "Content" that holds fields, logic blocks and
+ * A multi-line field labelled "Content" that holds fields, conditional sections and
  * inline values, saying every change as it is made. New fields are numbered
  * `new-1`, `new-2`…
  */
 export const renderSections = ({
   fieldBlocks: fieldBlocksProp,
-  logicBlocks: logicBlocksProp,
+  conditionalSections: conditionalSectionsProp,
   ...props
-}: Omit<Partial<FieldProps>, 'fieldBlocks' | 'logicBlocks'> & {
+}: Omit<Partial<FieldProps>, 'fieldBlocks' | 'conditionalSections'> & {
   fieldBlocks?: Partial<RichTextFieldBlocks> | null;
-  logicBlocks?: Partial<RichTextLogicBlocks> | null;
+  conditionalSections?: Partial<RichTextConditionalSections> | null;
 } = {}) => {
   const onChange = vi.fn<(value: JSONContent | undefined) => void>();
   const onInsert = vi.fn<RichTextFieldBlocks['onInsert']>();
@@ -230,15 +230,15 @@ export const renderSections = ({
           hintPlaceholder: 'Add a hint (optional)',
           ...fieldBlocksProp,
         };
-  const logicBlocks: RichTextLogicBlocks | undefined =
-    logicBlocksProp === null
+  const conditionalSections: RichTextConditionalSections | undefined =
+    conditionalSectionsProp === null
       ? undefined
       : {
           View: LogicView,
           BranchLabel,
           BranchSettings,
           emptyBranchText: 'Nothing is shown.',
-          ...logicBlocksProp,
+          ...conditionalSectionsProp,
         };
   const element = (changed: Partial<FieldProps> = {}) => (
     <OpenSettings value={onActivate}>
@@ -252,7 +252,7 @@ export const renderSections = ({
         onChange={onChange}
         inlineValues={inlineValuesFor({ name: 'Name', age: 'Age' })}
         fieldBlocks={fieldBlocks}
-        logicBlocks={logicBlocks}
+        conditionalSections={conditionalSections}
         assetBlocks={{ View: AssetView }}
         insertTools={{
           items: () => [],

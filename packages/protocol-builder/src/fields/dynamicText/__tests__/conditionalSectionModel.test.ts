@@ -6,10 +6,10 @@ import { conditionVersionKey } from '../../../localization/messageDocument.ts';
 import {
   carriedCases,
   contentAfterChange,
-  type LogicBlockState,
-  logicBlockOf,
+  type ConditionalSectionState,
+  conditionalSectionOf,
   numberBranchesIn,
-} from '../logicBlockModel.ts';
+} from '../conditionalSectionModel.ts';
 
 const RULES_A = conditionVersionKey('11111111-1111-4111-8111-111111111111');
 const RULES_B = conditionVersionKey('22222222-2222-4222-8222-222222222222');
@@ -108,7 +108,7 @@ describe('carriedCases', () => {
 });
 
 describe('contentAfterChange', () => {
-  const answers: LogicBlockState = {
+  const answers: ConditionalSectionState = {
     kind: 'answers',
     conditionVersions: [],
     value: GENDER,
@@ -153,8 +153,8 @@ describe('contentAfterChange', () => {
 });
 
 describe('the order of the cases', () => {
-  const keysOf = (state: LogicBlockState, locale: string) =>
-    logicBlockOf(state, locale).branches.map(({ key }) => key);
+  const keysOf = (state: ConditionalSectionState, locale: string) =>
+    conditionalSectionOf(state, locale).branches.map(({ key }) => key);
 
   it('is the answers, any other answer, then not known', () => {
     expect(
@@ -171,7 +171,7 @@ describe('the order of the cases', () => {
   });
 
   it('is the forms of a number, any other number, then not known', () => {
-    const number: LogicBlockState = {
+    const number: ConditionalSectionState = {
       kind: 'number',
       conditionVersions: [],
       value: AGE,

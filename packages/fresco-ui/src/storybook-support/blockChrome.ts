@@ -9,13 +9,13 @@ import { waitFor } from 'storybook/test';
  */
 
 /**
- * A block of the editor that can show a tab. A logic block has none: its
+ * A block of the editor that can show a tab. A conditional section has none: its
  * settings are drawn in it.
  */
 export const CHROME_BLOCK_SELECTOR =
   '[data-field-block-view], [data-asset-block]';
 
-const LOGIC_BLOCK_SELECTOR = '[data-logic-block-view]';
+const CONDITIONAL_SECTION_SELECTOR = '[data-conditional-section-view]';
 
 const CHROME_SELECTOR =
   '[data-block-tab], [data-block-shelf], [data-block-handle], [data-asset-block-resize]';
@@ -29,11 +29,11 @@ const CHROME_MARKERS = [
 
 /**
  * What a block shows of its own: a field's question, hint and drawn input
- * control, a file, and a logic block's heading and branches. Its chrome must
+ * control, a file, and a conditional section's heading and branches. Its chrome must
  * leave all of it clear.
  */
 export const BLOCK_OWN_CONTENT =
-  '[data-field-label], [data-field-hint], [data-field-control], [data-block-box], [data-logic-block-heading], [data-logic-branch-content]';
+  '[data-field-label], [data-field-hint], [data-field-control], [data-block-box], [data-conditional-section-heading], [data-logic-branch-content]';
 
 /** Whether two boxes share more than a hair of their area. */
 const overlaps = (one: DOMRect, other: DOMRect) =>
@@ -79,12 +79,12 @@ export const settledAt = async (element: Element): Promise<DOMRect> => {
 
 /**
  * Moves the pointer over `element`, as the editor hears a mouse: the middle
- * of its own content where it has any (a logic block's heading, rather than
+ * of its own content where it has any (a conditional section's heading, rather than
  * a block in one of its branches), or of the element.
  */
 export const pointAtBlock = (block: Element) => {
   const own =
-    block.querySelector('[data-logic-block-heading]') ??
+    block.querySelector('[data-conditional-section-heading]') ??
     block.querySelector(BLOCK_OWN_CONTENT) ??
     block;
   const box = own.getBoundingClientRect();
@@ -130,7 +130,7 @@ export const tabOfPointedBlock = (
   );
 
 /**
- * Points at the logic block `block`, at rest, and resolves with its handle,
+ * Points at the conditional section `block`, at rest, and resolves with its handle,
  * the only chrome drawn, once it is drawn beside the block's first label.
  */
 export const handleOfPointedSection = async (
@@ -145,14 +145,16 @@ export const handleOfPointedSection = async (
     await settledAt(block);
     const [handle, ...others] =
       host.querySelectorAll<HTMLElement>(CHROME_SELECTOR);
-    const label = block.querySelector('[data-logic-block-heading]');
+    const label = block.querySelector('[data-conditional-section-heading]');
     if (
       handle?.hasAttribute('data-block-handle') !== true ||
       others.length > 0 ||
       label === null ||
       handle.getBoundingClientRect().top > label.getBoundingClientRect().bottom
     ) {
-      throw new Error('The handle of the logic block is not drawn alone');
+      throw new Error(
+        'The handle of the conditional section is not drawn alone',
+      );
     }
     return handle;
   });
@@ -192,15 +194,16 @@ export const blockChromeProblems = (
     .filter(
       (part) =>
         part.closest('[data-block-shelf]') === null &&
-        part.closest(`${CHROME_BLOCK_SELECTOR}, ${LOGIC_BLOCK_SELECTOR}`) ===
-          block,
+        part.closest(
+          `${CHROME_BLOCK_SELECTOR}, ${CONDITIONAL_SECTION_SELECTOR}`,
+        ) === block,
     )
     .map((part) => part.getBoundingClientRect());
   const others = lines
     .filter((line) => !line.contains(block) && !block.contains(line))
     .map((line) => ({ line, box: line.getBoundingClientRect() }));
   // The innermost line that the block is in: that of the branch, for a block
-  // in a logic block.
+  // in a conditional section.
   const before = lines.findLast((line) =>
     line.contains(block),
   )?.previousElementSibling;

@@ -240,7 +240,7 @@ describe('the document of a form', () => {
   });
 });
 
-describe('logic blocks in the document of a form', () => {
+describe('conditional sections in the document of a form', () => {
   const answeredAge = {
     [ANSWERED]: {
       rules: [
@@ -255,7 +255,7 @@ describe('logic blocks in the document of a form', () => {
   const ifAnswered = (met: string) =>
     `{${dynamicValueNameFor({ kind: 'condition', conditionId: ANSWERED })}, select, true {${met}} other {}}`;
 
-  it('accepts a field that is shown only when the rules of a logic block are met', () => {
+  it('accepts a field that is shown only when the rules of a conditional section are met', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -270,7 +270,7 @@ describe('logic blocks in the document of a form', () => {
     ).toEqual([]);
   });
 
-  it('refuses a logic block that depends on a field inside it', () => {
+  it('refuses a conditional section that depends on a field inside it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -313,7 +313,7 @@ describe('logic blocks in the document of a form', () => {
   });
 
   // A condition on the participant's name, which the form asks outside
-  // every logic block.
+  // every conditional section.
   const NAMED = testId('named');
   const conditions = {
     ...answeredAge,
@@ -330,7 +330,7 @@ describe('logic blocks in the document of a form', () => {
   const ifNamed = (met: string, otherwise: string) =>
     `{${dynamicValueNameFor({ kind: 'condition', conditionId: NAMED })}, select, true {${met}} other {${otherwise}}}`;
 
-  it('refuses a logic block that depends on a field in another version of a logic block around it', () => {
+  it('refuses a conditional section that depends on a field in another version of a conditional section around it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -352,7 +352,7 @@ ${ifNamed(field(AGE_FIELD), `Then:\n\n${ifAnswered('Thanks.')}`)}`,
     ]);
   });
 
-  it('accepts a logic block that depends on a field before it in the same version of a logic block around it', () => {
+  it('accepts a conditional section that depends on a field before it in the same version of a conditional section around it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -375,11 +375,11 @@ ${ifAnswered('Thanks.')}`,
   });
 });
 
-// Logic can read a field's answer through a function: the rules of a logic
-// block compare a function's result, or an answers block chooses by one.
+// Logic can read a field's answer through a function: the rules of a conditional
+// section compare a function's result, or an answers block chooses by one.
 // The check follows each function's input, through other functions, and
 // every attribute that Find attribute looks at.
-describe('logic blocks that read a field through a function', () => {
+describe('conditional sections that read a field through a function', () => {
   const FUNCTION = testId('function');
   const INNER = testId('inner-function');
   const HAS_RESULT = testId('has-result');
@@ -408,7 +408,7 @@ describe('logic blocks that read a field through a function', () => {
     [FUNCTION]: { function: 'initials', from: { value: egoValue('egoName') } },
   };
 
-  it('refuses a logic block whose rules compare a function of a field inside it', () => {
+  it('refuses a conditional section whose rules compare a function of a field inside it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -429,7 +429,7 @@ describe('logic blocks that read a field through a function', () => {
     ]);
   });
 
-  it('accepts a logic block whose rules compare a function of a field before it', () => {
+  it('accepts a conditional section whose rules compare a function of a field before it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -508,7 +508,7 @@ describe('logic blocks that read a field through a function', () => {
     ]);
   });
 
-  it('refuses a logic block whose rules compare a function of a field in another version around it', () => {
+  it('refuses a conditional section whose rules compare a function of a field in another version around it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -573,7 +573,7 @@ describe('logic blocks that read a field through a function', () => {
     ...extra,
   });
 
-  it('refuses a logic block whose rules compare Find attribute when it may read a field inside it', () => {
+  it('refuses a conditional section whose rules compare Find attribute when it may read a field inside it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -597,7 +597,7 @@ describe('logic blocks that read a field through a function', () => {
     ]);
   });
 
-  it('accepts Find attribute when none of the attributes that it looks at is inside the logic block', () => {
+  it('accepts Find attribute when none of the attributes that it looks at is inside the conditional section', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -616,7 +616,7 @@ describe('logic blocks that read a field through a function', () => {
     ).toEqual([]);
   });
 
-  it('refuses a logic block whose rules compare Find attribute with a search taken from an answer when a text attribute is inside it', () => {
+  it('refuses a conditional section whose rules compare Find attribute with a search taken from an answer when a text attribute is inside it', () => {
     const withSearch = (search: unknown) =>
       problemsOf(
         protocolWith(

@@ -4,7 +4,7 @@ import {
   type ContentLogic,
   type ContentNodes,
   fieldIdsIn,
-  logicBlocksIn,
+  conditionalSectionsIn,
   readContentDocument,
 } from '../../localization/contentDocument.ts';
 import { logicReads, logicVersions } from '../../localization/logic.ts';
@@ -61,7 +61,7 @@ type FormLogicReader = Readonly<{
 }>;
 
 /**
- * The attributes of the form's subject that a logic block chooses by
+ * The attributes of the form's subject that a conditional section chooses by
  * (`logicReads`), directly or through conditions, functions and dynamic
  * attributes. A test of whether there is an answer depends on the answer too,
  * because it changes when the question is answered.
@@ -84,12 +84,12 @@ const logicVariables = (
 };
 
 /**
- * Every logic block of `nodes`, at any depth, with the fields in the other
- * versions of the logic blocks that contain it: for each block around it, the
+ * Every conditional section of `nodes`, at any depth, with the fields in the other
+ * versions of the conditional sections that contain it: for each block around it, the
  * fields of its versions other than the one that the block is in. Only one
  * version of a block is shown, so none of those fields is shown with it.
  */
-const logicBlocksWithOtherVersions = (
+const conditionalSectionsWithOtherVersions = (
   nodes: ContentNodes,
   around: readonly string[] = [],
 ): readonly Readonly<{ logic: ContentLogic; fieldIds: readonly string[] }>[] =>
@@ -99,7 +99,7 @@ const logicBlocksWithOtherVersions = (
     return [
       { logic: node.logic, fieldIds: around },
       ...versions.flatMap((content, index) =>
-        logicBlocksWithOtherVersions(content, [
+        conditionalSectionsWithOtherVersions(content, [
           ...around,
           ...versions.flatMap((other, otherIndex) =>
             otherIndex === index ? [] : fieldIdsIn(other),
@@ -115,8 +115,8 @@ const logicBlocksWithOtherVersions = (
  * another's, which is not a problem):
  * - each document places at least one field, in any of its versions;
  * - every field it places is one of the form's `fields`, and is placed once;
- * - no logic block chooses by the answer to a field inside it, or to a field
- *   in another version of a logic block that contains it;
+ * - no conditional section chooses by the answer to a field inside it, or to a field
+ *   in another version of a conditional section that contains it;
  * and, across languages, every one of the form's `fields` is placed by at
  * least one language's document.
  *
@@ -191,7 +191,7 @@ export const findFormDocumentProblems = (
         problems.push({ path, message: FORM_DOCUMENT_PROBLEMS.repeatedField });
       }
       if (reader !== undefined) {
-        // Whether a logic block reads the answer to one of `fieldIds`.
+        // Whether a conditional section reads the answer to one of `fieldIds`.
         const readsAnyOf = ({
           logic,
           fieldIds: read,
@@ -202,13 +202,15 @@ export const findFormDocumentProblems = (
             return variable !== undefined && variables.has(variable);
           });
         };
-        if (logicBlocksIn(reading.nodes).some(readsAnyOf)) {
+        if (conditionalSectionsIn(reading.nodes).some(readsAnyOf)) {
           problems.push({
             path,
             message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
           });
         }
-        if (logicBlocksWithOtherVersions(reading.nodes).some(readsAnyOf)) {
+        if (
+          conditionalSectionsWithOtherVersions(reading.nodes).some(readsAnyOf)
+        ) {
           problems.push({
             path,
             message: FORM_DOCUMENT_PROBLEMS.logicReadsOtherVersionField,

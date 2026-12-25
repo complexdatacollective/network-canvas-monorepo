@@ -2,8 +2,8 @@ import type { JSONContent } from '@tiptap/core';
 import type { ReactNode, RefObject } from 'react';
 
 import type { PresentationalText } from '../../../PresentationalText';
+import type { RichTextLogicBranch } from './conditionalSectionNode';
 import type { CaretAt } from './followCaret';
-import type { RichTextLogicBranch } from './logicBlockNode';
 import type { RichTextVersionPlace } from './versionsNode';
 
 /**
@@ -55,10 +55,10 @@ export type RichTextCommands = Readonly<{
     attrs: Readonly<{ fieldId: string; variable: string }>,
   ) => HTMLElement | null;
   /**
-   * Puts in a logic block, selected, at the caret, and gives back its frame.
-   * Null where none can go (`RichTextInsertState.canInsertLogicBlocks`).
+   * Puts in a conditional section, selected, at the caret, and gives back its frame.
+   * Null where none can go (`RichTextInsertState.canInsertConditionalSections`).
    */
-  insertLogicBlock: (
+  insertConditionalSection: (
     meta: unknown,
     branches: readonly RichTextLogicBranch[],
   ) => HTMLElement | null;
@@ -151,8 +151,8 @@ export type RichTextInsertAbility = Readonly<{
    * caret is in. Not with the caret in a list.
    */
   canInsertFieldBlocks: boolean;
-  /** Whether a logic block (`insertLogicBlock`) can go in at the caret now. */
-  canInsertLogicBlocks: boolean;
+  /** Whether a conditional section (`insertConditionalSection`) can go in at the caret now. */
+  canInsertConditionalSections: boolean;
   /** Whether a set of versions (`insertVersions`) can go in at the caret now. */
   canInsertVersions: boolean;
   /**

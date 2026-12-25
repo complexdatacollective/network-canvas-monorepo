@@ -37,7 +37,7 @@ const TYPE_FIELD = testId('field/contact-type');
 const FLAGGED_FIELD = testId('field/flagged');
 
 /**
- * A field above a logic block, and a field inside it. The block shows its
+ * A field above a conditional section, and a field inside it. The block shows its
  * field according to how often the participant sees the person, which an
  * earlier stage recorded.
  */
@@ -105,9 +105,11 @@ const CONDITIONS = {
 const openBlockSettings = async (): Promise<HTMLElement> => {
   const editor = await formEditor();
   await within(editor).findByText('How do you know them?');
-  await selectBlock(editor, 'logicBlock');
+  await selectBlock(editor, 'conditionalSection');
   await screen.findByRole('group', { name: 'Conditional section settings' });
-  const section = editor.querySelector<HTMLElement>('[data-logic-block-view]');
+  const section = editor.querySelector<HTMLElement>(
+    '[data-conditional-section-view]',
+  );
   if (section === null) throw new Error('No conditional section');
   return section;
 };

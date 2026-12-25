@@ -87,7 +87,7 @@ const problemsOf = (protocol: unknown) => {
       }));
 };
 
-describe('inline logic in one line of text', () => {
+describe('conditional text in one line of text', () => {
   it.each([
     ['a condition', `{${KNOWN}, select, true {Their name?} other {Name?}}`],
     [
@@ -107,14 +107,14 @@ describe('inline logic in one line of text', () => {
       `Name of {${EGO_AGE}, select, missing {the person} other {{${EGO_AGE}, plural, one {your # year old} other {your # years old}}}}?`,
     ],
     [
-      'inline logic that shows a value',
+      'conditional text that shows a value',
       `{${KNOWN}, select, true {Is {${NAME}} right?} other {Name?}}`,
     ],
   ])('accepts %s', (_, prompt) => {
     expect(problemsOf(protocolAsking(prompt))).toEqual([]);
   });
 
-  it('accepts inline logic in a prompt about no node', () => {
+  it('accepts conditional text in a prompt about no node', () => {
     expect(
       problemsOf(
         protocolAsking(
@@ -147,7 +147,7 @@ describe('inline logic in one line of text', () => {
     });
   });
 
-  it('refuses inline logic whose condition the stage does not have', () => {
+  it('refuses conditional text whose condition the stage does not have', () => {
     const gone = dynamicValueNameFor({
       kind: 'condition',
       conditionId: testId('gone'),
@@ -159,7 +159,7 @@ describe('inline logic in one line of text', () => {
     ]);
   });
 
-  it('refuses inline logic for an answer that the attribute does not have', () => {
+  it('refuses conditional text for an answer that the attribute does not have', () => {
     const gone = optionCaseKey(testId('gone'));
     expect(
       problemsOf(
@@ -175,7 +175,7 @@ describe('inline logic in one line of text', () => {
     ]);
   });
 
-  it('refuses inline logic about a node that the text does not refer to', () => {
+  it('refuses conditional text about a node that the text does not refer to', () => {
     expect(
       problemsOf(
         protocolAsking(

@@ -118,7 +118,9 @@ describe('Protocol Summary interview wording', () => {
 
     const row = rowFor('Too long message');
     expect(row).not.toHaveTextContent('{max, plural');
-    const versions = [...row.querySelectorAll('[data-inline-logic-version]')];
+    const versions = [
+      ...row.querySelectorAll('[data-conditional-text-version]'),
+    ];
     // The slash between two versions is drawn with the last word of the
     // version before it.
     expect(versions.map((version) => version.textContent)).toEqual([

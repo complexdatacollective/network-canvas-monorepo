@@ -204,7 +204,7 @@ function ProtocolFormFields({
 
 /**
  * Records, for as long as a field is on screen, that it is: a field in a
- * version of a logic block that is not shown is not mounted. While the field
+ * version of a conditional section that is not shown is not mounted. While the field
  * is locked too, it says so through `showLocked`, which returns what undoes
  * that.
  */
@@ -237,7 +237,7 @@ function ShownField({
 
 /**
  * A form's text as the participant reads it, with each of its fields where
- * the text places it, in the version of each logic block that the answers so
+ * the text places it, in the version of each conditional section that the answers so
  * far choose (see `ContentDocument`).
  */
 function ProtocolFormDocument({
@@ -734,7 +734,7 @@ export default function useProtocolForm({
     [numberFieldNames],
   );
 
-  // The fields on screen: a field in a version of a logic block that is not
+  // The fields on screen: a field in a version of a conditional section that is not
   // shown is not mounted (see `ShownField`).
   const shownFieldIds = useRef(new Set<string>());
 

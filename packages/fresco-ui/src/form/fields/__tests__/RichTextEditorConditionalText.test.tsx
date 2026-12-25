@@ -8,8 +8,8 @@ import { inlineValuesFor } from '../../../testing/inlineValues';
 import { withMod } from '../../../testing/modKey';
 import type { RichTextCommands } from '../richText/insertTools';
 import {
-  INLINE_LOGIC_VERSION_LENGTH,
-  inlineLogicVersionPreview,
+  CONDITIONAL_TEXT_VERSION_LENGTH,
+  conditionalTextVersionPreview,
   shownVersions,
 } from '../richText/versionsPill';
 import RichTextEditorField from '../RichTextEditor';
@@ -17,7 +17,7 @@ import {
   branch,
   doc,
   field as fieldBlock,
-  logic as logicBlock,
+  logic as conditionalSection,
   paragraph,
   press,
   renderSections,
@@ -58,7 +58,7 @@ describe('shownVersions', () => {
   });
 });
 
-describe('inline logic in a line of text (versions in settings mode)', () => {
+describe('conditional text in a line of text (versions in settings mode)', () => {
   it('is a pill that shows its versions, separated by slashes, and names them to a screen reader', async () => {
     const view = renderHost();
     const pill = await view.pill();
@@ -68,7 +68,7 @@ describe('inline logic in a line of text (versions in settings mode)', () => {
     expect(pill).toHaveAttribute('aria-expanded', 'false');
     expect(pill.textContent).toBe('Are you/Is Name/Is this person');
     expect(
-      pill.querySelector('[data-inline-logic-value="name"]'),
+      pill.querySelector('[data-conditional-text-value="name"]'),
     ).toHaveTextContent('Name');
     // It never opens in place: no version is written in the line.
     expect(screen.queryByRole('textbox', { name: 'participant' })).toBeNull();
@@ -96,7 +96,7 @@ describe('inline logic in a line of text (versions in settings mode)', () => {
   });
 
   it('says once that some versions show nothing, and cuts a long version short', async () => {
-    const long = 'x'.repeat(INLINE_LOGIC_VERSION_LENGTH + 5);
+    const long = 'x'.repeat(CONDITIONAL_TEXT_VERSION_LENGTH + 5);
     renderHost(
       doc(
         paragraph(
@@ -113,7 +113,7 @@ describe('inline logic in a line of text (versions in settings mode)', () => {
       name: `Logic: Yes / nothing / ${long}`,
     });
     expect(pill.textContent).toBe(
-      `Yes/nothing/${'x'.repeat(INLINE_LOGIC_VERSION_LENGTH)}…`,
+      `Yes/nothing/${'x'.repeat(CONDITIONAL_TEXT_VERSION_LENGTH)}…`,
     );
   });
 
@@ -128,8 +128,10 @@ describe('inline logic in a line of text (versions in settings mode)', () => {
         ),
       ),
     );
-    const pill = await screen.findByRole('button', { name: 'Logic' });
-    expect(pill.textContent).toBe('Logic');
+    const pill = await screen.findByRole('button', {
+      name: 'Conditional text',
+    });
+    expect(pill.textContent).toBe('Conditional text');
   });
 
   it('asks the consumer to open its settings when the pill is clicked', async () => {
@@ -210,7 +212,7 @@ describe('inline logic in a line of text (versions in settings mode)', () => {
   );
 });
 
-describe('the values and versions an inline logic pill shows', () => {
+describe('the values and versions a conditional text pill shows', () => {
   const field = (
     labels: Readonly<Record<string, string>>,
     initial: JSONContent,
@@ -233,7 +235,7 @@ describe('the values and versions an inline logic pill shows', () => {
     const { rerender } = render(field({}, line));
     const textbox = await screen.findByRole('textbox', { name: 'Question' });
     const inLogic = () =>
-      textbox.querySelector('[data-inline-logic-value="name"]');
+      textbox.querySelector('[data-conditional-text-value="name"]');
     expect(inLogic()).toHaveTextContent('name');
 
     rerender(field({ name: 'Name' }, line));
@@ -248,7 +250,7 @@ describe('the values and versions an inline logic pill shows', () => {
   it('draws a value in the pill at the size it is drawn at in the line', async () => {
     const view = renderHost();
     const frame = (await view.pill()).querySelector(
-      '[data-inline-logic-value="name"]',
+      '[data-conditional-text-value="name"]',
     );
     // No size of its own: the value keeps the size its pill is drawn at.
     expect(frame?.getAttribute('class')).not.toMatch(/text-/);
@@ -273,13 +275,13 @@ describe('the values and versions an inline logic pill shows', () => {
     );
     // A screen reader hears each wording once.
     const pill = await screen.findByRole('button', {
-      name: 'Logic: happy Name / well',
+      name: 'Conditional text: happy Name / well',
     });
     expect(pill.textContent).toBe('happy Name/well/well');
     expect(pill.querySelectorAll('strong')).toHaveLength(1);
-    expect(pill.querySelectorAll('[data-inline-logic-version]')).toHaveLength(
-      3,
-    );
+    expect(
+      pill.querySelectorAll('[data-conditional-text-version]'),
+    ).toHaveLength(3);
   });
 
   it('keeps each value, and the logic mark, on a line with the words beside it, and lets the other words wrap', async () => {
@@ -301,14 +303,14 @@ describe('the values and versions an inline logic pill shows', () => {
       ),
     );
     const pill = await screen.findByRole('button', {
-      name: /^Logic: Back to the study/,
+      name: /^Conditional text: Back to the study/,
     });
     // Nothing in the pill is kept from wrapping as a whole version.
     expect(
-      pill.querySelector('[data-inline-logic-version].whitespace-nowrap'),
+      pill.querySelector('[data-conditional-text-version].whitespace-nowrap'),
     ).toBeNull();
     const runs = Array.from(
-      pill.querySelectorAll('[data-inline-logic-together]'),
+      pill.querySelectorAll('[data-conditional-text-together]'),
     );
     // The mark with the first word, and the value with the words beside it,
     // each as one box that moves to the next line whole.
@@ -320,17 +322,17 @@ describe('the values and versions an inline logic pill shows', () => {
       'welcome/',
     ]);
     expect(
-      runs[2]?.querySelector('[data-inline-logic-separator]'),
+      runs[2]?.querySelector('[data-conditional-text-separator]'),
     ).not.toBeNull();
     for (const run of runs) expect(run).toHaveClass('inline-block');
     expect(runs[0]?.querySelector('svg')).not.toBeNull();
     expect(
-      runs[1]?.querySelector('[data-inline-logic-value="name"]'),
+      runs[1]?.querySelector('[data-conditional-text-value="name"]'),
     ).not.toBeNull();
   });
 });
 
-describe('the Show fields of inline logic', () => {
+describe('the Show fields of conditional text', () => {
   const open = async (view: ReturnType<typeof renderHost>) => {
     await view.user.click(await view.pill());
     return within(await screen.findByRole('group', SETTINGS));
@@ -418,7 +420,7 @@ describe('the Show fields of inline logic', () => {
     );
     expect(
       await screen.findByRole('button', {
-        name: 'Logic: Are you / Is Name / Now: Is this person',
+        name: 'Conditional text: Are you / Is Name / Now: Is this person',
       }),
     ).toBeInTheDocument();
   });
@@ -463,7 +465,9 @@ describe('the Show fields of inline logic', () => {
     const view = renderHost(
       doc(paragraph(logic([{ key: 'empty', content: [] }]))),
     );
-    await view.user.click(await screen.findByRole('button', { name: 'Logic' }));
+    await view.user.click(
+      await screen.findByRole('button', { name: 'Conditional text' }),
+    );
     const show = await screen.findByRole('textbox', { name: 'Show for empty' });
     expect(show.querySelector('p')).toHaveAttribute(
       'data-placeholder',
@@ -515,7 +519,9 @@ describe('a version holding a mark that its field does not offer', () => {
   it('shows the words of the version in its Show field, without the link', async () => {
     const view = renderHost(linked);
     await view.user.click(
-      await screen.findByRole('button', { name: 'Logic: Read this site' }),
+      await screen.findByRole('button', {
+        name: 'Conditional text: Read this site',
+      }),
     );
     const show = await screen.findByRole('textbox', { name: 'Show for other' });
     await waitFor(() => expect(show.textContent).toBe('Read this site'));
@@ -581,7 +587,7 @@ describe('insertVersions', () => {
     act(() => {
       element = view.commands().insertVersions({
         meta: META,
-        label: 'Logic',
+        label: 'Conditional text',
         versions: VERSIONS,
         wrapSelection: true,
       });
@@ -593,7 +599,7 @@ describe('insertVersions', () => {
         paragraph({
           type: 'versions',
           attrs: {
-            label: 'Logic',
+            label: 'Conditional text',
             summary: null,
             meta: META,
             versions: [
@@ -616,7 +622,7 @@ describe('insertVersions', () => {
       editor.commands.focus();
       view.commands().insertVersions({
         meta: META,
-        label: 'Logic',
+        label: 'Conditional text',
         versions: VERSIONS,
         wrapSelection: true,
       });
@@ -651,7 +657,7 @@ describe('insertVersions', () => {
     act(() => {
       view.commands().insertVersions({
         meta: META,
-        label: 'Logic',
+        label: 'Conditional text',
         versions: VERSIONS,
         wrapSelection: true,
       });
@@ -806,14 +812,14 @@ describe('insertVersions', () => {
   });
 
   it('wraps the first line of the text, not one inside a section, after Mod-a', async () => {
-    const LOGIC_BLOCK = logicBlock(
+    const CONDITIONAL_SECTION = conditionalSection(
       { condition: 'c2' },
       branch('true', paragraph(text('Shown'))),
     );
     const view = renderSections({
       value: doc(
         fieldBlock('f1', 'v1', 'Your name'),
-        LOGIC_BLOCK,
+        CONDITIONAL_SECTION,
         paragraph(text('Hello')),
         paragraph(text('World')),
       ),
@@ -835,7 +841,7 @@ describe('insertVersions', () => {
     const json: JSONContent = editor.getJSON();
     const lines = json.content;
     expect(lines?.[0]).toEqual(fieldBlock('f1', 'v1', 'Your name'));
-    expect(lines?.[1]).toEqual(LOGIC_BLOCK);
+    expect(lines?.[1]).toEqual(CONDITIONAL_SECTION);
     expect(lines?.[2]?.content?.[0]?.attrs?.versions[0].content).toEqual([
       text('Hello'),
     ]);
@@ -892,7 +898,7 @@ describe('insertVersions', () => {
     expect((editor.getJSON() as JSONContent).content).toHaveLength(1);
   });
 
-  it('reads a field whose question contains inline logic as valid content', async () => {
+  it('reads a field whose question contains conditional text as valid content', async () => {
     const view = renderSections({
       value: doc({
         ...fieldBlock('f1', 'v1'),
@@ -973,7 +979,7 @@ describe('insertVersions', () => {
   });
 });
 
-describe('inlineLogicVersionPreview', () => {
+describe('conditionalTextVersionPreview', () => {
   const words = {
     value: (id: string) => (id === 'name' ? 'Name' : id),
     nested: () => 'Inner',
@@ -981,7 +987,7 @@ describe('inlineLogicVersionPreview', () => {
 
   it('counts a value as its words, and stops at the limit', () => {
     expect(
-      inlineLogicVersionPreview(
+      conditionalTextVersionPreview(
         'k',
         [text('ab'), value('name'), text('cdef')],
         words,
@@ -1000,14 +1006,14 @@ describe('inlineLogicVersionPreview', () => {
 
   it('keeps bold and italic, and has no parts for a version of spaces', () => {
     expect(
-      inlineLogicVersionPreview(
+      conditionalTextVersionPreview(
         'k',
         [{ type: 'text', text: 'Hi', marks: [{ type: 'bold' }] }],
         words,
       ).parts,
     ).toEqual([{ kind: 'text', text: 'Hi', bold: true, italic: false }]);
-    expect(inlineLogicVersionPreview('k', [text('  ')], words).parts).toEqual(
-      [],
-    );
+    expect(
+      conditionalTextVersionPreview('k', [text('  ')], words).parts,
+    ).toEqual([]);
   });
 });

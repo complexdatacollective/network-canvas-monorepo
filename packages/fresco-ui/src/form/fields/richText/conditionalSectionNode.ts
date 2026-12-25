@@ -15,19 +15,19 @@ import { keepingNodeSelected } from './keepNodeSelected';
 import { revealInserted } from './revealInserted';
 
 /*
- * Logic blocks as the document holds them, and the commands that change
- * them. The node views that draw them are in `logicBlockViews`, the context
- * they read in `logicBlocksContext`, and the editor extension in
- * `logicBlockExtension`: a module that draws React components exports
+ * Conditional sections as the document holds them, and the commands that change
+ * them. The node views that draw them are in `conditionalSectionViews`, the context
+ * they read in `conditionalSectionsContext`, and the editor extension in
+ * `conditionalSectionExtension`: a module that draws React components exports
  * nothing else, so that React Fast Refresh can update it in place.
  */
 
-export const LOGIC_BLOCK_NODE = 'logicBlock';
+export const CONDITIONAL_SECTION_NODE = 'conditionalSection';
 export const LOGIC_BRANCH_NODE = 'logicBranch';
 
 /**
- * One branch of a logic block, as its consumer names it. "Branch" is this
- * node's word for what Network Canvas calls a version of a logic block
+ * One branch of a conditional section, as its consumer names it. "Branch" is this
+ * node's word for what Network Canvas calls a version of a conditional section
  * elsewhere: "versions" already names the inline node of `versionsNode`.
  *
  * `key` is what the consumer records the branch as ("If", an answer,
@@ -53,46 +53,46 @@ export type RichTextLogicBranchContent = Readonly<{
 
 /**
  * Content shown only in some cases, as the document holds it: a block of its
- * own among the document's blocks (or inside another logic block's branch),
+ * own among the document's blocks (or inside another conditional section's branch),
  * with one branch for each case. A branch holds any blocks, fields included.
  * `meta` is the consumer's (which logic, which value it reads).
  */
-export type RichTextLogicBlockContent = Readonly<{
-  type: typeof LOGIC_BLOCK_NODE;
+export type RichTextConditionalSectionContent = Readonly<{
+  type: typeof CONDITIONAL_SECTION_NODE;
   attrs: Readonly<{ meta: unknown }>;
   content: readonly RichTextLogicBranchContent[];
 }>;
 
 /**
- * The form's fields as one logic block sees them, by field id: those inside
- * the block (at any depth); those in another version of a logic block that
+ * The form's fields as one conditional section sees them, by field id: those inside
+ * the block (at any depth); those in another version of a conditional section that
  * contains it, which are never shown with it; and the rest of the document's
  * fields.
  */
-export type RichTextLogicBlockFieldScope = Readonly<{
+export type RichTextConditionalSectionFieldScope = Readonly<{
   inside: readonly string[];
   otherVersions: readonly string[];
   outside: readonly string[];
 }>;
 
-/** What settings can do with their logic block, and ask of it. */
-export type RichTextLogicBlockActions = Readonly<{
+/** What settings can do with their conditional section, and ask of it. */
+export type RichTextConditionalSectionActions = Readonly<{
   /**
    * Changes the block's logic and its branches, as one undoable edit: each
-   * branch keeps its content, or takes that of another (see `setLogicBlock`).
+   * branch keeps its content, or takes that of another (see `setConditionalSection`).
    */
   update: (
     meta: unknown,
     branches: readonly RichTextLogicBranchChange[],
   ) => void;
   /** Where the document's field blocks are, seen from this block, now. */
-  fieldScope: () => RichTextLogicBlockFieldScope;
+  fieldScope: () => RichTextConditionalSectionFieldScope;
   /** The keys of the block's branches that show something, now. */
   branchesWithContent: () => readonly string[];
 }>;
 
-/** What a logic block's view is given to draw the block. */
-export type RichTextLogicBlockViewProps = Readonly<{
+/** What a conditional section's view is given to draw the block. */
+export type RichTextConditionalSectionViewProps = Readonly<{
   meta: unknown;
   branches: readonly RichTextLogicBranch[];
   /** The branches, as editable content. The view places it, exactly once. */
@@ -102,8 +102,8 @@ export type RichTextLogicBlockViewProps = Readonly<{
   active: boolean;
   /**
    * Whether the block shows its settings: while it is selected, or the caret
-   * is in one of its branches (see `useLogicBlockOpen`). The view draws them
-   * above and below `content` (`LogicBlockSettingsRow`).
+   * is in one of its branches (see `useConditionalSectionOpen`). The view draws them
+   * above and below `content` (`ConditionalSectionSettingsRow`).
    */
   open: boolean;
   remove: () => void;
@@ -128,11 +128,11 @@ export type RichTextLogicBlockViewProps = Readonly<{
   /** The block as drawn. */
   element: () => HTMLElement | null;
 }> &
-  RichTextLogicBlockActions;
+  RichTextConditionalSectionActions;
 
 /** What the label at the top of a branch is given. */
 export type RichTextLogicBranchLabelProps = Readonly<{
-  /** The `meta` of the logic block the branch belongs to. */
+  /** The `meta` of the conditional section the branch belongs to. */
   blockMeta: unknown;
   branch: RichTextLogicBranch;
   /** The branch's place among the block's branches, from 0. */
@@ -143,7 +143,7 @@ export type RichTextLogicBranchLabelProps = Readonly<{
 
 /** What the settings of one branch are given. */
 export type RichTextLogicBranchSettingsProps = Readonly<{
-  /** The `meta` of the logic block the branch belongs to. */
+  /** The `meta` of the conditional section the branch belongs to. */
   blockMeta: unknown;
   /** All of the block's branches, this one included. */
   branches: readonly RichTextLogicBranch[];
@@ -151,15 +151,15 @@ export type RichTextLogicBranchSettingsProps = Readonly<{
   /** The branch's place among the block's branches, from 0. */
   index: number;
 }> &
-  RichTextLogicBlockActions;
+  RichTextConditionalSectionActions;
 
 /**
- * What a field that holds logic blocks is given by its consumer, which knows
+ * What a field that holds conditional sections is given by its consumer, which knows
  * what the logic means.
  */
-export type RichTextLogicBlocks = Readonly<{
-  /** Draws a logic block: everything in it other than its branches. */
-  View: ComponentType<RichTextLogicBlockViewProps>;
+export type RichTextConditionalSections = Readonly<{
+  /** Draws a conditional section: everything in it other than its branches. */
+  View: ComponentType<RichTextConditionalSectionViewProps>;
   /**
    * The label at the top of each branch ("If: …", "Otherwise"). It is drawn
    * in the text, so it says its own language and direction: the interface's
@@ -169,7 +169,7 @@ export type RichTextLogicBlocks = Readonly<{
   BranchLabel: ComponentType<RichTextLogicBranchLabelProps>;
   /**
    * The settings of each branch, in the place of its label while the block
-   * shows its settings (a `LogicBlockSettingsRow`).
+   * shows its settings (a `ConditionalSectionSettingsRow`).
    */
   BranchSettings: ComponentType<RichTextLogicBranchSettingsProps>;
   /**
@@ -180,8 +180,8 @@ export type RichTextLogicBlocks = Readonly<{
 }>;
 
 /** Where the extensions read their consumer from (see `InlineValuesSource`). */
-export type LogicBlocksSource = Readonly<{
-  current: () => RichTextLogicBlocks | undefined;
+export type ConditionalSectionsSource = Readonly<{
+  current: () => RichTextConditionalSections | undefined;
 }>;
 
 export const branchOf = (node: ProseMirrorNode): RichTextLogicBranch => ({
@@ -204,12 +204,12 @@ export const branchesWithContent = (block: ProseMirrorNode): string[] => {
   return keys;
 };
 
-/** A new logic block, each branch holding one empty paragraph. */
-const logicBlockContent = (
+/** A new conditional section, each branch holding one empty paragraph. */
+const conditionalSectionContent = (
   meta: unknown,
   branches: readonly RichTextLogicBranch[],
-): RichTextLogicBlockContent => ({
-  type: LOGIC_BLOCK_NODE,
+): RichTextConditionalSectionContent => ({
+  type: CONDITIONAL_SECTION_NODE,
   attrs: { meta },
   content: branches.map(({ key, meta: branchMeta }) => ({
     type: LOGIC_BRANCH_NODE,
@@ -219,12 +219,12 @@ const logicBlockContent = (
 });
 
 /**
- * The command that puts a new logic block in after the caret's line, selected:
- * only where a logic block can stand there (see
+ * The command that puts a new conditional section in after the caret's line, selected:
+ * only where a conditional section can stand there (see
  * `blockPlacementAt`), so not in a field's question or hint, or in a list.
  * Asked through `editor.can()`, it says whether one can go in at the caret.
  */
-export const logicBlockInsertion = (
+export const conditionalSectionInsertion = (
   meta: unknown,
   branches: readonly RichTextLogicBranch[],
 ): Command =>
@@ -232,17 +232,17 @@ export const logicBlockInsertion = (
     (schema) =>
       branches.length === 0
         ? null
-        : schema.nodeFromJSON(logicBlockContent(meta, branches)),
+        : schema.nodeFromJSON(conditionalSectionContent(meta, branches)),
     'node',
   );
 
 /**
- * Puts a new logic block in at the caret (`logicBlockInsertion`), selected,
+ * Puts a new conditional section in at the caret (`conditionalSectionInsertion`), selected,
  * as a step of its own in the undo history, and notes the insertion so that
  * it can be taken back (`takeBackInsertion`). Returns where it went, or
  * null.
  */
-export const insertLogicBlock = (
+export const insertConditionalSection = (
   editor: Editor,
   meta: unknown,
   branches: readonly RichTextLogicBranch[],
@@ -250,7 +250,9 @@ export const insertLogicBlock = (
   if (!editor.isEditable) return null;
   const before = editor.state;
   if (
-    !editor.commands.command(asOwnUndoStep(logicBlockInsertion(meta, branches)))
+    !editor.commands.command(
+      asOwnUndoStep(conditionalSectionInsertion(meta, branches)),
+    )
   ) {
     return null;
   }
@@ -297,7 +299,7 @@ const branchStart = (
 };
 
 /**
- * Rewrites the logic block at `position` with new logic and branches, as one
+ * Rewrites the conditional section at `position` with new logic and branches, as one
  * edit. A branch takes the content of the branch that the block has under
  * `from`, or else under its own key, and its new `meta`; one that finds none
  * starts empty. Content is never taken twice (the first branch to name it has
@@ -307,7 +309,7 @@ const branchStart = (
  * What was selected in a branch stays selected where its content goes. When
  * its content goes from the block, the block is selected.
  */
-export const setLogicBlock = (
+export const setConditionalSection = (
   editor: Editor,
   position: number,
   meta: unknown,
@@ -316,7 +318,7 @@ export const setLogicBlock = (
   const { state } = editor;
   const node = state.doc.nodeAt(position);
   const { schema } = state;
-  const blockType = schema.nodes[LOGIC_BLOCK_NODE];
+  const blockType = schema.nodes[CONDITIONAL_SECTION_NODE];
   const branchType = schema.nodes[LOGIC_BRANCH_NODE];
   const paragraph = schema.nodes.paragraph;
   if (
@@ -381,24 +383,24 @@ const fieldIdsIn = (node: ProseMirrorNode): string[] => {
   return ids;
 };
 
-export const NO_FIELD_SCOPE: RichTextLogicBlockFieldScope = {
+export const NO_FIELD_SCOPE: RichTextConditionalSectionFieldScope = {
   inside: [],
   otherVersions: [],
   outside: [],
 };
 
 /**
- * The field scope (`RichTextLogicBlockFieldScope`) of the logic block at
- * `position` in `doc`: for each logic block that contains it, from the
+ * The field scope (`RichTextConditionalSectionFieldScope`) of the conditional section at
+ * `position` in `doc`: for each conditional section that contains it, from the
  * nearest outwards, the fields of its branches other than the one that the
  * block is in are its other versions.
  */
-export const logicBlockFieldScope = (
+export const conditionalSectionFieldScope = (
   doc: ProseMirrorNode,
   position: number,
-): RichTextLogicBlockFieldScope => {
+): RichTextConditionalSectionFieldScope => {
   const block = doc.nodeAt(position);
-  if (block?.type.name !== LOGIC_BLOCK_NODE) return NO_FIELD_SCOPE;
+  if (block?.type.name !== CONDITIONAL_SECTION_NODE) return NO_FIELD_SCOPE;
   const inside = fieldIdsIn(block);
   const otherVersions: string[] = [];
   const $position = doc.resolve(position);

@@ -130,21 +130,21 @@ export {
   pluralValueExamples,
 } from './localization/dynamicValueMessages.ts';
 // Text of several lines read as a document: markdown, a form's fields, and
-// logic blocks. The one reader and printer that every consumer uses, and the
-// choice that a logic block or a dynamic attribute makes.
+// conditional sections. The one reader and printer that every consumer uses, and the
+// choice that a conditional section or a dynamic attribute makes.
 export {
   type ContentLogic,
   type ContentNode,
   type ContentNodes,
   fieldIdsIn,
   type InlineContent,
-  type InlineLogic,
+  type ConditionalText,
   type InlineNode,
-  logicBlocksIn,
+  conditionalSectionsIn,
   logicSwitchNodes,
   printContentDocument,
   readContentDocument,
-  readInlineLogic,
+  readConditionalText,
 } from './localization/contentDocument.ts';
 export {
   fieldBlockMarkdown,
@@ -172,7 +172,7 @@ export {
   fieldIdsInDocument,
   formFieldPlacement,
 } from './localization/formFieldLocales.ts';
-// Logic: the one model of a logic block and of inline logic, the one choice
+// Logic: the one model of a conditional section and of conditional text, the one choice
 // between its versions, and what it reads.
 export {
   type Logic,

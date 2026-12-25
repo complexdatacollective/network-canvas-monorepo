@@ -31,7 +31,7 @@ import {
   LOGIC_FRAME,
   LOGIC_HANDLE_BEFORE,
   LOGIC_SETTINGS_LINE,
-} from './logicBlockGeometry';
+} from './conditionalSectionGeometry';
 import {
   blockAtSelection,
   type BlockMove,
@@ -46,9 +46,9 @@ import {
 /**
  * Block frames: what the editor draws round and beside its blocks, so that a
  * researcher sees what a block is, can move it, and can reach its own
- * buttons. A block is one of the document's own blocks or one in a logic
- * block's branch: a paragraph, a heading, a whole list, a rule, a field, a
- * logic block or a file. The items of a list are not blocks.
+ * buttons. A block is one of the document's own blocks or one in a conditional
+ * section's branch: a paragraph, a heading, a whole list, a rule, a field, a
+ * conditional section or a file. The items of a list are not blocks.
  *
  * Nothing here is ever drawn over a block's content. The frame of the
  * selected block and the grip that moves a block are drawn over the page,
@@ -69,7 +69,7 @@ type DrawnBlock = Readonly<{
 }>;
 
 /**
- * Whether `block` is the one empty line of a logic block's branch that shows
+ * Whether `block` is the one empty line of a conditional section's branch that shows
  * nothing. It is where the branch's content is written, not a block that the
  * researcher made: it has no handle, and is not moved.
  */
@@ -92,7 +92,7 @@ const drawnChildren = (
   container.forEach((node, offset) => {
     const pos = start + offset;
     const dom = view.nodeDOM(pos);
-    // A block in the branches of a logic block that does not show them yet
+    // A block in the branches of a conditional section that does not show them yet
     // (while its kind is being chosen) is not drawn.
     if (dom instanceof HTMLElement && dom.closest('[hidden]') === null) {
       blocks.push({ pos, node, dom });
@@ -118,9 +118,9 @@ const nearestTo = (blocks: readonly DrawnBlock[], y: number) => {
 /**
  * The innermost block level with `y` in the window. Every point level with a
  * block counts as over it, its gutter included, and a point in the space
- * between two blocks counts as over the nearer. A point level with a logic
- * block is over the block in its branch at that height, or over the logic
- * block itself where its branches show no block (a branch's caption, a
+ * between two blocks counts as over the nearer. A point level with a conditional
+ * section is over the block in its branch at that height, or over the conditional
+ * section itself where its branches show no block (a branch's caption, a
  * branch that shows nothing).
  */
 export const blockAtPoint = (
@@ -147,7 +147,7 @@ export const blockAtPoint = (
       const nearest =
         nearestTo(drawnChildren(view, branch, branchPos + 1), y)?.block ?? null;
       // A branch that shows nothing has no block of its own in it: the
-      // pointer there is over the logic block.
+      // pointer there is over the conditional section.
       inner =
         nearest === null || isEmptyBranchLine(view, nearest) ? null : nearest;
     });
@@ -396,7 +396,7 @@ export const selectBlockKeepingFocus = (
 
 /**
  * Selects the block at `getPos` as one whole thing, and then gives the text
- * focus: the same for every block (a file, a field, a logic block). The block
+ * focus: the same for every block (a file, a field, a conditional section). The block
  * is selected first, because focusing the text first would scroll the page to
  * where its caret was (the start of the text, in Chromium) before the block is
  * selected.
@@ -557,7 +557,7 @@ const TAB_HANDLE_CLEARANCE = 4;
  * starts level with the top of the block's frame and reaches its bottom, or
  * as far as the tab needs where the block is shorter than the tab. It never
  * reaches past the bottom of what the block is in (the editor, or a branch
- * of a logic block: `containerTop`, `containerBottom`) or to within 4 pixels
+ * of a conditional section: `containerTop`, `containerBottom`) or to within 4 pixels
  * of the resize handle (`handleTop`; `Infinity` where there is none). A
  * column that would is first cut short, down to the tab's height, and then
  * moved up, never above the top of what the block is in. The tab sticks to
@@ -620,8 +620,8 @@ export const edgeTabTopOf = ({
 export type BlockTabPlace = 'gutter' | 'top-edge';
 
 /**
- * The tab of a block with buttons of its own (a file, a field, a logic
- * block): a pill that contains what the block's consumer puts in it: the
+ * The tab of a block with buttons of its own (a file, a field, a conditional
+ * section): a pill that contains what the block's consumer puts in it: the
  * settings button (`BlockSettingsButton`) and then the delete button
  * (`BlockDeleteButton`). It is drawn only while its block shows its chrome
  * (`BlockFrameStore.chromed`), by the block's own view, so that its buttons
@@ -782,7 +782,7 @@ export const RICH_TEXT_COVERED_TOP = '--rich-text-covered-top';
 
 /**
  * Whether `target` (or the target of `target`, an event) is in a block's
- * tab or its shelf, or in the settings of a logic block: what the block's
+ * tab or its shelf, or in the settings of a conditional section: what the block's
  * node view keeps from the editor, so that ProseMirror never handles a key, a
  * press, a paste or a composition there, nor reads a change made there as a
  * change of the text.
@@ -833,7 +833,7 @@ type FrameShape = Readonly<{
 }>;
 
 const FRAME_SHAPES = {
-  // A logic block's frame goes round its rail, and round its settings while
+  // A conditional section's frame goes round its rail, and round its settings while
   // they are shown.
   logic: { ...LOGIC_FRAME, boxed: false },
   boxed: {
@@ -943,15 +943,15 @@ type DrawnFrame = Placed &
 type DrawnHandle = Placed &
   Readonly<{
     position: number;
-    /** Whether its block is in a branch of a logic block. */
+    /** Whether its block is in a branch of a conditional section. */
     inBranch: boolean;
   }>;
 
 type Drawing = Readonly<{
   selected: DrawnFrame | null;
-  /** The logic block that the caret or the selected block is in. */
+  /** The conditional section that the caret or the selected block is in. */
   around: DrawnFrame | null;
-  /** The logic block under the pointer. */
+  /** The conditional section under the pointer. */
   hovered: DrawnFrame | null;
   handle: DrawnHandle | null;
 }>;
@@ -1002,7 +1002,7 @@ const handleOf = (
     ? line.right + before - HANDLE.width
     : line.left - before;
   // Level with the top of a boxed block; centred on the first line of text,
-  // on the first caption of a logic block, or, while the block shows its
+  // on the first caption of a conditional section, or, while the block shows its
   // settings, on the first line of those.
   const caption = holdsBranches(block.node)
     ? block.dom.querySelector('[data-logic-settings], [data-logic-caption]')
@@ -1067,7 +1067,7 @@ type MeasuredBlock = Readonly<{
   bottom: number;
   left: number;
   right: number;
-  /** A logic block's branches, each a place blocks can go. */
+  /** A conditional section's branches, each a place blocks can go. */
   branches: readonly MeasuredBranch[];
 }>;
 
@@ -1117,10 +1117,10 @@ const measureBlocks = (
 /**
  * Where the block at `dragged` goes if it is dropped at (`x`, `y`): before
  * the first block (other than itself) whose middle is below the point, or
- * at `end`. A point inside a logic block, level with one of its branches,
- * is a place in that branch; the gutter beside a logic block is not, so a
+ * at `end`. A point inside a conditional section, level with one of its branches,
+ * is a place in that branch; the gutter beside a conditional section is not, so a
  * block dragged straight up or down by its handle goes past it whole. For a
- * block dragged from inside the logic block the gutter is one, since that is
+ * block dragged from inside the conditional section the gutter is one, since that is
  * where its own handle is.
  */
 const dropTargetIn = (
@@ -1209,7 +1209,7 @@ const BLOCK_NAMES: Readonly<Record<string, string>> = {
   orderedList: 'list',
   horizontalRule: 'thematic break',
   fieldBlock: 'field',
-  logicBlock: 'conditional section',
+  conditionalSection: 'conditional section',
 };
 
 const nameOf = (view: EditorView, pos: number, node: ProseMirrorNode) => {
@@ -1509,8 +1509,8 @@ export function BlockFrameLayer({
         ? undefined
         : selected) ??
       written;
-    // The logic block that the caret, or the selected block, is in has a
-    // frame of its own, outside that of the block in it. A logic block that
+    // The conditional section that the caret, or the selected block, is in has a
+    // frame of its own, outside that of the block in it. A conditional section that
     // is itself framed is not framed twice.
     // Its frame stays while its settings are shown: a question about them can
     // have the keyboard, outside the field.
@@ -1930,8 +1930,8 @@ export function BlockFrameLayer({
           onClick={selectHandled}
           onPointerDown={pressHandle}
           className={cx(
-            // Opaque: the handle of a block in a logic block stands over the
-            // logic block's frame.
+            // Opaque: the handle of a block in a conditional section stands over the
+            // conditional section's frame.
             'group/handle bg-input pointer-events-auto absolute z-15 flex h-8.5 w-6.5 cursor-grab touch-none rounded-xs active:cursor-grabbing',
             // It reaches as far as its block's text, over the border of the
             // branch, so that the pointer gets to it from the text.

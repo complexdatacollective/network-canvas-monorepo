@@ -141,7 +141,7 @@ describe('a node type’s label', () => {
     );
   });
 
-  it('may choose its words with inline logic, by an attribute and by a condition of the type', () => {
+  it('may choose its words with conditional text, by an attribute and by a condition of the type', () => {
     expect(
       personProblems({
         conditions: { [BIG_ID]: named },
@@ -152,7 +152,7 @@ describe('a node type’s label', () => {
     ).toEqual([]);
   });
 
-  it('refuses a choice inside its text that is not inline logic', () => {
+  it('refuses a choice inside its text that is not conditional text', () => {
     expect(
       personProblems({
         label: {

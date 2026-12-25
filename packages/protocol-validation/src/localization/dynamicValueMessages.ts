@@ -354,7 +354,7 @@ const linkAddressHoldsValue = (node: MarkdownNode): boolean => {
 
 /**
  * Whether a link's address or title contains a value or a choice of
- * versions: both are fixed text. The text and each version of a logic block
+ * versions: both are fixed text. The text and each version of a conditional section
  * is read as markdown of its own (`markdownTree`).
  */
 const linkHoldsValue = (nodes: readonly MessageFormatElement[]): boolean => {

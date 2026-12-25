@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
-import type { RichTextLogicBlockFieldScope } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import type { RichTextConditionalSectionFieldScope } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 
 import { attributeGroupMessages } from '../fields/attributeGroups.ts';
 import type { VariablePickerOption } from '../fields/VariablePickerField.tsx';
@@ -26,11 +26,11 @@ const messages = defineMessages({
 });
 
 /**
- * Which attributes the fields of a form collect, seen from one logic block
+ * Which attributes the fields of a form collect, seen from one conditional section
  * in the form's text: the fields outside the block, whose answers a rule of
  * the block reads as the participant types them; the fields inside it,
  * which cannot decide what the block shows; and the fields in another
- * version of a logic block that contains it, which are never shown with it.
+ * version of a conditional section that contains it, which are never shown with it.
  * An attribute is in one set only: one that a field outside the block
  * collects is `outside`, whatever other fields collect it.
  */
@@ -45,7 +45,7 @@ const FormAnswerScopeContext = createContext<FormAnswerScope | undefined>(
 );
 
 /**
- * Gives the rule editors beneath it the form answers of the logic block that
+ * Gives the rule editors beneath it the form answers of the conditional section that
  * their rules belong to, so their attribute lists put those answers first.
  */
 export const FormAnswerScopeProvider = FormAnswerScopeContext.Provider;
@@ -57,12 +57,12 @@ export function useFormAnswerScope(): FormAnswerScope | undefined {
 /**
  * The attributes that the fields of `scope` collect, split as `FormAnswerScope`
  * splits them. `scope` is where the editor's document places the form's
- * fields, seen from one logic block (fresco-ui's `fieldScope()`), and
+ * fields, seen from one conditional section (fresco-ui's `fieldScope()`), and
  * `variableOf` names the attribute that a field collects, or nothing for a
  * field that has none yet.
  */
 export const formAnswerScopeOf = (
-  scope: RichTextLogicBlockFieldScope,
+  scope: RichTextConditionalSectionFieldScope,
   variableOf: (fieldId: string) => string | undefined,
 ): FormAnswerScope => {
   const variablesOf = (ids: readonly string[]) =>
@@ -90,7 +90,7 @@ export const formAnswerScopeOf = (
 };
 
 /**
- * An attribute list for a rule of a logic block in a form: the answers on
+ * An attribute list for a rule of a conditional section in a form: the answers on
  * the form first, then the attributes recorded before it, then the dynamic
  * attributes (`VariablePickerOption.dynamic`). An attribute that
  * only a field inside the block, or in another version of a block that

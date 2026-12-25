@@ -23,7 +23,7 @@ const condition = (conditionId: string) =>
 
 /**
  * A line whose logic chooses between two long versions: the first starts
- * with a piece of inline logic of its own, and the second keeps two values
+ * with a piece of conditional text of its own, and the second keeps two values
  * one word apart, a run kept together that is wider than the line.
  */
 const wrappingLine = `Note: {${condition('5b0f3c1e-8a4d-4c2b-9e1f-0a1b2c3d4e51')}, select, true {{${condition('5b0f3c1e-8a4d-4c2b-9e1f-0a1b2c3d4e52')}, select, true {{unavailableAnswers} is unavailable because you are recorded as having carried {childsName}. To choose it, first change how you are connected to {childsName}.} other {{unavailableAnswers} are unavailable because this person is recorded as having carried {childsName}.}} Ask {childsName} first.} other {Choosing {unavailableAnswer} means {nameOfThePersonWhoCarriedThePregnancy} will no longer be recorded as having carried you, as only one person carries a pregnancy.}}`;
@@ -91,10 +91,10 @@ export const APageWithLogic: Story = {
 };
 
 /**
- * Inline logic is drawn as its editor draws it: a pill that shows each
+ * Conditional text is drawn as its editor draws it: a pill that shows each
  * version, separated by slashes, with their values as pills.
  */
-export const ALineWithInlineLogic: Story = {
+export const ALineWithConditionalText: Story = {
   args: { children: <PageSummary message={greeting} /> },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -102,8 +102,8 @@ export const ALineWithInlineLogic: Story = {
 
     const summary = await canvas.findByTestId('summary');
     const pill = await waitFor(() => {
-      const found = summary.querySelector('[data-inline-logic-summary]');
-      if (found === null) throw new Error('No inline logic yet');
+      const found = summary.querySelector('[data-conditional-text-summary]');
+      if (found === null) throw new Error('No conditional text yet');
       return found;
     });
     await expect(pill).toHaveTextContent(/there$/);
@@ -141,13 +141,13 @@ const textLines = (element: Element, before?: Element): DOMRect[] => {
 const middle = (rect: DOMRect) => rect.top + rect.height / 2;
 
 /**
- * Inline logic that wraps over many lines, at the width of a protocol
+ * Conditional text that wraps over many lines, at the width of a protocol
  * summary's column: the pill keeps its tint and outline on every line, also
  * where a value and the words beside it are wider than a line, and a slash
  * between two versions stays on a line with the end of the version before
  * it.
  */
-export const AWrappingLineWithInlineLogic: Story = {
+export const AWrappingLineWithConditionalText: Story = {
   args: {
     children: (
       <div style={{ width: 420 }} className="text-sm">
@@ -162,8 +162,8 @@ export const AWrappingLineWithInlineLogic: Story = {
 
     const summary = await canvas.findByTestId('summary');
     const pill = await waitFor(() => {
-      const found = summary.querySelector('[data-inline-logic-summary]');
-      if (found === null) throw new Error('No inline logic yet');
+      const found = summary.querySelector('[data-conditional-text-summary]');
+      if (found === null) throw new Error('No conditional text yet');
       return found;
     });
 

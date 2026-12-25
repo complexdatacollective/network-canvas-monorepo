@@ -97,7 +97,7 @@ export type RichTextFieldBlockText = 'editable' | 'none';
 
 /**
  * A field as the document stores it: a block of its own among the document's
- * blocks (or inside a logic block's branch). With editable text it contains
+ * blocks (or inside a conditional section's branch). With editable text it contains
  * the field's label (the question) and hint as one line of text each; with
  * no text (`RichTextFieldBlocks.text`) it has no content.
  */
@@ -510,7 +510,7 @@ function FieldBlockView({
 // platinum. While the researcher is working in it (the caret is in its
 // question or hint, it is selected, or its settings are open: `framed`), it
 // has the same ring as a form field with focus, which the editor then does not
-// have (`data-focused-part`), unless a value or inline logic in its text is
+// have (`data-focused-part`), unless a value or conditional text in its text is
 // selected, which then has the ring. The ring turns to the invalid colour while an
 // element inside the view says the field has a problem
 // (`data-field-invalid`); the frame layer draws no other frame for it
@@ -805,7 +805,7 @@ const selectEnclosingBlock = (editor: Editor): boolean => {
  * hold nothing else there (see `ContentAtCaret`).
  *
  * A label or hint holds what a line of the editor holds besides text: its
- * values (`inlineValues`) and its inline logic (`versions`), each only where
+ * values (`inlineValues`) and its conditional text (`versions`), each only where
  * the editor has it, with bold and italic as its only marks.
  *
  * With no text (`text: 'none'`, see `RichTextFieldBlocks.text`) the block is

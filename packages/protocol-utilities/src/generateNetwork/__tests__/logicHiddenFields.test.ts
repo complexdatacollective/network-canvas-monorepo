@@ -17,10 +17,10 @@ import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 
-// A form's fields outside every logic block are always asked, so their
+// A form's fields outside every conditional section are always asked, so their
 // answers must be possible for every entity that the form describes, and the
 // generator refuses a protocol before drawing anything when they are not. A
-// field inside a logic block is asked only when its block is shown by the
+// field inside a conditional section is asked only when its block is shown by the
 // answers given so far. Such a field is drawn only when it is shown, so a
 // value that it would claim is never taken from anyone when it is hidden, and
 // its rules never refuse a protocol before the draw. When it is shown and no
@@ -61,7 +61,7 @@ const formField = (variable: string) => ({
   prompt: en('Question'),
 });
 
-/** A logic block that shows `content` only when a Boolean value is true. */
+/** A conditional section that shows `content` only when a Boolean value is true. */
 const whenTrue = (
   role: 'ego' | 'node' | 'edge',
   variableId: string,
@@ -231,8 +231,8 @@ const alterEdgeForm = (
 
 /**
  * A Network Composer that creates three people and joins every pair of them
- * with an edge whose form asks `variables`: three edges. Its form has no logic
- * blocks, so it asks each field of every edge that it creates.
+ * with an edge whose form asks `variables`: three edges. Its form has no conditional
+ * sections, so it asks each field of every edge that it creates.
  */
 const networkComposer = (variables: string[]): Stage =>
   ({
@@ -308,7 +308,7 @@ describe('a field that logic never shows', () => {
     }
   });
 
-  it('neither refuses nor draws a unique answer when every field of the form is in a logic block', () => {
+  it('neither refuses nor draws a unique answer when every field of the form is in a conditional section', () => {
     const stage = nameGenerator(
       'name-generator',
       [whenTrue('node', NEVER_ASKED, [field(AGE)])],
@@ -597,7 +597,7 @@ describe('a field of an alter edge form that logic shows for some edges', () => 
   });
 });
 
-describe('an edge variable that a form asks inside a logic block, and another stage asks of every edge', () => {
+describe('an edge variable that a form asks inside a conditional section, and another stage asks of every edge', () => {
   // Three pairs and one value of Edge number. No stage requires an edge, so
   // the protocol is not refused: because the other stage asks it of every
   // edge, the generator creates only the one edge that its value allows.

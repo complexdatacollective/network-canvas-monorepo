@@ -74,11 +74,11 @@ const everything: Partial<FieldProps> = {
         onSelect: () => undefined,
       },
       {
-        key: 'logicBlock',
+        key: 'conditionalSection',
         group: 'content',
         place: 'ownLine',
         icon: null,
-        label: 'Logic block',
+        label: 'Conditional section',
         description: 'Show different content in different cases.',
         disabled: false,
         onSelect: () => undefined,
@@ -93,7 +93,7 @@ const everything: Partial<FieldProps> = {
  * it, and is not sorted.
  */
 const EVERY_ITEM = [
-  [/^Attribute\s*Show/, /^Logic block\s*Show/],
+  [/^Attribute\s*Show/, /^Conditional section\s*Show/],
   [/^Image\s*Show/, /^Audio\s*Add/, /^Video\s*Show/, /^Horizontal line\s*Draw/],
   [/^Emoji\s*Add/],
 ];
@@ -491,7 +491,12 @@ describe('the toolbar without media', () => {
     await field.editor();
 
     // The rest of the menu is still there.
-    const rest = [/^Attribute/, /^Logic block/, /^Horizontal line/, /^Emoji/];
+    const rest = [
+      /^Attribute/,
+      /^Conditional section/,
+      /^Horizontal line/,
+      /^Emoji/,
+    ];
     const items = await insertItemNames(field);
     expect(items).toHaveLength(rest.length);
     for (const [index, name] of rest.entries()) {

@@ -46,17 +46,17 @@ import {
 } from './caseFocus.ts';
 import { CaseRules, VersionLabel } from './CaseRules.tsx';
 import {
+  caseKeysOf,
+  type ConditionalSectionState,
+  conditionalSectionWithKind,
+  conditionalSectionWithValue,
+  newConditionVersion,
+} from './conditionalSectionModel.ts';
+import { conditionalTextOf } from './conditionalTextModel.ts';
+import {
   type DynamicTextEnvironment,
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
-import { inlineLogicOf } from './inlineLogicModel.ts';
-import {
-  caseKeysOf,
-  type LogicBlockState,
-  logicBlockWithKind,
-  logicBlockWithValue,
-  newConditionVersion,
-} from './logicBlockModel.ts';
 import {
   answerChoices,
   isLogicKind,
@@ -66,7 +66,7 @@ import {
   type LogicSubject,
   numberChoices,
 } from './logicOptions.ts';
-import { inlineLogicLabels, ruleCaseHeading } from './versionLabels.ts';
+import { conditionalTextLabels, ruleCaseHeading } from './versionLabels.ts';
 
 const messages = defineMessages({
   attribute: {
@@ -185,7 +185,7 @@ const conditionIn = (
  * cancelling the rules would.
  */
 export const logicWithoutRules = (
-  state: LogicBlockState,
+  state: ConditionalSectionState,
   conditions: Readonly<Record<string, unknown>>,
 ): boolean =>
   state.kind === 'rules' &&
@@ -251,13 +251,13 @@ const attributeOptionsFor = (
 type LogicPartProps = Readonly<{
   /** Unique among the controls on screen. */
   name: string;
-  state: LogicBlockState;
+  state: ConditionalSectionState;
   /**
    * Makes a change of the logic, with the conditions that it adds (new
    * condition versions, whose conditions have no rules yet).
    */
   apply: (
-    next: LogicBlockState,
+    next: ConditionalSectionState,
     written?: Readonly<Record<string, ConditionDraft>>,
   ) => void;
 }>;
@@ -315,7 +315,7 @@ export function LogicKindRow({
           value={kind}
           onChange={(next) => {
             if (!isLogicKind(next) || next === kind) return;
-            const changed = logicBlockWithKind(state, next, choices);
+            const changed = conditionalSectionWithKind(state, next, choices);
             apply(changed.state, changed.written);
           }}
         />
@@ -346,7 +346,7 @@ export function LogicKindRow({
                 next !== '' &&
                 next !== state.value
               ) {
-                apply(logicBlockWithValue(state, next, choices));
+                apply(conditionalSectionWithValue(state, next, choices));
               }
             }}
           />
@@ -431,7 +431,7 @@ export function LogicCaseControl({
   const conditionVersion = state.conditionVersions[index];
 
   /** The button that removes the case, leaving the logic `next`. */
-  const removeButton = (label: string, next: LogicBlockState) => (
+  const removeButton = (label: string, next: ConditionalSectionState) => (
     <IconButton
       icon={<X />}
       // Read only by a screen reader, so English.
@@ -446,10 +446,10 @@ export function LogicCaseControl({
   );
 
   if (conditionVersion === undefined) {
-    const { meta } = inlineLogicOf(state, environment.locale);
+    const { meta } = conditionalTextOf(state, environment.locale);
     const label =
       heading ??
-      inlineLogicLabels({
+      conditionalTextLabels({
         intl,
         naming: environment.naming,
         locale: environment.locale,
@@ -569,8 +569,8 @@ const useAddCase = ({
     state.kind === 'answers' ? caseKeysOf(choices, state.value) : [];
   const removed = answers.filter((key) => !state.answerKeys.includes(key));
   if (removed.length === 0) return null;
-  const { meta } = inlineLogicOf(state, locale);
-  const labels = inlineLogicLabels({ intl, naming, locale });
+  const { meta } = conditionalTextOf(state, locale);
+  const labels = conditionalTextLabels({ intl, naming, locale });
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -766,7 +766,7 @@ export function LogicSettingsControls({
       <FormAnswerScopeProvider value={formScope}>
         <LogicCaseRows
           {...rows}
-          keys={keys ?? inlineLogicOf(state, locale).keys}
+          keys={keys ?? conditionalTextOf(state, locale).keys}
         />
       </FormAnswerScopeProvider>
       <LogicFooter

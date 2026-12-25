@@ -7,11 +7,11 @@ const CASE_ROW = '[data-logic-case]';
 
 /**
  * The rows of the settings of a conditional section, which are drawn in the
- * text (`LogicBlockSettingsRow`): the row of a case stands above the content
+ * text (`ConditionalSectionSettingsRow`): the row of a case stands above the content
  * of the case, and so not beside the other rows. Of sections in each other,
  * only one shows its settings.
  */
-const SECTION = '[data-logic-block-view]';
+const SECTION = '[data-conditional-section-view]';
 const SECTION_ROW = '[data-logic-settings]';
 const SECTION_CASE_ROW = '[data-logic-settings="branch"]';
 

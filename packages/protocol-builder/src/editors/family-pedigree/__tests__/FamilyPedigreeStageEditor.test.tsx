@@ -1378,7 +1378,7 @@ describe('the gender identity options, which this stage manages', () => {
   });
 
   // The stage's own text may choose its wording by the person's gender
-  // identity, in inline logic. A version written for an option removed here
+  // identity, in conditional text. A version written for an option removed here
   // names an option the attribute no longer has, which the stage's check
   // refuses, so it goes with the option and the stage still saves.
   it('takes the version written for a removed option out of the stage’s text, and the stage saves', async () => {

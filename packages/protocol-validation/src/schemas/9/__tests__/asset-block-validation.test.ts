@@ -164,7 +164,7 @@ describe('files shown as blocks in an Information page', () => {
     ]);
   });
 
-  it('checks a block inside a version of a logic block as it checks any other', () => {
+  it('checks a block inside a version of a conditional section as it checks any other', () => {
     const { index, issues } = issuesWith({
       en: '{kind, select, missing {![](asset:img)} other {![](asset:gone)}}',
     });

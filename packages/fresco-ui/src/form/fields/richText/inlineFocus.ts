@@ -7,7 +7,7 @@ import { useLayoutEffect } from 'react';
 
 /**
  * Whether what is selected in `editor` is one element of a line: a value or
- * inline logic, and not text that contains one.
+ * conditional text, and not text that contains one.
  */
 export const useInlineSelected = (editor: Editor | null): boolean =>
   useEditorState({

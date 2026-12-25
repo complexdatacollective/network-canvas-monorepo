@@ -198,8 +198,8 @@ type ShapeMapping =
 
 /**
  * A node type's own Label, as Architect stores it: its text, which is
- * emitted as `TextInput` is (so text that shows values or contains inline
- * logic is given as a locale map of ICU messages), and the conditions and
+ * emitted as `TextInput` is (so text that shows values or contains conditional
+ * text is given as a locale map of ICU messages), and the conditions and
  * uses of functions that the text reads, which are written onto the node
  * type.
  */
@@ -423,7 +423,7 @@ export type FormDocumentBlocks = Readonly<{
 
 /**
  * A form's document, written from the blocks that place its fields: markdown
- * that may contain logic blocks. A string is the default language's message,
+ * that may contain conditional sections. A string is the default language's message,
  * written as it is (not escaped); a locale map gives each language its own
  * document, which may contain different fields.
  */

@@ -308,7 +308,7 @@ test.describe('the translation table, for text that differs between languages', 
     });
   }
 
-  test("copies one language's text of a form into another, with its fields and logic blocks", async ({
+  test("copies one language's text of a form into another, with its fields and conditional sections", async ({
     architectPage: page,
     seed,
   }) => {
@@ -336,7 +336,7 @@ test.describe('the translation table, for text that differs between languages', 
     await expect(spanish).toBeFocused();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('ControlOrMeta+v');
-    await expect(spanish.locator('[data-logic-block]')).toHaveCount(1);
+    await expect(spanish.locator('[data-conditional-section]')).toHaveCount(1);
     await expect(spanish.locator('[data-field-id]')).toHaveCount(3);
     await translationTable(page)
       .getByRole('button', { name: 'Save', exact: true })
@@ -439,7 +439,7 @@ test.describe('the translation table, for text that differs between languages', 
 
     // A conditional section whose rules are written here.
     await chooseFromInsertMenu(text, /^Conditional section/);
-    const block = editor.locator('[data-logic-block-view]');
+    const block = editor.locator('[data-conditional-section-view]');
     const settings = block.getByRole('group', {
       name: 'Conditional section settings',
       exact: true,
@@ -450,7 +450,10 @@ test.describe('the translation table, for text that differs between languages', 
     const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
     await expect(rule).toBeVisible();
     // By its element, as roles behind an open dialog are not exposed.
-    await expectDrawnOver(rule, page.locator('[data-logic-block-view]'));
+    await expectDrawnOver(
+      rule,
+      page.locator('[data-conditional-section-view]'),
+    );
     await rule.getByRole('radio', { name: /^Ego - / }).click();
     await chooseAttribute(
       rule.locator('[data-field-name="options.attribute"]'),

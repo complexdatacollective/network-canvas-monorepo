@@ -18,29 +18,29 @@ import { cx } from '../../../utils/cva';
 import { SplitIcon } from './SplitIcon';
 
 /**
- * The look of the pill that inline logic is drawn as, wherever it is drawn
- * (in an editor, or in a read-only summary of text): a logic block drawn
- * among words, in the logic block's colour and the type of the text around
+ * The look of the pill that conditional text is drawn as, wherever it is drawn
+ * (in an editor, or in a read-only summary of text): a conditional section drawn
+ * among words, in the conditional section's colour and the type of the text around
  * it, wrapping like that text, with no padding above or below, so the line
  * keeps its baseline and its height.
  *
- * The pill, its mark (`InlineLogicPillMark`) and its separator
- * (`InlineLogicPillSeparator`) are drawn in `--inline-logic-tone`, which is
- * the logic block's colour (`info`) unless an ancestor sets it. A place that
+ * The pill, its mark (`ConditionalTextPillMark`) and its separator
+ * (`ConditionalTextPillSeparator`) are drawn in `--conditional-text-tone`, which is
+ * the conditional section's colour (`info`) unless an ancestor sets it. A place that
  * draws text on a coloured surface, such as a list card, where `info` would
- * not be legible, sets `[--inline-logic-tone:currentColor]`, so that the
+ * not be legible, sets `[--conditional-text-tone:currentColor]`, so that the
  * pill follows the colour of the text on that surface, as the attribute
  * pills there do.
  */
-export const inlineLogicPillLookClasses = (className?: string) =>
+export const conditionalTextPillLookClasses = (className?: string) =>
   cx(
     'mx-0.5 rounded-xs border-[1.5px] box-decoration-clone px-1.5 py-0',
-    'border-(--inline-logic-tone,var(--color-info))/50 bg-(--inline-logic-tone,var(--color-info))/10',
+    'border-(--conditional-text-tone,var(--color-info))/50 bg-(--conditional-text-tone,var(--color-info))/10',
     className,
   );
 
 /**
- * The classes of the pill that inline logic is drawn as in an editor (a set
+ * The classes of the pill that conditional text is drawn as in an editor (a set
  * of versions whose settings the consumer opens: `RichTextVersionsOptions`,
  * mode `'settings'`): its look, and how it shows that it can be activated
  * and has focus. It has the focus ring while it is selected, and while its
@@ -48,13 +48,13 @@ export const inlineLogicPillLookClasses = (className?: string) =>
  * pill's margin (no offset, as wide as the margin), so it never covers the
  * characters on either side.
  */
-export const inlineLogicPillClasses = (className?: string) =>
-  inlineLogicPillLookClasses(
+export const conditionalTextPillClasses = (className?: string) =>
+  conditionalTextPillLookClasses(
     cx(
       'cursor-pointer',
       'ring-(--focus-color,currentColor)',
       // Under the pointer, at once: no transition.
-      'not-data-selected:not-data-settings-open:hover:ring-2 not-data-selected:not-data-settings-open:hover:ring-(--inline-logic-tone,var(--color-info))/40',
+      'not-data-selected:not-data-settings-open:hover:ring-2 not-data-selected:not-data-settings-open:hover:ring-(--conditional-text-tone,var(--color-info))/40',
       'in-data-[focused-part=inline]:data-selected:ring-2 in-data-[focused-part=inline]:data-selected:outline-hidden',
       'data-settings-open:ring-2 data-settings-open:outline-hidden',
       className,
@@ -71,26 +71,28 @@ export const LogicIcon = ({ className }: { className?: string }) => (
   <SplitIcon className={className} />
 );
 
-/** The icon of a logic block: in the Insert menu, and in its heading. */
-export const LogicBlockIcon = ({ className }: { className?: string }) => (
-  <SquareSplitVertical aria-hidden className={className} />
-);
+/** The icon of a conditional section: in the Insert menu, and in its heading. */
+export const ConditionalSectionIcon = ({
+  className,
+}: {
+  className?: string;
+}) => <SquareSplitVertical aria-hidden className={className} />;
 
-/** The logic mark at the start of an inline logic pill. */
-export const InlineLogicPillMark = () => (
-  <LogicIcon className="me-1 inline-block size-[0.9em] align-[-0.1em] text-(--inline-logic-tone,var(--color-info))" />
+/** The logic mark at the start of a conditional text pill. */
+export const ConditionalTextPillMark = () => (
+  <LogicIcon className="me-1 inline-block size-[0.9em] align-[-0.1em] text-(--conditional-text-tone,var(--color-info))" />
 );
 
 /**
- * The slash between two versions in an inline logic pill. It is drawn at the
+ * The slash between two versions in a conditional text pill. It is drawn at the
  * end of the version before it, and kept on a line with that version's last
  * word (`keepWithWords`).
  */
-export const InlineLogicPillSeparator = () => (
+export const ConditionalTextPillSeparator = () => (
   <span
     aria-hidden
-    data-inline-logic-separator=""
-    className="mx-1 font-normal text-(--inline-logic-tone,var(--color-info))/70"
+    data-conditional-text-separator=""
+    className="mx-1 font-normal text-(--conditional-text-tone,var(--color-info))/70"
   >
     /
   </span>
@@ -301,9 +303,9 @@ const settleRuns = (runs: Iterable<HTMLElement>) => {
  * does not resize a run or the element its lines are laid out in, such as a
  * character typed straight after a pill.
  */
-export const settleInlineLogicRunsIn = (root: ParentNode) => {
+export const settleConditionalTextRunsIn = (root: ParentNode) => {
   settleRuns(
-    root.querySelectorAll<HTMLElement>('[data-inline-logic-together]'),
+    root.querySelectorAll<HTMLElement>('[data-conditional-text-together]'),
   );
 };
 
@@ -361,7 +363,7 @@ const watchRun = (run: HTMLElement) => {
 };
 
 /**
- * A run of a version of inline logic that is kept together (`keepWithWords`):
+ * A run of a version of conditional text that is kept together (`keepWithWords`):
  * one box, which moves to the next line whole when it does not fit at the end
  * of a line.
  *
@@ -374,7 +376,7 @@ const watchRun = (run: HTMLElement) => {
  * (`TOUCHING_TEXT_ATTRIBUTE`): that character then stays on a line with the
  * run's first or last word.
  */
-export const InlineLogicTogetherRun = ({
+export const ConditionalTextTogetherRun = ({
   children,
 }: Readonly<{ children?: ReactNode }>) => {
   const ref = useRef<HTMLSpanElement>(null);
@@ -387,7 +389,7 @@ export const InlineLogicTogetherRun = ({
   return (
     <span
       ref={ref}
-      data-inline-logic-together=""
+      data-conditional-text-together=""
       className="inline-block data-flows:inline"
     >
       {children}
@@ -396,18 +398,18 @@ export const InlineLogicTogetherRun = ({
 };
 
 /** The most characters of one version that the pill shows before `…`. */
-export const INLINE_LOGIC_VERSION_LENGTH = 40;
+export const CONDITIONAL_TEXT_VERSION_LENGTH = 40;
 
 /** A piece of a version as its pill shows it. */
-export type InlineLogicPart =
+export type ConditionalTextPart =
   | Readonly<{ kind: 'text'; text: string; bold: boolean; italic: boolean }>
   | Readonly<{ kind: 'value'; id: string }>
   | Readonly<{ kind: 'nested'; text: string }>;
 
 /** One version as its pill shows it, and whether it was cut short. */
-export type InlineLogicVersionPreview = Readonly<{
+export type ConditionalTextVersionPreview = Readonly<{
   key: string;
-  parts: readonly InlineLogicPart[];
+  parts: readonly ConditionalTextPart[];
   cut: boolean;
 }>;
 
@@ -424,16 +426,16 @@ type PreviewNode = Readonly<{
  * with `…` after `limit` characters (a value counts as its words). A line
  * that shows nothing but spaces has no parts.
  */
-export const inlineLogicVersionPreview = (
+export const conditionalTextVersionPreview = (
   key: string,
   content: readonly PreviewNode[],
   words: Readonly<{
     value: (id: string) => string;
     nested: (node: PreviewNode) => string;
   }>,
-  limit: number = INLINE_LOGIC_VERSION_LENGTH,
-): InlineLogicVersionPreview => {
-  const parts: InlineLogicPart[] = [];
+  limit: number = CONDITIONAL_TEXT_VERSION_LENGTH,
+): ConditionalTextVersionPreview => {
+  const parts: ConditionalTextPart[] = [];
   let left = limit;
   let cut = false;
   for (const node of content) {
@@ -481,8 +483,8 @@ export const inlineLogicVersionPreview = (
 };
 
 /** The words of a version's preview, each value by its words. */
-export const inlineLogicPreviewText = (
-  preview: InlineLogicVersionPreview,
+export const conditionalTextPreviewText = (
+  preview: ConditionalTextVersionPreview,
   value: (id: string) => string,
 ): string =>
   `${preview.parts
@@ -498,11 +500,11 @@ export const inlineLogicPreviewText = (
  * cut short. Two versions that differ only in bold or italic look different,
  * so both are listed. A version with no parts reads as `''`.
  */
-export const inlineLogicVersionLook = (
-  preview: InlineLogicVersionPreview,
+export const conditionalTextVersionLook = (
+  preview: ConditionalTextVersionPreview,
 ): string => {
   if (preview.parts.length === 0) return '';
-  const looks: InlineLogicPart[] = [];
+  const looks: ConditionalTextPart[] = [];
   for (const part of preview.parts) {
     const last = looks.at(-1);
     if (
@@ -549,7 +551,7 @@ export const shownVersions = <Version,>(
     : [];
 
 type PillPiece =
-  | InlineLogicPart
+  | ConditionalTextPart
   | Readonly<{ kind: 'mark' }>
   | Readonly<{ kind: 'separator' }>
   | Readonly<{ kind: 'nothing'; text: string }>
@@ -576,23 +578,23 @@ const PILL_PIECES: WordPieces<PillPiece> = {
  * no version that shows anything, `fallback` (what the versions depend on)
  * stands in their place.
  */
-export const InlineLogicPillContent = ({
+export const ConditionalTextPillContent = ({
   versions,
   fallback,
   nothing,
   renderValue,
 }: {
-  versions: readonly InlineLogicVersionPreview[];
+  versions: readonly ConditionalTextVersionPreview[];
   fallback: PresentationalText;
   /** What stands for a version that shows nothing. */
   nothing: string;
   renderValue: (id: string) => ReactNode;
 }) => {
-  const shown = shownVersions(versions, inlineLogicVersionLook);
+  const shown = shownVersions(versions, conditionalTextVersionLook);
   const drawPiece = (piece: PillPiece, at: number): ReactNode => {
-    if (piece.kind === 'mark') return <InlineLogicPillMark key={at} />;
+    if (piece.kind === 'mark') return <ConditionalTextPillMark key={at} />;
     if (piece.kind === 'separator') {
-      return <InlineLogicPillSeparator key={at} />;
+      return <ConditionalTextPillSeparator key={at} />;
     }
     if (piece.kind === 'value') {
       return <Fragment key={at}>{renderValue(piece.id)}</Fragment>;
@@ -624,9 +626,9 @@ export const InlineLogicPillContent = ({
   };
   const drawRun = (run: WordRun<PillPiece>, at: number) =>
     run.together ? (
-      <InlineLogicTogetherRun key={at}>
+      <ConditionalTextTogetherRun key={at}>
         {run.pieces.map(drawPiece)}
-      </InlineLogicTogetherRun>
+      </ConditionalTextTogetherRun>
     ) : (
       <Fragment key={at}>{run.pieces.map(drawPiece)}</Fragment>
     );
@@ -647,9 +649,9 @@ export const InlineLogicPillContent = ({
         <span className="whitespace-normal">
           {runs.slice(0, -1).map(drawRun)}
         </span>
-        <InlineLogicTogetherRun key={runs.length - 1}>
+        <ConditionalTextTogetherRun key={runs.length - 1}>
           <span className="whitespace-normal">{end.pieces.map(drawPiece)}</span>
-        </InlineLogicTogetherRun>
+        </ConditionalTextTogetherRun>
       </>
     );
   };
@@ -669,7 +671,7 @@ export const InlineLogicPillContent = ({
   return (
     <>
       {shown.map((version, index) => (
-        <span key={version.key} data-inline-logic-version="">
+        <span key={version.key} data-conditional-text-version="">
           {draw(
             [
               ...(index === 0 ? [{ kind: 'mark' } as const] : []),

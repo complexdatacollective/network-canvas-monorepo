@@ -21,7 +21,7 @@ import RichTextEditorField, {
   type RichTextVersion,
   type RichTextVersionsHandle,
   type RichTextVersionsSettings,
-  LogicBlockIcon,
+  ConditionalSectionIcon,
   LogicIcon,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
@@ -45,8 +45,8 @@ import {
 import {
   documentToMessage,
   type FieldText,
-  type InlineLogicLabels,
-  inlineLogicMetaOf,
+  type ConditionalTextLabels,
+  conditionalTextMetaOf,
   type MessageDocumentFormat,
   messageToDocument,
 } from '../../localization/messageDocument.ts';
@@ -64,17 +64,20 @@ import {
   useCodebookDefinitionSlot,
   type ValueEditorProps,
 } from './codebookDefinitionSlot.ts';
-import { DynamicTextEnvironmentContext } from './editorEnvironment.ts';
-import { FunctionPopover } from './FunctionPopover.tsx';
 import {
-  inlineLogicChange,
-  inlineLogicStateOf,
+  conditionalSectionOf,
+  newLogicOfKind,
+} from './conditionalSectionModel.ts';
+import { useConditionalSections } from './ConditionalSectionView.tsx';
+import {
+  conditionalTextChange,
+  conditionalTextStateOf,
   isAsPutIn,
   versionWithoutValue,
-} from './inlineLogicModel.ts';
-import { InlineLogicSettings } from './InlineLogicSettings.tsx';
-import { logicBlockOf, newLogicOfKind } from './logicBlockModel.ts';
-import { useLogicBlocks } from './LogicBlockView.tsx';
+} from './conditionalTextModel.ts';
+import { ConditionalTextSettings } from './ConditionalTextSettings.tsx';
+import { DynamicTextEnvironmentContext } from './editorEnvironment.ts';
+import { FunctionPopover } from './FunctionPopover.tsx';
 import { firstAvailableLogicKind } from './logicOptions.ts';
 import {
   logicWithoutRules,
@@ -84,25 +87,25 @@ import type { DynamicMessageSite } from './messageSite.ts';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
 import { useFunctionPills } from './useFunctionPills.tsx';
 import {
-  inlineLogicCaseCaption,
-  inlineLogicLabels,
-  inlineLogicTitle,
+  conditionalTextCaseCaption,
+  conditionalTextLabels,
+  conditionalTextTitle,
 } from './versionLabels.ts';
 
 const messages = defineMessages({
-  logicBlock: {
+  conditionalSection: {
     id: 'protocolBuilder.dynamicText.logicBlockButton',
     defaultMessage: 'Conditional section',
     description:
       'Item of a text editor’s Insert menu that puts in a conditional section: paragraphs or questions that are shown only in some cases, such as only when the participant is over 18.',
   },
-  logicBlockDescription: {
+  conditionalSectionDescription: {
     id: 'protocolBuilder.dynamicText.logicBlockDescription',
     defaultMessage: 'Show paragraphs or questions only in some cases.',
     description:
       'What “Conditional section” does, under its name in the Insert menu of the editor of a form.',
   },
-  logicBlockTextDescription: {
+  conditionalSectionTextDescription: {
     id: 'protocolBuilder.dynamicText.logicBlockTextDescription',
     defaultMessage: 'Show paragraphs only in some cases.',
     description:
@@ -205,11 +208,11 @@ type DynamicMessageEditorProps = Readonly<{
    */
   commandsRef?: RefObject<RichTextCommands | null>;
   /**
-   * Given what the text calls its inline logic (`InlineLogicLabels`), for a
+   * Given what the text calls its conditional text (`ConditionalTextLabels`), for a
    * host that puts in content read outside the editor, such as a field's
    * block with its question.
    */
-  logicLabelsRef?: RefObject<InlineLogicLabels | null>;
+  logicLabelsRef?: RefObject<ConditionalTextLabels | null>;
 }>;
 
 /**
@@ -287,7 +290,7 @@ const EMPTY_DOCUMENT: RichTextContent = {
  * pill opens its own editor, where the slot around the text has one
  * (`CodebookDefinitionSlot`). Conditional text chooses the words of part of a
  * line by rules, an answer or a number; its pill opens its settings in the
- * page, under its line (`InlineLogicSettings`). Text of several lines can
+ * page, under its line (`ConditionalTextSettings`). Text of several lines can
  * also contain conditional sections: content shown only in some cases.
  *
  * The conditions that its logic creates are written to the owner of the
@@ -332,12 +335,12 @@ export function DynamicMessageEditor({
   );
   const multiLine = markdown && !singleLine;
   const { context } = site;
-  // The editor's commands, for the logic blocks the toolbar puts in: the
+  // The editor's commands, for the conditional sections the toolbar puts in: the
   // host's ref, if it asks for them too.
   const ownCommands = useRef<RichTextCommands | null>(null);
   const commands = commandsRef ?? ownCommands;
 
-  const logicBlocks = useLogicBlocks();
+  const conditionalSections = useConditionalSections();
   const slot = useCodebookDefinitionSlot();
   // The conditional text whose settings are open, outermost first, as one can
   // be inside a case of another; and the value whose editor is open.
@@ -371,14 +374,14 @@ export function DynamicMessageEditor({
     });
   const conditionValues = environment.conditions.values;
   const writesConditions = environment.conditions.writes;
-  const { setPendingLogicBlock } = environment;
+  const { setPendingConditionalSection } = environment;
 
   const pillsKey = JSON.stringify([
     pillLabelsKey,
     message === '' ? [] : dynamicValueNamesIn(message),
   ]);
 
-  const logicLabels = inlineLogicLabels({ intl, naming, locale });
+  const logicLabels = conditionalTextLabels({ intl, naming, locale });
   useEffect(() => {
     if (logicLabelsRef !== undefined) logicLabelsRef.current = logicLabels;
   });
@@ -422,12 +425,12 @@ export function DynamicMessageEditor({
     // The fields' text is read as the document opens; the message decides it,
     // except when Undo or Redo puts the stage back: the questions of the
     // fields can then change under a message that stays the same.
-    // What inline logic is called follows the interface's language and the
+    // What conditional text is called follows the interface's language and the
     // language being edited.
     openKey: `${markdown}:${singleLine}:${holdsAssetBlocks}:${fields?.blocks.text ?? ''}:${intl.locale}:${locale}:${restores}`,
     open: (text) =>
       messageToDocument(text, format, {
-        inlineLogic: logicLabels,
+        conditionalText: logicLabels,
         inlineValueData: functionPills.inlineValueData,
         ...(fields !== undefined && {
           fieldText: fields.fieldText,
@@ -470,16 +473,17 @@ export function DynamicMessageEditor({
     );
   }
 
-  const insertLogicBlock = () => {
+  const insertConditionalSection = () => {
     const kind = firstAvailableLogicKind({ writesConditions, choices });
     if (kind === undefined) return;
     const { state, written } = newLogicOfKind(kind, choices);
-    const { meta, branches } = logicBlockOf(state, locale);
-    const element = commands.current?.insertLogicBlock(meta, branches) ?? null;
+    const { meta, branches } = conditionalSectionOf(state, locale);
+    const element =
+      commands.current?.insertConditionalSection(meta, branches) ?? null;
     // The text is changed first and the owner after it, as the field hands
     // the editor its own document back only while it writes the message.
     if (element !== null) writeConditionsTo(environment, written);
-    setPendingLogicBlock(element);
+    setPendingConditionalSection(element);
   };
 
   // Takes the value whose editor is open out of the wording that it is in.
@@ -502,12 +506,12 @@ export function DynamicMessageEditor({
 
   // Wraps the line, or what is selected, in new conditional text whose first
   // case contains it, and opens its settings.
-  const insertInlineLogic = (insert: RichTextInsertAbility) => {
+  const insertConditionalText = (insert: RichTextInsertAbility) => {
     if (logicKind === undefined) return;
     const { state, written } = newLogicOfKind(logicKind, choices);
     puttingInLogic.current = true;
     const element = insert.commands.insertVersions({
-      ...inlineLogicChange(state, locale, logicLabels),
+      ...conditionalTextChange(state, locale, logicLabels),
       wrapSelection: true,
     });
     if (element === null) {
@@ -529,13 +533,13 @@ export function DynamicMessageEditor({
    */
   const isUnfinished = ({ handle, putIn }: OpenLogic): boolean => {
     const attributes = handle.attributes();
-    const meta = inlineLogicMetaOf(attributes?.meta);
+    const meta = conditionalTextMetaOf(attributes?.meta);
     if (putIn === undefined || attributes === undefined || meta === undefined) {
       return false;
     }
     if (putIn.choosing) return true;
     const { versions } = attributes;
-    const state = inlineLogicStateOf(
+    const state = conditionalTextStateOf(
       meta,
       versions.map(({ key }) => key),
     );
@@ -597,7 +601,7 @@ export function DynamicMessageEditor({
       closesOnOutsidePress: () => isUnfinished(logic),
       onClose: (change) => closeLogic(logic, change),
       children: (
-        <InlineLogicSettings
+        <ConditionalTextSettings
           handle={handle}
           justPutIn={putIn !== undefined}
           choosing={putIn?.choosing === true}
@@ -638,28 +642,29 @@ export function DynamicMessageEditor({
       group: 'content',
       place: 'sentence',
       icon: <LogicIcon />,
-      label: intl.formatMessage(inlineLogicTitle),
+      label: intl.formatMessage(conditionalTextTitle),
       description: intl.formatMessage(messages.logicDescription),
       disabled: !insert.canInsertVersions || logicKind === undefined,
       ...noLogic,
-      onSelect: () => insertInlineLogic(insert),
+      onSelect: () => insertConditionalText(insert),
     },
     ...(multiLine
       ? [
           {
-            key: 'logicBlock',
+            key: 'conditionalSection',
             group: 'content' as const,
             place: 'ownLine' as const,
-            icon: <LogicBlockIcon />,
-            label: intl.formatMessage(messages.logicBlock),
+            icon: <ConditionalSectionIcon />,
+            label: intl.formatMessage(messages.conditionalSection),
             description: intl.formatMessage(
               fields === undefined
-                ? messages.logicBlockTextDescription
-                : messages.logicBlockDescription,
+                ? messages.conditionalSectionTextDescription
+                : messages.conditionalSectionDescription,
             ),
-            disabled: !insert.canInsertLogicBlocks || logicKind === undefined,
+            disabled:
+              !insert.canInsertConditionalSections || logicKind === undefined,
             ...noLogic,
-            onSelect: insertLogicBlock,
+            onSelect: insertConditionalSection,
           },
         ]
       : []),
@@ -694,10 +699,10 @@ export function DynamicMessageEditor({
               onActivateLogic(handle),
             settings: logicSettings,
             caseLabel: (meta, key) => {
-              const logic = inlineLogicMetaOf(meta);
+              const logic = conditionalTextMetaOf(meta);
               return logic === undefined
                 ? undefined
-                : inlineLogicCaseCaption(
+                : conditionalTextCaseCaption(
                     {
                       intl,
                       naming,
@@ -712,7 +717,7 @@ export function DynamicMessageEditor({
             },
           }}
           insertTools={{ items: insertItems, list: attributeList }}
-          {...(multiLine && { logicBlocks })}
+          {...(multiLine && { conditionalSections })}
           {...(fields !== undefined && { fieldBlocks: fields.blocks })}
           {...(assetBlocks !== undefined && { assetBlocks })}
           {...(opened.historyStart !== undefined && {

@@ -19,8 +19,8 @@ import { firstSettingsControlIn } from './settingsControls';
 
 /**
  * The schema group of the blocks that stand as whole sections of a document
- * (a form's fields, logic blocks): allowed among the document's own blocks
- * and inside a logic block's branches, never inside a list item, a heading or
+ * (a form's fields, conditional sections): allowed among the document's own blocks
+ * and inside a conditional section's branches, never inside a list item, a heading or
  * a paragraph.
  */
 export const SECTION_GROUP = 'section';
@@ -37,7 +37,7 @@ const sectionTypesOf = (type: NodeType): NodeType[] =>
 export const holdsSections = (type: NodeType): boolean =>
   sectionTypesOf(type).some((section) => type.contentMatch.matchType(section));
 
-/** Whether `node` is a block whose own children contain blocks: a logic block. */
+/** Whether `node` is a block whose own children contain blocks: a conditional section. */
 export const holdsBranches = (node: ProseMirrorNode): boolean => {
   const first = node.firstChild;
   return first !== null && !node.isTextblock && holdsSections(first.type);
@@ -52,7 +52,7 @@ type FoundBlock = Readonly<{ pos: number; node: ProseMirrorNode }>;
 
 /**
  * The block the selection is: a block selected whole (a paragraph, a heading,
- * a whole list, a rule, a field, a logic block, a file), not text in one. A
+ * a whole list, a rule, a field, a conditional section, a file), not text in one. A
  * caret in a paragraph is not a selection of the paragraph.
  */
 export const selectedBlockOf = (
@@ -84,7 +84,7 @@ export const blockAtSelection = (state: EditorState): FoundBlock | null => {
 };
 
 /**
- * The innermost logic block whose branches contain the whole selection: the
+ * The innermost conditional section whose branches contain the whole selection: the
  * one round the caret, or round the block that is selected.
  */
 export const branchedSectionAround = (
@@ -99,7 +99,7 @@ export const branchedSectionAround = (
 };
 
 /**
- * The logic block that is being worked in: the one selected, or else the
+ * The conditional section that is being worked in: the one selected, or else the
  * innermost whose branches contain the selection. It is the one that shows
  * its settings.
  */
@@ -132,8 +132,8 @@ const caretAfter = (doc: ProseMirrorNode, position: number): Selection => {
 };
 
 /**
- * The first control in the settings of `block`, a logic block, which shows
- * them in place while it is selected (`LogicBlockSettingsRow`).
+ * The first control in the settings of `block`, a conditional section, which shows
+ * them in place while it is selected (`ConditionalSectionSettingsRow`).
  */
 const settingsControlOf = (
   view: EditorView,
@@ -150,7 +150,7 @@ const settingsControlOf = (
 
 /**
  * The tab of `block` (`BlockTab`), where it has one now: its own, and not
- * the tab of a block inside it (a logic block's branches hold blocks of
+ * the tab of a block inside it (a conditional section's branches hold blocks of
  * their own). A tab belongs to the block whose line (the element that its
  * view draws, `data-node-view-wrapper`) is the nearest round it.
  */
@@ -167,7 +167,7 @@ const tabOf = (view: EditorView, block: FoundBlock): HTMLElement | null => {
 
 /**
  * What Tab on the selected block moves to: the first control of its tab that
- * is a Tab stop, or, for a logic block, the first control of its settings. A
+ * is a Tab stop, or, for a conditional section, the first control of its settings. A
  * button kept out of the Tab order (a field's button that its settings button
  * reaches) is passed over.
  */
@@ -202,8 +202,8 @@ const enterableAt = (
 
 /**
  * Where a block moved one step up or down goes: past the block beside it,
- * into the nearest branch of a logic block beside it, or out of the branch it
- * is in, into the branch beside that or past the logic block.
+ * into the nearest branch of a conditional section beside it, or out of the branch it
+ * is in, into the branch beside that or past the conditional section.
  * Null at the very top or bottom of the document.
  */
 const moveTarget = (
@@ -225,7 +225,7 @@ const moveTarget = (
     if ($pos.depth < 2 || !isSection($pos.node($pos.depth - 1))) return null;
     const branchIndex = $pos.index($pos.depth - 1);
     const branchStart = $pos.before($pos.depth);
-    // The end of the branch before, or before the whole logic block.
+    // The end of the branch before, or before the whole conditional section.
     return branchIndex > 0 ? branchStart - 1 : $pos.before($pos.depth - 1);
   }
   const end = position + size;
@@ -318,7 +318,7 @@ export const blockMoveOf = (tr: Transaction): BlockMove | null => {
 
 /**
  * Moves the block at `position` to `target`, a position between two blocks
- * (in the document or in a logic block's branch), as one edit that is undone
+ * (in the document or in a conditional section's branch), as one edit that is undone
  * on its own, and selects it there: what a block dropped by its handle does
  * (see `BlockFrameLayer`). The drag ends with it. Returns whether it moved.
  */
@@ -375,7 +375,7 @@ export const moveBlock = (
 
 /**
  * Backspace on an empty line that is first among its blocks, with a block
- * that is not a line (a field, a logic block, a file) under it, removes the
+ * that is not a line (a field, a conditional section, a file) under it, removes the
  * line and selects that block: there is nothing above the line for
  * ProseMirror to join it to, so it would otherwise stay.
  */
@@ -528,23 +528,23 @@ const oneLevelOutwards = (
  *   move (`BlockFrameLayer`).
  * - Escape goes one level outwards. In a block's text it selects the block (a
  *   field's question and hint have their own Escape). On a block selected in
- *   a logic block it selects the logic block, and on a selected logic block it
- *   puts the caret directly after it. In or on a logic block it is spent;
+ *   a conditional section it selects the conditional section, and on a selected conditional section it
+ *   puts the caret directly after it. In or on a conditional section it is spent;
  *   elsewhere it is not, and what the editor stands in may act on it too.
  * - Tab on a selected block moves to the first control of its tab, where it
- *   has one (`BlockTab`), and both Tab and Enter on a selected logic block to
+ *   has one (`BlockTab`), and both Tab and Enter on a selected conditional section to
  *   the first control of its settings. Enter presses the tab's action, which
  *   opens the block's settings, or, in a tab with no action (a file that
  *   cannot be shown has no settings), moves to its first control as Tab does.
  *   Either way Enter on a block with a tab never changes the text.
- * - Backspace on an empty first line above a field, a logic block or a file
+ * - Backspace on an empty first line above a field, a conditional section or a file
  *   removes the line (`removeFirstEmptyLine`).
  * - Text typed or pasted over a selected block goes below it (see
  *   `ContentAtCaret`).
  * - A click on a section's frame, or on what its view draws that is not
  *   text, selects the whole section.
  * - A block is moved only by its handle, never by the browser's own drag: a
- *   press in the text of a selected block (a branch of a logic block, a
+ *   press in the text of a selected block (a branch of a conditional section, a
  *   field's question) puts the caret there, as the click would, so that
  *   moving the pointer selects text rather than picking the block up.
  * - While a block is dragged by its handle, the document shows what dropping
@@ -603,8 +603,8 @@ export const DocumentBlocks = Extension.create({
               : {},
           handleDOMEvents: {
             // ProseMirror lets the browser drag a selected node from any
-            // press inside it, which would carry the whole block (a logic
-            // block, from a press in one of its branches).
+            // press inside it, which would carry the whole block (a conditional
+            // section, from a press in one of its branches).
             mousedown: (view, event) => {
               if (event.button !== 0 || event.shiftKey) return false;
               const selected = selectedBlockOf(view.state);
@@ -632,16 +632,16 @@ export const DocumentBlocks = Extension.create({
             if (outwards === null) return false;
             const tr = view.state.tr.setSelection(outwards.selection);
             const isCaret = !(outwards.selection instanceof NodeSelection);
-            // The end of a long logic block can be out of sight.
+            // The end of a long conditional section can be out of sight.
             view.dispatch(isCaret ? tr.scrollIntoView() : tr);
-            // Outside a logic block it is not spent: a host that undoes its
+            // Outside a conditional section it is not spent: a host that undoes its
             // changes on Escape still does.
             if (!outwards.spent) return false;
             event.stopPropagation();
             return true;
           },
           // A click on a section's frame, or on what its view draws that is
-          // not text (a field's control, a logic block's heading, a branch's
+          // not text (a field's control, a conditional section's heading, a branch's
           // label), selects the whole section.
           handleClickOn: (
             view,

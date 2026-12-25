@@ -31,19 +31,19 @@ import type { AnswerClaims } from './uniqueClaims.ts';
  * counted or drawn, so the generator never draws an answer to such a field
  * and its rules never apply.
  *
- * Of the fields that a document asks, those outside every logic block are
- * always shown. A field inside a logic block is shown only when the block
+ * Of the fields that a document asks, those outside every conditional section are
+ * always shown. A field inside a conditional section is shown only when the block
  * shows the version that contains it, which depends on the answers given so
  * far. A synthetic participant answers a form as a participant does
  * (`answerForm`): first the fields that are always shown, then the fields of
- * each logic block, in the order of the document, once the answers drawn
+ * each conditional section, in the order of the document, once the answers drawn
  * before them show the block. Whether a block is shown is decided by the code
  * that the interview uses, `formShownFields` in `@codaco/network-query`. A
  * field that is not shown is never drawn, so it never takes a value that its
  * rules allow only once.
  *
  * Feasibility checks before anything is drawn that every field that is
- * always shown can be answered (`askedFieldsOf`). A field inside a logic block
+ * always shown can be answered (`askedFieldsOf`). A field inside a conditional section
  * may never be shown, so it is not counted there, unless the block reads only
  * a value that no stage asks or gives: that value is missing in every
  * interview, so the block shows the same version in every interview. Whenever the draw finds no
@@ -143,12 +143,12 @@ export function readAskedForm(
 /** The variables of a form's fields, by whether logic decides if they are shown. */
 type AskedFields = Readonly<{
   /**
-   * Fields that are shown whatever the answers: those outside every logic
-   * block, and those inside blocks that read only values that are never
+   * Fields that are shown whatever the answers: those outside every conditional
+   * section, and those inside blocks that read only values that are never
    * present (`AlwaysMissing`).
    */
   always: ReadonlySet<string>;
-  /** Fields that a logic block shows only for some answers. */
+  /** Fields that a conditional section shows only for some answers. */
   whenShown: ReadonlySet<string>;
 }>;
 
@@ -173,7 +173,7 @@ const MISSING_INPUTS: Omit<LogicInputs, 'locale'> = {
 };
 
 /**
- * The version of a logic block that every interview shows, when the block
+ * The version of a conditional section that every interview shows, when the block
  * reads a value that is always missing (`AlwaysMissing`); undefined when the
  * version shown depends on the answers or on the network.
  */
@@ -191,7 +191,7 @@ function versionAlwaysShown(
 
 /**
  * The variables that `reading` asks, by whether logic decides if they are
- * shown. A field inside a logic block that reads only values that are
+ * shown. A field inside a conditional section that reads only values that are
  * always missing (`alwaysMissing`) is shown, or hidden, in every interview,
  * so one that is shown is asked as a field outside every block is.
  */
@@ -310,7 +310,7 @@ const shownFieldIds = (
   ).shown;
 
 /**
- * Each field's place among a document's logic blocks: the logic blocks that
+ * Each field's place among a document's conditional sections: the conditional sections that
  * contain it, and the version of each. Fields with the same place are shown
  * together or hidden together.
  */
@@ -415,10 +415,10 @@ const readableAnswers = (
  * that are always shown (unless `alwaysAnswered` says that they have been
  * drawn already, which is never true of a field whose variable `given`
  * gives), then, in the order of the document, the fields of each
- * version of a logic block that the answers drawn so far show. A field that
+ * version of a conditional section that the answers drawn so far show. A field that
  * is not shown is never drawn.
  *
- * The answers drawn for a logic block can hide a block before it whose
+ * The answers drawn for a conditional section can hide a block before it whose
  * logic reads them, and an entity can hold an answer that an earlier stage
  * stored for a field that this form hides. The interview reads no answer for
  * such a field while the form is on screen, and clears it when the form is

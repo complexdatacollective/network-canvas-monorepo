@@ -94,11 +94,11 @@ import {
 import { useCaretHandBack } from './useCaretHandBack';
 import { VERSIONS_NODE } from './versionsNodeName';
 import {
-  InlineLogicPillContent,
-  inlineLogicPillClasses,
-  inlineLogicPreviewText,
-  inlineLogicVersionPreview,
-  type InlineLogicVersionPreview,
+  ConditionalTextPillContent,
+  conditionalTextPillClasses,
+  conditionalTextPreviewText,
+  conditionalTextVersionPreview,
+  type ConditionalTextVersionPreview,
   shownVersions,
 } from './versionsPill';
 import {
@@ -197,8 +197,8 @@ export type RichTextVersionsActivate = (
 ) => void;
 
 /**
- * How a field holds versions (`versions` of `RichTextEditorField`): inline
- * logic. Each set of versions is a pill that shows its versions; clicking
+ * How a field holds versions (`versions` of `RichTextEditorField`): conditional
+ * text. Each set of versions is a pill that shows its versions; clicking
  * it, or Enter or Space while it is selected, calls `onActivate` for the
  * consumer to open its settings, where each version is written in a Show
  * field (`RichTextVersionField`).
@@ -741,7 +741,7 @@ export const settingsIn = (
   );
 
 /**
- * A value in an inline logic pill, drawn as the field draws values: as the
+ * A value in a conditional text pill, drawn as the field draws values: as the
  * frame mounts, and again whenever what values are drawn as changes, at the
  * same moment as the values in the text (`redrawWithInlineValues`), once
  * the field gives its newest values. Drawing it again from a render of the
@@ -772,7 +772,11 @@ function DrawnValue({ id, editor }: { id: string; editor: Editor }) {
   );
   // At the size the value is drawn at anywhere else, inside logic or not.
   return (
-    <span ref={draw} data-inline-logic-value={id} className="mx-0.5 inline" />
+    <span
+      ref={draw}
+      data-conditional-text-value={id}
+      className="mx-0.5 inline"
+    />
   );
 }
 
@@ -791,7 +795,7 @@ const nestedVersionsWords = (
 function CaseWords({
   editor,
   preview,
-}: Readonly<{ editor: Editor; preview: InlineLogicVersionPreview }>) {
+}: Readonly<{ editor: Editor; preview: ConditionalTextVersionPreview }>) {
   const intl = useAppIntl();
   if (preview.parts.length === 0) {
     return (
@@ -828,7 +832,7 @@ function CaseLines({
 }: Readonly<{
   editor: Editor;
   attributes: RichTextVersionsAttributes;
-  previews: readonly InlineLogicVersionPreview[];
+  previews: readonly ConditionalTextVersionPreview[];
 }>) {
   const intl = useAppIntl();
   const caseLabel = useContext(NestedEditingContext)?.caseLabel;
@@ -863,11 +867,11 @@ function CaseLines({
 }
 
 /**
- * Inline logic: a pill that shows the element's versions, and each case with
+ * Conditional text: a pill that shows the element's versions, and each case with
  * its words in a tooltip. It asks the consumer to open its settings when it
  * is clicked, or when Enter or Space is pressed while it is selected.
  */
-function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
+function ConditionalTextView({ node, editor, getPos }: ReactNodeViewProps) {
   const intl = useAppIntl();
   const interfaceWords = useInterfaceLanguage();
   const id = useId();
@@ -920,7 +924,7 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
   const previews = useMemo(
     () =>
       attributes.versions.map((version) =>
-        inlineLogicVersionPreview(version.key, version.content, {
+        conditionalTextVersionPreview(version.key, version.content, {
           value: valueWords,
           nested: nestedVersionsWords,
         }),
@@ -933,8 +937,8 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
   const accessibleName = useMemo(() => {
     const shown = shownVersions(
       attributes.versions.map((version) =>
-        inlineLogicPreviewText(
-          inlineLogicVersionPreview(
+        conditionalTextPreviewText(
+          conditionalTextVersionPreview(
             version.key,
             version.content,
             { value: valueWords, nested: nestedVersionsWords },
@@ -995,7 +999,7 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
       data-versions-element=""
       data-versions-mode="settings"
       // In place of TipTap's own `normal`: the pill's words wrap where it
-      // sets them to (`InlineLogicPillContent`), and never straight after
+      // sets them to (`ConditionalTextPillContent`), and never straight after
       // its last run of words, so a character that touches the pill's end
       // stays on a line with it (`TouchingText`).
       style={{ whiteSpace: 'nowrap' }}
@@ -1014,12 +1018,12 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
               data-versions-pill=""
               data-selected={selected || undefined}
               data-settings-open={open || undefined}
-              className={inlineLogicPillClasses()}
+              className={conditionalTextPillClasses()}
               onClick={activate}
             />
           }
         >
-          <InlineLogicPillContent
+          <ConditionalTextPillContent
             versions={previews}
             fallback={attributes.summary ?? attributes.label}
             nothing={nothing}
@@ -1103,8 +1107,8 @@ const stepOff = (editor: Editor, arrow: 'left' | 'right'): boolean => {
 };
 
 /**
- * Versions of a piece of text, held in the line as one element: inline
- * logic. The caret steps over it in the line around it, and it is selected,
+ * Versions of a piece of text, held in the line as one element: conditional
+ * text. The caret steps over it in the line around it, and it is selected,
  * moved, copied and deleted whole. It shows as a pill that shows its
  * versions. Clicking it, or Enter or Space while it is selected, asks the
  * consumer to open its settings (`RichTextVersionsOptions.onActivate`), where
@@ -1210,7 +1214,7 @@ export const VersionsNode = TiptapNode.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(InlineLogicView, {
+    return ReactNodeViewRenderer(ConditionalTextView, {
       as: 'span',
       // The pill's clicks and keys are the line's: ProseMirror selects it,
       // and its shortcuts open its settings.
@@ -1248,7 +1252,7 @@ type ShowFieldList = Readonly<{
 
 /**
  * One version of an element, written in the consumer's
- * settings: the Show field of inline logic. A single-line rich text editor
+ * settings: the Show field of conditional text. A single-line rich text editor
  * with its own tools at the end of the line (Bold and Italic as the field
  * offers them, and the Insert menu, which has the consumer's `insertTools`
  * and emoji). Its edits are edits of the field's
@@ -1425,7 +1429,7 @@ export function RichTextVersionField({
       },
       // A Show field is one line: no blocks, and no logic of its own.
       insertFieldBlock: () => null,
-      insertLogicBlock: () => null,
+      insertConditionalSection: () => null,
       insertVersions: () => null,
       removeInlineValues: (id) => {
         const into = editable();
@@ -1480,7 +1484,7 @@ export function RichTextVersionField({
   const insertAbility: RichTextInsertAbility = {
     commands,
     canInsertFieldBlocks: false,
-    canInsertLogicBlocks: false,
+    canInsertConditionalSections: false,
     canInsertVersions: false,
     canInsertInline: editable && marks?.canText === true,
     versionPlace: own === null ? [] : versionPlaceOf(own),

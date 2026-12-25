@@ -196,7 +196,7 @@ describe('a text Network Canvas words, in the translation table', () => {
     const japanese = within(row).getAllByRole('cell')[1];
     const starting = japanese?.querySelector('[data-starting-translation]');
     if (!starting) throw new Error('expected the English wording’s logic');
-    // Conditional text, as any text with inline logic: the rule of each
+    // Conditional text, as any text with conditional text: the rule of each
     // version, with none of the English wording, each waiting for its
     // translation.
     expect(

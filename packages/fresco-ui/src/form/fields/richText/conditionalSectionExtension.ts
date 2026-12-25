@@ -12,11 +12,14 @@ import { ReactNodeViewRenderer } from '@tiptap/react';
 import { isOneEmptyLine } from './allowedHere';
 import { withBlockChrome } from './blockFrames';
 import {
-  LOGIC_BLOCK_NODE,
+  CONDITIONAL_SECTION_NODE,
   LOGIC_BRANCH_NODE,
-  type LogicBlocksSource,
-} from './logicBlockNode';
-import { LogicBlockView, LogicBranchView } from './logicBlockViews';
+  type ConditionalSectionsSource,
+} from './conditionalSectionNode';
+import {
+  ConditionalSectionView,
+  LogicBranchView,
+} from './conditionalSectionViews';
 import { PLACEHOLDER_CLASSES } from './placeholderClasses';
 import { SECTION_GROUP } from './sectionBlocks';
 
@@ -42,18 +45,18 @@ const metaAttribute = {
       : { [META_ATTRIBUTE]: JSON.stringify(attributes.meta) },
 };
 
-const EMPTY_BRANCHES = new PluginKey('logicBlockEmptyBranches');
+const EMPTY_BRANCHES = new PluginKey('conditionalSectionEmptyBranches');
 
 /**
- * Logic blocks and their branches, drawn by the consumer's views
- * (`RichTextLogicBlocks`). A block is moved by its handle (see
+ * Conditional sections and their branches, drawn by the consumer's views
+ * (`RichTextConditionalSections`). A block is moved by its handle (see
  * `BlockFrameLayer`) or with Mod-Shift-ArrowUp and Mod-Shift-ArrowDown
  * (`DocumentBlocks`), and copied and pasted whole,
  * between editors too: its logic travels as data attributes. A branch that
  * shows nothing says so (`emptyBranchText`).
  */
-export const createLogicBlockNodes = (
-  source: LogicBlocksSource,
+export const createConditionalSectionNodes = (
+  source: ConditionalSectionsSource,
 ): AnyExtension[] => {
   const LogicBranch = TiptapNode.create({
     name: LOGIC_BRANCH_NODE,
@@ -90,8 +93,8 @@ export const createLogicBlockNodes = (
     },
   });
 
-  const LogicBlock = TiptapNode.create({
-    name: LOGIC_BLOCK_NODE,
+  const ConditionalSection = TiptapNode.create({
+    name: CONDITIONAL_SECTION_NODE,
     group: SECTION_GROUP,
     content: `${LOGIC_BRANCH_NODE}+`,
     isolating: true,
@@ -104,13 +107,13 @@ export const createLogicBlockNodes = (
     },
 
     parseHTML() {
-      return [{ tag: 'div[data-logic-block]', priority: 60 }];
+      return [{ tag: 'div[data-conditional-section]', priority: 60 }];
     },
 
     renderHTML({ HTMLAttributes }) {
       return [
         'div',
-        mergeAttributes({ 'data-logic-block': '' }, HTMLAttributes),
+        mergeAttributes({ 'data-conditional-section': '' }, HTMLAttributes),
         0,
       ];
     },
@@ -152,7 +155,7 @@ export const createLogicBlockNodes = (
       // document's other blocks (as a field block's is). The interview draws
       // no block: what it shows is spaced by its own blocks.
       return withBlockChrome(
-        ReactNodeViewRenderer(LogicBlockView, {
+        ReactNodeViewRenderer(ConditionalSectionView, {
           // One inside another is indented at both ends, so that its frame
           // stands clear of the border of the branch that it is in.
           className:
@@ -162,5 +165,5 @@ export const createLogicBlockNodes = (
     },
   });
 
-  return [LogicBlock, LogicBranch];
+  return [ConditionalSection, LogicBranch];
 };

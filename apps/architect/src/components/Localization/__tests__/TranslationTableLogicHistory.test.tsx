@@ -51,7 +51,7 @@ const NAME_FIELD = testId('field/first-name');
 
 /**
  * A form about each person whose one question shows the person's label and
- * then inline logic: one version where the participant is Sam, and another
+ * then conditional text: one version where the participant is Sam, and another
  * for everyone else.
  */
 const protocol = (() => {
@@ -119,7 +119,7 @@ const samRulesInCell = (form: RenderedTable['form']) => {
 };
 
 /**
- * Opens the English cell, opens the settings of its inline logic, deletes
+ * Opens the English cell, opens the settings of its conditional text, deletes
  * the rule for Samuel there, and closes the settings: a change to the
  * stage's logic, not to the cell's text. Gives back the cell's editor.
  */
@@ -134,7 +134,7 @@ const deleteSamuelRuleIn = async (
   const logic = editor.querySelector<HTMLElement>(
     '[data-versions-mode="settings"] [data-versions-pill]',
   );
-  if (logic === null) throw new Error('The editor shows no inline logic.');
+  if (logic === null) throw new Error('The editor shows no conditional text.');
   await user.click(logic);
   const settings = await screen.findByRole('group', {
     name: 'Conditional text settings',

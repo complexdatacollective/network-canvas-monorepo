@@ -93,7 +93,7 @@ type BlockDeleteButtonProps = Omit<
  * alone.
  *
  * It deletes at once, as one edit of the text that undo reverses. A block
- * whose deletion takes content with it asks first (a logic block).
+ * whose deletion takes content with it asks first (a conditional section).
  */
 export const BlockDeleteButton = forwardRef<
   HTMLButtonElement,

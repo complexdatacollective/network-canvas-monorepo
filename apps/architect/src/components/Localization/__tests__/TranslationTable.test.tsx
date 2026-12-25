@@ -278,7 +278,7 @@ describe('TranslationTable', () => {
       'Find attribute (name)',
       'Find attribute (label)',
       'Node number',
-      // Conditional text, as any text with inline logic is drawn: each version
+      // Conditional text, as any text with conditional text is drawn: each version
       // headed by the rule that chooses it, the second as Else if.
       'Conditional text',
       'If Find attribute (name) has an answer',
@@ -405,7 +405,7 @@ describe('TranslationTable', () => {
     },
     {
       row: /node type Label English$/,
-      kind: 'the starting label, a line with inline logic',
+      kind: 'the starting label, a line with conditional text',
       controls: ['Bold', 'Italic', 'Insert'],
     },
   ])(

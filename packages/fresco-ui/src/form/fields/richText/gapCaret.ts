@@ -7,7 +7,7 @@ import { paragraphVariants } from '../../../typography/Paragraph';
 import { cx } from '../../../utils/cva';
 
 /**
- * The caret between two blocks that hold no text (a field, a logic block, a
+ * The caret between two blocks that hold no text (a field, a conditional section, a
  * file, a rule), or between one of them and the start or end of the document
  * or of a branch: where arrowing off a selected block, or clicking between
  * such blocks, puts it. There is no line there to put a caret on, so

@@ -1913,7 +1913,7 @@ function dynamicValuesWordedForParticipant(): ScenarioDefinition {
   const { synth, fp, person, relate, parents } = scaffold({
     askGenderIdentity: false,
   });
-  // The question is inline logic on a condition about the attribute that
+  // The question is conditional text on a condition about the attribute that
   // marks the participant.
   const isParticipant = createConditionId();
   fp.stageEntry.conditions = {

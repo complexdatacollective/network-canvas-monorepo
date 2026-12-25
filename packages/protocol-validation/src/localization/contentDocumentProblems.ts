@@ -4,7 +4,7 @@ import {
   fieldIdsIn,
   headingLevelsIn,
   readContentDocument,
-  readInlineLogic,
+  readConditionalText,
 } from './contentDocument.ts';
 import { messageStructure } from './messageStructure.ts';
 
@@ -68,11 +68,11 @@ const FIELD_PROBLEMS: ReadonlySet<ContentDocumentProblemKind> =
 /**
  * Why a translation of a text with this shape cannot be read as the
  * document that it must be, or undefined when it can:
- * - in one-line or plain text, a choice between versions that is not inline
- *   logic (`inlineChoice`, see `readInlineLogic`): only markdown of several
- *   lines has logic blocks;
- * - in markdown of several lines, a choice that is neither a logic block nor
- *   inline logic, and a field that is not a block of its own, or that the
+ * - in one-line or plain text, a choice between versions that is not conditional
+ *   text (`inlineChoice`, see `readConditionalText`): only markdown of several
+ *   lines has conditional sections;
+ * - in markdown of several lines, a choice that is neither a conditional section nor
+ *   conditional text, and a field that is not a block of its own, or that the
  *   text cannot contain;
  * - in text whose headings are limited, a heading larger than the limit, in
  *   any version of its logic.
@@ -97,7 +97,8 @@ export const findContentDocumentTextProblem = (
     const structure = messageStructure(message);
     return 'nodes' in structure &&
       structure.nodes.some(
-        (node) => node.kind === 'switch' && readInlineLogic(node) === undefined,
+        (node) =>
+          node.kind === 'switch' && readConditionalText(node) === undefined,
       )
       ? CONTENT_DOCUMENT_PROBLEMS.inlineChoice
       : undefined;

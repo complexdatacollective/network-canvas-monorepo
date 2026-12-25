@@ -206,7 +206,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'functions',
     'dynamicValues',
     'form.content',
-    'form.content.logic-block-shows-field',
+    'form.content.conditional-section-shows-field',
     'form.content.hidden-answer-cleared-on-submit',
     'form.content.field-in-one-language-only',
     'form.fields-ordering-and-prompt',

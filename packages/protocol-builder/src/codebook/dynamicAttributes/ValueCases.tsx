@@ -6,11 +6,11 @@ import {
   useState,
 } from 'react';
 
+import type { ConditionalSectionState } from '../../fields/dynamicText/conditionalSectionModel.ts';
 import {
   type TextDefinitions,
   useDynamicTextEnvironment,
 } from '../../fields/dynamicText/editorEnvironment.ts';
-import type { LogicBlockState } from '../../fields/dynamicText/logicBlockModel.ts';
 import {
   LogicCaseRows,
   LogicFooter,
@@ -122,14 +122,14 @@ function CaseRows<Outcome>({
         asConditionDraft(cases.conditions[conditionId]).rules.length === 0,
     ),
   );
-  const state: LogicBlockState = {
+  const state: ConditionalSectionState = {
     kind: 'rules',
     conditionVersions: cases.conditionVersions,
     value: undefined,
     answerKeys: [],
   };
   const apply = (
-    next: LogicBlockState,
+    next: ConditionalSectionState,
     written: Readonly<Record<string, ConditionDraft>> = {},
   ) => {
     writeConditionsTo(environment, written);

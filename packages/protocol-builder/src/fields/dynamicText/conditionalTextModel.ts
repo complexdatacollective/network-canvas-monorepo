@@ -13,25 +13,25 @@ import {
 } from '@codaco/protocol-validation';
 
 import {
-  type InlineLogicLabels,
-  type InlineLogicMeta,
-  inlineLogicKeys,
+  type ConditionalTextLabels,
+  type ConditionalTextMeta,
+  conditionalTextKeys,
   MISSING_VERSION,
   OTHERWISE_VERSION,
 } from '../../localization/messageDocument.ts';
-import type { LogicBlockState } from './logicBlockModel.ts';
+import type { ConditionalSectionState } from './conditionalSectionModel.ts';
 
 type VersionContent = RichTextVersion['content'];
 
 /**
- * The settings of inline logic (`LogicBlockState`, which a logic block's
+ * The settings of conditional text (`ConditionalSectionState`, which a conditional section's
  * settings edit too) from what its element records: its `meta` and the keys
  * of its versions.
  */
-export const inlineLogicStateOf = (
-  meta: InlineLogicMeta,
+export const conditionalTextStateOf = (
+  meta: ConditionalTextMeta,
   keys: readonly string[],
-): LogicBlockState => {
+): ConditionalSectionState => {
   switch (meta.kind) {
     case 'answers':
       return {
@@ -61,57 +61,57 @@ export const inlineLogicStateOf = (
 };
 
 /**
- * What inline logic with the settings `state` records (`meta`), and the keys
+ * What conditional text with the settings `state` records (`meta`), and the keys
  * of its versions, in the order in which the editor shows them, in the
  * language `locale` (a number has a version for each of its plural forms).
  */
-export const inlineLogicOf = (
-  state: LogicBlockState,
+export const conditionalTextOf = (
+  state: ConditionalSectionState,
   locale: LocaleTag,
-): Readonly<{ meta: InlineLogicMeta; keys: string[] }> => {
+): Readonly<{ meta: ConditionalTextMeta; keys: string[] }> => {
   switch (state.kind) {
     case 'answers': {
-      const meta: InlineLogicMeta = {
+      const meta: ConditionalTextMeta = {
         kind: 'answers',
         value: state.value ?? '',
       };
-      return { meta, keys: inlineLogicKeys(meta, state.answerKeys) };
+      return { meta, keys: conditionalTextKeys(meta, state.answerKeys) };
     }
     case 'number': {
-      const meta: InlineLogicMeta = {
+      const meta: ConditionalTextMeta = {
         kind: 'number',
         value: state.value ?? '',
       };
       return {
         meta,
-        keys: inlineLogicKeys(meta, [...pluralCategoriesOf(locale)]),
+        keys: conditionalTextKeys(meta, [...pluralCategoriesOf(locale)]),
       };
     }
     case 'rules':
     default: {
-      const meta: InlineLogicMeta = {
+      const meta: ConditionalTextMeta = {
         kind: 'conditions',
         conditionVersions: state.conditionVersions,
       };
-      return { meta, keys: inlineLogicKeys(meta) };
+      return { meta, keys: conditionalTextKeys(meta) };
     }
   }
 };
 
 /**
- * The change to an element of inline logic (`RichTextVersionsChange`) that
+ * The change to an element of conditional text (`RichTextVersionsChange`) that
  * gives it the settings `state`: its logic, what it is called, and its
  * versions, each named. A version is given what `content` says; without that,
  * one whose key the element already has keeps its wording, and any other starts
  * empty.
  */
-export const inlineLogicChange = (
-  state: LogicBlockState,
+export const conditionalTextChange = (
+  state: ConditionalSectionState,
   locale: LocaleTag,
-  labels: InlineLogicLabels,
+  labels: ConditionalTextLabels,
   content?: (key: string) => VersionContent | undefined,
 ) => {
-  const { meta, keys } = inlineLogicOf(state, locale);
+  const { meta, keys } = conditionalTextOf(state, locale);
   return {
     meta,
     label: labels.logicLabel(meta),
@@ -155,7 +155,7 @@ const withoutValue = (
     );
 
 /**
- * The change to an element of inline logic (`RichTextVersionsChange`) that
+ * The change to an element of conditional text (`RichTextVersionsChange`) that
  * takes every use of the value `valueName` out of its version `key`, and
  * leaves its other versions as they are: what “Remove from this wording”
  * does to a pill in that version's Show field.

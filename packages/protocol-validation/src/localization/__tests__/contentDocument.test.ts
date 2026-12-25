@@ -9,10 +9,10 @@ import {
   type ContentNode,
   type ContentNodes,
   fieldIdsIn,
-  logicBlocksIn,
+  conditionalSectionsIn,
   printContentDocument,
   readContentDocument,
-  readInlineLogic,
+  readConditionalText,
 } from '../contentDocument.ts';
 import { fieldBlockMarkdown } from '../fieldBlock.ts';
 import { messageStructure } from '../messageStructure.ts';
@@ -213,7 +213,7 @@ describe('readContentDocument', () => {
   });
 
   it('reads only the `#` of a number block’s own plural as its number', () => {
-    // A quoted `#` is text; in a logic block inside the version, `#` is the
+    // A quoted `#` is text; in a conditional section inside the version, `#` is the
     // number of that block's own plural, or text in a select (as ICU reads
     // a `#` in a select inside a plural).
     const inner = `{${NAME}, select, missing {} other {{${NAME}, plural, other {# inner}}}}`;
@@ -232,7 +232,7 @@ describe('readContentDocument', () => {
     expect(textOf(select)).toBe(`{${A}, select, true {# met} other {}}`);
   });
 
-  it('reads fields and logic blocks inside the versions of a logic block', () => {
+  it('reads fields and conditional sections inside the versions of a conditional section', () => {
     const message = [
       'Intro.',
       fieldBlockMarkdown(FIELD_1),
@@ -241,7 +241,7 @@ describe('readContentDocument', () => {
     const { nodes, problems } = readContentDocument(message);
     expect(problems).toEqual([]);
     expect(fieldIdsIn(nodes)).toEqual([FIELD_1, FIELD_2]);
-    const blocks = logicBlocksIn(nodes);
+    const blocks = conditionalSectionsIn(nodes);
     expect(blocks.map(({ logic }) => logic.kind)).toEqual([
       'conditions',
       'answers',
@@ -264,7 +264,7 @@ describe('readContentDocument', () => {
       expect(problemKinds('Hello {')).toEqual(['unreadable']);
     });
 
-    it('reads inline logic inside a sentence, and keeps it in the markdown', () => {
+    it('reads conditional text inside a sentence, and keeps it in the markdown', () => {
       const message = `Hello {${A}, select, true {friend} other {there}}.`;
       const { nodes, problems } = readContentDocument(message);
       expect(problems).toEqual([]);
@@ -290,7 +290,7 @@ describe('readContentDocument', () => {
         `{${A}, select, true {Hello} other {Hi}}\n{${B}, select, true {there} other {}}`,
       ],
     ])(
-      'reads two pieces of inline logic with no blank line between them %s as one paragraph',
+      'reads two pieces of conditional text with no blank line between them %s as one paragraph',
       (_, message) => {
         const { nodes, problems } = readContentDocument(message);
         expect(problems).toEqual([]);
@@ -299,7 +299,7 @@ describe('readContentDocument', () => {
       },
     );
 
-    it('reads two pieces of logic with a blank line between them as two logic blocks', () => {
+    it('reads two pieces of logic with a blank line between them as two conditional sections', () => {
       const message = `{${A}, select, true {Hello.} other {Hi.}}\n\n{${B}, select, true {There.} other {}}`;
       const { nodes, problems } = readContentDocument(message);
       expect(problems).toEqual([]);
@@ -307,14 +307,14 @@ describe('readContentDocument', () => {
       expect(printContentDocument(nodes)).toBe(message);
     });
 
-    it('reports a choice inside a sentence that is not inline logic, and keeps it in the markdown', () => {
+    it('reports a choice inside a sentence that is not conditional text, and keeps it in the markdown', () => {
       const message = `Hello {${A}, select, yes {friend} other {there}}.`;
       const { nodes, problems } = readContentDocument(message);
       expect(problems.map(({ kind }) => kind)).toEqual(['inlineChoice']);
       expect(printContentDocument(nodes)).toBe(message);
     });
 
-    it('reads an indented choice, which markdown would read as part of a list or as code, as inline logic', () => {
+    it('reads an indented choice, which markdown would read as part of a list or as code, as conditional text', () => {
       expect(
         problemKinds(`- Item\n\n    {${A}, select, true {x} other {y}}`),
       ).toEqual([]);
@@ -509,18 +509,18 @@ describe('printContentDocument', () => {
   });
 });
 
-/** The inline logic of the first switch of a one-line message. */
-const inlineLogicOf = (message: string) => {
+/** The conditional text of the first switch of a one-line message. */
+const conditionalTextOf = (message: string) => {
   const structure = messageStructure(message);
   const [node] = 'nodes' in structure ? structure.nodes : [];
   if (node?.kind !== 'switch') throw new Error('No switch');
-  return readInlineLogic(node);
+  return readConditionalText(node);
 };
 
-describe('readInlineLogic', () => {
+describe('readConditionalText', () => {
   it('reads a condition, with "else if" through a further condition in its other version', () => {
     expect(
-      inlineLogicOf(
+      conditionalTextOf(
         `{${A}, select, true {Are you} other {{${B}, select, false {Is {${NAME}}} other {Is this person}}}}`,
       ),
     ).toEqual({
@@ -546,7 +546,7 @@ describe('readInlineLogic', () => {
 
   it('reads each answer of an attribute, with a version for no answer and one for any other', () => {
     expect(
-      inlineLogicOf(
+      conditionalTextOf(
         `{${KIND}, select, missing {them} ${FRIEND} {your **friend**} other {your relative}}`,
       ),
     ).toEqual({
@@ -565,7 +565,7 @@ describe('readInlineLogic', () => {
 
   it('reads a number, its "#" as the value', () => {
     expect(
-      inlineLogicOf(
+      conditionalTextOf(
         `{${COUNT}, select, missing {your children} other {{${COUNT}, plural, one {your child} other {your # children}}}}`,
       ),
     ).toEqual({
@@ -585,13 +585,13 @@ describe('readInlineLogic', () => {
     });
   });
 
-  it('reads inline logic inside a version as inline logic', () => {
-    const logic = inlineLogicOf(
+  it('reads conditional text inside a version as conditional text', () => {
+    const logic = conditionalTextOf(
       `{${A}, select, true {Hi {${KIND}, select, missing {you} other {there}}} other {Hello}}`,
     );
     expect(
       logic?.kind === 'conditions' && logic.versions[0]?.content[1]?.kind,
-    ).toBe('inlineLogic');
+    ).toBe('conditionalText');
   });
 
   it.each([
@@ -607,10 +607,10 @@ describe('readInlineLogic', () => {
     ],
     ['a plural that is not inside a select', `{${COUNT}, plural, other {#}}`],
     [
-      'logic inside a version that is not inline logic',
+      'logic inside a version that is not conditional text',
       `{${A}, select, true {{${B}, select, yes {x} other {z}}} other {y}}`,
     ],
-  ])('is not inline logic: %s', (_, message) => {
-    expect(inlineLogicOf(message)).toBeUndefined();
+  ])('is not conditional text: %s', (_, message) => {
+    expect(conditionalTextOf(message)).toBeUndefined();
   });
 });

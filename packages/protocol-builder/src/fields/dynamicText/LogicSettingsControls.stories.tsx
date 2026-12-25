@@ -16,7 +16,7 @@ import {
   SHORT_RULE,
 } from '../../testing/logicStories.tsx';
 import { TextEnvironment } from '../../testing/textEnvironment.tsx';
-import type { LogicBlockState } from './logicBlockModel.ts';
+import type { ConditionalSectionState } from './conditionalSectionModel.ts';
 import type { LogicKind } from './logicOptions.ts';
 import {
   LogicKindChoice,
@@ -55,7 +55,7 @@ function Harness({
   const [{ state: first, conditions }] = useState(() =>
     casesByRules(cases, rules),
   );
-  const [state, setState] = useState<LogicBlockState>(first);
+  const [state, setState] = useState<ConditionalSectionState>(first);
   const settings = (
     <LogicSettingsControls
       name="story-logic"

@@ -57,11 +57,11 @@ const runValue = (
 
 /**
  * The blocks a document shows, in order, as one flat list
- * (`shownContent`): each logic block is replaced by the version it shows,
+ * (`shownContent`): each conditional section is replaced by the version it shows,
  * read in turn. A run of markdown is keyed by its place in the document,
  * so that markdown in two versions of one block is never taken for the same
  * run. A field is keyed by its id, so a field keeps its place in the form
- * (its answer, its focus) when a logic block before it shows another
+ * (its answer, its focus) when a conditional section before it shows another
  * version.
  */
 export const shownBlocks = (
@@ -130,7 +130,7 @@ const withDefinitionsCache = new WeakMap<
  * The blocks, with each run of markdown given the link reference
  * definitions of every other run shown. A document is one text, whose
  * definitions apply wherever it is read, but it is drawn a run at a time
- * between its fields and the versions of its logic blocks: without them, a
+ * between its fields and the versions of its conditional sections: without them, a
  * link that names a definition written in another run would show as the
  * brackets typed.
  */

@@ -13,9 +13,9 @@ import {
 import {
   type ConditionVersionMeta,
   conditionVersionKey,
-  type InlineLogicLabels,
-  type InlineLogicMeta,
-  type LogicBlockMeta,
+  type ConditionalTextLabels,
+  type ConditionalTextMeta,
+  type ConditionalSectionMeta,
   MISSING_VERSION,
   OTHERWISE_VERSION,
 } from '../../localization/messageDocument.ts';
@@ -127,10 +127,10 @@ const versionLabelMessages = defineMessages({
 });
 
 /** The name of conditional text, where it is put in and in its settings. */
-export const inlineLogicTitle = versionLabelMessages.title;
+export const conditionalTextTitle = versionLabelMessages.title;
 
 /** The name of a conditional section, in its heading. */
-export const logicBlockTitle = versionLabelMessages.sectionTitle;
+export const conditionalSectionTitle = versionLabelMessages.sectionTitle;
 
 /** How many examples a number version's label gives. */
 const EXAMPLE_COUNT = 3;
@@ -184,7 +184,7 @@ type CaseCaptionSources = CaseLabelSources &
  */
 const valueCaseLabel = (
   { intl, naming, locale }: CaseLabelSources,
-  meta: Extract<LogicBlockMeta, { value: string }>,
+  meta: Extract<ConditionalSectionMeta, { value: string }>,
   key: string,
 ): PresentationalText => {
   if (key === MISSING_VERSION) {
@@ -235,7 +235,7 @@ const ruleCaseCaption = (
  */
 export const logicCaseCaption = (
   sources: CaseCaptionSources,
-  meta: LogicBlockMeta,
+  meta: ConditionalSectionMeta,
   key: string,
   conditionVersion: ConditionVersionMeta | undefined,
   index: number,
@@ -263,7 +263,7 @@ export const logicCaseCaption = (
 
 /** What selects the case `key` by rules, and its place among such cases. */
 const conditionVersionIn = (
-  meta: Extract<InlineLogicMeta, { kind: 'conditions' }>,
+  meta: Extract<ConditionalTextMeta, { kind: 'conditions' }>,
   key: string,
 ) => {
   const index = meta.conditionVersions.findIndex(
@@ -276,9 +276,9 @@ const conditionVersionIn = (
  * The caption (`logicCaseCaption`) of the case `key` of conditional text,
  * which records the conditions of all of its cases in its `meta`.
  */
-export const inlineLogicCaseCaption = (
+export const conditionalTextCaseCaption = (
   sources: CaseCaptionSources,
-  meta: InlineLogicMeta,
+  meta: ConditionalTextMeta,
   key: string,
 ): PresentationalText => {
   if (meta.kind !== 'conditions') {
@@ -295,7 +295,7 @@ export const inlineLogicCaseCaption = (
  */
 const caseHeading = (
   sources: CaseLabelSources,
-  meta: InlineLogicMeta,
+  meta: ConditionalTextMeta,
   key: string,
 ): PresentationalText => {
   if (meta.kind !== 'conditions') return valueCaseLabel(sources, meta, key);
@@ -325,12 +325,12 @@ export const ruleCaseHeading = (
   );
 
 /**
- * What researcher text calls its inline logic (`InlineLogicLabels`): the name
+ * What researcher text calls its conditional text (`ConditionalTextLabels`): the name
  * of conditional text, and the heading of each case.
  */
-export const inlineLogicLabels = (
+export const conditionalTextLabels = (
   sources: CaseLabelSources,
-): InlineLogicLabels => ({
-  logicLabel: () => sources.intl.formatMessage(inlineLogicTitle),
+): ConditionalTextLabels => ({
+  logicLabel: () => sources.intl.formatMessage(conditionalTextTitle),
   versionLabel: (meta, key) => caseHeading(sources, meta, key),
 });

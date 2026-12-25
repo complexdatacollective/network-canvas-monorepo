@@ -5,15 +5,15 @@ import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import type { DynamicValueChoice } from '../../../localization/dynamicValueCatalog.ts';
 import {
   conditionVersionKey,
-  type InlineLogicLabels,
+  type ConditionalTextLabels,
 } from '../../../localization/messageDocument.ts';
+import type { ConditionalSectionState } from '../conditionalSectionModel.ts';
 import {
-  inlineLogicChange,
-  inlineLogicOf,
-  inlineLogicStateOf,
+  conditionalTextChange,
+  conditionalTextOf,
+  conditionalTextStateOf,
   versionWithoutValue,
-} from '../inlineLogicModel.ts';
-import type { LogicBlockState } from '../logicBlockModel.ts';
+} from '../conditionalTextModel.ts';
 import { numberChoices } from '../logicOptions.ts';
 
 const A = '11111111-1111-4111-8111-111111111111';
@@ -31,12 +31,12 @@ const AGE = dynamicValueNameFor({
   variableId: '44444444-4444-4444-8444-444444444444',
 });
 
-const labels: InlineLogicLabels = {
+const labels: ConditionalTextLabels = {
   logicLabel: (meta) => `Logic ${meta.kind}`,
   versionLabel: (_meta, key) => `Case ${key}`,
 };
 
-describe('the settings of inline logic', () => {
+describe('the settings of conditional text', () => {
   it('reads an “If not” with an “Else if” from what its element records, and gives it back', () => {
     const meta = {
       kind: 'conditions' as const,
@@ -46,21 +46,21 @@ describe('the settings of inline logic', () => {
       ],
     };
     const keys = [conditionVersionKey(A), conditionVersionKey(B), 'otherwise'];
-    const state = inlineLogicStateOf(meta, keys);
+    const state = conditionalTextStateOf(meta, keys);
     expect(state.kind).toBe('rules');
-    expect(inlineLogicOf(state, 'en')).toEqual({ meta, keys });
+    expect(conditionalTextOf(state, 'en')).toEqual({ meta, keys });
   });
 
   it('gives answers a version for each chosen answer, then any other answer, then no answer', () => {
-    const state: LogicBlockState = {
+    const state: ConditionalSectionState = {
       kind: 'answers',
       conditionVersions: [],
       value: MOOD,
       answerKeys: ['happy', 'sad'],
     };
-    const { meta, keys } = inlineLogicOf(state, 'en');
+    const { meta, keys } = conditionalTextOf(state, 'en');
     expect(keys).toEqual(['happy', 'sad', 'otherwise', 'missing']);
-    expect(inlineLogicStateOf(meta, keys)).toEqual(state);
+    expect(conditionalTextStateOf(meta, keys)).toEqual(state);
   });
 
   /**
@@ -68,35 +68,38 @@ describe('the settings of inline logic', () => {
    * shown, so logic on one has no version for when it is not known.
    */
   it('gives logic on a contextual attribute no version for when it is not known', () => {
-    const answers: LogicBlockState = {
+    const answers: ConditionalSectionState = {
       kind: 'answers',
       conditionVersions: [],
       value: 'isYou',
       answerKeys: ['true'],
     };
-    expect(inlineLogicOf(answers, 'en').keys).toEqual(['true', 'otherwise']);
-    const number: LogicBlockState = {
+    expect(conditionalTextOf(answers, 'en').keys).toEqual([
+      'true',
+      'otherwise',
+    ]);
+    const number: ConditionalSectionState = {
       kind: 'number',
       conditionVersions: [],
       value: 'count',
       answerKeys: [],
     };
-    expect(inlineLogicOf(number, 'en').keys).toEqual(['one', 'other']);
+    expect(conditionalTextOf(number, 'en').keys).toEqual(['one', 'other']);
   });
 
   it('gives a number a version for each plural form of the language being edited', () => {
-    const state: LogicBlockState = {
+    const state: ConditionalSectionState = {
       kind: 'number',
       conditionVersions: [],
       value: AGE,
       answerKeys: [],
     };
-    expect(inlineLogicOf(state, 'en').keys).toEqual([
+    expect(conditionalTextOf(state, 'en').keys).toEqual([
       'one',
       'other',
       'missing',
     ]);
-    expect(inlineLogicOf(state, 'ar').keys).toEqual([
+    expect(conditionalTextOf(state, 'ar').keys).toEqual([
       'zero',
       'one',
       'two',
@@ -109,7 +112,7 @@ describe('the settings of inline logic', () => {
 
   it('names the logic and each version in the change that it makes', () => {
     expect(
-      inlineLogicChange(
+      conditionalTextChange(
         {
           kind: 'rules',
           conditionVersions: [{ conditionId: A, when: 'met' }],
@@ -166,7 +169,7 @@ describe('the numbers that logic can choose by', () => {
   });
 });
 
-describe('removing a value from one version of inline logic', () => {
+describe('removing a value from one version of conditional text', () => {
   const value = (id: string) => ({ type: 'inlineValue', attrs: { id } });
   const words = (text: string) => ({ type: 'text', text });
 

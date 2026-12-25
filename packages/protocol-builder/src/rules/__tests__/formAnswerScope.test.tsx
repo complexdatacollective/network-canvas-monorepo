@@ -59,7 +59,7 @@ const SECTIONS: Record<string, SectionDoc> = {
   [sectionId({ kind: 'codebookNode', typeId: PERSON })]: person,
 };
 
-/** Age is asked above the logic block, and Flag inside it. */
+/** Age is asked above the conditional section, and Flag inside it. */
 const SCOPE: FormAnswerScope = {
   outside: new Set([AGE]),
   inside: new Set([FLAG]),
@@ -106,7 +106,7 @@ const groupsIn = (popup: HTMLElement) =>
     ),
   );
 
-describe('a rule of a logic block in a form', () => {
+describe('a rule of a conditional section in a form', () => {
   it('lists the answers on the form first, then the attributes recorded before it', async () => {
     const user = userEvent.setup();
     renderRule(SCOPE);
@@ -166,7 +166,7 @@ describe('formAnswerScopeOf', () => {
   const intl = createAppIntl({ locale: 'en', messages: {} });
 
   /**
-   * Age is asked above an outer logic block. One version of the outer block
+   * Age is asked above an outer conditional section. One version of the outer block
    * contains an inner block, which asks Flag; the other version asks Note.
    * Seen from the inner block (as fresco-ui's `fieldScope()` gives it):
    */
@@ -181,7 +181,7 @@ describe('formAnswerScopeOf', () => {
     'note-field': NOTE,
   };
 
-  it('treats a field in another version of an enclosing logic block as never shown with the nested block', () => {
+  it('treats a field in another version of an enclosing conditional section as never shown with the nested block', () => {
     const scope = formAnswerScopeOf(innerBlockScope, (id) => variables[id]);
 
     expect(scope).toEqual({

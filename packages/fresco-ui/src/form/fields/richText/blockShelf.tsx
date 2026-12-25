@@ -59,7 +59,7 @@ import { firstSettingsControlIn } from './settingsControls';
  */
 
 /**
- * Takes out of the text what a close takes out (a field or a logic block
+ * Takes out of the text what a close takes out (a field or a conditional section
  * just put in), once the keyboard has settled (see protocol-builder's
  * `takeOutOnClose`): `remove` is told whether to take the keyboard back
  * into the text.
@@ -133,8 +133,8 @@ type BlockShelfState = Readonly<{
 const BlockShelfContext = createContext<BlockShelfState | null>(null);
 
 /**
- * Whether the selection is in, or on, the block (or the branch of a logic
- * block) that `chrome` draws.
+ * Whether the selection is in, or on, the block (or the branch of a conditional
+ * section) that `chrome` draws.
  */
 export const useSelectionInBlock = (chrome: BlockChrome | null): boolean => {
   const editor = chrome?.editor;

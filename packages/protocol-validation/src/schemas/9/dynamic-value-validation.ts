@@ -331,7 +331,7 @@ export type SiteHit = Readonly<{
   /**
    * How the text is written (`collectLocalizedStrings` gives it). Without
    * it, a message is not read as a document, and a choice that is not a
-   * logic block is checked as any other.
+   * conditional section is checked as any other.
    */
   format?: 'plain' | 'markdown';
   lines?: 'single' | 'multiple';
@@ -508,7 +508,7 @@ export const findDynamicValueProblems = (
     if (context === undefined) continue;
     for (const [locale, message] of Object.entries(hit.value)) {
       // The field's own check reports what needs no stage, and a choice
-      // that is not a logic block.
+      // that is not a conditional section.
       if (
         findDynamicMessageSyntaxProblem(message) !== undefined ||
         (hit.format !== undefined &&

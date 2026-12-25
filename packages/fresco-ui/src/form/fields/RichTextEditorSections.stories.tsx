@@ -36,20 +36,20 @@ import RichTextEditorField, {
   BlockShelf,
   BlockShelfRoot,
   BlockTab,
-  LogicBlockSettingsRow,
+  ConditionalSectionSettingsRow,
   type RichTextAssetBlockViewProps,
   type RichTextFieldBlocks,
   type RichTextFieldBlockViewProps,
   type RichTextInsertState,
   type RichTextInsertTools,
-  type RichTextLogicBlocks,
-  type RichTextLogicBlockViewProps,
+  type RichTextConditionalSections,
+  type RichTextConditionalSectionViewProps,
   type RichTextLogicBranchLabelProps,
   type RichTextLogicBranchSettingsProps,
 } from './RichTextEditor';
 
 /**
- * The blocks a form's text holds (fields, logic blocks), the values among its
+ * The blocks a form's text holds (fields, conditional sections), the values among its
  * words, and the toolbar's insert tools. Everything drawn inside a block is
  * the consumer's: these stories draw plain stand-ins for what Architect
  * draws.
@@ -164,11 +164,11 @@ function StoryLogicView({
   content,
   open,
   remove,
-}: RichTextLogicBlockViewProps) {
+}: RichTextConditionalSectionViewProps) {
   return (
     <>
       {open && (
-        <LogicBlockSettingsRow
+        <ConditionalSectionSettingsRow
           place="start"
           name="Conditional section settings"
         >
@@ -182,15 +182,18 @@ function StoryLogicView({
               <option>Different content for each answer</option>
             </select>
           </label>
-        </LogicBlockSettingsRow>
+        </ConditionalSectionSettingsRow>
       )}
       {content}
       {open && (
-        <LogicBlockSettingsRow place="end" name="Conditional section actions">
+        <ConditionalSectionSettingsRow
+          place="end"
+          name="Conditional section actions"
+        >
           <button type="button" onClick={() => remove()}>
             Delete conditional section
           </button>
-        </LogicBlockSettingsRow>
+        </ConditionalSectionSettingsRow>
       )}
     </>
   );
@@ -199,11 +202,11 @@ function StoryLogicView({
 /** A stand-in for the settings of a case: a button that opens its rules. */
 function StoryBranchSettings({ branch }: RichTextLogicBranchSettingsProps) {
   return (
-    <LogicBlockSettingsRow place="branch" name="Case settings">
+    <ConditionalSectionSettingsRow place="branch" name="Case settings">
       <button type="button" className="min-h-10 text-sm font-bold">
         {textAt(branch.meta, 'label') || branch.key}
       </button>
-    </LogicBlockSettingsRow>
+    </ConditionalSectionSettingsRow>
   );
 }
 
@@ -359,7 +362,7 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
     commands,
     canInsertInline,
     canInsertFieldBlocks,
-    canInsertLogicBlocks,
+    canInsertConditionalSections,
     openList,
   }) => {
     const items: RichTextInsertItem[] = [
@@ -395,17 +398,17 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
       });
     }
     items.push({
-      key: 'logicBlock',
+      key: 'conditionalSection',
       group: 'content',
       place: 'ownLine',
       icon: <Split aria-hidden />,
       label: 'Conditional section',
       description:
         'Show or hide content, such as a question that only some participants answer.',
-      disabled: !canInsertLogicBlocks,
+      disabled: !canInsertConditionalSections,
       onSelect: () => {
         const logic = ifElse();
-        commands.insertLogicBlock(logic.meta, logic.branches);
+        commands.insertConditionalSection(logic.meta, logic.branches);
       },
     });
     return items;
@@ -438,7 +441,7 @@ const words = (text: string): JSONContent => ({ type: 'text', text });
 const paragraph = (...content: JSONContent[]): JSONContent =>
   content.length === 0 ? { type: 'paragraph' } : { type: 'paragraph', content };
 
-/** The approved mockup's form: text, values, fields, a logic block, a file. */
+/** The approved mockup's form: text, values, fields, a conditional section, a file. */
 const aboutYou: JSONContent = {
   type: 'doc',
   content: [
@@ -461,7 +464,7 @@ const aboutYou: JSONContent = {
       'Choose every option that applies to you.',
     ),
     {
-      type: 'logicBlock',
+      type: 'conditionalSection',
       attrs: { meta: ifElse().meta },
       content: [
         {
@@ -514,7 +517,7 @@ const storyFieldBlocks = (
   hintPlaceholder: 'Add a hint (optional)',
 });
 
-const storyLogicBlocks: RichTextLogicBlocks = {
+const storyConditionalSections: RichTextConditionalSections = {
   View: StoryLogicView,
   BranchLabel: StoryBranchLabel,
   BranchSettings: StoryBranchSettings,
@@ -552,7 +555,7 @@ function FormEditor({
         {...(withFields && {
           fieldBlocks: storyFieldBlocks((event) => setInserted(event.fieldId)),
         })}
-        logicBlocks={storyLogicBlocks}
+        conditionalSections={storyConditionalSections}
         assetBlocks={{
           pick: (kind) => Promise.resolve(`${kind}-1`),
           View: StoryAssetView,
@@ -610,7 +613,7 @@ const press = (
 
 /**
  * A form as one document: its text, its fields (each a block whose question
- * and hint are typed in place) and a logic block whose branch holds a field.
+ * and hint are typed in place) and a conditional section whose branch holds a field.
  * Enter moves from a field's question to its hint and on to a new line;
  * Escape selects the whole field; Mod-Shift-F puts in a new field at the
  * caret, indeterminate until its attribute is chosen.
@@ -667,7 +670,7 @@ export const FieldBlocks: Story = {
       'fieldBlock',
       'fieldBlock',
       'fieldBlock',
-      'logicBlock',
+      'conditionalSection',
       'assetBlock',
     ]);
   },
@@ -678,7 +681,7 @@ export const FieldBlocks: Story = {
  * contain any blocks, and a case with no content says so. “Conditional
  * section” in the Insert menu puts one in below the caret’s line, selected.
  */
-export const LogicBlocks: Story = {
+export const ConditionalSections: Story = {
   render: () => (
     <FormEditor
       label="Page content"
@@ -708,8 +711,8 @@ export const LogicBlocks: Story = {
     await userEvent.click(logicItem);
 
     const block = await waitFor(() => {
-      const found = editor.querySelector('[data-logic-block-view]');
-      if (found === null) throw new Error('No logic block');
+      const found = editor.querySelector('[data-conditional-section-view]');
+      if (found === null) throw new Error('No conditional section');
       return found;
     });
     await waitFor(() => expect(block).toHaveAttribute('data-selected'));
@@ -722,7 +725,7 @@ export const LogicBlocks: Story = {
       '"Nothing is shown"',
     );
     await expect(blockTypes(documentIn(canvasElement, 'Page content'))).toEqual(
-      ['paragraph', 'logicBlock', 'paragraph'],
+      ['paragraph', 'conditionalSection', 'paragraph'],
     );
   },
 };
@@ -936,7 +939,7 @@ const pointTo = (document: Document, x: number, y: number) => {
 
 /**
  * Moves the pointer over `element`: its middle, or a little in from its top
- * (where a logic block draws its heading rather than another block). The
+ * (where a conditional section draws its heading rather than another block). The
  * element is scrolled into the window first, where the pointer can reach it.
  */
 const pointAt = (element: Element, where: 'middle' | 'top' = 'middle') => {
@@ -979,7 +982,7 @@ const handleOf = async (
       (editor
         .closest('[data-block-frames-host]')
         ?.querySelector('[data-block-frame="hovered"]') ?? null) !== null;
-    expect(framed).toBe(section.matches('[data-logic-block-view]'));
+    expect(framed).toBe(section.matches('[data-conditional-section-view]'));
     return handle;
   });
 };
@@ -1082,9 +1085,9 @@ const dragByHandle = async (
 };
 
 /**
- * A field or logic block is moved by its handle, or with Mod-Shift-ArrowUp
+ * A field or conditional section is moved by its handle, or with Mod-Shift-ArrowUp
  * and Mod-Shift-ArrowDown while it is selected (or while the caret is in a
- * field's question or hint): down past the text, into a logic block's
+ * field's question or hint): down past the text, into a conditional section's
  * branch, and out again.
  */
 export const DragSectionBlock: Story = {
@@ -1104,7 +1107,7 @@ export const DragSectionBlock: Story = {
     caretIn(label, 'end');
     press(editor, 'Escape', 27);
 
-    // Down: into the logic block's first branch, at its start.
+    // Down: into the conditional section's first branch, at its start.
     await userEvent.keyboard(withMod('{Shift>}{ArrowDown}{/Shift}'));
     await waitFor(() => {
       const branch = documentIn(canvasElement).content?.[3]?.content?.[0];
@@ -1114,7 +1117,7 @@ export const DragSectionBlock: Story = {
       'heading',
       'paragraph',
       'fieldBlock',
-      'logicBlock',
+      'conditionalSection',
       'assetBlock',
     ]);
 
@@ -1125,24 +1128,24 @@ export const DragSectionBlock: Story = {
     );
 
     // Every handle can be reached by the pointer, the whole of it: a
-    // paragraph's, a field's, a logic block's, and that of a field inside a
-    // logic block's branch.
+    // paragraph's, a field's, a conditional section's, and that of a field inside a
+    // conditional section's branch.
     const para = sectionIn(editor, ':scope > p');
     const field = sectionIn(editor, '[data-field-id="f1"]');
-    const block = sectionIn(editor, '[data-logic-block-view]');
+    const block = sectionIn(editor, '[data-conditional-section-view]');
     const nested = sectionIn(editor, '[data-field-id="f3"]');
     for (const [name, section, where] of [
       ['paragraph', para, 'middle'],
       ['field', field, 'middle'],
-      ['logic block', block, 'top'],
+      ['conditional section', block, 'top'],
       ['field in a branch', nested, 'middle'],
     ] as const) {
       const handle = await handleOf(editor, section, where);
       await expect(unreachedPointsOf(handle), name).toEqual([]);
     }
 
-    // Dragged by its handle from where the pointer reaches it: the logic
-    // block to the top of the form, then the field in its branch out of it.
+    // Dragged by its handle from where the pointer reaches it: the conditional
+    // section to the top of the form, then the field in its branch out of it.
     const heading = () => {
       const found = editor.querySelector(':scope > h1');
       if (found === null) throw new Error('No heading');
@@ -1151,7 +1154,7 @@ export const DragSectionBlock: Story = {
     await dragByHandle(editor, block, heading(), 'top');
     await waitFor(() =>
       expect(blockTypes(documentIn(canvasElement))).toEqual([
-        'logicBlock',
+        'conditionalSection',
         'heading',
         'paragraph',
         'fieldBlock',
@@ -1167,7 +1170,7 @@ export const DragSectionBlock: Story = {
     await waitFor(() => {
       const moved = documentIn(canvasElement);
       expect(blockTypes(moved)).toEqual([
-        'logicBlock',
+        'conditionalSection',
         'fieldBlock',
         'heading',
         'paragraph',
@@ -1180,7 +1183,7 @@ export const DragSectionBlock: Story = {
   },
 };
 
-/** The box that a logic block's branch is written in. */
+/** The box that a conditional section's branch is written in. */
 const branchBoxOf = (branch: Element): HTMLElement => {
   const box = branch.querySelector('[data-logic-branch-content]');
   if (!(box instanceof HTMLElement)) throw new Error('No branch box');
@@ -1230,7 +1233,7 @@ export const LogicBranchesAreNotBlocks: Story = {
     const canvas = within(canvasElement);
     const editor = await canvas.findByRole('textbox', { name: 'Form' });
     await editor.ownerDocument.fonts.ready;
-    const block = sectionIn(editor, '[data-logic-block-view]');
+    const block = sectionIn(editor, '[data-conditional-section-view]');
     const branches = Array.from(
       block.querySelectorAll('[data-logic-branch-view]'),
     );
@@ -1298,22 +1301,30 @@ export const LogicBranchesAreNotBlocks: Story = {
     // The section, at rest again, selected by a click on its first label.
     // Found afresh each time: the editor can draw it again as the selection
     // changes.
-    const logicBlock = () => sectionIn(editor, '[data-logic-block-view]');
+    const conditionalSection = () =>
+      sectionIn(editor, '[data-conditional-section-view]');
     await userEvent.click(sectionIn(editor, ':scope > p'));
     await waitFor(() =>
-      expect(logicBlock().querySelector('[data-logic-settings]')).toBeNull(),
+      expect(
+        conditionalSection().querySelector('[data-logic-settings]'),
+      ).toBeNull(),
     );
-    clickAt(sectionIn(logicBlock(), '[data-logic-block-heading]'), 60);
-    await waitFor(() => expect(logicBlock()).toHaveAttribute('data-selected'));
+    clickAt(
+      sectionIn(conditionalSection(), '[data-conditional-section-heading]'),
+      60,
+    );
+    await waitFor(() =>
+      expect(conditionalSection()).toHaveAttribute('data-selected'),
+    );
 
     // A press in a branch's text puts the caret there. ProseMirror makes
     // what a press would drag draggable; nothing is.
-    const title = logicBlock().querySelector('h2');
+    const title = conditionalSection().querySelector('h2');
     if (title === null) throw new Error('No title');
     mouseAt('mousedown', title);
     await expect(title.draggable).toBe(false);
     await waitFor(() =>
-      expect(logicBlock(), 'pressed in the text').not.toHaveAttribute(
+      expect(conditionalSection(), 'pressed in the text').not.toHaveAttribute(
         'data-selected',
       ),
     );
@@ -1351,7 +1362,7 @@ function LanguageSwitchingEditor() {
         changeMode="input"
         inlineValues={values}
         fieldBlocks={storyFieldBlocks()}
-        logicBlocks={storyLogicBlocks}
+        conditionalSections={storyConditionalSections}
         assetBlocks={{ View: StoryAssetView }}
         value={documents[language]}
         onChange={(next) =>
@@ -1370,7 +1381,7 @@ function LanguageSwitchingEditor() {
 /**
  * Each language's form is its own document. Copying the whole English form
  * and pasting it into the empty Spanish one carries every block: text, values,
- * fields with their ids, the logic block with its branches, and the file.
+ * fields with their ids, the conditional section with its branches, and the file.
  */
 export const CopyBetweenLanguages: Story = {
   render: () => <LanguageSwitchingEditor />,
@@ -1539,7 +1550,7 @@ export const QuestionsReadInTheirOwnDirection: Story = {
   },
 };
 
-/** Every kind of block: a heading, paragraphs, a list, a rule, a field, a logic block and a file. */
+/** Every kind of block: a heading, paragraphs, a list, a rule, a field, a conditional section and a file. */
 const everyBlock: JSONContent = {
   type: 'doc',
   content: [
@@ -1559,7 +1570,7 @@ const everyBlock: JSONContent = {
     { type: 'horizontalRule' },
     fieldBlock('f1', 'first_name', 'What is your first name?', ''),
     {
-      type: 'logicBlock',
+      type: 'conditionalSection',
       attrs: { meta: ifElse().meta },
       content: [
         {
@@ -1653,7 +1664,7 @@ const blocksOf = (editor: HTMLElement) =>
     list: sectionIn(editor, ':scope > ul'),
     rule: sectionIn(editor, ':scope > hr'),
     field: sectionIn(editor, '[data-field-block-view]'),
-    logic: sectionIn(editor, '[data-logic-block-view]'),
+    logic: sectionIn(editor, '[data-conditional-section-view]'),
     file: sectionIn(editor, '[data-block-box]'),
   }) as const;
 
@@ -1820,7 +1831,7 @@ export const SelectAndMoveABlock: Story = {
         'paragraph',
         'horizontalRule',
         'fieldBlock',
-        'logicBlock',
+        'conditionalSection',
         'assetBlock',
         'paragraph',
       ]),
@@ -1995,7 +2006,7 @@ export const BlockFramesRightToLeft: Story = {
 };
 
 /**
- * Arrowing off a selected block (from the file, after the logic block) and
+ * Arrowing off a selected block (from the file, after the conditional section) and
  * typing there, in a form written in either direction: what the play
  * functions of `ArrowOffABlock` and its right-to-left copy check.
  *
@@ -2043,7 +2054,7 @@ const arrowOffABlock = async (canvasElement: HTMLElement) => {
     return found;
   });
   await expect(blockTypes(documentIn(canvasElement)).slice(5, 8)).toEqual([
-    'logicBlock',
+    'conditionalSection',
     'paragraph',
     'assetBlock',
   ]);
@@ -2230,7 +2241,7 @@ export const DragShowsWhereTheBlockGoes: Story = {
         'paragraph',
         'bulletList',
         'horizontalRule',
-        'logicBlock',
+        'conditionalSection',
         'assetBlock',
         'fieldBlock',
         'paragraph',
@@ -2483,7 +2494,7 @@ export const SpacedAsTheInterview: Story = {
     await expect(below(block('.node-fieldBlock'))).toBe('32px');
     await expect(below(block('p'))).toBe('16px');
     await expect(below(block('ul'))).toBe('16px');
-    await expect(below(block('.node-logicBlock'))).toBe('32px');
+    await expect(below(block('.node-conditionalSection'))).toBe('32px');
     await expect(below(block('.node-assetBlock'))).toBe('16px');
     await expect(getComputedStyle(block('.node-assetBlock')).marginTop).toBe(
       '16px',
@@ -2498,7 +2509,7 @@ export const SpacedAsTheInterview: Story = {
       ),
     ).toBe(0);
     await expect(below(block('p:last-child'))).toBe('0px');
-    // Space taken by the field's margin is between it and the logic block.
+    // Space taken by the field's margin is between it and the conditional section.
     const field = block('.node-fieldBlock').getBoundingClientRect();
     // A field adds none above itself: there is only what the line before it
     // has below it, as in the interview.
@@ -2506,7 +2517,7 @@ export const SpacedAsTheInterview: Story = {
     await expect(
       Math.round(field.top - beforeIt.getBoundingClientRect().bottom),
     ).toBe(Number.parseFloat(below(beforeIt)));
-    const logic = block('.node-logicBlock').getBoundingClientRect();
+    const logic = block('.node-conditionalSection').getBoundingClientRect();
     await expect(Math.round(logic.top - field.bottom)).toBe(32);
   },
 };
@@ -2802,7 +2813,7 @@ const chromeCases = (direction: 'ltr' | 'rtl'): JSONContent => {
       paragraph(words(text.before)),
       fieldBlock('f1', 'first_name', text.name),
       {
-        type: 'logicBlock',
+        type: 'conditionalSection',
         attrs: { meta: ifElse().meta },
         content: [
           {
@@ -2894,7 +2905,7 @@ const chromeNeverCovers: Story['play'] = async ({ canvasElement }) => {
     ...editor.querySelectorAll<HTMLElement>(CHROME_BLOCK_SELECTOR),
   ];
   await expect(blocks.length).toBe(6);
-  const section = sectionIn(editor, '[data-logic-block-view]');
+  const section = sectionIn(editor, '[data-conditional-section-view]');
   const handle = await handleOfPointedSection(editor, section);
   await expect(handle).toBeVisible();
   const { problems, counts } = blockChromeProblems(editor, section);

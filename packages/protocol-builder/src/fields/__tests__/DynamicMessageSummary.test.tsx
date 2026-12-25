@@ -78,7 +78,7 @@ describe('DynamicMessageSummary', () => {
     expect(summary.textContent).not.toMatch(/[\u{F0000}-\u{FFFFD}]/u);
   });
 
-  it('shows a choice that is not inline logic as the pill of the value it is on, never its versions', () => {
+  it('shows a choice that is not conditional text as the pill of the value it is on, never its versions', () => {
     const { getByTestId } = renderSummary(
       // A name that is no value at all: a choice on one is not logic.
       'You have {not_a_value, plural, one {**#** friend} other {**#** friends}}.',
@@ -96,7 +96,7 @@ describe('DynamicMessageSummary', () => {
     expect(summary.textContent).not.toContain('friend');
   });
 
-  it('keeps formatting that opens before inline logic and closes after it', () => {
+  it('keeps formatting that opens before conditional text and closes after it', () => {
     const { getByTestId } = renderSummary(
       '**Hello {name, select, missing {there} other {{name}}} today**',
       true,
@@ -106,7 +106,9 @@ describe('DynamicMessageSummary', () => {
     const strong = summary.querySelector('strong');
     expect(strong).toHaveTextContent(/^Hello name\/there today$/);
     expect(
-      strong?.querySelector('[data-inline-logic-summary] data[value="name"]'),
+      strong?.querySelector(
+        '[data-conditional-text-summary] data[value="name"]',
+      ),
     ).toBeInTheDocument();
     expect(summary.textContent).not.toContain('**');
     expect(summary.textContent).not.toMatch(/[\u{F0000}-\u{FFFFD}]/u);
@@ -221,7 +223,7 @@ describe('DynamicMessageSummary pills', () => {
 });
 
 describe('DynamicMessageSummary of a value the place does not offer', () => {
-  it('says that a deleted attribute was deleted, in a pill and in inline logic', () => {
+  it('says that a deleted attribute was deleted, in a pill and in conditional text', () => {
     const { getByTestId } = renderSummary(
       `{${TEAM}} and {${CONDITION}, select, true {{${TEAM}}} other {}}`,
       false,
@@ -264,7 +266,7 @@ describe('DynamicMessageSummary of a value the place does not offer', () => {
   });
 });
 
-describe('DynamicMessageSummary of a page with a logic block', () => {
+describe('DynamicMessageSummary of a page with a conditional section', () => {
   it('lists each branch under the case in which it is shown', () => {
     const { getByTestId } = renderSummary(
       `Before\n\n{${TEAM}, select, missing {Nobody yet.} other {Thanks, {${TEAM}}.}}\n\nAfter`,
@@ -345,19 +347,19 @@ describe('DynamicMessageSummary of a page with a logic block', () => {
   });
 });
 
-describe('DynamicMessageSummary of inline logic', () => {
+describe('DynamicMessageSummary of conditional text', () => {
   it('draws it as the pill of its versions, separated by slashes, with one word for those that show nothing', () => {
     const { getByTestId } = renderSummary(
       `Hello {${CONDITION}, select, true {**you**} other {{name, select, missing {} other {{name}}}}}!`,
       true,
     );
     const summary = getByTestId('summary');
-    const pill = summary.querySelector('[data-inline-logic-summary]');
+    const pill = summary.querySelector('[data-conditional-text-summary]');
     expect(pill).toHaveTextContent(/^you\/name\/nothing$/);
     expect(pill?.querySelector('strong')).toHaveTextContent('you');
-    // The nested inline logic is a pill of its own, inside the outer one.
+    // The nested conditional text is a pill of its own, inside the outer one.
     expect(
-      pill?.querySelector('[data-inline-logic-summary] data[value="name"]'),
+      pill?.querySelector('[data-conditional-text-summary] data[value="name"]'),
     ).toBeInTheDocument();
     expect(summary).toHaveTextContent(/^Hello you\/name\/nothing!$/);
     expect(summary.textContent).not.toMatch(/[\u{F0000}-\u{FFFFD}]/u);
@@ -369,7 +371,7 @@ describe('DynamicMessageSummary of inline logic', () => {
       true,
     );
     const pill = getByTestId('summary').querySelector(
-      '[data-inline-logic-summary]',
+      '[data-conditional-text-summary]',
     );
     expect(pill).toHaveTextContent(/^friend\/friend$/);
     expect(pill?.querySelectorAll('strong')).toHaveLength(1);
@@ -381,7 +383,7 @@ describe('DynamicMessageSummary of inline logic', () => {
     expect(
       plain
         .getAllByTestId('summary')[1]
-        ?.querySelector('[data-inline-logic-summary]'),
+        ?.querySelector('[data-conditional-text-summary]'),
     ).toHaveTextContent(/^there$/);
   });
 
@@ -392,14 +394,16 @@ describe('DynamicMessageSummary of inline logic', () => {
         markdown,
       );
       const pill = getAllByTestId('summary')[0]?.querySelector(
-        '[data-inline-logic-summary]',
+        '[data-conditional-text-summary]',
       );
       // Nothing in the pill is kept from wrapping as a whole version.
       expect(
-        pill?.querySelector('[data-inline-logic-version].whitespace-nowrap'),
+        pill?.querySelector(
+          '[data-conditional-text-version].whitespace-nowrap',
+        ),
       ).toBeNull();
       const runs = Array.from(
-        pill?.querySelectorAll('[data-inline-logic-together]') ?? [],
+        pill?.querySelectorAll('[data-conditional-text-together]') ?? [],
       );
       // The slash after the first version is kept with its last word, so
       // it never starts a line of its own.
@@ -412,37 +416,37 @@ describe('DynamicMessageSummary of inline logic', () => {
       expect(runs[0]?.querySelector('svg')).not.toBeNull();
       expect(runs[1]?.querySelector('data[value="name"]')).not.toBeNull();
       expect(
-        runs[2]?.querySelector('[data-inline-logic-separator]'),
+        runs[2]?.querySelector('[data-conditional-text-separator]'),
       ).not.toBeNull();
       expect(
-        pill?.querySelectorAll('[data-inline-logic-separator]'),
+        pill?.querySelectorAll('[data-conditional-text-separator]'),
       ).toHaveLength(1);
       unmount();
     }
   });
 
-  it('draws inline logic inside a version as a pill that wraps with the words, kept out of the runs kept together', () => {
+  it('draws conditional text inside a version as a pill that wraps with the words, kept out of the runs kept together', () => {
     for (const markdown of [true, false]) {
       const { getAllByTestId, unmount } = renderSummary(
         `Hi {${CONDITION}, select, true {Back, {${CONDITION_2}, select, true {to {name} again} other {to the study}} and welcome} other {Welcome {name}}}`,
         markdown,
       );
       const pill = getAllByTestId('summary')[0]?.querySelector(
-        '[data-inline-logic-summary]',
+        '[data-conditional-text-summary]',
       );
-      const nested = pill?.querySelector('[data-inline-logic-summary]');
+      const nested = pill?.querySelector('[data-conditional-text-summary]');
       expect(nested).toHaveTextContent(/^to name again\/to the study$/);
-      expect(nested?.closest('[data-inline-logic-together]')).toBeNull();
+      expect(nested?.closest('[data-conditional-text-together]')).toBeNull();
       // Its values are still kept with their words, inside it.
       expect(
         nested?.querySelector(
-          '[data-inline-logic-together] data[value="name"]',
+          '[data-conditional-text-together] data[value="name"]',
         ),
       ).not.toBeNull();
       // The outer slash follows the words after the nested pill.
       expect(
         Array.from(
-          pill?.querySelectorAll('[data-inline-logic-together]') ?? [],
+          pill?.querySelectorAll('[data-conditional-text-together]') ?? [],
         ).map((run) => run.textContent),
       ).toContain('welcome/');
       unmount();
@@ -455,10 +459,10 @@ describe('DynamicMessageSummary of inline logic', () => {
       true,
     );
     const separator = getByTestId('summary').querySelector(
-      '[data-inline-logic-separator]',
+      '[data-conditional-text-separator]',
     );
     expect(
-      separator?.closest('[data-inline-logic-together]'),
+      separator?.closest('[data-conditional-text-together]'),
     ).toHaveTextContent(/^friend\/$/);
   });
 
@@ -468,7 +472,7 @@ describe('DynamicMessageSummary of inline logic', () => {
       false,
     );
     expect(
-      getByTestId('summary').querySelector('[data-inline-logic-summary]'),
+      getByTestId('summary').querySelector('[data-conditional-text-summary]'),
     ).toHaveTextContent(/^there\/friend$/);
   });
 });

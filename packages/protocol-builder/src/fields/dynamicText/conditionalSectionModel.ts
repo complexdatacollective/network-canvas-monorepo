@@ -10,9 +10,9 @@ import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.
 import {
   answerBranches,
   conditionBranches,
-  type LogicBlockMeta,
+  type ConditionalSectionMeta,
   type LogicBranch,
-  logicBlockMetaOf,
+  conditionalSectionMetaOf,
   conditionVersionMetaOf,
   MISSING_VERSION,
   OTHERWISE_VERSION,
@@ -31,7 +31,7 @@ import {
  * attribute that the others read, and the answers that have a case of their
  * own.
  */
-export type LogicBlockState = Readonly<{
+export type ConditionalSectionState = Readonly<{
   kind: LogicKind;
   conditionVersions: readonly ConditionVersionMeta[];
   value: string | undefined;
@@ -39,11 +39,11 @@ export type LogicBlockState = Readonly<{
 }>;
 
 /** The settings of the block with `meta` and `branches`. */
-export const logicBlockStateOf = (
+export const conditionalSectionStateOf = (
   meta: unknown,
   branches: readonly Readonly<{ key: string; meta: unknown }>[],
-): LogicBlockState => {
-  const blockMeta: LogicBlockMeta = logicBlockMetaOf(meta) ?? {
+): ConditionalSectionState => {
+  const blockMeta: ConditionalSectionMeta = conditionalSectionMetaOf(meta) ?? {
     kind: 'conditions',
   };
   switch (blockMeta.kind) {
@@ -86,8 +86,10 @@ const categoriesOf = (locale: LocaleTag): PluralCategory[] => [
   ...pluralCategoriesOf(locale),
 ];
 
-/** The logic that `state` is, as a logic block's `meta` records it. */
-const logicMetaOf = (state: LogicBlockState): LogicBlockMeta => {
+/** The logic that `state` is, as a conditional section's `meta` records it. */
+const logicMetaOf = (
+  state: ConditionalSectionState,
+): ConditionalSectionMeta => {
   switch (state.kind) {
     case 'answers':
     case 'number':
@@ -99,10 +101,10 @@ const logicMetaOf = (state: LogicBlockState): LogicBlockMeta => {
 };
 
 /** The meta and branches that `state` is, in the language `locale`. */
-export const logicBlockOf = (
-  state: LogicBlockState,
+export const conditionalSectionOf = (
+  state: ConditionalSectionState,
   locale: LocaleTag,
-): Readonly<{ meta: LogicBlockMeta; branches: LogicBranch[] }> => {
+): Readonly<{ meta: ConditionalSectionMeta; branches: LogicBranch[] }> => {
   const meta = logicMetaOf(state);
   switch (state.kind) {
     case 'answers':
@@ -184,7 +186,9 @@ export const newConditionVersion = (): Readonly<{
  * none, whose condition has no rules yet. The attribute is kept between two
  * kinds that can both read it.
  */
-export const logicBlockWithKind = <State extends LogicBlockState>(
+export const conditionalSectionWithKind = <
+  State extends ConditionalSectionState,
+>(
   state: State,
   kind: LogicKind,
   choices: readonly DynamicValueChoice[],
@@ -216,13 +220,13 @@ export const newLogicOfKind = (
   kind: LogicKind,
   choices: readonly DynamicValueChoice[],
 ) => {
-  const empty: LogicBlockState = {
+  const empty: ConditionalSectionState = {
     kind,
     conditionVersions: [],
     value: undefined,
     answerKeys: [],
   };
-  return logicBlockWithKind(empty, kind, choices);
+  return conditionalSectionWithKind(empty, kind, choices);
 };
 
 /** A case as it was before a change, and whether it has content. */
@@ -304,8 +308,8 @@ export const carriedCases = (
  * removes a case, and a case that is removed is deleted with its content.
  */
 export const contentAfterChange = (
-  from: LogicBlockState,
-  to: LogicBlockState,
+  from: ConditionalSectionState,
+  to: ConditionalSectionState,
   before: readonly CaseBefore[],
   after: readonly string[],
 ): CarriedCases =>
@@ -322,7 +326,9 @@ export const contentAfterChange = (
  * `state` with its cases depending on the attribute `value`, with a case for
  * each of its answers.
  */
-export const logicBlockWithValue = <State extends LogicBlockState>(
+export const conditionalSectionWithValue = <
+  State extends ConditionalSectionState,
+>(
   state: State,
   value: string,
   choices: readonly DynamicValueChoice[],

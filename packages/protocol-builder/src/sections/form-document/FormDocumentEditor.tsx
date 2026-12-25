@@ -24,7 +24,7 @@ import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import {
   type FieldText,
   fieldBlockNodeOf,
-  type InlineLogicLabels,
+  type ConditionalTextLabels,
 } from '../../localization/messageDocument.ts';
 import type {
   AttributeSubject,
@@ -234,9 +234,9 @@ export function FormDocumentEditor({
     },
     [],
   );
-  // What the text calls its inline logic, for the questions of the fields
+  // What the text calls its conditional text, for the questions of the fields
   // put in as blocks.
-  const logicLabels = useRef<InlineLogicLabels | null>(null);
+  const logicLabels = useRef<ConditionalTextLabels | null>(null);
 
   const startField = useCallback(
     (fieldId: string) => latestStage()?.onFieldStarted(fieldId),

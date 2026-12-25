@@ -57,7 +57,7 @@ export const ValuesAndLogic: Story = {
       editor.querySelector(`[data-inline-value="${EGO_NAME_VALUE}"]`),
     ).not.toBeNull();
     await expect(
-      editor.querySelector('[data-logic-block-view]'),
+      editor.querySelector('[data-conditional-section-view]'),
     ).not.toBeNull();
     await expect(editor).toHaveTextContent(SHOWN_WHEN_MET);
   },

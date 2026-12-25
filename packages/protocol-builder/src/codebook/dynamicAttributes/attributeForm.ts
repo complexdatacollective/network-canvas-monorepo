@@ -16,6 +16,7 @@ import {
 } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
+import { newConditionVersion } from '../../fields/dynamicText/conditionalSectionModel.ts';
 import type { TextDefinitions } from '../../fields/dynamicText/editorEnvironment.ts';
 import { functionsOf } from '../../fields/dynamicText/functionCatalog.ts';
 import {
@@ -30,7 +31,6 @@ import {
   storedParameterValue,
   type ValueDraft,
 } from '../../fields/dynamicText/functionPill.ts';
-import { newConditionVersion } from '../../fields/dynamicText/logicBlockModel.ts';
 import {
   isOptionList,
   type OptionValue,

@@ -283,7 +283,7 @@ const nickname = dynamicValueNameFor({
 });
 
 /**
- * Person has its own Label, with inline logic; Place uses the starting Label;
+ * Person has its own Label, with conditional text; Place uses the starting Label;
  * the participant has the dynamic attribute "greeting". Nothing but that
  * codebook text uses `nickname`, `shy` or `ego_nickname`.
  */
@@ -407,7 +407,7 @@ const usedInCell = (variableId: string) =>
   within(section(`variable-${variableId}`)).getAllByRole('cell')[2];
 
 describe('printable summary codebook', () => {
-  it('prints a node type’s own label, with its inline logic as versions', () => {
+  it('prints a node type’s own label, with its conditional text as versions', () => {
     renderCodebook();
     const person = section(`entity-${TEXT_PERSON}`);
     expect(within(person).getByText('label')).toBeVisible();
@@ -417,7 +417,7 @@ describe('printable summary codebook', () => {
     expect(person).toHaveTextContent(/Friend/);
   });
 
-  it('prints the starting label as any label, with its inline logic as versions', () => {
+  it('prints the starting label as any label, with its conditional text as versions', () => {
     renderCodebook();
     const place = section(`entity-${TEXT_PLACE}`);
     expect(within(place).getByText('label')).toBeVisible();
