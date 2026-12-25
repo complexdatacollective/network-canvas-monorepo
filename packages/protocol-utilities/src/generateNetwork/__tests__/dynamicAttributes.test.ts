@@ -353,6 +353,10 @@ describe('generateNetwork with rules about edges', () => {
     ],
   });
   const knowsSomeone = rule('edge', { type: KNOWS, operator: 'EXISTS' });
+  const EDGES = testId('function/edges');
+  const counting = {
+    [EDGES]: { function: 'numberOfEdges', about: 'node', edgeType: KNOWS },
+  };
 
   it('reads them in skip logic, as the network is at the stage', () => {
     const age = egoForm('age', [AGE], {
@@ -365,46 +369,85 @@ describe('generateNetwork with rules about edges', () => {
     expect(ageAfter([nameGenerator(), census])).toBeTypeOf('number');
   });
 
-  it('reads the edges of each person in the logic of a form', () => {
-    const condition = testId('condition/knows-someone');
-    const whenKnowsSomeone: ContentNodes = [
-      {
-        kind: 'logic',
-        logic: {
-          kind: 'conditions',
-          versions: [
-            {
-              conditionId: condition,
-              when: 'met',
-              content: [field(HOW_OFTEN)],
-            },
-          ],
-          otherwise: [],
+  it.each([
+    ['a rule about edges', { about: 'node', ...knowsSomeone }, {}],
+    [
+      'Number of edges',
+      rule('function', {
+        function: EDGES,
+        operator: 'GREATER_THAN',
+        value: 0,
+      }),
+      { functions: counting },
+    ],
+  ])(
+    'reads the edges of each person in the logic of a form, by %s',
+    (_name, knows, extra) => {
+      const condition = testId('condition/knows-someone');
+      const whenKnowsSomeone: ContentNodes = [
+        {
+          kind: 'logic',
+          logic: {
+            kind: 'conditions',
+            versions: [
+              {
+                conditionId: condition,
+                when: 'met',
+                content: [field(HOW_OFTEN)],
+              },
+            ],
+            otherwise: [],
+          },
         },
-      },
-    ];
-    const outcomes = SEEDS.flatMap((seed) => {
-      const { nodes, edges } = run(
-        [
-          nameGenerator(),
-          census,
-          alterForm({
-            form: form([HOW_OFTEN], whenKnowsSomeone),
-            conditions: { [condition]: { about: 'node', ...knowsSomeone } },
-          }),
-        ],
-        seed,
-        { censusEdgeProbability: { min: 0.2, max: 0.2 } },
-      );
-      return nodes.map((node) => {
-        const matches = edges.some(
-          ({ from, to }) => from === node._uid || to === node._uid,
+      ];
+      const outcomes = SEEDS.flatMap((seed) => {
+        const { nodes, edges } = run(
+          [
+            nameGenerator(),
+            census,
+            alterForm({
+              form: form([HOW_OFTEN], whenKnowsSomeone),
+              conditions: { [condition]: knows },
+              ...extra,
+            }),
+          ],
+          seed,
+          { censusEdgeProbability: { min: 0.2, max: 0.2 } },
         );
-        expect(answers(node)[HOW_OFTEN] !== undefined).toBe(matches);
-        return matches;
+        return nodes.map((node) => {
+          const matches = edges.some(
+            ({ from, to }) => from === node._uid || to === node._uid,
+          );
+          expect(answers(node)[HOW_OFTEN] !== undefined).toBe(matches);
+          return matches;
+        });
       });
-    });
-    expect(new Set(outcomes)).toEqual(new Set([true, false]));
+      expect(new Set(outcomes)).toEqual(new Set([true, false]));
+    },
+  );
+
+  it('keeps the people with the most edges in a stage filter', () => {
+    const { nodes, edges } = run(
+      [
+        nameGenerator(),
+        census,
+        alterForm({
+          filter: rule('function', { function: EDGES, operator: 'MOST' }),
+          functions: counting,
+        }),
+      ],
+      1,
+      { censusEdgeProbability: { min: 0.4, max: 0.4 } },
+    );
+    const degrees = nodes.map(
+      ({ _uid }) =>
+        edges.filter(({ from, to }) => from === _uid || to === _uid).length,
+    );
+    const most = Math.max(...degrees);
+    expect(Math.min(...degrees)).toBeLessThan(most);
+    expect(nodes.map((node) => answers(node)[HOW_OFTEN] !== undefined)).toEqual(
+      degrees.map((degree) => degree === most),
+    );
   });
 });
 
