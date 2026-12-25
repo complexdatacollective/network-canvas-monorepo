@@ -583,10 +583,6 @@
     "defaultMessage": "not used",
     "description": "Says that nothing in the protocol uses a node type, an edge type, a layout or the participant’s attributes, on the Codebook page of Architect. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
   },
-  "architect.codebook.section.participant": {
-    "defaultMessage": "Participant",
-    "description": "Says what the section “Ego” on the Codebook page of Architect is about: the participant, who is the person being interviewed. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
-  },
   "architect.codebook.section.removeFromPlaces": {
     "defaultMessage": "To delete this type, first remove it from everything that uses it.",
     "description": "Tooltip of the unavailable delete button of a node type on the Codebook page of Architect, while something uses it that is not a stage, such as the allowed connections of an edge type. Read by the researcher who designs the protocol."
@@ -610,10 +606,6 @@
   "architect.codebook.sidebar.nodeTypes": {
     "defaultMessage": "Node types",
     "description": "Heading of the group of node types in the list of sections on the Codebook page of Architect. A node type is a kind of person or thing that participants name, such as Person. Read by the researcher who designs the protocol."
-  },
-  "architect.codebook.sidebar.participant": {
-    "defaultMessage": "Participant",
-    "description": "Heading of the first group in the list of sections on the Codebook page of Architect: the participant (the person being interviewed), whose own attributes the codebook lists. Read by the researcher who designs the protocol."
   },
   "architect.codebook.sidebar.search": {
     "defaultMessage": "Search the codebook",
@@ -3540,7 +3532,7 @@
     "description": "Label for the boolean attribute marking a partnership as current, in the printable protocol summary."
   },
   "architect.protocolSummary.stage.familyPedigree.framing": {
-    "defaultMessage": "Words for family members",
+    "defaultMessage": "Family member wording",
     "description": "Label for the setting choosing the words used to describe family members, in the printable protocol summary."
   },
   "architect.protocolSummary.stage.familyPedigree.framingGamete": {
@@ -3552,7 +3544,7 @@
     "description": "Printable protocol summary text for the wording setting that uses the usual kinship words. It is what the stage uses when no wording is chosen."
   },
   "architect.protocolSummary.stage.familyPedigree.framingParticipantPreference": {
-    "defaultMessage": "The participant chooses between the two",
+    "defaultMessage": "Let the participant choose",
     "description": "Printable protocol summary text for the wording setting that lets the participant choose between everyday kinship words and egg parent and sperm parent words."
   },
   "architect.protocolSummary.stage.familyPedigree.genderIdentity": {
@@ -3668,39 +3660,39 @@
     "description": "Heading of the printable protocol summary section describing how a Family Pedigree stage records each family member and each relationship."
   },
   "architect.protocolSummary.stage.familyPedigree.trackerChildren": {
-    "defaultMessage": "List item: children",
+    "defaultMessage": "Children item",
     "description": "Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s children."
   },
   "architect.protocolSummary.stage.familyPedigree.trackerChildrenQuestion": {
-    "defaultMessage": "Question about children",
+    "defaultMessage": "Children question in the side panel",
     "description": "Label, in the printable protocol summary, for the side panel’s question asking about a person’s children."
   },
   "architect.protocolSummary.stage.familyPedigree.trackerDetails": {
-    "defaultMessage": "List item: missing details",
+    "defaultMessage": "Missing details item",
     "description": "Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for details still missing about a person."
   },
   "architect.protocolSummary.stage.familyPedigree.trackerNoChildren": {
-    "defaultMessage": "Button: no children",
+    "defaultMessage": "No children button",
     "description": "Label, in the printable protocol summary, for the words of the button that answers that a person has no children."
   },
   "architect.protocolSummary.stage.familyPedigree.trackerNoSiblings": {
-    "defaultMessage": "Button: no brothers or sisters",
+    "defaultMessage": "No brothers or sisters button",
     "description": "Label, in the printable protocol summary, for the words of the button that answers that a person has no brothers or sisters."
   },
   "architect.protocolSummary.stage.familyPedigree.trackerParents": {
-    "defaultMessage": "List item: missing parents",
+    "defaultMessage": "Missing parents item",
     "description": "Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s missing parents."
   },
   "architect.protocolSummary.stage.familyPedigree.trackerRecommendedNote": {
-    "defaultMessage": "Note under the list",
+    "defaultMessage": "Note about continuing anyway",
     "description": "Label, in the printable protocol summary, for the note shown under the Family Pedigree’s list of what is still needed when participants may continue without completing it."
   },
   "architect.protocolSummary.stage.familyPedigree.trackerSiblings": {
-    "defaultMessage": "List item: brothers and sisters",
+    "defaultMessage": "Brothers and sisters item",
     "description": "Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s brothers and sisters."
   },
   "architect.protocolSummary.stage.familyPedigree.trackerSiblingsQuestion": {
-    "defaultMessage": "Question about brothers and sisters",
+    "defaultMessage": "Brothers and sisters question in the side panel",
     "description": "Label, in the printable protocol summary, for the side panel’s question asking about a person’s brothers and sisters."
   },
   "architect.protocolSummary.stage.form.form": {

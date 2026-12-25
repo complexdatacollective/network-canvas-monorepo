@@ -1,7 +1,12 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import type { ExtractedCatalog } from '@codaco/app-i18n/catalog-guards';
 import {
   testOptionId,
   testTypeId,
@@ -200,7 +205,7 @@ describe('Protocol Summary family pedigree', () => {
       </SummaryContext.Provider>,
     );
 
-    expect(screen.getByText('Words for family members')).toBeInTheDocument();
+    expect(screen.getByText('Family member wording')).toBeInTheDocument();
     expect(
       screen.getByText(
         'Everyday kinship words (mother, father, sister, brother)',
@@ -227,9 +232,7 @@ describe('Protocol Summary family pedigree', () => {
       </SummaryContext.Provider>,
     );
 
-    expect(
-      screen.getByText('The participant chooses between the two'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Let the participant choose')).toBeInTheDocument();
   });
 
   it('lists each nomination prompt with its attribute and any sex limit', () => {
@@ -365,6 +368,64 @@ describe('Protocol Summary family pedigree', () => {
     // Participants never read the note when the list must be completed.
     expect(screen.queryByText('You may skip these.')).toBeNull();
   });
+
+  it('calls the wording settings what the stage editor calls them', () => {
+    const editor: ExtractedCatalog = JSON.parse(
+      readFileSync(
+        path.join(
+          path.dirname(fileURLToPath(import.meta.url)),
+          '../../../../../../../../packages/protocol-builder/src/locales/en.json',
+        ),
+        'utf8',
+      ),
+    );
+    const words = { en: 'Words' };
+    const item = { listItem: words, noneButton: words, question: words };
+    render(
+      <SummaryContext.Provider
+        value={{ protocol, protocolName: protocol.name, index: [] }}
+      >
+        <PedigreeSummary
+          personType={PERSON}
+          prompt={null}
+          nodeConfiguration={null}
+          edgeConfiguration={null}
+          completeness={{
+            enforcement: 'recommended',
+            itemText: {
+              parents: { listItem: words },
+              siblings: item,
+              children: item,
+              details: { listItem: words },
+            },
+            recommendedNote: words,
+          }}
+          framing="participantPreference"
+          wording={null}
+          nominationPrompts={null}
+        />
+      </SummaryContext.Provider>,
+    );
+
+    for (const setting of [
+      'framingLabel',
+      'framingParticipantPreferenceLabel',
+      'trackerParentsLabel',
+      'trackerSiblingsLabel',
+      'trackerNoSiblingsLabel',
+      'trackerSiblingsQuestionLabel',
+      'trackerChildrenLabel',
+      'trackerNoChildrenLabel',
+      'trackerChildrenQuestionLabel',
+      'trackerDetailsLabel',
+      'trackerRecommendedNoteLabel',
+    ]) {
+      const name = editor[`protocolBuilder.pedigree.${setting}`];
+      if (name === undefined) throw new Error(`No message ${setting}`);
+      expect(screen.getByText(name.defaultMessage)).toBeInTheDocument();
+    }
+  });
+
   it('prints each participant-facing word the stage holds, under its name in the builder', () => {
     render(
       <SummaryContext.Provider

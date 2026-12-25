@@ -59,55 +59,55 @@ const messages = defineMessages({
   },
   trackerParents: {
     id: 'architect.protocolSummary.stage.familyPedigree.trackerParents',
-    defaultMessage: 'List item: missing parents',
+    defaultMessage: 'Missing parents item',
     description:
       'Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s missing parents.',
   },
   trackerSiblings: {
     id: 'architect.protocolSummary.stage.familyPedigree.trackerSiblings',
-    defaultMessage: 'List item: brothers and sisters',
+    defaultMessage: 'Brothers and sisters item',
     description:
       'Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s brothers and sisters.',
   },
   trackerNoSiblings: {
     id: 'architect.protocolSummary.stage.familyPedigree.trackerNoSiblings',
-    defaultMessage: 'Button: no brothers or sisters',
+    defaultMessage: 'No brothers or sisters button',
     description:
       'Label, in the printable protocol summary, for the words of the button that answers that a person has no brothers or sisters.',
   },
   trackerSiblingsQuestion: {
     id: 'architect.protocolSummary.stage.familyPedigree.trackerSiblingsQuestion',
-    defaultMessage: 'Question about brothers and sisters',
+    defaultMessage: 'Brothers and sisters question in the side panel',
     description:
       'Label, in the printable protocol summary, for the side panel’s question asking about a person’s brothers and sisters.',
   },
   trackerChildren: {
     id: 'architect.protocolSummary.stage.familyPedigree.trackerChildren',
-    defaultMessage: 'List item: children',
+    defaultMessage: 'Children item',
     description:
       'Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s children.',
   },
   trackerNoChildren: {
     id: 'architect.protocolSummary.stage.familyPedigree.trackerNoChildren',
-    defaultMessage: 'Button: no children',
+    defaultMessage: 'No children button',
     description:
       'Label, in the printable protocol summary, for the words of the button that answers that a person has no children.',
   },
   trackerChildrenQuestion: {
     id: 'architect.protocolSummary.stage.familyPedigree.trackerChildrenQuestion',
-    defaultMessage: 'Question about children',
+    defaultMessage: 'Children question in the side panel',
     description:
       'Label, in the printable protocol summary, for the side panel’s question asking about a person’s children.',
   },
   trackerDetails: {
     id: 'architect.protocolSummary.stage.familyPedigree.trackerDetails',
-    defaultMessage: 'List item: missing details',
+    defaultMessage: 'Missing details item',
     description:
       'Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for details still missing about a person.',
   },
   trackerRecommendedNote: {
     id: 'architect.protocolSummary.stage.familyPedigree.trackerRecommendedNote',
-    defaultMessage: 'Note under the list',
+    defaultMessage: 'Note about continuing anyway',
     description:
       'Label, in the printable protocol summary, for the note shown under the Family Pedigree’s list of what is still needed when participants may continue without completing it.',
   },
@@ -236,7 +236,7 @@ const messages = defineMessages({
   },
   framing: {
     id: 'architect.protocolSummary.stage.familyPedigree.framing',
-    defaultMessage: 'Words for family members',
+    defaultMessage: 'Family member wording',
     description:
       'Label for the setting choosing the words used to describe family members, in the printable protocol summary.',
   },
@@ -254,7 +254,7 @@ const messages = defineMessages({
   },
   framingParticipantPreference: {
     id: 'architect.protocolSummary.stage.familyPedigree.framingParticipantPreference',
-    defaultMessage: 'The participant chooses between the two',
+    defaultMessage: 'Let the participant choose',
     description:
       'Printable protocol summary text for the wording setting that lets the participant choose between everyday kinship words and egg parent and sperm parent words.',
   },

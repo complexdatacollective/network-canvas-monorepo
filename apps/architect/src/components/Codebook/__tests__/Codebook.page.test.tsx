@@ -184,6 +184,22 @@ describe('dynamic attributes', () => {
   });
 });
 
+describe('the ego', () => {
+  it('has a section that names itself, and is called nothing else', () => {
+    renderCodebook({ prepare: withDynamicAttributes });
+
+    expect(
+      within(nav())
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual(['Node types', 'Edge types']);
+    expect(entry(/^Ego/)).toBeInTheDocument();
+    const section = sectionNamed('Ego');
+    expect(section.querySelector('h2 + p')).toHaveTextContent(/^\d+ attribute/);
+    expect(section).not.toHaveTextContent('Participant');
+  });
+});
+
 describe('the interview', () => {
   it('has a section between the edge types and the layouts, with its dynamic attributes', () => {
     renderCodebook({ prepare: withInterviewAttribute });

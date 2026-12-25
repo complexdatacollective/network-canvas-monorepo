@@ -34,12 +34,6 @@ import type { CodebookColumn } from './useCodebookColumns';
 import { deletionMessages } from './useCodebookDeletion';
 
 const messages = defineMessages({
-  participant: {
-    id: 'architect.codebook.section.participant',
-    defaultMessage: 'Participant',
-    description:
-      'Says what the section “Ego” on the Codebook page of Architect is about: the participant, who is the person being interviewed. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
-  },
   interview: {
     id: 'architect.codebook.section.interview',
     defaultMessage: 'Values about the whole interview',
@@ -155,9 +149,13 @@ const messages = defineMessages({
   },
 });
 
-/** What a section is about, in the phrase after its name. */
-const SUBJECTS: Record<TypeSection['subject']['entity'], MessageDescriptor> = {
-  ego: messages.participant,
+/**
+ * What a section is about, in the phrase after its name. The ego has none: its
+ * section is called “Ego”.
+ */
+const SUBJECTS: Partial<
+  Record<TypeSection['subject']['entity'], MessageDescriptor>
+> = {
   node: messages.nodeType,
   edge: messages.edgeType,
   interview: messages.interview,
@@ -198,7 +196,7 @@ type TypeSectionRowsProps = SectionRowsProps &
   }>;
 
 /**
- * The participant, a node type, an edge type or the interview, and its
+ * The ego, a node type, an edge type or the interview, and its
  * attributes. The interview has only dynamic attributes.
  */
 const TypeSectionRows = ({
@@ -236,8 +234,9 @@ const TypeSectionRows = ({
       ? edgeTypeConnectionsInWords(codebook, subject.type, intl)
       : undefined;
 
+  const about = SUBJECTS[subject.entity];
   const summary = [
-    intl.formatMessage(SUBJECTS[subject.entity]),
+    ...(about ? [intl.formatMessage(about)] : []),
     ...(connections
       ? [
           connections.direction,
