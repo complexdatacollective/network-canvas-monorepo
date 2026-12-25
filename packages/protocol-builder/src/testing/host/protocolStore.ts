@@ -38,6 +38,7 @@ import {
 } from '@codaco/protocol-builder-core/sections/validation';
 import {
   creationIndex,
+  entityTypeWithAttributes,
   type InterfaceTextUpdate,
   withoutRosterLayoutNamesOf,
 } from '@codaco/protocol-validation';
@@ -545,10 +546,14 @@ export class InMemoryProtocolStore {
         : { entity: 'edge', type: typeId },
     );
     if (!this.has(owner)) return { status: 'notFound', sectionId: owner };
+    const type = entityTypeWithAttributes(
+      entity,
+      typeId,
+      this.read(owner).document,
+    );
     return this.#refactor(
       [[owner, undefined]],
-      (documents) =>
-        entityTypeReferences(assembledProtocol(documents), entity, typeId),
+      (documents) => entityTypeReferences(assembledProtocol(documents), type),
       principal,
     );
   }

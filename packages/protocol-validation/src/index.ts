@@ -6,9 +6,12 @@ import {
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectEntityTypeReferencesFromSchema,
+  collectEntityTypeUses,
   collectLayoutReferences,
   collectStageReferences,
   declaredStageReferenceSites,
+  type EntityTypeWithAttributes,
+  entityTypeWithAttributes,
 } from './utils/collectEntityAttributeReferences.ts';
 import { describeProtocolFileError } from './utils/describeProtocolFileError.ts';
 import {
@@ -799,6 +802,7 @@ export {
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectEntityTypeReferencesFromSchema,
+  collectEntityTypeUses,
   collectLayoutReferences,
   collectStageReferences,
   createNetcanvasReader,
@@ -807,6 +811,8 @@ export {
   type DynamicAttributeReferenceHit,
   type EntityAttributeReferenceHit,
   type EntityTypeReferenceHit,
+  type EntityTypeWithAttributes,
+  entityTypeWithAttributes,
   type ExtractedAsset,
   type ExtractedAssets,
   extractProtocol,

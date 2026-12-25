@@ -156,7 +156,7 @@ export type UsageMeta = {
 /**
  * The one thing this display needs from a reference hit: WHERE in the protocol
  * the reference sits. Both `collectEntityAttributeReferences` (variables) and
- * `collectEntityTypeReferences` (node/edge types) emit exactly this, so both
+ * `collectEntityTypeUses` (node/edge types) emit exactly this, so both
  * usage columns are described by one function.
  */
 type UsageHit = {

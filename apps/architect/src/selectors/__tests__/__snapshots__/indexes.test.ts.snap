@@ -8,20 +8,26 @@ exports[`indexes selectors > getAssetIndex() > extracts asset references into in
 
 exports[`indexes selectors > getEdgeIndex() > extracts subject references into type index 1`] = `
 {
-  "stages.4.prompts.0.edges.create": "1234-5",
-  "stages.4.prompts.0.edges.display.0": "1234-5",
-  "stages.4.prompts.0.edges.display.1": "delta",
-  "stages.4.prompts.0.edges.display.2": "echo",
+  "stages.4.prompts.0.edges.create#11": "1234-5",
+  "stages.4.prompts.0.edges.display.0#12": "1234-5",
+  "stages.4.prompts.0.edges.display.1#13": "delta",
+  "stages.4.prompts.0.edges.display.2#14": "echo",
 }
 `;
 
 exports[`indexes selectors > getNodeIndex() > extracts subject references into type index 1`] = `
 {
-  "stages.0.subject.types.0": "bar",
-  "stages.1.subject.types.0": "bar",
-  "stages.2.subject.types.0": "foo",
-  "stages.3.subject.types.0": "pop",
-  "stages.4.subject.types.0": "bar",
+  "stages.0.form.fields.0.variable#0": "bar",
+  "stages.0.form.fields.1.variable#1": "bar",
+  "stages.0.form.fields.1.variable#2": "1234-1234-1234",
+  "stages.0.subject.types.0#3": "bar",
+  "stages.1.form.fields.0.variable#4": "bar",
+  "stages.1.form.fields.1.variable#5": "bar",
+  "stages.1.form.fields.1.variable#6": "1234-1234-1234",
+  "stages.1.subject.types.0#7": "bar",
+  "stages.2.subject.types.0#8": "foo",
+  "stages.3.subject.types.0#9": "pop",
+  "stages.4.subject.types.0#10": "bar",
 }
 `;
 

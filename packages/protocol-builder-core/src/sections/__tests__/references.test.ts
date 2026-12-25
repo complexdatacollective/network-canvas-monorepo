@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  dynamicValueNameFor,
+  entityTypeWithAttributes,
+} from '@codaco/protocol-validation';
 import { formOf } from '@codaco/protocol-validation/testing';
 
 import type { SectionDoc } from '../apply.ts';
@@ -40,12 +44,28 @@ const documentsWithRules = (
   },
 });
 
+// Deleting a type, as a host does: what it has is read, then its section goes,
+// then the sweep removes what still names it.
+const deleteType = (
+  documents: Record<string, SectionDoc>,
+  entity: 'node' | 'edge',
+  typeId: string,
+) => {
+  const section = sectionId({
+    kind: entity === 'node' ? 'codebookNode' : 'codebookEdge',
+    typeId,
+  });
+  const type = entityTypeWithAttributes(entity, typeId, documents[section]);
+  delete documents[section];
+  return sweepReferences(documents, (current) =>
+    entityTypeReferences(assembledProtocol(current), type),
+  );
+};
+
 // Deleting the Organisation node type, as a host does: its section goes, then
 // the sweep removes what still names it.
 const deleteOrg = (documents: Record<string, SectionDoc>) =>
-  sweepReferences(documents, (current) =>
-    entityTypeReferences(assembledProtocol(current), 'node', ORG),
-  );
+  deleteType(documents, 'node', ORG);
 
 describe('reference sweep', () => {
   it.each([
@@ -99,7 +119,10 @@ describe('stage subject references', () => {
     [sectionId({ kind: 'stage', stageId: PLACES })]: nameGenerator([PLACE]),
   };
   const referencesTo = (typeId: string) =>
-    entityTypeReferences(assembledProtocol(documents), 'node', typeId);
+    entityTypeReferences(
+      assembledProtocol(documents),
+      entityTypeWithAttributes('node', typeId, undefined),
+    );
 
   it("a node type in a stage's types list is a reference to that type only", () => {
     expect(referencesTo(PERSON)).toEqual([
@@ -469,11 +492,8 @@ describe('deleting what a Narrative highlight names', () => {
     const personRow = attribute(PERSON, CLOSE);
     const both = highlight('Both', [personRow, attribute(PLACE, FAVOURITE)]);
     const documents = documentsWith([PERSON, PLACE], [both]);
-    delete documents[PLACE_SECTION];
 
-    const { remaining } = sweepReferences(documents, (current) =>
-      entityTypeReferences(assembledProtocol(current), 'node', PLACE),
-    );
+    const { remaining } = deleteType(documents, 'node', PLACE);
 
     expect(remaining).toEqual([]);
     expect(highlightsIn(documents)).toEqual([
@@ -487,11 +507,8 @@ describe('deleting what a Narrative highlight names', () => {
       [PERSON, PLACE],
       [personOnly, highlight('Places', [attribute(PLACE, FAVOURITE)])],
     );
-    delete documents[PLACE_SECTION];
 
-    const { remaining } = sweepReferences(documents, (current) =>
-      entityTypeReferences(assembledProtocol(current), 'node', PLACE),
-    );
+    const { remaining } = deleteType(documents, 'node', PLACE);
 
     expect(remaining).toEqual([]);
     expect(highlightsIn(documents)).toEqual([personOnly]);
@@ -701,4 +718,147 @@ describe('deleting what the only entry of a required list names', () => {
     ]);
     expect(documents[MAP_SECTION]).toEqual(sociogram);
   });
+});
+
+// A function that a filter compares can read what belongs to any type, so a
+// stage of one type can read another type that it does not name.
+describe('deleting what a function in a filter reads', () => {
+  const STAGE = crypto.randomUUID();
+  const STAGE_SECTION = sectionId({ kind: 'stage', stageId: STAGE });
+  const PLACE_SECTION = sectionId({ kind: 'codebookNode', typeId: PLACE });
+  const SIZE = crypto.randomUUID();
+  const DOUBLE = crypto.randomUUID();
+  const DURATION = crypto.randomUUID();
+  const YEARS = crypto.randomUUID();
+  const SUM = crypto.randomUUID();
+
+  const attribute = (role: 'node' | 'edge', variableId: string) =>
+    dynamicValueNameFor({ kind: 'attribute', role, variableId });
+  const dynamicAttribute = (role: 'node' | 'edge', id: string) =>
+    dynamicValueNameFor({ kind: 'dynamicAttribute', role, id });
+
+  const documentsReading = (value: string): Record<string, SectionDoc> => ({
+    [sectionId({ kind: 'settings' })]: {},
+    [sectionId({ kind: 'stageOrder' })]: { stages: [STAGE] },
+    [sectionId({ kind: 'codebookNode', typeId: PERSON })]: nodeType('Person'),
+    [PLACE_SECTION]: {
+      ...nodeType('Place'),
+      variables: { [SIZE]: { name: 'size', type: 'number' } },
+      dynamicAttributes: {
+        [DOUBLE]: {
+          name: 'double',
+          type: 'number',
+          value: { value: attribute('node', SIZE) },
+        },
+      },
+    },
+    [KNOWS_SECTION]: {
+      name: 'Knows',
+      color: 'edge-color-seq-1',
+      variables: { [DURATION]: { name: 'duration', type: 'number' } },
+      dynamicAttributes: {
+        [YEARS]: {
+          name: 'years',
+          type: 'number',
+          value: { value: attribute('edge', DURATION) },
+        },
+      },
+    },
+    [STAGE_SECTION]: {
+      id: STAGE,
+      type: 'Sociogram',
+      label: 'Map',
+      subject: { entity: 'node', types: [PERSON] },
+      layout: crypto.randomUUID(),
+      background: { concentricCircles: 4 },
+      functions: {
+        [SUM]: { function: 'add', values: [{ value }, { number: 1 }] },
+      },
+      filter: {
+        rules: [
+          {
+            type: 'function',
+            id: crypto.randomUUID(),
+            options: { function: SUM, operator: 'GREATER_THAN', value: 3 },
+          },
+        ],
+      },
+      prompts: [{ id: crypto.randomUUID(), text: { en: 'Place them' } }],
+    },
+  });
+
+  const READ = {
+    sectionId: STAGE_SECTION,
+    path: ['functions', SUM, 'values', 0, 'value'],
+  };
+
+  it.each([
+    ['an attribute of a node type', 'node', PLACE, attribute('node', SIZE)],
+    [
+      'a dynamic attribute of a node type',
+      'node',
+      PLACE,
+      dynamicAttribute('node', DOUBLE),
+    ],
+    [
+      'an attribute of an edge type',
+      'edge',
+      KNOWS,
+      attribute('edge', DURATION),
+    ],
+    [
+      'a dynamic attribute of an edge type',
+      'edge',
+      KNOWS,
+      dynamicAttribute('edge', YEARS),
+    ],
+  ] as const)(
+    'reports %s when the type is deleted',
+    (_, entity, typeId, value) => {
+      const documents = documentsReading(value);
+      const stage = structuredClone(documents[STAGE_SECTION]);
+
+      const { rewritten, remaining } = deleteType(documents, entity, typeId);
+
+      expect(remaining).toEqual([READ]);
+      expect(rewritten.size).toBe(0);
+      expect(documents[STAGE_SECTION]).toEqual(stage);
+    },
+  );
+
+  it.each([
+    [
+      'of another node type',
+      { entity: 'node', type: PLACE },
+      PLACE_SECTION,
+      SIZE,
+      attribute('node', SIZE),
+    ],
+    [
+      'of an edge type',
+      { entity: 'edge', type: KNOWS },
+      KNOWS_SECTION,
+      DURATION,
+      attribute('edge', DURATION),
+    ],
+  ] as const)(
+    'reports an attribute %s when the attribute is deleted',
+    (_, subject, section, variableId, value) => {
+      const documents = documentsReading(value);
+      expect(
+        variableReferences(assembledProtocol(documents), subject, variableId),
+      ).toContainEqual(READ);
+      documents[section] = {
+        ...documents[section],
+        variables: {},
+        dynamicAttributes: {},
+      };
+
+      const { remaining } = sweepReferences(documents, (current) =>
+        variableReferences(assembledProtocol(current), subject, variableId),
+      );
+
+      expect(remaining).toEqual([READ]);
+    },
+  );
 });

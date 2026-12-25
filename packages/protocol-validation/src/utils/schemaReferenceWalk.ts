@@ -140,6 +140,10 @@ export type ReferenceHit =
   | ({ kind: 'stage' } & StageReferenceHit)
   | ({ kind: 'objectId' } & ProtocolObjectIdHit);
 
+type EntityTypeSubject = Exclude<ResolvedSubject, { entity: 'ego' }>;
+
+type AttributeOwners = ReadonlyMap<string, readonly EntityTypeSubject[]>;
+
 type WalkContext = {
   stageSubject?: ResolvedSubject;
   parent?: Record<string, unknown>;
@@ -153,6 +157,10 @@ type WalkContext = {
   // The owner of each dynamic attribute of the protocol's codebook, by id: a
   // rule names one in the same way as it names an attribute.
   dynamicAttributeOwners: ReadonlyMap<string, DefinitionOwner>;
+  // The node and edge types that have each attribute of the protocol's
+  // codebook, by the attribute's id. Undefined when the walk was entered on a
+  // value without a codebook.
+  attributeOwners: AttributeOwners | undefined;
   readAssetBlocks: boolean;
 };
 
@@ -353,19 +361,29 @@ const resolveSubject = (
 };
 
 /**
- * The entity a dynamic value's role reads an attribute of, on a stage whose
- * subject is `stageSubject`: the participant for `ego`, the stage's edge type
- * for `edge`, and its node type for every role about a person. A role the
- * stage's subject cannot supply resolves to nothing; the dynamic value checks
- * report that at each site that uses it.
+ * The entity that the attribute `variableId` belongs to, where a stage reads
+ * it by `role`: the participant for `ego`, an edge type for `edge`, and a node
+ * type for every other role. The type is the stage's own where that type has
+ * the attribute. A function that a rule compares can read an attribute of any
+ * other type, which is then the one type that has it. An attribute that no
+ * type has, or that several others have, resolves to nothing: a caller that
+ * looks for the uses of a deleted attribute must not be told that it belongs to
+ * the stage's type. Without a codebook, the stage's type is all that is known.
  */
 const dynamicValueSubject = (
   role: DynamicValueRole,
-  stageSubject: ResolvedSubject | undefined,
+  variableId: string,
+  { stageSubject, attributeOwners }: WalkContext,
 ): ResolvedSubject | undefined => {
   if (role === 'ego') return { entity: 'ego' };
   const entity = role === 'edge' ? 'edge' : 'node';
-  return stageSubject?.entity === entity ? stageSubject : undefined;
+  const own = stageSubject?.entity === entity ? stageSubject : undefined;
+  if (attributeOwners === undefined) return own;
+  const owners = (attributeOwners.get(variableId) ?? []).filter(
+    (owner) => owner.entity === entity,
+  );
+  if (owners.some(({ type }) => type === own?.type)) return own;
+  return owners.length === 1 ? owners[0] : undefined;
 };
 
 type StringPlan = {
@@ -634,7 +652,7 @@ const namedValueHits = (
           variableId: parsed.variableId,
           subject:
             resolveSubject('owningVariable', path, ctx) ??
-            dynamicValueSubject(parsed.role, ctx.stageSubject),
+            dynamicValueSubject(parsed.role, parsed.variableId, ctx),
           existence: 'unchecked',
           inMessage,
         },
@@ -697,6 +715,25 @@ const dynamicAttributeOwnersIn = (
   }
   for (const entity of ['ego', 'interview'] as const) {
     add(codebook[entity], { entity });
+  }
+  return owners;
+};
+
+/** The node and edge types that have each attribute of the codebook in `value`. */
+const attributeOwnersIn = (value: unknown): AttributeOwners | undefined => {
+  const codebook = isRecord(value) ? value.codebook : undefined;
+  if (!isRecord(codebook)) return undefined;
+  const owners = new Map<string, EntityTypeSubject[]>();
+  for (const entity of ['node', 'edge'] as const) {
+    const types = codebook[entity];
+    for (const [type, definition] of Object.entries(
+      isRecord(types) ? types : {},
+    )) {
+      if (!isRecord(definition) || !isRecord(definition.variables)) continue;
+      for (const id of Object.keys(definition.variables)) {
+        owners.set(id, [...(owners.get(id) ?? []), { entity, type }]);
+      }
+    }
   }
   return owners;
 };
@@ -817,6 +854,7 @@ const walk = (
       filterRuleEntity: filterRuleEntityOf(value) ?? ctx.filterRuleEntity,
       stages: ctx.stages,
       dynamicAttributeOwners: ctx.dynamicAttributeOwners,
+      attributeOwners: ctx.attributeOwners,
       readAssetBlocks: ctx.readAssetBlocks,
     };
     const children = plan.fields.flatMap(([key, child]) =>
@@ -889,7 +927,9 @@ export const isObjectIdHit = (
  * is seeded from the value so a stage whose subject lives on another stage
  * (NarrativePedigree) can resolve it, and so are the owners of its codebook's
  * dynamic attributes, so that a rule that names one is not read as a rule about
- * an attribute; walking a schema fragment leaves both empty.
+ * an attribute, and the types that have each of its attributes, so that one that
+ * a stage reads is given its own type; walking a schema fragment has none of
+ * these.
  *
  * `readAssetBlocks: false` leaves out the files text shows as blocks, which
  * are found by parsing the text's markdown: the costly part of a walk, and
@@ -903,5 +943,6 @@ export const walkSchemaReferences = (
   walk(schema, value, [], {
     stages: isRecord(value) && Array.isArray(value.stages) ? value.stages : [],
     dynamicAttributeOwners: dynamicAttributeOwnersIn(value),
+    attributeOwners: attributeOwnersIn(value),
     readAssetBlocks,
   });

@@ -4,7 +4,7 @@ import { isArray, values } from 'es-toolkit/compat';
 import {
   collectAssetReferences,
   collectEntityAttributeReferences,
-  collectEntityTypeReferences,
+  collectEntityTypeUses,
   type EntityAttributeReferenceHit,
   type EntityTypeReferenceHit,
 } from '@codaco/protocol-validation';
@@ -45,11 +45,16 @@ const groupBy = <T>(items: readonly T[], keyOf: (item: T) => string) => {
   return grouped;
 };
 
+// A type is used where something names it, and where something reads one of its
+// attributes or dynamic attributes: a function in a filter can read those of a
+// type that its stage does not name, and deleting the type would leave it
+// reading nothing (`collectEntityTypeUses`).
+//
 // Memoises the entity-type walk for every consumer below, so the joined
 // indexes and the structured usage hits come from ONE traversal of the
 // protocol rather than one each.
-const getEntityTypeHits = createSelector(getProtocol, (protocol) =>
-  protocol ? collectEntityTypeReferences(protocol) : [],
+const getEntityTypeUses = createSelector(getProtocol, (protocol) =>
+  protocol ? collectEntityTypeUses(protocol) : [],
 );
 
 const collectTypeIndex = (
@@ -57,39 +62,43 @@ const collectTypeIndex = (
   entity: 'node' | 'edge',
 ): Record<string, string> => {
   const index: Record<string, string> = {};
-  for (const hit of hits) {
-    if (hit.entity === entity) index[hit.path.join('.')] = hit.typeId;
-  }
+  hits.forEach((hit, position) => {
+    if (hit.entity === entity) {
+      index[`${hit.path.join('.')}#${position}`] = hit.typeId;
+    }
+  });
   return index;
 };
 
 /**
  * Returns index of used edge types.
- * Keys use the dotted-array format produced by collectEntityTypeReferences,
- * e.g. `stages.0.edges.0.subject.type`. Values are the edge type id strings.
+ * Keys use the dotted-array format of the paths of `collectEntityTypeUses`,
+ * e.g. `stages.0.edges.0.subject.type`, with the use's position among them all
+ * after it (`#3`), because text at one path can read attributes of two types.
+ * Values are the edge type id strings.
  *
  * Only the VALUES are read (`utils.buildSearch`, in `makeGetEntityWithUsage`
  * and `getEntityTypeIsUsed`): "is this type referenced at all". Anything that
  * needs to say WHERE reads `getEntityTypeUsageHitsById` instead, whose paths
  * are still arrays.
  *
- * @returns {object} in format: { [dotted-path]: typeId }
+ * @returns {object} in format: { [dotted-path#position]: typeId }
  */
-const getEdgeIndex = createSelector(getEntityTypeHits, (hits) =>
+const getEdgeIndex = createSelector(getEntityTypeUses, (hits) =>
   collectTypeIndex(hits, 'edge'),
 );
 
 /**
  * Returns index of used node types. See `getEdgeIndex` for the key format and
  * for why only its values are consumed.
- * @returns {object} in format: { [dotted-path]: typeId }
+ * @returns {object} in format: { [dotted-path#position]: typeId }
  */
-const getNodeIndex = createSelector(getEntityTypeHits, (hits) =>
+const getNodeIndex = createSelector(getEntityTypeUses, (hits) =>
   collectTypeIndex(hits, 'node'),
 );
 
 /**
- * Every entity-type reference, grouped by the type id it names — the
+ * Every use of an entity type, grouped by the id of the type — the
  * structured counterpart of the joined indexes above, for consumers that need
  * to report WHERE a type is used.
  *
@@ -98,7 +107,7 @@ const getNodeIndex = createSelector(getEntityTypeHits, (hits) =>
  * carries its own `entity` anyway.
  */
 export const getEntityTypeUsageHitsById = createSelector(
-  [getEntityTypeHits],
+  [getEntityTypeUses],
   (hits) => groupBy(hits, (hit) => hit.typeId),
 );
 

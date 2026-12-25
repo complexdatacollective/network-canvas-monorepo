@@ -105,7 +105,7 @@ it('getUsageAsStageMeta() produces stage links for stage-scoped paths', () => {
 });
 
 it('getUsageAsStageMeta() describes type-reference hits (e.g. a composer edge type)', () => {
-  // Node/edge type usage comes from collectEntityTypeReferences, whose hits
+  // Node/edge type usage comes from collectEntityTypeUses, whose hits
   // carry a path array of exactly the same shape as the attribute collector's.
   const usage = [
     at('stages', 1, 'edges', 0, 'subject', 'type'),

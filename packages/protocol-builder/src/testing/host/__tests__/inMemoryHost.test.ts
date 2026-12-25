@@ -6,7 +6,10 @@ import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schem
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { assembleProtocolSections } from '@codaco/protocol-builder-core/sections/protocol-document';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import { validateProtocol } from '@codaco/protocol-validation';
+import {
+  dynamicValueNameFor,
+  validateProtocol,
+} from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
@@ -749,6 +752,70 @@ describe('the in-memory host', () => {
 
     expect(applied.changedSections).toEqual([spare]);
     expect(subject.store.has(spare)).toBe(false);
+  });
+
+  it('refuses deleting a node type whose attribute a function in a filter reads', async () => {
+    const spare = sectionId({ kind: 'codebookNode', typeId: SPARE });
+    const size = testVariableId('spare size');
+    const sum = testId('sum');
+    const sections = sectionsFromProtocol(FIXTURE);
+    const reading = {
+      ...sections[SOCIOGRAM],
+      functions: {
+        [sum]: {
+          function: 'add',
+          values: [
+            {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'node',
+                variableId: size,
+              }),
+            },
+            { number: 1 },
+          ],
+        },
+      },
+      filter: {
+        rules: [
+          {
+            type: 'function',
+            id: testId('sum rule'),
+            options: { function: sum, operator: 'GREATER_THAN', value: 3 },
+          },
+        ],
+      },
+    };
+    const subject = createInMemoryHost({
+      sections: {
+        ...sections,
+        [spare]: nodeTypeFixture({
+          name: 'Spare',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: { [size]: { name: 'size', type: 'number' } },
+        }),
+        [SOCIOGRAM]: reading,
+      },
+    });
+
+    const { refusal, isSuccess } = await attempt(
+      subject.adapter,
+      'RefactorDeleteEntityType',
+      { protocolId: subject.protocolId, entity: 'node', typeId: SPARE },
+    );
+
+    expect(isSuccess).toBe(false);
+    expect(revealed(refusalData(refusal))).toMatchObject({
+      remaining: [
+        {
+          sectionId: SOCIOGRAM,
+          path: ['functions', sum, 'values', 0, 'value'],
+        },
+      ],
+    });
+    expect(subject.store.has(spare)).toBe(true);
+    expect(subject.store.read(SOCIOGRAM).document).toEqual(reading);
   });
 
   it('refuses deleting a node type an endpoint rule names', async () => {
