@@ -8,8 +8,11 @@
  * time zone, so the date is the one in UTC, which every host that runs the
  * export writes the same. It is never the date of the export. Undefined where
  * the time is missing or is not one.
+ *
+ * During the interview Today's date is another date, the one in the device's
+ * time zone (`interviewDate` in @codaco/interview).
  */
-export const interviewDate = ({
+export const exportedInterviewDate = ({
   start,
   finish,
 }: Readonly<{

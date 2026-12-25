@@ -27,7 +27,7 @@ export function startsWithNothingToShow({
   const availability = buildStageAvailabilityMap(
     { stages, codebook: protocol.codebook },
     createInitialNetwork(),
-    interviewDate(null),
+    interviewDate(),
   );
   return availability[stageIndex]?.kind === 'empty';
 }

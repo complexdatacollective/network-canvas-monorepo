@@ -710,7 +710,7 @@ describe('PreviewHost', () => {
         getLastAvailableAuthoredStageIndex(
           call.payload.protocol,
           call.payload.session.network,
-          interviewDate(null),
+          interviewDate(),
         ),
       ).toBe(4);
       expect(call.initialStageOverrideIndex).toBeUndefined();
@@ -749,7 +749,7 @@ describe('PreviewHost', () => {
         getLastAvailableAuthoredStageIndex(
           call.payload.protocol,
           call.payload.session.network,
-          interviewDate(null),
+          interviewDate(),
         ),
       ).toBe(0);
       expect(call.initialStageOverrideIndex).toBe(3);

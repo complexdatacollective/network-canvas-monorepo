@@ -66,8 +66,8 @@ const withValues = <Entity extends NcEntity>(
  * interview. `network` must be the whole network as the interview recorded
  * it, before an export numbers its nodes and divides it into files: the
  * definitions count nodes and ask about edges. `date` is what Today's date is
- * (`interviewDate`). The network that is given is not changed. A schema 8
- * protocol has no dynamic attributes.
+ * (`exportedInterviewDate`). The network that is given is not changed. A
+ * schema 8 protocol has no dynamic attributes.
  */
 export const addDynamicAttributeValues = (
   network: NcNetwork,

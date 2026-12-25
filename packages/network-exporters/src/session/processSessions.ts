@@ -13,7 +13,7 @@ import type {
 import type { ExportOptions } from '../options';
 import type { ExportFailure } from '../output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
-import { interviewDate } from '../utils/interviewDate';
+import { exportedInterviewDate } from '../utils/exportedInterviewDate';
 import { addDynamicAttributeValues } from './addDynamicAttributeValues';
 import { collectProtocolHashes } from './collectProtocolHashes';
 import groupByProtocolProperty from './groupByProtocolProperty';
@@ -68,7 +68,7 @@ export const processSessions = (
               NcNetworkSchema.parse(s.network),
               protocol,
               {
-                date: interviewDate({
+                date: exportedInterviewDate({
                   start: s.startTime.toISOString(),
                   finish: s.finishTime?.toISOString(),
                 }),

@@ -11,7 +11,7 @@ import {
 import type { ExportOptions } from '../../options';
 import type { ExportWarning } from '../../output';
 import type { ExportFileNetwork } from '../../session/exportFile';
-import { interviewDate } from '../../utils/interviewDate';
+import { exportedInterviewDate } from '../../utils/exportedInterviewDate';
 import getDataElementGenerator from './generateDataElements';
 import getKeyElementGenerator from './generateKeyElements';
 import { caseIdAttribute, setUpXml } from './helpers';
@@ -76,7 +76,7 @@ async function graphMLGenerator(
       nodes: network.nodes,
       edges: network.edges,
       ego: network.ego,
-      date: interviewDate({
+      date: exportedInterviewDate({
         start: network.sessionVariables[sessionStartTimeProperty],
         finish: network.sessionVariables[sessionFinishTimeProperty],
       }),

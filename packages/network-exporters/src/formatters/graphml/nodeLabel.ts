@@ -158,7 +158,7 @@ export const nodeLabeller = (
     nodes: NcNode[];
     edges: readonly EdgeWithResequencedID[];
     ego: NcEgo;
-    /** What Today's date is in a Label (`interviewDate`). */
+    /** What Today's date is in a Label (`exportedInterviewDate`). */
     date: string | undefined;
   }>,
 ): ((node: NcNode) => string | undefined) => {

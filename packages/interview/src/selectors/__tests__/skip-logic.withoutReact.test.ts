@@ -17,7 +17,7 @@ describe('./stage-availability', () => {
       getLastAvailableAuthoredStageIndex(
         { stages: [{ id: 'first' }], codebook: {} },
         { ego: { _uid: 'ego', attributes: {} }, nodes: [], edges: [] },
-        interviewDate(null),
+        interviewDate(),
       ),
     ).toBe(0);
   });

@@ -50,7 +50,7 @@ type UIState = {
 
 // A function, so that the date is read each time a store is made.
 const initialState = (): UIState => {
-  const today = interviewDate(null);
+  const today = interviewDate();
   return {
     today,
     stageDate: today,
@@ -106,7 +106,7 @@ const uiSlice = createSlice({
     }),
     // The participant is about to reach a stage, so the date is read again.
     dateRead: {
-      prepare: () => ({ payload: interviewDate(null) }),
+      prepare: () => ({ payload: interviewDate() }),
       reducer: (state, action: PayloadAction<string>) =>
         state.today === action.payload
           ? state
