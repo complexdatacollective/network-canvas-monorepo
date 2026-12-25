@@ -987,6 +987,40 @@ describe('two people', () => {
   });
 });
 
+describe('a draft that somebody discards while no other draft remains', () => {
+  const seeDiscarded = async () => {
+    const { client } = await open({ children: <p>The page</p> });
+    act(() => client.setSaves({ failed: true, retry: vi.fn() }));
+    act(() => client.setLease({ status: 'discarded' }));
+    expect(
+      await screen.findByRole('heading', { name: 'The draft was discarded' }),
+    ).toBeVisible();
+  };
+
+  it('offers a copy, and says that the protocol still exists', async () => {
+    await seeDiscarded();
+    expect(
+      screen.getByText(/The published versions of the protocol stay/),
+    ).toBeVisible();
+    expect(screen.queryByText(/was deleted/)).not.toBeInTheDocument();
+    expect(screen.queryByText('The page')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Download a copy' }),
+    ).toBeVisible();
+  });
+
+  it('leads to the protocol without a question about the lost change', async () => {
+    await seeDiscarded();
+    fireEvent.click(screen.getByRole('link', { name: 'Open the protocol' }));
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith(
+        `/dashboard/protocols/${studySummary.lineageId}`,
+      ),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
 describe('saving', () => {
   it('shows a change that was not saved, and saves it again', async () => {
     const retry = vi.fn();

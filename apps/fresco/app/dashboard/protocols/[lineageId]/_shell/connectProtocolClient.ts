@@ -177,6 +177,7 @@ function connectDraft({
   intl,
 }: SourceOptions): SourceConnection {
   let isDiscarding = false;
+  let isReplacing = false;
   const remote = connectRemote({
     url: RPC_URL,
     tabId,
@@ -204,7 +205,8 @@ function connectDraft({
     onMissing: async () => {
       // This tab leaves the protocol by itself when it deleted it.
       if (isDiscarding) throw new Error('The draft is being discarded');
-      if (await isProtocolDeleted(lineageId)) lease.end();
+      if (await isProtocolDeleted(lineageId)) lease.end('deleted');
+      else if (!isReplacing) lease.end('discarded');
     },
   });
   const lease = createLeaseClient({
@@ -289,7 +291,9 @@ function connectDraft({
       // No draft remains when Fresco cannot edit the live version. The feed
       // must then end, or `refresh` never resolves.
       isDiscarding = false;
+      isReplacing = true;
       await feed.refresh();
+      isReplacing = false;
       void writer.loadHistory();
     },
     intl,

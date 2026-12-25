@@ -65,6 +65,12 @@ const messages = defineMessages({
     description:
       'Reason why the draft of a protocol cannot be edited: a person has deleted the protocol while it was open.',
   },
+  discarded: {
+    id: 'fresco.ProtocolContext.discarded',
+    defaultMessage: 'The draft was discarded.',
+    description:
+      'Reason why the draft of a protocol cannot be edited: a person has discarded the draft while it was open. The published versions of the protocol still exist.',
+  },
   version: {
     id: 'fresco.ProtocolContext.version',
     defaultMessage: 'A published version cannot be changed.',
@@ -107,6 +113,8 @@ const useReason = (lease: LeaseView, source: SourceId): string | null => {
       return intl.formatMessage(messages.free);
     case 'deleted':
       return intl.formatMessage(messages.deleted);
+    case 'discarded':
+      return intl.formatMessage(messages.discarded);
     case 'version':
       return intl.formatMessage(messages.version);
     case 'connecting':

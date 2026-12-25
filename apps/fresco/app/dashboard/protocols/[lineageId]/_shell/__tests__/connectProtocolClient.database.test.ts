@@ -476,6 +476,23 @@ describe('discarding the draft', () => {
     expect(bodies.join()).not.toContain('WatchProtocol');
   });
 
+  it('tells the other tabs when no draft remains, and keeps the draft for a copy', async () => {
+    await publish(8, []);
+    const { client, nameNow } = await open('ben');
+    await until(client.lease, isStatus('editing'));
+    client.lease.release();
+    await until(client.lease, isStatus('free'));
+    const ada = await discard();
+    expect(ada.outcome).toEqual({ data: 'discarded', error: null });
+    wake();
+    await until(client.lease, isStatus('discarded'));
+    expect(nameNow()).toBe('Study');
+    client.lease.acquire();
+    expect(await client.lease.request()).toMatchObject({ error: null });
+    expect(client.lease.getSnapshot().status).toBe('discarded');
+    expect(ada.client.lease.getSnapshot().status).toBe('editing');
+  });
+
   it('does not say that somebody deleted a protocol that this tab deleted', async () => {
     const { client, outcome } = await discard();
     expect(outcome).toEqual({ data: 'deleted', error: null });
@@ -604,6 +621,8 @@ describe('two people', () => {
     const connected = fetch;
     const holding = Promise.withResolvers<void>();
     const caughtUp = Promise.withResolvers<void>();
+    // A renewal that is still being answered would bring the new lease too soon.
+    await vi.waitFor(() => expect(answering).toBe(0));
     // The lease of this tab ends, and the same tab gets another one.
     await prisma.protocolEditLease.updateMany({
       where: { lineageId: LINEAGE },

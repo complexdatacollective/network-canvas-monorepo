@@ -58,7 +58,7 @@ export default function StageCopyActions() {
         size="sm"
         value={content}
         label={intl.formatMessage(messages.copy)}
-        onCopyError={(error) => reportError(error, 'copyRemovedStage')}
+        onCopyError={(error) => reportError(error, 'copyKeptStage')}
       />
       <Button
         size="sm"

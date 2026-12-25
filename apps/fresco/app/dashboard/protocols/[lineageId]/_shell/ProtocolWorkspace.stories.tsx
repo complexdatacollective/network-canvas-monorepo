@@ -860,6 +860,32 @@ export const DeletedOnAPhone: Story = {
   play: seeDeleted,
 };
 
+const seeDiscarded: Story['play'] = async ({ canvasElement }) => {
+  await typeName(canvasElement, 'Welcome to our study');
+  server().setLease({ status: 'discarded' });
+  await expect(
+    await screen.findByRole('heading', { name: 'The draft was discarded' }),
+  ).toBeVisible();
+  await expect(
+    screen.getByRole('link', { name: 'Open the protocol' }),
+  ).toBeVisible();
+  await expectNoOverflow(canvasElement);
+};
+
+/** Another person has discarded the draft, and only published versions remain. */
+export const Discarded: Story = {
+  args: { address: { stageId: information } },
+  parameters: atInformation,
+  play: seeDiscarded,
+};
+
+export const DiscardedOnAPhone: Story = {
+  args: { address: { stageId: information }, name: longName },
+  parameters: atInformation,
+  globals: { viewport: { value: 'phone' } },
+  play: seeDiscarded,
+};
+
 /** The menu is a closed drawer, and the issues open beside it. */
 export const IssuesOnAPhone: Story = {
   globals: { viewport: { value: 'phone' } },
