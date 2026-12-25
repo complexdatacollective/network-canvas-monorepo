@@ -200,7 +200,7 @@ export const ChangeLabel = ({
     id={id}
     className={cx(
       'flex items-center gap-2 text-xs font-bold tracking-widest uppercase',
-      side === 'now' ? 'text-current/60' : 'text-primary',
+      side === 'now' ? 'text-current/70' : 'text-primary',
     )}
   >
     <span

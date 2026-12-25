@@ -1130,8 +1130,8 @@ const TranslationTableForm = ({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-start gap-2 px-6 py-4">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex flex-wrap items-start justify-end gap-2 px-6 py-4">
+        <div className="flex min-w-0 flex-1 basis-72 flex-wrap items-center gap-x-3 gap-y-2">
           {heading}
           <InputField
             id={searchId}
