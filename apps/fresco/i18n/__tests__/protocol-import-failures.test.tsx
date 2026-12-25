@@ -634,7 +634,7 @@ describe('importing a protocol with files', () => {
       name: '“Stored protocol” was imported as a draft',
     });
     expect(
-      within(dialog).getByRole('list', { name: 'Stage 1: Finish Interview' }),
+      within(dialog).getByRole('list', { name: 'Stage “Finish Interview”' }),
     ).toBeVisible();
   });
 
