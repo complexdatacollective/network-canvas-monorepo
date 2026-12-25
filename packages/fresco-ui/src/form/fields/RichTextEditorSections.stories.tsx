@@ -15,6 +15,8 @@ import {
   blockChromeProblems,
   CHROME_BLOCK_SELECTOR,
   handleOfPointedSection,
+  pickUpHandle,
+  pointer,
   settledAt,
   tabOfPointedBlock,
 } from '../../storybook-support/blockChrome';
@@ -1010,27 +1012,6 @@ const unreachedPointsOf = (element: HTMLElement): string[] => {
   });
 };
 
-/** Sends a pointer event at (`x`, `y`) of the window, as a mouse does. */
-const pointer = (
-  type: 'pointerdown' | 'pointermove' | 'pointerup',
-  on: EventTarget,
-  x: number,
-  y: number,
-) =>
-  on.dispatchEvent(
-    new PointerEvent(type, {
-      bubbles: true,
-      cancelable: true,
-      clientX: x,
-      clientY: y,
-      pointerId: 1,
-      pointerType: 'mouse',
-      isPrimary: true,
-      button: 0,
-      buttons: type === 'pointerup' ? 0 : 1,
-    }),
-  );
-
 /**
  * Picks `section` up by its handle, from whatever the pointer reaches at the
  * handle's middle, and moves the pointer in steps to (`x`, `y`). Returns
@@ -1042,23 +1023,7 @@ const pickUpByHandle = async (
   to: Readonly<{ x: number; y: number }>,
   where: 'middle' | 'top' = 'middle',
 ) => {
-  const from = (await handleOf(editor, section, where)).getBoundingClientRect();
-  const x = from.left + from.width / 2;
-  const y = from.top + from.height / 2;
-  const grabbed = section.ownerDocument.elementFromPoint(x, y);
-  if (grabbed === null) throw new Error('Nothing under the handle');
-  const page = section.ownerDocument;
-  pointer('pointerdown', grabbed, x, y);
-  const steps = 12;
-  for (let step = 1; step <= steps; step += 1) {
-    pointer(
-      'pointermove',
-      page,
-      x + ((to.x - x) * step) / steps,
-      y + ((to.y - y) * step) / steps,
-    );
-  }
-  return () => pointer('pointerup', page, to.x, to.y);
+  return pickUpHandle(await handleOf(editor, section, where), to);
 };
 
 /**

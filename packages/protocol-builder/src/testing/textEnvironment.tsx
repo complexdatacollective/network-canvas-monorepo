@@ -10,6 +10,7 @@ import {
   type DynamicTextEnvironment,
   DynamicTextEnvironmentContext,
 } from '../fields/dynamicText/editorEnvironment.ts';
+import { createNewConditionalSections } from '../fields/dynamicText/newConditionalSections.ts';
 import { entitiesInContext } from '../fields/dynamicText/useEditorEnvironment.ts';
 import { namingFor } from '../fields/dynamicText/valueNaming.ts';
 import { asConditionDraft } from '../localization/conditionText.ts';
@@ -20,6 +21,8 @@ import { type ConditionScope, ruleReadingOf } from '../rules/conditionScope.ts';
 import { shortConditionSentence } from '../rules/shortRuleSentence.ts';
 
 type Conditions = Readonly<Record<string, unknown>>;
+
+const NO_NEW_SECTIONS = createNewConditionalSections();
 
 /**
  * Gives the settings of logic the environment that they need
@@ -106,8 +109,7 @@ export function TextEnvironment({
         ruleReadingOf(scope, condition.about, { localization, locale }),
       );
     },
-    pendingConditionalSection: null,
-    setPendingConditionalSection: () => undefined,
+    newSections: NO_NEW_SECTIONS,
     casesAtOpening: new Set(),
     setCasesAtOpening: () => undefined,
   };

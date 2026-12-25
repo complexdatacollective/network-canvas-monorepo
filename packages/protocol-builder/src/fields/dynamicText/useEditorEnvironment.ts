@@ -39,6 +39,7 @@ import {
 } from './editorEnvironment.ts';
 import { functionsOf } from './functionCatalog.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
+import { createNewConditionalSections } from './newConditionalSections.ts';
 import { namingFor, type ValueNaming } from './valueNaming.ts';
 
 const NOTHING: Readonly<Record<string, unknown>> = Object.freeze({});
@@ -200,8 +201,7 @@ export function useEditorEnvironment({
       allowEgoRules ||
       writeDefinitions !== undefined ||
       Object.keys(codebook?.interview?.dynamicAttributes ?? {}).length > 0);
-  const [pendingConditionalSection, setPendingConditionalSection] =
-    useState<HTMLElement | null>(null);
+  const [newSections] = useState(createNewConditionalSections);
   const [casesAtOpening, setCasesAtOpening] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -286,8 +286,7 @@ export function useEditorEnvironment({
             : undefined,
         ),
       ),
-    pendingConditionalSection,
-    setPendingConditionalSection,
+    newSections,
     casesAtOpening,
     setCasesAtOpening,
   };

@@ -160,6 +160,55 @@ export const handleOfPointedSection = async (
   });
 };
 
+/** Sends a pointer event at (`x`, `y`) of the window, as a mouse does. */
+export const pointer = (
+  type: 'pointerdown' | 'pointermove' | 'pointerup',
+  on: EventTarget,
+  x: number,
+  y: number,
+) =>
+  on.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+      pointerId: 1,
+      pointerType: 'mouse',
+      isPrimary: true,
+      button: 0,
+      buttons: type === 'pointerup' ? 0 : 1,
+    }),
+  );
+
+/**
+ * Picks a block up by its `handle`, from whatever the pointer reaches at the
+ * handle's middle, and moves the pointer in steps to (`x`, `y`). Returns
+ * what lets the block go there.
+ */
+export const pickUpHandle = (
+  handle: HTMLElement,
+  to: Readonly<{ x: number; y: number }>,
+) => {
+  const from = handle.getBoundingClientRect();
+  const x = from.left + from.width / 2;
+  const y = from.top + from.height / 2;
+  const page = handle.ownerDocument;
+  const grabbed = page.elementFromPoint(x, y);
+  if (grabbed === null) throw new Error('Nothing under the handle');
+  pointer('pointerdown', grabbed, x, y);
+  const steps = 12;
+  for (let step = 1; step <= steps; step += 1) {
+    pointer(
+      'pointermove',
+      page,
+      x + ((to.x - x) * step) / steps,
+      y + ((to.y - y) * step) / steps,
+    );
+  }
+  return () => pointer('pointerup', page, to.x, to.y);
+};
+
 /**
  * What the chrome drawn for `block` covers that it must not, one line for
  * each: another block's line, the block's own content (`BLOCK_OWN_CONTENT`),

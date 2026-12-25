@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import {
   handleOfPointedSection,
+  pickUpHandle,
   settledAt,
 } from '@codaco/fresco-ui/storybook-support/blockChrome';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
@@ -422,6 +423,143 @@ export const LeftWithoutChoosing: Story = {
     await userEvent.click(canvas.getByRole('textbox'));
     await userEvent.keyboard(withMod('z'));
     await expect(sectionsIn(canvasElement)).toHaveLength(0);
+  },
+};
+
+const BETWEEN_LINES = 'Thank you for taking part.\n\nTake your time.';
+
+/**
+ * Puts a section in between the two lines, whose cases depend on rules, and
+ * resolves with its handle.
+ */
+const putInBetweenLines = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByText('Thank you for taking part.'));
+  await chooseFromInsertMenu(canvasElement, /^Conditional section/);
+  await userEvent.click(await canvas.findByRole('option', { name: /^Rules/ }));
+  const kind = await canvas.findByRole('combobox', {
+    name: /Cases depend on/,
+  });
+  await waitFor(() => expect(kind).toHaveFocus());
+  const [section] = sectionsIn(canvasElement);
+  if (section === undefined) throw new Error('No section');
+  return handleOfPointedSection(
+    canvas.getByRole('textbox', { name: 'Page content' }),
+    section,
+  );
+};
+
+/** Whether the section is drawn after the last line, with its settings. */
+const expectMovedToTheEnd = (canvasElement: HTMLElement) =>
+  waitFor(() => {
+    const [section, ...others] = sectionsIn(canvasElement);
+    expect(others).toHaveLength(0);
+    if (section === undefined) throw new Error('No section');
+    expect(
+      within(canvasElement)
+        .getByText('Take your time.')
+        .compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(settingsIn(canvasElement)).toBeInTheDocument();
+  });
+
+const leave = (canvasElement: HTMLElement) =>
+  userEvent.click(within(canvasElement).getByText('Page content'));
+
+/**
+ * One just put in that is moved before it has a rule is still taken back as
+ * it is left. The keyboard stays with the section as it moves, so that it can
+ * be moved again.
+ */
+export const MovedByTheKeyboardAndLeft: Story = {
+  args: { message: BETWEEN_LINES },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await putInBetweenLines(canvasElement));
+    await waitFor(() =>
+      expect(sectionsIn(canvasElement)[0]).toHaveAttribute('data-selected'),
+    );
+    await userEvent.keyboard(withMod('{Shift>}{ArrowDown}{/Shift}'));
+    await expectMovedToTheEnd(canvasElement);
+    await expect(
+      canvas.getByRole('textbox', { name: 'Page content' }),
+    ).toHaveFocus();
+    await leave(canvasElement);
+    await waitFor(() => expect(sectionsIn(canvasElement)).toHaveLength(0));
+    await expect(messageIn(canvasElement)).toBe(BETWEEN_LINES);
+  },
+};
+
+export const MovedByItsHandleAndLeft: Story = {
+  args: { message: BETWEEN_LINES },
+  play: async ({ canvasElement }) => {
+    const handle = await putInBetweenLines(canvasElement);
+    const last = within(canvasElement)
+      .getByText('Take your time.')
+      .getBoundingClientRect();
+    pickUpHandle(handle, { x: last.left + 2, y: last.bottom - 2 })();
+    await expectMovedToTheEnd(canvasElement);
+    await leave(canvasElement);
+    await waitFor(() => expect(sectionsIn(canvasElement)).toHaveLength(0));
+    await expect(messageIn(canvasElement)).toBe(BETWEEN_LINES);
+  },
+};
+
+/** Moved once it has a rule, it stays as it is left. */
+export const MovedWithARule: Story = {
+  args: { message: BETWEEN_LINES },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await putInBetweenLines(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Add a rule' }));
+    const dialog = await body.findByRole('dialog', {
+      name: 'Construct a Rule',
+    });
+    await userEvent.click(within(dialog).getByRole('radio', { name: /^Node/ }));
+    await userEvent.click(
+      await within(dialog).findByRole('option', { name: /^Attribute/ }),
+    );
+    await userEvent.click(
+      await within(dialog).findByRole('combobox', { name: /^Node attribute/ }),
+    );
+    // Found by its marker, as the dialog under it is still in the
+    // accessibility tree.
+    const attributes = await waitFor(() => {
+      const opened = body
+        .getAllByRole('listbox')
+        .find((list) => list.closest('[data-attribute-picker-popup]'));
+      if (opened === undefined) throw new Error('No list of attributes');
+      return opened;
+    });
+    await userEvent.click(
+      within(attributes).getByRole('option', { name: 'age' }),
+    );
+    await userEvent.selectOptions(
+      await within(dialog).findByRole('combobox', { name: /Operator/ }),
+      'EXISTS',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Finish and Close' }),
+    );
+    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
+    const [section] = sectionsIn(canvasElement);
+    if (section === undefined) throw new Error('No section');
+    await userEvent.click(
+      await handleOfPointedSection(
+        canvas.getByRole('textbox', { name: 'Page content' }),
+        section,
+      ),
+    );
+    await waitFor(() => expect(section).toHaveAttribute('data-selected'));
+    await userEvent.keyboard(withMod('{Shift>}{ArrowDown}{/Shift}'));
+    await expectMovedToTheEnd(canvasElement);
+    await leave(canvasElement);
+    await waitFor(() => expect(settingsIn(canvasElement)).toBeNull());
+    await expect(sectionsIn(canvasElement)).toHaveLength(1);
+    await expect(messageIn(canvasElement)).toMatch(
+      /^Thank you for taking part\.\n\nTake your time\.\n\n\{/,
+    );
   },
 };
 

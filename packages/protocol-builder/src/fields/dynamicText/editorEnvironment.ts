@@ -12,6 +12,7 @@ import type {
 
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
 import type { ConditionScope } from '../../rules/conditionScope.ts';
+import type { NewConditionalSections } from './newConditionalSections.ts';
 import type { ValueNaming } from './valueNaming.ts';
 
 /**
@@ -187,12 +188,8 @@ export type DynamicTextEnvironment = Readonly<{
    * one short phrase, or empty for one with none.
    */
   conditionSentence: (conditionId: string) => string;
-  /**
-   * The conditional section just put in from the toolbar, until its view has
-   * taken note that it is new; null otherwise.
-   */
-  pendingConditionalSection: HTMLElement | null;
-  setPendingConditionalSection: (element: HTMLElement | null) => void;
+  /** The conditional sections just put in from the toolbar, until left. */
+  newSections: NewConditionalSections;
   /**
    * The cases that the conditional section whose settings are shown had as
    * they opened (none, for a section just put in). What is wrong with the

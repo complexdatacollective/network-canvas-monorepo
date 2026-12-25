@@ -374,7 +374,7 @@ export function DynamicMessageEditor({
     });
   const conditionValues = environment.conditions.values;
   const writesConditions = environment.conditions.writes;
-  const { setPendingConditionalSection } = environment;
+  const { newSections } = environment;
 
   const pillsKey = JSON.stringify([
     pillLabelsKey,
@@ -439,6 +439,7 @@ export function DynamicMessageEditor({
       }),
     write: (next) => {
       const written = documentToMessage(next, format);
+      newSections.keepOnlyIn(next);
       fields?.onFieldTextsChange?.(written.fieldTexts);
       functionPills.write(next);
       return written.message;
@@ -478,12 +479,17 @@ export function DynamicMessageEditor({
     if (kind === undefined) return;
     const { state, written } = newLogicOfKind(kind, choices);
     const { meta, branches } = conditionalSectionOf(state, locale);
+    // Said first, as the section is drawn while it is put in.
+    newSections.begin(meta);
     const element =
       commands.current?.insertConditionalSection(meta, branches) ?? null;
+    if (element === null) {
+      newSections.end(meta);
+      return;
+    }
     // The text is changed first and the owner after it, as the field hands
     // the editor its own document back only while it writes the message.
-    if (element !== null) writeConditionsTo(environment, written);
-    setPendingConditionalSection(element);
+    writeConditionsTo(environment, written);
   };
 
   // Takes the value whose editor is open out of the wording that it is in.

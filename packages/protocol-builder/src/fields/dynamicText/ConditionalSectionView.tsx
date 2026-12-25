@@ -39,6 +39,7 @@ import {
   LogicWordingOnly,
   logicWithoutRules,
 } from './LogicSettingsControls.tsx';
+import type { NewSectionPhase } from './newConditionalSections.ts';
 
 const messages = defineMessages({
   addNumberForms: {
@@ -48,12 +49,6 @@ const messages = defineMessages({
       'Button at the foot of a conditional section that has a case for singular or plural numbers, shown when the section lacks cases for some of the number forms of the language being edited, which can happen when the section was copied from another language. It adds the missing cases, empty. language is the name of the language being edited, such as “Arabic”.',
   },
 });
-
-/**
- * How far a section just put in has got: what its cases depend on is still to
- * be chosen, or it has been chosen and the settings have not yet been left.
- */
-type Phase = 'choosing' | 'settings';
 
 /**
  * A conditional section in researcher text. At rest it is its cases, each
@@ -69,7 +64,8 @@ type Phase = 'choosing' | 'settings';
  * until that is chosen. It is taken back, as if it had never been put in, if
  * the researcher leaves it before that, or leaves it with cases that depend
  * on rules, none of which has a rule, and nothing written in any: a condition
- * with no rules cannot be saved.
+ * with no rules cannot be saved. Moving it does not leave it: the editor then
+ * draws it with a new view, which goes on from what `newSections` says.
  */
 function ConditionalSectionView({
   meta,
@@ -84,12 +80,7 @@ function ConditionalSectionView({
 }: RichTextConditionalSectionViewProps) {
   const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
-  const {
-    pendingConditionalSection,
-    setPendingConditionalSection,
-    setCasesAtOpening,
-    changesLogic,
-  } = environment;
+  const { newSections, setCasesAtOpening, changesLogic } = environment;
   const { name: languageName } = useLanguageNaming();
   const { state, change, formScope } = useConditionalSectionSettings(
     meta,
@@ -102,22 +93,20 @@ function ConditionalSectionView({
   );
   const removeBlock = useConditionalSectionRemoval(remove, branchesWithContent);
   const root = useRef<HTMLDivElement>(null);
-  const [phase, setPhase] = useState<Phase | null>(null);
+  const [phase, setPhase] = useState<NewSectionPhase | null>(
+    () => newSections.of(meta)?.phase ?? null,
+  );
   const choosing = phase === 'choosing';
 
-  // The toolbar names the block by the element that the editor drew it in,
-  // which contains this one.
+  // Its `meta` changes with what its cases depend on.
+  const knownAs = useRef(meta);
   useLayoutEffect(() => {
-    if (
-      root.current === null ||
-      pendingConditionalSection?.contains(root.current) !== true
-    ) {
-      return;
-    }
-    setPendingConditionalSection(null);
-    // oxlint-disable-next-line react/set-state-in-effect -- which block is new is known only by the element that it is drawn in
-    setPhase('choosing');
-  }, [pendingConditionalSection, setPendingConditionalSection]);
+    const keyboardIn = newSections.of(knownAs.current)?.keyboardIn ?? null;
+    if (knownAs.current !== meta) newSections.end(knownAs.current);
+    knownAs.current = meta;
+    if (phase === null) newSections.end(meta);
+    else newSections.record(meta, { phase, keyboardIn });
+  }, [newSections, meta, phase]);
 
   // Part of putting the block in, for the stage's Undo, not a deletion.
   const join = useJoinStageStep();
@@ -142,16 +131,18 @@ function ConditionalSectionView({
   }, [open, isNew, setCasesAtOpening]);
 
   // A block just put in takes the keyboard to the choice, and then to the
-  // settings that take its place.
+  // settings that take its place: once each, so not as the block is moved.
   const shown = choosing ? 'choice' : open ? 'settings' : null;
   useEffect(() => {
-    if (!isNew || shown === null || root.current === null) return;
+    if (phase === null || shown === null || root.current === null) return;
+    if (newSections.of(knownAs.current)?.keyboardIn === shown) return;
+    newSections.record(knownAs.current, { phase, keyboardIn: shown });
     const control = firstSettingsControlIn(root.current);
     control?.focus({ preventScroll: true });
     control
       ?.closest('[data-logic-settings]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [isNew, shown]);
+  }, [newSections, phase, shown]);
 
   const choose = async (kind: LogicKind) => {
     if (kind !== state.kind) {
