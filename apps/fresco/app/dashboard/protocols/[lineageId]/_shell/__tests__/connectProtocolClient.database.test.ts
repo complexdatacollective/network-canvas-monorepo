@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { Readable } from '@codaco/protocol-builder/host/editorHost';
+import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 import { POST } from '~/app/api/protocol-editing/rpc/route';
 import { SESSION_COOKIE_NAME } from '~/lib/auth/session';
 import { prisma } from '~/lib/db';
+import type { Prisma } from '~/lib/db/generated/client';
 import {
   clearDrafts,
   createDraft,
@@ -45,6 +47,8 @@ vi.mock('~/actions/protocolEditing', () => ({
   isProtocolDeleted: async (lineageId: string) =>
     (await prisma.protocolDraft.count({ where: { lineageId } })) === 0,
 }));
+vi.mock('~/lib/activityFeed', () => ({ addEvent: () => undefined }));
+vi.mock('~/lib/cache', () => ({ safeUpdateTag: () => undefined }));
 vi.mock('~/lib/posthog-client', () => ({
   captureClientEvent: () => undefined,
   captureClientException: () => undefined,
@@ -335,6 +339,74 @@ describe('one person who edits', () => {
     failed.retry();
     expect(await client.saves.settled()).toBe(false);
     expect(lost.getSnapshot()).toBe(true);
+  });
+});
+
+describe('discarding the draft', () => {
+  const publish = (schemaVersion: number, stages: Prisma.InputJsonArray) =>
+    prisma.protocol.create({
+      data: {
+        id: LINEAGE,
+        hash: 'version-1',
+        name: 'Published',
+        schemaVersion,
+        lastModified: new Date(),
+        stages,
+        codebook: {},
+      },
+    });
+  const discard = async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    await host.edit({ type: 'setDetails', name: 'Friends' });
+    const outcome = await logins.run('login-ada', client.versions.discard);
+    return { client, nameNow, outcome };
+  };
+
+  it('shows the live version when Fresco can edit it', async () => {
+    await publish(CURRENT_SCHEMA_VERSION, [
+      {
+        id: '00000000-0000-4000-8000-000000000001',
+        type: 'FinishSession',
+        mode: 'confirmation',
+        label: 'Finish',
+        content: { en: 'Finish the interview' },
+        finishedContent: { en: 'Thank you' },
+        outcome: 'completed',
+      },
+    ]);
+    const { outcome, nameNow } = await discard();
+    expect(outcome).toEqual({ data: 'discarded', error: null });
+    expect(nameNow()).toBe('Published');
+  });
+
+  it('ends when no draft remains, because the live version has an older schema', async () => {
+    await publish(8, []);
+    const { client, outcome } = await discard();
+    expect(outcome).toEqual({ data: 'discarded', error: null });
+    expect(
+      await prisma.protocolDraft.count({ where: { lineageId: LINEAGE } }),
+    ).toBe(1);
+    expect(client.lease.getSnapshot().status).toBe('editing');
+
+    // The page no longer asks for a draft that is not stored.
+    await vi.waitFor(() => expect(answering).toBe(0));
+    bodies = [];
+    wake();
+    await vi.waitFor(() => expect(bodies.join()).toContain('RenewLease'));
+    expect(bodies.join()).not.toContain('WatchProtocol');
+  });
+
+  it('does not say that somebody deleted a protocol that this tab deleted', async () => {
+    const { client, outcome } = await discard();
+    expect(outcome).toEqual({ data: 'deleted', error: null });
+    const before = bodies.length;
+    wake();
+    await vi.waitFor(() =>
+      expect(bodies.slice(before).join()).toContain('WatchProtocol'),
+    );
+    await vi.waitFor(() => expect(answering).toBe(0));
+    expect(client.lease.getSnapshot().status).not.toBe('deleted');
   });
 });
 

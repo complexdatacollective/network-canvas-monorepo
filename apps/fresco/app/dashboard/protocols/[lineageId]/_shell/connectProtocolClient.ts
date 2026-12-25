@@ -278,6 +278,9 @@ function connectDraft({
     fence: lease.fence,
     settled: writer.saves.settled,
     replaced: async () => {
+      // No draft remains when Fresco cannot edit the live version. The feed
+      // must then end, or `refresh` never resolves.
+      isDiscarding = false;
       await feed.refresh();
       void writer.loadHistory();
     },
