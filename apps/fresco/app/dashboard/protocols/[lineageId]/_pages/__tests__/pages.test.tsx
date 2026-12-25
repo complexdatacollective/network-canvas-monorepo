@@ -21,13 +21,21 @@ import Providers from '~/components/Providers';
 import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
+import {
+  createReviewStorage,
+  withReviewStorage,
+} from '~/lib/protocol-editing/testing/withReviewStorage';
 import type { LeaseView, SourceId } from '~/lib/protocol-editing/viewModels';
 
 import { ana, studySummary } from '../../_shell/__tests__/summaries';
 import ProtocolWorkspace from '../../_shell/ProtocolWorkspace';
 import CodebookPage from '../CodebookPage';
 import DetailsPage from '../DetailsPage';
+import LanguagesPage from '../LanguagesPage';
 import ResourcesPage from '../ResourcesPage';
+import ReviewPage from '../ReviewPage';
+import SummaryPage from '../SummaryPage';
+import { reviewedProtocol, storedReview, translatedProtocol } from './fixtures';
 
 const { pathname, search, router } = vi.hoisted(() => ({
   pathname: { current: '' },
@@ -91,7 +99,13 @@ const FOLLOWING: LeaseView = {
 const REASON = 'Ana Ruiz Ortega is editing, so you can only view the draft.';
 const FAMILY = '🧑‍🤝‍🧑';
 
-type Page = 'codebook' | 'resources' | 'details';
+type Page =
+  | 'codebook'
+  | 'resources'
+  | 'languages'
+  | 'summary'
+  | 'review'
+  | 'details';
 
 const open = async (
   page: Page,
@@ -183,7 +197,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   Element.prototype.scrollIntoView = vi.fn();
 });
-afterEach(() => window.history.replaceState(null, '', '/'));
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  vi.unstubAllGlobals();
+});
 
 describe('the Codebook page', () => {
   it('has its own title, once', async () => {
@@ -355,6 +372,231 @@ it('opens nothing for a link to another page, such as when this one was left', a
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+describe('the Languages page', () => {
+  it('has its own title, once', async () => {
+    const { main } = await open('languages', <LanguagesPage />, {
+      protocol: translatedProtocol,
+    });
+    expect(main.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(
+      main.getByRole('heading', { level: 1, name: 'Languages' }),
+    ).toBeInTheDocument();
+  });
+
+  it('says how many translations are removed with a language', async () => {
+    const { main, host } = await open('languages', <LanguagesPage />, {
+      protocol: translatedProtocol,
+    });
+    fireEvent.click(main.getByRole('button', { name: 'Remove Arabic' }));
+    const question = await screen.findByRole('dialog', {
+      name: 'Remove Arabic?',
+    });
+    expect(question).toHaveTextContent(
+      'The 1 translation written in Arabic will be deleted.',
+    );
+    expect(host.operations).toEqual([]);
+
+    fireEvent.click(
+      within(question).getByRole('button', { name: 'Remove language' }),
+    );
+    await waitFor(() =>
+      expect(main.queryByRole('button', { name: 'Remove Arabic' })).toBeNull(),
+    );
+    expect(host.operations).toHaveLength(1);
+  });
+
+  it('changes nothing for a person who can only view', async () => {
+    const { main, host } = await open('languages', <LanguagesPage />, {
+      protocol: translatedProtocol,
+      lease: FOLLOWING,
+    });
+    const add = main.getByRole('button', { name: 'Add languages' });
+    expect(add).toBeDisabled();
+    expect(
+      main.queryByRole('button', { name: 'Remove Arabic' }),
+    ).not.toBeEnabled();
+    expect(host.operations).toEqual([]);
+  });
+});
+
+describe('the Summary page', () => {
+  it('has its own title, once, and prints', async () => {
+    const print = vi.spyOn(window, 'print').mockReturnValue(undefined);
+    const { main } = await open('summary', <SummaryPage />);
+    expect(
+      main.getByRole('heading', { level: 1, name: 'Summary' }),
+    ).toBeInTheDocument();
+    fireEvent.click(main.getByRole('button', { name: 'Print' }));
+    expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it('prints the sheets and nothing around them', async () => {
+    const { main } = await open('summary', <SummaryPage />);
+    const sheet = main.getByRole('heading', { name: 'Contents' });
+    const workspace = document.querySelector('[data-protocol-workspace]');
+    const printed: string[] = [];
+    for (
+      let part: Element | null = sheet.closest('.protocol-summary-surface');
+      part !== null && part !== workspace;
+      part = part.parentElement
+    ) {
+      for (const beside of Array.from(part.parentElement?.children ?? [])) {
+        if (beside === part || beside.classList.contains('print:hidden')) {
+          continue;
+        }
+        printed.push(beside.textContent ?? '');
+      }
+    }
+    expect(printed.join('')).toBe('');
+  });
+
+  it('leads to the review only while the review is turned on', async () => {
+    const { main, host } = await open('summary', <SummaryPage />, {
+      protocol: reviewedProtocol,
+    });
+    expect(main.getByRole('link', { name: 'Review protocol' })).toHaveAttribute(
+      'href',
+      '/dashboard/protocols/study/draft/review',
+    );
+    await act(async () => {
+      await host.edit({ type: 'disableProtocolReview' });
+    });
+    expect(main.queryByRole('link', { name: 'Review protocol' })).toBeNull();
+  });
+});
+
+describe('the Review page', () => {
+  const OWN_MODEL = {
+    address: 'https://models.example.org/v1',
+    model: 'llama',
+    apiKey: '',
+  };
+  const reviewed = (
+    options: Omit<
+      NonNullable<Parameters<typeof open>[2]>,
+      'protocol' | 'adapt'
+    > = {},
+    stored = [storedReview('study')],
+  ) => {
+    const { records, storage } = createReviewStorage(stored, OWN_MODEL);
+    return open('review', <ReviewPage />, {
+      protocol: reviewedProtocol,
+      adapt: (client) => withReviewStorage(client, storage),
+      ...options,
+    }).then((opened) => ({ ...opened, records }));
+  };
+  const openProblem = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Review protocol/ }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /says little/ }));
+    const fix = await screen.findByRole('button', { name: 'Fix for me' });
+    // Until it is known whether the fix still fits the protocol.
+    await waitFor(() => expect(fix).not.toHaveAttribute('aria-disabled'));
+    return fix;
+  };
+  const nameOfFirstStage = (host: Awaited<ReturnType<typeof open>>['host']) =>
+    host.protocol.getSnapshot().protocol.stages[0]?.label;
+
+  it('says which address the server of the model must accept', async () => {
+    const { main } = await reviewed();
+    expect(main.getByText(/must accept requests from/)).toHaveTextContent(
+      window.location.origin,
+    );
+  });
+
+  it('is part of Summary, and adds no section to the menu', async () => {
+    await reviewed();
+    const menu = within(
+      screen.getAllByRole('navigation', { name: 'Sections' })[0]!,
+    );
+    expect(menu.queryByRole('link', { name: /review/i })).toBeNull();
+    expect(menu.getByRole('link', { name: 'Summary' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('applies a fix as one change for the person who edits', async () => {
+    const { host } = await reviewed();
+    fireEvent.click(await openProblem());
+    await waitFor(() =>
+      expect(nameOfFirstStage(host)).toBe('Welcome to the study'),
+    );
+    expect(host.operations).toHaveLength(1);
+  });
+
+  it.each([
+    ['a follower', { lease: FOLLOWING }, /Ana Ruiz Ortega is editing/],
+    ['a reader of a version', { source: 'v3' }, /published version 3/],
+  ] as const)(
+    'shows the review to %s, who cannot apply a fix',
+    async (_person, options, reason) => {
+      const { host, records } = await reviewed(options);
+      const before = records.get('study');
+      fireEvent.click(await openProblem());
+      expect(
+        await within(screen.getByRole('dialog')).findByText(reason),
+      ).toBeInTheDocument();
+      expect(host.operations).toEqual([]);
+      expect(nameOfFirstStage(host)).toBe(reviewedProtocol.stages[0]?.label);
+      expect(records).toEqual(new Map([['study', before]]));
+    },
+  );
+
+  it('says why a person who can only view cannot start a review', async () => {
+    const { main } = await reviewed({ lease: FOLLOWING }, []);
+    const button = await main.findByRole('button', { name: 'Review protocol' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAccessibleDescription(REASON);
+    fireEvent.click(button);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps a review running while another page is open, and asks only the model of the person', async () => {
+    const fetched = vi.fn(() => new Promise<never>(() => undefined));
+    vi.stubGlobal('fetch', fetched);
+    const { main, show } = await reviewed({}, []);
+    fireEvent.click(
+      await main.findByRole('button', { name: 'Review protocol' }),
+    );
+    for (let step = 0; step < 4; step += 1) {
+      await screen.findByRole('dialog');
+      fireEvent.click(
+        await screen.findByRole('button', { name: /^(Next|Continue)$/ }),
+      );
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    }
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Start review' }),
+    );
+    await waitFor(() => expect(fetched).toHaveBeenCalled());
+    expect(fetched.mock.calls).toEqual([
+      [`${OWN_MODEL.address}/chat/completions`, expect.anything()],
+    ]);
+
+    show(<DetailsPage />);
+    show(<ReviewPage />);
+    expect(
+      await screen.findByRole('button', { name: /Reviewing…/ }),
+    ).toBeInTheDocument();
+    expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
+  it('leads to the setting while the review is turned off', async () => {
+    const { main } = await open('review', <ReviewPage />, {
+      protocol: translatedProtocol,
+    });
+    expect(main.queryByRole('button', { name: /Review protocol/ })).toBeNull();
+    expect(
+      main.getByRole('link', { name: 'experimental features' }),
+    ).toHaveAttribute(
+      'href',
+      '/dashboard/protocols/study/draft/details#experiments',
+    );
+  });
+});
+
 describe('the Details page', () => {
   const nameField = () =>
     screen.getByRole('textbox', { name: /Protocol name/ });
@@ -503,6 +745,9 @@ describe('the Details page', () => {
 it.each([
   ['codebook', <CodebookPage key="page" />],
   ['resources', <ResourcesPage key="page" />],
+  ['languages', <LanguagesPage key="page" />],
+  ['summary', <SummaryPage key="page" />],
+  ['review', <ReviewPage key="page" />],
   ['details', <DetailsPage key="page" />],
 ] as const)(
   'says that the %s of a version in an older schema cannot be shown',

@@ -14,6 +14,7 @@
 @import '@codaco/fresco-ui/styles.css';
 @import '@codaco/interview/styles.css';
 @import '@codaco/protocol-builder/styles.css';
+@import '@codaco/protocol-builder/summary/protocol-summary.css';
 /* The schema 8 interview Fresco bundles for protocols kept at schema 8. */
 @import 'fresco-schema-8/styles.css';
 

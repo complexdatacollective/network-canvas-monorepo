@@ -18,6 +18,7 @@ import type {
   SourceId,
 } from '~/lib/protocol-editing/viewModels';
 
+import { ReviewSessionProvider } from '../_review/ReviewSessionProvider';
 import FloatingToolbars from './FloatingToolbars';
 import IssueNews from './IssueNews';
 import IssuesButton from './IssuesButton';
@@ -129,42 +130,44 @@ function Workspace({
           lease={lease}
         >
           <PageSlotsProvider>
-            <div
-              data-protocol-workspace
-              className="max-laptop:[--menu:16rem] tablet-landscape:[--protocol-covered-top:var(--top-bar-height)] flex min-w-0 flex-1 flex-col [--menu-start:1rem] [--menu:18rem] [--protocol-covered-bottom:5rem] [--protocol-covered-top:calc(var(--top-bar-height)+4rem)]"
-            >
-              <ProtocolMenuDrawer {...menu} />
-              <aside
-                id="protocol-menu"
-                tabIndex={-1}
-                aria-label={summary.name}
-                className="max-tablet-landscape:hidden fixed inset-s-(--menu-start) top-[calc(var(--top-bar-height)+0.5rem)] bottom-4 z-40 flex w-(--menu) flex-col focus:outline-none print:hidden"
+            <ReviewSessionProvider>
+              <div
+                data-protocol-workspace
+                className="max-laptop:[--menu:16rem] tablet-landscape:[--protocol-covered-top:var(--top-bar-height)] flex min-w-0 flex-1 flex-col [--menu-start:1rem] [--menu:18rem] [--protocol-covered-bottom:5rem] [--protocol-covered-top:calc(var(--top-bar-height)+4rem)]"
               >
-                <Surface
-                  noContainer
-                  maxWidth="none"
-                  spacing="none"
-                  shadow="sm"
-                  className="flex h-full flex-col overflow-clip rounded"
+                <ProtocolMenuDrawer {...menu} />
+                <aside
+                  id="protocol-menu"
+                  tabIndex={-1}
+                  aria-label={summary.name}
+                  className="max-tablet-landscape:hidden fixed inset-s-(--menu-start) top-[calc(var(--top-bar-height)+0.5rem)] bottom-4 z-40 flex w-(--menu) flex-col focus:outline-none print:hidden"
                 >
-                  <div
-                    aria-hidden
-                    className="relative h-14 shrink-0 overflow-clip [@media(max-height:800px)]:h-4"
+                  <Surface
+                    noContainer
+                    maxWidth="none"
+                    spacing="none"
+                    shadow="sm"
+                    className="flex h-full flex-col overflow-clip rounded"
                   >
-                    <Pattern
-                      seed={summary.name}
-                      className="absolute inset-0 size-full"
-                    />
-                  </div>
-                  <ProtocolMenu {...menu} />
-                </Surface>
-              </aside>
-              <div className="tablet-landscape:ps-[calc(var(--menu-start)+var(--menu))] flex min-w-0 flex-1 flex-col print:p-0">
-                {children}
+                    <div
+                      aria-hidden
+                      className="relative h-14 shrink-0 overflow-clip [@media(max-height:800px)]:h-4"
+                    >
+                      <Pattern
+                        seed={summary.name}
+                        className="absolute inset-0 size-full"
+                      />
+                    </div>
+                    <ProtocolMenu {...menu} />
+                  </Surface>
+                </aside>
+                <div className="tablet-landscape:ps-[calc(var(--menu-start)+var(--menu))] flex min-w-0 flex-1 flex-col print:p-0">
+                  {children}
+                </div>
+                <FloatingToolbars />
+                <IssueNews count={draftIssues.length} />
               </div>
-              <FloatingToolbars />
-              <IssueNews count={draftIssues.length} />
-            </div>
+            </ReviewSessionProvider>
           </PageSlotsProvider>
         </ProtocolContextProvider>
       </EditorHostProvider>

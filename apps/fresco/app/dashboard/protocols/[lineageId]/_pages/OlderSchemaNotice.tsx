@@ -13,14 +13,14 @@ const messages = defineMessages({
     id: 'fresco.OlderSchemaNotice.title',
     defaultMessage: 'This page cannot be shown',
     description:
-      'Title of the page shown when a person opens the codebook, the resources or the details of a version that is stored in an older protocol format.',
+      'Title of the page shown when a person opens a page, such as the codebook, of a version that is stored in an older protocol format.',
   },
   description: {
     id: 'fresco.OlderSchemaNotice.description',
     defaultMessage:
       'This version uses schema {schema, number}. This page is only shown for schema {current, number}.',
     description:
-      'Body of the page shown when a person opens the codebook, the resources or the details of a version that is stored in an older protocol format. schema and current are the numbers of the two formats.',
+      'Body of the page shown when a person opens a page, such as the codebook, of a version that is stored in an older protocol format. schema and current are the numbers of the two formats.',
   },
 });
 

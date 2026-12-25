@@ -90,6 +90,13 @@ export const skipLogicPath = (
   return path;
 };
 
+/** The address of the review by a model of the person. */
+export const reviewPath = (lineageId: string, source: SourceId): Route => {
+  const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/${source}/review`;
+  if (!isRoute(path)) throw new Error(`${path} is not an address`);
+  return path;
+};
+
 /** The address where a person chooses the interface of a stage to add. */
 export const chooseInterfacePath = (lineageId: string, at: number): Route => {
   const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/draft/stages/new?at=${at}`;

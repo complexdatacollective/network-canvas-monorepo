@@ -1,8 +1,8 @@
 'use client';
 
-import { useId } from 'react';
+import { type ComponentProps, useId } from 'react';
 
-import { Button, type ButtonProps } from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import {
   Tooltip,
   TooltipContent,
@@ -17,7 +17,7 @@ export default function ReasonButton({
   unavailable,
   onClick,
   ...props
-}: Omit<ButtonProps, 'disabled'> & {
+}: Omit<ComponentProps<typeof Button>, 'disabled'> & {
   /** Why the button does nothing now, or null when it works. */
   unavailable: string | null;
 }) {

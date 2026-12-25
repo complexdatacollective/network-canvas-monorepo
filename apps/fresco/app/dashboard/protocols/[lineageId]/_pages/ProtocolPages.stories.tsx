@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import {
+  expect,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+  spyOn,
+} from 'storybook/test';
 
 import { ASSET_KEY_PLACEHOLDER } from '@codaco/protocol-builder-core/sections/protocol-document';
 import {
@@ -11,18 +18,33 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 import { withFrescoLocale } from '~/i18n/withFrescoLocale';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
+import {
+  createReviewStorage,
+  withReviewStorage,
+} from '~/lib/protocol-editing/testing/withReviewStorage';
 import type { LeaseView, SourceId } from '~/lib/protocol-editing/viewModels';
 
 import TopBar from '../../../_components/navigation/TopBar';
 import { ana, studySummary } from '../_shell/__tests__/summaries';
 import ProtocolWorkspace from '../_shell/ProtocolWorkspace';
+import {
+  reviewedProtocol,
+  storedReview,
+  translatedProtocol,
+} from './__tests__/fixtures';
 import CodebookPage from './CodebookPage';
 import DetailsPage from './DetailsPage';
+import LanguagesPage from './LanguagesPage';
 import ResourcesPage from './ResourcesPage';
+import ReviewPage from './ReviewPage';
+import SummaryPage from './SummaryPage';
 
 const pages = {
   codebook: CodebookPage,
   resources: ResourcesPage,
+  languages: LanguagesPage,
+  summary: SummaryPage,
+  review: ReviewPage,
   details: DetailsPage,
 };
 type Page = keyof typeof pages;
@@ -34,6 +56,8 @@ type ExampleProps = Readonly<{
   lease?: LeaseView;
   /** Why no file can be added, or null when files can be stored. */
   importUnavailable: string | null;
+  /** Whether the browser has a review of the protocol. */
+  isReviewed?: boolean;
 }>;
 
 const Example = ({
@@ -42,6 +66,7 @@ const Example = ({
   protocol,
   lease,
   importUnavailable,
+  isReviewed = false,
 }: ExampleProps) => {
   const [client] = useState(() => {
     const contents = fixtureAssetContentFor(protocol.assetManifest ?? {});
@@ -55,7 +80,15 @@ const Example = ({
       lease,
       resources: files,
     });
-    if (importUnavailable === null) return fake;
+    const { storage } = createReviewStorage(
+      isReviewed ? [storedReview(studySummary.lineageId)] : [],
+      {
+        address: 'https://models.example.org/v1',
+        model: 'llama',
+        apiKey: '',
+      },
+    );
+    if (importUnavailable === null) return withReviewStorage(fake, storage);
     const host = fake.host(source);
     const limited = {
       ...host,
@@ -74,7 +107,7 @@ const Example = ({
     <LeaveGuardProvider>
       <div
         data-testid="dashboard-layout"
-        className="max-tablet-landscape:has-data-protocol-workspace:scroll-pt-[calc(var(--top-bar-height)+4rem)] flex h-dvh scroll-pt-(--top-bar-height) scrollbar-gutter-both flex-col overflow-y-auto has-data-protocol-workspace:scroll-pb-20"
+        className="max-tablet-landscape:has-data-protocol-workspace:scroll-pt-[calc(var(--top-bar-height)+4rem)] flex h-dvh scroll-pt-(--top-bar-height) scrollbar-gutter-both flex-col overflow-y-auto has-data-protocol-workspace:scroll-pb-20 print:block print:h-auto print:overflow-visible"
       >
         <TopBar />
         <ProtocolWorkspace
@@ -286,6 +319,345 @@ export const ResourcesOnAPhone: Story = {
   },
 };
 
+const openTranslationTable = async (canvasElement: HTMLElement) => {
+  await userEvent.click(
+    await within(canvasElement).findByRole('link', {
+      name: 'Open translation table',
+    }),
+  );
+  return within(
+    await screen.findByRole('dialog', { name: 'Translation table' }),
+  );
+};
+
+const typeTranslation = async (
+  table: Awaited<ReturnType<typeof openTranslationTable>>,
+  name: RegExp,
+  translation: string,
+) => {
+  await userEvent.click(await table.findByRole('button', { name }));
+  const editor = await table.findByRole('textbox', { name });
+  await waitFor(() => expect(editor).toHaveFocus());
+  await userEvent.type(editor, translation);
+};
+
+const SPANISH_WELCOME = /^Stage 1 .*\bConfigure content Spanish$/;
+
+const missingTranslations = (canvasElement: HTMLElement) =>
+  within(canvasElement).queryAllByText('Missing translations');
+
+/** Translations of two stages are one change, which one Undo takes back. */
+export const Languages: Story = {
+  args: { page: 'languages', protocol: translatedProtocol },
+  parameters: at('languages'),
+  play: async ({ canvasElement }) => {
+    await title(canvasElement, 'Languages');
+    const canvas = within(canvasElement);
+    await waitFor(() =>
+      expect(missingTranslations(canvasElement)).toHaveLength(2),
+    );
+    const table = await openTranslationTable(canvasElement);
+    await typeTranslation(table, SPANISH_WELCOME, 'Gracias por participar.');
+    await typeTranslation(
+      table,
+      /^Stage 2 .*\bConfigure content Spanish$/,
+      'Este estudio trata de su apoyo.',
+    );
+    await userEvent.click(table.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Translation table' }),
+      ).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(missingTranslations(canvasElement)).toHaveLength(1),
+    );
+
+    const undo = canvas.getByRole('button', { name: 'Undo' });
+    await waitFor(() => expect(undo).not.toHaveAttribute('aria-disabled'));
+    await userEvent.click(undo);
+    // Undo leads to the place of the change, which is the table.
+    const reopened = await screen.findByRole('dialog', {
+      name: 'Translation table',
+    });
+    await userEvent.click(
+      within(reopened).getByRole('button', { name: 'Cancel' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(missingTranslations(canvasElement)).toHaveLength(2),
+    );
+    await expect(undo).toHaveAttribute('aria-disabled', 'true');
+  },
+};
+
+/** The table asks before translations that are not saved are lost. */
+export const TranslationsNotSaved: Story = {
+  args: { page: 'languages', protocol: translatedProtocol },
+  parameters: at('languages'),
+  play: async ({ canvasElement }) => {
+    await title(canvasElement, 'Languages');
+    const table = await openTranslationTable(canvasElement);
+    await typeTranslation(table, SPANISH_WELCOME, 'Gracias por participar.');
+    await userEvent.click(table.getByRole('button', { name: 'Cancel' }));
+    await screen.findByRole('dialog', { name: 'Unsaved Changes' });
+    await expect(table.getByText('Gracias por participar.')).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Close Without Saving' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await expect(missingTranslations(canvasElement)).toHaveLength(2);
+  },
+};
+
+export const RemovingALanguage: Story = {
+  args: { page: 'languages', protocol: translatedProtocol },
+  parameters: at('languages'),
+  play: async ({ canvasElement }) => {
+    await title(canvasElement, 'Languages');
+    await userEvent.click(
+      await within(canvasElement).findByRole('button', {
+        name: 'Remove Arabic',
+      }),
+    );
+    await expect(
+      await screen.findByText(/The 1 translation written in Arabic/),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove language' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await expect(
+      within(canvasElement).queryByRole('button', { name: 'Remove Arabic' }),
+    ).toBeNull();
+  },
+};
+
+export const LanguagesForAFollower: Story = {
+  args: { page: 'languages', protocol: translatedProtocol, lease: following },
+  parameters: at('languages'),
+  play: async ({ canvasElement }) => {
+    await title(canvasElement, 'Languages');
+    await expect(
+      await within(canvasElement).findByRole('button', {
+        name: 'Add languages',
+      }),
+    ).toBeDisabled();
+  },
+};
+
+export const LanguagesOnAPhone: Story = {
+  args: { page: 'languages', protocol: translatedProtocol },
+  parameters: at('languages'),
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    await title(canvasElement, 'Languages');
+    await expectNoSidewaysScroll(canvasElement);
+  },
+};
+
+const DRAWN_AT = Date.UTC(2026, 0, 2, 12);
+
+/**
+ * The cover shows the time at which it was drawn, and the mirror check
+ * compares the words of two drawings.
+ */
+const stopTheClock = () => {
+  const RealDate = Date;
+  globalThis.Date = new Proxy(RealDate, {
+    construct: (target, args) =>
+      Reflect.construct(target, args.length === 0 ? [DRAWN_AT] : args),
+  });
+  return () => {
+    globalThis.Date = RealDate;
+  };
+};
+
+export const Summary: Story = {
+  beforeEach: stopTheClock,
+  args: { page: 'summary', protocol: reviewedProtocol },
+  parameters: at('summary'),
+  play: async ({ canvasElement }) => {
+    await title(canvasElement, 'Summary');
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Print' })).toBeEnabled();
+    await expect(
+      canvas.getByRole('link', { name: 'Review protocol' }),
+    ).toHaveAttribute('href', '/dashboard/protocols/study/draft/review');
+  },
+};
+
+export const SummaryOnAPhone: Story = {
+  beforeEach: stopTheClock,
+  args: { page: 'summary', protocol: reviewedProtocol },
+  parameters: at('summary'),
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    await title(canvasElement, 'Summary');
+    await expectNoSidewaysScroll(canvasElement);
+  },
+};
+
+const REVIEW_BUTTON = 'Review protocol';
+const REVIEWED_BUTTON = 'Review protocol (1 problem to decide)';
+
+const openReview = async (canvasElement: HTMLElement) => {
+  await title(canvasElement, 'Protocol review');
+  const button = await within(canvasElement).findByRole('button', {
+    name: REVIEWED_BUTTON,
+  });
+  await userEvent.click(button);
+  await userEvent.click(
+    await screen.findByRole('button', { name: /says little/ }),
+  );
+  const fix = await screen.findByRole('button', { name: 'Fix for me' });
+  await waitFor(() => expect(fix).not.toHaveAttribute('aria-disabled'));
+  return { button, fix };
+};
+
+/** Nothing is reviewed, so the button opens the dialog that starts a review. */
+export const Review: Story = {
+  args: { page: 'review', protocol: reviewedProtocol },
+  parameters: at('review'),
+  play: async ({ canvasElement }) => {
+    await title(canvasElement, 'Protocol review');
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(window.location.origin)).toBeVisible();
+    const button = await canvas.findByRole('button', { name: REVIEW_BUTTON });
+    await userEvent.click(button);
+    await screen.findByRole('dialog');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(button).toHaveFocus());
+  },
+};
+
+/** The dialog starts the review, and the panel shows its progress. */
+export const ReviewRunning: Story = {
+  args: { page: 'review', protocol: reviewedProtocol },
+  parameters: at('review'),
+  beforeEach: () => {
+    // The server of the model never answers.
+    const request = spyOn(window, 'fetch').mockImplementation(
+      () => new Promise(() => undefined),
+    );
+    return () => request.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    await title(canvasElement, 'Protocol review');
+    await userEvent.click(
+      await within(canvasElement).findByRole('button', { name: REVIEW_BUTTON }),
+    );
+    const start = () => screen.queryByRole('button', { name: 'Start review' });
+    while (start() === null) {
+      const heading = screen.queryByRole('dialog')?.textContent;
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Continue' }),
+      );
+      await waitFor(() =>
+        expect(screen.getByRole('dialog').textContent).not.toBe(heading),
+      );
+    }
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Start review' }),
+    );
+    await expect(
+      await within(canvasElement).findByRole('button', {
+        name: /Reviewing…/,
+        hidden: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      await screen.findByRole('dialog', { name: 'Protocol review' }),
+    ).toBeVisible();
+  },
+};
+
+export const ReviewWithAProblem: Story = {
+  args: { page: 'review', protocol: reviewedProtocol, isReviewed: true },
+  parameters: at('review'),
+  play: async ({ canvasElement }) => {
+    const { button } = await openReview(canvasElement);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(button).toHaveFocus());
+    await userEvent.click(button);
+    await expect(
+      await screen.findByRole('dialog', { name: 'Protocol review' }),
+    ).toBeVisible();
+  },
+};
+
+/** The review can be read, and the panel says why a fix is not applied. */
+export const ReviewForAFollower: Story = {
+  args: {
+    page: 'review',
+    protocol: reviewedProtocol,
+    isReviewed: true,
+    lease: following,
+  },
+  parameters: at('review'),
+  play: async ({ canvasElement }) => {
+    const { fix } = await openReview(canvasElement);
+    await userEvent.click(fix);
+    await expect(
+      await screen.findByText(/because Ana Ruiz Ortega is editing/),
+    ).toBeVisible();
+  },
+};
+
+export const ReviewOfAVersion: Story = {
+  args: {
+    page: 'review',
+    source: 'v3',
+    protocol: reviewedProtocol,
+    isReviewed: true,
+  },
+  parameters: at('review', 'v3'),
+  play: async ({ canvasElement }) => {
+    const { fix } = await openReview(canvasElement);
+    await userEvent.click(fix);
+    await expect(await screen.findByText(/published version 3/)).toBeVisible();
+  },
+};
+
+export const ReviewNotStartedByAFollower: Story = {
+  args: { page: 'review', protocol: reviewedProtocol, lease: following },
+  parameters: at('review'),
+  play: async ({ canvasElement }) => {
+    await title(canvasElement, 'Protocol review');
+    const button = await within(canvasElement).findByRole('button', {
+      name: REVIEW_BUTTON,
+    });
+    button.focus();
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      /Ana Ruiz Ortega is editing/,
+    );
+  },
+};
+
+export const ReviewTurnedOff: Story = {
+  args: { page: 'review', protocol: translatedProtocol },
+  parameters: at('review'),
+  play: async ({ canvasElement }) => {
+    await title(canvasElement, 'Protocol review');
+    await expect(
+      within(canvasElement).getByRole('link', {
+        name: 'experimental features',
+      }),
+    ).toBeVisible();
+  },
+};
+
+export const ReviewOnAPhone: Story = {
+  args: { page: 'review', protocol: reviewedProtocol, isReviewed: true },
+  parameters: at('review'),
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    await openReview(canvasElement);
+    await expectNoSidewaysScroll(canvasElement);
+  },
+};
+
 export const Details: Story = {
   parameters: at('details'),
   play: async ({ canvasElement }) => {
@@ -350,7 +722,7 @@ export const DetailsOnAPhone: Story = {
   },
 };
 
-/** Codebook, Resources and Details cannot show an older format. */
+/** Every page except Overview and Stages cannot show an older format. */
 export const OlderSchema: Story = {
   args: { source: 'v1' },
   parameters: at('details', 'v1'),

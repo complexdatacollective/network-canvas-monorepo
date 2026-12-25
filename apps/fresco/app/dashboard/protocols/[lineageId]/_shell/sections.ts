@@ -41,7 +41,11 @@ type CurrentPlace = Readonly<{
 /** Reads `/dashboard/protocols/<lineage>/<source>/<section>/<stage>`. */
 export const placeOf = (pathname: string): CurrentPlace => {
   const [page, stage] = pathname.split('/').slice(5);
-  const section = sections.find((name) => name === page) ?? null;
+  // The review is reached from Summary and has no link in the menu.
+  const section =
+    page === 'review'
+      ? 'summary'
+      : (sections.find((name) => name === page) ?? null);
   const isStageOpen = section === 'stages' && stage !== undefined;
   return {
     section,

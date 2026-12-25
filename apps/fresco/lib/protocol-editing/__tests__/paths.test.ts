@@ -5,6 +5,7 @@ import {
   newStagePath,
   parseSource,
   protocolPath,
+  reviewPath,
   skipLogicPath,
 } from '../paths';
 
@@ -91,6 +92,14 @@ describe('skipLogicPath', () => {
   it('leads to the skip logic in the editor of the stage', () => {
     expect(skipLogicPath('lineage', 'v2', 'stage')).toBe(
       '/dashboard/protocols/lineage/v2/stages/stage#skip-logic',
+    );
+  });
+});
+
+describe('reviewPath', () => {
+  it('leads to the review of the draft or a version', () => {
+    expect(reviewPath('a/b', 'v2')).toBe(
+      '/dashboard/protocols/a%2Fb/v2/review',
     );
   });
 });
