@@ -4,13 +4,13 @@
 '@codaco/protocol-validation': minor
 ---
 
-Architect can put values the interview fills in into participant text: for
-example the participant's name, a person's answer, the two people a census
-asks about, or today's date. In each text field that accepts values, **Attribute** in the **Insert** menu opens a searchable list of only the values available in that field. Typing `{` opens the same list. In the editor, a value
+In Architect, text for participants can show values that are filled in during
+the interview: for example the participant's name, a person's answer, the two
+people that a census asks about, or today's date. In each text field that accepts values, **Attribute** in the **Insert** menu opens a searchable list of only the values available in that field. Typing `{` opens the same list. In the editor, a value
 shows as a pill, and a value that is missing during the interview shows
 nothing. Inserting, removing and editing values can be undone and redone like
 any other edit, and a value's pill can be dragged to another place in the
-text. A yes/no value shows as words only once both of its answers have
+text. A Boolean value shows as words only once both of its answers have
 labels, so until then the list shows it greyed out with a hint to add them
 (for a Toggle, which has no labels, the hint suggests conditional text that shows
 different wording for each answer instead). Values show as pills in the stage editors, the translation
@@ -23,9 +23,9 @@ from the codebook, including while the stage that shows it is still unsaved.
 A problem with piped text names each value as the researcher knows it, by
 the attribute's name, and never by its id. A protocol whose text refers to an
 attribute that is no longer in the codebook is refused with "This wording refers
-to an attribute that no longer exists.", and one whose text has a version for
-a deleted option with, for example, "This wording chooses between versions by the
-"Pets" attribute of the ego, but one of its versions is for an option
+to an attribute that no longer exists.", and one whose text has a case for
+a deleted option with, for example, "This wording chooses between cases by the
+"Pets" attribute of the ego, but one of its cases is for an option
 that no longer exists." A protocol whose formatted text has a value
 inside a link address is refused too. When a stage
 is not saved because of its piped text, the first field with a problem takes

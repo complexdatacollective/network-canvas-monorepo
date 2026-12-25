@@ -132,19 +132,19 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
   without the value.
 
   A translatable string shows different words in different cases with a `select` in one of the
-  shapes below, in which each case is a version. The rules of a condition are shared by every
+  shapes below. The rules of a condition are shared by every
   language, but each language's string has its own cases.
   - **Conditional text** chooses the wording of part of one line, or of part of a paragraph. Write
-    the whole sentence in each version where you can, so that each language can arrange its own
+    the whole sentence in each case where you can, so that each language can arrange its own
     sentence: `{condition_<id>, select, true {Are you living or deceased?} other {{condition_<id2>, select, true {Is {node_<name id>} living or deceased?} other {Is this person living or deceased?}}}}`.
-    No version of conditional text can contain a line break.
+    No case of conditional text can contain a line break.
   - **A conditional section** chooses whole paragraphs of multi-line text, such as Information `content`
     or the text of a form. It is a `select` that stands alone, separated from the text around it
     by blank lines.
 
   Both use these shapes:
   - `{condition_<id>, select, true {…} other {…}}`, or `false {…}` for a condition that is not
-    met; an `other` version that is one further such `select` is an "else if";
+    met; an `other` case that is one further such `select` is an "else if";
   - `{<role>_<variable id>, select, missing {…} <answer> {…} other {…}}`, for a categorical,
     ordinal or Boolean attribute. An answer is named by the option's `id`, with its hyphens as
     underscores; an answer of a Boolean attribute is `true` or `false`;
@@ -152,12 +152,12 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
     for a number or scalar attribute, or the same with `function_<id>` for a function that gives
     a number.
 
-  Each version is written in Markdown and may be empty. In the text of a form, a version of a
+  Each case is written in Markdown and may be empty. In the text of a form, a case of a
   conditional section may contain fields. A conditional section cannot depend on a field inside
   it: neither the attribute that it chooses by nor the rules of its condition can read the
-  attribute of a field in one of its versions, because that field is shown only when the
-  conditional section shows it. Nor can they read the attribute of a field in another version of a
-  conditional section that contains it: the participant sees only one version of each conditional
+  attribute of a field in one of its cases, because that field is shown only when the
+  conditional section shows it. Nor can they read the attribute of a field in another case of a
+  conditional section that contains it: the participant sees only one case of each conditional
   section, so that field is never shown together with it.
 
   A condition is a set of rules in the stage's `conditions`, keyed by a UUID:
@@ -252,10 +252,10 @@ All five are optional, but you must define any type or layout a stage references
 - **Every node type needs a `label`.** The label is a localized string of one line, written like
   any other text (§2.1), that decides the text shown on each node of the type. It can show the
   node's own attributes and dynamic attributes, the interview's dynamic attributes, and functions,
-  and can contain conditional text. It is not an attribute, so no rule or function can read it. A new node type starts with the starting label, which
-  shows the answer to the node's first text attribute whose name contains "name" (an attribute
-  called just `name` first), or else one whose name contains "label", or otherwise "Node"
-  followed by the node's number. It names no attribute, so it never needs updating. A script
+  and can contain conditional text. It is not an attribute, so no rule or function can read it.
+  A new node type is given a label that shows the answer to the node's first text attribute whose
+  name contains "name" (an attribute called just `name` first), or else one whose name contains
+  "label", or otherwise "Node" followed by the node's number. It names no attribute, so it never needs updating. A script
   that builds a node type writes it with `withDefaultNodeLabel` from
   `@codaco/protocol-validation`, which also adds the conditions and functions that it reads to
   the node type's own. Never remove the label.
@@ -451,7 +451,7 @@ Required keys per stage type used by these templates:
   mapped variable keys. `columnMapping` says which variable of the node type stores each column
   of the file: a column maps to one variable, a variable stores one column, and a column that is
   not listed is not stored on the nodes. Map the column of each entry's name to a text variable
-  such as `name`, so that the starting label shows names. A side panel whose `dataSource` is a
+  such as `name`, so that the label of a new node type shows names. A side panel whose `dataSource` is a
   data file needs a `columnMapping` too.
 - **AlterForm**: `subject`(node) + `form:{content, fields}` (node-variable fields) + `filter?`.
 - **AlterEdgeForm**: `subject:{entity:"edge",type:"<edge key>"}` + `form:{content, fields}` (edge-variable fields).
