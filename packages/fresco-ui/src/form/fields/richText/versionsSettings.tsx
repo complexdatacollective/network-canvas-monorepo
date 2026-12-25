@@ -17,7 +17,7 @@ import {
   BlockShelf,
   type BlockShelfChange,
   BlockShelfRoot,
-  type BlockShelfTakeOut,
+  takeOutWhereMoved,
 } from './blockShelf';
 import { isInPopup } from './popups';
 import type { RichTextVersionsHandle } from './versionsNode';
@@ -62,10 +62,6 @@ export const VersionsSettingsContext = createContext<
 
 /** Marks the settings of a set of versions, drawn in the page. */
 export const VERSIONS_SETTINGS = 'data-versions-settings';
-
-/** Takes out once the keyboard is where the researcher moved it. */
-const takeOutWhereMoved: BlockShelfTakeOut = (remove) =>
-  remove({ focus: false });
 
 /**
  * Draws the open settings of the set of versions in `editor`'s text that

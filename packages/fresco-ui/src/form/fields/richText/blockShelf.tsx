@@ -90,7 +90,7 @@ export type BlockShelfChange = Readonly<{
 const takeOutNow: BlockShelfTakeOut = (remove) => remove({ focus: true });
 
 /** Takes out once the keyboard is where the researcher moved it. */
-const takeOutWhereMoved: BlockShelfTakeOut = (remove) =>
+export const takeOutWhereMoved: BlockShelfTakeOut = (remove) =>
   remove({ focus: false });
 
 /**

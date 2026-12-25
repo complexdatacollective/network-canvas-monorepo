@@ -26,6 +26,7 @@ import { flushSync } from 'react-dom';
 
 import { useAccessibilityAnnouncements } from '../../../dnd/useAccessibilityAnnouncements';
 import { cx } from '../../../utils/cva';
+import { isRightToLeft } from '../../../utils/horizontalOverflow';
 import { blockDragOf, copyOfBlock, showBlockDrag } from './blockDrag';
 import {
   LOGIC_FRAME,
@@ -962,10 +963,6 @@ const NOTHING: Drawing = {
   hovered: null,
   handle: null,
 };
-
-/** Whether the text of `element` runs from right to left. */
-const isRightToLeft = (element: HTMLElement): boolean =>
-  getComputedStyle(element).direction === 'rtl';
 
 const frameOf = (block: DrawnBlock, origin: Placed): DrawnFrame => {
   const box = boxOf(block);
