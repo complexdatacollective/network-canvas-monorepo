@@ -119,7 +119,7 @@ const source: FunctionParameterSource = (() => {
     functions: FUNCTIONS,
   };
   return {
-    naming: namingFor(enIntl, { context }),
+    naming: namingFor(enIntl, { context, codebook: CODEBOOK }),
     choices: dynamicValueChoices(context),
     entities: entitiesInContext(context),
     codebook: CODEBOOK,
