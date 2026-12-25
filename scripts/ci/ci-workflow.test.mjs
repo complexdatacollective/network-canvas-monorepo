@@ -1020,6 +1020,23 @@ test('the quality gate verifies each required E2E suite individually', () => {
   }
 });
 
+const readFromRoot = (path) =>
+  readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+
+// turbo-ci-setup installs without install scripts, so Fresco's postinstall does
+// not make the Prisma client that the build imports.
+test('the visual suite of Fresco makes the Prisma client before it builds', () => {
+  const commands = readFromRoot('apps/fresco/e2e/scripts/run.sh')
+    .split('\n')
+    .filter((line) => !line.startsWith('#') && /\bbuild\b/.test(line));
+  assert.equal(commands.length, 1);
+  assert.match(commands[0], /turbo run build --filter=fresco$/);
+  assert.match(
+    readFromRoot('turbo.json'),
+    /"fresco#build": \{\s+"dependsOn": \[[^\]]*"fresco#codegen"/,
+  );
+});
+
 test('e2e-policy can query the Actions API for release-PR reuse', () => {
   const policyJob = ciJob('e2e-policy');
   assert.equal(

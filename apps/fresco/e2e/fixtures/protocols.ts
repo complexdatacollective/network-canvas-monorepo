@@ -7,9 +7,15 @@ import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protoco
 import {
   createProtocolObjectId,
   type CurrentProtocol,
+  deterministicEntityTypeId,
+  deterministicProtocolObjectId,
 } from '@codaco/protocol-validation';
 
 const PROTOCOLS = new URL('../../../../packages/protocols/', import.meta.url);
+
+const NAMESPACE = '5f0c2b1e-8d47-4a63-9b1f-3e7a6c92d804';
+const fixedId = deterministicProtocolObjectId(NAMESPACE);
+const PERSON = deterministicEntityTypeId(NAMESPACE)('Person');
 
 /** An Information stage that shows its name. */
 const informationStage = (label: string) => ({
@@ -30,6 +36,56 @@ export function protocolWith(
     stages: [
       ...stageNames.map((label) => informationStage(label)),
       ...protocol.stages,
+    ],
+  };
+}
+
+/**
+ * A protocol with a branch. "Your network" is skipped for a participant who
+ * named nobody, and both paths join again at "Thank you". Its ids are fixed.
+ */
+export function branchingProtocol(name: string): CurrentProtocol {
+  const protocol = createEmptyProtocol({ name });
+  const stage = (label: string) => ({
+    ...informationStage(label),
+    id: fixedId(label),
+  });
+  return {
+    ...protocol,
+    codebook: {
+      ...protocol.codebook,
+      node: {
+        [PERSON]: {
+          name: 'Person',
+          label: { en: 'Person' },
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: {},
+        },
+      },
+    },
+    stages: [
+      stage('Welcome'),
+      {
+        ...stage('Your network'),
+        skipLogic: {
+          action: 'SKIP',
+          filter: {
+            rules: [
+              {
+                type: 'node',
+                id: fixedId('nobody'),
+                options: { type: PERSON, operator: 'NOT_EXISTS' },
+              },
+            ],
+          },
+        },
+      },
+      stage('Thank you'),
+      ...protocol.stages.map((finish) => ({
+        ...finish,
+        id: fixedId('finish'),
+      })),
     ],
   };
 }

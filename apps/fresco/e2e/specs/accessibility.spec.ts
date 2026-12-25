@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures/app';
+import { expect, signIn, test } from '../fixtures/app';
 import { expectAccessible } from '../fixtures/axe';
 import { createDraft } from '../fixtures/db';
 import { netcanvas, protocolWith, readProtocol } from '../fixtures/protocols';
@@ -99,4 +99,104 @@ test('the page of a stage and the chooser of an interface are accessible', async
   await shell.open(lineageId);
   await map.openStage('Welcome');
   await expectAccessible(page, 'stage');
+});
+
+test('the page of a stage of a version is accessible', async ({ page, db }) => {
+  const lineageId = await createDraft(
+    db,
+    protocolWith('Small study', ['Welcome']),
+  );
+  const shell = new ProtocolShell(page);
+  await shell.open(lineageId);
+  await shell.expectEditing();
+  await new PublishDialog(page).publish(1);
+  await shell.open(lineageId, 'v1/stages');
+  const editor = await new StagesMap(page).openStage('Welcome');
+  await expect(editor.name).toBeDisabled();
+  await expectAccessible(page, 'stage of a version');
+});
+
+test('the window of a preview is accessible', async ({ page, db }) => {
+  const lineageId = await createDraft(
+    db,
+    protocolWith('Small study', ['Welcome']),
+  );
+  const shell = new ProtocolShell(page);
+  await shell.open(lineageId);
+  await shell.expectEditing();
+  const waiting = page.waitForEvent('popup');
+  await shell.preview.click();
+  const preview = await waiting;
+  await expect(preview.getByRole('main')).toContainText('Welcome');
+  await expectAccessible(preview, 'preview');
+
+  await page.goto('/preview');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'This preview has ended' }),
+  ).toBeVisible();
+  await expectAccessible(page, 'preview that has ended');
+});
+
+test('the pages for a person who is not signed in are accessible', async ({
+  participantPage: page,
+}) => {
+  await page.goto('/signin');
+  await expect(
+    page.getByRole('heading', { name: 'Sign In To Fresco' }),
+  ).toBeVisible();
+  await expectAccessible(page, 'sign-in');
+  for (const [route, heading] of [
+    ['/expired', 'Installation expired'],
+    ['/onboard/error', 'Something went wrong during onboarding'],
+    ['/onboard/invalid-link', 'This interview link is no longer valid'],
+    ['/onboard/no-anonymous-recruitment', 'Anonymous recruitment disabled'],
+  ] as const) {
+    await page.goto(route);
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    await expectAccessible(page, route);
+  }
+});
+
+test.describe('a new installation', () => {
+  test.use({ configured: false });
+
+  test('has an accessible setup', async ({ page, context, db, fresco }) => {
+    await page.goto('/setup');
+    await page.getByRole('option', { name: /^Password/u }).click();
+    await expect(page.getByRole('textbox', { name: 'Username' })).toBeVisible();
+    await expectAccessible(page, 'account');
+
+    await signIn(context, db, fresco, 'ada');
+    for (const [step, heading] of [
+      [2, 'Configure Storage'],
+      [3, 'Add a protocol'],
+      [4, 'Documentation'],
+    ] as const) {
+      await page.goto(`/setup?step=${step}`);
+      await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+      await expectAccessible(page, heading);
+    }
+  });
+});
+
+test.describe('an installation that requires two-factor authentication', () => {
+  test.use({ requiresTwoFactor: true });
+
+  test('has an accessible page to set it up', async ({ page, db }) => {
+    const { id } = await db.user.findUniqueOrThrow({
+      where: { username: 'ada' },
+    });
+    await db.key.create({
+      data: { id: 'username:ada', hashed_password: 'unused', user_id: id },
+    });
+    await page.goto('/dashboard');
+    const setUp = page.getByRole('button', {
+      name: 'Set up two-factor authentication',
+    });
+    await expect(setUp).toBeVisible();
+    await expectAccessible(page, 'two-factor setup');
+    await setUp.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expectAccessible(page, 'two-factor code');
+  });
 });

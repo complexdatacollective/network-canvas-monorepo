@@ -21,6 +21,7 @@ const person = (name: string) => ({
 async function oldProtocol({
   nodeType = 'Person',
   roster = JSON.stringify({ nodes: [{ attributes: { name: 'Amara' } }] }),
+  stageName = 'People',
 } = {}) {
   const { document, files } = await readProtocol('e2e/release-smoke-schema8');
   if (typeof document !== 'object' || document === null) {
@@ -48,7 +49,7 @@ async function oldProtocol({
         {
           id: 'people',
           type: 'NameGeneratorRoster',
-          label: 'People',
+          label: stageName,
           subject: { entity: 'node', type: 'person' },
           dataSource: 'roster',
           prompts: [{ id: 'prompt', text: 'Who do you know?' }],
@@ -99,18 +100,27 @@ test('a schema 8 protocol with files becomes a draft', async ({ page, db }) => {
   ).toEqual([{ schemaVersion: 8 }]);
 });
 
+const LONG_NAME = 'People you know '.repeat(7).trim();
+
 const refusals = [
   {
     reason: 'content that must be corrected',
+    problem: 'A name cannot start or end with whitespace',
     protocol: () => oldProtocol({ nodeType: ' ' }),
   },
   {
     reason: 'a data file that cannot be read',
+    problem: '“People in the clinic”, which cannot be read',
     protocol: () => oldProtocol({ roster: 'not a list' }),
+  },
+  {
+    reason: 'a result that schema 9 does not allow',
+    problem: `The stage name “${LONG_NAME}” is longer than 100 characters`,
+    protocol: () => oldProtocol({ stageName: LONG_NAME }),
   },
 ];
 
-for (const { reason, protocol } of refusals) {
+for (const { reason, problem, protocol } of refusals) {
   test(`a protocol that is refused for ${reason} is corrected in its file`, async ({
     page,
     db,
@@ -120,6 +130,7 @@ for (const { reason, protocol } of refusals) {
       name: `“${NAME}” cannot be upgraded yet`,
     });
     await expect(refused).toBeVisible();
+    await expect(refused).toContainText(problem);
     const { archive } = await downloadArchiveFrom(
       refused.getByRole('button', { name: 'Download this version' }),
     );

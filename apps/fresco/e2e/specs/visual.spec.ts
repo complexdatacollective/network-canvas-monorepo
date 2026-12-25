@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/app';
 import { createDraft } from '../fixtures/db';
-import { protocolWith } from '../fixtures/protocols';
+import { branchingProtocol, protocolWith } from '../fixtures/protocols';
 import { expectPicture } from '../fixtures/visual';
 import { ProtocolShell } from '../pageobjects/ProtocolShell';
 import { ProtocolsPage } from '../pageobjects/ProtocolsPage';
@@ -8,6 +8,7 @@ import { PublishDialog } from '../pageobjects/PublishDialog';
 import { StagesMap } from '../pageobjects/StagesMap';
 
 const SMALL_STUDY = protocolWith('Small study', ['Welcome', 'Consent']);
+const BRANCHING_STUDY = branchingProtocol('Small study');
 
 test('the form of a stage uses the width of a wide window', async ({
   page,
@@ -39,11 +40,22 @@ for (const [width, height] of [
     });
 
     test('the map, a stage and the publish dialog', async ({ page, db }) => {
-      const lineageId = await createDraft(db, SMALL_STUDY);
+      const lineageId = await createDraft(db, BRANCHING_STUDY);
       const map = new StagesMap(page);
       const open = async () => {
         await page.goto(`/dashboard/protocols/${lineageId}/draft/stages`);
-        await map.expectStages('Welcome', 'Consent', 'Finish Interview');
+        await map.expectStages(
+          'Welcome',
+          'Your network',
+          'Thank you',
+          'Finish Interview',
+        );
+        await expect(new ProtocolShell(page).undo).toBeVisible();
+        const decision = map.decision('Your network');
+        await expect(decision).toBeInViewport({ ratio: 1 });
+        await expect(decision).toHaveAccessibleDescription(
+          /Skips to “Thank you” when .+ Otherwise, continues to “Your network”/u,
+        );
       };
       await open();
       await expectPicture(page, `stages-${width}`);

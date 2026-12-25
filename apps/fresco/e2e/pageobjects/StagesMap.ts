@@ -21,6 +21,14 @@ export class StagesMap {
     });
   }
 
+  /** The point before a stage with skip logic, where the path divides. */
+  decision(stage: string) {
+    return this.#map.getByRole('button', {
+      name: `Skip logic of “${stage}”`,
+      exact: true,
+    });
+  }
+
   addAfter(stage: string) {
     return this.#map.getByRole('button', {
       name: `Add a stage after “${stage}”`,

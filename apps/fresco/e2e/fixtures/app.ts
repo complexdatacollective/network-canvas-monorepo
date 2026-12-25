@@ -31,6 +31,8 @@ const FIRST_PORT = 3101;
 type Options = {
   /** Whether the installation was set up and has the account "ada". */
   configured: boolean;
+  /** Whether an account with a password must have two-factor authentication. */
+  requiresTwoFactor: boolean;
 };
 
 type Fixtures = {
@@ -44,7 +46,7 @@ type Fixtures = {
   participantPage: Page;
 };
 
-const signIn = async (
+export const signIn = async (
   context: BrowserContext,
   db: Database,
   url: string,
@@ -70,7 +72,11 @@ async function newContext(browser: Browser, page: Page, url: string) {
   });
 }
 
-async function startServer(databaseUrl: string, port: number) {
+async function startServer(
+  databaseUrl: string,
+  port: number,
+  requiresTwoFactor: boolean,
+) {
   const url = `http://localhost:${port}`;
   const output: string[] = [];
   const server = spawn('node', ['server.js'], {
@@ -84,6 +90,7 @@ async function startServer(databaseUrl: string, port: number) {
       DATABASE_URL: databaseUrl,
       DATABASE_URL_UNPOOLED: databaseUrl,
       COOKIE_SECURE: 'false',
+      REQUIRE_TWO_FACTOR: String(requiresTwoFactor),
       DISABLE_ANALYTICS: 'true',
       NEXT_TELEMETRY_DISABLED: '1',
       STORAGE_PROVIDER: 's3',
@@ -120,6 +127,7 @@ async function startServer(databaseUrl: string, port: number) {
 
 export const test = base.extend<Options & Fixtures>({
   configured: [true, { option: true }],
+  requiresTwoFactor: [false, { option: true }],
 
   db: async ({ configured }, provide) => {
     const { databaseServer, databaseTemplate } = services();
@@ -138,7 +146,7 @@ export const test = base.extend<Options & Fixtures>({
     await dropDatabase(databaseServer, name);
   },
 
-  fresco: async ({ db }, provide, testInfo) => {
+  fresco: async ({ db, requiresTwoFactor }, provide, testInfo) => {
     const [row] = await db.$queryRaw<{ name: string }[]>`
       SELECT current_database() AS name`;
     if (!row) throw new Error('The database has no name');
@@ -147,6 +155,7 @@ export const test = base.extend<Options & Fixtures>({
     const server = await startServer(
       databaseUrl.href,
       FIRST_PORT + testInfo.parallelIndex,
+      requiresTwoFactor,
     );
     await provide(server.url);
     await server.stop();

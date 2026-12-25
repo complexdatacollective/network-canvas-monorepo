@@ -11,6 +11,8 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-SKIP_ENV_VALIDATION=true pnpm build
+# Turbo makes the Prisma client first. An installation in CI does not, because it
+# runs no install scripts.
+SKIP_ENV_VALIDATION=true pnpm --workspace-root exec turbo run build --filter=fresco
 E2E_BROWSERS=container node ../../node_modules/playwright/cli.js test \
   --config e2e/playwright.config.ts "$@"

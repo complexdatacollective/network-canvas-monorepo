@@ -1,6 +1,7 @@
 import type { Page } from 'playwright/test';
 
 import { expect, test } from '../fixtures/app';
+import { expectAccessible } from '../fixtures/axe';
 import {
   createDraft,
   type Database,
@@ -119,6 +120,7 @@ test('text that was typed offline is kept when another person takes over', async
   await ada.kept.expectChange('Stage name', "Ada's name");
   await expect(ada.editor.name).toBeDisabled();
   await expect(ada.kept.restore).toBeDisabled();
+  await expectAccessible(page, 'kept changes');
   expect(await stageNames(db, lineageId)).toEqual([
     "Ben's name",
     'Consent',
@@ -271,6 +273,7 @@ test('a protocol that is deleted can still be downloaded with the unsaved text',
   await expect(
     page.getByRole('heading', { level: 1, name: 'This protocol was deleted' }),
   ).toBeVisible();
+  await expectAccessible(page, 'deleted protocol');
   expect(await db.protocolDraft.count()).toBe(0);
   const { fileName, archive } = await downloadArchiveFrom(
     page.getByRole('button', { name: 'Download a copy' }),
@@ -299,6 +302,7 @@ test('the text of a stage that was removed is kept, also after an undo', async (
 
   await ada.kept.expectReason('This stage was removed');
   await ada.kept.expectChange('Stage name', "Ada's name");
+  await expectAccessible(page, 'kept changes of a removed stage');
   const removed = await downloadArchiveFrom(ada.kept.downloadProtocol);
   expect(await textIn(removed.archive, 'protocol.json')).toContain(
     "Ada's name",
