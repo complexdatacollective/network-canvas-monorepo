@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
+import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
@@ -78,12 +79,14 @@ export default function ResourcesPage({
         </div>
       )}
       <div className="mx-auto my-10 w-full max-w-7xl">
-        <UnusedResourcesAlert />
-        <ResourceLibrary
-          undoScope={undoScope}
-          linkedId={linkedId}
-          onLinkClosed={onLinkClosed}
-        />
+        <EnclosingHeadingLevel level="h1">
+          <UnusedResourcesAlert />
+          <ResourceLibrary
+            undoScope={undoScope}
+            linkedId={linkedId}
+            onLinkClosed={onLinkClosed}
+          />
+        </EnclosingHeadingLevel>
       </div>
     </ReadOnlyReason>
   );

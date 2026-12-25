@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 
 import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
@@ -46,7 +46,7 @@ it('marks as used every file that an Information stage shows, in every language'
   const unused = screen
     .getAllByRole('gridcell')
     .filter((card) => card.textContent.includes('Unused'))
-    .map((card) => card.querySelector('h4')?.textContent);
+    .map((card) => within(card).getByRole('heading').textContent);
   expect(unused).toEqual(['e.png']);
   expect(screen.getByText('1 unused resource')).toBeInTheDocument();
 });

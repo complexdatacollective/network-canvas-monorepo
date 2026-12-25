@@ -90,6 +90,13 @@ describe('the Resources page', () => {
     expect(screen.queryByRole('link', { name: /documentation/ })).toBeNull();
   });
 
+  it('skips no level of heading', () => {
+    renderPage();
+    expect(
+      new Set(screen.getAllByRole('heading').map(({ tagName }) => tagName)),
+    ).toEqual(new Set(['H1', 'H2', 'H3']));
+  });
+
   it('opens the resource that a link names, and tells its host when that is closed', async () => {
     const onLinkClosed = vi.fn();
     renderWithEditorHost(

@@ -175,6 +175,12 @@ const hasRow = (
   );
 
 export type CodebookProps = {
+  /**
+   * Whether the bars of the host above the page are inside the element that
+   * scrolls. What is above the headings of the table is then not hidden, as
+   * that would hide the bars too.
+   */
+  barsInScroller?: boolean;
   /** What the page's URL asked to open. */
   link?: CodebookLink;
   /** Told when the page has done with `link`, so that the URL can drop it. */
@@ -221,7 +227,12 @@ type Destination = Readonly<{
   highlight: boolean;
 }>;
 
-const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
+const CodebookContent = ({
+  link,
+  onLinkClosed,
+  undoScope,
+  barsInScroller = false,
+}: CodebookProps) => {
   const intl = useAppIntl();
   const { protocol } = useEditorHost();
   const { rowControlId, sectionControlId } = useSectionElementIds();
@@ -282,7 +293,7 @@ const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
   const headingRef = useRef<HTMLTableCellElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const columns = useCodebookColumns(tableRef);
-  useCutAboveHeadings(tableRef, headingRef);
+  useCutAboveHeadings(tableRef, headingRef, !barsInScroller);
   const { reading, current, choose } = useCurrentSection(
     listed.map(({ key }) => key),
     headingRef,
