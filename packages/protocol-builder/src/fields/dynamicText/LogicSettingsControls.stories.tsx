@@ -19,6 +19,7 @@ import {
 } from '../../testing/logicStories.tsx';
 import { testVariableId } from '../../testing/testId.ts';
 import { TextEnvironment } from '../../testing/textEnvironment.tsx';
+import { conditionalTextOf } from './conditionalTextModel.ts';
 import type { LogicState } from './logicModel.ts';
 import type { LogicKind } from './logicOptions.ts';
 import {
@@ -68,6 +69,7 @@ function Harness({
       subject="wording"
       state={state}
       apply={(next) => setState(next)}
+      keys={conditionalTextOf(state, 'en').keys}
       {...(withContent && {
         content: valueField,
       })}

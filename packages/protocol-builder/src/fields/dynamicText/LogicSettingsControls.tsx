@@ -37,7 +37,6 @@ import { storedCondition } from '../../rules/conditionScope.ts';
 import {
   type FormAnswerScope,
   formAnswerGroups,
-  FormAnswerScopeProvider,
 } from '../../rules/formAnswerScope.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
 import VariablePickerField from '../VariablePickerField.tsx';
@@ -774,11 +773,9 @@ export function LogicCaseRows({
   );
 }
 
-type LogicSettingsControlsProps = LogicKindRowProps &
-  Omit<LogicCaseRowsProps, 'keys'> &
+type LogicSettingsControlsProps = Omit<LogicKindRowProps, 'formScope'> &
+  LogicCaseRowsProps &
   Readonly<{
-    /** The keys of the cases, in order; without it, those that `state` has. */
-    keys?: readonly string[];
     /** Drawn at the far end of the row under the cases. */
     footer?: ReactNode;
   }>;
@@ -790,13 +787,10 @@ type LogicSettingsControlsProps = LogicKindRowProps &
  */
 export function LogicSettingsControls({
   subject,
-  formScope,
-  keys,
   footer,
   ...rows
 }: LogicSettingsControlsProps) {
   const { name, state, apply } = rows;
-  const { locale } = useDynamicTextEnvironment();
   return (
     <div className="@container">
       <div className="mb-3">
@@ -805,15 +799,9 @@ export function LogicSettingsControls({
           subject={subject}
           state={state}
           apply={apply}
-          {...(formScope !== undefined && { formScope })}
         />
       </div>
-      <FormAnswerScopeProvider value={formScope}>
-        <LogicCaseRows
-          {...rows}
-          keys={keys ?? conditionalTextOf(state, locale).keys}
-        />
-      </FormAnswerScopeProvider>
+      <LogicCaseRows {...rows} />
       <LogicFooter
         state={state}
         apply={apply}
