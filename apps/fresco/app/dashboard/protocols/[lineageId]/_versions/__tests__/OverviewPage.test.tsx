@@ -1,0 +1,373 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
+import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
+import type {
+  ProtocolSummary,
+  SourceId,
+} from '~/lib/protocol-editing/viewModels';
+
+import { ana, studySummary } from '../../_shell/__tests__/summaries';
+import OverviewPage from '../OverviewPage';
+import { renderInWorkspace } from './versionSetup';
+
+const { router, download } = vi.hoisted(() => ({
+  router: {
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    prefetch: vi.fn(),
+  },
+  download: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/dashboard/protocols/study/draft/overview',
+  useRouter: () => router,
+}));
+vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
+vi.mock('~/lib/protocol-editing/downloadProtocol', () => ({
+  downloadProtocol: download,
+}));
+
+const participants = [
+  { id: 'p1', identifier: 'P-001', label: null },
+  { id: 'p2', identifier: 'P 002', label: 'Second' },
+];
+
+const open = ({
+  summary = studySummary,
+  source = 'draft' as SourceId,
+  allowsAnonymous = true,
+} = {}) => {
+  const client = createFakeClient({ protocol: fixtureProtocol() });
+  const onSearch = vi.fn<(search: string) => void>();
+  const page = (
+    <OverviewPage
+      participants={participants}
+      allowsAnonymous={allowsAnonymous}
+    />
+  );
+  const { show } = renderInWorkspace(page, {
+    client,
+    summary,
+    source,
+    onSearch,
+  });
+  return {
+    client,
+    onSearch,
+    update: (next: ProtocolSummary) => show(page, next),
+  };
+};
+
+const rowOf = (name: string) => {
+  const list = screen
+    .getAllByRole('listitem')
+    .find(
+      (item) =>
+        item.closest('main') !== null &&
+        within(item).queryByRole('button', { name: `Actions: ${name}` }),
+    );
+  if (!list) throw new Error(`There is no row for ${name}`);
+  return within(list);
+};
+
+const choose = async (row: string, item: string) => {
+  fireEvent.click(rowOf(row).getByRole('button', { name: `Actions: ${row}` }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: item }));
+};
+
+const pushed = async (path: string) => {
+  await waitFor(() => expect(router.push).toHaveBeenCalled());
+  expect(router.push.mock.calls.at(-1)?.[0]).toBe(path);
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  download.mockResolvedValue({ status: 'downloaded' });
+});
+
+describe('the overview of a protocol', () => {
+  it('shows the interviews of each version', () => {
+    const [live, second, first] = studySummary.versions;
+    if (!live || !second || !first) throw new Error('A version is missing');
+    open({
+      summary: {
+        ...studySummary,
+        versions: [
+          live,
+          {
+            ...second,
+            interviews: {
+              total: 20,
+              completed: 20,
+              inProgress: 0,
+              notExported: 0,
+            },
+          },
+          first,
+        ],
+      },
+    });
+    expect(rowOf('Version 3').getByText('9 interviews')).toBeVisible();
+    expect(rowOf('Version 3').getByText('2 in progress')).toBeVisible();
+    expect(rowOf('Version 3').getByText('Live')).toBeVisible();
+    expect(rowOf('Version 2').getByText('20 interviews')).toBeVisible();
+    expect(rowOf('Version 2').getByText('All completed')).toBeVisible();
+    expect(rowOf('Version 2').getByText('Earlier version')).toBeVisible();
+  });
+
+  it('reads the number of changes again when it opens', async () => {
+    open();
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+  });
+
+  it('opens the dialog that publishes the draft from Review changes', async () => {
+    const { onSearch } = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+    await waitFor(() =>
+      expect(onSearch).toHaveBeenCalledWith('?dialog=publish'),
+    );
+  });
+
+  it('opens the draft first when Review changes is used on a version', async () => {
+    open({ source: 'v2' });
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+    await pushed('/dashboard/protocols/study/draft/overview?dialog=publish');
+  });
+
+  it('downloads the draft and each version', () => {
+    open();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Download: Draft of version 4' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Download: Version 1' }),
+    );
+    expect(download.mock.calls).toEqual([
+      ['/api/protocol-drafts/study/file', 'Transnational Networks'],
+      ['/api/protocol-versions/row-1/file', 'Transnational Networks'],
+    ]);
+  });
+
+  it('names the files that a download needs', async () => {
+    download.mockResolvedValue({
+      status: 'missingFiles',
+      names: ['map.png', 'roster.csv'],
+    });
+    open();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Download: Version 3' }),
+    );
+    const dialog = within(
+      await screen.findByRole('dialog', {
+        name: 'The protocol was not downloaded',
+      }),
+    );
+    expect(dialog.getByText('map.png')).toBeVisible();
+    expect(dialog.getByText('roster.csv')).toBeVisible();
+  });
+
+  it('asks before a version is used, names it and speaks of existing interviews', async () => {
+    const { client } = open();
+    const makeLive = vi.spyOn(client.versions, 'makeLive');
+    await choose('Version 2', 'Use for new interviews');
+    const dialog = within(
+      await screen.findByRole('dialog', {
+        name: 'Use version 2 for new interviews?',
+      }),
+    );
+    expect(dialog.getByText(/Existing interviews do not change/)).toBeVisible();
+    expect(makeLive).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('button', { name: 'Use version 2' }));
+    await waitFor(() => expect(makeLive).toHaveBeenCalledWith('row-2'));
+  });
+
+  it('keeps the question open with the reason when a version cannot be used', async () => {
+    const { client } = open();
+    vi.spyOn(client.versions, 'makeLive').mockResolvedValue({
+      data: null,
+      error: 'The server gave no answer.',
+    });
+    await choose('Version 2', 'Use for new interviews');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use version 2' }),
+    );
+    expect(await screen.findByText('The server gave no answer.')).toBeVisible();
+  });
+
+  it('offers only what a version allows', async () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Actions: Version 3' }));
+    const live = await screen.findByRole('menu');
+    expect(
+      within(live)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Open the stages',
+      'Compare with the draft',
+      'Edit from this version',
+    ]);
+    fireEvent.keyDown(live, { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Actions: Version 1' }));
+    expect(
+      within(await screen.findByRole('menu'))
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Open the stages',
+      'Compare with the draft',
+      'Use for new interviews',
+    ]);
+  });
+
+  it('asks before it replaces a draft with changes', async () => {
+    const { client } = open();
+    const editFrom = vi
+      .spyOn(client.versions, 'editFrom')
+      .mockResolvedValueOnce({ data: 'hasChanges', error: null });
+    await choose('Version 2', 'Edit from this version');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Keep a copy and continue' }),
+    );
+    await pushed('/dashboard/protocols/study/draft/stages');
+    expect(editFrom.mock.calls).toEqual([
+      [{ rowId: 'row-2', replaceChanges: false }],
+      [{ rowId: 'row-2', replaceChanges: true }],
+    ]);
+  });
+
+  it('compares the draft with the live version', async () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Compare versions' }));
+    await pushed('/dashboard/protocols/study/draft/compare?with=v3');
+  });
+
+  it('asks before it discards the draft', async () => {
+    const { client } = open();
+    const discard = vi.spyOn(client.versions, 'discard');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Discard the draft?' }),
+    );
+    expect(dialog.getByText(/6 unpublished changes are removed/)).toBeVisible();
+    expect(discard).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('button', { name: 'Discard draft' }));
+    await waitFor(() => expect(discard).toHaveBeenCalledOnce());
+  });
+
+  it('leaves the protocol when discarding the draft deletes it', async () => {
+    const { client } = open({
+      summary: { ...studySummary, live: null, versions: [], versionCount: 0 },
+    });
+    vi.spyOn(client.versions, 'discard').mockResolvedValue({
+      data: 'deleted',
+      error: null,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Delete protocol' }),
+    );
+    await pushed('/dashboard/protocols');
+  });
+
+  it('says why the draft cannot be discarded by a person who only follows', async () => {
+    const { client } = open();
+    client.setLease({
+      status: 'following',
+      editor: ana,
+      tab: 'other-user',
+      openStageId: null,
+      savedAt: null,
+      canStartNow: false,
+      requested: false,
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Discard draft' }),
+      ).toHaveAccessibleDescription(/Ana Ruiz Ortega is editing/),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens the copy of the protocol', async () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
+    await pushed('/dashboard/protocols/copy/draft/overview');
+  });
+});
+
+describe('the links for participants', () => {
+  const link = `${window.location.origin}/onboard/study`;
+
+  it('stay the same when a version is published', () => {
+    const { update } = open();
+    expect(screen.getByText(link)).toBeVisible();
+    const [live] = studySummary.versions;
+    if (!live) throw new Error('There is no live version');
+    const next = { ...live, rowId: 'row-4', versionNumber: 4 };
+    update({
+      ...studySummary,
+      live: next,
+      versions: [
+        next,
+        ...studySummary.versions.map((version) => ({
+          ...version,
+          isLive: false,
+        })),
+      ],
+    });
+    expect(rowOf('Version 4').getByText('Live')).toBeVisible();
+    expect(screen.getByText(link)).toBeVisible();
+  });
+
+  it('are saved for the participants who are chosen', async () => {
+    const blobs: Blob[] = [];
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => {
+          blobs.push(blob);
+          return 'blob:links';
+        },
+        revokeObjectURL: () => undefined,
+      }),
+    );
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Create links' }));
+    const dialog = within(
+      await screen.findByRole('dialog', {
+        name: 'Links for individual participants',
+      }),
+    );
+    expect(
+      dialog.getByRole('button', { name: 'Download links' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(dialog.getByRole('combobox', { name: /Participants/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /P 002/ }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Download 1 link',
+        hidden: true,
+      }),
+    );
+    const text = await blobs[0]?.text();
+    expect(text).toContain(`${link}/?participantIdentifier=P%20002`);
+    expect(text).not.toContain('P-001');
+  });
+
+  it('cannot be copied while anonymous participation is off', () => {
+    open({ allowsAnonymous: false });
+    expect(
+      screen.getByRole('button', { name: 'Copy link' }),
+    ).toHaveAccessibleDescription(
+      'Anonymous participation is turned off in the settings.',
+    );
+  });
+});
