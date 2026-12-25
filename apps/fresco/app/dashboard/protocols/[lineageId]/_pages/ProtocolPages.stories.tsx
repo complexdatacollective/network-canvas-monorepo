@@ -438,12 +438,50 @@ export const LanguagesForAFollower: Story = {
   parameters: at('languages'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Languages');
-    await expect(
-      await within(canvasElement).findByRole('button', {
-        name: 'Add languages',
-      }),
-    ).toBeDisabled();
+    const add = await within(canvasElement).findByRole('button', {
+      name: 'Add languages',
+    });
+    await expect(add).toHaveAttribute('aria-disabled', 'true');
+    add.focus();
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      /Ana Ruiz Ortega is editing/,
+    );
   },
+};
+
+const expectTableToBeRead = async (
+  canvasElement: HTMLElement,
+  reason: RegExp,
+) => {
+  await title(canvasElement, 'Languages');
+  const table = await openTranslationTable(canvasElement);
+  await expect(
+    await table.findByText(reason, { selector: '[role=status] *' }),
+  ).toBeVisible();
+  const cell = await table.findByRole('button', { name: SPANISH_WELCOME });
+  await userEvent.click(cell);
+  await expect(cell).toHaveFocus();
+  await expect(table.queryByRole('textbox')).toBeNull();
+  await expect(table.getByRole('button', { name: 'Save' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await userEvent.click(table.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+};
+
+export const TranslationsForAFollower: Story = {
+  args: { page: 'languages', protocol: translatedProtocol, lease: following },
+  parameters: at('languages'),
+  play: ({ canvasElement }) =>
+    expectTableToBeRead(canvasElement, /Ana Ruiz Ortega is editing/),
+};
+
+export const TranslationsOfAVersion: Story = {
+  args: { page: 'languages', source: 'v3', protocol: translatedProtocol },
+  parameters: at('languages', 'v3'),
+  play: ({ canvasElement }) =>
+    expectTableToBeRead(canvasElement, /published version 3/),
 };
 
 export const LanguagesOnAPhone: Story = {

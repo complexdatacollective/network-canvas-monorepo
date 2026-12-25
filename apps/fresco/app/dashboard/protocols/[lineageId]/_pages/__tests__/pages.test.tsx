@@ -405,18 +405,66 @@ describe('the Languages page', () => {
     expect(host.operations).toHaveLength(1);
   });
 
-  it('changes nothing for a person who can only view', async () => {
+  const READERS = [
+    ['a follower', { lease: FOLLOWING }, /Ana Ruiz Ortega is editing/],
+    ['a reader of a version', { source: 'v3' }, /published version 3/],
+  ] as const;
+
+  it.each(READERS)('changes nothing for %s', async (_person, who, reason) => {
     const { main, host } = await open('languages', <LanguagesPage />, {
       protocol: translatedProtocol,
-      lease: FOLLOWING,
+      ...who,
     });
-    const add = main.getByRole('button', { name: 'Add languages' });
-    expect(add).toBeDisabled();
-    expect(
-      main.queryByRole('button', { name: 'Remove Arabic' }),
-    ).not.toBeEnabled();
+    for (const control of [
+      main.getByRole('combobox', { name: 'Default language' }),
+      main.getByRole('button', { name: 'Add languages' }),
+      main.getByRole('button', { name: 'Remove Arabic' }),
+      main.getByRole('button', {
+        name: 'Change Arabic to a different language',
+      }),
+    ]) {
+      expect(control).toHaveAttribute('aria-disabled', 'true');
+      act(() => control.focus());
+      expect(control).toHaveFocus();
+      expect(control).toHaveAccessibleDescription(reason);
+      fireEvent.click(control);
+    }
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(host.operations).toEqual([]);
   });
+
+  it.each(READERS)(
+    'shows the translation table to %s, who cannot type in it',
+    async (_person, who, reason) => {
+      const { host } = await open('languages', <LanguagesPage />, {
+        protocol: translatedProtocol,
+        ...who,
+      });
+      act(() =>
+        host.links.navigate({ page: 'translations', missing: { kind: 'all' } }),
+      );
+      const table = within(
+        await screen.findByRole('dialog', { name: 'Translation table' }),
+      );
+      expect(
+        table.getByText(reason, { selector: '[role=status] *' }),
+      ).toBeInTheDocument();
+      for (const control of [
+        table.getByRole('button', {
+          name: /^Stage 1 .*\bConfigure content Spanish$/,
+        }),
+        table.getByRole('button', { name: 'Save' }),
+      ]) {
+        expect(control).toHaveAttribute('aria-disabled', 'true');
+        expect(control).toHaveAccessibleDescription(reason);
+        act(() => control.focus());
+        fireEvent.click(control);
+        expect(control).toHaveFocus();
+      }
+      expect(table.queryByRole('textbox')).toBeNull();
+      expect(host.operations).toEqual([]);
+    },
+  );
 });
 
 describe('the Summary page', () => {
