@@ -457,11 +457,13 @@ const requestFromOwnModel = async (
     protocol,
     onProgress,
   }: Omit<ReviewRequestInput, 'provider'>,
+  stageNumbers: boolean,
   signal: AbortSignal,
 ): Promise<RunOutcome> => {
   const answer = await requestOwnModelReview({
     settings: ownModel,
     request: { locale: written, studyContext, protocol },
+    stageNumbers,
     signal,
     onProgress,
   });
@@ -499,7 +501,7 @@ const wasAccepted = (sending: Promise<FeedbackSendOutcome>) =>
 export function createReviewSession(
   host: Pick<
     ProtocolEditorHost,
-    'protocol' | 'edit' | 'review' | 'reportError'
+    'protocol' | 'edit' | 'review' | 'reportError' | 'hidesStageNumbers'
   >,
   { locale, openStage, onEvent }: ReviewSessionOptions,
 ): ReviewSession {
@@ -1041,6 +1043,7 @@ export function createReviewSession(
             : await requestFromOwnModel(
                 target.settings,
                 input,
+                host.hidesStageNumbers !== true,
                 controller.signal,
               )
           : await requestFrom(target.provider, input, controller.signal);
