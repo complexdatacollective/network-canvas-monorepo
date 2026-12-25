@@ -15,7 +15,10 @@ import {
   pronounCases,
   valueOf,
 } from '../../testing/logicEditorStories.tsx';
-import { expectNotClipped } from '../../testing/logicStories.tsx';
+import {
+  expectNotClipped,
+  pressBesideDialog,
+} from '../../testing/logicStories.tsx';
 import { hostBarsStyle } from '../hostBars.ts';
 import { functionValueName } from './functionPill.ts';
 
@@ -283,6 +286,31 @@ export const LeftWithoutChoosing: Story = {
     await expectFocus(line);
     await userEvent.keyboard(withMod('z'));
     await expect(line.querySelector('[data-versions-pill]')).toBeNull();
+  },
+};
+
+/**
+ * A press on the page beside the rule dialog closes only the dialog:
+ * conditional text just put in is not taken back.
+ */
+export const PressBesideTheRuleDialog: Story = {
+  args: { message: 'Is this person your friend?' },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const settings = await insertConditionalText(canvasElement);
+    await userEvent.click(
+      await settings.findByRole('option', { name: /^Rules/ }),
+    );
+    await userEvent.click(
+      await settings.findByRole('button', { name: 'Add a rule' }),
+    );
+    await body.findByRole('dialog', { name: 'Construct a Rule' });
+    await pressBesideDialog(canvasElement.ownerDocument);
+    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
+    await expect(settingsIn(canvasElement)).toBeVisible();
+    await expect(
+      canvasElement.querySelector('[data-versions-pill]'),
+    ).toBeVisible();
   },
 };
 

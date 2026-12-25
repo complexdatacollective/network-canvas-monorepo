@@ -12,7 +12,7 @@ import {
 } from 'react';
 
 import { type BlockChrome, BlockChromeContext } from './blockFrames';
-import { isInPopup } from './popups';
+import { isFocusGuard, isInPopup } from './popups';
 import { branchedSectionAt } from './sectionBlocks';
 
 /*
@@ -49,6 +49,8 @@ const isInField = (
 ): boolean | undefined => {
   if (!(target instanceof Element) || editor.isDestroyed) return undefined;
   const { dom } = editor.view;
+  // First, as one can be in the field.
+  if (isFocusGuard(target)) return undefined;
   if ((dom.closest('[data-rich-text-field]') ?? dom).contains(target)) {
     return true;
   }

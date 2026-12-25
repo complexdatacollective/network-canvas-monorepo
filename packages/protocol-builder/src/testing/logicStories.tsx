@@ -1,4 +1,4 @@
-import { expect } from 'storybook/test';
+import { expect, userEvent, waitFor } from 'storybook/test';
 
 import type { Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
@@ -134,4 +134,20 @@ export const expectNotClipped = async (control: HTMLElement) => {
   }
   // With nothing that clips, there is nothing to prove.
   await expect(clips).toBeGreaterThan(0);
+};
+
+/** Presses the page beside the dialog that is open over it. */
+export const pressBesideDialog = async (page: Document) => {
+  const backdrop = await waitFor(() => {
+    const corner = page.elementFromPoint(2, 2);
+    if (
+      corner === null ||
+      corner.closest('[data-base-ui-portal]') === null ||
+      corner.closest('[role="dialog"]') !== null
+    ) {
+      throw new Error('No dialog covers the page');
+    }
+    return corner;
+  });
+  await userEvent.click(backdrop);
 };
