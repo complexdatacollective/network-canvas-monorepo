@@ -20,6 +20,15 @@ import {
 } from '@codaco/protocol-validation';
 import { normalizeCodebookName, readOwnProperty } from '@codaco/shared-consts';
 
+import {
+  BooleanRulesField,
+  ByRulesField,
+  CasesField,
+  OptionCasesField,
+  TypeField,
+  useTypeName,
+  ValueField,
+} from '../../fields/dynamicAttributes/ValueFields.tsx';
 import type { TextDefinitions } from '../../fields/dynamicText/editorEnvironment.ts';
 import { variableNameScope } from '../../fields/variableNameRules.ts';
 import { VariableKindMark } from '../../fields/VariablePill.tsx';
@@ -69,15 +78,6 @@ import {
 } from './attributeProblems.ts';
 import { describedSettings } from './describeDefinition.ts';
 import type { EditedAttribute } from './ownerValues.ts';
-import {
-  BooleanRulesField,
-  ByRulesField,
-  CasesField,
-  OptionCasesField,
-  TypeField,
-  useTypeName,
-  ValueField,
-} from './ValueFields.tsx';
 
 const messages = defineMessages({
   title: {
