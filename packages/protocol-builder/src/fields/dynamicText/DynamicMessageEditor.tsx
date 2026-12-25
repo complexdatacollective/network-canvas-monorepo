@@ -472,10 +472,14 @@ export function DynamicMessageEditor({
     );
   }
 
+  // New logic only where logic can be changed (`changesLogic`).
+  const logicKind = environment.changesLogic
+    ? firstAvailableLogicKind({ writesConditions, choices })
+    : undefined;
+
   const insertConditionalSection = () => {
-    const kind = firstAvailableLogicKind({ writesConditions, choices });
-    if (kind === undefined) return;
-    const { state, written } = newLogicOfKind(kind, choices);
+    if (logicKind === undefined) return;
+    const { state, written } = newLogicOfKind(logicKind, choices);
     const { meta, branches } = conditionalSectionOf(state, locale);
     // Said first, as the section is drawn while it is put in.
     newSections.begin(meta);
@@ -502,11 +506,6 @@ export function DynamicMessageEditor({
       versionWithoutValue(attributes, placedIn.key, valueName),
     );
   };
-
-  // New logic only where logic can be changed (`changesLogic`).
-  const logicKind = environment.changesLogic
-    ? firstAvailableLogicKind({ writesConditions, choices })
-    : undefined;
 
   // Wraps the line, or what is selected, in new conditional text whose first
   // case contains it, and opens its settings.
@@ -600,8 +599,8 @@ export function DynamicMessageEditor({
     return {
       handle,
       name: 'Conditional text settings',
-      // As with a block just put in, a press anywhere else on the page closes
-      // the settings of conditional text that the close takes back.
+      // As with a conditional section just put in, a press anywhere else on the
+      // page closes the settings of conditional text that the close takes back.
       closesOnOutsidePress: () => isUnfinished(logic),
       onClose: (change) => closeLogic(logic, change),
       children: (
