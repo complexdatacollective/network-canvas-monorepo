@@ -45,6 +45,8 @@ export type MemoryEditorHostOptions = Readonly<{
   protocol: CurrentProtocol;
   /** The researcher may edit unless this says otherwise. */
   access?: EditorAccess;
+  /** For a host that shows no numbers on its stages. */
+  hidesStageNumbers?: true;
   /** The files of the protocol's resources, by resource id. */
   resources?: Readonly<Record<string, Blob>>;
   /**
@@ -132,6 +134,7 @@ export function createMemoryEditorHost({
   access = EDITING,
   resources: files = {},
   review = {},
+  hidesStageNumbers,
 }: MemoryEditorHostOptions): MemoryEditorHost {
   const seededAssets = Object.entries(initial.assetManifest ?? {});
   const host = createInMemoryHost({
@@ -145,7 +148,12 @@ export function createMemoryEditorHost({
       }),
     ),
   });
-  return createEditorHostOver(host, { protocol: initial, access, review });
+  return createEditorHostOver(host, {
+    protocol: initial,
+    access,
+    review,
+    hidesStageNumbers,
+  });
 }
 
 /**
@@ -158,7 +166,8 @@ export function createEditorHostOver(
     protocol: madeFrom,
     access = EDITING,
     review = {},
-  }: Pick<MemoryEditorHostOptions, 'access' | 'review'> &
+    hidesStageNumbers,
+  }: Pick<MemoryEditorHostOptions, 'access' | 'hidesStageNumbers' | 'review'> &
     Readonly<{
       /** The protocol that the sections were made from, when there is one. */
       protocol?: CurrentProtocol;
@@ -378,6 +387,7 @@ export function createEditorHostOver(
 
   return {
     appName: 'Example app',
+    hidesStageNumbers,
     adapter:
       reasonForReadOnly === null
         ? host.adapter

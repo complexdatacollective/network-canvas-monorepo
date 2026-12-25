@@ -40,8 +40,9 @@ function AskForReview({ of }: Readonly<{ of: ReviewSession }>) {
 const open = async (
   review: MemoryEditorHostOptions['review'],
   ui: (session: ReviewSession) => ReactNode,
+  options: Pick<MemoryEditorHostOptions, 'access' | 'hidesStageNumbers'> = {},
 ) => {
-  const host = createMemoryEditorHost({ protocol, review });
+  const host = createMemoryEditorHost({ protocol, review, ...options });
   const opened = createReviewSession(host, { locale: () => 'en' });
   session = opened;
   await waitFor(() => expect(opened.getSnapshot().recordRead).toBe(true));
@@ -49,21 +50,28 @@ const open = async (
   await act(async () => {});
 };
 
-const openPanel = (review: MemoryEditorHostOptions['review']) =>
-  open(review, (opened) => (
-    <Popover open>
-      <PopoverContent>
-        <ReviewPopoverContent
-          session={opened}
-          onClose={() => undefined}
-          onRequestReview={() => undefined}
-          onRetryReview={() => undefined}
-          onUseOwnModel={() => undefined}
-          announce={() => undefined}
-        />
-      </PopoverContent>
-    </Popover>
-  ));
+const openPanel = (
+  review: MemoryEditorHostOptions['review'],
+  options?: Parameters<typeof open>[2],
+) =>
+  open(
+    review,
+    (opened) => (
+      <Popover open>
+        <PopoverContent>
+          <ReviewPopoverContent
+            session={opened}
+            onClose={() => undefined}
+            onRequestReview={() => undefined}
+            onRetryReview={() => undefined}
+            onUseOwnModel={() => undefined}
+            announce={() => undefined}
+          />
+        </PopoverContent>
+      </Popover>
+    ),
+    options,
+  );
 
 const openDialog = async (review: MemoryEditorHostOptions['review']) => {
   await open(review, (opened) => <AskForReview of={opened} />);
@@ -147,4 +155,50 @@ describe('what a host without feedback leaves out', () => {
       expect(dialog.queryAllByRole('checkbox')).toHaveLength(count);
     },
   );
+});
+
+describe('the name of the stage that a problem is in', () => {
+  const record = recordOf(protocol, FINDINGS);
+
+  it('has a number, unless the host shows none', async () => {
+    await openPanel({ settings: ownModel, record });
+    expect(screen.getAllByText(/Stage \d · /)).toHaveLength(2);
+  });
+
+  it('is used alone where the host shows no numbers', async () => {
+    await openPanel(
+      { settings: ownModel, record },
+      { hidesStageNumbers: true },
+    );
+    const [first] = protocol.stages;
+    expect(
+      screen.getByText(new RegExp(`${first?.label}$`)),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Stage \d/)).toBeNull();
+  });
+});
+
+describe('a problem that a person who only reads opens', () => {
+  const reason =
+    'This protocol is open for editing in another tab, so it cannot be changed here. Make the change in that tab.';
+
+  it('has choices that say why they do nothing', async () => {
+    await openPanel(
+      { settings: ownModel, record: recordOf(protocol, FINDINGS) },
+      { access: { state: 'readOnly', reason: { kind: 'ownOtherTab' } } },
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /does not say whom to name/ }),
+    );
+    for (const name of ['Fix for me', 'Fix it myself', 'Dismiss']) {
+      const choice = await screen.findByRole('button', { name });
+      expect(choice).toHaveAttribute('aria-disabled', 'true');
+      expect(choice).toHaveAccessibleDescription(reason);
+      await userEvent.click(choice);
+    }
+    expect(screen.getAllByText(reason)).toHaveLength(1);
+    expect(session?.getSnapshot().findings.map(({ status }) => status)).toEqual(
+      ['undecided', 'undecided'],
+    );
+  });
 });

@@ -4,6 +4,7 @@ import React, { useContext, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { formatListNodes, useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   type FamilyPedigreeNominationPrompt,
   type FinishMode,
@@ -18,6 +19,7 @@ import {
 } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
+import { useStageNumbers } from '../../../host/EditorHostProvider.tsx';
 import StageTypeImage from '../../../interfaces/StageTypeImage.tsx';
 import { summaryMessages } from '../../summaryMessages.ts';
 import DualLink from '../DualLink.tsx';
@@ -236,6 +238,7 @@ const StageContent = ({
   type,
 }: StageProps) => {
   const intl = useAppIntl();
+  const showsNumber = useStageNumbers();
   const { index } = useContext(SummaryContext);
   const multilingual = useMultilingualSummary();
   const stageVariables = variablesOnStage(index)(id).toSorted((a, b) =>
@@ -320,8 +323,14 @@ const StageContent = ({
       <div className="flex items-center">
         <div className="me-5 flex-1">
           <div
-            className="before:bg-cyber-grape flex items-center text-2xl font-bold before:me-5 before:flex before:size-19 before:flex-none before:items-center before:justify-center before:rounded-full before:[font-family:var(--heading-font)] before:text-white before:content-[attr(data-number)]"
-            data-number={intl.formatNumber(stageNumber)}
+            className={cx(
+              'flex items-center text-2xl font-bold',
+              showsNumber &&
+                'before:bg-cyber-grape before:me-5 before:flex before:size-19 before:flex-none before:items-center before:justify-center before:rounded-full before:[font-family:var(--heading-font)] before:text-white before:content-[attr(data-number)]',
+            )}
+            data-number={
+              showsNumber ? intl.formatNumber(stageNumber) : undefined
+            }
           >
             {/* A stage name may be one long word; it breaks rather than
                 widening the page. */}

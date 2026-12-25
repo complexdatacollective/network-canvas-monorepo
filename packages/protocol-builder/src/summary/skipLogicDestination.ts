@@ -50,6 +50,7 @@ export const getSkipLogicDestinationLabel = (
   stages: StageReference[],
   destination?: SkipLogicDestination,
   intl: IntlShape = defaultIntl,
+  stageNumbers = true,
 ) => {
   if (!destination) {
     return intl.formatMessage(localeMessages.next);
@@ -68,8 +69,11 @@ export const getSkipLogicDestinationLabel = (
     return intl.formatMessage(localeMessages.unknown);
   }
 
-  return intl.formatMessage(localeMessages.stage, {
-    position: targetIndex + 1,
-    label: target.label || intl.formatMessage(localeMessages.untitled),
-  });
+  const label = target.label || intl.formatMessage(localeMessages.untitled);
+  return stageNumbers
+    ? intl.formatMessage(localeMessages.stage, {
+        position: targetIndex + 1,
+        label,
+      })
+    : label;
 };

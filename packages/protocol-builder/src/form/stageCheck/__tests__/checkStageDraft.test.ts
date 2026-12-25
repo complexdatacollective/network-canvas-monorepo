@@ -104,6 +104,7 @@ type CheckOptions = Readonly<{
   staged?: StagedCodebook;
   wording?: readonly InterfaceTextUpdate[];
   fieldVerdicts?: Readonly<Record<string, readonly string[]>>;
+  stageNumbers?: boolean;
   creation?: Readonly<{ position?: number }>;
 }>;
 
@@ -134,6 +135,7 @@ async function check(
     wording: options.wording ?? [],
     staged,
     creation: options.creation,
+    stageNumbers: options.stageNumbers,
     standing: await standingProblems(stored),
     fieldVerdicts: options.fieldVerdicts ?? {},
     localization,
@@ -755,6 +757,19 @@ describe('the name of another stage', () => {
     });
     expect(readMessage(verdict.elsewhere[0]?.placeName ?? '')).toBe(
       `Stage ${CATEGORICAL_BIN + 1}: Categorical Bin`,
+    );
+  });
+
+  it('is only its name where the host shows no numbers', async () => {
+    const stored = clone();
+    withBinOverGender(stored);
+    const verdict = await check(stored, FAMILY_PEDIGREE, {
+      stored,
+      staged: stagedGenderOptions(stored, 11),
+      stageNumbers: false,
+    });
+    expect(readMessage(verdict.elsewhere[0]?.placeName ?? '')).toBe(
+      'Stage “Categorical Bin”',
     );
   });
 });

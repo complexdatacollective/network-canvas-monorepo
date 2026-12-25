@@ -129,6 +129,12 @@ const locationMessages = defineMessages({
     description:
       'Link from a problem found by the automated protocol review to the stage it is about, which the researcher will fix themselves. {position} is the stage’s number on the Stages screen.',
   },
+  openNamedStage: {
+    id: 'protocolBuilder.review.location.openNamedStage',
+    defaultMessage: 'Open the stage “{label}”',
+    description:
+      'As openStage, in an app that shows no numbers on its stages. {label} is the stage’s name as the researcher wrote it.',
+  },
   openStages: {
     id: 'protocolBuilder.review.location.openStages',
     defaultMessage: 'Open stages',
@@ -147,8 +153,10 @@ const locationMessages = defineMessages({
 export const formatLocation = (
   intl: IntlShape,
   location: FindingLocation,
+  stageNumbers: boolean,
 ): string => {
   if (location.kind === 'stage') {
+    if (!stageNumbers) return location.label;
     return intl.formatMessage(locationMessages.stage, {
       position: location.position,
       label: location.label,
@@ -176,6 +184,7 @@ export const formatLocation = (
 export const formatLocationLink = (
   intl: IntlShape,
   location: FixPlace,
+  stageNumbers: boolean,
 ): { place: EditorPlace; label: string } | null => {
   if (location.kind === 'stages') {
     return {
@@ -186,9 +195,13 @@ export const formatLocationLink = (
   if (location.kind === 'stage') {
     return {
       place: location.place,
-      label: intl.formatMessage(locationMessages.openStage, {
-        position: location.position,
-      }),
+      label: stageNumbers
+        ? intl.formatMessage(locationMessages.openStage, {
+            position: location.position,
+          })
+        : intl.formatMessage(locationMessages.openNamedStage, {
+            label: location.label,
+          }),
     };
   }
   if (location.kind === 'codebook') {

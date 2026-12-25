@@ -126,6 +126,7 @@ export function connectProtocolClient({
   });
   const basics: HostBasics = {
     appName: 'Fresco',
+    hidesStageNumbers: true,
     links,
     preview: {
       ...createPreviewOptions(),

@@ -64,6 +64,10 @@ export function useEditorHost(): ProtocolEditorHost {
   return host;
 }
 
+/** Whether a stage is named with its number, also where no host is given. */
+export const useStageNumbers = (): boolean =>
+  useContext(EditorHostContext)?.hidesStageNumbers !== true;
+
 /**
  * `select` must return the same value for the same protocol: a member of the
  * protocol, or a value derived with `memoizeByProtocol`.

@@ -28,6 +28,20 @@ describe('getSkipLogicDestinationLabel', () => {
     ).toBe('Stage 2 — Debrief');
   });
 
+  it.each([
+    ['debrief', 'Debrief'],
+    ['untitled', 'Untitled stage'],
+  ])('leaves out the number of %s where the host shows none', (id, name) => {
+    expect(
+      getSkipLogicDestinationLabel(
+        stages,
+        { type: 'stage', stageId: id },
+        undefined,
+        false,
+      ),
+    ).toBe(name);
+  });
+
   it('uses an explicit label for untitled and missing targets', () => {
     expect(
       getSkipLogicDestinationLabel(stages, {

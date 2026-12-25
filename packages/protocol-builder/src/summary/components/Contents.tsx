@@ -7,6 +7,7 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { formatAssetType } from '../../display/assetMetadataMessages.ts';
+import { useStageNumbers } from '../../host/EditorHostProvider.tsx';
 import DualLink from './DualLink.tsx';
 import EntityBadge from './EntityBadge.tsx';
 import { heldInterfaceText, INTERFACE_TEXT_ANCHOR } from './InterfaceText.tsx';
@@ -94,6 +95,7 @@ const Group = ({
 
 const Contents = () => {
   const intl = useAppIntl();
+  const stageNumbers = useStageNumbers();
   const { protocol } = useContext(SummaryContext);
   const nodes = toPairs(protocol.codebook?.node ?? {});
   const edges = toPairs(protocol.codebook?.edge ?? {});
@@ -112,18 +114,23 @@ const Contents = () => {
           <Group label={intl.formatMessage(messages.stages)}>
             <ol>
               {protocol.stages &&
-                map(protocol.stages, ({ label, id }, index) => (
-                  <li key={id}>
-                    <DualLink to={`#stage-${id}`}>
-                      {intl.formatMessage(messages.numberedStage, {
-                        position: index + 1,
-                        // A stage name may be one long word; it breaks rather
-                        // than widening the page.
-                        label: <bdi className="wrap-anywhere">{label}</bdi>,
-                      })}
-                    </DualLink>
-                  </li>
-                ))}
+                map(protocol.stages, ({ label, id }, index) => {
+                  // A stage name may be one long word; it breaks rather
+                  // than widening the page.
+                  const name = <bdi className="wrap-anywhere">{label}</bdi>;
+                  return (
+                    <li key={id}>
+                      <DualLink to={`#stage-${id}`}>
+                        {stageNumbers
+                          ? intl.formatMessage(messages.numberedStage, {
+                              position: index + 1,
+                              label: name,
+                            })
+                          : name}
+                      </DualLink>
+                    </li>
+                  );
+                })}
             </ol>
           </Group>
           <Group label={intl.formatMessage(messages.codebook)}>

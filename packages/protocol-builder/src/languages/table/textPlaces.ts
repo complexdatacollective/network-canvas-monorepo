@@ -16,6 +16,12 @@ const messages = defineMessages({
     description:
       'Begins the heading of a group of rows in the translation table whose localized strings belong to a stage, before the stage’s name, as in “Stage 4 · Welcome · Information”. It also names the stage in the message shown when saving the translations is refused. position is the stage’s place in the protocol, counting from 1.',
   },
+  stage: {
+    id: 'protocolBuilder.languages.textPlaces.stage',
+    defaultMessage: 'Stage',
+    description:
+      'As stagePosition, in an app that shows no numbers on its stages: the heading then reads “Stage · Welcome · Information”.',
+  },
   codebook: {
     id: 'protocolBuilder.languages.textPlaces.codebook',
     defaultMessage: 'Codebook',
@@ -112,6 +118,7 @@ export const describePlace = (
   intl: IntlShape,
   protocol: CurrentProtocol,
   place: TranslationPlace,
+  stageNumbers: boolean,
 ): PlaceDetails => {
   const { codebook } = protocol;
   const unnamed = intl.formatMessage(messages.unnamed);
@@ -124,9 +131,9 @@ export const describePlace = (
         stage === undefined || stage.label === ''
           ? { text: unnamed, lang: null }
           : { text: stage.label, lang: null };
-      const kind = intl.formatMessage(messages.stagePosition, {
-        position: index + 1,
-      });
+      const kind = stageNumbers
+        ? intl.formatMessage(messages.stagePosition, { position: index + 1 })
+        : intl.formatMessage(messages.stage);
       return {
         kind,
         name,

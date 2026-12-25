@@ -189,6 +189,7 @@ const placeIssue = (
     intl,
     after,
     locateTranslation(after, issue.path).place,
+    words.stageNumbers,
   );
   return {
     kind: 'elsewhere',

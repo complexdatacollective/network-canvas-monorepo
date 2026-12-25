@@ -8,6 +8,7 @@ import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
+import Contents from '../components/Contents.tsx';
 import Stage from '../components/Stage/Stage.tsx';
 import SummaryContext from '../components/SummaryContext.tsx';
 import Variables from '../components/Variables.tsx';
@@ -105,6 +106,29 @@ it('reorders both printed attribute surfaces after a locale change without chang
     screen.getByRole('heading', { name: 'Authored stage' }),
   ).toBeInTheDocument();
   expect({ index, variables }).toEqual(original);
+});
+
+it('names the stages without numbers in an app that shows none', () => {
+  const { container } = renderWithEditorHost(
+    <SummaryContext.Provider
+      value={{ protocol, protocolName: 'Authored protocol', index: [] }}
+    >
+      <Contents />
+      <Stage
+        id={AUTHORED_STAGE_ID}
+        label="Authored stage"
+        type="Information"
+        stageNumber={1}
+        configuration={{}}
+      />
+    </SummaryContext.Provider>,
+    { protocol, hidesStageNumbers: true },
+  );
+
+  expect(
+    screen.getByRole('link', { name: 'Authored stage' }),
+  ).toBeInTheDocument();
+  expect(container.querySelector('[data-number]')).toBeNull();
 });
 
 it('formats a whole linked list using the literal names, including Spanish e before an i sound and duplicate names', () => {
