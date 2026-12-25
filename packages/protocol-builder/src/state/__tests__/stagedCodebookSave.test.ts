@@ -8,6 +8,7 @@ import {
   type SectionDoc,
 } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import {
@@ -16,7 +17,6 @@ import {
 } from '../../testing/host/createInMemoryHost.ts';
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
 import { fixtureTypeId } from '../../testing/protocolFixture.ts';
-import { testTypeId } from '../../testing/testId.ts';
 import type { StagedCodebook } from '../stagedCodebook.ts';
 import {
   readSavedCodebook,

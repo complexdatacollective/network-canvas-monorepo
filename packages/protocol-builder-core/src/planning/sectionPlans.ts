@@ -34,6 +34,7 @@ import type {
   Referenced,
   SectionWrite,
 } from './types.ts';
+import { NOTHING_OWNED, unlessBlocked } from './unlessBlocked.ts';
 
 type CreatableSectionKind = (typeof CreateInputSchema)['Type']['kind'];
 
@@ -60,9 +61,6 @@ export type CreateRequest = CarriedChanges &
 
 const CODEBOOK_CHANGED_MESSAGE =
   'This codebook section changed since you read it, or was created by someone else. Review it and try again.';
-
-const NOTHING_OWNED: ReadonlySet<ProtocolSectionId> =
-  new Set<ProtocolSectionId>();
 
 /**
  * Writes a section, with the asset manifest entries, the shared words and the
@@ -178,19 +176,11 @@ export function planDeleteStage(
   }
   const remaining = stageReferences(assembledProtocol(documents), stageId);
   if (remaining.length > 0) return { status: 'referenced', remaining };
-  const blocked = access.blockedBy(
-    [target, STAGE_ORDER_SECTION],
-    NOTHING_OWNED,
-  );
-  if (blocked.length > 0) return { status: 'blocked', blocked };
   const stages = stageList(order).filter((entry) => entry !== stageId);
-  return {
-    status: 'ok',
-    writes: [
-      [target, undefined],
-      [STAGE_ORDER_SECTION, { ...order, stages }],
-    ],
-  };
+  return unlessBlocked(access, [
+    [target, undefined],
+    [STAGE_ORDER_SECTION, { ...order, stages }],
+  ]);
 }
 
 function planCarried(

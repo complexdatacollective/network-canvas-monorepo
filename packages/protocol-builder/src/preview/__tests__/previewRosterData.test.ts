@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import type { EditorResources } from '../../host/editorHost.ts';
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   collectPreviewRosterData,
   makeRosterAssetResolver,

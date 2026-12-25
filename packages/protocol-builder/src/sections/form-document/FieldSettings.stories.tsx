@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
@@ -15,7 +16,6 @@ import {
   loadFixtureStage,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const CONTACT_TYPE = fixtureVariableId(

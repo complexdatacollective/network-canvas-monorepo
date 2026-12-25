@@ -1,7 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   createProtocolObjectId,
   ProtocolObjectIdSchema,

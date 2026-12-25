@@ -1,17 +1,17 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import {
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 
-import {
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '../../../../testing/testId.ts';
 import SummaryContext from '../../SummaryContext.tsx';
 import Prompt from '../Prompt.tsx';
 

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   createDefaultFinishSessionStage,
   type CurrentProtocol,

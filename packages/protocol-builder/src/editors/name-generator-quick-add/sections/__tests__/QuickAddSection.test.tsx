@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import {
@@ -21,7 +22,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../../testing/renderStageEditor.tsx';
-import { testVariableId } from '../../../../testing/testId.ts';
 import QuickAddSection from '../QuickAddSection.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');

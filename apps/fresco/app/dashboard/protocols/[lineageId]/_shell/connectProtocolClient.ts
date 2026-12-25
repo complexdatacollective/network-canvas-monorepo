@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { ProtocolNotFound } from '@codaco/protocol-builder-core/contract/errors';
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 import type {
   ProtocolEditorHost,
   Readable,
@@ -23,7 +24,6 @@ import {
   createReviewStorage,
 } from '~/lib/protocol-editing/browserChoices';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
-import { createValue } from '~/lib/protocol-editing/createValue';
 import { createDraftFeed } from '~/lib/protocol-editing/draftFeed';
 import {
   createDraftHost,

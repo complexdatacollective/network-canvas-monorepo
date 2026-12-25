@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { DEFAULT_PASSPHRASE_MIN_LENGTH } from '@codaco/shared-consts';
 
@@ -21,7 +22,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import { UntilTheEditorIsReadOnly } from '../../../testing/UntilTheEditorIsReadOnly.tsx';
 import { anonymisationStageEditor } from '../AnonymisationStageEditor.ts';
 import EncryptedAttributesSection from '../sections/EncryptedAttributesSection.tsx';

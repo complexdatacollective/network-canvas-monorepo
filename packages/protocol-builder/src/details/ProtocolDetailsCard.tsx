@@ -8,7 +8,6 @@ import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import TextAreaField from '@codaco/fresco-ui/form/fields/TextArea';
 import { springs } from '@codaco/fresco-ui/motion';
-import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { ProtocolCard } from '@codaco/fresco-ui/ProtocolCard';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
@@ -16,10 +15,10 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
 
 import {
-  useEditorHost,
   useEditorProtocol,
   useEditorReadOnly,
 } from '../host/EditorHostProvider.tsx';
+import PlaceLink from '../host/PlaceLink.tsx';
 import countGraphemes from '../protocolFile/countGraphemes.ts';
 import {
   PROTOCOL_NAME_MAX_LENGTH,
@@ -203,21 +202,6 @@ const EditFailure = ({ error }: { error: string | null }) =>
       <AppErrorMessage error={error} />
     </p>
   );
-
-const CodebookLink = ({ children }: { children: ReactNode }) => {
-  const { links } = useEditorHost();
-  return (
-    <NativeLink
-      render={({ className, children: label }) => (
-        <links.Link place={{ page: 'codebook' }} className={className}>
-          {label}
-        </links.Link>
-      )}
-    >
-      {children}
-    </NativeLink>
-  );
-};
 
 const wholeProtocol = <T,>(protocol: T): T => protocol;
 
@@ -604,19 +588,19 @@ export default function ProtocolDetailsCard({
           {/* Decorative statistic separator. */}
           {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx */}
           <span aria-hidden>/</span>
-          <CodebookLink>
+          <PlaceLink place={{ page: 'codebook' }}>
             {intl.formatMessage(messages.node, {
               nodeTypeCount: nodeTypeCount,
             })}
-          </CodebookLink>
+          </PlaceLink>
           {/* Decorative statistic separator. */}
           {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx */}
           <span aria-hidden>/</span>
-          <CodebookLink>
+          <PlaceLink place={{ page: 'codebook' }}>
             {intl.formatMessage(messages.edge, {
               edgeTypeCount: edgeTypeCount,
             })}
-          </CodebookLink>
+          </PlaceLink>
         </div>
       </div>
     </ProtocolCard>

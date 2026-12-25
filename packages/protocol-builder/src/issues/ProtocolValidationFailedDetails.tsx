@@ -1,10 +1,8 @@
-import { ChevronRight } from 'lucide-react';
-import { Fragment, type ReactNode, useId, useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
-import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type {
   ProtocolValidationIssue,
@@ -20,6 +18,7 @@ import {
   type DescribedPlace,
   describeProtocolProblems,
 } from './describeProtocolProblems.ts';
+import ProblemPlaces from './ProblemPlaces.tsx';
 
 /** Why a protocol was refused, as the “Protocol Validation Failed” dialog explains it. */
 export type ProtocolValidationFailure =
@@ -107,70 +106,21 @@ const ProblemList = ({
   /** The names of the places are the validator's own, which are English. */
   namesInEnglish: boolean;
   copyButton: ReactNode;
-}) => {
-  const id = useId();
-  return (
-    <div className="bg-surface-1 text-surface-1-contrast publish-colors mb-4 flex min-h-32 flex-col rounded-sm">
-      <ScrollArea
-        aria-label="Problems found in the protocol"
-        nameWhenScrollableOnly
-        className="h-auto max-h-80 flex-initial"
-        viewportClassName="rounded-t-sm px-5 py-4 [scrollbar-color:color-mix(in_oklab,currentColor_40%,transparent)_transparent]"
-      >
-        <ul className="m-0 flex list-none flex-col gap-5 p-0">
-          {places.map((place, index) => (
-            <li key={place.key} className="m-0 p-0">
-              <Heading
-                id={`${id}-${index}`}
-                level="h3"
-                margin="none"
-                dir="auto"
-                lang={namesInEnglish ? 'en' : undefined}
-                className="text-match-parent text-lg"
-              >
-                {place.name}
-              </Heading>
-              <ul
-                aria-labelledby={`${id}-${index}`}
-                className="mt-2 mb-0 flex list-disc flex-col gap-2 ps-5"
-              >
-                {place.problems.map((problem) => (
-                  <li key={problem.key} className="m-0 p-0">
-                    {problem.steps.length > 0 && (
-                      <span className="flex flex-wrap items-center gap-1 text-sm font-semibold">
-                        {problem.steps.map((step, position) => (
-                          <Fragment key={`${position}-${step}`}>
-                            {position > 0 && (
-                              <ChevronRight
-                                aria-hidden="true"
-                                className="size-3.5 shrink-0 rtl:-scale-x-100"
-                              />
-                            )}
-                            <bdi>{step}</bdi>
-                          </Fragment>
-                        ))}
-                      </span>
-                    )}
-                    <span
-                      dir="auto"
-                      lang={problem.inEnglish ? 'en' : undefined}
-                      className="text-match-parent block"
-                    >
-                      {problem.sentence}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </ScrollArea>
-      <div className="border-outline flex shrink-0 justify-end border-t px-2 py-1.5">
-        {copyButton}
-      </div>
+}) => (
+  <div className="bg-surface-1 text-surface-1-contrast publish-colors mb-4 flex min-h-32 flex-col rounded-sm">
+    <ScrollArea
+      aria-label="Problems found in the protocol"
+      nameWhenScrollableOnly
+      className="h-auto max-h-80 flex-initial"
+      viewportClassName="rounded-t-sm px-5 py-4 [scrollbar-color:color-mix(in_oklab,currentColor_40%,transparent)_transparent]"
+    >
+      <ProblemPlaces places={places} namesInEnglish={namesInEnglish} />
+    </ScrollArea>
+    <div className="border-outline flex shrink-0 justify-end border-t px-2 py-1.5">
+      {copyButton}
     </div>
-  );
-};
+  </div>
+);
 
 /** The refused content's own places and sentences, which are English. */
 const refusedPlaces = (

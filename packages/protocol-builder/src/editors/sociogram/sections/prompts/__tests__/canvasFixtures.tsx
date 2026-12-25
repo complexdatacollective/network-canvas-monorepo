@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import { background } from '../../../../../sections/background/background.tsx';
@@ -12,7 +13,6 @@ import {
   fixtureTypeId,
 } from '../../../../../testing/protocolFixture.ts';
 import type { StageEditorHarness } from '../../../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../../../testing/testId.ts';
 import { sociogramLayout } from '../../SociogramLayoutSection.tsx';
 import { sociogramPrompts } from '../sociogramPrompts.tsx';
 

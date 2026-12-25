@@ -1,3 +1,5 @@
+import { clamp } from 'es-toolkit';
+
 import type { MapDrawing } from './layout';
 
 export type MapSize = Readonly<{ width: number; height: number }>;
@@ -23,9 +25,6 @@ const READABLE_SCALE = 12 / 13;
 
 /** An item counts as seen when at least this much of it is in view. */
 const SEEN = 80;
-
-const clamp = (value: number, low: number, high: number) =>
-  Math.min(Math.max(value, low), high);
 
 /** The scale at which the whole drawing fits, which may be above 1. */
 export const wholeScale = (drawing: MapDrawing, size: MapSize) =>

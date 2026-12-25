@@ -2,12 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import { type Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import { fixtureStageId } from '../testing/protocolFixture.ts';
-import { testTypeId } from '../testing/testId.ts';
 import NodeTypeName from './NodeTypeName.tsx';
 
 const PERSON = testTypeId('person');

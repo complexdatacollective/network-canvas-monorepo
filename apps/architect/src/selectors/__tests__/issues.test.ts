@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { RootState } from '~/ducks/modules/root';

@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { expect, waitFor } from 'storybook/test';
 
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 import { withFrescoLocale } from '~/i18n/withFrescoLocale';
-import { createValue } from '~/lib/protocol-editing/createValue';
 
 import TopBar from '../../../_components/navigation/TopBar';
 import WorkspaceNotices from './WorkspaceNotices';

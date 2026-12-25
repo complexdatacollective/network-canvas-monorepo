@@ -12,6 +12,7 @@ import { apiKeyOriginsOf } from '@codaco/protocol-builder-core/derived/issues';
 import { applyProtocolOperation } from '@codaco/protocol-builder-core/operations/applyProtocolOperation';
 import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
 import { assembledCurrentProtocol } from '@codaco/protocol-builder-core/planning/assembledCurrentProtocol';
+import { getSupportedAssetType } from '@codaco/protocol-builder-core/resources/importAsset';
 import {
   emptyReviewRecord,
   type StoredReviewRecord,
@@ -22,6 +23,7 @@ import {
 } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
+import { createValue } from '../host/createValue.ts';
 import type {
   EditOutcome,
   EditorAccess,
@@ -32,10 +34,9 @@ import type {
   PreviewOptions,
   ProtocolEditorHost,
   ProtocolSnapshot,
-  Readable,
   ResourceImportOutcome,
 } from '../host/editorHost.ts';
-import type { ReviewBrowserSettings } from '../review/reviewSession.ts';
+import type { ReviewBrowserSettings } from '../review/reviewServices.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,
@@ -82,38 +83,6 @@ const isPlainClick = (event: MouseEvent) =>
   !event.ctrlKey &&
   !event.shiftKey &&
   !event.altKey;
-
-const createValue = <T,>(initial: T) => {
-  const listeners = new Set<() => void>();
-  let value = initial;
-  const readable: Readable<T> = {
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    getSnapshot: () => value,
-  };
-  return {
-    readable,
-    set: (next: T) => {
-      value = next;
-      for (const listener of Array.from(listeners)) listener();
-    },
-  };
-};
-
-const fileAssetType = (
-  file: File,
-): 'image' | 'audio' | 'video' | 'geojson' | 'network' | undefined => {
-  for (const type of ['image', 'audio', 'video'] as const) {
-    if (file.type.startsWith(`${type}/`)) return type;
-  }
-  if (/\.geojson$/iu.test(file.name)) return 'geojson';
-  if (/\.(?:csv|json)$/iu.test(file.name)) return 'network';
-  return undefined;
-};
 
 const importFailure = (
   file: File,
@@ -354,8 +323,8 @@ export function createEditorHostOver(
         'You can only read this protocol.',
       );
     }
-    const type = fileAssetType(file);
-    if (type === undefined) {
+    const type = getSupportedAssetType(file.name);
+    if (type === false) {
       return importFailure(
         file,
         'UNSUPPORTED_TYPE',

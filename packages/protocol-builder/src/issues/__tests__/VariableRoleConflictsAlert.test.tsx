@@ -2,6 +2,12 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  testId,
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type CurrentProtocol,
   CurrentProtocolSchema,
 } from '@codaco/protocol-validation';
@@ -9,12 +15,6 @@ import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import { PROTOCOL_WITHOUT_ISSUES } from '../../testing/issueProtocols.ts';
 import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
-import {
-  testId,
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '../../testing/testId.ts';
 import VariableRoleConflictsAlert from '../VariableRoleConflictsAlert.tsx';
 
 // `category` is written by both a form field (validated) and a bin prompt

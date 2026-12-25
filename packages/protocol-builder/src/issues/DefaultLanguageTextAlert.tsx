@@ -9,11 +9,12 @@ import { isBuiltInWordingSummary } from '@codaco/protocol-builder-core/download/
 import { isFallbackLanguageMissing } from '@codaco/protocol-builder-core/download/downloadRefusal';
 
 import { useEditorProtocol } from '../host/EditorHostProvider.tsx';
+import PlaceLink from '../host/PlaceLink.tsx';
 import {
   DownloadRefusalMessage,
   DownloadRefusalTitle,
 } from './describeProtocolProblems.ts';
-import PlaceLink, { type IssueNoteProps } from './PlaceLink.tsx';
+import type { IssueNoteProps } from './issueNote.ts';
 
 const messages = defineMessages({
   chooseFallbackLanguage: {

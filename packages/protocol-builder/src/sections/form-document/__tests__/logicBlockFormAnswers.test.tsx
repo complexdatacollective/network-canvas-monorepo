@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
@@ -19,7 +20,6 @@ import {
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { selectBlock } from '../../../testing/selectBlock.ts';
-import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import { formEditor } from './formDocumentTesting.ts';
 

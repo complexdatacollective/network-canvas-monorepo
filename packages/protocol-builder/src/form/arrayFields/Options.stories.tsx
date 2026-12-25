@@ -4,10 +4,10 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
-import { testId } from '../../testing/testId.ts';
 import type { OptionsRowChoice, OptionValue } from './Option.tsx';
 import Options from './Options.tsx';
 

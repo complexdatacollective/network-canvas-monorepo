@@ -2,7 +2,7 @@ import { TriangleAlert } from 'lucide-react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppErrorMessage, useAppIntl } from '@codaco/app-i18n/react';
-import { ProtocolFailureDetails } from '@codaco/protocol-builder/protocolFile/ImportRefusal';
+import ProtocolFailureDetails from '@codaco/protocol-builder/protocolFile/ProtocolFailureDetails';
 import type { MigrationRefusal } from '~/lib/protocol-draft/migrateForEditing';
 
 import ChangeList from './ChangeList';

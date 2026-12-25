@@ -12,8 +12,8 @@ import {
 import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
 import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
 import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 
-import { createValue } from './createValue';
 import type { DraftFeed } from './draftFeed';
 import { accessFor } from './leaseAccess';
 import type { LeaseClient } from './leaseClient';

@@ -7,6 +7,14 @@ import {
   type ReviewResult,
 } from '@codaco/protocol-builder-core/review/contract';
 import { FEEDBACK_COMMENT_MAX_LENGTH } from '@codaco/protocol-builder-core/review/reviewFeedback';
+import {
+  makeFinding,
+  makeProtocol,
+  NAMES_PROMPT_ID,
+  NAMES_STAGE_ID,
+  op,
+  WELCOME_STAGE_ID,
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
 import { REVIEW_PATH } from '@codaco/protocol-review-worker/contract';
 import { posthog, sendFeedbackEvent } from '~/analytics';
 import { timelineActions } from '~/ducks/middleware/timeline';
@@ -16,14 +24,6 @@ import {
   setActiveProtocolId,
   setProtocolLockState,
 } from '~/ducks/modules/app';
-import {
-  makeFinding,
-  makeProtocol,
-  NAMES_PROMPT_ID,
-  NAMES_STAGE_ID,
-  op,
-  WELCOME_STAGE_ID,
-} from '~/protocolReview/__tests__/fixtures';
 import {
   COMMENT,
   PROBLEM_SURVEY_ID,

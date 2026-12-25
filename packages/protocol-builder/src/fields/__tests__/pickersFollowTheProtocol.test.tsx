@@ -4,6 +4,11 @@ import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { addFamilyMemberVariables } from '../../editors/family-pedigree/__tests__/pedigreeFixtures.ts';
@@ -26,7 +31,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { UntilTheEditorIsReadOnly } from '../../testing/UntilTheEditorIsReadOnly.tsx';
 import { EntitySubjectPickerField } from '../EntityTypePickerField.tsx';
 import StageDestinationPickerField from '../StageDestinationPickerField.tsx';

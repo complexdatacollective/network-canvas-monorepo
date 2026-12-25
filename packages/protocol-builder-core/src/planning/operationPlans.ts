@@ -21,9 +21,7 @@ import type {
   PlannedWrites,
   SectionWrite,
 } from './types.ts';
-
-const NOTHING_OWNED: ReadonlySet<ProtocolSectionId> =
-  new Set<ProtocolSectionId>();
+import { unlessBlocked } from './unlessBlocked.ts';
 
 /**
  * An operation on the whole protocol, as the sections that it changes. An
@@ -68,13 +66,7 @@ export function planOperation(
       return { status: 'invalidShape', sectionId: id, issues };
     }
   }
-  const blocked = access.blockedBy(
-    writes.map(([id]) => id),
-    NOTHING_OWNED,
-  );
-  return blocked.length > 0
-    ? { status: 'blocked', blocked }
-    : { status: 'ok', writes };
+  return unlessBlocked(access, writes);
 }
 
 /** Adds resources to the protocol without a stage that uses them. */
@@ -82,15 +74,9 @@ export function planCommitResources(
   { documents, access }: PlanContext,
   assetEntries: Readonly<Record<string, unknown>>,
 ): PlannedWrites | Blocked {
-  const blocked = access.blockedBy([ASSETS_SECTION], NOTHING_OWNED);
-  return blocked.length > 0
-    ? { status: 'blocked', blocked }
-    : {
-        status: 'ok',
-        writes: [
-          [ASSETS_SECTION, { ...documents[ASSETS_SECTION], ...assetEntries }],
-        ],
-      };
+  return unlessBlocked(access, [
+    [ASSETS_SECTION, { ...documents[ASSETS_SECTION], ...assetEntries }],
+  ]);
 }
 
 function changedSections(

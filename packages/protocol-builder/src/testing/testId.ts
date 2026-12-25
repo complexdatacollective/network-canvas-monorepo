@@ -1,40 +1,14 @@
 import {
-  deterministicEntityTypeId,
-  deterministicProtocolObjectId,
-  deterministicVariableId,
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   isEntityTypeId,
   isVariableId,
-  type ProtocolObjectId,
   renameCodebookIds,
 } from '@codaco/protocol-validation';
-
-/** A protocol object id a test can name: the same UUID for the same label. */
-export const testId = deterministicProtocolObjectId(
-  '0c6f3d52-8a8e-4f4e-9d3b-6a1f2c7e5b90',
-);
-
-/** A node or edge type id a test can name: the same UUID for the same label. */
-export const testTypeId = deterministicEntityTypeId(
-  '4d8e2a61-3b7c-4f95-8a0e-6c1d9b2f7e43',
-);
-
-/** A variable id a test can name: the same UUID for the same label. */
-export const testVariableId = deterministicVariableId(
-  'a2f6c8e1-5d3b-4e7a-9c04-8b1e3f6d2a95',
-);
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/**
- * The id a fixture's categorical or ordinal option without one is given:
- * the same UUID for the same variable and value, and a different one for
- * each variable, since an option id is unique across the protocol.
- */
-export const testOptionId = (
-  variableId: string,
-  value: unknown,
-): ProtocolObjectId => testId(`option/${variableId}/${String(value)}`);
+import { isRecord } from '@codaco/shared-consts';
 
 /** Gives each categorical or ordinal option in `variables` without an id one. */
 const giveOptionsIds = (variables: unknown) => {

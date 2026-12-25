@@ -9,7 +9,6 @@ import {
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { developmentProtocol } from '../../__tests__/developmentProtocol.ts';
-import { testId } from '../../__tests__/testId.ts';
 import type { ProtocolOperation } from '../../operations/types.ts';
 import type { SectionDoc } from '../../sections/apply.ts';
 import {
@@ -20,6 +19,7 @@ import {
 } from '../../sections/protocolSections.ts';
 import { sectionId, type ProtocolSectionId } from '../../sections/taxonomy.ts';
 import { sectionShapeIssues } from '../../sections/validation.ts';
+import { testId } from '../../testing/testId.ts';
 import { assembledCurrentProtocol } from '../assembledCurrentProtocol.ts';
 import {
   planDeleteEntityType,

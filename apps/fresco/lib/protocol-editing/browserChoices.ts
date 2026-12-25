@@ -9,6 +9,7 @@ import {
   emptyReviewRecord,
   type StoredReviewRecord,
 } from '@codaco/protocol-builder-core/review/record';
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 import type {
   EditorPreferences,
   EditorPreview,
@@ -17,7 +18,6 @@ import type {
 import { isRecord } from '@codaco/shared-consts';
 
 import { readStored, writeStored } from './browserStore';
-import { createValue } from './createValue';
 
 const PreviewOptionsSchema = z.object({
   useSyntheticData: z.boolean(),

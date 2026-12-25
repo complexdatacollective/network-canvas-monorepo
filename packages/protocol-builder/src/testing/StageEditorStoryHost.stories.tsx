@@ -10,6 +10,7 @@ import {
   tabOfPointedBlock,
 } from '@codaco/fresco-ui/storybook-support/blockChrome';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
@@ -27,7 +28,6 @@ import {
   loadFixtureStage,
 } from './protocolFixture.ts';
 import { StageEditorStoryHost } from './StageEditorStoryHost.tsx';
-import { testId } from './testId.ts';
 
 const EGO_NAME = fixtureVariableId('ego', 'ego_name');
 

@@ -5,6 +5,10 @@ import { describe, expect, it } from 'vitest';
 
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   dynamicValueNameFor,
   LABEL_DEFINITION_KEY,
   type LocalizedString,
@@ -13,7 +17,6 @@ import {
 import { CodebookEditorHost } from '../../../codebook/__tests__/codebookEditorHost.tsx';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
-import { testId, testVariableId } from '../../../testing/testId.ts';
 import { CodebookTextField } from '../CodebookTextField.tsx';
 import type { TextDefinitions } from '../editorEnvironment.ts';
 

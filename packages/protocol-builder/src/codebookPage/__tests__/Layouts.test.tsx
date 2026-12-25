@@ -8,12 +8,12 @@ import {
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   asEntityAttributeReference,
   validateProtocol,
 } from '@codaco/protocol-validation';
 
-import { testId } from '../../testing/testId.ts';
 import {
   developmentProtocol,
   protocolShowingUnplacedLayout,

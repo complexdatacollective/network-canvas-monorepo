@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OWN_MODEL } from '@codaco/protocol-builder-core/review/ownModel';
+import {
+  chatChunk,
+  makeProtocol,
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type {
@@ -17,7 +21,6 @@ import {
   type ReviewSession,
   WITHHELD_API_KEY,
 } from '../reviewSession.ts';
-import { chatChunk, makeProtocol } from './fixtures.ts';
 import {
   FEEDBACK,
   hostedService,

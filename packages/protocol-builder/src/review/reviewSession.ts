@@ -1,10 +1,7 @@
 import type {
   Finding,
-  ProviderAvailability,
-  ReviewErrorCode,
   ReviewProvider,
   ReviewQuota,
-  ReviewResult,
 } from '@codaco/protocol-builder-core/review/contract';
 import {
   fixFits,
@@ -73,86 +70,14 @@ import {
   type ReviewStartBlock,
   type SpentProviders,
 } from './reviewRun.ts';
-
-/** What the browser keeps about reviews, whichever protocol is open. */
-export type ReviewBrowserSettings = Readonly<{
-  writer: ReviewWriter;
-  /** Never sent to the host's server, and never written into a protocol. */
-  ownModel: OwnModelSettings | null;
-}>;
-
-export type ReviewRequestInput = Readonly<{
-  provider: ReviewProvider;
-  /** Whether the researcher chose to share the review. */
-  share: boolean;
-  /** The language that the findings are written in. */
-  locale: string;
-  studyContext: StudyContext;
-  protocol: CurrentProtocol;
-  /** Characters received so far. Both numbers only increase. */
-  onProgress?: (progress: { received: number; thinking: number }) => void;
-}>;
-
-export type ReviewOutcome =
-  | { kind: 'result'; result: ReviewResult }
-  | { kind: 'error'; code: ReviewErrorCode; retryAt: string | null }
-  | { kind: 'aborted' };
-
-/** `null` when the service could not be asked. */
-export type ProviderStatusOutcome = readonly ProviderAvailability[] | null;
-
-/** The reviews that the host's own service writes. */
-export type HostedReviewService = Readonly<{
-  /** The first is asked until the researcher chooses another. */
-  providers: readonly ReviewProvider[];
-  /** What the screen calls each provider and the model that it uses. */
-  providerNames: Readonly<
-    Record<ReviewProvider, Readonly<{ company: string; model: string }>>
-  >;
-  /** The reviews that one browser may start in an hour. */
-  reviewsPerHour: number;
-  /** How long the service keeps a review that was shared, in days. */
-  sharedReviewRetentionDays: number;
-  request: (
-    input: ReviewRequestInput,
-    signal: AbortSignal,
-  ) => Promise<ReviewOutcome>;
-  providerStatus: (signal: AbortSignal) => Promise<ProviderStatusOutcome>;
-  /**
-   * As the service last reported it. The service counts a review that was
-   * stopped too, so the host counts one when the request's signal aborts.
-   */
-  quota: Readable<ReviewQuota | null>;
-}>;
-
-/** The review that feedback is about. */
-export type ReviewFeedbackSubject = Readonly<{
-  reviewId: string;
-  /**
-   * What identifies the feedback when it is sent again. It differs from the
-   * review's id when the review was not shared, so that the two cannot be
-   * matched.
-   */
-  submissionKey: string;
-  shared: boolean;
-  provider: ReviewWriter | undefined;
-}>;
-
-export type FeedbackSendOutcome = 'sent' | 'failed';
-
-export type ReviewFeedbackService = Readonly<{
-  sendFinding: (
-    input: ReviewFeedbackSubject &
-      Readonly<{
-        finding: Pick<Finding, 'id' | 'severity' | 'category'>;
-        feedback: FindingFeedback;
-      }>,
-  ) => Promise<FeedbackSendOutcome>;
-  /** An empty comment takes back the one that was sent before. */
-  sendComment: (
-    input: ReviewFeedbackSubject & Readonly<{ comment: string }>,
-  ) => Promise<FeedbackSendOutcome>;
-}>;
+import type {
+  FeedbackSendOutcome,
+  HostedReviewService,
+  ProviderStatusOutcome,
+  ReviewBrowserSettings,
+  ReviewFeedbackSubject,
+  ReviewRequestInput,
+} from './reviewServices.ts';
 
 type ReviewSummary = Readonly<{
   reviewId: string;
@@ -997,8 +922,17 @@ export function createReviewSession(
     const target = currentReviewTarget(now, Date.now());
     // The block above has already refused both; this narrows the types.
     if (studyContext === undefined) return refuse('missing_study_context');
-    if (target.provider === OWN_MODEL && target.settings === null) {
-      return refuse('missing_own_model');
+    let request: (
+      input: Omit<ReviewRequestInput, 'provider'>,
+      signal: AbortSignal,
+    ) => Promise<RunOutcome>;
+    if (target.provider === OWN_MODEL) {
+      const { settings: ownModel } = target;
+      if (ownModel === null) return refuse('missing_own_model');
+      request = (input, signal) =>
+        requestFromOwnModel(ownModel, input, host.numbersStages, signal);
+    } else {
+      request = (input, signal) => requestFrom(target.provider, input, signal);
     }
     if (inflight) return refuse('running');
 
@@ -1042,17 +976,7 @@ export function createReviewSession(
     };
     let outcome: RunOutcome;
     try {
-      outcome =
-        target.provider === OWN_MODEL
-          ? target.settings === null
-            ? { kind: 'aborted' }
-            : await requestFromOwnModel(
-                target.settings,
-                input,
-                host.numbersStages,
-                controller.signal,
-              )
-          : await requestFrom(target.provider, input, controller.signal);
+      outcome = await request(input, controller.signal);
     } catch (error) {
       host.reportError(error, 'protocolReviewRequest');
       outcome = {

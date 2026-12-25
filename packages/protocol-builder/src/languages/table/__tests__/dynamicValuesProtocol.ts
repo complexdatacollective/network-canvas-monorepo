@@ -1,10 +1,9 @@
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type CurrentProtocol,
   dynamicValueNameFor,
   ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
-
-import { testVariableId } from '../../../testing/testId.ts';
 
 /** The participant's first name, as text names it. */
 export const FIRST_NAME = dynamicValueNameFor({

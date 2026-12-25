@@ -4,6 +4,7 @@ import {
   OWN_MODEL,
   type OwnModelSettings,
 } from '@codaco/protocol-builder-core/review/ownModel';
+import { STUDY_CONTEXT } from '@codaco/protocol-builder-core/testing/reviewFixtures';
 
 import {
   currentReviewTarget,
@@ -12,7 +13,6 @@ import {
   reviewStartBlock,
   serviceProviderFor,
 } from '../reviewRun.ts';
-import { STUDY_CONTEXT } from './fixtures.ts';
 
 const NOW = Date.parse('2026-11-12T12:00:00.000Z');
 const LATER = '2026-11-13T00:00:00.000Z';

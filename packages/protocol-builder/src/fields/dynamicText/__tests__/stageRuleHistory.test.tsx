@@ -3,6 +3,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { mountedAs } from '../../../editors/__tests__/formEditorHarness.tsx';
@@ -16,7 +17,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 
 const NAMED = testId('condition/named');
 const NAMED_VALUE = dynamicValueNameFor({

@@ -6,11 +6,14 @@ import {
   FIRST_STRONG_ISOLATE as FSI,
   POP_DIRECTIONAL_ISOLATE as PDI,
 } from '@codaco/app-i18n/messages';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import { EditorHostProvider } from '../../host/EditorHostProvider.tsx';
 import { createMemoryEditorHost } from '../../testing/memoryEditorHost.tsx';
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import type { FixTextEdit } from '../describeFix.ts';
 import { useFixEditContexts } from '../fixEditText.tsx';
 

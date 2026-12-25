@@ -9,7 +9,7 @@ import {
   useEditorHost,
   useEditorProtocol,
 } from '../host/EditorHostProvider.tsx';
-import type { IssueNoteProps } from './PlaceLink.tsx';
+import type { IssueNoteProps } from './issueNote.ts';
 
 const messages = defineMessages({
   issueDescription: {

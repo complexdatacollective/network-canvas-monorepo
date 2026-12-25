@@ -2,6 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type {
   Codebook,
   DynamicValueRole,
@@ -10,7 +15,6 @@ import type {
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../localization/ProtocolLocalization.tsx';
-import { testId, testTypeId, testVariableId } from '../testing/testId.ts';
 import {
   type EditorOwner,
   EditorOwnerContext,

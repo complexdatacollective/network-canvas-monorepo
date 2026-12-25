@@ -3,6 +3,11 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
@@ -15,7 +20,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { sociogramStageEditor } from './SociogramStageEditor.ts';
 
 const PERSON = fixtureTypeId('node', 'person');

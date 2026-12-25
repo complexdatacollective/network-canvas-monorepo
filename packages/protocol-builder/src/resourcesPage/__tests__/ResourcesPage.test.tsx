@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ASSET_KEY_PLACEHOLDER } from '@codaco/protocol-builder-core/sections/protocol-document';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import type { EditorAccess } from '../../host/editorHost.ts';
 import {
@@ -16,7 +17,6 @@ import {
   type MemoryEditorHost,
 } from '../../testing/memoryEditorHost.tsx';
 import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
-import { testId } from '../../testing/testId.ts';
 import ResourcesPage from '../ResourcesPage.tsx';
 import {
   CHIME,

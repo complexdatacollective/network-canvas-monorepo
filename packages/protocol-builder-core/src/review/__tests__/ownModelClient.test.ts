@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import {
+  chatChunk,
+  makeFinding,
+  op,
+  STUDY_CONTEXT,
+} from '../../testing/reviewFixtures.ts';
 import { REVIEW_OUTPUT_SCHEMA } from '../findings.ts';
 import type { OwnModelSettings } from '../ownModel.ts';
 import {
@@ -8,7 +14,6 @@ import {
   testOwnModel,
 } from '../ownModelClient.ts';
 import { REVIEW_SYSTEM_PROMPT } from '../prompt/build.ts';
-import { chatChunk, makeFinding, op, STUDY_CONTEXT } from './fixtures.ts';
 
 const SETTINGS: OwnModelSettings = {
   address: 'http://localhost:11434/v1',

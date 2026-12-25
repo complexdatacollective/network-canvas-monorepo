@@ -6,10 +6,10 @@ import {
   POP_DIRECTIONAL_ISOLATE as PDI,
   RIGHT_TO_LEFT_ISOLATE as RLI,
 } from '@codaco/app-i18n/messages';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { FunctionUse } from '@codaco/protocol-validation';
 
 import { enIntl, esIntl } from '../../../testing/i18n.ts';
-import { testId } from '../../../testing/testId.ts';
 import {
   firstLettersOf,
   functionMenuLabel,

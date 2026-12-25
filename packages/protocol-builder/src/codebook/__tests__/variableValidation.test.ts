@@ -4,13 +4,16 @@ import { loadCatalog } from '@codaco/app-i18n/locales';
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
 import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   findValidationContradictions,
   VARIABLE_TYPE_VALIDATIONS,
 } from '@codaco/protocol-validation';
 
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
 import { enIntl, readMessage } from '../../testing/i18n.ts';
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import { ValidationContradictionError } from '../editing.ts';
 import { variableRoleKey } from '../variableRoles.ts';
 import {

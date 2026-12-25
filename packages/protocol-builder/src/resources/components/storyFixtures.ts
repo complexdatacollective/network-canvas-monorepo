@@ -5,12 +5,12 @@ import {
   sectionId,
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import type { StageType } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type { ProtocolBuilderAdapter } from '../../state/context.ts';
 import { createInMemoryHost } from '../../testing/host/createInMemoryHost.ts';
-import { testTypeId } from '../../testing/testId.ts';
 import type { ResourceKind } from '../types.ts';
 
 /**

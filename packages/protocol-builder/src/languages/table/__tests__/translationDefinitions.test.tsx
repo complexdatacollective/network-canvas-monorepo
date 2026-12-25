@@ -9,6 +9,10 @@ import FormStoreProvider, {
 } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import { translationGroupsOf } from '@codaco/protocol-builder-core/derived/translationRows';
 import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   createDefaultFinishSessionStage,
   type CurrentProtocol,
   dynamicValueNameFor,
@@ -19,7 +23,6 @@ import { formOf } from '@codaco/protocol-validation/testing';
 
 import { EditorHostProvider } from '../../../host/EditorHostProvider.tsx';
 import { createMemoryEditorHost } from '../../../testing/memoryEditorHost.tsx';
-import { testId, testVariableId } from '../../../testing/testId.ts';
 import {
   cellValue,
   readCellValue,

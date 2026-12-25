@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { predicate } from '@codaco/network-query';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 /**
  * What the editor says about a stored rule, against what the interview would
  * actually do with it.
@@ -30,7 +35,6 @@ import {
 } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { operandRequirement, operatorsForSubject } from '../operators.ts';
 import { describeRule } from '../ruleDescription.ts';
 

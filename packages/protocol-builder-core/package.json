@@ -40,6 +40,7 @@
     "./planning/operationPlans": "./src/planning/operationPlans.ts",
     "./planning/sectionPlans": "./src/planning/sectionPlans.ts",
     "./planning/types": "./src/planning/types.ts",
+    "./planning/unlessBlocked": "./src/planning/unlessBlocked.ts",
     "./protocolFile/sizeGuard": "./src/protocolFile/sizeGuard.ts",
     "./resources/assetTools": "./src/resources/assetTools.ts",
     "./resources/endpointRuleAssetError": "./src/resources/endpointRuleAssetError.ts",
@@ -67,7 +68,9 @@
     "./sections/references": "./src/sections/references.ts",
     "./sections/taxonomy": "./src/sections/taxonomy.ts",
     "./sections/validation": "./src/sections/validation.ts",
-    "./stages/stageGuards": "./src/stages/stageGuards.ts"
+    "./stages/stageGuards": "./src/stages/stageGuards.ts",
+    "./testing/reviewFixtures": "./src/testing/reviewFixtures.ts",
+    "./testing/testId": "./src/testing/testId.ts"
   },
   "scripts": {
     "test": "vitest run",

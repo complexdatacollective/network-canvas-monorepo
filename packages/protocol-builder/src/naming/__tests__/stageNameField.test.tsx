@@ -2,6 +2,8 @@ import { screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
 import StageNameField from '../../fields/StageNameField.tsx';
 import {
   type StageFormStoreApi,
@@ -9,7 +11,6 @@ import {
 } from '../../form/stageEditorContext.ts';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import { useStageName } from '../useStageName.ts';
 
 const NAME = { name: 'Stage name' } as const;

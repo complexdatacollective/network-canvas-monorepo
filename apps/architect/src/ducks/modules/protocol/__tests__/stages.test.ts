@@ -10,7 +10,7 @@ import {
 import {
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
 import type { LocalizedString, Stage } from '@codaco/protocol-validation';
 import type { AppDispatch } from '~/ducks/store';

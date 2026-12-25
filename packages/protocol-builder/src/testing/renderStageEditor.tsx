@@ -29,6 +29,7 @@ import {
   sectionId,
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type Codebook,
   creationIndex,
@@ -89,7 +90,6 @@ import {
   loadFixtureStage,
 } from './protocolFixture.ts';
 import { HARNESS_PRINCIPAL, SeedProtocolCache } from './seedProtocolCache.tsx';
-import { testId } from './testId.ts';
 
 /**
  * The layers a host actually mounts, in the order Architect merges them.

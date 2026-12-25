@@ -6,11 +6,11 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ConditionsSchema, type Functions } from '@codaco/protocol-validation';
 
 import { developmentProtocol } from '../../__tests__/developmentProtocol.ts';
-import { testId } from '../../__tests__/testId.ts';
 import type {
   OperationRefusal,
   ProtocolOperation,
 } from '../../operations/types.ts';
+import { testId } from '../../testing/testId.ts';
 import { ProtocolEditingGroup } from '../editingGroup.ts';
 import {
   ApplyInputSchema,

@@ -3,7 +3,7 @@ import {
   type ReviewRequest,
 } from '@codaco/protocol-builder-core/review/contract';
 import { readEventStream } from '@codaco/protocol-builder-core/review/eventStream';
-import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewSession';
+import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
 import {
   PROTOCOL_REVIEW_SERVICE_URL,
   PROVIDERS_PATH,

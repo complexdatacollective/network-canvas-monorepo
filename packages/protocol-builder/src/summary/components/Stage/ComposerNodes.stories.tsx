@@ -1,13 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 
-import { testTypeId, testVariableId } from '../../../testing/testId.ts';
 import SummaryContext, { type IndexEntry } from '../SummaryContext.tsx';
 import ComposerNodes from './ComposerNodes.tsx';
 

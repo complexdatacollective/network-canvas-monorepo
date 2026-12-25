@@ -8,6 +8,7 @@ import {
 import type { ReactNode } from 'react';
 import { describe, expect, it, type MockInstance, vi } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import { useFormContentValidation } from '../../../fields/FormDocumentField.tsx';
@@ -20,7 +21,6 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
   attributeList,

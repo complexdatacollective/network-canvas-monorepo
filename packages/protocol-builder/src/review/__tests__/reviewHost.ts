@@ -5,19 +5,19 @@ import type {
 import type { OwnModelSettings } from '@codaco/protocol-builder-core/review/ownModel';
 import { recordFix } from '@codaco/protocol-builder-core/review/protocolFix';
 import type { StoredReviewRecord } from '@codaco/protocol-builder-core/review/record';
+import {
+  makeFinding,
+  NAMES_STAGE_ID,
+  op,
+  WELCOME_STAGE_ID,
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type {
   HostedReviewService,
   ReviewFeedbackService,
   ReviewRequestInput,
-} from '../reviewSession.ts';
-import {
-  makeFinding,
-  NAMES_STAGE_ID,
-  op,
-  WELCOME_STAGE_ID,
-} from './fixtures.ts';
+} from '../reviewServices.ts';
 
 /** Settings for a model of the researcher's own, with a key to look for. */
 export const OWN_MODEL_SETTINGS: OwnModelSettings = {

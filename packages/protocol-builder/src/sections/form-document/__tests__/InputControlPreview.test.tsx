@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { Variable } from '@codaco/protocol-validation';
 
-import { testId } from '../../../testing/testId.ts';
 import {
   InputControlPreview,
   previewDefinitionFor,

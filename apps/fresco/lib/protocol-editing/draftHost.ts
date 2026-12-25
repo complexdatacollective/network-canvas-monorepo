@@ -4,6 +4,7 @@ import type { IntlShape } from '@codaco/app-i18n/messages';
 import { assembledCurrentProtocol } from '@codaco/protocol-builder-core/planning/assembledCurrentProtocol';
 import { ASSETS_SECTION } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 import type {
   EditorAccess,
   EditorLinks,
@@ -12,7 +13,6 @@ import type {
   ProtocolSnapshot,
 } from '@codaco/protocol-builder/host/editorHost';
 
-import { createValue } from './createValue';
 import { downloadProtocol } from './downloadProtocol';
 import type { DraftFeed } from './draftFeed';
 import type { DraftWriter } from './draftWriter';

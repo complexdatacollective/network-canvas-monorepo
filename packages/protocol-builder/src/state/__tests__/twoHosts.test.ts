@@ -9,6 +9,7 @@ import {
   type ProtocolEvent,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   defaultNodeLabel,
   englishNodeLabelWording,
@@ -23,7 +24,6 @@ import {
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
 import { createWebSocketHost } from '../../testing/host/websocketHost.ts';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
-import { testTypeId } from '../../testing/testId.ts';
 import { attempt } from '../attempt.ts';
 import { streamProtocolEvents } from '../channel.ts';
 import type { ProtocolBuilderAdapter } from '../context.ts';

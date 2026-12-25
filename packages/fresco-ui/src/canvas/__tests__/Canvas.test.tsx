@@ -178,12 +178,12 @@ describe('a canvas that can take the focus', () => {
 });
 
 describe('limits', () => {
-  const limits = { min: 0.8, max: 1.2, fitMax: 0.9 };
+  const limits = { min: 0.8 };
 
   test('clamp the wheel', () => {
     const { viewport, panZoom } = setup({ limits });
     for (let turn = 0; turn < 20; turn += 1) wheel(viewport, -500);
-    expect(panZoom().scale.get()).toBe(1.2);
+    expect(panZoom().scale.get()).toBe(2.5);
     for (let turn = 0; turn < 20; turn += 1) wheel(viewport, 500);
     expect(panZoom().scale.get()).toBe(0.8);
   });
@@ -191,7 +191,7 @@ describe('limits', () => {
   test('clamp a pinch', () => {
     const { viewport, panZoom } = setup({ limits });
     pinch(viewport, 100, 900);
-    expect(panZoom().scale.get()).toBeCloseTo(1.2);
+    expect(panZoom().scale.get()).toBeCloseTo(2.5);
     pinch(viewport, 900, 50);
     expect(panZoom().scale.get()).toBeCloseTo(0.8);
   });
@@ -200,26 +200,30 @@ describe('limits', () => {
     const { panZoom } = setup({ limits });
     const zoomIn = screen.getByRole('button', { name: 'Zoom in' });
     const zoomOut = screen.getByRole('button', { name: 'Zoom out' });
-    fireEvent.click(zoomIn);
-    expect(panZoom().scale.get()).toBe(1.2);
+    for (let step = 0; step < 3; step += 1) fireEvent.click(zoomIn);
+    expect(panZoom().scale.get()).toBe(2.5);
     expect(zoomIn).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(zoomOut);
-    expect(panZoom().scale.get()).toBeCloseTo(0.849, 3);
+    expect(panZoom().scale.get()).toBeCloseTo(1.768, 3);
     expect(zoomIn).not.toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(zoomOut);
+    for (let step = 0; step < 3; step += 1) fireEvent.click(zoomOut);
     expect(panZoom().scale.get()).toBe(0.8);
     expect(zoomOut).toHaveAttribute('aria-disabled', 'true');
   });
 
-  test('clamp a fit', () => {
-    const { panZoom, rerender } = setup({ limits });
+  test('clamp a fit, which never enlarges the drawing', () => {
+    const { panZoom } = setup({ limits });
     const fit = screen.getByRole('button', { name: 'Show everything' });
-    // The drawing is 800 by 600 in this document, and fits at its own size.
-    fireEvent.click(fit);
-    expect(panZoom().scale.get()).toBe(0.9);
-    rerender({ limits: { min: 1.1, fitMax: 1.15 } });
-    fireEvent.click(fit);
-    expect(panZoom().scale.get()).toBe(1.15);
+    const fitDrawing = (width: number, height: number) => {
+      Object.defineProperties(screen.getByTestId('drawing'), {
+        offsetWidth: { value: width, configurable: true },
+        offsetHeight: { value: height, configurable: true },
+      });
+      fireEvent.click(fit);
+      return panZoom().scale.get();
+    };
+    expect(fitDrawing(400, 300)).toBe(1);
+    expect(fitDrawing(4000, 3000)).toBe(0.8);
   });
 
   test('that change are followed without giving the view a new identity', () => {
@@ -314,23 +318,17 @@ describe('panBy', () => {
     );
     expect(Math.max(...shown)).toBeGreaterThanOrEqual(100);
   });
-
-  test('keeps as much in view as keepVisible asks for', () => {
-    const { panZoom, at } = setup({ keepVisible: 30 });
-    act(() => panZoom().panBy(-5000, 0));
-    expect(at().x).toBe(-170);
-  });
 });
 
 describe('setView', () => {
   test('goes to a view, within the limits, and returns where it went', () => {
-    const { panZoom } = setup({ limits: { max: 2 } });
+    const { panZoom } = setup();
     let went: unknown;
     act(() => {
       went = panZoom().setView({ x: 30, y: 40, scale: 9 }, { animated: false });
     });
-    expect(went).toEqual({ x: 30, y: 40, scale: 2 });
-    expect(panZoom().headed()).toEqual({ x: 30, y: 40, scale: 2 });
+    expect(went).toEqual({ x: 30, y: 40, scale: 2.5 });
+    expect(panZoom().headed()).toEqual({ x: 30, y: 40, scale: 2.5 });
   });
 });
 

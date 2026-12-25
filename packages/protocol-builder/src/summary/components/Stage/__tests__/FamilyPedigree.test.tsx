@@ -3,16 +3,16 @@ import type { ComponentProps } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type CurrentProtocol,
   stageDynamicValueContext,
 } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import {
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '../../../../testing/testId.ts';
 import SummaryContext from '../../SummaryContext.tsx';
 import { SummaryDynamicValuesContext } from '../../SummaryText.tsx';
 import FamilyPedigree from '../FamilyPedigree.tsx';

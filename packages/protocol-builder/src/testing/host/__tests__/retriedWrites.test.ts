@@ -2,10 +2,10 @@ import { Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { fixtureStageId, fixtureTypeId } from '../../protocolFixture.ts';
-import { testId } from '../../testId.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,

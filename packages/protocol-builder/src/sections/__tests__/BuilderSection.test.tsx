@@ -6,6 +6,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { EntitySubjectPickerField } from '../../fields/EntityTypePickerField.tsx';
 import MultiSelect from '../../form/arrayFields/MultiSelect.tsx';
@@ -17,7 +18,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import BuilderSection, { type SectionCapability } from '../BuilderSection.tsx';
 
 const SEARCH: SectionCapability = {

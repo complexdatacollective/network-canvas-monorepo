@@ -20,13 +20,13 @@ import {
   type ProtocolSectionId,
   sectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 import type {
   ApiKeyOrigin,
   ProtocolEditorHost,
 } from '@codaco/protocol-builder/host/editorHost';
 import { makeInProcessHost } from '@codaco/protocol-builder/host/inProcess';
 
-import { createValue } from './createValue';
 import { downloadProtocol } from './downloadProtocol';
 import type { HostBasics } from './draftHost';
 import { createReadResources, refusedImport } from './editorResources';

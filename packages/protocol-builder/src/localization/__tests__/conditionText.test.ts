@@ -7,13 +7,17 @@ import {
   POP_DIRECTIONAL_ISOLATE as PDI,
   RIGHT_TO_LEFT_ISOLATE as RLI,
 } from '@codaco/app-i18n/messages';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
 import { operatorLabel } from '../../rules/operators.ts';
 import { enIntl } from '../../testing/i18n.ts';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { conditionSentence } from '../conditionText.ts';
 import type { ConditionDraft } from '../conditionText.ts';
 

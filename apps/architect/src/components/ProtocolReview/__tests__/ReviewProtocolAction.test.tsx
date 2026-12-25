@@ -4,7 +4,16 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewSession';
+import {
+  makeFinding,
+  makeProtocol,
+  op,
+  WELCOME_STAGE_ID,
+  NAMES_STAGE_ID,
+  NAMES_PROMPT_ID,
+  PERSON,
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
 import { STAGE_LABEL_MAX_LENGTH } from '@codaco/protocol-validation';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import {
@@ -22,15 +31,6 @@ import {
   setActiveProtocol,
 } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
-import {
-  makeFinding,
-  makeProtocol,
-  op,
-  WELCOME_STAGE_ID,
-  NAMES_STAGE_ID,
-  NAMES_PROMPT_ID,
-  PERSON,
-} from '~/protocolReview/__tests__/fixtures';
 
 import {
   gatedOutcome,

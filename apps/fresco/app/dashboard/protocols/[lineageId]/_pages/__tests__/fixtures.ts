@@ -1,8 +1,8 @@
 import type { Finding } from '@codaco/protocol-builder-core/review/contract';
 import { recordFix } from '@codaco/protocol-builder-core/review/protocolFix';
 import type { StoredReviewRecord } from '@codaco/protocol-builder-core/review/record';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
-import { testId } from '@codaco/protocol-builder/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 /** Three languages. Spanish and Arabic have no translation of one stage. */

@@ -1,8 +1,4 @@
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
-import type {
-  Finding,
-  FixOperation,
-} from '@codaco/protocol-builder-core/review/contract';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
@@ -12,11 +8,8 @@ import {
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { StudyContext } from '@codaco/shared-consts';
 
-import {
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '../../testing/testId.ts';
+import type { Finding, FixOperation } from '../review/contract.ts';
+import { testOptionId, testTypeId, testVariableId } from './testId.ts';
 
 export const PERSON = testTypeId('person');
 const NAME_VAR = testVariableId('name_var');

@@ -2,12 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type CurrentProtocol,
   dynamicValueNameFor,
   fieldBlockMarkdown,
 } from '@codaco/protocol-validation';
 
-import { testId, testVariableId } from '../../../testing/testId.ts';
 import { readCellValue, translationFieldName } from '../cellNames.ts';
 import { dynamicValuesProtocol } from './dynamicValuesProtocol.ts';
 import {

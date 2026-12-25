@@ -287,14 +287,4 @@ describe('openContextMenuAt', () => {
       placeSent(card('Welcome'), () => openContextMenuAt(card('Welcome'))),
     ).toEqual([{ x: 276, y: 104 }]);
   });
-
-  it('places the menu in the middle of the element when asked', () => {
-    render(<Cards />);
-    placeAt(card('Welcome'), RECT);
-    expect(
-      placeSent(card('Welcome'), () =>
-        openContextMenuAt(card('Welcome'), 'middle'),
-      ),
-    ).toEqual([{ x: 200, y: 70 }]);
-  });
 });

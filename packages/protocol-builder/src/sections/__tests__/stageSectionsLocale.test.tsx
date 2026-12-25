@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import type { RowEditorProps } from '../../form/rowDialog.tsx';
 import {
@@ -17,7 +18,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
-import { testVariableId } from '../../testing/testId.ts';
 import { pageContent } from '../page-content/pageContent.tsx';
 import PageContentSection from '../page-content/PageContentSection.tsx';
 import SortRulesSection from '../prompts/SortRulesSection.tsx';

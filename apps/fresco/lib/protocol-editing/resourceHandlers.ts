@@ -4,6 +4,7 @@ import {
   type ResourceDescriptor,
   ResourceKindSchema,
 } from '@codaco/protocol-builder-core/contract/schemas';
+import { readGeoJsonFeatures } from '@codaco/protocol-builder-core/resources/assetTools';
 import { ASSETS_SECTION } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import {
   dataFileKindOf,
@@ -269,19 +270,12 @@ function countNetwork(network: unknown) {
 
 /** The names of the properties of a map layer, or `null` for another file. */
 function readLayerProperties(content: string): string[] | null {
-  let layer: unknown;
   try {
-    layer = JSON.parse(content);
+    const features = readGeoJsonFeatures(content);
+    return features && [...new Set(features.flatMap(Object.keys))];
   } catch {
     return null;
   }
-  if (!isRecord(layer) || !Array.isArray(layer.features)) return null;
-  const names = layer.features.flatMap((feature: unknown) =>
-    isRecord(feature) && isRecord(feature.properties)
-      ? Object.keys(feature.properties)
-      : [],
-  );
-  return [...new Set(names)];
 }
 
 type ResourceInput = Readonly<{ editId?: string; resourceId: string }>;

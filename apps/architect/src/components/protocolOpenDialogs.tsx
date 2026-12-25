@@ -14,8 +14,8 @@ import ProtocolValidationFailedDetails, {
   protocolValidationFailedContentClass,
   protocolValidationFailedTitle,
 } from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
-import { ProtocolFailureDetails } from '@codaco/protocol-builder/protocolFile/ImportRefusal';
 import MigrationNotes from '@codaco/protocol-builder/protocolFile/MigrationNotes';
+import ProtocolFailureDetails from '@codaco/protocol-builder/protocolFile/ProtocolFailureDetails';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import { posthog } from '~/analytics';
 import type { ProtocolOpenResult } from '~/ducks/modules/userActions/userActions';

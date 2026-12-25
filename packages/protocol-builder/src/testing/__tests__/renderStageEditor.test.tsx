@@ -6,6 +6,10 @@ import { describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 
 import RichTextField from '../../fields/RichTextField.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
@@ -32,7 +36,6 @@ import {
   type RenderStageEditorOptions,
   type StageEditorHarness,
 } from '../renderStageEditor.tsx';
-import { testId, testVariableId } from '../testId.ts';
 
 const commonSections = (
   <>

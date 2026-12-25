@@ -4,9 +4,12 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import { getCodebookIndex } from '../helpers.ts';
 
 type ShippedProtocol = Parameters<typeof getCodebookIndex>[0];

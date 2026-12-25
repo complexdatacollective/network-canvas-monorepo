@@ -18,6 +18,7 @@ import {
   PARTICIPANT_WORDING_GROUPS,
   settingPath,
 } from '../../../editors/family-pedigree/sections/participantWordingSettings.ts';
+import { familyPedigreeMessages } from '../../../editors/family-pedigree/sections/pedigreeMessages.ts';
 import { stageWordingMessages } from '../../../sections/supplied-wording/stageWordingMessages.ts';
 import { summaryMessages } from '../../summaryMessages.ts';
 import EntityBadge from '../EntityBadge.tsx';
@@ -38,24 +39,6 @@ const messages = defineMessages({
     defaultMessage: 'Family Pedigree',
     description:
       'Heading of the printable protocol summary section describing how a Family Pedigree stage records each family member and each relationship.',
-  },
-  name: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.name',
-    defaultMessage: 'Name',
-    description:
-      'Label for the text attribute that holds each family member’s name, in the printable protocol summary.',
-  },
-  nameQuestion: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.nameQuestion',
-    defaultMessage: 'Name question',
-    description:
-      'Label for the question asking each family member’s name, as participants read it, in the printable protocol summary.',
-  },
-  nameQuestionHint: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.nameQuestionHint',
-    defaultMessage: 'Name question guidance',
-    description:
-      'Label for the guidance shown beneath the question asking each family member’s name, in the printable protocol summary.',
   },
   trackerParents: {
     id: 'protocolBuilder.protocolSummary.stage.familyPedigree.trackerParents',
@@ -136,84 +119,17 @@ const messages = defineMessages({
     description:
       'One line of the printable protocol summary’s list of gender identity words. option is a gender identity option’s own label, as the researcher wrote it, and words is the name of the kinship words it takes.',
   },
-  genderWordsFeminine: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.genderWordsFeminine',
-    defaultMessage: 'Feminine words (mother, sister)',
-    description:
-      'Printable protocol summary name of the kinship words used for women, with examples.',
-  },
-  genderWordsMasculine: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.genderWordsMasculine',
-    defaultMessage: 'Masculine words (father, brother)',
-    description:
-      'Printable protocol summary name of the kinship words used for men, with examples.',
-  },
-  genderWordsNeutral: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.genderWordsNeutral',
-    defaultMessage: 'Neutral words (parent, sibling)',
-    description:
-      'Printable protocol summary name of the kinship words that do not depend on gender, with examples.',
-  },
-  genderWordsUnknown: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.genderWordsUnknown',
-    defaultMessage:
-      'Not known (neutral words; biological mother or father for a biological parent)',
-    description:
-      'Printable protocol summary name of the kinship words for an option meaning the person’s gender is not known. Every relative gets neutral words, such as parent or sibling, except a biological parent whose sex assigned at birth is known, who is called biological mother or biological father.',
-  },
-  sexAssignedAtBirth: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.sexAssignedAtBirth',
-    defaultMessage: 'Sex assigned at birth',
-    description:
-      'Label for the attribute that holds each family member’s sex assigned at birth, in the printable protocol summary.',
-  },
-  participantMarker: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.participantMarker',
-    defaultMessage: 'Participant marker',
-    description:
-      'Label for the boolean attribute that marks which family member is the participant, in the printable protocol summary.',
-  },
   relationshipToParticipant: {
     id: 'protocolBuilder.protocolSummary.stage.familyPedigree.relationshipToParticipant',
     defaultMessage: 'Relationship to the participant',
     description:
       'Label for the categorical attribute in which the interview records each family member’s relationship to the participant (parent, sibling, cousin and so on), in the printable protocol summary.',
   },
-  relationshipEdgeType: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.relationshipEdgeType',
-    defaultMessage: 'Relationship edge type',
-    description:
-      'Label for the kind of connection family relationships are recorded as, in the printable protocol summary.',
-  },
   relationshipKind: {
     id: 'protocolBuilder.protocolSummary.stage.familyPedigree.relationshipKind',
     defaultMessage: 'Relationship kind',
     description:
       'Label for the attribute recording whether a relationship is a partnership or a kind of parenthood, in the printable protocol summary.',
-  },
-  gestationalCarrier: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.gestationalCarrier',
-    defaultMessage: 'Gestational carrier',
-    description:
-      'Label for the boolean attribute marking the parent who carried a pregnancy, in the printable protocol summary.',
-  },
-  currentPartner: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.currentPartner',
-    defaultMessage: 'Current partner',
-    description:
-      'Label for the boolean attribute marking a partnership as current, in the printable protocol summary.',
-  },
-  completenessScope: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.completenessScope',
-    defaultMessage: 'Relatives to record',
-    description:
-      'Label for how much of the family a participant must record before continuing, in the printable protocol summary.',
-  },
-  completenessEnforcement: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.completenessEnforcement',
-    defaultMessage: 'When the family is incomplete',
-    description:
-      'Label for whether a participant may continue while the required relatives are not all recorded, in the printable protocol summary.',
   },
   completenessEnforcementRequired: {
     id: 'protocolBuilder.protocolSummary.stage.familyPedigree.completenessEnforcementRequired',
@@ -228,12 +144,6 @@ const messages = defineMessages({
     description:
       'Printable protocol summary text for a completeness requirement that shows the participant what is missing but lets them continue.',
   },
-  relativesNotRecorded: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.relativesNotRecorded',
-    defaultMessage: 'Relatives not recorded',
-    description:
-      'Label for the attribute recording that a family member has no siblings or children, or that the participant does not know, in the printable protocol summary.',
-  },
   framing: {
     id: 'protocolBuilder.protocolSummary.stage.familyPedigree.framing',
     defaultMessage: 'Words for family members',
@@ -246,85 +156,25 @@ const messages = defineMessages({
     description:
       'Printable protocol summary text for the wording setting that uses the usual kinship words. It is what the stage uses when no wording is chosen.',
   },
-  framingGamete: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.framingGamete',
-    defaultMessage: 'Egg parent and sperm parent',
-    description:
-      'Printable protocol summary text for the wording setting that describes biological parents by the egg or sperm they gave, without gendered words.',
-  },
   framingParticipantPreference: {
     id: 'protocolBuilder.protocolSummary.stage.familyPedigree.framingParticipantPreference',
     defaultMessage: 'The participant chooses between the two',
     description:
       'Printable protocol summary text for the wording setting that lets the participant choose between everyday kinship words and egg parent and sperm parent words.',
   },
-  nominationPrompts: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.nominationPrompts',
-    defaultMessage: 'Nomination prompts',
-    description:
-      'Heading of the list, in the printable protocol summary, of the questions a Family Pedigree asks about the whole family once it is drawn.',
-  },
-  nominationLimit: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.nominationLimit',
-    defaultMessage: 'Who can be selected',
-    description:
-      'Label, in the printable protocol summary, for the limit a nomination prompt places on who can be selected by sex assigned at birth.',
-  },
-  nominationLimitFemale: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.nominationLimitFemale',
-    defaultMessage: 'Anyone except people assigned male at birth',
-    description:
-      'Printable protocol summary text for a nomination prompt that leaves out only the people whose sex assigned at birth is male. Everyone else can still be selected.',
-  },
-  nominationLimitMale: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.nominationLimitMale',
-    defaultMessage: 'Anyone except people assigned female at birth',
-    description:
-      'Printable protocol summary text for a nomination prompt that leaves out only the people whose sex assigned at birth is female. Everyone else can still be selected.',
-  },
-  scopeParents: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.scopeParents',
-    defaultMessage: 'Both biological parents',
-    description:
-      'Printable protocol summary name of the completeness choice requiring the participant’s two biological parents.',
-  },
-  scopeFirstDegree: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.scopeFirstDegree',
-    defaultMessage: 'Parents, siblings and children',
-    description:
-      'Printable protocol summary name of the completeness choice requiring the participant’s parents, siblings and children.',
-  },
-  scopeGrandparents: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.scopeGrandparents',
-    defaultMessage: 'Three generations',
-    description:
-      'Printable protocol summary name of the completeness choice requiring three generations: the participant, their parents and grandparents, with aunts and uncles on both sides.',
-  },
-  scopeSecondDegree: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.scopeSecondDegree',
-    defaultMessage: 'All second-degree relatives',
-    description:
-      'Printable protocol summary name of the completeness choice requiring every second-degree relative, adding nieces, nephews and grandchildren.',
-  },
-  scopeThirdDegree: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.scopeThirdDegree',
-    defaultMessage: 'Three generations, to first cousins',
-    description:
-      'Printable protocol summary name of the completeness choice requiring three generations including first cousins.',
-  },
 });
 
 const SCOPE_MESSAGES: Record<PedigreeCompletenessScope, MessageDescriptor> = {
-  parents: messages.scopeParents,
-  firstDegree: messages.scopeFirstDegree,
-  grandparents: messages.scopeGrandparents,
-  secondDegree: messages.scopeSecondDegree,
-  thirdDegree: messages.scopeThirdDegree,
+  parents: familyPedigreeMessages.completenessScopeParents,
+  firstDegree: familyPedigreeMessages.completenessScopeFirstDegree,
+  grandparents: familyPedigreeMessages.completenessScopeGrandparents,
+  secondDegree: familyPedigreeMessages.completenessScopeSecondDegree,
+  thirdDegree: familyPedigreeMessages.completenessScopeThirdDegree,
 };
 
 const FRAMING_MESSAGES: Record<FramingSetting, MessageDescriptor> = {
   gendered: messages.framingGendered,
-  gamete: messages.framingGamete,
+  gamete: familyPedigreeMessages.framingGameteLabel,
   participantPreference: messages.framingParticipantPreference,
 };
 
@@ -332,15 +182,15 @@ const NOMINATION_LIMIT_MESSAGES: Record<
   NonNullable<NominationPrompt['onlyForSexAssignedAtBirth']>,
   MessageDescriptor
 > = {
-  female: messages.nominationLimitFemale,
-  male: messages.nominationLimitMale,
+  female: familyPedigreeMessages.nominationSexFemale,
+  male: familyPedigreeMessages.nominationSexMale,
 };
 
 const GENDER_WORDS_MESSAGES: Record<PedigreeGenderWords, MessageDescriptor> = {
-  feminine: messages.genderWordsFeminine,
-  masculine: messages.genderWordsMasculine,
-  neutral: messages.genderWordsNeutral,
-  unknown: messages.genderWordsUnknown,
+  feminine: familyPedigreeMessages.genderWordsFeminine,
+  masculine: familyPedigreeMessages.genderWordsMasculine,
+  neutral: familyPedigreeMessages.genderWordsNeutral,
+  unknown: familyPedigreeMessages.genderWordsUnknown,
 };
 
 const isGenderWords = (value: string): value is PedigreeGenderWords =>
@@ -507,19 +357,19 @@ const FamilyPedigree = ({
         ] as [string, ReactNode][])
       : []),
     ...variableRow(
-      intl.formatMessage(messages.name),
+      intl.formatMessage(familyPedigreeMessages.nameLabel),
       'name',
       nodeConfiguration?.nameAttribute,
     ),
     ...textRow(
-      intl.formatMessage(messages.nameQuestion),
+      intl.formatMessage(familyPedigreeMessages.namePromptLabel),
       'name-question',
       nodeConfiguration?.nameField?.prompt,
     ),
     ...(nodeConfiguration?.nameField?.hint
       ? ([
           [
-            intl.formatMessage(messages.nameQuestionHint),
+            intl.formatMessage(familyPedigreeMessages.nameHintTextLabel),
             <SummaryMarkdown
               key="name-question-hint"
               value={nodeConfiguration.nameField.hint}
@@ -559,12 +409,12 @@ const FamilyPedigree = ({
         ] as [string, ReactNode][])
       : []),
     ...variableRow(
-      intl.formatMessage(messages.sexAssignedAtBirth),
+      intl.formatMessage(familyPedigreeMessages.sexAssignedAtBirthLabel),
       'sex-assigned-at-birth',
       nodeConfiguration?.sexAssignedAtBirthAttribute,
     ),
     ...variableRow(
-      intl.formatMessage(messages.participantMarker),
+      intl.formatMessage(familyPedigreeMessages.egoLabel),
       'participant-marker',
       nodeConfiguration?.egoAttribute,
     ),
@@ -576,7 +426,7 @@ const FamilyPedigree = ({
     ...(edgeConfiguration?.type
       ? ([
           [
-            intl.formatMessage(messages.relationshipEdgeType),
+            intl.formatMessage(familyPedigreeMessages.relationshipTypeLabel),
             <EntityBadge
               key="relationship-type"
               small
@@ -594,19 +444,19 @@ const FamilyPedigree = ({
       edgeConfiguration?.kindAttribute,
     ),
     ...variableRow(
-      intl.formatMessage(messages.gestationalCarrier),
+      intl.formatMessage(familyPedigreeMessages.gestationalCarrierLabel),
       'gestational-carrier',
       edgeConfiguration?.gestationalCarrierAttribute,
     ),
     ...variableRow(
-      intl.formatMessage(messages.currentPartner),
+      intl.formatMessage(familyPedigreeMessages.currentPartnerLabel),
       'current-partner',
       edgeConfiguration?.currentPartnerAttribute,
     ),
     ...(completeness?.scope
       ? ([
           [
-            intl.formatMessage(messages.completenessScope),
+            intl.formatMessage(familyPedigreeMessages.completenessScopeLabel),
             intl.formatMessage(SCOPE_MESSAGES[completeness.scope]),
           ],
         ] as [string, ReactNode][])
@@ -614,7 +464,9 @@ const FamilyPedigree = ({
     ...(completeness?.enforcement
       ? ([
           [
-            intl.formatMessage(messages.completenessEnforcement),
+            intl.formatMessage(
+              familyPedigreeMessages.completenessEnforcementLabel,
+            ),
             intl.formatMessage(
               completeness.enforcement === 'required'
                 ? messages.completenessEnforcementRequired
@@ -624,7 +476,7 @@ const FamilyPedigree = ({
         ] as [string, ReactNode][])
       : []),
     ...variableRow(
-      intl.formatMessage(messages.relativesNotRecorded),
+      intl.formatMessage(familyPedigreeMessages.relativesNotRecordedLabel),
       'relatives-not-recorded',
       completeness?.relativesNotRecordedAttribute,
     ),
@@ -718,7 +570,9 @@ const FamilyPedigree = ({
         </SectionFrame>
       )}
       {nominationPrompts !== null && nominationPrompts.length > 0 && (
-        <SectionFrame title={intl.formatMessage(messages.nominationPrompts)}>
+        <SectionFrame
+          title={intl.formatMessage(familyPedigreeMessages.nominationTitle)}
+        >
           <UnorderedList>
             {nominationPrompts.map(
               ({ id, text, attribute, onlyForSexAssignedAtBirth }) => (
@@ -735,7 +589,9 @@ const FamilyPedigree = ({
                         ...(onlyForSexAssignedAtBirth
                           ? [
                               [
-                                intl.formatMessage(messages.nominationLimit),
+                                intl.formatMessage(
+                                  familyPedigreeMessages.nominationSexLabel,
+                                ),
                                 intl.formatMessage(
                                   NOMINATION_LIMIT_MESSAGES[
                                     onlyForSexAssignedAtBirth

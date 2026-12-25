@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { suppliedStageText } from '@codaco/interview/supplied-wording';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import {
   savedStageFields,
   stageDocument,
   stageFieldsForEditing,
 } from '../stageDocument.ts';
-import { testVariableId } from '../testing/testId.ts';
 
 const ENGLISH = { defaultLocale: 'en', locales: ['en'] } as const;
 const ENGLISH_AND_FRENCH = { defaultLocale: 'en', locales: ['en', 'fr'] };

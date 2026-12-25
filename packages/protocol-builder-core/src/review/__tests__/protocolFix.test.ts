@@ -5,15 +5,6 @@ import {
   validateProtocol,
 } from '@codaco/protocol-validation';
 
-import { testOptionId } from '../../__tests__/testId.ts';
-import { applyOperations } from '../fixEngine.ts';
-import {
-  editProtocol,
-  fixStaysInBounds,
-  normalizeOperations,
-  recordFix,
-  writesPlaceholder,
-} from '../protocolFix.ts';
 import {
   makeProtocol,
   op,
@@ -22,7 +13,16 @@ import {
   NAMES_PROMPT_ID,
   FREQ,
   PERSON,
-} from './fixtures.ts';
+} from '../../testing/reviewFixtures.ts';
+import { testOptionId } from '../../testing/testId.ts';
+import { applyOperations } from '../fixEngine.ts';
+import {
+  editProtocol,
+  fixStaysInBounds,
+  normalizeOperations,
+  recordFix,
+  writesPlaceholder,
+} from '../protocolFix.ts';
 
 const promptText = (protocol: unknown) => {
   const stage = (protocol as CurrentProtocol).stages[1];

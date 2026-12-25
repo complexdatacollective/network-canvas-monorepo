@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { testId } from '@codaco/protocol-builder/testing/testId';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol, SkipLogic } from '@codaco/protocol-validation';
 
 import { mapItems, stagesOf } from '../mapItems';

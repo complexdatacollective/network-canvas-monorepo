@@ -1,9 +1,10 @@
 import { screen, within } from '@testing-library/react';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
 import { fixtureTypeId } from '../../../testing/protocolFixture.ts';
 import type { StageEditorHarness } from '../../../testing/renderStageEditor.tsx';
 import { suppliedWordingFor } from '../../../testing/suppliedWording.ts';
-import { testId } from '../../../testing/testId.ts';
 import { mountedAs } from '../../__tests__/formEditorHarness.tsx';
 import { narrativeStageEditor } from '../NarrativeStageEditor.ts';
 import { canvasPermissions } from '../sections/permissions/canvasPermissions.tsx';

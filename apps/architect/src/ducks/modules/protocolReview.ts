@@ -11,7 +11,7 @@ import type {
   FeedbackSendOutcome,
   HostedReviewService,
   ReviewFeedbackService,
-} from '@codaco/protocol-builder/review/reviewSession';
+} from '@codaco/protocol-builder/review/reviewServices';
 import {
   REVIEW_LIMITS,
   REVIEW_PROVIDER_NAMES,

@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import Section from '@codaco/fresco-ui/Section';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import type { VariableType } from '@codaco/protocol-validation';
 import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
 
@@ -48,7 +49,6 @@ import {
   type RenderStageEditorOptions,
   renderStageEditor,
 } from '../../testing/renderStageEditor.tsx';
-import { testTypeId } from '../../testing/testId.ts';
 import type { VariableNameScope } from '../variableNameRules.ts';
 import VariablePickerField, {
   type CreateOptionOutcome,

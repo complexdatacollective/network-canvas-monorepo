@@ -1,9 +1,8 @@
-import { Redacted } from 'effect';
-
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
 
 import type { EditorAccess, EditOutcome } from '../host/editorHost.ts';
+import { readOnlyMessage } from '../host/readOnlyMessage.ts';
 
 const messages = defineMessages({
   failed: {
@@ -78,31 +77,8 @@ const messages = defineMessages({
 });
 
 export const describeReadOnly = (reason: ReadOnlyReason): string => {
-  switch (reason.kind) {
-    case 'person':
-      return createMessageError(messages.person, {
-        holder: Redacted.value(reason.displayName),
-      });
-    case 'ownOtherTab':
-      return createMessageError(messages.ownOtherTab);
-    case 'leaseLost':
-      return reason.displayName === undefined
-        ? createMessageError(messages.leaseLost)
-        : createMessageError(messages.leaseLostTo, {
-            holder: Redacted.value(reason.displayName),
-          });
-    case 'publishedVersion':
-      return createMessageError(messages.publishedVersion, {
-        versionNumber: reason.versionNumber,
-      });
-    case 'olderSchema':
-      return createMessageError(messages.olderSchema, {
-        schemaVersion: reason.schemaVersion,
-      });
-    case 'unavailable':
-      break;
-  }
-  return createMessageError(messages.unavailable);
+  const { message, values } = readOnlyMessage(messages, reason);
+  return createMessageError(message, values);
 };
 
 /** Why an edit wrote nothing, encoded as an error message; null if it did. */

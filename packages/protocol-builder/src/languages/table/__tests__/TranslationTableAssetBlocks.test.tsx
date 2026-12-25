@@ -2,12 +2,15 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   createProtocolObjectId,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { openCell, renderTranslationTable } from './renderTranslationTable.tsx';
 
 const BLOCK = '![A map of the area](asset:map?size=medium&loop=false)';

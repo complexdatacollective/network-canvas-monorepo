@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { FAMILY_PEDIGREE_SLOTS } from '@codaco/protocol-validation';
 
 import { familyPedigreeMessages } from '../editors/family-pedigree/sections/pedigreeMessages.ts';
@@ -15,7 +16,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../testing/protocolFixture.ts';
-import { testId } from '../testing/testId.ts';
 import SlotVariableField from './SlotVariableField.tsx';
 
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');

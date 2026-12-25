@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
+import { STUDY_CONTEXT } from '../../testing/reviewFixtures.ts';
 import {
   FINDING_CATEGORIES,
   FINDING_SEVERITIES,
@@ -13,7 +14,6 @@ import {
   type ReviewMaterial,
 } from '../prompt/build.ts';
 import { PROTOCOL_REFERENCE } from '../prompt/protocol-reference.ts';
-import { STUDY_CONTEXT } from './fixtures.ts';
 
 const REQUEST: ReviewMaterial = {
   locale: 'en',

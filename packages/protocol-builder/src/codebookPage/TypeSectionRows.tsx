@@ -9,13 +9,13 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { CodebookVariableInlineEditorHandle } from '../codebook/components/CodebookVariableInlineEditor.tsx';
 import { edgeTypeConnectionsInWords } from '../display/edgeTypeConnections.tsx';
 import { useEditorProtocol } from '../host/EditorHostProvider.tsx';
+import ReadOnlyAddButton from '../host/ReadOnlyAddButton.tsx';
 import { AttributeRow, DynamicAttributeRow } from './AttributeRows.tsx';
 import {
   type AttributeRow as AttributeRowData,
   stagesAmong,
   type TypeSection,
 } from './codebookSections.ts';
-import SectionAddButton from './SectionAddButton.tsx';
 import { useSectionElementIds } from './sectionElements.ts';
 import SectionHeader from './SectionHeader.tsx';
 import SectionIconButton from './SectionIconButton.tsx';
@@ -242,7 +242,7 @@ const TypeSectionRows = ({
         }
         actions={
           <>
-            <SectionAddButton
+            <ReadOnlyAddButton
               label={intl.formatMessage(messages.addAttribute)}
               onClick={onAddAttribute}
             />

@@ -13,6 +13,11 @@ import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { withSafeTypingIntoRichText } from '@codaco/fresco-ui/testing/withSafeTypingIntoRichText';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
@@ -22,7 +27,6 @@ import {
   MINTED_OPTION_ID,
   stubbedOptionId,
 } from '../../../testing/mintedId.ts';
-import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { richTextOf } from '../../../testing/text.ts';
 import { codebookRefusalMessage } from '../../compoundFailureCopy.ts';
 import type { CodebookWriteOutcome } from '../../writes.ts';

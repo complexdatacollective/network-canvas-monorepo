@@ -1034,6 +1034,9 @@ describe('resources', () => {
     const broken = idOf(
       await upload('file-3', 'broken.json', 'network', '{"nodes":'),
     );
+    const notALayer = idOf(
+      await upload('file-4', 'point.geojson', 'geojson', '{"type":"Point"}'),
+    );
     const inspectAs = async (resourceId: string) =>
       answer((client) =>
         client('ResourcesInspect', { protocolId, editId, resourceId }),
@@ -1051,10 +1054,12 @@ describe('resources', () => {
     const map = await inspectAs(layer);
     if (map.status !== 'ok') throw new Error(map.failure.message);
     expect(map.data.variableNames).toEqual(Redacted.make(['area']));
-    expect(await inspectAs(broken)).toMatchObject({
-      status: 'failed',
-      failure: { reason: 'invalid-content' },
-    });
+    for (const unreadable of [broken, notALayer]) {
+      expect(await inspectAs(unreadable)).toMatchObject({
+        status: 'failed',
+        failure: { reason: 'invalid-content' },
+      });
+    }
   });
 
   it('reads the resources of a published version, which nobody can change', async () => {

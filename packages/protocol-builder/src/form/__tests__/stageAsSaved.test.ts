@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  testId,
+  testOptionId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   dynamicValueNameFor,
   fieldIdsIn,
   optionCaseKey,
@@ -9,7 +14,6 @@ import {
 } from '@codaco/protocol-validation';
 
 import type { StagedCodebook } from '../../state/stagedCodebook.ts';
-import { testId, testOptionId, testVariableId } from '../../testing/testId.ts';
 import { stageAsSaved } from '../stageAsSaved.ts';
 
 const IDENTITY = { id: testId('stage/ego-form'), type: 'EgoForm' } as const;

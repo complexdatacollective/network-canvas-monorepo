@@ -3,10 +3,10 @@ import { expect, within } from 'storybook/test';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import { fixtureStageId } from '../testing/protocolFixture.ts';
-import { testId } from '../testing/testId.ts';
 import GenderIdentityWordsSummaryField from './GenderIdentityWordsSummaryField.tsx';
 
 /**

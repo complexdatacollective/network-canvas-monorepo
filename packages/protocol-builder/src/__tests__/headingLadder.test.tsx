@@ -8,6 +8,7 @@ import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import { CodebookEditorHost } from '../codebook/__tests__/codebookEditorHost.tsx';
@@ -24,7 +25,6 @@ import { StageEditSession } from '../stageEdit.tsx';
 import { fixtureStageId } from '../testing/protocolFixture.ts';
 import { renderStageEditor } from '../testing/renderStageEditor.tsx';
 import { StageEditorStoryHost } from '../testing/StageEditorStoryHost.tsx';
-import { testTypeId } from '../testing/testId.ts';
 
 const PERSON = testTypeId('person');
 

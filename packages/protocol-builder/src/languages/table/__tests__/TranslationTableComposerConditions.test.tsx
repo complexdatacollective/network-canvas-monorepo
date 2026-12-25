@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import FormStoreProvider from '@codaco/fresco-ui/form/store/formStoreProvider';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   CurrentProtocolSchema,
   dynamicValueNameFor,
   ProtocolObjectIdSchema,
@@ -12,7 +17,6 @@ import {
 } from '@codaco/protocol-validation';
 
 import { renderWithEditorHost } from '../../../testing/renderWithEditorHost.tsx';
-import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import TranslationTable from '../TranslationTable.tsx';
 
 const PERSON = testTypeId('person');

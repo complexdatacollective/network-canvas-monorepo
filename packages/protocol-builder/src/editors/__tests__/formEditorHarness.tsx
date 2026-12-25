@@ -6,6 +6,10 @@ import {
   sectionId,
   type SectionRef,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testOptionId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook, StageType } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
@@ -32,7 +36,6 @@ import type {
   CodebookPatch,
   renderStageEditor,
 } from '../../testing/renderStageEditor.tsx';
-import { testOptionId, testVariableId } from '../../testing/testId.ts';
 import { switchOnValidation } from '../../testing/validationSection.ts';
 
 type Harness = ReturnType<typeof renderStageEditor>;

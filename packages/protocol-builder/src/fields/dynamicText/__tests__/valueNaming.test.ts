@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type AttributeDynamicValueRole,
   type DynamicValueRole,
@@ -10,7 +11,6 @@ import {
 } from '@codaco/protocol-validation';
 
 import { enIntl } from '../../../testing/i18n.ts';
-import { testId } from '../../../testing/testId.ts';
 import { namingFor } from '../valueNaming.ts';
 
 const NICKNAME = testId('dynamic/nickname');

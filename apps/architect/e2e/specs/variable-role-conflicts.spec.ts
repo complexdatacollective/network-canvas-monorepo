@@ -1,8 +1,6 @@
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
-import {
-  testVariableId,
-  withTestCodebookIds,
-} from '@codaco/protocol-builder/testing/testId';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
+import { withTestCodebookIds } from '@codaco/protocol-builder/testing/testId';
 import {
   createProtocolObjectId,
   CurrentProtocolSchema,

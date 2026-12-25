@@ -6,18 +6,6 @@ import type {
   Finding,
   ReviewResult,
 } from '@codaco/protocol-builder-core/review/contract';
-import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewSession';
-import { testOptionId } from '@codaco/protocol-builder/testing/testId';
-import {
-  createProtocolObjectId,
-  type CurrentProtocol,
-} from '@codaco/protocol-validation';
-import { timelineActions } from '~/ducks/middleware/timeline';
-import {
-  actionCreators,
-  setProtocolTranslation,
-} from '~/ducks/modules/activeProtocol';
-import { getActiveProtocolId } from '~/ducks/modules/app';
 import {
   makeFinding,
   makeProtocol,
@@ -28,7 +16,19 @@ import {
   FINISH_STAGE_ID,
   FREQ,
   PERSON,
-} from '~/protocolReview/__tests__/fixtures';
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import { testOptionId } from '@codaco/protocol-builder-core/testing/testId';
+import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
+import {
+  createProtocolObjectId,
+  type CurrentProtocol,
+} from '@codaco/protocol-validation';
+import { timelineActions } from '~/ducks/middleware/timeline';
+import {
+  actionCreators,
+  setProtocolTranslation,
+} from '~/ducks/modules/activeProtocol';
+import { getActiveProtocolId } from '~/ducks/modules/app';
 
 /**
  * The slice's halves of the review engine's rules (the engine's own are in

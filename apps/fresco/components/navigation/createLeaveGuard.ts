@@ -1,6 +1,8 @@
 import { type Route } from 'next';
 import { type useRouter } from 'next/navigation';
 
+import { isRecord } from '@codaco/shared-consts';
+
 export type LeaveCheck = {
   /** Read at the moment of leaving, so it must answer for that moment. */
   hasUnsaved: () => boolean;
@@ -24,9 +26,6 @@ const TRAVERSAL_TIMEOUT = 1000;
 
 /** What a person does to change work. Each one withdraws an earlier permission. */
 const EDIT_EVENTS = ['input', 'change', 'click', 'drop'];
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
 
 const readState = () => {
   const state: unknown = window.history.state;

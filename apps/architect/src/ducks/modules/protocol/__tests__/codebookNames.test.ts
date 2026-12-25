@@ -1,7 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 
-import { testId } from '@codaco/protocol-builder/testing/testId';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol, Variable } from '@codaco/protocol-validation';
 import developmentProtocol from '@codaco/protocols/development';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   messageStructure,
 } from '@codaco/protocol-validation';
 
-import { testId } from '../../../testing/testId.ts';
 import {
   hasUntranslatedVersion,
   isUnwrittenLogic,

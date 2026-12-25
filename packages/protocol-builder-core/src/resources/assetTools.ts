@@ -283,16 +283,16 @@ export const validateAsset = async (
 };
 
 /**
- * The properties of each feature in a GeoJSON file's text. A feature with no
- * properties (GeoJSON allows that) contributes nothing, and a file with no
- * features contributes no rows.
+ * The properties of each feature in a GeoJSON file's text, or `null` for a file
+ * without a list of features. A feature with no properties (GeoJSON allows
+ * that) contributes nothing.
  */
-export const readGeoJsonFeatureProperties = (
+export const readGeoJsonFeatures = (
   text: string,
-): Record<string, unknown>[] => {
+): Record<string, unknown>[] | null => {
   const geoJson: unknown = JSON.parse(text);
   if (!isRecord(geoJson) || !Array.isArray(geoJson.features)) {
-    return [];
+    return null;
   }
   return geoJson.features.flatMap((feature: unknown) =>
     isRecord(feature) && isRecord(feature.properties)
@@ -300,6 +300,10 @@ export const readGeoJsonFeatureProperties = (
       : [],
   );
 };
+
+export const readGeoJsonFeatureProperties = (
+  text: string,
+): Record<string, unknown>[] => readGeoJsonFeatures(text) ?? [];
 
 /** The names of the properties that the features of a GeoJSON file have. */
 export const getGeoJsonVariables = (text: string): string[] =>

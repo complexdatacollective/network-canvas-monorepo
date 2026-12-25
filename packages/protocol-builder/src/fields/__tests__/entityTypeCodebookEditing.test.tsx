@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import {
   packageSource,
@@ -16,7 +17,6 @@ import { familyPedigreeStageWithout } from '../../editors/family-pedigree/__test
 import SubjectSection from '../../sections/subject-picker/SubjectSection.tsx';
 import { fixtureTypeId } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testVariableId } from '../../testing/testId.ts';
 import EntityTypePickerField from '../EntityTypePickerField.tsx';
 
 const SHOE_SIZE = testVariableId('shoe_size');

@@ -3,16 +3,13 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { getMarkdownLabelText } from '@codaco/fresco-ui/RenderMarkdown';
 import { labelCollisionsOf } from '@codaco/protocol-builder-core/derived/issues';
-import type {
-  CurrentProtocol,
-  LabelCollision,
-  LocaleTag,
-} from '@codaco/protocol-validation';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import { useLanguageName } from '../display/useLanguageName.ts';
-import type { EditorPlace } from '../host/editorHost.ts';
 import { useEditorProtocol } from '../host/EditorHostProvider.tsx';
-import PlaceLink, { type IssueNoteProps } from './PlaceLink.tsx';
+import PlaceLink from '../host/PlaceLink.tsx';
+import type { IssueNoteProps } from './issueNote.ts';
+import { labelCollisionPlace } from './labelCollisionPlace.ts';
 
 const messages = defineMessages({
   title: {
@@ -61,27 +58,6 @@ const messages = defineMessages({
       'Link after an item in the warning about labels that are the same, when the two labels are the same only in a language other than the protocol’s default language, often because one of them has no translation into it. It opens the translation table showing that language beside the default one. language is the name of that language, for example “Spanish”.',
   },
 });
-
-/** Where the pair is fixed: the editor that owns them, or the translations. */
-const fixedAt = (
-  defaultLocale: LocaleTag,
-  collision: LabelCollision,
-): EditorPlace => {
-  const { locale } = collision.duplicate;
-  if (locale !== defaultLocale) {
-    return {
-      page: 'translations',
-      missing: { kind: 'all' },
-      focusedLocale: locale,
-    };
-  }
-  return collision.kind === 'disease'
-    ? { page: 'stage', stageId: collision.stageId }
-    : {
-        page: 'codebook',
-        link: { ...collision.subject, attribute: collision.variableId },
-      };
-};
 
 const localizationOf = ({ localization }: CurrentProtocol) => localization;
 const stagesOf = ({ stages }: CurrentProtocol) => stages;
@@ -152,7 +128,7 @@ const LabelCollisionsAlert = ({ onNavigate }: IssueNoteProps) => {
                       })}
                 </span>
                 <PlaceLink
-                  place={fixedAt(defaultLocale, collision)}
+                  place={labelCollisionPlace(collision, defaultLocale)}
                   onNavigate={onNavigate}
                 >
                   {!isDefault

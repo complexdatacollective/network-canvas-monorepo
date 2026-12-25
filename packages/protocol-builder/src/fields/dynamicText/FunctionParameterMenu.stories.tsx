@@ -4,6 +4,10 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Button } from '@codaco/fresco-ui/Button';
 import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   type DynamicValueRole,
   type DynamicValueSiteContext,
@@ -13,7 +17,6 @@ import {
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import type { FunctionParameterSource } from './editorEnvironment.ts';
 import { FunctionParameterMenu } from './FunctionParameterMenu.tsx';
 import type { SlotChoice } from './functionPill.ts';

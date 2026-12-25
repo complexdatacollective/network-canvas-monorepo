@@ -198,25 +198,18 @@ const BELOW_GAP = 4;
  * `contextmenu` for Shift+F10 on Windows and Linux only, so on macOS the
  * caller has to listen for the keys and call this.
  */
-export function openContextMenuAt(
-  element: Element,
-  at: 'below-start' | 'middle' = 'below-start',
-) {
+export function openContextMenuAt(element: Element) {
   const rect = element.getBoundingClientRect();
   const inset = Math.min(START_INSET, rect.width / 2);
   const start = isRightToLeft(element) ? rect.right - inset : rect.left + inset;
-  const place =
-    at === 'middle'
-      ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-      : { x: start, y: rect.bottom + BELOW_GAP };
 
   element.dispatchEvent(
     new MouseEvent('contextmenu', {
       bubbles: true,
       cancelable: true,
       button: 2,
-      clientX: place.x,
-      clientY: place.y,
+      clientX: start,
+      clientY: rect.bottom + BELOW_GAP,
     }),
   );
 }

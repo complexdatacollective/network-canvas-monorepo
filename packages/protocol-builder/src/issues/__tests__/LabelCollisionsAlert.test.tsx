@@ -1,6 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import {
@@ -10,7 +11,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
-import { testId } from '../../testing/testId.ts';
 import LabelCollisionsAlert from '../LabelCollisionsAlert.tsx';
 
 const TITLE = 'Some labels are the same';

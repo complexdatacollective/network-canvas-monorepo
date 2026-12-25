@@ -4,13 +4,13 @@ import { useState } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import type { EditorAccess } from '../host/editorHost.ts';
 import { EditorHostProvider } from '../host/EditorHostProvider.tsx';
 import { IMAGE_RESOURCE } from '../resources/components/storyFixtures.ts';
 import { createMemoryEditorHost } from '../testing/memoryEditorHost.tsx';
 import { fixtureProtocol } from '../testing/protocolFixture.ts';
-import { testId } from '../testing/testId.ts';
 import ResourcesPage from './ResourcesPage.tsx';
 
 const createHost = (access: EditorAccess, unavailable: string | null) => {

@@ -7,13 +7,11 @@ import {
   type LocalizedString,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 
 import { memoizeByProtocol } from './memoizeByProtocol.ts';
 
 type EntityDefinition = Readonly<Record<string, unknown>>;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
   isRecord(value) ? value : {};

@@ -5,6 +5,8 @@ import {
 import { EndpointRuleAssetError } from '@codaco/protocol-builder-core/resources/endpointRuleAssetError';
 import { RosterCharacterError } from '@codaco/protocol-builder-core/resources/rosterCharacterError';
 
+import { rosterCharacterText } from '../resources/components/rosterCharacters.ts';
+
 const messages = defineMessages({
   empty: {
     id: 'protocolBuilder.resourceImport.empty',
@@ -73,41 +75,6 @@ const messages = defineMessages({
     description:
       'Fallback error shown when adding a file as a resource fails for a reason that has no specific message. Suggests checking the file type and trying again.',
   },
-  charactersInColumnName: {
-    id: 'protocolBuilder.resourceImport.charactersInColumnName',
-    defaultMessage:
-      'The header of column {column} contains a character that can’t be used ({character}). Delete it from the file, then import the file again.{others, plural, =0 {} one { The same problem appears in # other place in the file.} other { The same problem appears in # other places in the file.}}',
-    description:
-      'Error shown when the header of a column in a CSV network file added as a resource contains a character Network Canvas can’t store. column is the column’s position, counting from 1 at the left. character is the character’s Unicode code point, such as U+0007, and stays as written. It is usually an invisible control character pasted in from another program, which an exported file could not hold. others is how many more places in the file have the same problem; when it is 0 nothing more is said.',
-  },
-  charactersInCell: {
-    id: 'protocolBuilder.resourceImport.charactersInCell',
-    defaultMessage:
-      'Row {row} of the “{column}” column contains a character that can’t be used ({character}). Delete it from the file, then import the file again.{others, plural, =0 {} one { The same problem appears in # other place in the file.} other { The same problem appears in # other places in the file.}}',
-    description:
-      'Error shown when a cell of a CSV network file added as a resource contains a character Network Canvas can’t store. row is the row number a spreadsheet shows, where the header is row 1; column is the researcher’s own column header. character is the character’s Unicode code point, such as U+0007, and stays as written. It is usually an invisible control character pasted in from another program, which an exported file could not hold. others is how many more places in the file have the same problem; when it is 0 nothing more is said.',
-  },
-  charactersInAttributeName: {
-    id: 'protocolBuilder.resourceImport.charactersInAttributeName',
-    defaultMessage:
-      'An attribute name in node {node} contains a character that can’t be used ({character}). Delete it from the file, then import the file again.{others, plural, =0 {} one { The same problem appears in # other place in the file.} other { The same problem appears in # other places in the file.}}',
-    description:
-      'Error shown when an attribute name in a JSON network file added as a resource contains a character Network Canvas can’t store. node is the node’s position in the file’s list of nodes, counting from 1. character is the character’s Unicode code point, such as U+0007, and stays as written. It is usually an invisible control character pasted in from another program, which an exported file could not hold. others is how many more places in the file have the same problem; when it is 0 nothing more is said.',
-  },
-  charactersInAttributeValue: {
-    id: 'protocolBuilder.resourceImport.charactersInAttributeValue',
-    defaultMessage:
-      'The “{attribute}” attribute of node {node} contains a character that can’t be used ({character}). Delete it from the file, then import the file again.{others, plural, =0 {} one { The same problem appears in # other place in the file.} other { The same problem appears in # other places in the file.}}',
-    description:
-      'Error shown when an attribute value in a JSON network file added as a resource contains a character Network Canvas can’t store. attribute is the attribute’s name as the file writes it; node is the node’s position in the file’s list of nodes, counting from 1. character is the character’s Unicode code point, such as U+0007, and stays as written. It is usually an invisible control character pasted in from another program, which an exported file could not hold. others is how many more places in the file have the same problem; when it is 0 nothing more is said.',
-  },
-  charactersInLine: {
-    id: 'protocolBuilder.resourceImport.charactersInLine',
-    defaultMessage:
-      'Line {line} of this file contains a character that can’t be used ({character}). Delete it from the file, then import the file again.{others, plural, =0 {} one { The same problem appears in # other place in the file.} other { The same problem appears in # other places in the file.}}',
-    description:
-      'Error shown when a network file (CSV or JSON) added as a resource contains a character Network Canvas can’t store, somewhere that can only be pointed to by its line. line is the line number a text editor shows, counting from 1. character is the character’s Unicode code point, such as U+0007, and stays as written. It is usually an invisible control character pasted in from another program, which an exported file could not hold. others is how many more places in the file have the same problem; when it is 0 nothing more is said.',
-  },
   replacementType: {
     id: 'protocolBuilder.resourceImport.replacementType',
     defaultMessage:
@@ -129,62 +96,6 @@ type ImportFailureText = FailureText &
     /** What the check said itself, which is not written for a researcher. */
     detail?: string | undefined;
   }>;
-
-// Names the first place the character was found, because that is where the
-// researcher has to go and delete it.
-const rosterCharacterText = ({
-  problem,
-  total,
-}: RosterCharacterError): FailureText => {
-  const others = total - 1;
-  switch (problem.kind) {
-    case 'columnName':
-      return {
-        message: messages.charactersInColumnName,
-        values: {
-          column: problem.column,
-          character: problem.character,
-          others,
-        },
-      };
-    case 'cell':
-      return {
-        message: messages.charactersInCell,
-        values: {
-          row: problem.row,
-          column: problem.column,
-          character: problem.character,
-          others,
-        },
-      };
-    case 'attributeName':
-      return {
-        message: messages.charactersInAttributeName,
-        values: { node: problem.node, character: problem.character, others },
-      };
-    case 'attributeValue':
-      return {
-        message: messages.charactersInAttributeValue,
-        values: {
-          node: problem.node,
-          attribute: problem.attribute,
-          character: problem.character,
-          others,
-        },
-      };
-    case 'line':
-      return {
-        message: messages.charactersInLine,
-        values: { line: problem.line, character: problem.character, others },
-      };
-    default: {
-      const unhandled: never = problem;
-      throw new Error('Unhandled roster character problem', {
-        cause: unhandled,
-      });
-    }
-  }
-};
 
 /** The researcher's words for the first edge the rules refuse, and how many others. */
 const endpointRuleText = ({
@@ -247,7 +158,7 @@ const codedMessage = (code: string | undefined): MessageDescriptor =>
 export const importFailureText = (error: unknown): ImportFailureText => {
   if (error instanceof RosterCharacterError) {
     return {
-      ...rosterCharacterText(error),
+      ...rosterCharacterText(error.problem, error.total),
       code: error.code,
       detail: error.message,
     };

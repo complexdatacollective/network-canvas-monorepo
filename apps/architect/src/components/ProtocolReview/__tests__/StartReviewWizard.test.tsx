@@ -5,6 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  makeProtocol,
+  STUDY_CONTEXT,
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import {
   makeReviewStore,
   openProtocol,
   type ReviewStore,
@@ -13,10 +17,6 @@ import {
   stopReview,
 } from '~/ducks/modules/__tests__/protocolReviewStore';
 import { setProtocolLockState } from '~/ducks/modules/app';
-import {
-  makeProtocol,
-  STUDY_CONTEXT,
-} from '~/protocolReview/__tests__/fixtures';
 import { getProtocolReviewStudyContext } from '~/selectors/protocol';
 
 import {

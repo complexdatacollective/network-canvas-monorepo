@@ -17,6 +17,7 @@ import { localizationCoverageOf } from '@codaco/protocol-builder-core/derived/tr
 import { isBuiltInWordingSummary } from '@codaco/protocol-builder-core/download/defaultLanguageText';
 import type { EditorPlace } from '@codaco/protocol-builder/host/editorHost';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
+import { labelCollisionPlace } from '@codaco/protocol-builder/issues/labelCollisionPlace';
 import type { Issue } from '~/lib/protocol-editing/viewModels';
 
 import { useProtocol } from '../_shell/ProtocolContext';
@@ -102,27 +103,6 @@ const messages = defineMessages({
 const isLanguageProblem = (kind: string) =>
   kind === 'missingTranslations' || kind === 'languageChooser';
 
-type LabelCollision = ReturnType<typeof labelCollisionsOf>[number];
-
-const placeOfCollision = (
-  collision: LabelCollision,
-  defaultLocale: string,
-): EditorPlace => {
-  if (collision.duplicate.locale !== defaultLocale) {
-    return {
-      page: 'translations',
-      missing: { kind: 'all' },
-      focusedLocale: collision.duplicate.locale,
-    };
-  }
-  return collision.kind === 'disease'
-    ? { page: 'stage', stageId: collision.stageId }
-    : {
-        page: 'codebook',
-        link: { ...collision.subject, attribute: collision.variableId },
-      };
-};
-
 const none: readonly Issue[] = [];
 
 /**
@@ -207,7 +187,7 @@ export function useIssues(): Readonly<{
         'labels',
         'blocks-publishing',
         intl.formatMessage(messages.labels, { count: collisions.length }),
-        placeOfCollision(collision, protocol.localization.defaultLocale),
+        labelCollisionPlace(collision, protocol.localization.defaultLocale),
       );
     }
 

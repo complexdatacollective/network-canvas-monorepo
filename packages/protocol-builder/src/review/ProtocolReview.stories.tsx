@@ -11,13 +11,13 @@ import {
   PopoverTrigger,
 } from '@codaco/fresco-ui/Popover';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { makeProtocol } from '@codaco/protocol-builder-core/testing/reviewFixtures';
 
 import { EditorHostProvider } from '../host/EditorHostProvider.tsx';
 import {
   createMemoryEditorHost,
   type MemoryEditorHostOptions,
 } from '../testing/memoryEditorHost.tsx';
-import { makeProtocol } from './__tests__/fixtures.ts';
 import {
   FEEDBACK,
   FINDINGS,

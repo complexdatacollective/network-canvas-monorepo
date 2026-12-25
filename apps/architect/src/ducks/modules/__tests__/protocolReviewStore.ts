@@ -1,12 +1,12 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { expect, vi } from 'vitest';
 
+import { makeProtocol } from '@codaco/protocol-builder-core/testing/reviewFixtures';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import type { ArchitectStore } from '~/protocolBuilder/architectStore';
-import { makeProtocol } from '~/protocolReview/__tests__/fixtures';
 import { reviewSessionOf } from '~/protocolReview/reviewListener';
 
 /** The app's store, with the review following the active protocol as it does in the app. */
