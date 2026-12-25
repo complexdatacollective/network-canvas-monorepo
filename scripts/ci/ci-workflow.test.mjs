@@ -799,6 +799,8 @@ test('each E2E suite gates on its own policy flag', () => {
     ['interviewer-e2e-native', 'interviewer'],
     ['architect-e2e', 'architect'],
     ['architect-e2e-native', 'architect'],
+    ['fresco-e2e', 'fresco'],
+    ['fresco-e2e-native', 'fresco'],
     ['pick-e2e-runner', 'interview'],
     ['e2e-queue-watchdog', 'interview'],
   ]) {
@@ -1003,7 +1005,7 @@ test('the quality gate verifies each required E2E suite individually', () => {
     name: 'Verify all quality checks passed',
   });
   const code = verify.run;
-  for (const suite of ['interview', 'interviewer', 'architect']) {
+  for (const suite of ['interview', 'interviewer', 'architect', 'fresco']) {
     const variable = `E2E_${suite.toUpperCase()}_REQUIRED`;
     assert.equal(
       verify.env[variable],

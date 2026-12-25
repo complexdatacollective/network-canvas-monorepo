@@ -3,7 +3,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const SUITE_KEYS = ['interview', 'interviewer', 'architect'];
+export const SUITE_KEYS = ['interview', 'interviewer', 'architect', 'fresco'];
 
 // Workspace package each E2E suite exercises. A suite gates a release lane
 // only when this package ships in that lane's deploy (it is the released
@@ -12,6 +12,7 @@ export const E2E_SUITE_SUBJECTS = {
   interview: '@codaco/interview',
   interviewer: '@codaco/interviewer',
   architect: '@codaco/architect',
+  fresco: 'fresco',
 };
 
 // Each suite runs as two CI jobs: the Dockerized half that compares the
@@ -25,6 +26,7 @@ export const E2E_JOB_NAMES = {
   interview: ['interview-e2e', 'interview-e2e-native'],
   interviewer: ['interviewer-e2e', 'interviewer-e2e-native'],
   architect: ['architect-e2e', 'architect-e2e-native'],
+  fresco: ['fresco-e2e', 'fresco-e2e-native'],
 };
 
 const FALLBACK_WORKSPACE_PATTERNS = [
@@ -488,13 +490,13 @@ function suites(...keys) {
 }
 
 // Maximum suite set for each release lane. The normal Changesets lane versions
-// libraries, Architect, and Interviewer, so it always keeps all three suites.
+// libraries, Architect, Interviewer, and Fresco, so it always keeps all suites.
 // Website renders protocol previews with @codaco/interview, so it keeps the
 // Interview suite. Documentation and the protocol review Worker ship none of
 // the suite subjects and need no E2E.
 export const SUITES_BY_RELEASE_REF = {
   'changeset-release/documentation': suites(),
-  'changeset-release/main': suites('interview', 'interviewer', 'architect'),
+  'changeset-release/main': suites(...SUITE_KEYS),
   'changeset-release/protocol-review': suites('interview'),
   'changeset-release/website': suites('interview'),
 };
@@ -616,7 +618,7 @@ export function releaseE2EPolicy(
       selection = pullRequestDetector(baseSha, headSha, process.cwd());
     } catch {
       selection = {
-        required: suites('interview', 'interviewer', 'architect'),
+        required: suites(...SUITE_KEYS),
         reasons: reasonForEverySuite(
           'fails closed: the PR diff could not be classified',
         ),
