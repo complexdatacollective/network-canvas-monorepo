@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
 import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
 import type { StageHistoryStore } from '@codaco/protocol-builder/stage-editor-contract';
 import {
@@ -663,6 +664,26 @@ describe('an open stage', () => {
     expect(finish).toHaveAttribute('aria-disabled', 'true');
     expect(finish).toHaveAccessibleDescription(
       'You have not changed anything in this stage.',
+    );
+  });
+
+  it('moves the focus to the heading of the page when the buttons go away', async () => {
+    const pageWith = (isOpen: boolean) => (
+      <>
+        <h1 {...routeFocusTargetProps}>Stages</h1>
+        {isOpen && <OpenStage changed />}
+      </>
+    );
+    const { rerender } = await open({
+      page: stagePage,
+      children: pageWith(true),
+    });
+    screen.getByRole('button', { name: 'Finished Editing' }).focus();
+    rerender({ children: pageWith(false) });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Stages' }),
+      ).toHaveFocus(),
     );
   });
 

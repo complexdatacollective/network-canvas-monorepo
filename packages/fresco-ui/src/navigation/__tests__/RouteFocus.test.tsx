@@ -536,6 +536,27 @@ describe('focusRouteTarget', () => {
   });
 });
 
+it('takes focus from a control that is inert while it leaves the page', () => {
+  render(
+    <>
+      <h1 {...routeFocusTargetProps}>{ROUTE_TITLE}</h1>
+      <div data-testid="leaving">
+        <button type="button">Finished Editing</button>
+      </div>
+    </>,
+  );
+  const heading = screen.getByRole('heading', { name: ROUTE_TITLE });
+  const button = screen.getByRole('button', { name: 'Finished Editing' });
+  button.focus();
+  focusRouteTarget();
+  expect(button).toHaveFocus();
+
+  // jsdom, like a browser before it next draws, leaves the focus there.
+  screen.getByTestId('leaving').setAttribute('inert', '');
+  focusRouteTarget();
+  expect(heading).toHaveFocus();
+});
+
 /**
  * A router can keep the page that was left in the document, hidden, so that
  * going back to it is immediate (Next's cache components do). Each such page
