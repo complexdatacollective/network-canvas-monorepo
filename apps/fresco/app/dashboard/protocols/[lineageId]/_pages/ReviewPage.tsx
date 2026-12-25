@@ -6,7 +6,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import GuardedLink from '~/components/navigation/GuardedLink';
+import Link from '~/components/Link';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
 import ReviewControl from '../_review/ReviewControl';
@@ -59,8 +59,6 @@ const messages = defineMessages({
   },
 });
 
-const LINK = 'focusable text-link rounded-xs underline underline-offset-2';
-
 const renderAddress = (chunks: ReactNode[]) => (
   <code dir="ltr" className="wrap-anywhere">
     {chunks}
@@ -70,15 +68,14 @@ const renderAddress = (chunks: ReactNode[]) => (
 function ExperimentsLink({ children }: Readonly<{ children: ReactNode }>) {
   const { summary, source } = useProtocol();
   return (
-    <GuardedLink
+    <Link
       href={protocolPath(summary.lineageId, source, {
         page: 'details',
         part: 'experiments',
       })}
-      className={LINK}
     >
       {children}
-    </GuardedLink>
+    </Link>
   );
 }
 
@@ -111,7 +108,7 @@ function Review({ isTurnedOn }: Readonly<{ isTurnedOn: boolean }>) {
           isTurnedOn && session !== null && <ReviewControl session={session} />
         }
       />
-      <div className="mt-10 max-w-3xl">
+      <div className="mt-10 max-w-3xl [--link-underline-rest:100%_1px]">
         {isTurnedOn ? (
           <>
             <Paragraph>
@@ -129,12 +126,11 @@ function Review({ isTurnedOn }: Readonly<{ isTurnedOn: boolean }>) {
             })}
           </Paragraph>
         )}
-        <GuardedLink
+        <Link
           href={protocolPath(summary.lineageId, source, { page: 'summary' })}
-          className={LINK}
         >
           {intl.formatMessage(messages.back)}
-        </GuardedLink>
+        </Link>
       </div>
     </ProtocolMain>
   );

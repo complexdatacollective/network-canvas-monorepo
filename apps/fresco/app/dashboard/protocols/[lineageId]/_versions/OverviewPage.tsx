@@ -9,7 +9,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
-import GuardedLink from '~/components/navigation/GuardedLink';
+import Link from '~/components/Link';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import {
   comparePath,
@@ -278,12 +278,12 @@ export default function OverviewPage(
         action={
           <div className="flex flex-wrap items-center gap-4">
             {protocol?.experiments?.protocolReview !== undefined && (
-              <GuardedLink
+              <Link
                 href={reviewPath(lineageId, source)}
-                className="focusable text-link rounded-xs font-bold underline underline-offset-2"
+                className="[--link-underline-rest:100%_1px]"
               >
                 {intl.formatMessage(messages.review)}
-              </GuardedLink>
+              </Link>
             )}
             {comparison && (
               <Button
