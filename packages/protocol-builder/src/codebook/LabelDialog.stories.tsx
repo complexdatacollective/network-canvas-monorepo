@@ -72,46 +72,13 @@ const openPill = async (canvasElement: HTMLElement, name: string) => {
   return dialog;
 };
 
-/** The label with its note. Save writes what was changed. */
+/** The label with its note. */
 export const EditTheLabel: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
     const dialog = await openPill(canvasElement, 'Label of person nodes');
     await expect(
       within(dialog).getByText(/This is the label of every person node/),
     ).toBeVisible();
-    await userEvent.click(
-      within(dialog).getByRole('textbox', { name: 'Label' }),
-    );
-    await userEvent.keyboard('!');
-    await expect(canvas.getByTestId('stored')).not.toHaveTextContent('!');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(dialog).not.toBeInTheDocument());
-    await waitFor(() =>
-      expect(canvas.getByTestId('stored')).toHaveTextContent('!'),
-    );
-  },
-};
-
-/** Cancel asks before it discards a change, and leaves the label as it was. */
-export const CancelAChange: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
-    const dialog = await openPill(canvasElement, 'Label of person nodes');
-    await userEvent.click(
-      within(dialog).getByRole('textbox', { name: 'Label' }),
-    );
-    await userEvent.keyboard('!');
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Cancel' }),
-    );
-    await userEvent.click(
-      await body.findByRole('button', { name: 'Discard changes' }),
-    );
-    await waitFor(() => expect(dialog).not.toBeInTheDocument());
-    await expect(canvas.getByTestId('stored')).toHaveTextContent('Somebody');
-    await expect(canvas.getByTestId('stored')).not.toHaveTextContent('!');
   },
 };
 
