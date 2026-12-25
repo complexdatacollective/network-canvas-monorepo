@@ -537,8 +537,7 @@ export const useProtocolImport = ({
         if (!uploadedAsset) {
           throw new Error(createMessageError(messages.copyAssetUploadFailed));
         }
-        const { key, size } = uploadedAsset;
-        return { source: 'uploaded', assetId, key, size };
+        return { source: 'uploaded', assetId, key: uploadedAsset.key };
       });
       files.push(
         ...missingIds.map((assetId): ImportFile => ({

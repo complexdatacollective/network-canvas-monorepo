@@ -213,7 +213,6 @@ const uploadPhoto = async (contents: string): Promise<UploadedFile> => ({
   source: 'uploaded',
   assetId: 'photo',
   key: await upload(contents),
-  size: contents.length,
 });
 let imports = 0;
 const newTarget = () => ({
@@ -499,7 +498,7 @@ describe('what a browser sends to import a protocol', () => {
   // The declared type says nothing about what arrives.
   const send = (sent: unknown): ReturnType<typeof importProtocol> =>
     Reflect.apply(importProtocol, undefined, [sent]);
-  const photo = { source: 'uploaded', assetId: 'photo', key: 'photo', size: 1 };
+  const photo = { source: 'uploaded', assetId: 'photo', key: 'photo' };
   const input = {
     protocol: withPhoto,
     files: [photo],
@@ -662,7 +661,7 @@ describe('a file that is not the sender’s to use', () => {
 
     expect(
       await separate(withPhoto, [
-        { source: 'uploaded', assetId: 'photo', key: 'private', size: 1 },
+        { source: 'uploaded', assetId: 'photo', key: 'private' },
       ]),
     ).toEqual({ status: 'filesGone' });
     expect(readKeys).not.toHaveBeenCalled();
@@ -686,7 +685,7 @@ describe('a file that is not the sender’s to use', () => {
 
       expect(
         await separate(other, [
-          { source: 'uploaded', assetId: 'mine', key: stored.key, size: 1 },
+          { source: 'uploaded', assetId: 'mine', key: stored.key },
         ]),
       ).toEqual({ status: 'filesGone' });
       const reads = readKeys.mock.calls.filter(([key]) => key === stored.key);
@@ -1470,6 +1469,21 @@ describe('importing the next version', () => {
     ).toBe(1);
   });
 
+  it('takes the size of a file from the storage', async () => {
+    const { target } = await start();
+    await importProtocol({
+      protocol: next,
+      files: [Object.assign(await uploadPhoto('frown'), { size: 1 })],
+      target,
+    });
+    expect(
+      await prisma.asset.findMany({
+        where: { sha256: sha256('frown') },
+        select: { size: true },
+      }),
+    ).toEqual([{ size: 'frown'.length }]);
+  });
+
   it('changes nothing when a file has expired', async () => {
     const { lineageId, target } = await start();
     const before = await readDraft(lineageId);
@@ -1477,9 +1491,7 @@ describe('importing the next version', () => {
     expect(
       await importProtocol({
         protocol: next,
-        files: [
-          { source: 'uploaded', assetId: 'photo', key: 'not-issued', size: 1 },
-        ],
+        files: [{ source: 'uploaded', assetId: 'photo', key: 'not-issued' }],
         target,
       }),
     ).toEqual({ status: 'filesGone' });
@@ -1689,7 +1701,6 @@ describe('importing the next version', () => {
               source: 'uploaded',
               assetId: 'photo',
               key: 'not-issued',
-              size: 1,
             },
           ],
         }),

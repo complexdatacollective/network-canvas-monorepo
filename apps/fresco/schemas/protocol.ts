@@ -29,7 +29,6 @@ const importFileSchema = z.discriminatedUnion('source', [
     source: z.literal('uploaded'),
     assetId: assetIdSchema,
     key: z.string().min(1),
-    size: z.number().int().nonnegative(),
   }),
   /** `inspectImport` did not ask for it, because Fresco has it already. */
   z.object({
