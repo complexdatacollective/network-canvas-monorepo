@@ -980,6 +980,25 @@ const frameOf = (block: DrawnBlock, origin: Placed): DrawnFrame => {
   };
 };
 
+/**
+ * The line that the handle of a conditional section is centred on: its first
+ * caption, or, while the section shows its settings, the first line of those.
+ * One query for both, as the first match is the section's own: a section inside
+ * it can have settings that are open while it has none.
+ */
+const captionLineOf = (
+  section: HTMLElement,
+): { top: number; bottom: number } | null => {
+  const caption = section.querySelector(
+    '[data-logic-settings], [data-logic-caption]',
+  );
+  if (caption === null) return null;
+  const box = caption.getBoundingClientRect();
+  return caption.hasAttribute('data-logic-settings')
+    ? { top: box.top, bottom: box.top + LOGIC_SETTINGS_LINE }
+    : box;
+};
+
 const handleOf = (
   view: EditorView,
   block: DrawnBlock,
@@ -994,24 +1013,17 @@ const handleOf = (
   // block's handle stands in the same gutter, a file's too, however narrow
   // the file is drawn.
   const line = lineOf(block).getBoundingClientRect();
-  const before = holdsCases(block.node) ? LOGIC_HANDLE_BEFORE : HANDLE.before;
+  const isSection = holdsCases(block.node);
+  const before = isSection ? LOGIC_HANDLE_BEFORE : HANDLE.before;
   const left = isRightToLeft(block.dom)
     ? line.right + before - HANDLE.width
     : line.left - before;
   // Level with the top of a boxed block; centred on the first line of text,
-  // on the first caption of a conditional section, or, while the block shows its
-  // settings, on the first line of those.
-  const caption = holdsCases(block.node)
-    ? block.dom.querySelector('[data-logic-settings], [data-logic-caption]')
-    : null;
-  const captionBox = caption?.getBoundingClientRect();
+  // or on the caption line of a conditional section.
   const text = shape.boxed
     ? null
-    : captionBox === undefined
-      ? firstLineOf(view, block)
-      : caption?.hasAttribute('data-logic-settings') === true
-        ? { top: captionBox.top, bottom: captionBox.top + LOGIC_SETTINGS_LINE }
-        : captionBox;
+    : ((isSection ? captionLineOf(block.dom) : null) ??
+      firstLineOf(view, block));
   const middle =
     text === null
       ? shape.boxed
