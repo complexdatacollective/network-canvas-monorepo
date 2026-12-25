@@ -635,6 +635,9 @@ describe('discarding a draft', () => {
 
     const { assets } = await draftOf(id);
     expect(assets.map(({ assetId }) => assetId)).toEqual(['map']);
+    expect(
+      await prisma.unreferencedFile.findMany({ select: { key: true } }),
+    ).toEqual([{ key: 'key-added' }]);
   });
 
   it('leaves no draft when the live version has schema 8, which can then be opened again', async () => {

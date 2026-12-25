@@ -70,6 +70,25 @@ const storeProtocol = (originalFileKey: string, assetKeys: string[] = []) =>
     },
   });
 
+/** Chooses an uploaded file in a dialog of a draft. */
+const stageFile = async (key: string) => {
+  const user = await prisma.user.create({ data: { username: 'Ana Ruiz' } });
+  await prisma.protocolDraft.create({ data: { lineageId: 'study' } });
+  await prisma.stagedResource.create({
+    data: {
+      id: 'staged',
+      lineageId: 'study',
+      userId: user.id,
+      tabId: 'tab',
+      editId: 'edit',
+      requestId: 'request',
+      type: 'image',
+      name: 'Photo',
+      key,
+    },
+  });
+};
+
 beforeEach(async () => {
   await prisma.protocolDraft.deleteMany();
   await prisma.protocol.deleteMany();
@@ -130,21 +149,7 @@ describe('an upload', () => {
 describe('expireUploads', () => {
   it('leaves alone a file that somebody chose in a dialog that is open', async () => {
     await recordUpload(['a', 'b']);
-    const user = await prisma.user.create({ data: { username: 'Ana Ruiz' } });
-    await prisma.protocolDraft.create({ data: { lineageId: 'study' } });
-    await prisma.stagedResource.create({
-      data: {
-        id: 'staged',
-        lineageId: 'study',
-        userId: user.id,
-        tabId: 'tab',
-        editId: 'edit',
-        requestId: 'request',
-        type: 'image',
-        name: 'Photo',
-        key: 'a',
-      },
-    });
+    await stageFile('a');
 
     await expireUploads(['a', 'b']);
     expect(await sweepUnreferencedFiles()).toBe(1);
@@ -222,6 +227,14 @@ describe('releaseFiles', () => {
     expect(await storedKeys()).toEqual(['unused']);
     expect(await sweepUnreferencedFiles()).toBe(1);
     expect(deleteFromStorage.mock.calls).toEqual([[['unused']]]);
+  });
+
+  it('leaves alone a file that somebody chose in a dialog that is open', async () => {
+    await recordUpload(['a']);
+    await stageFile('a');
+    await release(['a']);
+    expect(await sweepUnreferencedFiles()).toBe(0);
+    expect(await storedKeys()).toEqual(['a']);
   });
 });
 

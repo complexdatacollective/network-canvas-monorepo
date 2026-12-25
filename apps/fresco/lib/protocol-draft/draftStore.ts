@@ -14,12 +14,11 @@ import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/t
 import { isRecord } from '@codaco/shared-consts';
 import { prisma, type TransactionClient } from '~/lib/db';
 import { type Asset, Prisma } from '~/lib/db/generated/client';
-import { foldUndoHistory } from '~/lib/protocol-draft/foldUndoHistory';
+import { deleteUnreachableAssets } from '~/lib/protocol-draft/deleteUnreachableAssets';
 import {
   checkLease,
   type LeaseState,
   readLease,
-  readUndoFrom,
 } from '~/lib/protocol-draft/lease';
 import {
   makeAssets,
@@ -41,6 +40,10 @@ import {
   type WriteResult,
   WriteResultSchema,
 } from '~/lib/protocol-draft/types';
+import {
+  readUndoFrom,
+  readUndoHistory,
+} from '~/lib/protocol-draft/undoHistory';
 import { withLineageLock } from '~/lib/protocol/lineageLock';
 
 export type Draft = Readonly<{
@@ -187,36 +190,6 @@ export async function readEventsAfter(
   };
 }
 
-/**
- * What can be undone and redone after `undoFrom`. Nothing can when an event is
- * missing, because the events are then not the whole history.
- */
-async function readUndoHistory(
-  client: TransactionClient,
-  lineageId: string,
-  undoFrom: bigint,
-) {
-  const draft = await client.protocolDraft.findUnique({
-    where: { lineageId },
-    select: { sequence: true },
-  });
-  const sequence = draft?.sequence ?? 0n;
-  const events = await client.protocolDraftEvent.findMany({
-    where: { lineageId, sequence: { gt: undoFrom, lte: sequence } },
-    orderBy: { sequence: 'asc' },
-    select: { sequence: true, operation: true },
-  });
-  if (BigInt(events.length) !== sequence - undoFrom) {
-    return { undo: [], redo: [] };
-  }
-  return foldUndoHistory(
-    events.map((event) => ({
-      sequence: event.sequence,
-      operation: DraftOperationSchema.parse(event.operation),
-    })),
-  );
-}
-
 /** What this tab can undo and redo: nothing, unless it has the lease. */
 export async function undoState(
   lineageId: string,
@@ -341,62 +314,8 @@ export async function store(
       data: { assets: { connect: assets.map((key) => ({ key })) } },
     });
   }
-  await disconnectUnusedAssets(
-    tx,
-    lineageId,
-    editor,
-    sections[ASSETS_SECTION]?.document ?? {},
-  );
+  await deleteUnreachableAssets(tx, lineageId);
   return result;
-}
-
-/**
- * Disconnects the assets that the draft no longer names. One that an undo or a
- * redo would bring back stays connected, so that nothing deletes its file.
- */
-async function disconnectUnusedAssets(
-  tx: TransactionClient,
-  lineageId: string,
-  editor: Editor,
-  manifest: SectionDoc,
-) {
-  const unnamed = await tx.asset.findMany({
-    where: {
-      drafts: { some: { lineageId } },
-      assetId: { notIn: Object.keys(manifest) },
-    },
-    select: { key: true, assetId: true },
-  });
-  if (unnamed.length === 0) return;
-
-  const undoFrom = await readUndoFrom(lineageId, editor, tx);
-  if (undoFrom === null) return;
-  const { undo, redo } = await readUndoHistory(tx, lineageId, undoFrom);
-  const reachable = new Set([...undo, ...redo]);
-  const events = await tx.protocolDraftEvent.findMany({
-    where: {
-      lineageId,
-      sequence: { gt: undoFrom },
-      changes: { array_contains: [{ sectionId: ASSETS_SECTION }] },
-    },
-    select: { sequence: true, changes: true },
-  });
-  const kept = new Set(
-    events
-      .filter(({ sequence }) => reachable.has(sequence))
-      .flatMap(({ changes }) => SectionChangesSchema.parse(changes))
-      .filter(({ sectionId }) => sectionId === ASSETS_SECTION)
-      .flatMap(({ before, after }) => [
-        ...Object.keys(before ?? {}),
-        ...Object.keys(after ?? {}),
-      ]),
-  );
-  const unused = unnamed.filter(({ assetId }) => !kept.has(assetId));
-  if (unused.length === 0) return;
-  await tx.protocolDraft.update({
-    where: { lineageId },
-    data: { assets: { disconnect: unused.map(({ key }) => ({ key })) } },
-  });
 }
 
 /** What a write tells about a resource that it added to the protocol. */

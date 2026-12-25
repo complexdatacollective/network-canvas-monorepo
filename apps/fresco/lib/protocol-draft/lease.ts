@@ -1,6 +1,7 @@
 import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { prisma, type TransactionClient } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
+import { deleteUnreachableAssets } from '~/lib/protocol-draft/deleteUnreachableAssets';
 import type { Editor, Person } from '~/lib/protocol-draft/types';
 import { withLineageLock } from '~/lib/protocol/lineageLock';
 import { DATABASE_NOW } from '~/lib/storage/sweepFiles';
@@ -138,21 +139,6 @@ export async function readHolder(
   return holder ?? null;
 }
 
-/** The sequence after which this tab can undo, while it has the lease. */
-export async function readUndoFrom(
-  lineageId: string,
-  viewer: Pick<Person, 'userId' | 'tabId'>,
-  client: TransactionClient = prisma,
-): Promise<bigint | null> {
-  const [lease] = await client.$queryRaw<{ undoFrom: bigint }[]>`
-    SELECT "undoFrom" FROM "ProtocolEditLease"
-    WHERE "lineageId" = ${lineageId}
-      AND "userId" = ${viewer.userId}
-      AND "tabId" = ${viewer.tabId}
-      AND "expiresAt" > ${DATABASE_NOW}`;
-  return lease?.undoFrom ?? null;
-}
-
 /**
  * Gives this tab the lease when it is free, and again when the tab has it
  * already. `takeOver` also takes it from another tab of the same person, or
@@ -211,6 +197,7 @@ export function acquireLease(
              AND l."lastActivityAt" <= ${DATABASE_NOW} - ${milliseconds(IDLE_MS)})
       RETURNING l.fence, l."undoFrom"`;
     if (acquired) {
+      await deleteUnreachableAssets(tx, lineageId);
       const { fence, undoFrom } = acquired;
       const editor = { userId, username, tabId, fence };
       return { status: 'acquired', editor, undoFrom };
@@ -273,6 +260,7 @@ export function releaseLease(lineageId: string, editor: Editor): Promise<void> {
     await tx.$executeRaw`
       UPDATE "ProtocolEditLease" SET "userId" = NULL
       WHERE ${heldBy(lineageId, editor)}`;
+    await deleteUnreachableAssets(tx, lineageId);
   });
 }
 
@@ -340,6 +328,7 @@ export function answerLeaseRequest(
           AND l."requestedById" = ${request.userId}
           AND l."requestedAt" = timezone(
             'utc', ${request.requestedAt.toISOString()}::timestamptz)`) === 1;
+    if (answered) await deleteUnreachableAssets(tx, lineageId);
     return {
       status: answered ? 'answered' : held ? 'noRequest' : 'leaseLost',
       lease: await readLease(lineageId, editor, tx),

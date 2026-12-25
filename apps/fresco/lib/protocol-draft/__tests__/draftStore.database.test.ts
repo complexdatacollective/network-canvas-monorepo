@@ -27,7 +27,13 @@ import {
   undoDraft,
   undoState,
 } from '../draftStore';
-import { acquireLease, readLease } from '../lease';
+import {
+  acquireLease,
+  answerLeaseRequest,
+  readLease,
+  releaseLease,
+  requestLease,
+} from '../lease';
 import type { Editor, Person } from '../types';
 import {
   ada,
@@ -538,7 +544,13 @@ describe('readEventsAfter', () => {
 });
 
 describe('the assets of a draft', () => {
+  const releasedFiles = async () =>
+    (await prisma.unreferencedFile.findMany({ orderBy: { key: 'asc' } })).map(
+      ({ key }) => key,
+    );
+
   beforeEach(async () => {
+    await prisma.unreferencedFile.deleteMany();
     await createAsset('picture');
     await createAsset('other');
   });
@@ -556,6 +568,7 @@ describe('the assets of a draft', () => {
     await redo(editor);
     expect((await documentsNow())[ASSETS_SECTION]).toHaveProperty('picture');
     expect(await connectedAssets()).toEqual(['picture']);
+    expect(await releasedFiles()).toEqual([]);
   });
 
   it('stay connected when the person removes one that an earlier editor added', async () => {
@@ -572,23 +585,115 @@ describe('the assets of a draft', () => {
     expect(await connectedAssets()).toEqual(['picture']);
   });
 
-  it('are disconnected by the write that makes them unreachable', async () => {
+  it('are deleted by the write that makes them unreachable', async () => {
     await commitAsset(editor, 'picture');
     await undo(editor);
     expect(await connectedAssets()).toEqual(['picture']);
 
     await commitAsset(editor, 'other');
     expect(await connectedAssets()).toEqual(['other']);
-    expect(await prisma.asset.count()).toBe(2);
+    expect(await prisma.asset.count()).toBe(1);
+    expect(await releasedFiles()).toEqual(['key-picture']);
   });
 
-  it('are disconnected when only the history of another person names them', async () => {
+  it.each([
+    {
+      cause: 'the editor leaves',
+      end: () => releaseLease(LINEAGE, editor),
+    },
+    {
+      cause: 'another person starts after the lease expired',
+      end: async () => {
+        await expireLease(LINEAGE);
+        await take(ben);
+      },
+    },
+    {
+      cause: 'the same person starts again after the lease expired',
+      end: async () => {
+        await expireLease(LINEAGE);
+        await take(ada);
+      },
+    },
+    {
+      cause: 'the editor hands the draft over',
+      end: async () => {
+        const { request } = await requestLease(LINEAGE, ben);
+        if (!request) throw new Error('There is no request');
+        await answerLeaseRequest(LINEAGE, editor, request, 'handOver');
+      },
+    },
+  ])(
+    'are deleted when $cause, except those that the draft uses',
+    async ({ end }) => {
+      await commitAsset(editor, 'picture');
+      await commitAsset(editor, 'other');
+      await removeAsset(editor, 'picture');
+
+      await end();
+
+      expect(await connectedAssets()).toEqual(['other']);
+      expect(await prisma.asset.findMany({ select: { key: true } })).toEqual([
+        { key: 'key-other' },
+      ]);
+      expect(await releasedFiles()).toEqual(['key-picture']);
+    },
+  );
+
+  it('stay while the same person goes on in another tab', async () => {
     await commitAsset(editor, 'picture');
     await removeAsset(editor, 'picture');
-    await expireLease(LINEAGE);
-    const benEditor = await take(ben);
+
+    const elsewhere = await take({ ...ada, tabId: 'ada-2' });
     expect(await connectedAssets()).toEqual(['picture']);
-    await rename(benEditor, 'By Ben');
+    await undo(elsewhere);
+    expect((await documentsNow())[ASSETS_SECTION]).toHaveProperty('picture');
+    expect(await releasedFiles()).toEqual([]);
+  });
+
+  it('stay in storage while a version or another draft uses them', async () => {
+    await commitAsset(editor, 'picture');
+    await commitAsset(editor, 'other');
+    await createDraft('copy');
+    await prisma.protocolDraft.update({
+      where: { lineageId: 'copy' },
+      data: { assets: { connect: { key: 'key-picture' } } },
+    });
+    await prisma.protocol.create({
+      data: {
+        hash: 'hash',
+        name: 'Study',
+        schemaVersion: 9,
+        lastModified: new Date(),
+        stages: [],
+        codebook: {},
+        assets: { connect: { key: 'key-other' } },
+      },
+    });
+    await removeAsset(editor, 'picture');
+    await removeAsset(editor, 'other');
+
+    await releaseLease(LINEAGE, editor);
+
     expect(await connectedAssets()).toEqual([]);
+    expect(await prisma.asset.count()).toBe(2);
+    expect(await releasedFiles()).toEqual([]);
+  });
+
+  it('are deleted once when two drafts stop using them at the same time', async () => {
+    await createDraft('copy');
+    await commitAsset(editor, 'picture');
+    await removeAsset(editor, 'picture');
+    await prisma.protocolDraft.update({
+      where: { lineageId: 'copy' },
+      data: { assets: { connect: { key: 'key-picture' } } },
+    });
+
+    await Promise.all([
+      releaseLease(LINEAGE, editor),
+      acquireLease('copy', ben, { takeOver: false }),
+    ]);
+
+    expect(await releasedFiles()).toEqual(['key-picture']);
   });
 });

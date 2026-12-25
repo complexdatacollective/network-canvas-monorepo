@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { prisma } from '~/lib/db';
@@ -11,12 +11,12 @@ import {
   IDLE_MS,
   LEASE_MS,
   readLease,
-  readUndoFrom,
   releaseLease,
   renewLease,
   requestLease,
 } from '../lease';
 import type { Editor, Person } from '../types';
+import { readUndoFrom } from '../undoHistory';
 import {
   ada,
   ben,
@@ -26,6 +26,8 @@ import {
   makeIdle,
   wait,
 } from './draftFixture';
+
+vi.mock('server-only', () => ({}));
 
 const LINEAGE = 'study';
 const adaElsewhere: Person = { ...ada, tabId: 'ada-2' };

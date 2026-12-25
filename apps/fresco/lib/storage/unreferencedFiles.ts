@@ -24,6 +24,10 @@ const uniqueKeys = (keys: string[]) => [
   ...new Set(keys.filter((key) => key.length > 0)),
 ];
 
+const isStaged = (key: Prisma.Sql) => Prisma.sql`EXISTS (
+  SELECT 1 FROM "StagedResource" s WHERE s.key = ${key}
+)`;
+
 /** Records uploads that must be used within 24 hours, or are deleted. */
 export async function recordUpload(keys: string[]): Promise<void> {
   await prisma.$executeRaw`
@@ -100,7 +104,8 @@ export async function claimUploads(
 
 /**
  * Lets the next sweep delete these files. A file that an asset or a protocol
- * still uses is left alone, so call it after deleting the rows that used it.
+ * still uses is left alone, so call it after deleting the rows that used it. So
+ * is a file that somebody has chosen in a dialog which is still open.
  */
 export async function releaseFiles(
   tx: TransactionClient,
@@ -111,6 +116,7 @@ export async function releaseFiles(
     SELECT released.key, ${DATABASE_NOW}
     FROM unnest(${uniqueKeys(keys)}::text[]) AS released(key)
     WHERE NOT ${isFileInUse(Prisma.sql`released.key`)}
+      AND NOT ${isStaged(Prisma.sql`released.key`)}
     ORDER BY released.key
     ON CONFLICT (key) DO UPDATE SET "deleteAfter" = EXCLUDED."deleteAfter"`;
 }
@@ -124,10 +130,7 @@ export async function expireUploads(keys: string[]): Promise<void> {
   await prisma.$executeRaw`
     UPDATE "UnreferencedFile" SET "deleteAfter" = ${DATABASE_NOW}
     WHERE key = ANY(${uniqueKeys(keys)}::text[])
-      AND NOT EXISTS (
-        SELECT 1 FROM "StagedResource" s
-        WHERE s.key = "UnreferencedFile".key
-      )`;
+      AND NOT ${isStaged(Prisma.sql`"UnreferencedFile".key`)}`;
 }
 
 async function deleteFromCurrentStorage(keys: string[]) {
