@@ -176,8 +176,8 @@
     "description": "Placeholder shown in lower case in the empty number parameter of the First letters function, and between the brackets of its name in the list of functions."
   },
   "protocolValidation.functions.firstLetters.from.placeholder": {
-    "defaultMessage": "attribute",
-    "description": "Placeholder shown in lower case in the empty attribute parameter of the First letters function, and between the brackets of its name in the list of functions."
+    "defaultMessage": "text",
+    "description": "Placeholder shown in lower case in the empty text parameter of the First letters function, and between the brackets of its name in the list of functions."
   },
   "protocolValidation.functions.firstLetters.from.textLabel": {
     "defaultMessage": "Text",
@@ -188,7 +188,7 @@
     "description": "Name of a function that researchers insert into wording in Architect. It shows the first letters of an answer."
   },
   "protocolValidation.functions.initials.from.placeholder": {
-    "defaultMessage": "attribute",
+    "defaultMessage": "text",
     "description": "Placeholder shown in lower case in the empty parameter of the Initials function, and between the brackets of its name in the list of functions."
   },
   "protocolValidation.functions.initials.from.textLabel": {

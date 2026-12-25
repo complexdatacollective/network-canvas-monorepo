@@ -416,9 +416,9 @@ export const functionMessages = {
         }),
         placeholder: defineMessage({
           id: 'protocolValidation.functions.firstLetters.from.placeholder',
-          defaultMessage: 'attribute',
+          defaultMessage: 'text',
           description:
-            'Placeholder shown in lower case in the empty attribute parameter of the First letters function, and between the brackets of its name in the list of functions.',
+            'Placeholder shown in lower case in the empty text parameter of the First letters function, and between the brackets of its name in the list of functions.',
         }),
       },
       count: {
@@ -454,7 +454,7 @@ export const functionMessages = {
         }),
         placeholder: defineMessage({
           id: 'protocolValidation.functions.initials.from.placeholder',
-          defaultMessage: 'attribute',
+          defaultMessage: 'text',
           description:
             'Placeholder shown in lower case in the empty parameter of the Initials function, and between the brackets of its name in the list of functions.',
         }),
@@ -646,7 +646,7 @@ export const functionMessages = {
 
 /**
  * A function with its parameters, for the list of functions and for a
- * function that cannot be edited: "First letters (attribute, how many)" or
+ * function that cannot be edited: "First letters (text, how many)" or
  * "First letters (nickname, 1)".
  */
 export const functionWithParametersMessage = defineMessage({
