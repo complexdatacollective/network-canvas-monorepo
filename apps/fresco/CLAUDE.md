@@ -6,11 +6,11 @@ specific to this app.
 
 ## What Fresco is
 
-Fresco brings Network Canvas interviews to the browser: researchers upload a
-protocol, manage participants, and share interview URLs; participants complete
-the interview in a browser rather than a native app. It is a self-hosted
-deployment — each installation is one research team's own instance, backed by
-its own PostgreSQL database and object storage.
+Fresco brings Network Canvas interviews to the browser: researchers create or
+import a protocol, edit and publish it, manage participants, and share
+interview URLs; participants complete the interview in a browser rather than a
+native app. It is a self-hosted deployment — each installation is one research
+team's own instance, backed by its own PostgreSQL database and object storage.
 
 **Documentation**: <https://documentation.networkcanvas.com/en/fresco>
 
@@ -28,8 +28,7 @@ Releases flow one way:
    `.github/workflows/ci-and-release.yml` runs `scripts/release/mirror-app.mjs`, which
    replaces the Fresco repo's `main` with this app's source. Every
    `workspace:`/`catalog:` specifier is resolved to a registry version, and the
-   single-package `pnpm-workspace.yaml` and lockfile the Dockerfile needs are
-   generated.
+   `pnpm-workspace.yaml` and lockfile the Dockerfile needs are generated.
 3. That push to `main` triggers `.github/workflows/docker-publish.yml` **in the
    mirror**, which builds the container image and pushes it to GHCR tagged with
    the version and `latest`.
@@ -75,9 +74,10 @@ Consequences worth remembering:
   the exact change to the external repo with a maintainer credential that can
   update workflows; the normal mirror then carries the identical file forward
   without adding, changing, or deleting workflow files.
-- The `Dockerfile` builds the _mirrored_ tree, so it assumes a standalone,
-  single-package pnpm project. If you change what it copies, check
-  `scripts/release/mirror-app.mjs` still produces those files.
+- The `Dockerfile` builds the _mirrored_ tree, so it assumes a standalone
+  pnpm project, whose only other workspace members are the private packages in
+  `vendor/` (see "Private packages in the image"). If you change what it copies,
+  check `scripts/release/mirror-app.mjs` still produces those files.
 - Workspace packages are consumed from source here but from **npm dist** in the
   mirror. Code that only works under one bundler will pass locally and fail in
   the released image — see "Workers and bundler portability" below.
@@ -727,6 +727,7 @@ pnpm --filter fresco dev          # Postgres + Garage via Docker, then next dev
 pnpm --filter fresco build        # next build
 pnpm --filter fresco typecheck
 pnpm --filter fresco test        # vitest, units project
+pnpm --filter fresco test:database  # needs TEST_DATABASE_URL, see README.md
 pnpm --filter fresco storybook
 ```
 
@@ -752,7 +753,10 @@ lib/
 ├── cache/          # Typesafe cache-tag wrappers
 ├── db/             # Prisma schema, client, migrations
 ├── export/         # Export orchestration (@codaco/network-exporters)
-├── protocol/       # Protocol import
+├── protocol/       # Stored versions: lineages, the live version, deletion
+├── protocol-draft/ # The draft on the server: writes, lease, undo, publishing
+├── protocol-editing/ # The connection between the editors and the server
+├── protocol-import/ # Import of protocol files
 ├── storage/        # S3 / UploadThing asset storage
 └── uploadthing/
 ```
@@ -762,7 +766,7 @@ lib/
 - **Next.js** (App Router, Turbopack) with `cacheComponents` and `typedRoutes`
 - **React** with the React Compiler enabled
 - **PostgreSQL** via **Prisma**, schema at `lib/db/schema.prisma`
-- **Stored protocols and interviews are never upgraded.** Each protocol keeps
+- **Published protocols and interviews are never upgraded.** Each version keeps
   the schema version it was imported at, and so does every interview recorded
   against it. A schema 9 interview runs at `/interview/<id>`; a schema 8 one
   runs at `/v8/interview/<id>` in the schema 8 interview Fresco bundles
@@ -778,10 +782,10 @@ lib/
   declares any other schema. `lib/schema-8/version.ts` decides which route an
   interview takes. Nothing under `/v8` but the interview and its thank-you
   page: listing, export, the API and every dashboard page stay in the current
-  app and read schema 8 rows with the pinned schemas. Import never upgrades
-  to schema 9 either: a schema 8 or schema 9 protocol is stored as it is, a
-  schema 7 protocol is brought up to schema 8 (as Fresco 4 did), and anything
-  older is refused (`OLDEST_SUPPORTED_SCHEMA_VERSION` in `fresco.config.ts`).
+  app and read schema 8 rows with the pinned schemas. Import as a separate
+  protocol never upgrades to schema 9 either: a schema 8 or schema 9 protocol is
+  stored as it is, a schema 7 protocol is brought up to schema 8 (as Fresco 4
+  did), and anything older is refused (`OLDEST_SUPPORTED_SCHEMA_VERSION` in `fresco.config.ts`).
   `migrate-and-start.sh` runs `scripts/setup-database.ts`, which applies the
   Prisma migrations, then runs a categorical-answer clean-up in one
   transaction, and then deletes the stored files that nothing uses
@@ -846,6 +850,37 @@ lib/
     holds and every genuine browser afterwards would overflow it and fail. The
     rewrite above is also what brings a counter that has drifted past the window
     — numbers burnt by writes that never landed — back inside it.
+
+### Protocol editing
+
+The editors come from `@codaco/protocol-builder`, which Architect also uses.
+Change an editor there, and change here only what is specific to Fresco.
+
+- **A published version never changes.** Each version is a `Protocol` row. The
+  versions of one protocol share a `lineageId`, which is the id of the first
+  version, so that participant links stay valid. The filter for a lineage is
+  `lineageWhere` in `lib/protocol/lineage.ts`. An interview refers to a version,
+  never to a lineage. Only a whole lineage can be deleted.
+- **There is one draft for each lineage** (`ProtocolDraft`). Every write goes
+  through `lib/protocol-draft/draftStore.ts`, which locks the lineage, checks the
+  lease, records a `ProtocolDraftEvent` for undo and for the people who follow
+  the draft, and returns the stored result when a request is repeated.
+- **One tab edits at a time** (`lib/protocol-draft/lease.ts`). The lease expires
+  two minutes after the last contact, and another person can take it after ten
+  minutes without activity. Its `fence` number increases with every new holder,
+  and a write with an old number is refused.
+- **Publishing** (`lib/protocol-draft/publish.ts`) validates the whole protocol on
+  the server and inserts the next version. It requires the lease and the
+  sequence that the person reviewed.
+- **The browser** connects through `lib/protocol-editing`, which implements the
+  `ProtocolEditorHost` interface over the route handler in
+  `app/api/protocol-editing`. Other people follow a draft by polling.
+- **Stages have no numbers in Fresco**, because later schemas have branches. The
+  host sets `numbersStages: false`. Name a stage by its label, and do not write
+  "stage 4 of 15".
+- **Only schema 9 can be edited.** Editing a schema 8 version creates a migrated
+  draft (`lib/protocol-draft/migrateForEditing.ts`) after the researcher confirms.
+- The pages are in `app/dashboard/protocols/[lineageId]`.
 
 ## Conventions
 
