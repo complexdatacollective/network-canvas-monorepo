@@ -70,6 +70,8 @@ export default defineConfig({
           include: [
             '@codaco/interview > d3-force',
             '@codaco/protocol-utilities > @faker-js/faker',
+            'fresco-schema-8/interview/protocol-schema-version',
+            'fresco-schema-8/protocol-validation',
           ],
         },
         test: {
