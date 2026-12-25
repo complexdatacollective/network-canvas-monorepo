@@ -1115,6 +1115,22 @@
     "defaultMessage": "New protocol from “{template}”",
     "description": "Title of the dialog that asks for the name of a new protocol that starts as a copy of a template. template is the name of the template."
   },
+  "fresco.NewProtocolDialog.keep": {
+    "defaultMessage": "Stay",
+    "description": "Button that keeps the dialog for a new protocol open, with the input in it."
+  },
+  "fresco.NewProtocolDialog.lose": {
+    "defaultMessage": "Leave without creating the protocol?",
+    "description": "Title of the question shown when a person closes the dialog for a new protocol, or leaves the page, after typing a name or choosing languages."
+  },
+  "fresco.NewProtocolDialog.loseConfirm": {
+    "defaultMessage": "Leave",
+    "description": "Button that closes the dialog for a new protocol, or leaves the page, so that the input is lost."
+  },
+  "fresco.NewProtocolDialog.loseDescription": {
+    "defaultMessage": "What you entered for the new protocol will be lost.",
+    "description": "Body of the question shown when a person closes the dialog for a new protocol, or leaves the page, after typing a name or choosing languages."
+  },
   "fresco.NewProtocolDialog.title": {
     "defaultMessage": "New protocol",
     "description": "Title of the dialog that asks for the name and the languages of a new protocol."
@@ -1571,6 +1587,10 @@
     "defaultMessage": "This protocol was deleted.",
     "description": "Reason why the draft of a protocol cannot be edited: a person has deleted the protocol while it was open."
   },
+  "fresco.ProtocolContext.discarded": {
+    "defaultMessage": "The draft was discarded.",
+    "description": "Reason why the draft of a protocol cannot be edited: a person has discarded the draft while it was open. The published versions of the protocol still exist."
+  },
   "fresco.ProtocolContext.following": {
     "defaultMessage": "{username} is editing, so you can only view the draft.",
     "description": "Reason why the draft of a protocol cannot be edited: another person is editing it. username is the full user name of that person."
@@ -1595,17 +1615,29 @@
     "defaultMessage": "“{name}” was deleted while you had it open. This page still has the draft as you last saw it, and you can download a copy. When you leave this page, the draft is gone.",
     "description": "Body of the page shown when a person has deleted a protocol while it was open here. name is the name of the protocol. A button that downloads a copy is below it."
   },
+  "fresco.ProtocolDeleted.discardedDescription": {
+    "defaultMessage": "The draft of “{name}” was discarded while you had it open. The published versions of the protocol stay as they are. This page still has the draft as you last saw it, and you can download a copy. When you leave this page, the draft is gone.",
+    "description": "Body of the page shown when a person has discarded the draft of a protocol while it was open here. name is the name of the protocol. A button that downloads a copy is below it."
+  },
+  "fresco.ProtocolDeleted.discardedTitle": {
+    "defaultMessage": "The draft was discarded",
+    "description": "Title of the page shown when a person has discarded the draft of a protocol while it was open here. The published versions of the protocol still exist."
+  },
   "fresco.ProtocolDeleted.download": {
     "defaultMessage": "Download a copy",
-    "description": "Button that downloads the draft of a deleted protocol from the browser."
+    "description": "Button that downloads a draft that was deleted or discarded. The browser still has it."
+  },
+  "fresco.ProtocolDeleted.open": {
+    "defaultMessage": "Open the protocol",
+    "description": "Link on the page about a discarded draft. It leads to the protocol, which still has its published versions."
   },
   "fresco.ProtocolDeleted.title": {
     "defaultMessage": "This protocol was deleted",
     "description": "Title of the page shown when a person has deleted a protocol while it was open here."
   },
   "fresco.ProtocolDeleted.unsaved": {
-    "defaultMessage": "The copy includes the changes to the open stage that you had not saved.",
-    "description": "Shown on the page about a deleted protocol when a stage with unsaved changes was open."
+    "defaultMessage": "The copy includes the changes to the open stage that you had not saved. What you entered in an open dialog, and files that you added and did not save, are not included.",
+    "description": "Shown on the page about a deleted protocol or a discarded draft when a stage with unsaved changes was open."
   },
   "fresco.ProtocolDropZone.drop": {
     "defaultMessage": "Drop the file here to import it",

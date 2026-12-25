@@ -12371,6 +12371,14 @@
     "defaultMessage": "Another tab is editing this stage, so you can read it but not change it.",
     "description": "Shown at the top of a stage editor when the same researcher is already editing in another tab of the browser. A stage is one step of an interview."
   },
+  "protocolBuilder.shell.protocolHeldBy": {
+    "defaultMessage": "{holder} is editing this protocol, so you can read this stage but not change it.",
+    "description": "Shown at the top of a stage editor when another person is editing the protocol, who may have another stage open. holder is that person’s display name. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.protocolOwnOtherTab": {
+    "defaultMessage": "You are editing this protocol in another tab, so you can read this stage here but not change it.",
+    "description": "Shown at the top of a stage editor when the same researcher is editing the protocol in another tab of the browser, which may show another stage. A stage is one step of an interview."
+  },
   "protocolBuilder.shell.publishedVersion": {
     "defaultMessage": "This is published version {versionNumber, number} of the protocol, so you can read this stage but not change it.",
     "description": "Shown at the top of a stage editor when it shows a version of the protocol that was already published for interviews. versionNumber is the number of that version. A stage is one step of an interview."
@@ -12398,6 +12406,14 @@
   "protocolBuilder.shell.readOnlyRefusalOwnOtherTab": {
     "defaultMessage": "This stage is read-only, so your change was not made. Another tab is editing it.",
     "description": "Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because the same researcher is already editing in another tab of the browser. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.readOnlyRefusalProtocolHeldBy": {
+    "defaultMessage": "This stage is read-only, so your change was not made. {holder} is editing this protocol.",
+    "description": "Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because another person is editing the protocol, who may have another stage open. holder is that person’s display name. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.readOnlyRefusalProtocolOwnOtherTab": {
+    "defaultMessage": "This stage is read-only, so your change was not made. You are editing this protocol in another tab.",
+    "description": "Shown above a stage editor’s fields when something the researcher did would have changed a stage that they cannot edit, because the same researcher is editing the protocol in another tab of the browser, which may show another stage. A stage is one step of an interview."
   },
   "protocolBuilder.shell.readOnlyRefusalPublishedVersion": {
     "defaultMessage": "This stage is read-only, so your change was not made. It belongs to published version {versionNumber, number} of the protocol.",
